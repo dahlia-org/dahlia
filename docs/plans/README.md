@@ -16,6 +16,7 @@
 | [Super Agent（旧称 Dahlia Bot）を1本のスレッドにまとめる改修](2026-11-25-dahlia-bot-thread.md) | 実装・自動検証済み。タスクは Super Agent が起動したスレッドに付ける記録。実アプリと実モデルでの確認が残る |
 | [エージェントを複数持てるようにする](2026-11-26-multi-agent.md) | 段階1〜6を実装・自動検証済み。[仕様](../spec/desktop/always-on-agent.md)に反映。実アプリでの画面の確認が残る |
 | [デスクトップアプリのバックアップの刷新](2026-11-27-desktop-backup-redesign.md) | 段階1〜3を実装・自動検証済み。[仕様](../spec/desktop/database-backup.md#保存先)に反映。実際の Google アカウントと Databricks workspace での確認が残る |
+| [dahlia-mcp の確定文字起こし配信（MCP Events）](2026-11-28-mcp-live-transcript-events.md) | 実装・自動検証済み（表を使わない形に見直し）。現在の契約は[ライブイベント](../spec/desktop/local-mcp-and-projects.md#ライブイベント)。実アプリでの録音による確認が残る |
 
 ## 計画の扱い
 

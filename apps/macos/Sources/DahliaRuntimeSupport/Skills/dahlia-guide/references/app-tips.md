@@ -113,6 +113,14 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Dahlia MCP (Advanced): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.
+- MCP clients that support MCP Events (protocol 2026-07-28) can open `events/stream` for
+  `transcript.segment.finalized` with a `meeting_id`. It sends every confirmed segment saved so far, then each new one.
+  While recording, segments arrive only when Create a first draft with live transcription / ライブ文字起こしで初版を作成
+  is on (Meetings, the Live subtitles step, Transcript First Draft / 文字起こしの初版; off by default). The final
+  transcript saved after recording always arrives; when it replaces live segments already sent, a `truncated` notice
+  comes first and the whole transcript is sent again. After an interruption, discard accumulated text and reconnect
+  without a cursor to rebuild the current transcript: a surviving segment cursor cannot detect earlier edits made while
+  disconnected. This is a beta feature; the `meeting-live-follow` skill describes how an AI follows a Meeting with it.
 - Chat can list and read MCP resources only with an explicit registered `server` argument. An unscoped list is blocked,
   including when Pi has connected other servers from a trusted working folder. Use `list_mcp_resources` with that server,
   then `read_mcp_resource` with the same server and a returned URI.

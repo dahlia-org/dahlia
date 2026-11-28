@@ -47,6 +47,15 @@ extension DahliaMCPServer {
         }
     }
 
+    /// The meeting's Workspace when the configured scope can read it; nil when the meeting is unknown or out of scope.
+    func accessibleWorkspace(ofMeeting meetingID: UUID) throws -> UUID? {
+        let id = try store.database.read { db in
+            try UUID.fetchOne(db, sql: "SELECT workspace_id FROM meetings WHERE id = ?", arguments: [meetingID])
+        }
+        guard let id, try workspaces().contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
     func executeTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
         if name == "list_workspaces" {
             try validate(arguments, allowedKeys: [])

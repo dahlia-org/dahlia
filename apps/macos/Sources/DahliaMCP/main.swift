@@ -38,10 +38,7 @@ runMCPStandardIOWorker {
             server = try DahliaMCPServer(accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites)
         }
         while let line = readLine() {
-            if let response = server.handleLine(line) {
-                print(response)
-                fflush(stdout)
-            }
+            if let response = server.handleLine(line) { server.emit(response) }
         }
     } catch {
         fail("Unable to open the Dahlia database: \(error.localizedDescription)")

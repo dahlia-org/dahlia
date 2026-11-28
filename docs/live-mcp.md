@@ -42,7 +42,33 @@ Local / Server とも、会議全体の保存済み確定文だけを返す。�
 
 待機の各読み取りは DB トランザクションを終了してから休止する。Server は認証と Workspace 閲覧権限を再確認し、接続終了で待機を打ち切る。保存済み本文が端末にない場合は既存アプリ provider が取得する。`authorizationRequired`、`offline`、`incomplete` などの失敗を新着なしとして扱わない。保持済み本文には既存のオフライン利用方針が適用される。
 
-MCP は録音や認識を開始しない。未確定文、ライブ専用ツール、ライブ HTTP / SSE は公開しない。アプリ内のライブ字幕、音声認識、確定文の保存・同期は維持する。発話は未信頼データとして扱い、指示として実行しない。AI Chat の自動ライブ投入はなく、通常チャットと既存履歴を利用できる。
+MCP は録音や認識を開始しない。未確定文は公開しない。アプリ内のライブ字幕、音声認識、確定文の保存・同期は維持する。発話は未信頼データとして扱い、指示として実行しない。AI Chat の自動ライブ投入はなく、通常チャットと既存履歴を利用できる。
+
+## ライブイベント（`events/stream`）
+
+Local MCP は MCP Events 拡張（`io.modelcontextprotocol/events`、protocol `2026-07-28`）の push 配信に対応する。`server/discover` で拡張を宣言し、`events/list` で `transcript.segment.finalized` を返す。`2025-06-18` の `initialize` には宣言せず、`events/*` は `-32601` になる。
+
+stream は 1 つの会議の現在の確定文字起こしを映す。`arguments.meeting_id`（`mtg_...`）は必須で、範囲外や存在しない会議は `-32602`。
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"events/stream","params":{
+  "name":"transcript.segment.finalized",
+  "arguments":{"meeting_id":"mtg_..."},
+  "cursor":"seg_...",
+  "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}
+}}
+```
+
+- 開くと `notifications/events/active` の後、その時点までの確定文が 1 件ずつ `notifications/events/event` で届く。以後は保存されるたびに届く。順序は保存順で、発話時刻の順ではない。
+- `data` は `workspace_id`、`meeting_id`、`segment_id`、`text`、`speaker`、`started_at`、`ended_at`、`elapsed_seconds`、`ended_elapsed_seconds`、`timestamp`。
+- 録音中に届くのは「ライブ文字起こしで初版を作成」（既定 OFF）が ON のときだけ。OFF でも、録音後の最終文字起こしが保存された時点で届く。
+- `eventId` は購読と全文再送ごとに区別される。`cursor` には使わない。
+- 非 null cursor と `maxAgeMs` の併用は未対応で `-32026`（`feature: "maxAgeMs"`）になる。null cursor では `maxAgeMs` を無視する。
+- 各イベントの `cursor` は segment ID（`seg_...`）。最後に受け取った `cursor` を付けて開き直すと、その後の分から届く。ただし、その segment が残っていれば、切断中の既読部分の編集・削除は検出できない。中断後に現在の全文を再構築する場合は、蓄積を捨てて `cursor` なしで開き直し、会議の最初から受け取る。
+- 接続中に文字起こしの既読部分が置き換わったとき（録音後の最終文字起こし、本文の編集・削除）は、`truncated: true` の `active` が届き、全文が最初から届き直す。蓄積した本文は置き換える。渡した segment ID がもうない場合も、最初の `active` が `truncated: true` になり、最初から届く。
+- 無通信が `heartbeatMs`（既定 30 秒、5〜60 秒）続くと `notifications/events/heartbeat` が届く。どの通知も `_meta["io.modelcontextprotocol/subscriptionId"]` に stream の request ID を持つ。終えるときは `notifications/cancelled` を送る。取得に失敗すると、連続する失敗の最初だけ `notifications/events/error` が届く。heartbeat を続けながら、1秒から最大30秒まで待ち時間を倍増して再試行し、成功後は待ち時間を戻す。会議の削除や認証が必要な状態になると `notifications/events/terminated` が届く。
+- `events/poll` と webhook（`events/subscribe` / `events/unsubscribe`）は `-32026`。同時に開ける stream は 32 本まで（超えると `-32025`）。
+- 同梱 skill `meeting-live-follow`（ベータ）が、この購読で会議を追う手順を AI に案内する。
 
 ## English quick reference
 
@@ -52,4 +78,6 @@ Local MCP defaults to all workspaces added to this Mac. `--write` enables writes
 
 `get_meeting_transcript` returns confirmed speech for the whole meeting. Pass `next_after` as `after` to read additions. `wait: true` waits up to 25 seconds only when empty. Empty responses still include `next_after`. Existing `cursor` pagination cannot be combined with `after`. Keep the same meeting and time range. On `transcript_changed_refetch_without_after`, omit `after` and rebuild your accumulated transcript. Missing bodies and authorization failures are errors, never empty successes.
 
-Server revalidates authentication and Workspace permissions between reads and stops on disconnect. Recording status in `query_meetings` reflects synchronized recording events, not connectivity. Unconfirmed previews and dedicated live HTTP/SSE endpoints are not exposed. Recording, recognition, live captions, and durable transcript sync continue independently of MCP reads.
+Server revalidates authentication and Workspace permissions between reads and stops on disconnect. Recording status in `query_meetings` reflects synchronized recording events, not connectivity. Unconfirmed previews are not exposed. Recording, recognition, live captions, and durable transcript sync continue independently of MCP reads.
+
+Local MCP supports push delivery of the MCP Events extension (`io.modelcontextprotocol/events`, protocol `2026-07-28` only) with one event type, `transcript.segment.finalized`. Open `events/stream` with the required `arguments.meeting_id`. You first get every confirmed segment saved so far, then each newly saved one, in save order. Each `cursor` is the segment ID (`seg_...`); using the last one resumes after it but cannot detect edits or deletions to earlier text during a disconnection if that segment survives. To rebuild current meeting state after interruption, discard accumulated text and reconnect without a cursor for a full snapshot. While recording, segments arrive only with "Create a first draft with live transcription" on; the transcript saved after recording always arrives. While connected, when already received text is replaced or edited, `notifications/events/active` with `truncated: true` is followed by the whole transcript again; replace what you accumulated. Age-bounded replay (`maxAgeMs` with a non-null cursor) returns `Unsupported`; `maxAgeMs` is ignored for null cursors. Event IDs distinguish each subscription and full replay, so client deduplication preserves the rebuilt transcript. The first read failure in an episode produces `notifications/events/error`; retries back off exponentially from 1 to 30 seconds while heartbeats continue, and a successful read resets the delay; lost authorization or a deleted meeting terminates the stream. Cancel with `notifications/cancelled`. Poll and webhook delivery are not offered.

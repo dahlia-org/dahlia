@@ -15,7 +15,7 @@ SQLite 保存までとする。要約、書き出し、チャットでの利用�
 旧 `realtime` セッションの読み取りは維持するが、新規録音の方式選択UIは置かない。
 
 - 「ライブ文字起こしで初版を作成」は既定OFF。ONでは確定発話を初版として保存し、最終文字起こしの保存成功まで保持する。
-- ライブ字幕と初版保存は独立したconsumer。ライブ MCP は初版設定を使う。同じ音源の認識器を共有し、字幕だけをONにしても初版を保存しない。
+- ライブ字幕と初版保存は独立したconsumer。同じ音源の認識器を共有し、字幕だけをONにしても初版を保存しない。MCP の確定文配信は保存済みの文字起こしを読むので、録音中に届くのは初版が ON のときだけで、OFF でも録音後の最終文字起こしが保存された時点で届く。
 - 「録音終了後に自動処理」は既定ON。OFFでは確認画面から同じ処理経路を開始する。
 - 文字起こしの言語と自動検出の有無、ライブ字幕、自動スクリーンショット、会議終了での録音停止、要約の書き出し、会議リンクを開くアプリは、このMacのアプリ設定が所有する。設定の「機能」>「ミーティング」でデータ処理を、同じページの「会議リンク」タブでリンクを開くアプリを変更する。同じ画面に置くライブ初版と録音後の自動処理は、要約モデル・スタイルと同じ「Dahlia AI」の AI 設定に保存する。Workspaceで共有する生成設定は出力言語のみ。これらはアプリ側の設定であり、Serverへ同期しない。
 - Desktopからの文字起こしはApple Speech、要約は内蔵 Pi で行う。モデルは ChatGPT／Claude のサブスクリプションと、プロバイダーアカウント（Databricks の接続、Dahlia account）の Gateway から選ぶ。Webから明示的に開始した処理はServerで行う ([仕様](../spec/shared/account-scoped-desktop-inference.md))。
@@ -50,7 +50,7 @@ Desktopは最終文字起こしを保存してから要約する。Webの二段�
 | batch | off | on | 1 | なし |
 | batch | off | off | 0 | なし |
 
-batch の最終結果は ready CAF から生成する。字幕だけを ON にしても初版保存やライブ MCP の未確定文配信は有効にしない。AI Chat から認識器を有効にする経路はない。
+batch の最終結果は ready CAF から生成する。字幕だけを ON にしても初版保存は有効にせず、MCP へは未確定文を配信しない。AI Chat から認識器を有効にする経路はない。
 
 ## 用語と保存保証
 
@@ -209,6 +209,9 @@ sequenceDiagram
 この設定は録音する音声、逐次認識器への入力、SQLite の正本文字起こしには影響しない。
 `LiveCaptionStore` は現在の録音セッションの字幕履歴を停止まで保持する。オーバーレイは差分を最大 5 Hz で反映し、
 最新 1〜5 件だけを高さ計測して全履歴の行を遅延生成するため、preview 更新ごとに全件を再投影・layout しない。
+
+`dahlia-mcp` は commit 済みの `transcript_segments` を別プロセスで読み、MCP Events として配信する
+（[ライブイベント](../spec/desktop/local-mcp-and-projects.md#ライブイベント)）。録音・認識・保存の経路には何も足さず、配信を待たせない。
 
 preview は保存しない。finalized segment と確定 translation は `TranscriptPersistenceWriter` が順序を保ち、
 SQLite failure 時は actor 内に保持して backoff 付きで再試行する。process が終了すれば memory backlog は失われ得るため、

@@ -79,7 +79,8 @@ public enum TextContentAccess {
             .map { FileTextContent(ocrText: $0["ocrText"], caption: $0["caption"]) }
     }
 
-    public enum TranscriptOrder: Sendable { case chronological, reverse, id, elapsed }
+    /// `committed` is the order rows were saved in (`rowid`), which a later-confirmed earlier utterance does not reorder.
+    public enum TranscriptOrder: Sendable { case chronological, reverse, id, elapsed, committed }
 
     public struct TranscriptPosition: Sendable {
         public var id: UUID
@@ -152,12 +153,13 @@ public enum TextContentAccess {
         case .reverse: "startTime DESC, id DESC"
         case .id: "id"
         case .elapsed: "elapsedSeconds, id"
+        case .committed: "commitOrder"
         }
         let filter = predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND ")
         if let limit { arguments += [max(0, limit)] }
         return try Row.fetchAll(db, sql: """
         WITH candidates AS (
-            SELECT t.*, t.startedAt AS startTime, t.endedAt AS endTime, b.text, m.createdAt AS meetingCreatedAt,
+            SELECT t.*, t.rowid AS commitOrder, t.startedAt AS startTime, t.endedAt AS endTime, b.text, m.createdAt AS meetingCreatedAt,
                 s.startedAt AS sessionStartedAt, s.offsetSeconds AS sessionOffsetSeconds,
                 max(0, round(CASE WHEN s.startedAt IS NOT NULL AND s.offsetSeconds IS NOT NULL
                     THEN s.offsetSeconds + (julianday(t.startedAt) - julianday(s.startedAt)) * 86400.0
