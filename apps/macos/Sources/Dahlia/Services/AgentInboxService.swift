@@ -169,17 +169,15 @@ struct AgentInboxService: Sendable {
         }
     }
 
-    /// The thread a Source's intake runs show in. It has the Source's ID, so it needs no link of its own; it is its agent's,
-    /// read-only, and out of the history. Each run starts a new Pi session, so no run sees an earlier one.
-    /// The agent whose Source's intake thread this is, if it is one.
-    nonisolated static func intakeAgent(threadID: String, in db: any DatabaseReader) -> AgentRecord? {
+    nonisolated static func intakeContext(threadID: String, in db: any DatabaseReader) -> CodexChatIntakeContext? {
         try? db.read {
-            try AgentRecord.fetchOne(
-                $0, sql: "SELECT a.* FROM agents a JOIN agent_event_sources s ON s.agentID=a.id WHERE s.id=?", arguments: [threadID]
-            )
+            guard let source = try AgentSourceRecord.fetchOne($0, key: threadID),
+                  let agent = try AgentRecord.fetchOne($0, key: source.agentID) else { return nil }
+            return CodexChatIntakeContext(agent: agent, sourceName: source.name)
         }
     }
 
+    /// The read-only thread for a source, with a fresh Pi session on every run and no ordinary history entry.
     static func intakeThread(_ source: AgentSourceRecord, now: Date, in db: Database) throws -> String {
         guard let current = try AgentSourceRecord.fetchOne(db, key: source.id),
               current.revision == source.revision, current.agentID == source.agentID

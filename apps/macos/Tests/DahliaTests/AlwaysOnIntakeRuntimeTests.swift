@@ -282,7 +282,8 @@
                 await drain(fixture, at: now.addingTimeInterval(1200))
 
                 let thread = try await fixture.service.loadThread(id: fixture.source)
-                #expect(thread.title == "intake-mail" && thread.isReadOnly && thread.intakeAgent != nil)
+                #expect(thread.title == "intake-mail" && thread.isReadOnly && thread.intakeContext != nil)
+                #expect(thread.intakeContext?.sourceName == "Mail")
                 // Both runs stay in the one thread, each opening a new Pi session there.
                 #expect(thread.messages.filter { $0.role == .user }.map(\.startsFreshSession) == [true, true])
                 let launches = fixture.pi.launches.all.filter { $0.profile == .intake }
@@ -308,6 +309,8 @@
                 await fixture.service.drainAlwaysOn()
                 let transport = await fixture.transports.transport(at: 0)
                 _ = await transport.command { $0["type"] == .string("extension_ui_response") && $0["id"] == .string("r2") }
+                let attached = try await fixture.service.attach(threadID: fixture.source)
+                #expect(attached?.snapshot?.intakeContext?.sourceName == "Mail")
                 await fixture.service.overflowIntakeDisplayReaders(threadID: fixture.source)
                 await transport.emit(TestPiTransport.assistantEnd("Recorded."))
                 await transport.emit(TestPiTransport.settled())

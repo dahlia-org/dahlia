@@ -413,7 +413,7 @@ actor PiChatService: CodexChatServicing {
                 isReadOnly: record.scheduleID != nil || Self.isRetiredBotThread(record.id, in: store.dbQueue),
                 parentThread: parent,
                 lastItemSeq: page.lastItemSeq,
-                intakeAgent: AgentInboxService.intakeAgent(threadID: record.id, in: store.dbQueue)
+                intakeContext: AgentInboxService.intakeContext(threadID: record.id, in: store.dbQueue)
             )
         }.value
     }

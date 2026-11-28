@@ -15,8 +15,8 @@ struct CodexChatHeader: View {
     var onOpenParent: (() -> Void)?
     /// An agent's thread reads `Agents / <its icon and name>` instead of `Dahlia AI / <title>`.
     var agent: AgentRecord?
-    /// A thread of the agent other than its conversation, such as an intake thread, adds ` / <title>`.
-    var agentThreadTitle: String?
+    /// Intake threads show their configured source name with an intake icon.
+    var intakeSourceName: String?
     @State private var isParentHovered = false
 
     var body: some View {
@@ -46,11 +46,15 @@ struct CodexChatHeader: View {
                     Text(agent.name)
                         .lineLimit(1)
                         .layoutPriority(-1)
-                    if let agentThreadTitle {
+                    if let intakeSourceName {
                         Text("/")
                             .foregroundStyle(DahliaDesign.secondaryTextColor)
                             .accessibilityHidden(true)
-                        Text(agentThreadTitle)
+                        Image(systemName: "tray.and.arrow.down")
+                            .dahliaFixedSymbol()
+                            .foregroundStyle(DahliaDesign.secondaryTextColor)
+                            .accessibilityHidden(true)
+                        Text(L10n.chatIntakeSource(intakeSourceName))
                             .foregroundStyle(DahliaDesign.secondaryTextColor)
                             .lineLimit(1)
                             .layoutPriority(-1)

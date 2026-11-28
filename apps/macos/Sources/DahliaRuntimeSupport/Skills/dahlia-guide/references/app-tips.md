@@ -151,7 +151,8 @@ Agents can also read upcoming calendar events and invitation status.
 | Writes to other services | Follow the approval mode | Never | Never | Never |
 
 Each event source's intake runs in one read-only thread, `intake-<source name>`; open it with Intake thread / 取り込みのスレッド
-on the source in the agent's settings. Every run starts a fresh Pi session there, so it never sees earlier runs.
+on the source in the agent's settings. Its header is Agents / <agent name> / <intake icon> Intake: <source name>,
+using the same depth as a subagent thread. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
 Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
 that was not selected into the event inbox.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and

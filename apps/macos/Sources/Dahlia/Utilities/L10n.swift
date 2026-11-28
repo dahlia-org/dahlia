@@ -3405,6 +3405,10 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var dahliaAI: String { String(localized: "Dahlia AI", bundle: bundle) }
     static var newChat: String { String(localized: "New chat", bundle: bundle) }
     static var chatSelectProject: String { String(localized: "Select chat project", bundle: bundle) }
+    static func chatIntakeSource(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeSource", bundle: bundle), locale: .current, source)
+    }
+
     static var chatHistory: String { String(localized: "Chat history", bundle: bundle) }
     static var chatWelcomeTitle: String { String(localized: "How can I help?", bundle: bundle) }
     static var chatConnectorSettings: String { String(localized: "Connector settings", bundle: bundle) }
