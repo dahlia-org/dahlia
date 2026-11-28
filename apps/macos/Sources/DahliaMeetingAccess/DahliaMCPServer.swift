@@ -16,6 +16,11 @@ public final class DahliaMCPServer {
     private let usageTelemetryReporter: (MCPUsageTelemetryEvent) -> Void
     private var initialized = false
     var transcriptWaitTimeout = Duration.seconds(25)
+    /// Where responses and stream notifications go; the stdio helper serializes them on stdout.
+    public var emit: @Sendable (String) -> Void = MCPStandardOutput.write
+    var eventPollInterval: TimeInterval = 0.25
+    var eventHeartbeatRange = 5000 ... 60000
+    lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval)
 
     public init(
         store: MeetingAccessStore,
@@ -62,6 +67,7 @@ public final class DahliaMCPServer {
 
         if request["id"] == nil {
             if method == "notifications/initialized" { initialized = true }
+            if method == "notifications/cancelled" { cancelEventStream(request["params"] as? [String: Any]) }
             return nil
         }
 
@@ -83,6 +89,11 @@ public final class DahliaMCPServer {
             }
         }
         do {
+            if method.hasPrefix("events/") {
+                // Events is defined for 2026-07-28 only; earlier clients keep seeing an unknown method.
+                guard isModern else { return response(id: id, errorCode: -32601, message: "Method not found") }
+                return try handleEventsRequest(method: method, id: id, params: params).map { try modernResponse($0, method: method) }
+            }
             let reply = try handleRequest(method: method, id: id, params: request["params"], isModern: isModern)
             return isModern ? try modernResponse(reply, method: method) : reply
         } catch let error as MeetingAccessError {
@@ -101,7 +112,7 @@ public final class DahliaMCPServer {
             result.removeValue(forKey: "serverInfo")
             result["supportedVersions"] = ["2026-07-28", "2025-06-18"]
             var capabilities = result["capabilities"] as? [String: Any] ?? [:]
-            capabilities["extensions"] = [DahliaMCPSkill.extensionID: [:]]
+            capabilities["extensions"] = [DahliaMCPSkill.extensionID: [:], Self.eventsExtensionID: [:]]
             result["capabilities"] = capabilities
             return response(id: id, result: result)
         case "initialize" where !isModern:
@@ -148,6 +159,7 @@ public final class DahliaMCPServer {
             "resources/list",
             "resources/templates/list",
             "resources/read",
+            "events/list",
         ].contains(method) {
             result["ttlMs"] = 300_000
             result["cacheScope"] = "private"
@@ -710,15 +722,15 @@ public final class DahliaMCPServer {
         return try encoder.encode(value)
     }
 
-    private func response(id: Any, result: Any) -> String {
+    func response(id: Any, result: Any) -> String {
         serialize(["jsonrpc": "2.0", "id": id, "result": result])
     }
 
-    private func response(id: Any, errorCode: Int, message: String) -> String {
+    func response(id: Any, errorCode: Int, message: String) -> String {
         serialize(["jsonrpc": "2.0", "id": id, "error": ["code": errorCode, "message": message]])
     }
 
-    private func serialize(_ object: Any) -> String {
+    func serialize(_ object: Any) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else {
             return #"{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Internal error"}}"#
         }

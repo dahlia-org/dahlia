@@ -17,6 +17,7 @@
 | Skill | 担当 |
 | --- | --- |
 | dahlia-guide | 要約の入力・スクリーンショット選別・プロンプトの仕組みと、アプリの使い方・設定の案内 |
+| meeting-live-follow（ベータ） | 1件の会議の確定文字起こしを `transcript.segment.finalized` の購読で、保存されるたびに追う。置き換えを受けたら蓄積を作り直す。購読できない client では、使えないことを伝える |
 | meeting-reviewer | 1件の会議を目的に照らして振り返り、タイムスタンプ付きで改善点を示す |
 | meeting-search | 検索パラメーター（`ical_uid`・`attendee`・Project・期間）の使い分けと検索シナリオ |
 | projects-optimizer | Project 構成、meeting assignment、description の改善と Project の分け方 |
@@ -56,11 +57,31 @@ helper は SQLite の完全性と保持 revision を検査し、不足する本�
 
 採択: 2026-09-10。Local / Server の `get_meeting_transcript` は `after` と `wait` を受け付ける。`after` はワークスペース・会議・時間範囲に結び付いた不透明な取得位置で、空の結果でも `next_after` を返す。既読 prefix と世代の検証で編集・削除・再生成・途中への遅延挿入を検出し、利用側へ `after` を外した再取得を要求する。対象は会議全体で、既存の `cursor` と本文フィールドは維持する。`after` と `cursor` は同時指定しない。
 
-`wait=true` は確定文がない場合だけ最大25秒待つ。待機中に DB トランザクションやロックを保持せず、Server は各読み取りで認証・共有権限を再確認し、切断で待機を終了する。本文未保持や認証失敗を新着なしとして扱わない。未確定文の MCP 公開、専用ライブツール、ライブ HTTP / SSE、プレビューストアは持たない。アプリのライブ字幕・音声認識・確定文同期は既存経路を維持する。操作例は [MCP の差分取得とワークスペース](../../live-mcp.md) を参照。
+`wait=true` は確定文がない場合だけ最大25秒待つ。待機中に DB トランザクションやロックを保持せず、Server は各読み取りで認証・共有権限を再確認し、切断で待機を終了する。本文未保持や認証失敗を新着なしとして扱わない。未確定文の MCP 公開、専用ライブツール、ライブ HTTP、プレビューストアは持たない。確定文の push 配信は次節のライブイベントで行う。アプリのライブ字幕・音声認識・確定文同期は既存経路を維持する。操作例は [MCP の差分取得とワークスペース](../../live-mcp.md) を参照。
+
+## ライブイベント
+
+採択: 2026-11-28（同日の見直しで、種別を確定文の 1 つにし、新しい表を使わない形にした）。Local MCP は MCP Events 拡張（`io.modelcontextprotocol/events`、SEP-3415、Beta）を `2026-07-28` の `server/discover` だけで宣言し、`events/list` と push 配信の `events/stream` を提供する。種別は `transcript.segment.finalized` の 1 つ。`events/poll` と webhook は `Unsupported`（`-32026`）、`2025-06-18` では `events/*` を `-32601` にする。
+
+stream は 1 つの会議の現在の確定文字起こしを映す。
+
+- `arguments.meeting_id` は必須。範囲外と存在しない会議は区別せず `-32602`。
+- 開いたら、その時点までの確定文を 1 件ずつ `notifications/events/event` で送り、以後は保存されるたびに送る。順序は会議の中での保存順（commit 順、`rowid`）で、発話時刻の順にはしない。後から確定した少し前の発話を、再接続で飛ばさないため。
+- 各イベントの `cursor` は segment の ID（`seg_...`）。`eventId` は購読と全文再送ごとの識別子を含み、置換後も残る segment が client の重複除去で捨てられないようにする。非 null cursor と `maxAgeMs` の併用は未対応のため `Unsupported`（`-32026`、`feature: "maxAgeMs"`）で拒否し、再送期間を黙って無視しない。null cursor では規格どおり `maxAgeMs` を無視する。client は最後に受け取った `cursor` を `events/stream` の `cursor` に入れて開き直すと、その後の分から受け取る。`cursor` を省くと会議の最初から送る（規格の「null は今から」とは異なる）。
+- 送信済みの位置と既読 prefix の digest は helper のメモリにだけ持つ。再接続時は client が送る segment ID から位置を復元するが、その segment が残っていれば切断中の既読部分の編集・削除は検出できない。中断後に現在の全文を再構築する利用側は、蓄積を捨てて cursor なしで再接続する。新しい表も、アプリ側の記録も持たない。
+- 接続中の置き換えの検出は `get_meeting_transcript` の `after` と同じ既読 prefix の検証（`TranscriptAfter`）を、保存順の列に使う。世代は固定し、同じ会議で次の録音が始まって transcript の記録が新しくなっても、追記だけなら送り直さない。batch 文字起こしによる置換や既読部分の編集・削除を検出したら、`truncated: true` の `notifications/events/active` を送り、全文を最初から送り直す。渡された segment ID が会議にもうない再接続も、最初の `active` を `truncated: true` にして最初から送る。
+- このため、ライブ初版が OFF の録音でも、録音後の最終文字起こしが保存された時点で届く。録音中に届くのは初版が ON のときだけ。
+- payload は `workspace_id`、`meeting_id`、`segment_id`、`text`、`speaker`、`started_at`、`ended_at`、`elapsed_seconds`、`ended_elapsed_seconds`、`timestamp`（`get_meeting_transcript` の segment と同じ値）。`timestamp`（イベントの日時）は発話の終了時刻、なければ開始時刻。
+- helper は開いた stream の会議の確定文を定期的に読み直す。読み取りの同時実行を制限し、長い本文取得中も heartbeat と他の購読の配信を続ける。本文が端末にない Server Workspace の会議は、`get_meeting_transcript` と同じくアプリに取得を依頼する。取得失敗は `notifications/events/error` で通知して再試行する。認証が必要になったり指定したアカウントが削除されたら、`notifications/events/terminated`（`Forbidden`）で閉じる。会議が削除されたり範囲から外れたりしたら、`notifications/events/terminated`（`NotFound`）を送って stream を閉じる。
+- heartbeat は既定 30 秒（5〜60 秒）で、最後に送った segment ID を `cursor` に載せる。同時 stream は 32 本まで（`-32025`）。`notifications/cancelled` の処理後は、その stream へ書かない。
+- 配信の telemetry は持たない。
 
 ## 未適合・未検証
 
 - 未確定: 文書取得・書き込みツールは次段階に置く。安定したブロック ID を備えることが前提だが、ツールの仕様と時期は未確定。
+- 未検証: ライブイベントを Events 対応の実 client で受けた確認。検証は test と手で送る JSON-RPC に限られる。SEP-3415 は Beta で、error code の番号は採択時点の割り当てに依存する。
+- 未確定: 会議より上の単位やカレンダーのイベント、要約完了のイベント。
+- 既知の制約: 各読み取りで会議の確定文全体を読み、既読 prefix の digest を計算する（`get_meeting_transcript` の `wait` と同じ O(n)）。長い会議で負荷が問題になれば、変更の記録を検討する。
 
 ## 却下した案
 
@@ -68,3 +89,8 @@ helper は SQLite の完全性と保持 revision を検査し、不足する本�
 - 親 ID と path の二重正本: rename の fan-out と offline の曖昧性を増やすため。
 - Finder との双方向の階層同期: rename の fan-out と offline の曖昧性を増やすため。
 - 任意の階層と子への type 複製: 製品に必要な範囲を超えるため。
+- 録音の開始・停止のイベント: 不要と判断したため（2026-11-28）。
+- イベントを追記専用の表（`mcp_events`）にアプリが記録する: 録音の開始・停止を配信しないなら、既存の `transcript_segments` と helper のメモリ上の位置で足り、schema とアプリ側の変更が要らないため。
+- `meeting_id` を任意にする: 省略すると、範囲内の全会議の文字起こしをまとめて送ることになるため。
+- 発話時刻の順に送る: 2 系統の音源で少し前の発話が後から確定すると、再接続で飛ばされるため。
+- ライブの確定文だけに限る（置換後の本文は送らない）: client が会議の現在の文字起こしを stream だけで追えるようにするため。
