@@ -146,6 +146,8 @@ final class MCPEventStreams: Sendable {
         var replayID = UUID()
         var isReading = false
         var lastRead = ContinuousClock.now
+        var retryDelay: TimeInterval = 0
+        var retryAt: ContinuousClock.Instant?
         let heartbeatMs: Int
         var lastWrite: ContinuousClock.Instant
         /// Changes on every delivery and differs per opened stream, so a stale read never lands on a reopened id.
@@ -164,6 +166,7 @@ final class MCPEventStreams: Sendable {
     private let store: MeetingAccessStore
     private let emit: @Sendable (String) -> Void
     private let pollInterval: TimeInterval
+    private let retryRange: ClosedRange<TimeInterval>
     private let readQueue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "Dahlia MCP transcript reads"
@@ -172,10 +175,16 @@ final class MCPEventStreams: Sendable {
         return queue
     }()
 
-    init(store: MeetingAccessStore, emit: @escaping @Sendable (String) -> Void, pollInterval: TimeInterval) {
+    init(
+        store: MeetingAccessStore,
+        emit: @escaping @Sendable (String) -> Void,
+        pollInterval: TimeInterval,
+        retryRange: ClosedRange<TimeInterval>
+    ) {
         self.store = store
         self.emit = emit
         self.pollInterval = pollInterval
+        self.retryRange = retryRange
     }
 
     static func key(for requestID: Any) -> String? {
@@ -217,7 +226,8 @@ final class MCPEventStreams: Sendable {
                     write("notifications/events/heartbeat", stream: stream, params: ["cursor": stream.cursor ?? NSNull()])
                     stream.lastWrite = now
                 }
-                if !stream.isReading, state.readCount < readQueue.maxConcurrentOperationCount {
+                if !stream.isReading, stream.retryAt.map({ now >= $0 }) ?? true,
+                   state.readCount < readQueue.maxConcurrentOperationCount {
                     stream.isReading = true
                     stream.lastRead = now
                     state.readCount += 1
@@ -250,6 +260,8 @@ final class MCPEventStreams: Sendable {
             let now = ContinuousClock.now
             switch result {
             case let .success(page):
+                stream.retryDelay = 0
+                stream.retryAt = nil
                 if !page.resumed { restart(&stream, now: now) }
                 for segment in page.segments {
                     stream.cursor = TypeID.encode(segment.id, as: .segment)
@@ -264,6 +276,8 @@ final class MCPEventStreams: Sendable {
                 stream.after = page.next
                 stream.resumeAfter = nil
             case .failure(TranscriptAfterError.changed):
+                stream.retryDelay = 0
+                stream.retryAt = nil
                 // The transcript was replaced (such as by the batch transcript) or edited: send it again from the start.
                 restart(&stream, now: now)
                 stream.after = nil
@@ -281,14 +295,18 @@ final class MCPEventStreams: Sendable {
                 state.streams.removeValue(forKey: stream.key)
                 return
             case let .failure(error):
-                write("notifications/events/error", stream: stream, params: [
-                    "error": [
-                        "code": -32603,
-                        "message": "UpstreamError",
-                        "data": ["reason": (error as? TextContentError)?.rawValue ?? "transcript_unavailable"],
-                    ],
-                ])
-                stream.lastWrite = now
+                if stream.retryDelay == 0 {
+                    write("notifications/events/error", stream: stream, params: [
+                        "error": [
+                            "code": -32603,
+                            "message": "UpstreamError",
+                            "data": ["reason": (error as? TextContentError)?.rawValue ?? "transcript_unavailable"],
+                        ],
+                    ])
+                    stream.lastWrite = now
+                }
+                stream.retryDelay = min(max(stream.retryDelay * 2, retryRange.lowerBound), retryRange.upperBound)
+                stream.retryAt = now.advanced(by: .seconds(stream.retryDelay))
             }
             stream.revision = UUID()
             state.streams[stream.key] = stream

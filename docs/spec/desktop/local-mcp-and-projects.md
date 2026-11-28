@@ -72,7 +72,7 @@ stream は 1 つの会議の現在の確定文字起こしを映す。
 - 接続中の置き換えの検出は `get_meeting_transcript` の `after` と同じ既読 prefix の検証（`TranscriptAfter`）を、保存順の列に使う。世代は固定し、同じ会議で次の録音が始まって transcript の記録が新しくなっても、追記だけなら送り直さない。batch 文字起こしによる置換や既読部分の編集・削除を検出したら、`truncated: true` の `notifications/events/active` を送り、全文を最初から送り直す。渡された segment ID が会議にもうない再接続も、最初の `active` を `truncated: true` にして最初から送る。
 - このため、ライブ初版が OFF の録音でも、録音後の最終文字起こしが保存された時点で届く。録音中に届くのは初版が ON のときだけ。
 - payload は `workspace_id`、`meeting_id`、`segment_id`、`text`、`speaker`、`started_at`、`ended_at`、`elapsed_seconds`、`ended_elapsed_seconds`、`timestamp`（`get_meeting_transcript` の segment と同じ値）。`timestamp`（イベントの日時）は発話の終了時刻、なければ開始時刻。
-- helper は開いた stream の会議の確定文を定期的に読み直す。読み取りの同時実行を制限し、長い本文取得中も heartbeat と他の購読の配信を続ける。本文が端末にない Server Workspace の会議は、`get_meeting_transcript` と同じくアプリに取得を依頼する。取得失敗は `notifications/events/error` で通知して再試行する。認証が必要になったり指定したアカウントが削除されたら、`notifications/events/terminated`（`Forbidden`）で閉じる。会議が削除されたり範囲から外れたりしたら、`notifications/events/terminated`（`NotFound`）を送って stream を閉じる。
+- helper は開いた stream の会議の確定文を定期的に読み直す。読み取りの同時実行を制限し、長い本文取得中も heartbeat と他の購読の配信を続ける。本文が端末にない Server Workspace の会議は、`get_meeting_transcript` と同じくアプリに取得を依頼する。取得失敗は連続する失敗の最初だけ `notifications/events/error` で通知し、1秒から最大30秒まで待ち時間を倍増させて再試行する。待機中も heartbeat は続け、取得に成功したら待ち時間を戻す。認証が必要になったり指定したアカウントが削除されたら、`notifications/events/terminated`（`Forbidden`）で閉じる。会議が削除されたり範囲から外れたりしたら、`notifications/events/terminated`（`NotFound`）を送って stream を閉じる。
 - heartbeat は既定 30 秒（5〜60 秒）で、最後に送った segment ID を `cursor` に載せる。同時 stream は 32 本まで（`-32025`）。`notifications/cancelled` の処理後は、その stream へ書かない。
 - 配信の telemetry は持たない。
 

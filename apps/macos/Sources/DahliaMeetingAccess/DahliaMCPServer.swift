@@ -20,7 +20,8 @@ public final class DahliaMCPServer {
     public var emit: @Sendable (String) -> Void = MCPStandardOutput.write
     var eventPollInterval: TimeInterval = 0.25
     var eventHeartbeatRange = 5000 ... 60000
-    lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval)
+    var eventRetryRange: ClosedRange<TimeInterval> = 1 ... 30
+    lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval, retryRange: eventRetryRange)
 
     public init(
         store: MeetingAccessStore,

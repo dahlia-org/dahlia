@@ -40,7 +40,8 @@ Subscribe to `transcript.segment.finalized` with `arguments: {"meeting_id": "mtg
   the final transcript after recording) or already received text was edited. Discard what you accumulated; the whole
   transcript follows from the start.
 - `notifications/events/error` means the transcript could not be read. Report that following is interrupted; the
-  subscription retries automatically.
+  subscription retries automatically, with increasing waits from 1 to 30 seconds. Heartbeats continue; repeated failures
+  stay in the same reported episode until a read succeeds.
 - `notifications/events/terminated` means the Meeting is gone or authorization is required. Stop and report the reason.
 - Cancel the subscription when the user asks you to stop following.
 

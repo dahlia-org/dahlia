@@ -40,6 +40,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 7]) }
             // Commit order, not utterance time: the second segment started earlier but was confirmed later.
             let first = try fixture.addSegment(meeting: fixture.meetingA1, text: "first", startedAfter: 10)
             let second = try fixture.addSegment(meeting: fixture.meetingA1, text: "second", startedAfter: 5)
@@ -70,6 +71,7 @@ import Synchronization
         func meetingIDIsRequiredAndCannotLeaveTheScope() throws {
             let fixture = try EventsFixture()
             let server = try fixture.server(workspaceID: fixture.workspaceB)
+            defer { server.cancelEventStream(["requestId": 5]) }
             func code(_ line: String) throws -> Int? {
                 try (Self.json(server.handleLine(line))["error"] as? [String: Any])?["code"] as? Int
             }
@@ -88,6 +90,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             let seen = try [fixture.addSegment(meeting: fixture.meetingA1, text: "a"), fixture.addSegment(meeting: fixture.meetingA1, text: "b")]
             let missed = try fixture.addSegment(meeting: fixture.meetingA1, text: "c")
             let cursor = TypeID.encode(seen[1], as: .segment)
@@ -103,6 +106,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             try fixture.addSegment(meeting: fixture.meetingA1, text: "live 1")
             try fixture.addSegment(meeting: fixture.meetingA1, text: "live 2")
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
@@ -126,6 +130,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             func liveTranscript() -> TranscriptInfo {
                 TranscriptInfo(
                     id: .v7(),
@@ -151,6 +156,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             let current = try fixture.addSegment(meeting: fixture.meetingA1, text: "current")
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1, cursor: TypeID.encode(UUID.v7(), as: .segment)))
             let messages = try await lines.wait { $0.contains(where: Self.isEvent) }
@@ -164,6 +170,9 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer {
+                for id in [1, "1"] as [Any] { server.cancelEventStream(["requestId": id]) }
+            }
             #expect(server.handleLine(Self.stream(1, meeting: fixture.meetingA1)) == nil)
             #expect(server.handleLine(Self.stream("1", meeting: fixture.meetingA1)) == nil)
             _ = try await lines.wait { $0.count == 2 }
@@ -179,6 +188,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
             try fixture.write { db in _ = try MeetingRecord.deleteOne(db, key: fixture.meetingA1) }
             let messages = try await lines.wait { $0.contains { $0["method"] as? String == "notifications/events/terminated" } }
@@ -191,6 +201,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             server.eventHeartbeatRange = 1 ... 60000
             let segment = try fixture.addSegment(meeting: fixture.meetingA1, text: "only")
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1, heartbeatMs: 20))
@@ -207,6 +218,9 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer {
+                for id in 100 ..< 100 + MCPEventStreams.maximumCount { server.cancelEventStream(["requestId": id]) }
+            }
             func error(_ line: String) throws -> [String: Any] { try #require(Self.json(server.handleLine(line))["error"] as? [String: Any]) }
             let unknown = try error(Self.request(1, "events/stream", ["name": "recording.started"]))
             #expect(unknown["code"] as? Int == -32023)
@@ -234,6 +248,7 @@ import Synchronization
             let fixture = try EventsFixture()
             let lines = Lines()
             let server = try fixture.server(lines: lines)
+            defer { server.cancelEventStream(["requestId": 1]) }
             let first = try fixture.addSegment(meeting: fixture.meetingA1, text: "retained")
             let second = try fixture.addSegment(meeting: fixture.meetingA1, text: "old")
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
@@ -269,6 +284,7 @@ import Synchronization
                 try db.execute(sql: "DELETE FROM transcript_segment_bodies WHERE segmentId = ?", arguments: [segment])
             }
             let server = try fixture.server(lines: lines, textResolver: { _, _ in throw failure })
+            defer { server.cancelEventStream(["requestId": 1]) }
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
             let errors = try await lines.wait { $0.contains { $0["method"] as? String == "notifications/events/error" } }
             let message = try #require(errors.first { $0["method"] as? String == "notifications/events/error" })
@@ -285,6 +301,46 @@ import Synchronization
         }
 
         @Test
+        func persistentReadFailuresBackOffAndNotifyOnceUntilRecovery() async throws {
+            let fixture = try EventsFixture()
+            let lines = Lines()
+            let attempts = Mutex<[ContinuousClock.Instant]>([])
+            let segment = try fixture.addSegment(meeting: fixture.meetingA1, text: "saved")
+            try fixture.write { db in
+                try db.execute(sql: "DELETE FROM transcript_segment_bodies WHERE segmentId = ?", arguments: [segment])
+            }
+            let server = try fixture.server(lines: lines, textResolver: { _, _ in
+                attempts.withLock { $0.append(.now) }
+                throw TextContentError.unavailable
+            })
+            defer { server.cancelEventStream(["requestId": 1]) }
+            server.eventRetryRange = 0.04 ... 0.08
+            server.eventHeartbeatRange = 1 ... 60000
+            _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1, heartbeatMs: 20))
+            let messages = try await lines.wait { _ in attempts.withLock { $0.count >= 4 } }
+            let times = attempts.withLock { $0 }
+            try #require(times.count >= 4)
+            #expect(times[1] - times[0] >= .milliseconds(40))
+            #expect(times[2] - times[1] >= .milliseconds(80))
+            #expect(times[3] - times[2] >= .milliseconds(80))
+            #expect(messages.filter { $0["method"] as? String == "notifications/events/error" }.count == 1)
+            #expect(messages.contains { $0["method"] as? String == "notifications/events/heartbeat" })
+
+            try fixture.write { db in
+                try db.execute(sql: "INSERT INTO transcript_segment_bodies(segmentId, text) VALUES (?, 'saved')", arguments: [segment])
+            }
+            _ = try await lines.wait { $0.contains(where: Self.isEvent) }
+            // A later failure is a new episode, even though the cursor and missing body are the same.
+            try fixture.write { db in
+                try db.execute(sql: "DELETE FROM transcript_segment_bodies WHERE segmentId = ?", arguments: [segment])
+            }
+            let secondEpisode = try await lines.wait {
+                $0.filter { $0["method"] as? String == "notifications/events/error" }.count == 2
+            }
+            #expect(!secondEpisode.contains { $0["method"] as? String == "notifications/events/terminated" })
+        }
+
+        @Test
         func unauthorizedBodiesTerminateTheSubscription() async throws {
             let fixture = try EventsFixture()
             let lines = Lines()
@@ -293,6 +349,7 @@ import Synchronization
                 try db.execute(sql: "DELETE FROM transcript_segment_bodies WHERE segmentId = ?", arguments: [segment])
             }
             let server = try fixture.server(lines: lines, textResolver: { _, _ in throw TextContentError.authorizationRequired })
+            defer { server.cancelEventStream(["requestId": 1]) }
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
             let messages = try await lines.wait { $0.contains { $0["method"] as? String == "notifications/events/terminated" } }
             let terminated = try #require(messages.last)
@@ -314,6 +371,7 @@ import Synchronization
                 )
             }
             let server = try fixture.server(lines: lines, accountScope: .account(accountID))
+            defer { server.cancelEventStream(["requestId": 1]) }
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
             try fixture.write { db in
                 try db.execute(
