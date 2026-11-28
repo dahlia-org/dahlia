@@ -376,6 +376,13 @@ struct DahliaBotPanelView: View {
                     Text(DahliaBotPanelModel.summary(source)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 8)
+                // Calendar sources record their signals without an intake run.
+                if source.kind != "calendar" {
+                    Button(L10n.agentOpenIntakeThread, systemImage: "clock.arrow.circlepath") {
+                        Task { await model.openIntakeThread(source) }
+                    }
+                    .labelStyle(.iconOnly)
+                }
                 Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { on in Task { await model.setEnabled(source, enabled: on) } }))
                     .labelsHidden()
             }
@@ -388,10 +395,6 @@ struct DahliaBotPanelView: View {
                 ].joined(separator: " · "))
                     .font(.dahliaSecondary).foregroundStyle(.secondary)
                 Spacer()
-                // Calendar sources record their signals without an intake run.
-                if source.kind != "calendar" {
-                    Button(L10n.agentOpenIntakeThread) { Task { await model.openIntakeThread(source) } }
-                }
                 Button(L10n.edit) { model.edit(source) }
             }
 
