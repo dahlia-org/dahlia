@@ -1387,6 +1387,10 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var notesPlaceholder: String { String(localized: "NotesPlaceholder", bundle: bundle) }
     static var screenshots: String { String(localized: "Screenshots", bundle: bundle) }
     static var transcript: String { String(localized: "Transcript", bundle: bundle) }
+    static var canvas: String { String(localized: "Canvas", bundle: bundle) }
+    static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
+    static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
+    static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }
     static var transcriptEmpty: String { String(localized: "No transcript yet.", bundle: bundle) }
     static func transcriptLoadFailed(_ reason: String) -> String {
         String(localized: "Some transcript could not be loaded: \(reason)", bundle: bundle)
