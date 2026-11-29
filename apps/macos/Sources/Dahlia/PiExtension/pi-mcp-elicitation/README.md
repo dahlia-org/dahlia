@@ -41,6 +41,8 @@ from Pi; `index.ts` is the Pi extension. `openURL` may return a promise and must
 `confirm(context, title, message, signal)` returns a boolean and must dismiss its question when the signal aborts.
 The default export uses Pi's `ctx.ui.confirm`. A host with a separate UI process can inject its own correlated
 open/cancel protocol; Pi's generic RPC confirmation does not notify the host when its signal aborts.
+`wrapTransport(transport, entry)` wraps each transport once more, for another package that works on the same connection
+(pi-mcp-events, for example).
 
 ## Test
 

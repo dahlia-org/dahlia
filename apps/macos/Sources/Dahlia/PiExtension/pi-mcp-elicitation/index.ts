@@ -28,8 +28,11 @@ async function loadRuntime(): Promise<any> {
 
 export type Confirm = (context: any, title: string, message: string, signal?: AbortSignal) => Promise<boolean>;
 
-/** Hosts can inject a UI adapter that carries cancellation across their own process boundary. */
-export function createMCPElicitationExtension(options: { confirm?: Confirm } = {}) {
+/**
+ * Hosts can inject a UI adapter that carries cancellation across their own process boundary, and wrap each transport
+ * once more, for another package that works on the same connection.
+ */
+export function createMCPElicitationExtension(options: { confirm?: Confirm; wrapTransport?: (transport: any, entry: any) => any } = {}) {
   return async function (pi: any) {
     let context: any;
     pi.on("session_start", (_event: any, ctx: any) => {
@@ -61,8 +64,10 @@ export function createMCPElicitationExtension(options: { confirm?: Confirm } = {
       )) === true,
     };
     return createMcpExtension({
-      createTransport: (entry: any, cwd: string, authProvider: any) =>
-        withElicitation(runtime.createDefaultTransport(entry, cwd, authProvider), entry.name, prompt, openInBrowser),
+      createTransport: (entry: any, cwd: string, authProvider: any) => {
+        const transport = withElicitation(runtime.createDefaultTransport(entry, cwd, authProvider), entry.name, prompt, openInBrowser);
+        return options.wrapTransport?.(transport, entry) ?? transport;
+      },
     })(pi);
   };
 }

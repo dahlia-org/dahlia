@@ -29,6 +29,12 @@ Live follow needs a client that can subscribe to MCP Events from this server: `s
 by the client, not a tool call. When your client cannot subscribe, tell the user live follow is not available in this
 client yet.
 
+In Dahlia's own chat the tools are `subscribe_mcp_events` (with `server: "dahlia"`), `read_mcp_events` and
+`unsubscribe_mcp_events`. Events do not arrive between your turns there: after subscribing, keep calling
+`read_mcp_events` (it waits for new speech) for as long as you follow the Meeting, and report between calls. Its
+`truncated` and `ended` items are the `truncated: true` and `terminated` notifications below. Tell the user that
+following stops when your turn ends, and that they can stop you at any time.
+
 Subscribe to `transcript.segment.finalized` with `arguments: {"meeting_id": "mtg_..."}`.
 
 - First you get every segment saved so far, then each newly saved one, in the order they were saved.

@@ -25,7 +25,7 @@
 - 置き換えの検出は `get_meeting_transcript` の `after` と同じ `TranscriptAfter.page`（既読 prefix の digest 検証）を、保存順の列に使う。世代は固定値にし、同じ会議で次の録音が始まって transcript の記録が新しくなっても、追記だけなら送り直さない。
 - 再接続の位置は、渡された segment ID の保存順の位置の次から。開いた時点で segment が会議になければ、最初の `active` を `truncated: true` にして最初から送る。cursor の segment が残っていれば切断中の既読部分の変更は検出できないため、中断後の現在状態を再構築する利用側は、蓄積を捨てて cursor なしで再接続する。
 - 配信は `MCPEventStreams` のスケジューラが 250ms 間隔で heartbeat と読み取りを開始する。読み取りは別の worker で最大4件を同時実行し、長い本文取得が他の購読の heartbeat を止めない。stdout への書き込みは lock で直列化する。会議が消えたら `notifications/events/terminated` を送って閉じる。
-- 同梱 skill `meeting-live-follow`（ベータ、2026-11-29 にユーザーが追加を依頼）が、購読で会議を追う手順を案内する。Events 非対応の client 向けのフォールバックは持たない。内蔵チャットの Pi の MCP Events 対応は別途入れる予定。
+- 同梱 skill `meeting-live-follow`（ベータ、2026-11-29 にユーザーが追加を依頼）が、購読で会議を追う手順を案内する。Events 非対応の client 向けのフォールバックは持たない。内蔵チャットの Pi は、同梱の `pi-mcp-events` で購読する（2026-11-29）。
 - `server/discover` での宣言、`events/list`、heartbeat、`notifications/cancelled`、`events/poll` / webhook の `-32026`、同時 stream の上限（32）は最初の実装のまま。
 
 ## 完了条件

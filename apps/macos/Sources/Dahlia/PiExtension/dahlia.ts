@@ -19,6 +19,7 @@ import { registerLearningTools, learningTools } from "./learning-tools.ts";
 import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
+import { mcpEventTools } from "./pi-mcp-events/index.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -431,6 +432,14 @@ export default async function (pi: any) {
       // Only interactive chat reaches here with these tools; the profiles above block every non-MCP name.
       if (mcpResourceTools.includes(name) && tool?.sourceInfo?.path === mcpExtension) {
         return allowsMcpResourceTool(name, event.input, chatMcpServers)
+          ? undefined
+          : block("Specify an explicit server registered for this Dahlia chat.");
+      }
+
+      // Listing and subscribing name a server, which must be one of this chat's, like the resource tools. Receiving
+      // events only reads, so it needs no approval. A subscription ID exists only for a server that passed this check.
+      if (mcpEventTools.includes(name) && tool?.sourceInfo?.path === mcpExtension) {
+        return mcpEventTools.indexOf(name) > 1 || chatMcpServers.has(String(event.input?.server))
           ? undefined
           : block("Specify an explicit server registered for this Dahlia chat.");
       }

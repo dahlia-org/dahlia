@@ -1,0 +1,16 @@
+{
+  "name": "pi-mcp-events",
+  "version": "0.1.0",
+  "description": "MCP Events for Pi: the agent subscribes to an event type of a connected MCP server and reads what arrives, by push or poll.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["pi-package", "mcp", "events"],
+  "engines": { "node": ">=22.19.0" },
+  "scripts": { "test": "node --test test/*.test.ts" },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}

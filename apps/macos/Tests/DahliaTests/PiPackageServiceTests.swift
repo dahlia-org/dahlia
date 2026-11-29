@@ -60,6 +60,13 @@ import Foundation
         }
 
         @Test
+        func mcpEventsIsBundled() throws {
+            let package = try PiBundle.resourceURL("pi-mcp-events")
+            #expect(FileManager.default.fileExists(atPath: package.appending(path: "package.json").path))
+            #expect(FileManager.default.fileExists(atPath: package.appending(path: "index.ts").path))
+        }
+
+        @Test
         func webAccessSettingsDefaultWebSearchOffAndKeepOtherSettings() throws {
             let agent = FileManager.default.temporaryDirectory.appending(path: "PiWebAccess-\(UUID())")
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
