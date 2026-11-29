@@ -27,7 +27,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 - 1 回の呼び出しは 50 操作・引数 1 MiB まで。超過は書き込み transaction の前に拒否し、録音と同じ SQLite を長く握らない。
 - 同じ `id` の更新は後勝ちで、競合は検出しない。書き手は AI だけである。
 - 応答は `revision`、適用後の `block_ids`、独立ウィンドウを開く `canvas_url`。利用者が Canvas を削除した後の更新は新しい Canvas を作るので、AI は自分の描いたブロックが `block_ids` にないことで削除に気づく。削除を記録して再作成を拒否する仕組みは持たない。
-- 記法は tool の説明文と入力 schema に載せる。skill を読まないエージェントにも届く唯一の経路だからである。同梱 skill `meeting-canvas` は使い方の補足で、read-only の helper では一覧から外す。
+- 記法は tool の説明文と入力 schema に載せる。skill を読まないエージェントにも届く唯一の経路だからである。同梱 skill `meeting-canvas` は使い方とデザインの補足（原則、ページ例、`html` の実装例を `references/` に持つ）で、read-only の helper では一覧から外す。
 - 書き込み後、helper は会議ごとの通知（`com.dahlia.canvas.changed.<会議 ID>`）を送る。Workspace の通知はサイドバーの監視を全部張り直すので使わない。
 
 ## 実行プロファイルと承認
