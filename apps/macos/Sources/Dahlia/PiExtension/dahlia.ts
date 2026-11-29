@@ -20,6 +20,7 @@ import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
+import { deniedToolPattern } from "./worker-tools.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -77,6 +78,8 @@ function openAIFormat(payload: any) {
 const readOnlyDahliaTool = /^mcp__dahlia__(get|query|list|search)_/;
 // The MCP servers Dahlia registered for this chat (its own and the user's); any other server is blocked.
 const chatMcpServers = new Set<string>(JSON.parse(env.DAHLIA_PI_MCP_SERVERS ?? "[]"));
+// The tool patterns an agent denied the worker this process runs, if it is one.
+const workerDeniedTools: string[] = JSON.parse(env.DAHLIA_PI_WORKER_DENIED_TOOLS || "[]");
 // The extension that connects MCP servers: Pi's own, or pi-mcp-elicitation in its place. Pi names it as the tools' source.
 const mcpExtension = env.DAHLIA_PI_MCP_EXTENSION || "builtin:mcp";
 
@@ -389,6 +392,8 @@ export default async function (pi: any) {
 
     pi.on("tool_call", async (event: any, ctx: any) => {
       const name = event.toolName;
+      const deniedBy = deniedToolPattern(name, workerDeniedTools);
+      if (deniedBy) return block(`This agent does not let its workers use this tool (${deniedBy}).`);
       const profile = env.DAHLIA_PI_PROFILE ?? "interactive";
       if (profile === "review" && !["memory", "skills_list", "skill_view", "skill_manage"].includes(name)) {
         return block("This tool is unavailable during background review.");

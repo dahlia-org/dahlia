@@ -1040,8 +1040,10 @@ actor PiChatService: ChatServicing {
                 )
             }
         }
-        let serverNames = ["dahlia"] + scopedServers
-        let serverConfiguration = try HermesLearning.json(mcpServers.filter { scopedServers.contains($0.key) })
+        // An agent's worker goes without the tools the agent turned off for its workers.
+        let workerDenied = try workerDeniedTools(threadID)
+        let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: workerDenied)
+        let serverConfiguration = try HermesLearning.json(mcpServers.filter { serverNames.contains($0.key) })
         // `--no-extensions` also drops Pi's MCP extension; explicitly enable it and the tools chat may call.
         let isChild = (try? history().thread(id: threadID, accountID: AppAccount.key).parentThreadID) != nil
         let omnigentConnectionID = omnigentConnection()
@@ -1058,11 +1060,11 @@ actor PiChatService: ChatServicing {
         let agentURL = try agentLocator.agentURL()
         // A scheduled run only reads approved sources. Pi reads a missing web search setting as on, Dahlia as off.
         let webAccessURL = AgentWebAccessSettings.entryURL(agentURL: agentURL)
-        let webAccess = profile == .interactive
+        let webAccess = profile == .interactive && !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied)
             && FileManager.default.fileExists(atPath: webAccessURL.path) && (try? AgentWebAccessSettings.writeDefault(agentURL: agentURL)) != nil
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? AgentMCPElicitationSettings.entryURL().path) ?? "builtin:mcp"
-        let tools = profile.fileTools + learningTools + (profile == .interactive ? threadTools : [])
+        let profileTools = profile.fileTools + learningTools + (profile == .interactive ? threadTools : [])
             // Super Agent's delegated task is a helper: it only reads threads, like any child.
             + (profile == .bot ? (isChild ? Self.readThreadTools : PiExecutionProfile.botTools + Self.readThreadTools + Self.manageThreadTools) : [])
             + (webAccess ? AgentWebAccessSettings.toolNames : []) + serverNames.map { "mcp__\($0)__*" }
@@ -1071,6 +1073,7 @@ actor PiChatService: ChatServicing {
             // pi-mcp-events' tools, for subscribing to a server's events; dahlia.ts limits them to these servers too. An
             // agent, whose only server is Dahlia, follows a meeting with them.
             + (profile == .interactive || profile == .bot && !isChild ? Self.mcpEventToolNames : [])
+        let tools = AgentWorkerTools.tools(profileTools, denied: workerDenied)
         // The extension registers the sign-ins named by this process snapshot.
         let agentName = agent(ofThread: threadID)?.name ?? ""
         var arguments = sessionArguments + [
@@ -1110,6 +1113,8 @@ actor PiChatService: ChatServicing {
                 environment: [
                     "DAHLIA_PI_MEMORY_ENABLED": memoryEnabled ? "1" : "0",
                     "DAHLIA_PI_ALLOWED_TOOLS": HermesLearning.json(allowedTools),
+                    // Patterns narrower than a whole tool or server, which `--tools` cannot drop; the extension blocks them.
+                    "DAHLIA_PI_WORKER_DENIED_TOOLS": HermesLearning.json(workerDenied),
                     "DAHLIA_PI_MCP_COMMAND": String(decoding: JSONEncoder().encode(mcpCommand), as: UTF8.self),
                     // The only MCP servers whose tools chat may call; the extension blocks every other server.
                     "DAHLIA_PI_MCP_SERVERS": String(decoding: JSONEncoder().encode(serverNames), as: UTF8.self),
@@ -1171,7 +1176,7 @@ actor PiChatService: ChatServicing {
             profile: profile, memoryEnabled: memorySetting, allowedTools: Set(allowedTools), mcpConnections: mcp.mcpConnectionIDs,
             omnigentConnectionID: omnigentConnectionID,
             // `omnigent` names the approvals of `omni_create_session`.
-            mcpServers: Set(serverNames + (threadTools.contains("omni_create_session") ? ["omnigent"] : []))
+            mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []))
         )
         Task { await self.pump(threadID: threadID, processID: processID, connection: connection) }
         if let name = pendingNames.removeValue(forKey: threadID) {

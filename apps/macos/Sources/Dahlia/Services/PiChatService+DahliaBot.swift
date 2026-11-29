@@ -189,6 +189,21 @@ extension PiChatService {
         return raw.flatMap(ChatApprovalMethod.init(rawValue:))
     }
 
+    /// The tool patterns the user denied the workers of the agent whose Task `threadID` is, or a thread delegated under
+    /// that Task; empty for any other thread. A failed read fails the launch rather than lifting the limits.
+    func workerDeniedTools(_ threadID: String) throws -> [String] {
+        let raw = try history().dbQueue.read {
+            try String.fetchOne($0, sql: """
+            WITH RECURSIVE up(id, parentThreadID) AS (
+                SELECT id, parentThreadID FROM chat_threads WHERE id=?
+                UNION ALL SELECT t.id, t.parentThreadID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
+            )
+            SELECT a.workerDeniedTools FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
+            """, arguments: [threadID])
+        }
+        return try raw.map { try JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+    }
+
     /// The agent a thread belongs to: its current conversation, an earlier one, or a task it delegated.
     func agent(ofThread threadID: String) -> AgentRecord? {
         try? history().dbQueue.read {

@@ -16,13 +16,20 @@ final class AgentsModel {
         var color = AgentAvatar.defaultColor
         /// The first `SOUL.md`; only a new agent takes it here, later it is edited in the side panel.
         var soul = ""
+        /// The `AgentWorkerTools` patterns its workers go without; only a new agent takes them here, later the side panel.
+        var workerDeniedTools: [String] = []
     }
+
+    /// The template gallery shown in place of the New agent card. Closing it returns to the card when it was opened from
+    /// there, or else closes both.
+    enum TemplateGallery: Equatable { case fromEditor, alone }
 
     private(set) var summaries: [PiChatService.AgentSummary] = []
     /// Each agent's open Item count, kept current by `observeOpenItems` rather than the rows' periodic reload.
     private(set) var openItems: [String: Int] = [:]
     private(set) var hasLoaded = false
     var draft: Draft?
+    var templateGallery: TemplateGallery?
     var pendingDeletion: AgentRecord?
     var error: String?
     private(set) var isBusy = false
@@ -72,19 +79,36 @@ final class AgentsModel {
         return summaries.first { $0.agent.threadID == threadID }?.agent
     }
 
-    func newAgent(from template: AgentTemplate? = nil) {
+    func newAgent() {
         error = nil
-        draft = template.map { Draft(name: $0.name, avatar: $0.avatar, color: $0.color, soul: $0.soul) } ?? Draft()
+        templateGallery = nil
+        draft = Draft()
     }
 
-    /// Fills the card being made with a template, replacing what the user typed.
+    /// Opens the template gallery over the window, with a blank New agent card behind it.
+    func browseTemplates() {
+        newAgent()
+        templateGallery = .alone
+    }
+
+    /// Fills the card being made with a template, replacing what the user typed, and shows the card.
     func apply(_ template: AgentTemplate) {
         guard draft?.id == nil else { return }
-        draft = Draft(name: template.name, avatar: template.avatar, color: template.color, soul: template.soul)
+        draft = Draft(
+            name: template.name, avatar: template.avatar, color: template.color, soul: template.soul,
+            workerDeniedTools: template.workerDeniedTools
+        )
+        templateGallery = nil
+    }
+
+    func closeTemplateGallery() {
+        if templateGallery == .alone { draft = nil }
+        templateGallery = nil
     }
 
     func edit(_ agent: AgentRecord) {
         error = nil
+        templateGallery = nil
         draft = Draft(id: agent.id, name: agent.name, avatar: agent.avatar, color: agent.color)
     }
 
@@ -100,7 +124,8 @@ final class AgentsModel {
                 identityModels[id]?.didSaveExternally()
             } else {
                 created = try await service.createAgent(
-                    name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul
+                    name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul,
+                    workerDeniedTools: draft.workerDeniedTools
                 )
             }
             self.draft = nil

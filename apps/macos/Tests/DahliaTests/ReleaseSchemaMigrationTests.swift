@@ -571,6 +571,7 @@
                 """, arguments: [id, Date.now, Date.now])
                 let agent = try #require(try AgentRecord.fetchOne(db, key: "agent"))
                 #expect(!agent.smartRouting && agent.workerApprovalMethod == .autoReview && agent.threadID == id)
+                #expect(agent.workerDeniedTools.isEmpty)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }

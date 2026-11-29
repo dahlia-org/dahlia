@@ -13,8 +13,10 @@ extension PiChatService {
         return name
     }
 
-    /// `soul` becomes the agent's first `SOUL.md`.
-    func createAgent(name: String, avatar: String, color: String, soul: String, now: Date = .now) async throws -> AgentRecord {
+    /// `soul` becomes the agent's first `SOUL.md`; `workerDeniedTools` are the `AgentWorkerTools` patterns its workers go without.
+    func createAgent(
+        name: String, avatar: String, color: String, soul: String, workerDeniedTools: [String] = [], now: Date = .now
+    ) async throws -> AgentRecord {
         let name = try Self.agentName(name)
         guard AgentAvatar.isValid(avatar: avatar, color: color) else { throw PiRuntimeError.invalidProtocolResponse }
         let store = try history()
@@ -25,7 +27,7 @@ extension PiChatService {
         let taken = try await store.dbQueue.read { try Set(String.fetchAll($0, sql: "SELECT directory FROM agents")).union(folders) }
         let agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
-            avatar: avatar, color: color, createdAt: now, updatedAt: now
+            avatar: avatar, color: color, workerDeniedTools: workerDeniedTools, createdAt: now, updatedAt: now
         )
         let home = agentsURL.appending(path: agent.directory, directoryHint: .isDirectory)
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
@@ -82,6 +84,13 @@ extension PiChatService {
     func setAgentWorkerApprovalMethod(_ id: String, _ method: ChatApprovalMethod) throws {
         try history().dbQueue.write {
             try $0.execute(sql: "UPDATE agents SET workerApprovalMethod=? WHERE id=?", arguments: [method.rawValue, id])
+        }
+    }
+
+    /// Takes effect the next time one of its workers' Pi starts; a running worker keeps the tools it started with.
+    func setAgentWorkerDeniedTools(_ id: String, _ denied: [String]) throws {
+        try history().dbQueue.write {
+            try $0.execute(sql: "UPDATE agents SET workerDeniedTools=? WHERE id=?", arguments: [HermesLearning.json(denied), id])
         }
     }
 

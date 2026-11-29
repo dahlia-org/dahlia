@@ -1,0 +1,53 @@
+import SwiftUI
+
+/// The workers' denied tool patterns, as rows for a `Form` section shared by the New agent card and the agent's settings:
+/// the patterns written out, and a switch per common group that adds or removes its patterns there.
+struct AgentWorkerToolsList: View {
+    let servers: [AgentMCPServer]
+    @Binding var denied: [String]
+
+    @State private var text = ""
+    @FocusState private var isEditingText: Bool
+
+    var body: some View {
+        ForEach(AgentWorkerTools.options(servers: servers)) { option in
+            Toggle(isOn: Binding(
+                get: { !option.patterns.allSatisfy(denied.contains) },
+                set: { allowed in
+                    denied = allowed
+                        ? denied.filter { !option.patterns.contains($0) }
+                        : denied + option.patterns.filter { !denied.contains($0) }
+                }
+            )) {
+                Label(option.title, systemImage: option.systemImage)
+            }
+            .toggleStyle(.dahliaSwitch)
+        }
+        TextField(L10n.agentWorkerToolsPatterns, text: $text, prompt: Text(verbatim: "mcp__slack__*, bash"), axis: .vertical)
+            .font(.dahliaBody.monospaced())
+            .focused($isEditingText)
+            .onSubmit(commitText)
+            .onChange(of: isEditingText) { _, isEditing in
+                if !isEditing { commitText() }
+            }
+            // A switch or a saved value replaces the text, except while the user is typing it.
+            .onChange(of: denied, initial: true) { _, denied in
+                if !isEditingText { text = denied.joined(separator: ", ") }
+            }
+    }
+
+    private func commitText() {
+        let patterns = AgentWorkerTools.patterns(text)
+        if patterns != denied { denied = patterns }
+        text = patterns.joined(separator: ", ")
+    }
+
+    /// What the New agent card and the template gallery say about the workers' tools: the switches turned off by name,
+    /// then the other patterns as written.
+    static func summary(_ denied: [String], servers: [AgentMCPServer], locale: Locale) -> String {
+        let off = AgentWorkerTools.options(servers: servers).filter { $0.patterns.allSatisfy(denied.contains) }
+        let covered = Set(off.flatMap(\.patterns))
+        let names = off.map(\.title) + denied.filter { !covered.contains($0) }
+        return names.isEmpty ? L10n.agentWorkerToolsAllAllowed : L10n.agentWorkerToolsDenied(names.formatted(.list(type: .and).locale(locale)))
+    }
+}

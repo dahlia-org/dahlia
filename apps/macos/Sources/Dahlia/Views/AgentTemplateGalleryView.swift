@@ -1,0 +1,116 @@
+import SwiftUI
+
+/// As Orca's bot templates: the templates on the left, the chosen one's details on the right. Using one fills the New
+/// agent card; a blank agent starts it empty.
+struct AgentTemplateGalleryView: View {
+    @Bindable var model: AgentsModel
+    let servers: [AgentMCPServer]
+
+    @Environment(\.locale) private var locale
+    @State private var selectedID = AgentTemplate.all.first?.id
+
+    var body: some View {
+        ZStack {
+            DahliaModalBackdrop(action: model.closeTemplateGallery)
+
+            VStack(spacing: 0) {
+                header
+                Divider()
+                HStack(spacing: 0) {
+                    ScrollView {
+                        VStack(spacing: 2) {
+                            ForEach(AgentTemplate.all) { row($0) }
+                        }
+                        .padding(12)
+                    }
+                    .frame(width: 340)
+                    Divider()
+                    if let template = AgentTemplate.all.first(where: { $0.id == selectedID }) {
+                        detail(template)
+                    }
+                }
+            }
+            .frame(width: 820, height: 540)
+            .dahliaModalSurface()
+        }
+        .transition(.identity)
+        .onExitCommand(perform: model.closeTemplateGallery)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Text(L10n.agentTemplateGallery)
+                .font(.dahliaTitle3)
+                .bold()
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            Button { model.newAgent() } label: {
+                Label(L10n.agentTemplateBlank, systemImage: "plus")
+            }
+            .buttonStyle(.dahlia(.secondary))
+            Button(L10n.close, systemImage: "xmark", action: model.closeTemplateGallery)
+                .labelStyle(.iconOnly)
+                .dahliaFixedSymbol()
+                .buttonStyle(.plain)
+                .help(L10n.close)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
+    }
+
+    private func row(_ template: AgentTemplate) -> some View {
+        let isSelected = template.id == selectedID
+        return Button { selectedID = template.id } label: {
+            HStack(spacing: 12) {
+                AgentAvatarView(avatar: template.avatar, color: template.color, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(template.name).font(.dahliaHeadline).lineLimit(1)
+                    Text(template.summary)
+                        .font(.dahliaSecondary)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .modifier(SidebarNavigationRowModifier(isSelected: isSelected))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func detail(_ template: AgentTemplate) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    AgentAvatarView(avatar: template.avatar, color: template.color, size: 64)
+                    Text(template.name).font(.dahliaTitle2).bold()
+                }
+                Text(template.summary)
+                Button { model.apply(template) } label: {
+                    Text(L10n.agentTemplateUse).frame(maxWidth: .infinity).padding(.vertical, 3)
+                }
+                .buttonStyle(.dahlia(.primary))
+                .keyboardShortcut(.defaultAction)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.agentWorkerTools).font(.dahliaSectionHeader).foregroundStyle(.secondary)
+                    Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: servers, locale: locale))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.agentBotSoul).font(.dahliaSectionHeader).foregroundStyle(.secondary)
+                    Text(template.soul.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.dahliaSecondary)
+                        .textSelection(.enabled)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(DahliaDesign.contentHighlightColor, in: .rect(cornerRadius: 8))
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
