@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   constraints, evolve, isRelevantToSkill, parseObject, parseProposal, parseScore, registerSkillOptimizer, reflectionPrompt, selectFromPareto, splitSkill,
-} from "../Sources/Dahlia/PiExtension/pi-hermes-skills/optimizer.ts";
+} from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/optimizer.ts";
 
 const field = (name, value) => `[[ ## reasoning ## ]]\nok\n\n[[ ## ${name} ## ]]\n${value}\n\n[[ ## completed ## ]]`;
 

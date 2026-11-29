@@ -1,6 +1,7 @@
 packages:
   - apps/desktop
   - apps/desktop-v2
+  - apps/macos/pi-extension-tests
   - apps/server
   - packages/ui
 allowBuilds:

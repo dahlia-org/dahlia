@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { botTools, listedItemIDs, listedSourceURLs, registerEventTools } from '../Sources/Dahlia/PiExtension/event-tools.ts';
+import { botTools, listedItemIDs, listedSourceURLs, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
 
 // korotovsky/slack-mcp-server Message columns; Text contains CSV quoting and an unrelated Slack URL.
 const slackCSVHeader = 'MsgID,UserID,UserName,RealName,Channel,ThreadTs,Text,Time,Permalink,Reactions,BotName,FileCount,AttachmentIDs,HasMedia,Cursor';

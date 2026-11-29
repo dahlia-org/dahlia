@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confirmInHost } from "../mcp-elicitation-confirm.ts";
+import { confirmInHost } from "../../Sources/Dahlia/PiExtension/mcp-elicitation-confirm.ts";
 
 test("host confirmation correlates cancellation and waits for native cleanup", async () => {
   const requests: any[] = [];

@@ -1,0 +1,13 @@
+{
+  "name": "@dahlia-ai/pi-extension-tests",
+  "private": true,
+  "description": "Unit tests for the Pi extension and Pi packages the macOS app bundles in Sources/Dahlia/PiExtension.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts' '../Sources/Dahlia/PiExtension/pi-*/test/*.test.ts'",
+    "check": "pnpm run test"
+  }
+}

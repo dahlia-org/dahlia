@@ -112,7 +112,7 @@
                 )
             }
 
-            // pi-hermes-skills applies the transition rules (test-hermes-skills.mjs); Dahlia exports the records and guards each change.
+            // pi-hermes-skills applies the transition rules (pi-extension-tests: hermes-skills.test.ts); Dahlia exports the records and guards each change.
             let records = try #require(try await service.curatorRecords(account: "a", root: root).objectValue)
             #expect(Set(records.keys) == ["recent", "idle", "old", "fresh-unused", "back", "pinned", "locked", "scheduled", "legacy"])
             #expect(records["scheduled"]?.objectValue?["scheduled"] == .bool(true))

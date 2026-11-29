@@ -1,0 +1,68 @@
+name: Pi Extension CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/pi-extension-ci.yml"
+      - "apps/macos/Sources/Dahlia/PiExtension/**"
+      - "apps/macos/Sources/Dahlia/Resources/*.lproj/Localizable.strings"
+      - "apps/macos/pi-extension-tests/**"
+      - "packages/pi-otel-exporter/**"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/pi-extension-ci.yml"
+      - "apps/macos/Sources/Dahlia/PiExtension/**"
+      - "apps/macos/Sources/Dahlia/Resources/*.lproj/Localizable.strings"
+      - "apps/macos/pi-extension-tests/**"
+      - "packages/pi-otel-exporter/**"
+
+concurrency:
+  group: pi-extension-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pi-extension-tests:
+    name: Pi Extension Tests
+    # Pi runs these packages only on the Mac, and some tests depend on macOS paths such as /tmp -> /private/tmp.
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      # No dependencies: Node runs the TypeScript sources and tests directly.
+      - name: Run tests
+        working-directory: apps/macos/pi-extension-tests
+        shell: bash
+        run: node --run test 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+      - name: Verify tests executed
+        run: grep -Eq "^ℹ pass [1-9][0-9]*$" "$RUNNER_TEMP/test-output.log"
+
+  pi-otel-exporter:
+    name: pi-otel-exporter
+    # The bundle runs in Pi on the Mac, like the packages above.
+    runs-on: macos-26
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/pi-otel-exporter
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+          run_install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: packages/pi-otel-exporter/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # Fails when the bundle committed to the app's PiExtension resources is stale, then runs the tests.
+      - run: pnpm check
