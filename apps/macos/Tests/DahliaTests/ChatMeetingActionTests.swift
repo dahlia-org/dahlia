@@ -6,6 +6,44 @@
 
     @MainActor
     struct ChatMeetingActionTests {
+        @Test
+        func attachingPreservedWindowBeforeFirstAcceptanceKeepsLiveMessages() async throws {
+            let service = TestChatService(mode: .delayTurnHandleIgnoringCancellation, delaysLoad: true, returnsEmptyHistory: true)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = workspace("Live window")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let previous = coordinator.dockedSession
+            previous.draft = "Keep streaming"
+            previous.sendDraft()
+            try #require(await pollUntil { await service.isSendWaiting })
+            #expect(previous.backendThreadID != nil)
+            #expect(previous.messages.isEmpty)
+            #expect(coordinator.sendInNewDockedChat("Create Canvas") == previous.id)
+            coordinator.dockedSession.stop()
+
+            var finishedAttaching = false
+            let attachment = Task {
+                await coordinator.restoreSession(previous)
+                finishedAttaching = true
+            }
+            try #require(await pollUntil {
+                if finishedAttaching { return true }
+                return await service.isLoadWaiting
+            })
+            await service.resumeDelayedSend()
+            try #require(await pollUntil { previous.activeTurnID != nil })
+            // Force an already-started history restore to finish after live rows have been published.
+            if await service.isLoadWaiting { await service.resumeDelayedLoad() }
+            await attachment.value
+            await service.yieldBlockedEvent(.delta(itemID: "item-1", text: "Still streaming"))
+            #expect(await pollUntil { previous.messages.contains { $0.role == .assistant && $0.text.contains("Still streaming") } })
+            #expect(previous.messages.filter { $0.role == .user }.map(\.text) == ["Keep streaming"])
+            #expect(await service.resumedThreadIDs.isEmpty)
+            previous.stop()
+            try #require(await pollUntil { !previous.hasPendingGenerationWork })
+            coordinator.detachedWindowClosed(sessionID: previous.id)
+        }
+
         @Test(arguments: ["text", "image", "meeting", "thread", "preparingImage", "queued"])
         func freshActionKeepsUnsentWorkInDetachedSession(content: String) async throws {
             let service = TestChatService(mode: .complete)

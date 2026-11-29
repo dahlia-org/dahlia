@@ -248,7 +248,7 @@ final class ChatSessionModel: Identifiable {
     }
 
     func restore() async {
-        guard !isRestoring else { return }
+        guard !isRestoring, !hasPendingGenerationWork else { return }
         guard let backendThreadID, messages.isEmpty else {
             await prepare()
             return
@@ -274,6 +274,7 @@ final class ChatSessionModel: Identifiable {
             async let restoredThread = service.resumeThread(id: backendThreadID)
             let (models, thread) = try await (availableModels, restoredThread)
             try await ensureThreadLease(thread.id)
+            guard !hasPendingGenerationWork, messages.isEmpty else { return }
             self.models = models
             apply(thread)
             restoreApprovalMethod(

@@ -1340,6 +1340,7 @@ import Foundation
         private let delaysFreshSessionStart: Bool
         private let availableCommands: [ChatSlashCommand]
         private let delaysLoad: Bool
+        private let returnsEmptyHistory: Bool
         private let earlierPages: [String: ChatMessagePage]
         private let initialEarlierCursor: String?
         private let delaysEarlierMessages: Bool
@@ -1412,6 +1413,7 @@ import Foundation
             commands: [ChatSlashCommand] = [],
             steerErrors: [PiRuntimeError] = [],
             delaysLoad: Bool = false,
+            returnsEmptyHistory: Bool = false,
             restoredApprovalMethod: ChatApprovalMethod? = nil,
             approvalMethodUpdateError: PiRuntimeError? = nil,
             delaysApprovalMethodUpdate: Bool = false,
@@ -1426,6 +1428,7 @@ import Foundation
             self.availableCommands = commands
             self.steerErrors = steerErrors
             self.delaysLoad = delaysLoad
+            self.returnsEmptyHistory = returnsEmptyHistory
             self.restoredApprovalMethod = restoredApprovalMethod
             self.approvalMethodUpdateError = approvalMethodUpdateError
             self.delaysApprovalMethodUpdate = delaysApprovalMethodUpdate
@@ -1500,7 +1503,7 @@ import Foundation
             return ChatThread(
                 id: id,
                 title: "Question",
-                messages: userMessages + assistantMessages,
+                messages: returnsEmptyHistory ? [] : userMessages + assistantMessages,
                 model: nil,
                 reasoningEffort: nil, lastItemSeq: Int64(1 + sentTextBlocks.count * 2)
             )
