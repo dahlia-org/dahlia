@@ -174,16 +174,10 @@ struct DahliaBotPanelView: View {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
         .disabled(!model.areModelSettingsLoaded)
-        Section {
-            AgentWorkerToolsList(
-                servers: model.workerToolServers,
-                denied: Binding(get: { model.workerDeniedTools }, set: { model.setWorkerDeniedTools($0) })
-            )
-        } header: {
-            AgentSectionHeader(title: L10n.agentWorkerTools) { EmptyView() }
-        } footer: {
-            Text(L10n.agentWorkerToolsHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
-        }
+        AgentWorkerToolsList(
+            servers: model.workerToolServers,
+            denied: Binding(get: { model.workerDeniedTools }, set: { model.setWorkerDeniedTools($0) })
+        )
         .disabled(!model.areModelSettingsLoaded)
         soulSection(deleting: agent)
     }

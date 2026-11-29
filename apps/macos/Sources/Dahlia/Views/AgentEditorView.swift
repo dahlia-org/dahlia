@@ -136,11 +136,7 @@ struct AgentEditorView: View {
                 ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: model.isBusy, onClose: cancel)
             }
             Form {
-                Section {
-                    AgentWorkerToolsList(servers: servers, denied: denied)
-                } footer: {
-                    Text(L10n.agentWorkerToolsHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
-                }
+                AgentWorkerToolsList(servers: servers, denied: denied)
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)

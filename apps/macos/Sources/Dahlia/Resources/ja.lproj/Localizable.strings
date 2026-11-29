@@ -2276,10 +2276,13 @@
 "bots.template.supervisor.summary" = "メール・Slack・カレンダーに届いたものを振り分け、必要な仕事をタスクに任せます。";
 "bots.template.liveMeetingAssistant.summary" = "会議を追いかけて要約を続け、知らない用語や話題を調べます。";
 "bots.workerTools" = "ワーカーのツール";
+"bots.workerTools.allowed" = "許可するツール";
+"bots.workerTools.allowedHelp" = "よく使うツール群をまとめて切り替えます。個別の禁止は、下の「詳細な禁止設定」で指定できます。禁止パターンに一致するツールは、スイッチがオンでも使えません。";
+"bots.workerTools.deniedSettings" = "詳細な禁止設定";
 "bots.workerTools.allAllowed" = "すべて許可";
 "bots.workerTools.patterns" = "禁止するツール";
 "bots.workerTools.denied" = "%@ を使わない";
-"bots.workerTools.help" = "「禁止するツール」に書いたツールは、このエージェントのタスクと、タスクが任せたサブエージェントで使えません。ツール名をカンマで区切って書き、* は任意の文字列に一致します（例: mcp__slack__*、mcp__slack__post_*）。スイッチは、そのツール名をここに足したり消したりします。コネクタはサーバー名で指定するので、改名したら書き直してください。1つでも禁止すると、ほかのスレッドの起動・送信と、定期実行の作成もできなくなります。変更は次に起動するワーカーから反映します。";
+"bots.workerTools.help" = "「禁止するツール」に書いたツールは、このエージェントのタスクと、タスクが任せたサブエージェントで使えません。ツール名をカンマで区切って書き、* は任意の文字列に一致します（例: mcp__slack__*、mcp__slack__post_*）。上のスイッチでオフにしたツールも、この一覧に反映されます。コネクタはサーバー名で指定するので、改名したら書き直してください。1つでも禁止すると、ほかのスレッドの起動・送信と、定期実行の作成もできなくなります。変更は次に起動するワーカーから反映します。";
 "bots.workerTool.files" = "ファイルの変更";
 "bots.workerTool.commands" = "コマンドの実行";
 "bots.workerTool.web" = "Web 検索";

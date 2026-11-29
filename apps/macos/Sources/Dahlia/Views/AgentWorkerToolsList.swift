@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The workers' denied tool patterns, as rows for a `Form` section shared by the New agent card and the agent's settings:
-/// the patterns written out, and a switch per common group that adds or removes its patterns there.
+/// Worker tool settings shared by creation and settings: common permission switches and detailed deny patterns.
 struct AgentWorkerToolsList: View {
     let servers: [AgentMCPServer]
     @Binding var denied: [String]
@@ -10,30 +9,42 @@ struct AgentWorkerToolsList: View {
     @FocusState private var isEditingText: Bool
 
     var body: some View {
-        ForEach(AgentWorkerTools.options(servers: servers)) { option in
-            Toggle(isOn: Binding(
-                get: { !option.patterns.allSatisfy(denied.contains) },
-                set: { allowed in
-                    denied = allowed
-                        ? denied.filter { !option.patterns.contains($0) }
-                        : denied + option.patterns.filter { !denied.contains($0) }
+        Section {
+            ForEach(AgentWorkerTools.options(servers: servers)) { option in
+                Toggle(isOn: Binding(
+                    get: { !option.patterns.allSatisfy(denied.contains) },
+                    set: { allowed in
+                        denied = allowed
+                            ? denied.filter { !option.patterns.contains($0) }
+                            : denied + option.patterns.filter { !denied.contains($0) }
+                    }
+                )) {
+                    Label(option.title, systemImage: option.systemImage)
                 }
-            )) {
-                Label(option.title, systemImage: option.systemImage)
+                .toggleStyle(.dahliaSwitch)
             }
-            .toggleStyle(.dahliaSwitch)
+        } header: {
+            AgentSectionHeader(title: L10n.agentWorkerToolsAllowed) { EmptyView() }
+        } footer: {
+            Text(L10n.agentWorkerToolsAllowedHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
         }
-        TextField(L10n.agentWorkerToolsPatterns, text: $text, prompt: Text(verbatim: "mcp__slack__*, bash"), axis: .vertical)
-            .font(.dahliaBody.monospaced())
-            .focused($isEditingText)
-            .onSubmit(commitText)
-            .onChange(of: isEditingText) { _, isEditing in
-                if !isEditing { commitText() }
-            }
-            // A switch or a saved value replaces the text, except while the user is typing it.
-            .onChange(of: denied, initial: true) { _, denied in
-                if !isEditingText { text = denied.joined(separator: ", ") }
-            }
+        Section {
+            TextField(L10n.agentWorkerToolsPatterns, text: $text, prompt: Text(verbatim: "mcp__slack__*, bash"), axis: .vertical)
+                .font(.dahliaBody.monospaced())
+                .focused($isEditingText)
+                .onSubmit(commitText)
+                .onChange(of: isEditingText) { _, isEditing in
+                    if !isEditing { commitText() }
+                }
+                // A switch or a saved value replaces the text, except while the user is typing it.
+                .onChange(of: denied, initial: true) { _, denied in
+                    if !isEditingText { text = denied.joined(separator: ", ") }
+                }
+        } header: {
+            AgentSectionHeader(title: L10n.agentWorkerToolsDeniedSettings) { EmptyView() }
+        } footer: {
+            Text(L10n.agentWorkerToolsHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
+        }
     }
 
     private func commitText() {

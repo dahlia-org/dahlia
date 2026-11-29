@@ -269,6 +269,9 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentTemplateSupervisorSummary: String { String(localized: "bots.template.supervisor.summary", bundle: bundle) }
     static var agentTemplateLiveMeetingAssistantSummary: String { String(localized: "bots.template.liveMeetingAssistant.summary", bundle: bundle) }
     static var agentWorkerTools: String { String(localized: "bots.workerTools", bundle: bundle) }
+    static var agentWorkerToolsAllowed: String { String(localized: "bots.workerTools.allowed", bundle: bundle) }
+    static var agentWorkerToolsAllowedHelp: String { String(localized: "bots.workerTools.allowedHelp", bundle: bundle) }
+    static var agentWorkerToolsDeniedSettings: String { String(localized: "bots.workerTools.deniedSettings", bundle: bundle) }
     static var agentWorkerToolsPatterns: String { String(localized: "bots.workerTools.patterns", bundle: bundle) }
     static var agentWorkerToolsAllAllowed: String { String(localized: "bots.workerTools.allAllowed", bundle: bundle) }
     static var agentWorkerToolsHelp: String { String(localized: "bots.workerTools.help", bundle: bundle) }
