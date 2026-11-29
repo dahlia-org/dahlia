@@ -222,14 +222,17 @@ import Synchronization
             await finish(session, collector)
         }
 
-        @Test
-        func anUnauthorizedExportRetriesOnceWithAFreshToken() async throws {
+        @Test(arguments: [false, true], [false, true])
+        func anUnauthorizedExportRetriesOnceWithAFreshToken(oversized: Bool, announced: Bool) async throws {
             let account = ProviderAccount.databricks(connectionID: UUID())
             let tokens = TokenLog()
+            let errorBody = oversized ? Data(repeating: 1, count: 64 * 1024 + 1) : Data()
             let (collector, session) = collector([account: destination(signals: [.traces]) { force in
                 tokens.values.withLock { $0.append(force) }
             }]) { request in
-                request.value(forHTTPHeaderField: "Authorization") == "Bearer token-1" ? .init() : .init(status: 401)
+                request.value(forHTTPHeaderField: "Authorization") == "Bearer token-1" ? .init() : .init(
+                    status: 401, headers: announced ? ["Content-Length": String(errorBody.count)] : [:], body: errorBody
+                )
             }
             await collector.apply(account)
             await collector.waitForPreparation()
@@ -247,7 +250,7 @@ import Synchronization
         @Test
         func aRejectedExportIsDroppedAfterOneRetry() async throws {
             let account = ProviderAccount.databricks(connectionID: UUID())
-            let (collector, session) = collector([account: destination()]) { _ in .init(status: 401) }
+            let (collector, session) = collector([account: destination()]) { _ in .init(status: 401, body: Data(repeating: 1, count: 64 * 1024 + 1)) }
             await collector.apply(account)
             await collector.waitForPreparation()
             let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))

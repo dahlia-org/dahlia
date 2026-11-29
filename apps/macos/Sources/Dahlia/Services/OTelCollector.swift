@@ -338,6 +338,9 @@ actor OTelCollector {
     private func responseData(for request: URLRequest) async throws -> (Data, URLResponse) {
         let maximumBytes = 64 * 1024
         let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
+        // Error bodies are irrelevant to HTTP recovery and may be arbitrarily large or unreadable.
+        guard let code = (response as? HTTPURLResponse)?.statusCode, (200 ..< 300).contains(code) else { return (Data(), response) }
         guard response.expectedContentLength <= maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
         var data = Data()
         for try await byte in bytes {

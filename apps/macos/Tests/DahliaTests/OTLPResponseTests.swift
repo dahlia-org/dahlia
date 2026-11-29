@@ -25,6 +25,39 @@ import Foundation
             }
         }
 
+        @Test(arguments: [403, 404, 500], [false, true])
+        func oversizedErrorBodiesPreserveHTTPStatus(code: Int, announced: Bool) async throws {
+            let host = "otel-error-\(UUID().uuidString.lowercased()).example"
+            let errorBody = Data(repeating: 1, count: 64 * 1024 + 1)
+            let session = StorageStubURLProtocol.session(host: host) { _ in
+                .init(status: code, headers: announced ? ["Content-Length": String(errorBody.count)] : [:], body: errorBody)
+            }
+            let collector = OTelCollector(session: session, prepare: { account in
+                OTLPDestination(
+                    account: account, endpoints: [.traces: .init(url: URL(string: "https://\(host)/v1/traces")!, headers: [:])],
+                    accessToken: { _ in "token" }, resource: [:], summary: nil
+                )
+            }, exportInterval: .seconds(3600))
+            await collector.apply(.databricks(connectionID: UUID()))
+            await collector.waitForPreparation()
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            _ = await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data([1]))
+            await collector.exportNow()
+            let status = await collector.status.signals[.traces]
+            let expected = switch code {
+            case 403: L10n.tracingPermissionDenied
+            case 404: L10n.tracingSignalNotAccepted
+            default: L10n.tracingRequestFailed(code)
+            }
+            #expect(status?.lastFailure == expected)
+            #expect(status?.lastSuccess == nil)
+            #expect(status?.dropped == 1)
+            #expect(StorageStubURLProtocol.requests(host: host).count == 1)
+            await collector.apply(nil)
+            session.invalidateAndCancel()
+            StorageStubURLProtocol.reset(host: host)
+        }
+
         @Test(arguments: OTLPSignal.allCases, [false, true])
         func partialRejectionsAndOversizedResponsesAreVisible(signal: OTLPSignal, oversized: Bool) async throws {
             let host = "otel-response-\(UUID().uuidString.lowercased()).example"
