@@ -6,7 +6,7 @@
 
 Pi の process は `pi-otel-exporter` で traces・metrics・logs を作り、アプリの OTel collector（`OTelCollector`）が 127.0.0.1 で受けて、選んだプロバイダーアカウントへ転送する。collector はアプリ自身の logs と metrics も同じ送信先へ送る。collector は MainActor の外の actor で、受信・送信・待機のどれも録音・保存・画面・Pi の実行を待たせない。
 
-送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「エージェント → 実行環境 → Pi とチャット」の「トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
+送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「データ → トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
 
 | 送信先 | URL | ヘッダー | token |
 | --- | --- | --- | --- |
@@ -57,8 +57,8 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## Databricks のテーブル
 
-- テーブルは `<catalog>.<schema>.dahlia_desktop_otel_{spans,logs,metrics}` で、同じ schema に送る利用者で共有する。すでにあればそのまま使う。
-- ないときは MLflow の API で作る。experiment `/Users/<メールアドレス>/dahlia-desktop-traces-<catalog>.<schema>` を Dahlia の tag `dahlia.desktop.traceDestination` 付きで作り、`POST /api/5.0/mlflow/tracing/locations`（SQL warehouse の ID を渡す）でテーブルを作り、`POST /api/5.0/mlflow/experiments/<ID>/trace-location:link` で結び付ける。MLflow の tag `mlflow.experiment.databricksTraceDestinationPath` が今の保存先なら作成を省く。Dahlia の tag だけあれば、途中で止まった設定として続きから行う。どちらでもなければ止めて experiment の名前を出す。
+- テーブルは `<catalog>.<schema>.dahlia_v0_otel_{spans,logs,metrics}` で、同じ schema に送る利用者で共有する。すでにあればそのまま使う。
+- ないときは MLflow の API で作る。experiment `/Shared/dahlia-traces-v0` を Dahlia の tag `dahlia.desktop.traceDestination` 付きで作り、`POST /api/5.0/mlflow/tracing/locations`（SQL warehouse の ID を渡す）でテーブルを作り、`POST /api/5.0/mlflow/experiments/<ID>/trace-location:link` で結び付ける。MLflow の tag `mlflow.experiment.databricksTraceDestinationPath` が今の保存先なら作成を省く。Dahlia の tag だけあれば、途中で止まった設定として続きから行う。どちらでもなければ止めて experiment の名前を出す。experiment は利用者が所有しないよう `/Shared` に置いて workspace の全員で共有し、1つの場所にしか結び付けられないため、workspace ごとに送れる schema は1つになる。
 - SQL warehouse は実行中のもの、次に serverless を選び、止まっていれば起動して待つ。アプリは warehouse を作らない。
 - 書き込みが 403 なら、テーブルの `SELECT` と `MODIFY` の付与が要ることを出す。テーブルと experiment は、送信先を外しても接続を削除しても消さない。
 

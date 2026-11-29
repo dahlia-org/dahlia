@@ -119,6 +119,10 @@ struct SettingsDetailView: View {
             )
         case .search:
             SearchSettingsView(database: appDatabase)
+        case .tracing:
+            Form { OTelSettingsSection() }
+                .formStyle(.grouped)
+                .font(.dahliaBody)
         case .meetings, .transcription, .recordingStopDetection, .liveSubtitles, .screenshots, .accountPreferences, .aiSummary:
             MeetingProcessingSettingsView()
         case .meetingLinks:

@@ -95,12 +95,13 @@ extension ProviderAccount {
     }
 }
 
-/// The tables `<catalog>.<schema>.dahlia_desktop_otel_{spans,logs,metrics}`, shared by everyone who sends to that
-/// schema, and the user's MLflow experiment that shows them. MLflow creates the tables (`/api/5.0/mlflow/tracing`,
-/// which its client also calls) and they are reused once they exist. One experiment per user and schema, since an
-/// experiment cannot be linked to a second location; Dahlia's tag lets a setup that stopped halfway resume.
+/// The tables `<catalog>.<schema>.dahlia_v0_otel_{spans,logs,metrics}`, shared by everyone who sends to that
+/// schema, and the shared MLflow experiment that shows them. MLflow creates the tables (`/api/5.0/mlflow/tracing`,
+/// which its client also calls) and they are reused once they exist. The experiment sits under `/Shared` so no user
+/// owns it; since an experiment cannot be linked to a second location, one workspace sends to one schema. Dahlia's tag
+/// lets a setup that stopped halfway resume.
 struct DatabricksTraceLocation: Equatable, Sendable {
-    static let tablePrefix = "dahlia_desktop"
+    static let tablePrefix = "dahlia_v0"
     static let destinationTag = "dahlia.desktop.traceDestination"
     static let mlflowDestinationTag = "mlflow.experiment.databricksTraceDestinationPath"
 
@@ -112,9 +113,7 @@ struct DatabricksTraceLocation: Equatable, Sendable {
         return [.traces: prefix + "spans", .logs: prefix + "logs", .metrics: prefix + "metrics"]
     }
 
-    static func experimentName(userName: String, location: DatabricksCatalogSchema) -> String {
-        "/Users/\(userName)/dahlia-desktop-traces-\(location.catalog).\(location.schema)"
-    }
+    static let experimentName = "/Shared/dahlia-traces-v0"
 
     static func prepare(
         host: URL,
@@ -126,7 +125,7 @@ struct DatabricksTraceLocation: Equatable, Sendable {
         let user = try await DatabricksUser.current(host: host, http: http)
         guard let userID = DatabricksUser.numericID(user.id) else { throw OTelDestinationError.unsupportedUserID }
         let destination = "\(location.catalog).\(location.schema).\(tablePrefix)"
-        let name = experimentName(userName: user.userName, location: location)
+        let name = experimentName
         let result = Self(tables: tables(location), userID: userID)
         var experiment = try await fetchExperiment(name: name, host: host, http: http)
         if let experiment {

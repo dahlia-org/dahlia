@@ -8,16 +8,16 @@ import Synchronization
     struct DatabricksTraceLocationTests {
         private let host = "trace-\(UUID().uuidString.lowercased()).example"
         private static let location = DatabricksCatalogSchema("main.ops")!
-        private static let destination = "main.ops.dahlia_desktop"
-        private static let experiment = "/Users/me@example.com/dahlia-desktop-traces-main.ops"
+        private static let destination = "main.ops.dahlia_v0"
+        private static let experiment = "/Shared/dahlia-traces-v0"
         private static let tables: [OTLPSignal: String] = [
-            .traces: "main.ops.dahlia_desktop_otel_spans", .logs: "main.ops.dahlia_desktop_otel_logs",
-            .metrics: "main.ops.dahlia_desktop_otel_metrics",
+            .traces: "main.ops.dahlia_v0_otel_spans", .logs: "main.ops.dahlia_v0_otel_logs",
+            .metrics: "main.ops.dahlia_v0_otel_metrics",
         ]
         private static let created = StorageStubURLProtocol.Response.json("""
-        {"uc_table_prefix":{"catalog_name":"main","schema_name":"ops","table_prefix":"dahlia_desktop",
-        "spans_table_name":"main.ops.dahlia_desktop_otel_spans","logs_table_name":"main.ops.dahlia_desktop_otel_logs",
-        "metrics_table_name":"main.ops.dahlia_desktop_otel_metrics","location_id":"l1"}}
+        {"uc_table_prefix":{"catalog_name":"main","schema_name":"ops","table_prefix":"dahlia_v0",
+        "spans_table_name":"main.ops.dahlia_v0_otel_spans","logs_table_name":"main.ops.dahlia_v0_otel_logs",
+        "metrics_table_name":"main.ops.dahlia_v0_otel_metrics","location_id":"l1"}}
         """)
 
         /// Answers the setup's requests; `experiment` is the get-by-name response, nil for none.
@@ -54,7 +54,7 @@ import Synchronization
         }
 
         @Test
-        func aNewSchemaGetsTheSharedTablesAndTheUsersTaggedExperiment() async throws {
+        func aNewSchemaGetsTheSharedTablesAndTheSharedTaggedExperiment() async throws {
             defer { StorageStubURLProtocol.reset(host: host) }
             let prepared = try await prepare(experiment: nil)
             #expect(prepared == DatabricksTraceLocation(tables: Self.tables, userID: "42"))
@@ -67,7 +67,7 @@ import Synchronization
             #expect(location["uc_table_prefix"] as? [String: String] == [
                 "catalog_name": "main",
                 "schema_name": "ops",
-                "table_prefix": "dahlia_desktop",
+                "table_prefix": "dahlia_v0",
             ])
             let link = try #require(request("/api/5.0/mlflow/experiments/7/trace-location:link")).jsonBody
             #expect(link["experiment_id"] as? String == "7")
@@ -81,7 +81,7 @@ import Synchronization
             defer { StorageStubURLProtocol.reset(host: host) }
             let prepared =
                 try await prepare(
-                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"mlflow.experiment.databricksTraceDestinationPath","value":"main.ops.dahlia_desktop"}]}}"#
+                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"mlflow.experiment.databricksTraceDestinationPath","value":"main.ops.dahlia_v0"}]}}"#
                 )
             #expect(prepared.tables == Self.tables)
             #expect(paths == ["GET /api/2.0/preview/scim/v2/Me", "GET /api/2.0/mlflow/experiments/get-by-name"])
@@ -92,7 +92,7 @@ import Synchronization
             defer { StorageStubURLProtocol.reset(host: host) }
             _ =
                 try await prepare(
-                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"main.ops.dahlia_desktop"}]}}"#
+                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"main.ops.dahlia_v0"}]}}"#
                 )
             #expect(!paths.contains("POST /api/2.0/mlflow/experiments/create"))
             #expect(paths.contains("POST /api/5.0/mlflow/tracing/locations"))
@@ -100,9 +100,9 @@ import Synchronization
         }
 
         @Test(arguments: [
-            #"{"experiment":{"experiment_id":"7","tags":[{"key":"mlflow.experiment.databricksTraceDestinationPath","value":"other.ops.dahlia_desktop"}]}}"#,
+            #"{"experiment":{"experiment_id":"7","tags":[{"key":"mlflow.experiment.databricksTraceDestinationPath","value":"other.ops.dahlia_v0"}]}}"#,
             #"{"experiment":{"experiment_id":"7","tags":[]}}"#,
-            #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"other.ops.dahlia_desktop"}]}}"#,
+            #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"other.ops.dahlia_v0"}]}}"#,
         ])
         func anExperimentLinkedElsewhereOrNotDahliasStopsTheSetup(experiment: String) async {
             defer { StorageStubURLProtocol.reset(host: host) }
@@ -115,7 +115,7 @@ import Synchronization
             defer { StorageStubURLProtocol.reset(host: host) }
             await #expect(throws: OTelDestinationError.warehouseRequired) {
                 try await prepare(
-                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"main.ops.dahlia_desktop"}]}}"#,
+                    experiment: #"{"experiment":{"experiment_id":"7","tags":[{"key":"dahlia.desktop.traceDestination","value":"main.ops.dahlia_v0"}]}}"#,
                     warehouses: #"{"warehouses":[{"id":"gone","state":"DELETED"}]}"#
                 )
             }

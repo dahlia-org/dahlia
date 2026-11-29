@@ -19,8 +19,6 @@ struct OTelSettingsSection: View {
             if model.selection != nil {
                 statusRows
             }
-        } header: {
-            Text(L10n.agentProviderTracing).font(.dahliaSectionHeader)
         } footer: {
             Text(L10n.tracingDescription)
         }

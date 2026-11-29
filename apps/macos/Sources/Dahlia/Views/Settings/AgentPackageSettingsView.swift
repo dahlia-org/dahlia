@@ -146,7 +146,7 @@ struct AgentPackageSettingsView: View {
             name: "pi-otel-exporter", comment: L10n.otelExporterPackageDescription, icon: Image(systemName: "waveform.path.ecg"),
             isEnabled: .constant(OTelSettingsModel.shared.selection != nil), isLocked: true
         ) {
-            Button(L10n.tracingSettings, systemImage: "gearshape") { navigation.agentSettingsTab = .general }
+            Button(L10n.tracingSettings, systemImage: "gearshape") { navigation.openSettings(category: .tracing) }
                 .labelStyle(.iconOnly)
                 .help(L10n.tracingSettings)
                 .buttonStyle(AgentMCPIconButtonStyle())
