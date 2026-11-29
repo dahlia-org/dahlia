@@ -1341,6 +1341,15 @@ import Foundation
         private let availableCommands: [ChatSlashCommand]
         private let delaysLoad: Bool
         private let returnsEmptyHistory: Bool
+        private let delaysModels: Bool
+        private var delayedModelsContinuation: CheckedContinuation<Void, Never>?
+
+        var isModelsWaiting: Bool { delayedModelsContinuation != nil }
+
+        func resumeDelayedModels() {
+            delayedModelsContinuation?.resume()
+            delayedModelsContinuation = nil
+        }
         private let earlierPages: [String: ChatMessagePage]
         private let initialEarlierCursor: String?
         private let delaysEarlierMessages: Bool
@@ -1414,6 +1423,7 @@ import Foundation
             steerErrors: [PiRuntimeError] = [],
             delaysLoad: Bool = false,
             returnsEmptyHistory: Bool = false,
+            delaysModels: Bool = false,
             restoredApprovalMethod: ChatApprovalMethod? = nil,
             approvalMethodUpdateError: PiRuntimeError? = nil,
             delaysApprovalMethodUpdate: Bool = false,
@@ -1429,6 +1439,7 @@ import Foundation
             self.steerErrors = steerErrors
             self.delaysLoad = delaysLoad
             self.returnsEmptyHistory = returnsEmptyHistory
+            self.delaysModels = delaysModels
             self.restoredApprovalMethod = restoredApprovalMethod
             self.approvalMethodUpdateError = approvalMethodUpdateError
             self.delaysApprovalMethodUpdate = delaysApprovalMethodUpdate
@@ -1471,6 +1482,9 @@ import Foundation
 
         func models(forceRefresh _: Bool) async throws -> [AIModel] {
             modelListings += 1
+            if delaysModels {
+                await withCheckedContinuation { delayedModelsContinuation = $0 }
+            }
             return [Self.model]
         }
 

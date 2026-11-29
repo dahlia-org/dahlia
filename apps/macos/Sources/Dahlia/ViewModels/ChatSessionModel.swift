@@ -222,7 +222,7 @@ final class ChatSessionModel: Identifiable {
         backendThreadID != nil && !isReadOnly && (!messages.isEmpty || earlierMessagesCursor != nil)
     }
 
-    func prepare(forceRefresh: Bool = false) async {
+    func prepare(forceRefresh: Bool = false, preservingError: Bool = false) async {
         // A chat that was hidden when the models changed (it missed `modelsDidChange`) lists the new ones when it shows.
         let modelsGeneration = PiRuntimeService.modelsGeneration.withLock { $0 }
         guard models.isEmpty
@@ -230,7 +230,7 @@ final class ChatSessionModel: Identifiable {
             || preparedModelsGeneration != modelsGeneration
         else { return }
         isLoading = true
-        errorMessage = nil
+        if !preservingError { errorMessage = nil }
         defer {
             isLoading = false
             unsubscribeIfPossible()
@@ -243,14 +243,14 @@ final class ChatSessionModel: Identifiable {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            if !preservingError || errorMessage == nil { errorMessage = error.localizedDescription }
         }
     }
 
     func restore() async {
-        guard !isRestoring, !hasPendingGenerationWork else { return }
-        guard let backendThreadID, messages.isEmpty else {
-            await prepare()
+        guard !isRestoring else { return }
+        guard let backendThreadID, messages.isEmpty, !hasPendingGenerationWork else {
+            await prepare(preservingError: true)
             return
         }
         if restoreSelectionGeneration == nil {

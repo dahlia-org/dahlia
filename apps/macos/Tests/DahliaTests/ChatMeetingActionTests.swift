@@ -6,6 +6,41 @@
 
     @MainActor
     struct ChatMeetingActionTests {
+        @Test(arguments: [false, true])
+        func mountingChatLoadsModelsAndPreservesContextFailure(failsBeforeMount: Bool) async throws {
+            let service = TestChatService(mode: .complete, delaysModels: true)
+            let database = try AppDatabaseManager(path: ":memory:")
+            let origin = workspace("Unavailable")
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = origin
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: ChatMeetingTarget(
+                workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dbQueue
+            ))
+            let session = coordinator.dockedSession
+            if failsBeforeMount {
+                try #require(await pollUntil { !session.hasPendingGenerationWork })
+            } else {
+                #expect(session.isGenerating)
+            }
+            var finishedAttaching = false
+            let attachment = Task {
+                await coordinator.restoreSession(session)
+                finishedAttaching = true
+            }
+            try #require(await pollUntil {
+                if finishedAttaching { return true }
+                return await service.isModelsWaiting
+            })
+            try #require(await pollUntil { !session.hasPendingGenerationWork })
+            await service.resumeDelayedModels()
+            await attachment.value
+            #expect(!session.models.isEmpty)
+            #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
+            #expect(session.hasRetryableSubmission)
+            #expect(await service.sentTextBlocks.isEmpty)
+        }
+
         @Test
         func attachingPreservedWindowBeforeFirstAcceptanceKeepsLiveMessages() async throws {
             let service = TestChatService(mode: .delayTurnHandleIgnoringCancellation, delaysLoad: true, returnsEmptyHistory: true)
