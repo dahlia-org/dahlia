@@ -123,10 +123,10 @@ actor DatabricksVolumeStorage: ProviderStorage {
         try await DatabricksUser.current(host: host, http: http)
     }
 
-    /// The backup folder's path for display. It does not check whether the volume exists yet.
-    func backupPath() async throws -> String {
+    /// The volume's path for display. It does not check whether the volume exists yet.
+    func volumePath() async throws -> String {
         let name = try await Self.volumeName(userID: me().id)
-        return "/Volumes/\(location.catalog)/\(location.schema)/\(name)/\(BackupStorageDestination.directory)"
+        return "/Volumes/\(location.catalog)/\(location.schema)/\(name)"
     }
 
     /// Finds the user's volume, creating it when `create` is true. Nil means it does not exist yet.

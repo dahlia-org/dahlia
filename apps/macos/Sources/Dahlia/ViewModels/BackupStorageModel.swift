@@ -46,9 +46,15 @@ extension ProviderAccount {
 
 extension ProviderAccount {
     /// Where the account keeps backups, for display. Nil while a Databricks connection has no catalog and schema.
-    /// Without the network, the Databricks volume shows its name pattern instead of the user's ID.
     @MainActor
     func backupLocationDescription() async throws -> String? {
+        try await storageLocationDescription().map { "\($0)/\(BackupStorageDestination.directory)" }
+    }
+
+    /// The Drive folder or volume that holds Dahlia's files, for display. Nil while a Databricks connection has no
+    /// catalog and schema. Without the network, the Databricks volume shows its name pattern instead of the user's ID.
+    @MainActor
+    func storageLocationDescription() async throws -> String? {
         switch self {
         case let .google(id):
             return try await L10n.storageGoogleDrivePath(GoogleDriveStorageLocation.load(accountID: id).folderName)
@@ -56,7 +62,7 @@ extension ProviderAccount {
             guard let location = try await DatabricksCatalogSchema.load(connectionID: id) else { return nil }
             let fallback = L10n.storageDatabricksVolumePath(location.catalog, location.schema)
             guard let storage = try? await storage() as? DatabricksVolumeStorage else { return fallback }
-            return await (try? storage.backupPath()) ?? fallback
+            return await (try? storage.volumePath()) ?? fallback
         case .dahlia:
             return nil
         }

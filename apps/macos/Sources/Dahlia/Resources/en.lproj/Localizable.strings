@@ -2325,9 +2325,9 @@
 "settings.storage.open" = "Cloud Storage Settings…";
 "settings.storage.locations" = "Storage Locations";
 "settings.storage.noProviders" = "No provider offers storage. Add Google or Databricks.";
-"settings.storage.googleDrivePath" = "My Drive/%@/backup";
-"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<user ID>/backup";
-"settings.storage.intro" = "Shows the Google Drive folder and Databricks volume where backups are kept.";
+"settings.storage.googleDrivePath" = "My Drive/%@";
+"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<user ID>";
+"settings.storage.intro" = "Shows the Google Drive folder and Databricks volume that Dahlia uses.";
 "settings.storage.locationChangeDescription" = "Folders and volumes have fixed names and are created on the first upload. Databricks needs a catalog and schema before it can be used.";
 
 /* Databricks provider namespace */
