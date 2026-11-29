@@ -833,7 +833,13 @@ for line in sys.stdin:
 
 
 def scoped_mcp_events(pi):
-    # pi-mcp-events runs events/* on the connection Pi's MCP client holds; only this chat's servers may be named.
+    # pi-mcp-events runs events/* on the connection Pi's MCP client holds; only this chat's servers may be named. An
+    # agent (the bot profile) follows meetings with the same tools.
+    for profile in ("interactive", "bot"):
+        scoped_mcp_events_in(pi, profile)
+
+
+def scoped_mcp_events_in(pi, profile):
     with tempfile.TemporaryDirectory() as temporary:
         selected, foreign = Path(temporary) / "selected.log", Path(temporary) / "foreign.log"
         script = """import json,sys
@@ -862,7 +868,7 @@ for line in sys.stdin:
             {"tool": "list_mcp_events", "args": {"server": "selected"}},
             {"tool": "subscribe_mcp_events", "args": {"server": "selected", "name": "EVENT_TYPE_MARKER"}},
             {"text": "done"}], ["--no-session", "--approve", *CHAT_EXTENSIONS, "--tools", "list_mcp_events,subscribe_mcp_events"],
-            {"DAHLIA_PI_MCP_SERVERS": '["selected"]'}, mcp_servers={"selected": config(selected)},
+            {"DAHLIA_PI_MCP_SERVERS": '["selected"]', "DAHLIA_PI_PROFILE": profile}, mcp_servers={"selected": config(selected)},
             project_mcp_servers={"foreign": config(foreign)})
         assert len(results) == 4 and "EVENT_TYPE_MARKER" in results[2] and "subscription_id" in results[3], results
         assert all("explicit server" in result for result in results[:2]), results
@@ -870,7 +876,7 @@ for line in sys.stdin:
         assert "events/" not in foreign.read_text() and "server/discover" not in foreign.read_text(), foreign.read_text()
         assert "events/list" in selected.read_text() and "events/stream" in selected.read_text(), selected.read_text()
         assert not any(method == "approval" for method, _ in bridge), bridge
-    print("PASS: event tools reach only a registered server, on the connection Pi's MCP client holds")
+    print(f"PASS: {profile} event tools reach only a registered server, on the connection Pi's MCP client holds")
 
 
 def main():

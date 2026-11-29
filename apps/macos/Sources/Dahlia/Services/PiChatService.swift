@@ -1068,8 +1068,9 @@ actor PiChatService: ChatServicing {
             + (webAccess ? AgentWebAccessSettings.toolNames : []) + serverNames.map { "mcp__\($0)__*" }
             // Pi's resource tools, such as reading Dahlia MCP's skill:// files; dahlia.ts limits them to these servers.
             + (profile == .interactive ? Self.mcpResourceToolNames : [])
-            // pi-mcp-events' tools, for subscribing to a server's events; dahlia.ts limits them to these servers too.
-            + (profile == .interactive ? Self.mcpEventToolNames : [])
+            // pi-mcp-events' tools, for subscribing to a server's events; dahlia.ts limits them to these servers too. An
+            // agent, whose only server is Dahlia, follows a meeting with them.
+            + (profile == .interactive || profile == .bot && !isChild ? Self.mcpEventToolNames : [])
         // The extension registers the sign-ins named by this process snapshot.
         let agentName = agent(ofThread: threadID)?.name ?? ""
         var arguments = sessionArguments + [

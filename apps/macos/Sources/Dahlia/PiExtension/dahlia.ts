@@ -404,7 +404,8 @@ export default async function (pi: any) {
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.
       if (profile === "bot") {
         if (botTools.bot.some((tool) => tool.name === name) || threadTools.some((tool) => tool.name === name)) return;
-        if (!fileTool && !name.startsWith("mcp__dahlia__")) return block("Super Agent only reads Dahlia's meetings and its home, and works through its own tools.");
+        // Its event tools fall through to the check below, which keeps them to Dahlia, its only server.
+        if (!fileTool && !name.startsWith("mcp__dahlia__") && !mcpEventTools.includes(name)) return block("Super Agent only reads Dahlia's meetings and its home, and works through its own tools.");
         // The files that steer the bot change only through Dahlia; Seatbelt refuses these writes too.
         const path = resolve(process.cwd(), String(event.input?.path ?? ""));
         if (["write", "edit"].includes(name) && dirname(path) === process.cwd() && ["AGENTS.md", "agent.json", "SOUL.md"].includes(basename(path))) {
@@ -429,7 +430,8 @@ export default async function (pi: any) {
           : undefined;
       }
 
-      // Only interactive chat reaches here with these tools; the profiles above block every non-MCP name.
+      // Only interactive chat reaches here with these tools, and the bot with its event tools; the profiles above block
+      // every other non-MCP name.
       if (mcpResourceTools.includes(name) && tool?.sourceInfo?.path === mcpExtension) {
         return allowsMcpResourceTool(name, event.input, chatMcpServers)
           ? undefined
