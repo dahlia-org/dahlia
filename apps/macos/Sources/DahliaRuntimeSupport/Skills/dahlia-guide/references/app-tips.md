@@ -144,6 +144,9 @@ children or manage other threads. A subagent made by a chat with `delegate_task`
 and its approval mode is never looser than its parent's.
 
 Agents can also read upcoming calendar events and invitation status.
+New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
+reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
+Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
 
 | | Chat and workers | Agent | Intake | Scheduled run |
 | --- | --- | --- | --- | --- |
