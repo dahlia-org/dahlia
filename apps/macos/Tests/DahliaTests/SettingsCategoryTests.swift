@@ -88,7 +88,7 @@ import Foundation
             #expect(!SettingsCategory.appearance.matches(L10n.meetingLinkApplications))
             #expect(SettingsCategory.agents.matches(L10n.agentPackages))
             #expect(SettingsCategory.agents.matches("npm"))
-            #expect(SettingsNavigation.visibleSelection(.accountPreferences) == .modelProvider)
+            #expect(SettingsNavigation.visibleSelection(.accountPreferences) == .meetings)
             #expect(SettingsNavigation.visibleSelection(.macInference) == .agents)
             #expect(!SettingsGroup.app.categories.contains(.macInference))
             #expect(SettingsCategory.accountPreferences.label == L10n.accountPreferences)
@@ -156,7 +156,7 @@ import Foundation
             #expect(SettingsNavigation.visibleSelection(.recordingStopDetection) == .meetings)
             #expect(SettingsNavigation.visibleSelection(.instructions) == .agents)
             #expect(SettingsNavigation.visibleSelection(.mcp) == .mcp)
-            #expect(SettingsNavigation.visibleSelection(.aiSummary) == .modelProvider)
+            #expect(SettingsNavigation.visibleSelection(.aiSummary) == .meetings)
             #expect(SettingsNavigation.visibleSelection(.dahliaAccounts) == .agents)
             #expect(SettingsNavigation.visibleSelection(.workspace) == .workspace)
             #expect(SettingsNavigation.visibleSelection(.modelProvider) == .modelProvider)
@@ -188,11 +188,12 @@ import Foundation
             #expect(SettingsCategory.meetings.matches(L10n.translationTargetLanguage))
             #expect(SettingsCategory.modelProvider.matches("  chatGPT \n "))
             #expect(SettingsCategory.calendar.matches("google"))
-            #expect(SettingsCategory.modelProvider.matches(L10n.summaryStyle))
+            #expect(SettingsCategory.meetings.matches(L10n.summaryStyle))
+            #expect(!SettingsCategory.modelProvider.matches(L10n.summaryStyle))
             #expect(SettingsCategory.accountPreferences.matches(L10n.imageAnalysis))
             #expect(SettingsCategory.accountPreferences.matches(L10n.imageAnalysisEnabled))
-            #expect(SettingsCategory.modelProvider.matches(L10n.imageAnalysis))
-            #expect(SettingsCategory.modelProvider.matches(L10n.imageAnalysisEnabled))
+            #expect(SettingsCategory.meetings.matches(L10n.imageAnalysisEnabled))
+            #expect(!SettingsCategory.modelProvider.matches(L10n.imageAnalysisEnabled))
             #expect(SettingsCategory.modelProvider.matches(L10n.modelProvider))
             #expect(SettingsCategory.general.matches(" \n "))
             #expect(!SettingsCategory.general.matches("not-a-setting"))
@@ -217,9 +218,12 @@ import Foundation
             defaults.set(SettingsCategory.macInference.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
             #expect(SettingsNavigation.savedSelection(in: defaults) == .agents)
 
-            for category in [SettingsCategory.accountPreferences, .accountsAndWorkspaces, .aiSummary] {
+            defaults.set(SettingsCategory.accountsAndWorkspaces.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
+            #expect(SettingsNavigation.savedSelection(in: defaults) == .modelProvider)
+
+            for category in [SettingsCategory.accountPreferences, .aiSummary] {
                 defaults.set(category.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-                #expect(SettingsNavigation.savedSelection(in: defaults) == .modelProvider)
+                #expect(SettingsNavigation.savedSelection(in: defaults) == .meetings)
             }
 
             defaults.set(SettingsCategory.recordingStopDetection.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)

@@ -247,6 +247,8 @@ final class MainWindowNavigation {
                 meetingProcessingSelection = .liveTranscription
             case .screenshots:
                 meetingProcessingSelection = .screenshots
+            case .accountPreferences, .aiSummary:
+                meetingProcessingSelection = .summary
             case .agents, .macInference, .dahliaAccounts:
                 agentSettingsTab = .general
             default:

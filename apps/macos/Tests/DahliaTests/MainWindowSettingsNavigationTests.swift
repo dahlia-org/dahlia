@@ -163,10 +163,18 @@
             #expect(navigation.calendarTab == .sources)
         }
 
-        @Test(arguments: [SettingsCategory.accountsAndWorkspaces, .accountPreferences, .aiSummary])
-        func inferenceAndMCPLinksOpenTheirAgentPages(category: SettingsCategory) {
+        @Test(arguments: [SettingsCategory.accountPreferences, .aiSummary])
+        func summaryLinksOpenTheSummaryStep(category: SettingsCategory) {
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general)
             navigation.openSettings(category: category)
+            #expect(navigation.settingsCategory == .meetings)
+            #expect(navigation.meetingProcessingSelection == .summary)
+        }
+
+        @Test
+        func inferenceAndMCPLinksOpenTheirAgentPages() {
+            let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general)
+            navigation.openSettings(category: .accountsAndWorkspaces)
             #expect(navigation.settingsCategory == .modelProvider)
 
             navigation.openSettings(category: .mcp)

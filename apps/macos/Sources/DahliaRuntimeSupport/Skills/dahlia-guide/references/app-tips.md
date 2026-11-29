@@ -84,8 +84,9 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 
 ## Summaries
 
-- Automatic summaries after recording use Summary style / まとめ方 in Agent > Models, which also holds the summary
-  model and the image analysis switch. These app-account settings apply to every Desktop Workspace on this Mac.
+- Automatic summaries after recording use Summary style / まとめ方 in Recording & Transcription / 録音と文字起こし
+  (select Summary Generation / 要約生成 in the data processing diagram), which also holds the summary model; select
+  Image Recognition / 画像認識 for the image analysis switch and model. The choices list the models turned on in Agent > Models. These app-account settings apply to every Desktop Workspace on this Mac.
 - Generate Summary / 要約を生成 opens a dialog where you choose the detail level / 詳細度 for that run. Select several
   Meetings to regenerate their summaries together.
 - The output language is set per Workspace (Settings > Workspace).
@@ -223,6 +224,6 @@ forward · Cmd+1–4 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 | No system audio or screenshots | Settings > Permissions: Screen & System Audio Recording |
 | No microphone audio | Settings > Permissions: Microphone, and the microphone chosen in the recording bar |
 | No screenshots at all | The Screen menu is Not Selected by default; choose a window or the desktop |
-| Summaries or image analysis stay pending | Check Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
+| Summaries or image analysis stay pending | Check Recording & Transcription > Summary Generation / Image Recognition and Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |

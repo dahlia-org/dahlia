@@ -585,7 +585,6 @@ private struct AgentModelSettingsView: View {
                 },
                 subscriptionModelsContent: subscriptionModelRows
             )
-            AccountProcessingSettingsView()
         }
         .formStyle(.grouped)
         .font(.dahliaBody)

@@ -42,7 +42,11 @@ struct MeetingProcessingSettingsView: View {
                     Text(L10n.workspaceSettings)
                         .font(.dahliaSectionHeader)
                 }
-            case .audio, .video, .summary, .imageAnalysis:
+            case .summary:
+                AccountProcessingSettingsView(target: .summary)
+            case .imageAnalysis:
+                AccountProcessingSettingsView(target: .imageAnalysis)
+            case .audio, .video:
                 EmptyView()
             }
         }

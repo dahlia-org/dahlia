@@ -19,13 +19,13 @@ enum SettingsNavigation {
             .general
         case .dahliaAccounts, .macInference, .instructions:
             .agents
-        case .accountsAndWorkspaces, .accountPreferences, .aiSummary:
+        case .accountsAndWorkspaces:
             .modelProvider
         case .workspacePreferences:
             .workspace
         case .eventDisplay:
             .calendar
-        case .transcription, .recordingStopDetection, .liveSubtitles, .screenshots:
+        case .transcription, .recordingStopDetection, .liveSubtitles, .screenshots, .accountPreferences, .aiSummary:
             .meetings
         default:
             selection
