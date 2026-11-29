@@ -29,9 +29,9 @@ actor TestPiTransport: AgentTransport {
         self.onClose = onClose
     }
 
-    init(delaysStartup: Bool) {
+    init(delaysStartup: Bool, reply: @escaping Reply = TestPiTransport.acknowledge) {
         self.delaysStartup = delaysStartup
-        reply = TestPiTransport.acknowledge
+        self.reply = reply
         onClose = {}
     }
 

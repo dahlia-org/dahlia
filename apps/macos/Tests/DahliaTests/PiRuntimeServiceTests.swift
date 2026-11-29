@@ -339,7 +339,10 @@ import os
 
         @Test(arguments: [Bool?.none, false, true], [false, true])
         func resumedChatRequiresConfirmedRestorationBeforeConnecting(reportedReady: Bool?, archived: Bool) async throws {
-            let transport = TestPiTransport(delaysStartup: true)
+            let transport = TestPiTransport(delaysStartup: true) { command in
+                if command["type"]?.stringValue == "prompt", command["message"]?.stringValue == "/session-slim reload" { return [] }
+                return TestPiTransport.acknowledge(command)
+            }
             let pi = TestPiRuntime { _ in transport }
             try FileManager.default.createDirectory(at: pi.rootURL, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
@@ -351,13 +354,19 @@ import os
                 try await pi.service.connect(.init(mode: .chat, cwd: pi.rootURL, arguments: ["--session", file.path]))
             }
             let state = await transport.command("get_state")
+            #expect(await !transport.commands.contains { $0["type"]?.stringValue == "prompt" })
+            try await transport.emit(TestPiTransport.response(id: #require(state["id"])))
+            let reload = await transport.command("prompt")
+            #expect(reload["message"]?.stringValue == "/session-slim reload")
+            let reloadID = try #require(reload["id"])
             if let reportedReady {
                 await transport.emit(TestPiTransport.bridgeRequest(
                     id: "restore-ready", method: "sessionSlimReady", payload: .object(["success": .bool(reportedReady)])
                 ))
-                _ = await transport.command("extension_ui_response")
+                let acknowledgement = await transport.command("extension_ui_response")
+                #expect(acknowledgement["id"]?.stringValue == "restore-ready")
             }
-            try await transport.emit(TestPiTransport.response(id: #require(state["id"])))
+            await transport.emit(TestPiTransport.response(id: reloadID))
             if reportedReady == true {
                 let connection = try await startup.value
                 await pi.service.close(connection)
