@@ -81,10 +81,20 @@ export const learningTools = ["memory", "skills_list", "skill_view", "skill_mana
 
 // App context must follow command/template expansion rather than changing their raw input.
 export function registerContextUpdates(pi: any, bridge: any) {
+  // Memory belongs to this process, not Pi's persisted conversation: disabling memory restarts the process.
+  let memory: string | undefined;
   pi.on("before_agent_start", async (_event: any, ctx: any) => {
-    const content = await bridge(ctx, "context_update", {});
-    if (typeof content === "string" && content) {
-      return { message: { customType: "dahlia-context-update", content, display: false } };
+    const update = await bridge(ctx, "context_update", {});
+    if (typeof update?.memory === "string" && update.memory) memory = update.memory;
+    if (typeof update?.soul === "string" && update.soul) {
+      return { message: { customType: "dahlia-soul-update", content: update.soul, display: false } };
+    }
+  });
+  pi.on("context", (event: any) => {
+    if (memory) {
+      return { messages: [...event.messages, {
+        role: "custom", customType: "dahlia-memory-update", content: memory, display: false, timestamp: Date.now(),
+      }] };
     }
   });
 }

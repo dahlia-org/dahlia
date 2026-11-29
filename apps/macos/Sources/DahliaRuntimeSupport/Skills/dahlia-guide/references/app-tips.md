@@ -131,6 +131,8 @@ network.
   tasks it launches, the helpers it delegates to) never do, and the memory review reads only the user's runs. An agent
   changes its own memory without asking, and the user can undo it from its history.
 - Turning off Use memory / メモリーを使う stops every chat and agent from using or updating memory; saved entries stay.
+  Automatic memory corrections are supplied only to model requests, so resuming the same conversation with memory off
+  does not replay them from its history. Updates to SOUL.md remain part of the conversation independently.
   Deleting an agent deletes its memory, not the shared memory.
 
 ## Memory and skill reviews

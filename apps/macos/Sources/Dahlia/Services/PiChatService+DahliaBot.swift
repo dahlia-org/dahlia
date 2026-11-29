@@ -247,9 +247,10 @@ extension PiChatService {
               let turn = session.turn, !turn.stopRequested else { return .null }
         let memory = memoryUpdate(threadID: threadID)
         sessions[threadID]?.turn?.memoryDelivery = memory?.snapshot
-        let inputs = (botSoulUpdate(threadID: threadID).map { [$0] } ?? []) + (memory.map { [$0.input] } ?? [])
-        let content = Self.textJoined(inputs).first?.textValue ?? ""
-        return content.isEmpty ? .null : .string(content)
+        var update: [String: JSONValue] = [:]
+        if let content = memory?.input.textValue { update["memory"] = .string(content) }
+        if let content = botSoulUpdate(threadID: threadID)?.textValue { update["soul"] = .string(content) }
+        return update.isEmpty ? .null : .object(update)
     }
 
     /// Only an accepted prompt can consume an update; concurrent writes remain pending for the next turn.
