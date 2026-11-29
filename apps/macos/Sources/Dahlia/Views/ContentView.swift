@@ -292,6 +292,7 @@ struct ContentView: View {
                 guard let agent = notification.object as? AgentRecord else { return }
                 mainWindowNavigation.dismissSettingsModal()
                 mainWindowNavigation.dismissSettings()
+                isBotPanelVisible = true
                 MainWindowOpener.shared.openMainWindow()
                 openBotThread(agent)
             }
