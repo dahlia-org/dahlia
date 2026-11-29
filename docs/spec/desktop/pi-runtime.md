@@ -99,6 +99,15 @@ Dahlia の extension は builtin MCP 由来のこの server の tool を通し�
 https（loopback は http も可）以外の URL は確認せずに断る。`-32042` の request は、ページを終えたかを2回目の `confirm` で確かめてから新しい request ID で送り直し、
 利用者が続けなければ元のエラーを返す。待つあいだは progress 通知で Pi の request timeout を延ばす。UI のない process では常に断る。
 Pi の MCP runtime（npm パッケージの `dist/extensions/mcp/runtime.js`）が見つからない Pi（単体バイナリ）では、Pi の MCP をそのまま使い、elicitation が無効だと通知する。
+`pi-mcp-events` は Dahlia が `PiExtension/pi-mcp-events` に同梱する独立した Pi package で、MCP Events 拡張（`io.modelcontextprotocol/events`、SEP-3415、Beta）の push 配信（`events/stream`）と poll 配信（`events/poll`）を Pi から使えるようにする。
+カードはスイッチをオンのまま固定して表示する。Pi の `settings.json` には登録しない。`dahlia-mcp.ts` が `pi-mcp-elicitation` の transport をさらに包んで読み込むので、MCP の extension は 1 つのままになる。
+Pi の MCP client が legacy の初期化、または stateless の `server/discover` を成功させた接続の上で、package が `server/discover`、`events/list`、`events/stream`、`events/poll` を protocol `2026-07-28` の `_meta` を付けて自分で送り、その応答と `notifications/events/*` を Pi の MCP client には渡さない。接続時の discovery で得た宣言は再利用し、拡張を宣言しない server には `events/*` を送らない。
+AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsubscribe_mcp_events` の tool を出す。対話チャットだけが使え、`list` と `subscribe` は Dahlia がそのチャットに登録した server を `server` に指定したときだけ通す。受信は読み取りなので承認は求めない。
+購読はまず `events/stream` を開く。server が `Unsupported`（`-32026`）か method not found（`-32601`）で断ったら、同じ購読を `events/poll` で続ける。poll は `hasMore` のあいだはすぐに、それ以外は server の `nextPollMs`（下限 1 秒、指定がなければ 30 秒）ごとに送る。`maxEvents` は未読バッファの空きから `truncated` 用の 1 枠を除いた件数とし、空きが足りなければ止める。
+届いたものは購読ごとに process のメモリにためて、`read_mcp_events` が古い順に返す（何もなければ最大 50 秒待つ）。`truncated: true`（push の `active`、poll の結果）は、その位置に `truncated` として返す。一時的な失敗は、続くあいだの最初の 1 回だけ `error` として返す。`terminated`、poll への `InvalidParams`・`NotFound`・`Forbidden`・`Unsupported`、stream の終了、接続の切断は `ended` として返す。購読は session の終了で取り消す。
+未読は 1000 件まで保持する。push または `maxEvents` を無視した poll のバッチが上限を超えたら、保存済みの未読を残して理由付きの `ended` で終了する。未読を読み切ってから返された cursor で再購読する。poll のバッチ途中で上限になった場合は直前のバッチの cursor を返すため、一部が再送される。
+stream の開始待ちだけに呼び出し元のキャンセルと 30 秒の期限を適用する。`active` 後は購読が transport request を所有し、解除・切断・終了時に stdio 向けの取消通知と HTTP/SSE 向けの request signal の中断を行う。
+イベントは AI のターン中にだけ読める。届いたイベントでアイドルのチャットを起こすことはしない。webhook の配信、切断後の自動の再購読は持たない。
 `pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
 カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「一般」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
 起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。

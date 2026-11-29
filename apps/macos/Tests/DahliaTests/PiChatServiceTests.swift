@@ -1116,7 +1116,8 @@ import Synchronization
             #expect(launch.arguments
                 .contains(
                     "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,cronjob,skill_optimize,memory,thread_list,thread_search,thread_read,"
-                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,list_mcp_resources,read_mcp_resource"
+                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,list_mcp_resources,read_mcp_resource,"
+                        + "list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))
             let work = fixture.pi.rootURL.appending(path: "work")
             #expect(launch.cwd == work)
@@ -1531,7 +1532,7 @@ import Synchronization
                 .contains(
                     "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,cronjob,skill_optimize,memory,thread_list,thread_search,thread_read,"
                         + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,mcp__gmail__*,mcp__notion__*,"
-                        + "list_mcp_resources,read_mcp_resource"
+                        + "list_mcp_resources,read_mcp_resource,list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))
             // Dahlia's extension registers the sign-ins mcp.json names in every process; none loads the provider file on its own.
             #expect(pi.launches.all.allSatisfy { !$0.arguments.contains { $0.hasSuffix("databricks-provider.ts") } })

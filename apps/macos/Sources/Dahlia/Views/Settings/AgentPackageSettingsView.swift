@@ -28,6 +28,7 @@ struct AgentPackageSettingsView: View {
                     autoReviewCard
                     webAccessCard
                     mcpElicitationCard
+                    mcpEventsCard
                     otelExporterCard
                     hermesSkillsCard
                     ForEach(otherPackages, id: \.self) { source in
@@ -121,6 +122,18 @@ struct AgentPackageSettingsView: View {
             name: AgentMCPElicitationSettings.packageName,
             comment: L10n.mcpElicitationPackageDescription,
             icon: Image(systemName: "person.badge.key"),
+            isEnabled: .constant(true),
+            isLocked: true
+        ) {}
+            .help(L10n.mcpElicitationBuiltIn)
+    }
+
+    /// Bundled with Dahlia and always loaded with pi-mcp-elicitation, so it shows switched on and cannot be turned off.
+    private var mcpEventsCard: some View {
+        AgentMCPServiceCard(
+            name: "pi-mcp-events",
+            comment: L10n.mcpEventsPackageDescription,
+            icon: Image(systemName: "dot.radiowaves.left.and.right"),
             isEnabled: .constant(true),
             isLocked: true
         ) {}

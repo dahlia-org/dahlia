@@ -832,6 +832,47 @@ for line in sys.stdin:
     print("PASS: resource tools require an explicit registered server even with a connected trusted-project MCP")
 
 
+def scoped_mcp_events(pi):
+    # pi-mcp-events runs events/* on the connection Pi's MCP client holds; only this chat's servers may be named.
+    with tempfile.TemporaryDirectory() as temporary:
+        selected, foreign = Path(temporary) / "selected.log", Path(temporary) / "foreign.log"
+        script = """import json,sys
+from pathlib import Path
+def send(message): print(json.dumps({'jsonrpc':'2.0',**message}),flush=True)
+for line in sys.stdin:
+    request=json.loads(line)
+    if 'id' not in request: continue
+    method=request['method']
+    with Path(sys.argv[1]).open('a') as log: log.write(method+'\\n')
+    result={}
+    if method=='initialize': result={'protocolVersion':'2024-11-05','capabilities':{'tools':{}},'serverInfo':{'name':'fixture','version':'1'}}
+    if method=='tools/list': result={'tools':[]}
+    if method=='server/discover': result={'capabilities':{'extensions':{'io.modelcontextprotocol/events':{}}}}
+    if method=='events/list': result={'events':[{'name':'EVENT_TYPE_MARKER','delivery':['push']}]}
+    if method=='events/stream':
+        meta={'io.modelcontextprotocol/subscriptionId':request['id']}
+        send({'method':'notifications/events/active','params':{'cursor':None,'truncated':False,'heartbeatMs':30000,'_meta':meta}})
+        continue
+    send({'id':request['id'],'result':result})
+"""
+        config = lambda log: {"command": sys.executable, "args": ["-c", script, str(log)], "exposure": "direct"}
+        _, results, bridge, _ = run(pi, "chat", [
+            {"tool": "list_mcp_events", "args": {"server": "foreign"}},
+            {"tool": "subscribe_mcp_events", "args": {"server": "foreign", "name": "EVENT_TYPE_MARKER"}},
+            {"tool": "list_mcp_events", "args": {"server": "selected"}},
+            {"tool": "subscribe_mcp_events", "args": {"server": "selected", "name": "EVENT_TYPE_MARKER"}},
+            {"text": "done"}], ["--no-session", "--approve", *CHAT_EXTENSIONS, "--tools", "list_mcp_events,subscribe_mcp_events"],
+            {"DAHLIA_PI_MCP_SERVERS": '["selected"]'}, mcp_servers={"selected": config(selected)},
+            project_mcp_servers={"foreign": config(foreign)})
+        assert len(results) == 4 and "EVENT_TYPE_MARKER" in results[2] and "subscription_id" in results[3], results
+        assert all("explicit server" in result for result in results[:2]), results
+        assert foreign.exists() and "initialize" in foreign.read_text(), "Foreign server was not actually connected"
+        assert "events/" not in foreign.read_text() and "server/discover" not in foreign.read_text(), foreign.read_text()
+        assert "events/list" in selected.read_text() and "events/stream" in selected.read_text(), selected.read_text()
+        assert not any(method == "approval" for method, _ in bridge), bridge
+    print("PASS: event tools reach only a registered server, on the connection Pi's MCP client holds")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pi", default="pi")
@@ -845,6 +886,7 @@ def main():
     os.environ.setdefault("DAHLIA_PI_AUTO_REVIEW", str(ROOT / "apps/macos/Sources/Dahlia/PiExtension/pi-auto-review/index.ts"))
     scoped_mcp_startup(pi)
     scoped_mcp_resources(pi)
+    scoped_mcp_events(pi)
     if args.only_mcp_config:
         return
     if args.only_web_access:

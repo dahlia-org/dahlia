@@ -161,6 +161,14 @@ export function withElicitation(inner: any, server: string, prompt: ElicitationP
     if (message.method === "elicitation/create" && message.id !== undefined) return void answer(message);
     // Retries follow the user's answer, so the server's notice that a page finished is not needed.
     if (message.method === "notifications/elicitation/complete") return;
+    // Streaming notifications refer to the current wire request, while the outer client owns its original ID.
+    const subscriptionID = message.params?._meta?.["io.modelcontextprotocol/subscriptionId"];
+    const subscription = wireRequests.get(subscriptionID);
+    if (subscription) {
+      message = { ...message, params: { ...message.params, _meta: {
+        ...message.params._meta, "io.modelcontextprotocol/subscriptionId": subscription.message.id,
+      } } };
+    }
     if (message.method === undefined && message.id !== undefined) {
       const request = wireRequests.get(message.id);
       if (request) {
