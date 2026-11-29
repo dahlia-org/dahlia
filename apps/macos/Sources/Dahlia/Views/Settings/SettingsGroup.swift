@@ -2,28 +2,35 @@ import Foundation
 
 /// サイドバーで設定項目をユーザーの目的別にまとめるグループ。
 enum SettingsGroup: CaseIterable, Identifiable {
+    /// Sign-ins that models, connectors, calendars, storage, and backups all choose among, so they sit above every group that uses them.
+    case accounts
     case app
-    case features
+    case meetings
+    case data
     case agent
-    case advanced
+    case developer
 
     var id: Self { self }
 
     var label: String {
         switch self {
+        case .accounts: L10n.accountsSettingsGroup
         case .app: L10n.thisMac
-        case .features: L10n.features
+        case .meetings: L10n.meetings
+        case .data: L10n.dataSettingsGroup
         case .agent: L10n.agentSettingsGroup
-        case .advanced: L10n.advanced
+        case .developer: L10n.developerSettingsGroup
         }
     }
 
     var categories: [SettingsCategory] {
         switch self {
+        case .accounts: [.providers]
         case .app: [.general, .appearance, .permissions]
-        case .features: [.workspace, .meetings, .calendar, .meetingLinks, .storage, .backups]
-        case .agent: [.providers, .modelProvider, .mcp, .skills, .memory, .agents]
-        case .advanced: [.dahliaMCP, .search, .audioDiagnostics]
+        case .meetings: [.meetings, .calendar, .meetingLinks]
+        case .data: [.workspace, .storage, .backups, .search]
+        case .agent: [.modelProvider, .mcp, .skills, .memory, .schedules, .agents]
+        case .developer: [.dahliaMCP, .audioDiagnostics]
         }
     }
 }

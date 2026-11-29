@@ -774,7 +774,7 @@ final class MeetingRepository {
         }
     }
 
-    func fetchCodexChatContext(
+    func fetchChatContext(
         id meetingId: UUID
     ) async throws -> (meeting: MeetingRecord?, calendarEvent: CalendarEventRecord?) {
         try await dbQueue.read { db in

@@ -8,7 +8,6 @@ struct AgentScheduleSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text(L10n.agentScheduleHelp).foregroundStyle(.secondary)
                 if model.schedules.isEmpty { Text(L10n.agentSchedulesEmpty).foregroundStyle(.secondary) }
                 ForEach(model.schedules) { row in
                     VStack(alignment: .leading, spacing: 8) {

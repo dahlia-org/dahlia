@@ -268,9 +268,9 @@
             }
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             let record = thread()
-            let context = CodexChatContext.meeting(id: meeting.id, name: meeting.name, calendarEvent: nil)
+            let context = ChatContext.meeting(id: meeting.id, name: meeting.name, calendarEvent: nil)
             try store.createThread(record, initialContext: context)
-            let prompt = CodexChatPromptCodec.encode(text: "hello", context: context)
+            let prompt = ChatPromptCodec.encode(text: "hello", context: context)
             try store.beginTurn(threadID: record.id, message: ChatHistoryCodec.user([.text(prompt)]), model: nil, effort: "high")
             #expect(try store.thread(id: record.id, accountID: "local").projectID == project.id)
             _ = try database.dbQueue.write { try ProjectRecord.deleteOne($0, key: project.id) }
@@ -469,9 +469,9 @@
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             let record = thread()
             try store.createThread(record)
-            let context = CodexChatContext.project(id: .v7(), name: "Project", description: "Description")
+            let context = ChatContext.project(id: .v7(), name: "Project", description: "Description")
             try store.appendItems(threadID: record.id, items: [ChatHistoryCodec.user([
-                .text(CodexChatPromptCodec.encode(text: "Hello", context: context)),
+                .text(ChatPromptCodec.encode(text: "Hello", context: context)),
                 .imageDataURI("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVVQAAAAASUVORK5CYII="),
             ])])
             let restored = try #require(ChatHistoryCodec.messages(store.listItems(threadID: record.id)).first)

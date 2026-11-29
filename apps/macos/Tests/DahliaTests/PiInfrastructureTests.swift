@@ -288,7 +288,7 @@ import Foundation
         func processTransportDrainsStderrAndReadsFragmentedJSONLines() async throws {
             let command = "dd if=/dev/zero bs=32768 count=1 >&2 2>/dev/null; "
                 + "printf '{\\\"one\\\":1}\\n'; printf '{\\\"two\\\":2}'; printf '\\n'"
-            let transport = try CodexAppServerProcessTransport(
+            let transport = try AgentProcessTransport(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", command]
             )
@@ -304,7 +304,7 @@ import Foundation
         @Test
         func processTransportPassesPrivateAgentDirectory() async throws {
             let expected = "/tmp/dahlia-pi-agent"
-            let transport = try CodexAppServerProcessTransport(
+            let transport = try AgentProcessTransport(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "printf '{\"dir\":\"%s\"}\\n' \"$PI_CODING_AGENT_DIR\""],
                 environment: ["PI_CODING_AGENT_DIR": expected]
@@ -426,7 +426,7 @@ import Foundation
                     TestPiTransport.model(provider: "openai", id: "gpt-6-luna"),
                 ]))
             }
-            let catalog = CodexModelCatalog(service: pi.service)
+            let catalog = AIModelCatalog(service: pi.service)
 
             await catalog.load()
 
@@ -479,7 +479,7 @@ import Foundation
             let model = try #require(dahlia["dahlia"]?.objectValue?["models"]?.arrayValue?.first?.objectValue)
             #expect(model["name"]?.stringValue == "GPT 6 Sol")
             #expect(model["input"] == .array([.string("text")]))
-            let converted = try #require(PiProviderConfiguration.codexModel(model.merging(["provider": .string("dahlia")]) { $1 }))
+            let converted = try #require(PiProviderConfiguration.aiModel(model.merging(["provider": .string("dahlia")]) { $1 }))
             #expect(converted.supportedReasoningEfforts.map(\.reasoningEffort) == ["low", "high"])
             #expect(!converted.supportsImages)
         }
@@ -695,7 +695,7 @@ import Foundation
 
         @Test
         func emptyCatalogDoesNotReplaceSavedEffort() {
-            let catalog = CodexModelCatalog()
+            let catalog = AIModelCatalog()
             #expect(catalog.resolvedEffort(current: "high", modelID: "missing") == nil)
         }
 
@@ -707,7 +707,7 @@ import Foundation
                 log.append(transport)
                 return transport
             }
-            let catalog = CodexModelCatalog(service: pi.service)
+            let catalog = AIModelCatalog(service: pi.service)
             let load = Task { await catalog.load(forceRefresh: true) }
 
             _ = await log.transport(at: 0).command("get_available_models")
@@ -721,7 +721,7 @@ import Foundation
 
         @Test
         func missingInputModalitiesDoNotSilentlyDisableImages() {
-            let model = CodexModel(
+            let model = AIModel(
                 id: "model",
                 model: "model",
                 displayName: "Model",

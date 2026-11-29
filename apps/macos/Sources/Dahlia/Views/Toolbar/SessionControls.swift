@@ -136,7 +136,7 @@ private struct SummaryHeaderButtonModifier: ViewModifier {
 }
 
 private struct SummarySharePopover: View {
-    @Environment(CodexChatCoordinator.self) private var chatCoordinator
+    @Environment(ChatCoordinator.self) private var chatCoordinator
     @ObservedObject var viewModel: CaptionViewModel
     let dismiss: () -> Void
 

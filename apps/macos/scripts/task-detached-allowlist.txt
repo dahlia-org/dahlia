@@ -6,7 +6,7 @@
 1 apps/macos/Sources/Dahlia/Database/AppDatabaseManager.swift
 1 apps/macos/Sources/Dahlia/Database/BackgroundJobWorker.swift
 1 apps/macos/Sources/Dahlia/Database/MeetingRepository+WorkspaceDeletion.swift
-1 apps/macos/Sources/Dahlia/Services/CodexChatContextProvider.swift
+1 apps/macos/Sources/Dahlia/Services/ChatContextProvider.swift
 1 apps/macos/Sources/Dahlia/Services/DahliaCloudService.swift
 2 apps/macos/Sources/Dahlia/Services/GoogleCalendarStore.swift
 1 apps/macos/Sources/Dahlia/Services/MeetingLinkApplicationCatalog.swift
@@ -16,7 +16,7 @@
 1 apps/macos/Sources/Dahlia/Services/RecordingArchiveService.swift
 5 apps/macos/Sources/Dahlia/Services/RecordingAudioStore.swift
 2 apps/macos/Sources/Dahlia/Services/SummaryHistoryService.swift
-1 apps/macos/Sources/Dahlia/Services/SummaryService+Codex.swift
+1 apps/macos/Sources/Dahlia/Services/SummaryService+AgentInput.swift
 1 apps/macos/Sources/Dahlia/Services/TelemetryDeckClient.swift
 1 apps/macos/Sources/Dahlia/Services/WorkspaceSummaryExportService.swift
 1 apps/macos/Sources/Dahlia/Speech/BatchSpeechTranscriberService.swift

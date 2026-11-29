@@ -413,7 +413,7 @@ extension MeetingRepository {
     nonisolated static func fetchMeetingReferences(
         workspaceId: UUID,
         in db: Database
-    ) throws -> [CodexChatMeetingReference] {
+    ) throws -> [ChatMeetingReference] {
         try Row.fetchAll(
             db,
             sql: """
@@ -424,7 +424,7 @@ extension MeetingRepository {
             """,
             arguments: [workspaceId]
         ).map { row in
-            CodexChatMeetingReference(
+            ChatMeetingReference(
                 id: row["id"],
                 name: (row["name"] as String).nilIfBlank ?? L10n.newMeeting,
                 recordingStartedAt: row["recordingStartedAt"]

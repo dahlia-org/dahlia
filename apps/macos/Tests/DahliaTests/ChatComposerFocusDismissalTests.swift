@@ -1,0 +1,14 @@
+@testable import Dahlia
+
+#if canImport(Testing)
+    import Testing
+
+    @MainActor
+    struct ChatComposerFocusDismissalTests {
+        @Test
+        func outsideClickClearsComposerFocusUnlessTheAddPanelIsOpen() {
+            #expect(ChatComposer.dismissesComposerFocus(showsAddPanel: false))
+            #expect(!ChatComposer.dismissesComposerFocus(showsAddPanel: true))
+        }
+    }
+#endif

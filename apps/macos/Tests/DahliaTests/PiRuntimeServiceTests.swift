@@ -144,8 +144,8 @@ import os
             }
         }
 
-        private static func request(model: String? = "openai/gpt-test", inputs: [CodexAppServerInput]) -> CodexAppServerRequest {
-            CodexAppServerRequest(
+        private static func request(model: String? = "openai/gpt-test", inputs: [AgentInput]) -> AgentRequest {
+            AgentRequest(
                 model: model,
                 requiresExactModel: true,
                 reasoningEffort: "high",
@@ -732,7 +732,7 @@ import os
                 "own.cloud.databricks.com/system.ai.claude-sonnet-5-5",
                 "dbc-1.cloud.databricks.com/system.ai.claude-opus-5-5",
             ])
-            let request = CodexAppServerRequest(
+            let request = AgentRequest(
                 model: "own.cloud.databricks.com/system.ai.claude-haiku-5-5",
                 developerInstructions: "",
                 inputs: [],
@@ -888,15 +888,15 @@ import os
         @Test
         func codexEraModelNamesMigrateBySuffixAndExactReferencesStayExact() throws {
             let models = [
-                PiProviderConfiguration.codexModel([
+                PiProviderConfiguration.aiModel([
                     "provider": .string("databricks"),
                     "id": .string("system.ai.claude"),
                     "input": .array([.string("text")]),
                 ]),
-                PiProviderConfiguration.codexModel(["provider": .string("databricks"), "id": .string("system.ai.gpt-6-luna")]),
+                PiProviderConfiguration.aiModel(["provider": .string("databricks"), "id": .string("system.ai.gpt-6-luna")]),
             ].compactMap(\.self)
-            func request(_ model: String, images: Bool = false, exact: Bool = false) -> CodexAppServerRequest {
-                CodexAppServerRequest(
+            func request(_ model: String, images: Bool = false, exact: Bool = false) -> AgentRequest {
+                AgentRequest(
                     model: model,
                     requiresExactModel: exact,
                     requiresImageInput: images,

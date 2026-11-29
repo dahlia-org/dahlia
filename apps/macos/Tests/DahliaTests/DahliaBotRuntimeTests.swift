@@ -503,8 +503,8 @@
 
             /// In the user's own turn Super Agent launches a Task, sends more to a finished one (which reopens it), and changes
             /// SOUL.md only with the user's approval; a SOUL.md edited in the panel reaches the next turn.
-            @Test(arguments: [CodexChatApprovalDecision.decline, .accept])
-            func theUsersTurnLaunchesAndContinuesTasksAndChangesSoulOnlyWithApproval(decision: CodexChatApprovalDecision) async throws {
+            @Test(arguments: [ChatApprovalDecision.decline, .accept])
+            func theUsersTurnLaunchesAndContinuesTasksAndChangesSoulOnlyWithApproval(decision: ChatApprovalDecision) async throws {
                 let provider = AppAccount.key
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let store = ChatThreadStore(dbQueue: db)
@@ -613,8 +613,8 @@
                 #expect(launched.parentThreadID == nil && delegated.parentThreadID == threadID)
                 #expect(try tasks(fixture).map(\.threadID) == [launched.id])
                 let listed = try await fixture.service.listThreads(cursor: nil).threads
-                #expect(CodexChatThreadSummary.sidebarThreads(listed).map(\.id).contains(launched.id))
-                #expect(!CodexChatThreadSummary.sidebarThreads(listed).map(\.id).contains(delegated.id))
+                #expect(ChatThreadSummary.sidebarThreads(listed).map(\.id).contains(launched.id))
+                #expect(!ChatThreadSummary.sidebarThreads(listed).map(\.id).contains(delegated.id))
                 let delegatedRun = try await firstRun(fixture, thread: delegated.id)
                 #expect(delegatedRun.profile == "bot" && !delegatedRun.suppressAutomaticNotification)
                 #expect(await pollUntil {
@@ -1078,10 +1078,10 @@
                 try await fixture.service.setAgentSmartRouting(fixture.agentID, false)
                 #expect(try await !fixture.service.agent(fixture.agentID).smartRouting)
 
-                func model(_ id: String, efforts: [String], hidden: Bool = false) -> CodexModel {
-                    CodexModel(
+                func model(_ id: String, efforts: [String], hidden: Bool = false) -> AIModel {
+                    AIModel(
                         id: id, model: id, displayName: id, description: "", hidden: hidden, isDefault: false,
-                        supportedReasoningEfforts: efforts.map { CodexReasoningEffortOption(reasoningEffort: $0, description: "") },
+                        supportedReasoningEfforts: efforts.map { ReasoningEffortOption(reasoningEffort: $0, description: "") },
                         defaultReasoningEffort: "medium", inputModalities: nil
                     )
                 }
@@ -1245,7 +1245,7 @@
                 let lease = await fixture.service.acquireThreadLease(threadID: target)
                 var processID: UUID?
                 let bot = try await fixture.service.botThread(fixture.agentID)
-                for method in [CodexChatApprovalMethod.ask, .fullAccess] {
+                for method in [ChatApprovalMethod.ask, .fullAccess] {
                     try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, method)
                     let handle = try await fixture.service.beginTurn(
                         threadID: bot, inputs: [.text("Do it")], model: nil, effort: "medium", approvalMethod: .ask

@@ -9,7 +9,7 @@ import Foundation
     struct SettingsCategoryTests {
         @Test
         func storageHasItsOwnSearchableAndPersistentPage() throws {
-            #expect(SettingsGroup.features.categories.contains(.storage))
+            #expect(SettingsGroup.data.categories.contains(.storage))
             #expect(!SettingsGroup.app.categories.contains(.storage))
             #expect(SettingsCategory.storage.label == L10n.cloudStorage)
             #expect(SettingsNavigation.visibleSelection(.storage) == .storage)
@@ -33,18 +33,42 @@ import Foundation
             #expect(SettingsCategory.mcp.matches(L10n.agentMCPs))
         }
 
+        @Test(arguments: ["Advanced Settings", "詳細設定"])
+        func runtimePageRetainsFormerSearchNames(query: String) {
+            #expect(SettingsCategory.agents.matches(query))
+        }
+
+        @Test(arguments: ["Calendar Sources", "カレンダーソース"])
+        func calendarPageRetainsFormerSearchNames(query: String) {
+            #expect(SettingsCategory.calendar.matches(query))
+        }
+
+        @Test
+        func runtimePageIndexesItsVisibleTabTitle() {
+            #expect(SettingsCategory.agents.matches(L10n.agentPiAndChatTab))
+        }
+
         @Test
         func accountAndWorkspacePreferencesHaveSeparateDestinations() {
-            #expect(SettingsGroup.features.categories == [.workspace, .meetings, .calendar, .meetingLinks, .storage, .backups])
-            #expect(SettingsGroup.agent.categories == [.providers, .modelProvider, .mcp, .skills, .memory, .agents])
-            #expect(SettingsGroup.advanced.categories == [.dahliaMCP, .search, .audioDiagnostics])
+            // Every group below uses provider accounts, so they come first and belong to none of them.
+            #expect(SettingsGroup.allCases.first?.categories == [.providers])
+            #expect(SettingsGroup.meetings.categories == [.meetings, .calendar, .meetingLinks])
+            #expect(SettingsGroup.data.categories == [.workspace, .storage, .backups, .search])
+            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .memory, .schedules, .agents])
+            #expect(SettingsGroup.developer.categories == [.dahliaMCP, .audioDiagnostics])
+            // The page is named for what it sets, and is still found by the group's word.
+            #expect(SettingsCategory.meetings.label != SettingsGroup.meetings.label)
+            #expect(SettingsCategory.meetings.matches(L10n.meetings))
+            // Schedules left the Runtime Environment tabs for their own page.
+            #expect(SettingsCategory.schedules.matches(L10n.agentSchedules))
+            #expect(!SettingsCategory.agents.matches(L10n.agentSchedules))
             #expect(SettingsCategory.mcp.matches("Gmail"))
             #expect(!SettingsCategory.agents.matches(L10n.unityGatewayMCPs))
             // Provider accounts have their own page, found by the services they sign in to.
             #expect(SettingsNavigation.visibleSelection(.providers) == .providers)
             #expect(SettingsCategory.providers.matches("Google"))
             #expect(SettingsCategory.providers.matches("Databricks"))
-            // Memory has its own page; its review switch moved there from Advanced Settings.
+            // Memory has its own page; its review switch moved there from Runtime Environment.
             #expect(SettingsCategory.memory.matches(L10n.agentMemoryReviewEnabled))
             // Skill optimization and the unattended-run history are a tab of Skills.
             #expect(SettingsCategory.skills.matches(L10n.agentSkillOptimizer))

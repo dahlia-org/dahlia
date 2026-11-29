@@ -5,7 +5,7 @@ struct AgentAutoReviewSettingsSection: View {
     @AppStorage private var triageEnabled: Bool
     @State private var isTriageUnavailable = false
     @State private var isCheckingTriage = false
-    @State private var models: [CodexModel] = []
+    @State private var models: [AIModel] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
 

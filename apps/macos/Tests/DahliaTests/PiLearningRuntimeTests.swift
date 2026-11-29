@@ -120,7 +120,7 @@
             } + [legacyModel, legacyEffort]
             defer { keys.forEach { defaults.removeObject(forKey: $0) } }
             let model = { (reference: String) in
-                CodexModel(
+                AIModel(
                     id: reference,
                     model: reference,
                     displayName: reference,

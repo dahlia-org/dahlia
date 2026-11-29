@@ -11,7 +11,7 @@ Server Account による同期は未リリースで、見直しの対象であ�
 
 ## 1. なぜ変えるか
 
-アプリの「アカウント」は、開いている Workspace から導出される（`Models/CodexRuntimeContext.swift:14`）。
+アプリの「アカウント」は、開いている Workspace から導出される（`Models/UNMAPPED:CodexRuntimeContext.swift:14`）。
 アカウントを切り替えると次が起きる。
 
 - すべての Pi プロセスを終了する（`Services/PiRuntimeService.swift:146-171`）。
@@ -29,7 +29,7 @@ Server Account による同期は未リリースで、見直しの対象であ�
 | 「アカウントごとに同時 1 本」と書いた枠は、実装ではアプリ全体で 1 本 | `PiChatService.swift:23-31` |
 
 同じ値（`accountKey`）が、Pi のディレクトリ、DB の `accountID`、UserDefaults の接尾辞、MCP の参照範囲を兼ねている。
-「アカウント」を表す型も 4 つある（`CodexRuntimeProvider`、`AppAccountScope`、`AIAccountProvider`、`WorkspaceAccountChoice`）。
+「アカウント」を表す型も 4 つある（`UNMAPPED:CodexRuntimeProvider`、`AppAccountScope`、`AIAccountProvider`、`WorkspaceAccountChoice`）。
 常時実行の機能を足すたびに、この 1 つの値に依存する箇所が増える。
 
 ## 2. 目指す形
@@ -182,7 +182,7 @@ DB の `accountID` と UserDefaults の接尾辞には、当面 `local` を定�
 | 1 capability の参照 | プロバイダーアカウントと capability を引く入口を 1 つ作り、実行アカウントで分岐している約 19 箇所を置き換える。挙動は変えない | 既存の全テストが変更なしで通る。`switch` で実行アカウントを分岐する箇所が入口の 1 箇所だけになる |
 | 2 実行の単一化 | `accounts` を `provider_accounts` に改名し、`name` 列を足す。実行アカウントを常に Local にし、Databricks アカウントのデータを Local へ移す。Pi のディレクトリを `agent` の 1 つにする。アカウント切り替えで Pi を止める経路を削除する | Databricks と Local の両方にデータを持つ fixture を上げ直す。移す元のスレッド・定期実行・メモリー・スキル・MCP 登録・モデル設定が Local で見え、件数が一致する。Local の ChatGPT・Anthropic のサインインが残る。元のディレクトリと行は残る。移行の途中で失敗しても、次の起動で同じ結果になる。すべての Workspace の `databricksConnectionId` が空になる。Workspace を開き直しても Pi のプロセス ID が変わらない |
 | 3 Workspace の切り離しと割り当ての UI | Workspace をすべて表示にし、`workspaces.databricksConnectionId` を削除する。Google を複数登録できるプロバイダーアカウントにし、登録ごとに 1 つの認証を持たせ、既存の 2 つの固定セッションを削除する。移管・非表示設定・アカウントの切り替えを削除する。設定に「プロバイダーアカウント」の一覧を置き、モデル・MCP・カレンダーを capability から選ぶ。チャットの `dahlia-mcp` から `--account` の固定を外す | サインインしていない状態に Databricks を 2 つ足し、1 つのスレッドで ChatGPT と両方の Databricks のモデルを切り替えられる。Pi の `auth.json` に Databricks の認証が書かれない。Google に 1 回サインインすると、カレンダーの取得と Drive のバックアップ読み取りの両方が同じ認証で動く。Databricks 経由のカレンダーは、アップデートの前後で再サインインなしに表示され続ける。プロバイダーアカウントの追加・削除・再認証の間、別の接続のモデルを使う実行が中断しない。接続を削除すると、その割り当てだけが「再設定が必要」になる。同じ種類の接続 2 つに別の名前を付けると、モデルと MCP の選択肢でその名前で見分けられる。外部から `--workspace` で範囲を固定した `dahlia-mcp` は、今までどおり範囲の外を読めない |
-| 4 片付け | 4 つのアカウント型を 1 つの固定キーに置き換える。現行の Server 同期のコードと `workspaces.accountConnectionId` を削除する（2026-11-23 にユーザーが承認）。spec・用語集・PRODUCT.md（承認後）を書き換える | `CodexRuntimeProvider` の参照が 0（現在 Sources 59 ファイル、Tests 26 ファイル）。`accountConnectionId` の参照が 0（現在 Sources 75 ファイル、Tests 59 ファイル）。全テストが通る。`node scripts/check-docs.mjs` が通る |
+| 4 片付け | 4 つのアカウント型を 1 つの固定キーに置き換える。現行の Server 同期のコードと `workspaces.accountConnectionId` を削除する（2026-11-23 にユーザーが承認）。spec・用語集・PRODUCT.md（承認後）を書き換える | `UNMAPPED:CodexRuntimeProvider` の参照が 0（現在 Sources 59 ファイル、Tests 26 ファイル）。`accountConnectionId` の参照が 0（現在 Sources 75 ファイル、Tests 59 ファイル）。全テストが通る。`node scripts/check-docs.mjs` が通る |
 
 ### 進捗
 
@@ -200,7 +200,7 @@ DB の `accountID` と UserDefaults の接尾辞には、当面 `local` を定�
   `workspaces.accountConnectionId`・`organizationId`・`personalUserId`・`sync*` の列と同期のテーブルは DB に残し、起動時の移行（`Services/SingleAccountMigration.swift`）がすべての Workspace で列を空にする。Server Workspace だった Workspace は、会議・文字起こし・ファイルを残したままアカウントの Workspace になる。Server にだけあった本文・画像・録音アーカイブは読めなくなる。
   サインインした Dahlia account の Server の Gateway は、アカウントのプロバイダーアカウント（capability は `model`、Pi のプロバイダー ID は `dahlia`）にした。サインインが 2 つ以上あるときは当面最も古い 1 つだけを使う。
   Server Account で走ったチャットとエージェントの行は、`accountID` に接続の ID を持ったまま残し、移さない（未リリースの別アカウントだったため）。
-- 実装した（2026-11-24）: `CodexRuntimeProvider` を削除した。機能はアカウントを引数に取らず、アカウントの固定キーは `AppAccount.key`（値は `local`、保存済みの設定キーと行の `accountID` のため）、プロバイダーアカウントは `ProviderAccountDirectory.accounts` から引く。アカウントの切り替えを前提にした判定（チャット・要約・画像解析の「実行中にアカウントが変わった」検査、カレンダーと Drive の「開いているアカウント」の追跡、セットアップツアーのアカウント）も削除した。型名は Codex から Pi に改めた（`PiRuntimeContextStore`、`PiRuntimeContextCoordinator`、`PiSubscriptionController`）。
+- 実装した（2026-11-24）: `UNMAPPED:CodexRuntimeProvider` を削除した。機能はアカウントを引数に取らず、アカウントの固定キーは `AppAccount.key`（値は `local`、保存済みの設定キーと行の `accountID` のため）、プロバイダーアカウントは `ProviderAccountDirectory.accounts` から引く。アカウントの切り替えを前提にした判定（チャット・要約・画像解析の「実行中にアカウントが変わった」検査、カレンダーと Drive の「開いているアカウント」の追跡、セットアップツアーのアカウント）も削除した。型名は Codex から Pi に改めた（`PiRuntimeContextStore`、`PiRuntimeContextCoordinator`、`PiSubscriptionController`）。
 - 残り: 旧ディレクトリと旧設定キーの削除（1 リリース後）。`PiChatService` の実行の管理が今も `accountID`（常に `local`）を鍵にしていること。`AIAccountProvider`・`LocalAccountAISettings` の旧プロバイダー選択。`ScreenshotRemoteReference.accountConnectionId`。実アプリでの確認。
 
 #### 段階 3 の残り

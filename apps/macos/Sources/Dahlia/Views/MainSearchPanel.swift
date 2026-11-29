@@ -9,7 +9,7 @@ struct MainSearchPanel: View {
     let onOpenMeeting: (UUID) -> Void
     let onOpenScreenshot: (ScreenshotSearchResult) -> Void
     let onOpenProject: (UUID) -> Void
-    let onOpenChat: (CodexChatThreadSummary) -> Void
+    let onOpenChat: (ChatThreadSummary) -> Void
 
     @FocusState private var isSearchFocused: Bool
     @State private var suggestionMode: MainSearchSuggestions.Mode = .overview

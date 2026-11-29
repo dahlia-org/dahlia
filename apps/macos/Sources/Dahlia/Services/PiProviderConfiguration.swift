@@ -326,21 +326,21 @@ enum PiProviderConfiguration {
         }.map { $0 == "off" ? "none" : $0 }
     }
 
-    static func codexModel(_ model: [String: JSONValue]) -> CodexModel? {
+    static func aiModel(_ model: [String: JSONValue]) -> AIModel? {
         guard let id = model["id"]?.stringValue, let provider = model["provider"]?.stringValue else { return nil }
         let efforts = reasoningEfforts(model: model)
         let reference = "\(provider)/\(id)"
-        return CodexModel(
+        return AIModel(
             id: reference,
             model: reference,
             displayName: model["name"]?.stringValue ?? id,
             description: "",
             hidden: false,
             isDefault: false,
-            supportedReasoningEfforts: efforts.map { CodexReasoningEffortOption(reasoningEffort: $0, description: "") },
-            defaultReasoningEffort: efforts.contains(CodexReasoningEffortOption.defaultValue)
-                ? CodexReasoningEffortOption.defaultValue
-                : efforts.last ?? CodexReasoningEffortOption.defaultValue,
+            supportedReasoningEfforts: efforts.map { ReasoningEffortOption(reasoningEffort: $0, description: "") },
+            defaultReasoningEffort: efforts.contains(ReasoningEffortOption.defaultValue)
+                ? ReasoningEffortOption.defaultValue
+                : efforts.last ?? ReasoningEffortOption.defaultValue,
             inputModalities: model["input"]?.arrayValue?.compactMap(\.stringValue)
         )
     }

@@ -1,7 +1,6 @@
 "settings.organization.settingsDataAndAccounts" = "データ管理";
 "settings.organization.workspaceSettings" = "ワークスペースの設定";
 "settings.organization.searchSettings" = "設定を検索";
-"settings.organization.settingsAccountIntro" = "選択中のアカウントのAI設定です。このMacでのみ適用され、同じアカウントのすべてのワークスペースで共通です。別のMacやWebには同期されません。";
 "settings.organization.settingsWorkspaceManagementIntro" = "すべてのアカウントのワークスペースを表示し、それぞれの名前、所属アカウント、共有、書き出し先と出力言語を管理します。";
 "settings.organization.settingsAccountsIntro" = "アカウントのモデルプロバイダーとAI設定を管理します。";
 "settings.organization.settingsAccountSelectionDescription" = "編集対象を選んでも、開いているワークスペースは変わりません。";
@@ -40,7 +39,7 @@
 "settings.preferences.transcribeThenSummarizeDescription" = "録音後の自動処理では、Geminiが先に音声を文字起こしし、その文字起こしから要約を作成します。";
 "settings.preferences.combinedTranscriptionSummaryDescription" = "録音後の自動処理では、Geminiが音声から直接要約し、同じ処理内で文字起こしも作成します。";
 "settings.preferences.serverTranscriptionLanguageDescription" = "Geminiが文字起こしの処理中に発話言語を判定するため、言語設定は不要です。";
-"settings.preferences.appleSpeechSettingsScopeDescription" = "録音停止後に Apple Speech で作成する最終的な文字起こしの言語です。選択中のアカウントのワークスペースすべてに適用されます。";
+"settings.preferences.appleSpeechSettingsScopeDescription" = "録音停止後に Apple Speech で作成する最終的な文字起こしの言語です。すべてのワークスペースに適用されます。";
 "settings.preferences.summaryModel" = "要約モデル";
 "settings.preferences.audioProcessingModel" = "音声処理モデル";
 "settings.preferences.audioProcessingReasoningEffort" = "音声処理の推論強度";
@@ -488,7 +487,6 @@
 "Dahlia %@ is available. Click to view the update." = "Dahlia %@ を利用できます。クリックしてアップデートを確認します。";
 "App" = "アプリ";
 "AI" = "AI";
-"Advanced" = "詳細";
 "Model Provider" = "モデルプロバイダー";
 "Diagnostics" = "診断";
 "Notifications" = "通知";
@@ -563,7 +561,7 @@
 "appearance.width.full" = "全幅";
 "appearance.width.default %@" = "%@（デフォルト）";
 "Follow System" = "システムに従う";
-"Choose one or both conditions. Calendar notifications use events from enabled calendar sources." = "1つまたは両方の条件を選択できます。カレンダー通知には、有効なカレンダーソースの予定が使用されます。";
+"Choose one or both conditions. Calendar notifications use events from enabled calendar sources." = "1つまたは両方の条件を選択できます。カレンダー通知には、「表示するカレンダー」で選んだカレンダーの予定が使用されます。";
 "Choose which languages are available for transcription and automatic detection." = "文字起こしと自動判定で利用する言語を選びます。";
 "Live Subtitle Translation" = "ライブ字幕翻訳";
 "Translate live subtitles for display. This does not change the language of the saved transcript." = "表示する字幕を翻訳します。保存する文字起こしの言語は変更しません。";
@@ -572,12 +570,12 @@
 "liveSubtitleTranslationDisabledForMatchingLiveTranscriptionLanguage" = "翻訳先の言語がライブ字幕言語と同じ場合、翻訳は自動的に無効になります。";
 "Google Calendar" = "Google カレンダー";
 "macOS Calendar" = "macOS カレンダー";
-"Calendar Sources" = "カレンダーソース";
+"Calendar Sources" = "表示するカレンダー";
 "Turn on registered providers to combine their calendars. Add Google accounts in Providers. Each connection keeps its own calendar selection." = "登録済みのプロバイダーをオンにすると、それぞれの予定をまとめて表示します。Google アカウントは「プロバイダー」で追加できます。表示するカレンダーは接続ごとに選択します。";
 "Calendar Providers" = "カレンダーのプロバイダー";
 "Rename Provider Account" = "プロバイダーアカウントの名前を変更";
 "Providers" = "プロバイダー";
-"Sign in to the services Dahlia uses. Models, MCP servers, and calendars choose among these providers." = "Dahlia が使うサービスにサインインします。モデル、MCP サーバー、カレンダーは、ここにあるプロバイダーから選びます。";
+"Sign in to the services Dahlia uses. Models, MCP servers, and calendars choose among these providers." = "Dahlia が使うサービスにサインインします。モデル、コネクタ、カレンダー、クラウドストレージ、バックアップは、ここにあるプロバイダーから選びます。";
 "Added earlier · Sign in again" = "以前に追加 · サインインし直してください";
 "Manage Providers…" = "プロバイダーを管理…";
 "Google Drive" = "Google ドライブ";
@@ -639,8 +637,8 @@
 "Choose calendars to show" = "表示するカレンダーを選択";
 "Select at least one calendar in Settings to show events on Home." = "Home に予定を表示するには設定画面で少なくとも 1 つのカレンダーを選択してください。";
 "Select at least one calendar in Settings to show events here." = "ここに予定を表示するには設定画面で少なくとも 1 つのカレンダーを選択してください。";
-"No calendar sources enabled" = "有効なカレンダーソースがありません";
-"Enable at least one calendar source in Settings to show upcoming events." = "今後の予定を表示するには設定画面で少なくとも 1 つのカレンダーソースを有効にしてください。";
+"No calendar sources enabled" = "表示するカレンダーがありません";
+"Enable at least one calendar source in Settings to show upcoming events." = "今後の予定を表示するには、設定の「カレンダー」で表示するカレンダーを 1 つ以上選んでください。";
 "No upcoming events" = "今後の予定はありません";
 "There are no events in the next 7 days for the selected calendars." = "選択したカレンダーには今後 7 日間の予定がありません。";
 "No events match your inclusion settings" = "含めるイベントがありません";
@@ -820,7 +818,7 @@
 "help.howItWorks.providers.subscriptionCaption" = "Pi でサインインするサブスクリプション";
 "help.howItWorks.providers.usageTitle" = "使われる場所";
 "help.howItWorks.providers.whereTitle" = "どこで設定するか";
-"help.howItWorks.providers.whereBody" = "アカウントの追加と管理は「設定 › エージェント › プロバイダー」で行います。使うモデルは「エージェント › モデル」、表示するカレンダーは「機能 › カレンダー」で選びます。1 つのアカウントが複数の機能を持つときも、機能ごとに使うかどうかを選べます。";
+"help.howItWorks.providers.whereBody" = "アカウントの追加と管理は「設定 › アカウント › プロバイダー」で行います。使うモデルは「エージェント › モデル」、表示するカレンダーは「ミーティング › カレンダー」で選びます。1 つのアカウントが複数の機能を持つときも、機能ごとに使うかどうかを選べます。";
 "help.howItWorks.providers.subscriptionNote" = "ChatGPT と Anthropic のサブスクリプションは、Dahlia が実行する Pi がサインイン情報を持ちます。";
 "help.howItWorks.agents.lead" = "エージェントは、あなたが名前を付け、SOUL.md で役割を決める常駐の AI です。いろいろな場所から届く出来事を受信箱に集め、エージェントがそれを読んで仕事を振り分けます。";
 "help.howItWorks.agents.sources" = "イベントソース";
@@ -920,7 +918,7 @@
 "Settings..." = "設定...";
 "Quit Dahlia" = "Dahlia を終了";
 "Menu Bar Calendar" = "メニューバーのカレンダー";
-"Choose which event details appear in the menu bar. It shows events from the calendars chosen under Account > Calendar, filtered on the Event Display tab." = "メニューバーに表示する予定の詳細を選びます。表示する予定は、「機能」の「カレンダー」で選んだカレンダーと、同じページの「予定の表示」タブのフィルタに従います。";
+"Choose which event details appear in the menu bar. It shows events from the calendars chosen under Account > Calendar, filtered on the Event Display tab." = "メニューバーに表示する予定の詳細を選びます。表示する予定は、「ミーティング」の「カレンダー」で選んだカレンダーと、同じページの「予定の表示」タブのフィルタに従います。";
 "Show today's events" = "今日の予定を表示";
 "Show ongoing and upcoming events in the menu bar menu." = "進行中と今後の予定をメニューバーのメニューに表示します。";
 "Event title" = "予定のタイトル";
@@ -1168,10 +1166,10 @@
 "Enter a valid HTTPS Databricks workspace root URL." = "有効な HTTPS の Databricks ワークスペース URL を入力してください。";
 "https://your-workspace.cloud.databricks.com" = "https://your-workspace.cloud.databricks.com";
 "Could not update the Pi configuration: %@" = "Pi 設定を更新できませんでした: %@";
-"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "選択した AI アカウントの準備が完了していません。設定の「アカウントとワークスペース」を開き、設定を完了してください。";
+"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "AI の設定を準備できませんでした。設定の「エージェント」>「モデル」で設定とエラーを確認し、もう一度お試しください。";
 "Pi returned no available models. Try again." = "Pi から利用可能なモデルが返されませんでした。再試行してください。";
 
-/* Codex Chat */
+/* Chat */
 "Chat" = "チャット";
 "New chat" = "新しいチャット";
 "Dahlia AI" = "Dahlia AI";
@@ -1223,7 +1221,7 @@
 "This request is too large to review completely, so it cannot be approved." = "このリクエストは全体を確認するには大きすぎるため、許可できません。";
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "許可されたワークスペース外の権限を求めているため、この要求は許可できません。";
 "Open Accounts and Workspaces Settings" = "アカウントとワークスペースを開く";
-"chat.openAgentSettings" = "エージェントの詳細設定を開く";
+"chat.openAgentSettings" = "エージェントの実行環境を開く";
 "Loading models…" = "モデルを読み込み中…";
 "Chat is running" = "チャットを実行中";
 "chat.thread.runningShort" = "実行中";
@@ -1454,7 +1452,7 @@
 "settings.processing.location" = "処理する場所";
 "settings.processing.local" = "このMac";
 "settings.processing.thisMac" = "このMac";
-"settings.processing.thisMacDescription" = "このMacだけに適用されます。アカウントを切り替えても変わりません。";
+"settings.processing.thisMacDescription" = "このMacだけに適用されます。";
 
 "transcription.retranscription" = "再文字起こし";
 "transcription.retranscription.appleSpeech" = "Apple Speech（区間別自動言語判定）";
@@ -1572,14 +1570,18 @@
 
 "Used for searchable image text and captions, and for choosing useful screenshots before summary generation." = "検索用の OCR・caption の生成と、要約前の有用なスクリーンショットの選別に共通で使用します。";
 
-"settings.agents" = "詳細設定";
-"settings.agents.intro" = "Pi・チャット・定期実行・プラグイン・セキュリティの設定です。選択中のアカウントごとに、このMacに保存します。";
-"settings.models.intro" = "プロバイダーごとのモデル、要約、画像解析の設定です。選択中のアカウントごとに、このMacに保存します。";
-"settings.group.features" = "機能";
+"settings.agents" = "実行環境";
+"settings.agents.intro" = "Pi・チャット・プラグイン・セキュリティの設定です。このMacに保存します。";
+"settings.models.intro" = "プロバイダーごとのモデル、要約、画像解析の設定です。このMacに保存します。";
+"settings.group.accounts" = "アカウント";
+"settings.group.developer" = "開発者向け";
+"settings.agents.tab.piAndChat" = "Pi とチャット";
+"settings.group.data" = "データ";
+"settings.meetings.title" = "録音と文字起こし";
 "settings.group.agent" = "エージェント";
-"settings.connectors.intro" = "チャットから使う MCP サーバーの設定です。選択中のアカウントごとに、この Mac に保存します。";
+"settings.connectors.intro" = "チャットから使う MCP サーバーの設定です。この Mac に保存します。";
 "Dahlia MCP" = "Dahlia MCP";
-"settings.meetings.intro" = "音声・映像のデータ処理を設定します。文字起こし・字幕・画像取得の設定は、選択中のアカウントごとにこのMacに保存します。";
+"settings.meetings.intro" = "音声・映像のデータ処理を設定します。文字起こし・字幕・画像取得の設定は、このMacに保存します。";
 "settings.dahliaMCP.intro" = "外部の AI アプリから Dahlia のミーティングを利用できます。公開する範囲と権限を選び、接続用の設定をコピーしてください。";
 "settings.agents.unityGatewayMCPs" = "Unity AI Gateway の MCP";
 "settings.agents.models" = "モデル";
@@ -1630,8 +1632,8 @@
 "settings.agents.mcpDirectPairsInvalid" = "環境変数とヘッダーは、値のある行に名前を入力し、同じ名前を重ねないでください。";
 "settings.agents.mcpDirectCommandRequired" = "コマンドを入力してください。";
 "settings.agents.mcpDirectURLInvalid" = "http または https の URL を入力してください。";
-"settings.agents.mcpNoProviders" = "「エージェント」>「プロバイダー」で Databricks ワークスペースを追加すると、その Unity AI Gateway の MCP をここでオンにできます。";
-"settings.agents.mcpProviderSignInRequired" = "サインインが必要です。「エージェント」>「プロバイダー」でサインインし直してください。";
+"settings.agents.mcpNoProviders" = "「アカウント」>「プロバイダー」で Databricks ワークスペースを追加すると、その Unity AI Gateway の MCP をここでオンにできます。";
+"settings.agents.mcpProviderSignInRequired" = "サインインが必要です。「アカウント」>「プロバイダー」でサインインし直してください。";
 "settings.agents.mcpWorkspaceIsAccount" = "このワークスペースはアカウント自身のもので、MCP にもそのまま使えます。";
 "settings.agents.enabledCount %lld" = "%lld 件オン";
 "settings.agents.mcpServiceWithServerName %@ %@" = "%1$@ (%2$@)";
@@ -1655,7 +1657,7 @@
 "settings.agents.workingDirectory" = "作業フォルダ";
 "settings.agents.workingDirectory.notAllowed" = "作業フォルダには、フルパスか ~ で始まるパスを指定してください。ホームフォルダ自身、それを含むフォルダ、ライブラリの中、コマンドの置き場所（PATH のフォルダ）やシェルの起動ファイルを含むフォルダは指定できません。";
 "settings.agents.workingDirectory.help" = "チャットの作業場所です。このフォルダは追加の許可なしに読み書きできます。変更はチャットを開き直したときに反映されます。";
-"No executable Pi at %@. Install Pi in Settings > Agent > Advanced Settings." = "%@ に実行可能な Pi がありません。設定の「エージェント」>「詳細設定」で Pi をインストールしてください。";
+"No executable Pi at %@. Install Pi in Settings > Agent > Advanced Settings." = "%@ に実行可能な Pi がありません。設定の「エージェント」>「実行環境」で Pi をインストールしてください。";
 "Pi was not found on PATH. You can install Dahlia-managed Pi from Settings." = "PATH 上に Pi が見つかりません。設定からアプリ管理下の Pi をインストールできます。";
 "settings.agents.piNotInstalled" = "Pi がインストールされていません";
 "settings.agents.installPi" = "Pi をインストール";
@@ -1776,7 +1778,7 @@
 
 "settings.agents.skills" = "スキル";
 "settings.agents.skills.empty" = "認識しているスキルはありません。";
-"settings.agents.skills.pathConflict" = "スキル保存先とその配下は PATH に指定できません。「エージェント」>「詳細設定」>「一般」の環境変数から外してください。";
+"settings.agents.skills.pathConflict" = "スキル保存先とその配下は PATH に指定できません。「エージェント」>「実行環境」>「Pi とチャット」の環境変数から外してください。";
 "settings.agents.skills.help" = "新しいチャットプロセスが認識するスキルです。標準スキル、このアカウントが保存したスキル、プラグインのスキルを表示します。追加・変更後は更新してください。実行中のチャットには次のプロセス起動時に反映されます。";
 "settings.agents.fileAccess.builtIn" = "既定で許可されているフォルダ・ファイル";
 "settings.agents.fileAccess.builtInHelp" = "フォルダは配下を含みます。既定の許可は変更できません。システムの許可よりも、Pi の実行コード・Dahlia の保護データ・シェル起動ファイルの制限を優先します。/opt/homebrew と /usr/local の var・etc は読み取り不可です。表示には個別のデバイスファイルを含みません。";
@@ -1869,7 +1871,7 @@
 "Refresh Backups" = "バックアップを再読み込み";
 
 "setup.piDescription" = "Pi はチャットや要約などの AI 機能に必要です。Pi が見つからないため、Dahlia の管理下にインストールしてください。";
-"setup.piSkipDescription" = "「続ける」で後回しにできます。後から「設定 → エージェント → 詳細設定」でインストールや切り替えができます。";
+"setup.piSkipDescription" = "「続ける」で後回しにできます。後から「設定 → エージェント → 実行環境」でインストールや切り替えができます。";
 
 "Pi installation failed — %@: %@" = "Pi のインストールに失敗しました — %@：%@";
 "Release information" = "リリース情報の取得";
@@ -1989,7 +1991,7 @@
 "meetingDataProcessing" = "データ処理";
 "meetingProcessingVideo" = "映像";
 "meetingProcessingScreenshotCapture" = "スクリーンショット取得";
-"settings.meetingLinks.intro" = "会議リンクを開くアプリを設定します。選択中のアカウントごとに、このMacに保存します。";
+"settings.meetingLinks.intro" = "会議リンクを開くアプリを設定します。このMacに保存します。";
 
 "chat.thread.child" = "子スレッド";
 "chat.thread.relatedCount" = "%lld 件のスレッド";
@@ -2104,7 +2106,7 @@
 "settings.agents.learning.agentScheduleReadOnly" = "定期実行の結果を表示する閲覧専用スレッドです。結果について話すときは、新しいチャットでこのスレッドを参照してください。";
 "settings.agents.learning.agentScheduleResultReady" = "定期実行の結果が届きました。";
 "settings.agents.learning.agentScheduleUnread" = "定期実行の未読結果";
-"settings.agents.learning.agentScheduleHelp" = "予定の作成はチャットで依頼してください。アプリが開き、このアカウントを選択し、録音していない間だけ、読み取り専用で動きます。実行できなかった分は1回にまとめます。";
+"settings.agents.learning.agentScheduleHelp" = "予定の作成はチャットで依頼してください。アプリが開き、録音していない間だけ、読み取り専用で動きます。実行できなかった分は1回にまとめます。";
 "settings.agents.learning.agentSchedulesEmpty" = "予定はありません";
 "settings.agents.learning.agentSchedulePause" = "停止";
 "settings.agents.learning.agentScheduleResume" = "再開";
@@ -2360,7 +2362,7 @@
 "settings.tracing.permissionDenied" = "テーブルに書き込む権限がありません。テーブルの所有者か管理者に、テーブルの SELECT と MODIFY を付与してもらってください。";
 "settings.tracing.signalNotAccepted" = "送信先がこの種類を受け付けていません";
 "settings.tracing.partiallyRejected" = "送信先が一部のレコードを拒否しました";
-"settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は「一般」の「トレーシング」で選びます。";
+"settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は「Pi とチャット」の「トレーシング」で選びます。";
 "settings.tracing.settings" = "トレーシングの設定";
 "settings.tracing.experimentConflict" = "MLflow の experiment %@ は、別の場所に結び付いているか、Dahlia が作ったものではありません。名前を変えるか削除してから、もう一度試してください。";
 "settings.tracing.requestFailed" = "送信に失敗しました（HTTP %d）";

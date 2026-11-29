@@ -412,8 +412,8 @@ struct SummaryServiceTests {
 
     @Test
     func structuredPromptRequiresLowercaseASCIITags() {
-        #expect(SummaryService.codexStructuredInstruction.contains("lowercase ASCII letters (a-z), ASCII numbers (0-9), and \"_\""))
-        #expect(!SummaryService.codexStructuredInstruction.contains("and \"-\""))
+        #expect(SummaryService.structuredInstruction.contains("lowercase ASCII letters (a-z), ASCII numbers (0-9), and \"_\""))
+        #expect(!SummaryService.structuredInstruction.contains("and \"-\""))
     }
 
     @Test

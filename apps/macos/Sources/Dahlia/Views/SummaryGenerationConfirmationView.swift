@@ -10,7 +10,7 @@ struct SummaryGenerationConfirmationView: View {
     @State private var sourceErrorMessage: String?
     @State private var errorMessage: String?
     @State private var overrides = SummaryGenerationOptions.Overrides()
-    @State private var catalog = CodexModelCatalog(service: .shared)
+    @State private var catalog = AIModelCatalog(service: .shared)
 
     let title: String
     let description: String

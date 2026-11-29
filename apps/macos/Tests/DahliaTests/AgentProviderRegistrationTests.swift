@@ -41,7 +41,7 @@
                 return [TestPiTransport.response(id: id)]
             }
             let runtime = TestPiRuntime { _ in transport }
-            let controller = PiSubscriptionController(subscription: subscription, service: runtime.service, urlOpener: TestCodexLoginURLOpener())
+            let controller = PiSubscriptionController(subscription: subscription, service: runtime.service, urlOpener: TestLoginURLOpener())
             let kind = Kind.subscription(subscription)
             #expect(kind.canOpen(subscriptions: [controller], isSigningIn: false))
             #expect(!kind.canOpen(subscriptions: [controller], isSigningIn: true))

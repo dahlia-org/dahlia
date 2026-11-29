@@ -18,20 +18,20 @@ enum SummaryService {
         screenshots: [MeetingScreenshotRecord] = [],
         recordingSessions: [RecordingSessionTimeline] = [],
         generationSettings: SummaryGenerationSettings? = nil,
-        appServer: PiRuntimeService = .shared
+        runtime: PiRuntimeService = .shared
     ) async throws -> GeneratedSummary {
         let generationSettings = generationSettings ?? .current()
         // Jobs persisted without captured preferences keep the input they had: every candidate.
         let screenshots = if let preferences = generationSettings.workspacePreferences {
             try await SummaryScreenshotSelection.select(
-                screenshots, settings: preferences, appServer: appServer
+                screenshots, settings: preferences, runtime: runtime
             )
         } else {
             screenshots
         }
 
         let systemPrompt = summaryGenerationInstructions(generationSettings: generationSettings)
-        let inputs = try await makeCodexInputs(.init(
+        let inputs = try await makeAgentInputs(.init(
             promptContext: promptContext,
             transcriptText: transcriptText,
             noteText: noteText,
@@ -39,7 +39,7 @@ enum SummaryService {
             recordingSessions: recordingSessions
         ))
 
-        let models = try await appServer.models()
+        let models = try await runtime.models()
         let fallbackModel = generationSettings.workspacePreferences?.local.fallbackModel?.nilIfBlank.map {
             PiRuntimeService.matchingModel($0, in: models)?.model ?? $0
         }
@@ -64,7 +64,7 @@ enum SummaryService {
             let selected = model.flatMap { PiRuntimeService.matchingModel($0, in: models) }
             let effort = selected?.supportedReasoningEfforts.contains { $0.reasoningEffort == generationSettings.reasoningEffort } == true
                 ? generationSettings.reasoningEffort : selected?.defaultReasoningEffort ?? generationSettings.reasoningEffort
-            let responseText = try await appServer.generate(.init(
+            let responseText = try await runtime.generate(.init(
                 model: selected?.model ?? model,
                 requiresExactModel: true,
                 reasoningEffort: effort,
@@ -362,14 +362,14 @@ enum SummaryService {
         // 旧テンプレートの選択にかかわらず既定値を使う。
         var sections = [
             AppSettings.defaultSummaryPrompt,
-            codexInputTrustInstruction,
+            inputTrustInstruction,
         ]
         if let instructions = generationSettings.customInstructions?.nilIfBlank {
             sections.append("# User's custom instructions for summary generation\n" + instructions)
         }
         sections.append("# Detail Level\n\(generationSettings.detailLevelInstruction)")
         sections.append("# Language\nWrite the summary in \(generationSettings.languageDisplayName).")
-        return sections.joined(separator: "\n\n") + codexStructuredInstruction
+        return sections.joined(separator: "\n\n") + structuredInstruction
     }
 
     private static func appendUniqueTags(_ candidates: [String], to tags: inout [String]) {

@@ -3,14 +3,14 @@ import Foundation
 /// The skill is the list identity, including archived or unavailable skills that still have change history.
 struct AgentSkillSettingsEntry: Identifiable, Sendable {
     let name: String
-    let skill: CodexChatSlashCommand?
+    let skill: ChatSlashCommand?
     let provenance: SkillProvenance
     var id: String { name }
     var isReadOnly: Bool { provenance != .account }
 
     @concurrent
     static func grouped(
-        skills: [CodexChatSlashCommand],
+        skills: [ChatSlashCommand],
         changes: [AgentLearningChangeRecord],
         root: URL,
         resolvePath: @Sendable (URL) -> String = PiSandbox.realPath

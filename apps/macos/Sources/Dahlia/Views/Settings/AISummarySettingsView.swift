@@ -10,7 +10,7 @@ struct LocalSummarySettingsRows: View {
     /// Model and effort pairs that share one model catalog.
     var targets: [Target] = [.summary]
     @Bindable private var workspaceSettings = WorkspaceAISettingsModel.shared
-    @State private var catalog = CodexModelCatalog(service: .shared)
+    @State private var catalog = AIModelCatalog(service: .shared)
     @State private var retryTask: Task<Void, Never>?
     @State private var isImageModelInfoPresented = false
 
@@ -52,7 +52,7 @@ struct LocalSummarySettingsRows: View {
                 .help(L10n.fallbackModelDescription)
                 .disabled(!canEdit)
 
-                // Image analysis always uses `CodexScreenshotAnalysisService.reasoningEffort`.
+                // Image analysis always uses `ScreenshotAnalysisService.reasoningEffort`.
                 if target == .summary {
                     Picker(selection: $workspaceSettings.summaryReasoningEffort) {
                         let effort = workspaceSettings.summaryReasoningEffort
@@ -119,7 +119,7 @@ struct LocalSummarySettingsRows: View {
         let settings = workspaceSettings.generationSettings
         let saved = switch target {
         case .summary: workspaceSettings.summaryModelID
-        case .imageAnalysis: settings.imageAnalysis.model ?? CodexScreenshotAnalysisService.defaultModel(in: catalog.models)
+        case .imageAnalysis: settings.imageAnalysis.model ?? ScreenshotAnalysisService.defaultModel(in: catalog.models)
         }
         return PiRuntimeService.matchingModel(saved, in: catalog.models)?.model ?? saved
     }

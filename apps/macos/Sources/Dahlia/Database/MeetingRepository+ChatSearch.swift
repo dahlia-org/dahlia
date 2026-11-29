@@ -12,7 +12,7 @@ extension MeetingRepository {
         callerAgentID: String? = nil,
         topLevelOnly: Bool = false,
         dbQueue: any DatabaseWriter
-    ) async throws -> (threads: [CodexChatThreadSummary], hasMore: Bool) {
+    ) async throws -> (threads: [ChatThreadSummary], hasMore: Bool) {
         try await withSearchDeadline {
             try await dbQueue.read { db in
                 guard criteria.tagIDs.isEmpty else { return ([], false) }
@@ -92,7 +92,7 @@ extension MeetingRepository {
                 ORDER BY \(criteria.text.isEmpty ? "" : "matches.score,") t.updatedAt DESC, t.id DESC LIMIT ? OFFSET ?
                 """, arguments: prefixArguments)
                 return (
-                    rows.prefix(limit).map { CodexChatThreadSummary(id: $0.id, title: $0.title, updatedAt: $0.updatedAt) },
+                    rows.prefix(limit).map { ChatThreadSummary(id: $0.id, title: $0.title, updatedAt: $0.updatedAt) },
                     rows.count > limit
                 )
             }
@@ -110,7 +110,7 @@ func indexChatItemDocument(id: UUID, in db: Database) throws {
           let message = try JSONDecoder().decode(JSONValue.self, from: Data(item.data.utf8)).objectValue,
           message["type"]?.stringValue == "message",
           ["user", "assistant"].contains(message["role"]?.stringValue ?? "") else { return }
-    let body = CodexChatPromptCodec.decodeTextBlocks([message["content"]?.stringValue ?? ""]).text
+    let body = ChatPromptCodec.decodeTextBlocks([message["content"]?.stringValue ?? ""]).text
     try upsertChatDocument(threadID: item.threadID, itemID: id, title: "", body: body, in: db)
 }
 

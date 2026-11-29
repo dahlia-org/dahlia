@@ -41,7 +41,7 @@ final class AppDatabaseManager: Sendable {
         path: String,
         usesDatabasePool: Bool = false,
         onMigration: (@Sendable () -> Void)? = nil,
-        screenshotAnalyzer: any ScreenshotAnalyzing = CodexScreenshotAnalysisService(),
+        screenshotAnalyzer: any ScreenshotAnalyzing = ScreenshotAnalysisService(),
         searchFailureReporter: @escaping BackgroundJobWorker.FailureReporter = { ErrorReportingService.captureSearchFailure($0) }
     ) throws {
         if path != ":memory:" {

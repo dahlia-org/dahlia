@@ -8,6 +8,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case agents
     case skills
     case memory
+    case schedules
     case workspacePreferences
     case macInference
     case general
@@ -49,6 +50,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .agents: L10n.agentAdvancedSettings
         case .skills: L10n.agentSkills
         case .memory: L10n.agentMemory
+        case .schedules: L10n.agentSchedules
         case .workspacePreferences: L10n.workspaceSettings
         case .macInference: L10n.macInferencePreferences
         case .general: L10n.general
@@ -61,7 +63,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .storage: L10n.cloudStorage
         case .backups: L10n.backups
         case .search: L10n.search
-        case .meetings: L10n.meetings
+        case .meetings: L10n.recordingAndTranscription
         case .transcription: L10n.transcription
         case .recordingStopDetection: L10n.recordingStopDetection
         case .liveSubtitles: L10n.liveSubtitles
@@ -85,6 +87,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .agents: "slider.horizontal.3"
         case .skills: "book.closed"
         case .memory: "brain.head.profile"
+        case .schedules: "clock.arrow.2.circlepath"
         case .workspacePreferences: "globe"
         case .macInference: "sparkles"
         case .general: "gearshape"
@@ -161,7 +164,10 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 "ChatGPT", "OpenAI", "Anthropic", "Claude", "Databricks", L10n.unityGateway, "Google", L10n.googleCalendar, L10n.googleDrive,
             ]
         case .agents:
-            [L10n.useManagedPi, "Pi", L10n.agentEnvironment, L10n.agentPackages, "npm", L10n.agentSchedules, L10n.agentSecurity]
+            [
+                L10n.useManagedPi, "Pi", L10n.agentEnvironment, L10n.agentPackages, "npm", L10n.agentSecurity,
+                L10n.agentPiAndChatTab, "Advanced Settings", "詳細設定",
+            ]
         case .modelProvider:
             [L10n.agentProviders, L10n.unityGateway, "Databricks", "ChatGPT", "OpenAI", "Anthropic", "Claude"]
                 + Self.accountPreferences.searchTerms + Self.macInference.searchTerms
@@ -186,6 +192,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
             [L10n.modelProvider, L10n.model, L10n.reasoningEffort, "AI", "ChatGPT", "OpenAI", "Anthropic", "Claude", "Databricks", L10n.unityGateway]
         case .meetings:
             [
+                L10n.meetings,
                 L10n.language,
                 L10n.meetingDataProcessing,
                 L10n.meetingProcessingFlowTitle,
@@ -228,7 +235,10 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .dahliaMCP:
             [L10n.mcp, L10n.mcpPreview, L10n.mcpConfigurationOutput, "Claude", "Codex"]
         case .calendar:
-            ["Google", L10n.googleCalendar, L10n.macOSCalendar, L10n.calendarSources, L10n.appearanceEventDisplay, L10n.calendarEventsToInclude]
+            [
+                "Google", L10n.googleCalendar, L10n.macOSCalendar, L10n.calendarSources, L10n.appearanceEventDisplay, L10n.calendarEventsToInclude,
+                "Calendar Sources", "カレンダーソース",
+            ]
         case .appearance:
             [
                 L10n.display,

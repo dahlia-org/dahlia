@@ -15,7 +15,7 @@ struct AgentMemorySettingsView: View {
     @AppStorage private var memoryReview: Bool
     @AppStorage private var memoryInterval: Int
     @State private var confirmClear = false
-    @State private var models: [CodexModel] = []
+    @State private var models: [AIModel] = []
 
     init() {
         _model = State(initialValue: AgentLearningSettingsModel())

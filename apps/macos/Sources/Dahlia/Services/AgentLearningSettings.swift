@@ -52,12 +52,12 @@ enum AgentLearningSettings {
 
     static func reviewEffort(_ account: String, kind: ReviewKind) -> String {
         (UserDefaults.standard.string(forKey: reviewEffortKey(account, kind: kind))
-            ?? UserDefaults.standard.string(forKey: "agentReviewEffort.\(account)"))?.nilIfBlank ?? CodexReasoningEffortOption.defaultValue
+            ?? UserDefaults.standard.string(forKey: "agentReviewEffort.\(account)"))?.nilIfBlank ?? ReasoningEffortOption.defaultValue
     }
 
     /// Pick once from this account's catalog, then persist it. A later chat-model change cannot affect the selection.
     @discardableResult
-    static func prepareReviewModel(_ account: String, kind: ReviewKind, models: [CodexModel]) -> String? {
+    static func prepareReviewModel(_ account: String, kind: ReviewKind, models: [AIModel]) -> String? {
         let saved = reviewModel(account, kind: kind)
         if !saved.isEmpty { return saved }
         let visible = models.filter { !$0.hidden }

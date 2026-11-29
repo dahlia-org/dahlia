@@ -3,7 +3,7 @@ import SwiftUI
 /// The Agents section at the top of the Chat sidebar's `List`: one row per agent, with its last activity and what needs
 /// the user. A row opens the agent's thread in the main area. With no agent, a card offers a blank one and the templates.
 struct MainSidebarBotsSection: View {
-    var coordinator: CodexChatCoordinator
+    var coordinator: ChatCoordinator
     let agents: AgentsModel
     /// Whether the main area shows the chat, so an agent's row is the selected item while its thread is open.
     let isShowingChat: Bool

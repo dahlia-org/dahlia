@@ -67,7 +67,7 @@ for continuous progress and latest-wins for replaceable projections. Never drop 
 
 - Buttons and button-like controls must provide visible hover feedback. Use the existing button style or control pattern before adding a new one.
 - The clickable hit area must match the full area that shows hover feedback, not only the icon or text glyph. For custom SwiftUI buttons,
-  put the padded `frame` and `contentShape` inside the `Button` label; see `CodexChatIconButton` and `ScreenshotOverlayControlButton`.
+  put the padded `frame` and `contentShape` inside the `Button` label; see `ChatIconButton` and `ScreenshotOverlayControlButton`.
 - Present app-owned popup modal cards as an in-window modal overlay rather than a standard SwiftUI `.sheet`. Use `DahliaModalBackdrop`
   and a centered card, following `ProjectEditorPresentation` and `ProjectDeletionDialog`. Declare the modal with `.dahliaModal { }`, or
   `MainWindowNavigation.presentSettingsModal` when it must outlive the view that opens it; never with `.overlay`, whose backdrop covers

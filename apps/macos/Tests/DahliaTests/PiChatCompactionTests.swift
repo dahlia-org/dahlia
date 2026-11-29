@@ -16,7 +16,7 @@ import Foundation
         /// Runs one turn on a chat process whose `prompt` and `compact` commands write `events` before their answers.
         private static func run(
             _ text: String, events: [JSONValue]
-        ) async throws -> (events: [CodexChatTurnEvent], saved: [CodexChatMessage], run: ChatRunRecord?, transport: TestPiTransport) {
+        ) async throws -> (events: [ChatTurnEvent], saved: [ChatMessage], run: ChatRunRecord?, transport: TestPiTransport) {
             let transport = TestPiTransport { command in
                 guard let id = command["id"] else { return [] }
                 if command["type"]?.stringValue == "compact" {
@@ -30,7 +30,7 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let thread = try await chat.startThread(model: nil, effort: "medium")
             let turn = try await chat.beginTurn(threadID: thread.id, inputs: [.text(text)], model: nil, effort: "medium", approvalMethod: .ask)
-            var received: [CodexChatTurnEvent] = []
+            var received: [ChatTurnEvent] = []
             for try await event in turn.events {
                 received.append(event)
             }
@@ -82,8 +82,8 @@ import Foundation
             await pi.service.shutdown()
         }
 
-        @Test(arguments: [CodexAppServerInput.imageMetadata("Screenshot"), .imageDataURI("data:image/png;base64,AQ==")])
-        func compactRejectsImageInputsBeforeCommitting(attachment: CodexAppServerInput) async throws {
+        @Test(arguments: [AgentInput.imageMetadata("Screenshot"), .imageDataURI("data:image/png;base64,AQ==")])
+        func compactRejectsImageInputsBeforeCommitting(attachment: AgentInput) async throws {
             let transport = TestPiTransport()
             let (pi, store, chat) = try Self.fixture(transport: transport)
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
@@ -120,7 +120,7 @@ import Foundation
 
         @Test(arguments: ["succeeded", "failed", "nothing", "already", "stopped"])
         func compactCommandRunsPiCompactionAndSavesItsResult(outcome: String) async throws {
-            let compaction = outcome == "succeeded" ? CodexChatCompaction(tokensBefore: 43700, tokensAfter: 17200) : nil
+            let compaction = outcome == "succeeded" ? ChatCompaction(tokensBefore: 43700, tokensAfter: 17200) : nil
             let extra: [String: JSONValue] = switch outcome {
             case "succeeded": ["result": .object(["tokensBefore": .number(43700), "estimatedTokensAfter": .number(17200)])]
             case "failed": ["errorMessage": .string("Compaction failed: Request timed out")]
@@ -132,7 +132,7 @@ import Foundation
                 "/compact  Keep the decisions\n",
                 events: [Self.compactionStart, Self.compactionEnd(aborted: outcome == "stopped", extra: extra)]
             )
-            let last: [CodexChatTurnEvent] = switch outcome {
+            let last: [ChatTurnEvent] = switch outcome {
             case "succeeded": [.completed(itemID: nil, text: nil)]
             case "failed": [.failed(message: "Compaction failed: Request timed out")]
             case "nothing", "already": [.notice(message: L10n.chatNothingToCompact, level: .info), .completed(itemID: nil, text: nil)]
@@ -168,7 +168,7 @@ import Foundation
             await transport.emit(.object([
                 "type": .string("response"), "id": id, "success": .bool(false), "error": .string(error),
             ]))
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in turn.events { events.append(event) }
             #expect(Array(events.dropFirst()) == [
                 .compactionStarted, .compactionEnded(nil),
@@ -208,7 +208,7 @@ import Foundation
                 TestPiTransport.assistantEnd("Done"),
                 TestPiTransport.settled(),
             ])
-            let compaction = CodexChatCompaction(tokensBefore: 900, tokensAfter: 300)
+            let compaction = ChatCompaction(tokensBefore: 900, tokensAfter: 300)
             #expect(result.events.contains(.compactionEnded(compaction)))
             #expect(result.events.last == .completed(itemID: nil, text: nil))
             #expect(result.saved.map(\.role) == [.user, .compaction(compaction), .assistant])

@@ -11,7 +11,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
         var errorDescription: String? { L10n.chatCannotSettleActiveThread }
     }
 
-    func createThread(_ thread: ChatThreadRecord, items: [JSONValue] = [], initialContext: CodexChatContext? = nil) throws {
+    func createThread(_ thread: ChatThreadRecord, items: [JSONValue] = [], initialContext: ChatContext? = nil) throws {
         try dbQueue.write { db in
             if let parentID = thread.parentThreadID {
                 guard let parent = try ChatThreadRecord.fetchOne(db, key: parentID),
@@ -44,7 +44,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
     static let agentThreads = "(SELECT threadID FROM agents WHERE threadID IS NOT NULL UNION ALL SELECT id FROM agent_event_sources)"
 
     /// The active threads, or with `settled` the ones the user settled; both newest first.
-    func listThreads(accountID: String, cursor: String?, limit: Int = 25, settled: Bool = false) throws -> CodexChatThreadPage {
+    func listThreads(accountID: String, cursor: String?, limit: Int = 25, settled: Bool = false) throws -> ChatThreadPage {
         try dbQueue.read { db in
             var condition = settled ? "AND settledAt IS NOT NULL" : "AND settledAt IS NULL"
             var arguments: StatementArguments = [accountID]
@@ -64,7 +64,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
             let next = try rows.count > limit ? visible.last.map {
                 try JSONEncoder().encode([String($0.updatedAt.timeIntervalSince1970), $0.id]).base64EncodedString()
             } : nil
-            return try CodexChatThreadPage(threads: visible.map { thread in
+            return try ChatThreadPage(threads: visible.map { thread in
                 let response = try Row.fetchOne(db, sql: """
                 SELECT seq, createdAt FROM chat_items WHERE threadID = ? AND \(ChatItemRecord.messagePredicate())
                     AND json_extract(data, '$.role') = 'assistant' ORDER BY seq DESC LIMIT 1
@@ -75,7 +75,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
                     sql: "SELECT EXISTS(SELECT 1 FROM chat_schedule_fires WHERE scheduleID=? AND status='delivered' AND resultSeq>?)",
                     arguments: [thread.scheduleID, thread.lastSeenSeq]
                 ) ?? false
-                return try CodexChatThreadSummary(
+                return try ChatThreadSummary(
                     id: thread.id,
                     title: thread.title,
                     updatedAt: thread.updatedAt,
@@ -127,10 +127,10 @@ struct ChatThreadStore: ChatItemStore, Sendable {
         }
     }
 
-    func parentSummary(for record: ChatThreadRecord) throws -> CodexChatThreadSummary? {
+    func parentSummary(for record: ChatThreadRecord) throws -> ChatThreadSummary? {
         try record.parentThreadID.map { parentID in
             let parent = try thread(id: parentID, accountID: record.accountID)
-            return CodexChatThreadSummary(id: parent.id, title: parent.title, updatedAt: parent.updatedAt)
+            return ChatThreadSummary(id: parent.id, title: parent.title, updatedAt: parent.updatedAt)
         }
     }
 
@@ -188,7 +188,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
         )
     }
 
-    func messagePage(threadID: String, before: Int64? = nil, limit: Int = 40) throws -> CodexChatMessagePage {
+    func messagePage(threadID: String, before: Int64? = nil, limit: Int = 40) throws -> ChatMessagePage {
         let pageSize = min(max(limit, 1), 100)
         let rows = try dbQueue.read { db in
             try ChatItemRecord.fetchAll(db, sql: """
@@ -198,7 +198,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
             """, arguments: [threadID, before ?? Int64.max, pageSize + 1])
         }
         let visible = Array(rows.prefix(pageSize).reversed())
-        return try CodexChatMessagePage(
+        return try ChatMessagePage(
             messages: ChatHistoryCodec.messages(visible),
             earlierCursor: rows.count > pageSize ? visible.first.map { String($0.seq) } : nil,
             lastItemSeq: visible.last?.seq
@@ -231,13 +231,13 @@ struct ChatThreadStore: ChatItemStore, Sendable {
             (SELECT input FROM chat_runs WHERE threadID = ? ORDER BY createdAt, id LIMIT 1)
         )
         """, arguments: [threadID, threadID]) else { return nil }
-        var text = CodexChatPromptCodec.visibleUserText(from: content)
+        var text = ChatPromptCodec.visibleUserText(from: content)
         let start = "<thread_request source=\"dahlia\" untrusted=\"true\">\n"
         let end = "\n</thread_request>"
         if text.hasPrefix(start), text.hasSuffix(end),
            let payload = try? JSONDecoder().decode(JSONValue.self, from: Data(text.dropFirst(start.count).dropLast(end.count).utf8)),
            let input = payload.objectValue?["input"]?.stringValue {
-            text = CodexChatPromptCodec.visibleUserText(from: input)
+            text = ChatPromptCodec.visibleUserText(from: input)
         }
         return String(text.prefix(1000))
     }
@@ -288,7 +288,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
                     next.input = run.input
                     next.origin = "restart"
                     // The choices of the last session are gone, as after any restart.
-                    next.approvalMethod = CodexChatApprovalMethod.autoReview.rawValue
+                    next.approvalMethod = ChatApprovalMethod.autoReview.rawValue
                     next.clientRequestID = nil
                     next.resultDeliveredAt = nil
                     next.resultExcerpt = ""
@@ -320,11 +320,11 @@ struct ChatThreadStore: ChatItemStore, Sendable {
 
     private static func attachInitialProject(message: JSONValue, threadID: String, in db: Database) throws {
         let content = message.objectValue?["content"]?.stringValue ?? ""
-        let context = CodexChatPromptCodec.decodeTextBlocks([content]).context
+        let context = ChatPromptCodec.decodeTextBlocks([content]).context
         try attachInitialProject(context: context, threadID: threadID, in: db)
     }
 
-    private static func attachInitialProject(context: CodexChatContext?, threadID: String, in db: Database) throws {
+    private static func attachInitialProject(context: ChatContext?, threadID: String, in db: Database) throws {
         let accountID = try String.fetchOne(db, sql: "SELECT accountID FROM chat_threads WHERE id = ?", arguments: [threadID])
         let projectID: UUID? = switch context {
         case let .project(id, _, _): id

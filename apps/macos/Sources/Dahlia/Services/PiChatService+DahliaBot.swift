@@ -87,7 +87,7 @@ extension PiChatService {
     /// How an agent with smart routing on picks a launched thread's model and effort: tiers by task (the axes of Unity
     /// Gateway's task router) mapped to model families, never to one model, so the text outlives the catalog. Nil with
     /// no model to choose from.
-    nonisolated static func smartRoutingPrompt(models: [CodexModel]) -> String? {
+    nonisolated static func smartRoutingPrompt(models: [AIModel]) -> String? {
         let eligible = PiRuntimeService.ownProvidersFirst(models.filter { !$0.hidden }) { $0.isEmpty ? nil : $0 } ?? []
         let listed = eligible.map { model in
             let efforts = model.supportedReasoningEfforts.map(\.reasoningEffort).joined(separator: ", ")
@@ -173,15 +173,15 @@ extension PiChatService {
 
     /// The approval method the user chose for an agent's workers, when `threadID` is a Task of the agent whose current
     /// thread is `requester`. It stands in for the agent thread's own method, which a notice turn sets to ask.
-    func workerApprovalMethod(requester: String, thread threadID: String) -> CodexChatApprovalMethod? {
+    func workerApprovalMethod(requester: String, thread threadID: String) -> ChatApprovalMethod? {
         try? history().dbQueue.read { try Self.workerApprovalMethod(requester: requester, thread: threadID, in: $0) }
     }
 
-    nonisolated static func workerApprovalMethod(requester: String, thread threadID: String, in db: Database) throws -> CodexChatApprovalMethod? {
+    nonisolated static func workerApprovalMethod(requester: String, thread threadID: String, in db: Database) throws -> ChatApprovalMethod? {
         let raw = try String.fetchOne(db, sql: """
         SELECT a.workerApprovalMethod FROM agents a JOIN agent_tasks t ON t.agentID=a.id WHERE a.threadID=? AND t.threadID=?
         """, arguments: [requester, threadID])
-        return raw.flatMap(CodexChatApprovalMethod.init(rawValue:))
+        return raw.flatMap(ChatApprovalMethod.init(rawValue:))
     }
 
     /// The agent a thread belongs to: its current conversation, an earlier one, or a task it delegated.
@@ -213,7 +213,7 @@ extension PiChatService {
     }
 
     /// What a turn starts with when `SOUL.md` changed since this thread's Pi last received it, as Orca tells a running bot.
-    func botSoulUpdate(threadID: String) -> CodexAppServerInput? {
+    func botSoulUpdate(threadID: String) -> AgentInput? {
         guard let given = botSoulGiven[threadID], let agent = agent(ofThread: threadID) else { return nil }
         let soul = botSoul(agent)
         guard soul != given else { return nil }
@@ -259,7 +259,7 @@ extension PiChatService {
 
     /// A notice says only how many events wait, counted as it starts; the bot reads them with `inbox_read`. The thread shows
     /// it as a small line, not as the user's words.
-    func botTurnInputs(_ run: ChatRunRecord, _ inputs: [CodexAppServerInput]) throws -> ([CodexAppServerInput], notice: JSONValue?) {
+    func botTurnInputs(_ run: ChatRunRecord, _ inputs: [AgentInput]) throws -> ([AgentInput], notice: JSONValue?) {
         guard run.origin == "bot" else { return (inputs, nil) }
         let waiting = try agent(currentThread: run.threadID).map { try inboxService($0.id).inbox().events.count } ?? 0
         return (
@@ -320,7 +320,7 @@ extension PiChatService {
                 summary.preview = try String.fetchOne(db, sql: """
                 SELECT json_extract(data,'$.content') FROM chat_items WHERE threadID=? AND \(ChatItemRecord.messagePredicate())
                     AND json_extract(data,'$.content')<>'' ORDER BY seq DESC LIMIT 1
-                """, arguments: [threadID]).map { String(CodexChatPromptCodec.visibleUserText(from: $0).prefix(200)) }
+                """, arguments: [threadID]).map { String(ChatPromptCodec.visibleUserText(from: $0).prefix(200)) }
                 return summary
             }
         }
@@ -351,7 +351,7 @@ extension PiChatService {
             var run = ChatRunRecord(
                 id: id, threadID: threadID, rootRunID: id, status: "queued", input: "",
                 model: choice?.model ?? thread.model, effort: choice?.effort ?? thread.reasoningEffort ?? "medium",
-                approvalMethod: CodexChatApprovalMethod.ask.rawValue, createdAt: now
+                approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: now
             )
             run.origin = "bot"
             run.profile = "bot"

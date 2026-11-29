@@ -310,7 +310,7 @@
             )
             try fixture.store.createThread(child)
             let delegatedInput = try await fixture.service.agentRequestText(
-                CodexChatPromptCodec.encode(text: "First request", context: .project(id: .v7(), name: "Project", description: "Hidden context")),
+                ChatPromptCodec.encode(text: "First request", context: .project(id: .v7(), name: "Project", description: "Hidden context")),
                 callerID: parent.id
             )
             try fixture.store.appendItems(threadID: child.id, items: [

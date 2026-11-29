@@ -22,23 +22,23 @@ enum PiRuntimeError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .helperNotBundled: L10n.codexHelperNotBundled
+        case .helperNotBundled: L10n.helperNotBundled
         case let .piCommandNotFound(path): path.map(L10n.piExecutableNotFound) ?? L10n.piCommandNotFound
-        case let .launchFailed(detail): L10n.codexLaunchFailed(detail)
-        case .notLoggedIn: L10n.codexNotLoggedIn
-        case let .loginFailed(detail): detail.map(L10n.codexLoginFailed) ?? L10n.codexLoginFailedWithoutDetail
-        case .loginPageCouldNotOpen: L10n.codexLoginPageCouldNotOpen
+        case let .launchFailed(detail): L10n.piLaunchFailed(detail)
+        case .notLoggedIn: L10n.piNotLoggedIn
+        case let .loginFailed(detail): detail.map(L10n.piLoginFailed) ?? L10n.piLoginFailedWithoutDetail
+        case .loginPageCouldNotOpen: L10n.piLoginPageCouldNotOpen
         case let .processExited(detail):
-            detail.map(L10n.codexProcessExitedWithDetail) ?? L10n.codexProcessExited
-        case let .requestTimedOut(operation): L10n.codexRequestTimedOut(operation)
-        case .invalidProtocolResponse: L10n.codexInvalidResponse
-        case let .rpcError(_, message): L10n.codexRequestFailed(message)
+            detail.map(L10n.piProcessExitedWithDetail) ?? L10n.piProcessExited
+        case let .requestTimedOut(operation): L10n.piRequestTimedOut(operation)
+        case .invalidProtocolResponse: L10n.piInvalidResponse
+        case let .rpcError(_, message): L10n.piRequestFailed(message)
         case let .providerAuthenticationFailed(detail):
-            detail.map(L10n.codexRequestFailed) ?? L10n.codexTurnFailed
-        case let .turnFailed(detail): detail.map(L10n.codexRequestFailed) ?? L10n.codexTurnFailed
-        case .turnInterrupted: L10n.codexTurnInterrupted
-        case .backendResetForSafety: L10n.codexBackendResetForSafety
-        case .approvalNoLongerPending: L10n.codexApprovalNoLongerPending
+            detail.map(L10n.piRequestFailed) ?? L10n.piTurnFailed
+        case let .turnFailed(detail): detail.map(L10n.piRequestFailed) ?? L10n.piTurnFailed
+        case .turnInterrupted: L10n.piTurnInterrupted
+        case .backendResetForSafety: L10n.aiBackendResetForSafety
+        case .approvalNoLongerPending: L10n.approvalNoLongerPending
         case .emptyResponse: L10n.llmErrorEmptyResponse
         case let .requestedModelUnavailable(model): L10n.piRequestedModelUnavailable(model)
         }

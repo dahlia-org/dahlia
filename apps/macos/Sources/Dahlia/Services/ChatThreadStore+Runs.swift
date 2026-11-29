@@ -93,7 +93,7 @@ extension ChatThreadStore {
         }
     }
 
-    func appendRecoveryInputs(_ inputs: [CodexAppServerInput], runID: UUID) throws {
+    func appendRecoveryInputs(_ inputs: [AgentInput], runID: UUID) throws {
         try dbQueue.write { db in
             guard let run = try ChatRunRecord.fetchOne(db, key: runID), ["running", "waitingForUser"].contains(run.status),
                   !run.input.isEmpty else { return }

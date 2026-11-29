@@ -9,7 +9,7 @@ actor AgentSkillService {
     private var freshReads: [String: [String: String]] = [:]
     init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
 
-    func setCatalog(_ skills: [CodexChatSlashCommand], account: String) {
+    func setCatalog(_ skills: [ChatSlashCommand], account: String) {
         catalogs[account] = Dictionary(
             skills.compactMap { skill in skill.skillFileURL.map { (skill.displayName, URL(filePath: PiSandbox.realPath($0))) } },
             uniquingKeysWith: { first, _ in first }

@@ -31,7 +31,7 @@ import Synchronization
             #expect(model.lastErrorCode == "sqlite:5:5")
             let expected = switch imageError {
             case "CodexAppServerError": L10n.searchLegacyImageAnalysisError
-            case "CodexConfigurationError": L10n.codexAccountConfigurationNotReady
+            case "CodexConfigurationError": L10n.aiAccountConfigurationNotReady
             case "ScreenshotAnalysisError": L10n.searchInvalidImageAnalysisResponse
             case "Requested Codex model is unavailable: legacy-model": L10n.piRequestedModelUnavailable("legacy-model")
             default: imageError

@@ -62,7 +62,7 @@ final class SidebarViewModel {
     var projectMeetingUnassignedCount = 0
     var selectedMeetingDetail: MeetingDetailItem?
     var selectedMeetingDetailLoadError: String?
-    var meetingReferences: [CodexChatMeetingReference] = []
+    var meetingReferences: [ChatMeetingReference] = []
     var isMeetingCatalogLoaded = false
     /// 現在の workspace に属する全 project の集約一覧。
     var allProjectItems: [ProjectOverviewItem] = [] {

@@ -35,7 +35,7 @@ actor BackgroundJobWorker {
 
     init(
         dbQueue: any DatabaseWriter,
-        screenshotAnalyzer: any ScreenshotAnalyzing = CodexScreenshotAnalysisService(),
+        screenshotAnalyzer: any ScreenshotAnalyzing = ScreenshotAnalysisService(),
         inferenceSettingsResolver: @escaping @Sendable (WorkspaceRecord) -> AccountInferenceSettings = { AccountInferenceSettings(workspace: $0) },
         failureReporter: @escaping FailureReporter = { ErrorReportingService.captureSearchFailure($0) }
     ) {
