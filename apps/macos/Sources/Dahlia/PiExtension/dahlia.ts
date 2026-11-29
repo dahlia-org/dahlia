@@ -166,7 +166,7 @@ export default async function (pi: any) {
   });
 
   // Archives sessions idle for a week and restores one when Pi opens it; tool images become WebP.
-  if (mode === "chat") registerSessionSlim(pi);
+  if (mode === "chat") registerSessionSlim(pi, bridge);
 
   if (mode === "chat" || mode === "skills") {
     // Keep automatic discovery disabled (it includes ~/.agents/skills); use only this account's resources.

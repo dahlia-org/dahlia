@@ -498,25 +498,5 @@ import Foundation
             #expect(FileManager.default.fileExists(atPath: archive.path))
         }
 
-        @Test(arguments: [false, true], [false, true])
-        func archivedResetRecoversBetweenEitherFileMove(committed: Bool, archiveMoved: Bool) throws {
-            let directory = FileManager.default.temporaryDirectory.appending(path: "PiSandboxTests-\(UUID())")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let original = directory.appending(path: "session_s.jsonl")
-            let pending = original.appendingPathExtension("clearing.0")
-            try Data("stub".utf8).write(to: pending)
-            let archive = URL(fileURLWithPath: (archiveMoved ? pending : original).path + ".zst")
-            try Data("full archive".utf8).write(to: archive)
-
-            for _ in 0 ..< 2 {
-                try PiChatSessionFiles.recoverReset(id: "s", in: [directory], committedSequence: committed ? 1 : 0)
-                let saved = committed ? original.appendingPathExtension("0.cleared") : original
-                #expect(try Data(contentsOf: saved) == Data("stub".utf8))
-                #expect(try Data(contentsOf: URL(fileURLWithPath: saved.path + ".zst")) == Data("full archive".utf8))
-                #expect(!FileManager.default.fileExists(atPath: pending.path))
-                #expect(!FileManager.default.fileExists(atPath: pending.path + ".zst"))
-            }
-        }
     }
 #endif

@@ -141,6 +141,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   is opened again. Chat processes launched during recording skip automatic archiving; starting a recording later does
   not stop a scheduled or running archive pass. `/session-slim` shows its status; `/session-slim run [days]` and
   `/session-slim restore` archive or restore by hand.
+  User attachments keep their original image bytes. If startup restoration fails, chat stops with an error and keeps
+  its files and saved history. `/clear` keeps the Dahlia thread and history, and uses a new Pi session for the next
+  accepted message. Old Pi files remain intact; restoring them does not change the thread’s current session.
 - Dahlia MCP (Developer / 開発者向け): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.

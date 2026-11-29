@@ -337,6 +337,41 @@ import os
             #expect(await transport.isClosed)
         }
 
+        @Test(arguments: [Bool?.none, false, true], [false, true])
+        func resumedChatRequiresConfirmedRestorationBeforeConnecting(reportedReady: Bool?, archived: Bool) async throws {
+            let transport = TestPiTransport(delaysStartup: true)
+            let pi = TestPiRuntime { _ in transport }
+            try FileManager.default.createDirectory(at: pi.rootURL, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let file = pi.rootURL.appending(path: "archived.jsonl")
+            try Data("stub".utf8).write(to: file)
+            let archive = URL(fileURLWithPath: file.path + ".zst")
+            if archived { try Data("archive".utf8).write(to: archive) }
+            let startup = Task {
+                try await pi.service.connect(.init(mode: .chat, cwd: pi.rootURL, arguments: ["--session", file.path]))
+            }
+            let state = await transport.command("get_state")
+            if let reportedReady {
+                await transport.emit(TestPiTransport.bridgeRequest(
+                    id: "restore-ready", method: "sessionSlimReady", payload: .object(["success": .bool(reportedReady)])
+                ))
+                _ = await transport.command("extension_ui_response")
+            }
+            try await transport.emit(TestPiTransport.response(id: #require(state["id"])))
+            if reportedReady == true {
+                let connection = try await startup.value
+                await pi.service.close(connection)
+            } else {
+                await #expect(throws: PiRuntimeError.self) { try await startup.value }
+            }
+            #expect(await transport.isClosed)
+            #expect(await !transport.commands.contains {
+                $0["type"]?.stringValue == "prompt" && $0["message"]?.stringValue != "/session-slim reload"
+            })
+            #expect(try Data(contentsOf: file) == Data("stub".utf8))
+            if archived { #expect(try Data(contentsOf: archive) == Data("archive".utf8)) }
+        }
+
         @Test
         func aLiveProcessCannotResolveAReplacementGatewaysToken() async throws {
             let oldID = UUID.v7()

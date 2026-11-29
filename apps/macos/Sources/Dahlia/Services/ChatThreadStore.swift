@@ -209,6 +209,16 @@ struct ChatThreadStore: ChatItemStore, Sendable {
         }
     }
 
+    /// Older Items have no binding: their Pi session used the Dahlia thread ID.
+    func piSessionID(threadID: String) throws -> String {
+        try dbQueue.read { db in
+            try String.fetchOne(db, sql: """
+            SELECT json_extract(data, '$.piSessionID') FROM chat_items
+            WHERE threadID = ? AND json_extract(data, '$.freshSession') = 1 ORDER BY seq DESC LIMIT 1
+            """, arguments: [threadID]) ?? threadID
+        }
+    }
+
     func freshSessionSequence(threadID: String) throws -> Int64 {
         try dbQueue.read { db in
             try Int64.fetchOne(db, sql: """

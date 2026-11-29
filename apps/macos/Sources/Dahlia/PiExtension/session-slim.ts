@@ -14,8 +14,12 @@ export function setSessionCwd(file: string, cwd: string) {
   renameSync(tmp, file);
 }
 
-export function registerSessionSlim(pi: any) {
-  sessionSlim(pi);
+export function registerSessionSlim(pi: any, bridge?: (ctx: any, method: string, payload: any) => Promise<any>) {
+  sessionSlim(pi, bridge ? {
+    // RPC cannot answer UI bridge requests until startup hooks finish. Dahlia reloads after get_state instead.
+    deferStartupReload: true,
+    ready: async (success, ctx) => { await bridge(ctx, "sessionSlimReady", { success }); },
+  } : {});
   // Restoration brings back the archived header. Reapply the configured folder before Pi opens it.
   pi.on("session_before_switch", (event: any) => {
     if (event.targetSessionFile && existsSync(event.targetSessionFile)) setSessionCwd(event.targetSessionFile, process.cwd());

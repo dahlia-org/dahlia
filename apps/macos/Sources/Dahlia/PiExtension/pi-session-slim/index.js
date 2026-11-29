@@ -38,7 +38,7 @@ function imageMessage(line) {
   } catch {
     return;
   }
-  if (entry?.type !== "message" || !["user", "assistant", "toolResult"].includes(entry.message?.role)) return;
+  if (entry?.type !== "message" || entry.message?.role !== "toolResult") return;
   if (!Array.isArray(entry.message.content)) return;
   if (JSON.stringify(entry) !== line) return;
   const images = entry.message.content.filter(
@@ -181,6 +181,7 @@ async function skeletonHash(file) {
 async function archive(file, quality = 0, stats) {
   const zst = zstOf(file);
   if (existsSync(zst)) return 0;
+  if (typeof zlib.createZstdCompress !== "function") throw new Error("zstd compression needs Node 22.19 or later");
   const before = statSync(file);
   const tmp = `${zst}.${process.pid}.tmp`;
   const stubTmp = `${file}.${process.pid}.tmp`;
@@ -257,6 +258,8 @@ async function archive(file, quality = 0, stats) {
 async function restore(file) {
   const zst = zstOf(file);
   if (!existsSync(zst)) return false;
+  if (typeof zlib.createZstdDecompress !== "function") throw new Error("zstd restoration needs Node 22.19 or later");
+  const before = existsSync(file) ? statSync(file, { bigint: true }) : void 0;
   const tmp = `${file}.${process.pid}.tmp`;
   try {
     const mode = existsSync(file) ? statSync(file).mode & 511 : 384;
@@ -279,6 +282,10 @@ async function restore(file) {
         closeSync(fd);
       }
       appendFileSync(tmp, (size > 0 && tail[0] !== 10 ? "\n" : "") + [...extra.values()].join("\n") + "\n");
+    }
+    const after = existsSync(file) ? statSync(file, { bigint: true }) : void 0;
+    if (before ? !after || before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeNs !== after.mtimeNs : after) {
+      throw new Error("session changed while restoring; original and archive kept, retry restoration");
     }
     renameSync(tmp, file);
     rmSync(zst, { force: true });
@@ -335,17 +342,17 @@ async function restoreAll(roots) {
   return result;
 }
 var mb = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
-function sessionSlim(pi) {
-  if (typeof zlib.createZstdCompress !== "function") {
-    pi.on("session_start", (_e, ctx) => ctx.ui.notify("pi-session-slim needs Node 22.19 or later; doing nothing.", "warning"));
-    return;
+function sessionSlim(pi, options = {}) {
+  const supported = typeof zlib.createZstdCompress === "function";
+  if (!supported) {
+    pi.on("session_start", (_e, ctx) => ctx.ui.notify("pi-session-slim needs Node 22.19 or later; compression is disabled.", "warning"));
   }
   const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
   const lock = join(agentDir, "session-slim.lock");
   const done = join(agentDir, "session-slim.done");
   const envDays = Number(process.env.PI_SESSION_SLIM_DAYS ?? process.env.PI_SESSION_ZSTD_DAYS ?? 7);
   const envQuality = Number(process.env.PI_SESSION_SLIM_WEBP ?? 80);
-  const quality = envQuality > 0 && envQuality <= 100 ? envQuality : 0;
+  const quality = supported && envQuality > 0 && envQuality <= 100 ? envQuality : 0;
   const roots = (ctx) => [
     join(agentDir, "sessions"),
     ctx.sessionManager.getSessionDir()
@@ -361,6 +368,8 @@ function sessionSlim(pi) {
   let abort;
   let timer;
   let reloaded;
+  let resumeFailed = false;
+  pi.on("input", () => resumeFailed ? { action: "handled" } : void 0);
   const report = (ctx, verb, r) => ctx.ui.notify(
     `${verb} ${r.files} session(s)${r.saved ? `, saved ${mb(r.saved)}` : ""}` + (r.imageErrors ? `
 ${r.imageErrors} PNG image(s) could not be converted and were kept as PNG` : "") + (r.errors.length ? `
@@ -406,16 +415,27 @@ ${r.errors.slice(0, 5).join("\n")}` : ""),
     });
   }
   pi.on("session_start", async (event, ctx) => {
-    if (event.reason !== "startup") return;
+    if (event.reason !== "startup" && !(options.deferStartupReload && event.reason === "resume")) return;
     const file = ctx.sessionManager.getSessionFile();
-    if (file && isArchived(file)) {
-      await new Promise((done2) => {
-        reloaded = done2;
+    if (file && isArchived(file) && options.deferStartupReload) resumeFailed = true;
+    if (file && isArchived(file) && !options.deferStartupReload) {
+      const success = await new Promise((done2) => {
+        const timeout = setTimeout(() => done2(false), options.reloadTimeout ?? 6e4);
+        timeout.unref();
+        reloaded = (success2) => {
+          clearTimeout(timeout);
+          done2(success2);
+        };
         pi.sendUserMessage("/session-slim reload", { expandPromptTemplates: true });
-        setTimeout(done2, 6e4).unref();
       });
+      resumeFailed = !success;
+      await options.ready?.(success, ctx);
+      if (!success) {
+        ctx.ui.notify("pi-session-slim: could not restore the session; chat was not started.", "error");
+        return;
+      }
     }
-    if (!(envDays > 0) || age(done) < 6 * 36e5) return;
+    if (!supported || !(envDays > 0) || age(done) < 6 * 36e5) return;
     timer = setTimeout(() => {
       run(ctx, envDays, file).then((r) => {
         if (r && (r.files || r.errors.length || r.imageErrors)) report(ctx, "pi-session-slim: archived", r);
@@ -443,10 +463,24 @@ ${r.errors.slice(0, 5).join("\n")}` : ""),
       const [sub, arg] = (args.trim() || "status").split(/\s+/);
       const current = ctx.sessionManager.getSessionFile();
       if (sub === "reload") {
+        let success = false;
+        let reported = false;
         try {
-          if (current) await ctx.switchSession(current);
+          if (current) success = !(await ctx.switchSession(current, {
+            withSession: async (next) => {
+              if (options.deferStartupReload) {
+                resumeFailed = isArchived(current);
+                await options.ready?.(!resumeFailed, next);
+                reported = true;
+              }
+            }
+          })).cancelled && !isArchived(current);
         } finally {
-          reloaded?.();
+          reloaded?.(success);
+          if (options.deferStartupReload && !reported) {
+            resumeFailed = !success;
+            await options.ready?.(success, ctx);
+          }
         }
         return;
       }

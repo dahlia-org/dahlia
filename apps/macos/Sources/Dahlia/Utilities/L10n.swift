@@ -385,6 +385,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var oauthCallbackFailed: String { String(localized: "oauth.callback.failed", bundle: bundle) }
     static var oauthCallbackRetry: String { String(localized: "oauth.callback.retry", bundle: bundle) }
     static var chatResumeStateMissing: String { String(localized: "Chat resume state missing", bundle: bundle) }
+    static var chatResumeFailed: String { String(localized: "Chat resume failed", bundle: bundle) }
     static var agentPackages: String { String(localized: "settings.agents.packages", bundle: bundle) }
     static var agentPackageCatalog: String { String(localized: "settings.agents.packageCatalog", bundle: bundle) }
     static var agentPackageSource: String { String(localized: "settings.agents.packageSource", bundle: bundle) }

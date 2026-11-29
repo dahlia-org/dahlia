@@ -532,9 +532,11 @@
                 ChatHistoryCodec.message(["role": .string("assistant"), "content": .string("Answer")]),
             ])
             #expect(try store.hasAssistantReply(threadID: record.id))
+            #expect(try store.piSessionID(threadID: record.id) == record.id)
 
             try store.appendItems(threadID: record.id, items: [ChatHistoryCodec.user([.text("After")], startsFreshSession: true)])
             #expect(try !store.hasAssistantReply(threadID: record.id))
+            #expect(try store.piSessionID(threadID: record.id) == record.id)
             let messages = try store.messagePage(threadID: record.id).messages
             #expect(messages.map(\.startsFreshSession) == [false, false, true])
 
@@ -636,8 +638,11 @@
             await #expect(throws: ChatFreshSessionCommittedError.self) { try await fixture.turn("reset", fresh: true) }
             let sequence = try fixture.store.freshSessionSequence(threadID: fixture.threadID)
             #expect(sequence >= 0)
+            let sessionID = try fixture.store.piSessionID(threadID: fixture.threadID)
+            #expect(sessionID != fixture.threadID)
             try await fixture.turn("retry")
             #expect(try fixture.store.freshSessionSequence(threadID: fixture.threadID) == sequence)
+            #expect(try fixture.store.piSessionID(threadID: fixture.threadID) == sessionID)
         }
 
         @Test(
@@ -654,9 +659,6 @@
             let previous = try fixture.store.freshSessionSequence(threadID: fixture.threadID)
             let pending = file.appendingPathExtension("clearing.\(previous)")
             try FileManager.default.moveItem(at: file, to: pending)
-            // pi-session-slim's archive moved with it.
-            let pendingArchive = URL(fileURLWithPath: pending.path + ".zst")
-            try Data("archive".utf8).write(to: pendingArchive)
             // Startup may already have created a provisional session under the same thread ID.
             let provisional = fixture.sessions.appendingPathComponent("provisional_\(fixture.threadID).jsonl")
             if hasProvisionalFile { try Data("provisional".utf8).write(to: provisional) }
@@ -673,31 +675,40 @@
             #expect(!FileManager.default.fileExists(atPath: pending.path))
             let saved = committed ? file.appendingPathExtension("\(previous).cleared") : file
             #expect(try Data(contentsOf: saved) == original)
-            #expect(FileManager.default.fileExists(atPath: saved.path + ".zst"))
         }
 
         @Test(.providerAccounts([.init(id: UUID(), workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
-        func freshTurnMovesTheSessionFileAsideAndStartsPiUnderTheSameThread() async throws {
+        func freshTurnPersistsANewPiSessionAndLeavesOldFilesUntouched() async throws {
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
             let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
-            // An archive pi-session-slim left must not be restorable under the thread once its session is retired.
-            try Data("archive".utf8).write(to: URL(fileURLWithPath: file.path + ".zst"))
+            let original = try Data(contentsOf: file)
+            let archive = URL(fileURLWithPath: file.path + ".zst")
+            try Data("archive".utf8).write(to: archive)
 
             try await fixture.turn("after", fresh: true)
-            #expect(FileManager.default.fileExists(atPath: file.appendingPathExtension("-1.cleared").path))
-            #expect(!FileManager.default.fileExists(atPath: file.path + ".zst"))
-            #expect(FileManager.default.fileExists(atPath: file.path + ".-1.cleared.zst"))
+            let firstID = try fixture.store.piSessionID(threadID: fixture.threadID)
+            #expect(firstID != fixture.threadID)
+            #expect(try Data(contentsOf: file) == original)
+            #expect(try Data(contentsOf: archive) == Data("archive".utf8))
             #expect(fixture.log.all.count == 2)
-            let reopened = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
-            #expect(reopened.arguments.contains("--session-id") && !reopened.arguments.contains("--session"))
+            let launched = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
+            let idIndex = try #require(launched.arguments.firstIndex(of: "--session-id"))
+            #expect(launched.arguments[idIndex + 1] == firstID)
             let users = try fixture.store.messagePage(threadID: fixture.threadID).messages.filter { $0.role == .user }
             #expect(users.map(\.startsFreshSession) == [false, true])
 
+            // A bulk restore may rewrite the old file after /clear. It can never select it as current.
+            try original.write(to: file)
+            await fixture.chat.unsubscribe(threadID: fixture.threadID)
+            let resumed = try await fixture.reopenedChat().sessionFile(id: fixture.threadID)
+            #expect(resumed.lastPathComponent.hasSuffix("_\(firstID).jsonl"))
+            #expect(resumed != file)
             try await fixture.turn("again")
-            #expect(fixture.log.all.count == 2)
+            let reopen = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
+            #expect(reopen.arguments.contains(resumed.path))
             try await fixture.turn("another reset", fresh: true)
-            #expect(fixture.log.all.count == 3)
+            #expect(try fixture.store.piSessionID(threadID: fixture.threadID) != firstID)
             #expect(try fixture.store.messagePage(threadID: fixture.threadID).messages.filter(\.startsFreshSession).count == 2)
         }
 
@@ -706,7 +717,7 @@
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
             let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
-            // A read-only thread fails after the file moved, before the `/clear` message is saved.
+            // A read-only thread fails before the new binding and opening message are saved.
             try await fixture.store.dbQueue.write { db in
                 try db.execute(sql: "UPDATE chat_threads SET scheduleID = 'schedule' WHERE id = ?", arguments: [fixture.threadID])
             }
@@ -714,6 +725,7 @@
             #expect(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions) == file)
             #expect(!FileManager.default.fileExists(atPath: file.appendingPathExtension("-1.cleared").path))
             #expect(try fixture.store.hasAssistantReply(threadID: fixture.threadID))
+            #expect(try fixture.store.piSessionID(threadID: fixture.threadID) == fixture.threadID)
         }
     }
 #endif

@@ -10,6 +10,7 @@ actor TestPiTransport: AgentTransport {
     private let delaysStartup: Bool
     private let onClose: @Sendable () async -> Void
     private var lines: [Data] = []
+    private var sessionReload: (requestID: JSONValue, bridgeID: String)?
     private var receiver: CheckedContinuation<Data?, Never>?
     typealias Match = @Sendable ([String: JSONValue]) -> Bool
     private var commandWaiters: [(Match, CheckedContinuation<[String: JSONValue], Never>)] = []
@@ -45,6 +46,20 @@ actor TestPiTransport: AgentTransport {
             if waiter.0(command) { waiter.1.resume(returning: command) } else { waiting.append(waiter) }
         }
         commandWaiters = waiting
+        if !delaysStartup, command["type"]?.stringValue == "prompt",
+           command["message"]?.stringValue == "/session-slim reload", let id = command["id"] {
+            // The bundled extension acknowledges readiness before Pi acknowledges its internal reload command.
+            let bridgeID = "session-slim-\(id.stringValue ?? "reload")"
+            sessionReload = (id, bridgeID)
+            emit(Self.bridgeRequest(id: bridgeID, method: "sessionSlimReady", payload: .object(["success": .bool(true)])))
+            return
+        }
+        if let reload = sessionReload, command["type"]?.stringValue == "extension_ui_response",
+           command["id"]?.stringValue == reload.bridgeID {
+            sessionReload = nil
+            emit(Self.response(id: reload.requestID))
+            return
+        }
         if command["type"]?.stringValue == "get_state" {
             if !delaysStartup, let id = command["id"] { emit(Self.response(id: id)) }
         } else {

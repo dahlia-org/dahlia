@@ -1945,6 +1945,7 @@
 "mcp.scopeUnavailable" = "The selected workspace is no longer available. Choose the access scope again.";
 "mcp.otherApps" = "Other apps (JSON)";
 "Chat resume state missing" = "The runtime file for this chat is missing. You can view its history; start a new chat to continue.";
+"Chat resume failed" = "This chat's runtime history could not be restored. No message was sent. Its files and saved history have been kept. Try again; if restoration keeps failing, repair the archive or start a new chat.";
 "Search meetings, screenshots, projects, and chats" = "Search meetings, screenshots, projects, and chats";
 
 "Version" = "Version";
