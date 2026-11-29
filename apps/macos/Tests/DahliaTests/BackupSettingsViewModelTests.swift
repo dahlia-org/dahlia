@@ -54,7 +54,9 @@ import GRDB
             #expect(imported == nil)
             release.signal()
             try await blocker.value
-            let generation = try #require(await creation.value)
+            let result = await creation.value
+            let generation = try #require(result.generation)
+            #expect(result.outcome == .failed)
             #expect(generation.metadata?.workspaces.map(\.id) == [first.id])
             #expect(model.generations.isEmpty)
             #expect(generation.fileURL.deletingLastPathComponent().lastPathComponent == BackupService.transferDirectoryName)

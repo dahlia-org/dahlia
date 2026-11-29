@@ -71,11 +71,13 @@ final class BackupSettingsViewModel {
 
     /// Owns the local slot and the selected workspaces through creation and any cloud transfer.
     @discardableResult
-    func createBackup(using storage: BackupStorageModel? = nil) async -> BackupGeneration? {
+    func createBackup(using storage: BackupStorageModel? = nil) async
+        -> (generation: BackupGeneration?, outcome: BackupStorageModel.OperationOutcome) {
         let workspaceIds = selectedWorkspaceIds
-        guard !workspaceIds.isEmpty, storage?.isBusy != true else { return nil }
+        guard !isBusy, !workspaceIds.isEmpty, storage?.isBusy != true else { return (nil, .failed) }
         let isTransferCopy = storage?.destination != nil
         var created: BackupGeneration?
+        var outcome = BackupStorageModel.OperationOutcome.failed
         await perform {
             let create: @MainActor () async -> BackupGeneration? = {
                 do {
@@ -88,12 +90,12 @@ final class BackupSettingsViewModel {
                 }
             }
             if let storage {
-                await storage.createBackup(create) { await self.discardTransferCopy($0) }
+                outcome = await storage.createBackup(create) { await self.discardTransferCopy($0) }
             } else {
-                _ = await create()
+                outcome = await create() != nil ? .succeeded : .failed
             }
         }
-        return created
+        return (created, outcome)
     }
 
     /// The imported generation, for the caller to restore from when backups live in a provider's storage.

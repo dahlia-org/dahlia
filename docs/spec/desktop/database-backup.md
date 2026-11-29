@@ -4,7 +4,7 @@
 
 ## 世代と対象
 
-設定の「機能 → バックアップ」は保存先とその保存先のバックアップ一覧だけを示し、「バックアップを作成…」で開くモーダルで Workspace を選ぶ。未処理音声がある間はモーダルで解決を案内し、作成できない。複数の Workspace を選択して一つの gzip 圧縮 tar（`.tar.gz`）にまとめる。「この Mac のみ」で作成・import した世代は Application Support/Dahlia/Backups にユーザー削除まで保持する。自動で世代数を減らさない。
+設定の「機能 → バックアップ」は保存先とその保存先のバックアップ一覧だけを示し、「バックアップを作成…」で開くモーダルで Workspace を選ぶ。未処理音声がある間はモーダルで解決を案内し、作成できない。「この Mac のみ」の書庫作成中はキャンセルと暗幕クリックによる中止を無効にする。クラウドへの作成は中止でき、転送用コピーの後処理後にモーダルを閉じる。アップロード失敗時はエラーと Workspace の選択をモーダルに残し、再試行できる。複数の Workspace を選択して一つの gzip 圧縮 tar（`.tar.gz`）にまとめる。「この Mac のみ」で作成・import した世代は Application Support/Dahlia/Backups にユーザー削除まで保持する。自動で世代数を減らさない。
 現行形式の manifest と各 DB snapshot に元の Workspace UUID・名前の一覧、世代 UUID、日時、schema / migration、app version/build、理由を埋め込む。
 単一の DB snapshot から選択した全 Workspace を抽出し、途中で失敗した世代は公開しない。
 現行 manifest を持つ tar.gz だけを読み込み・復元の対象とする。

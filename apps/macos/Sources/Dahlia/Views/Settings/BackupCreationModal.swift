@@ -49,7 +49,7 @@ struct BackupCreationModal: View {
                 .frame(maxHeight: 280)
                 .fixedSize(horizontal: false, vertical: true)
                 .disabled(model.isBusy)
-                if let error = model.errorMessage {
+                if let error = model.errorMessage ?? storage.errorMessage {
                     SettingsStatusMessage(text: error, systemImage: "exclamationmark.triangle", tint: .orange)
                 }
                 HStack {
@@ -57,13 +57,9 @@ struct BackupCreationModal: View {
                     Spacer()
                     Button(L10n.cancel, action: closeCreateDialog)
                         .keyboardShortcut(.cancelAction)
-                        .disabled(model.isBusy && !storage.isBusy)
+                        .disabled(!canCancel)
                     Button(L10n.createBackup) {
-                        Task {
-                            if await model.createBackup(using: storage) != nil {
-                                onClose()
-                            }
-                        }
+                        Task { await createBackup() }
                     }
                     .buttonStyle(.dahlia(.primary))
                     .keyboardShortcut(.defaultAction)
@@ -77,10 +73,20 @@ struct BackupCreationModal: View {
         }
     }
 
+    var canCancel: Bool {
+        !model.isBusy || (storage.destination != nil && storage.isBusy)
+    }
+
+    func createBackup() async {
+        let result = await model.createBackup(using: storage)
+        if result.outcome != .failed { onClose() }
+    }
+
     func closeCreateDialog() {
+        guard canCancel else { return }
         if model.isBusy {
             // Keep the modal until creation and transfer-copy cleanup finish, so a late result cannot close another modal.
-            if storage.isBusy { storage.cancel() }
+            storage.cancel()
             return
         }
         onClose()

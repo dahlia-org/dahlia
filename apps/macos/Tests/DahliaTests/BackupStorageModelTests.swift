@@ -58,6 +58,7 @@ import GRDB
         }
 
         func failListings(after calls: Int) { failListingAfter = calls }
+        func setUploadError(_ error: (any Error)?) { uploadError = error }
         func holdListings() { held = true }
         func delete(_ file: ProviderStorageFile) async throws { files.removeAll { $0.id == file.id } }
 
@@ -187,7 +188,7 @@ import GRDB
             #expect(await storage.listCalls == calls)
             continuation.yield(generation)
             continuation.finish()
-            await creation.value
+            #expect(await creation.value == .succeeded)
             #expect(await storage.uploads == ["Dahlia-created.tar.gz"])
             #expect(model.statusMessage == L10n.backupStorageUploaded)
         }
@@ -203,7 +204,7 @@ import GRDB
             let generation = try generation(named: "Dahlia-hidden.tar.gz")
             defer { try? FileManager.default.removeItem(at: generation.fileURL.deletingLastPathComponent()) }
             var discarded: [BackupGeneration] = []
-            await model.createBackup {
+            let outcome = await model.createBackup {
                 generation
             } discard: {
                 discarded.append($0)
@@ -211,6 +212,7 @@ import GRDB
             #expect(discarded == [generation])
             #expect(await storage.uploads == (uploadFails ? [] : ["Dahlia-hidden.tar.gz"]))
             #expect((model.errorMessage != nil) == uploadFails)
+            #expect(outcome == (uploadFails ? .failed : .succeeded))
         }
 
         @Test(arguments: [false, true])
@@ -237,7 +239,7 @@ import GRDB
             #expect(await pollUntil { resume != nil })
             model.select(startsRemote ? nil : account)
             resume?.resume(returning: generation)
-            await creation.value
+            #expect(await creation.value == .cancelled)
             #expect(discarded == (startsRemote ? [generation] : []))
             #expect(await storage.uploads.isEmpty)
         }
@@ -298,7 +300,7 @@ import GRDB
             await invalidate(model, by: change, accountID: account.connectionID)
             continuation.yield(generation)
             continuation.finish()
-            await creation.value
+            #expect(await creation.value == .cancelled)
             #expect(await storage.uploads.isEmpty)
             #expect(FileManager.default.fileExists(atPath: generation.fileURL.path))
         }
@@ -337,10 +339,95 @@ import GRDB
             #expect(backup.isBusy)
 
             await destination.release()
-            let generation = try #require(await creation.value)
+            let result = await creation.value
+            let generation = try #require(result.generation)
+            #expect(result.outcome == .cancelled)
             #expect(!FileManager.default.fileExists(atPath: generation.fileURL.path))
             #expect(await destination.uploads.isEmpty)
             #expect(!backup.isBusy)
+            modal.closeCreateDialog()
+            #expect(didClose)
+        }
+
+        @Test
+        func creationModalKeepsCloudFailuresOpenAndClosesAfterRetry() async throws {
+            let account = ProviderAccount.google(connectionID: .v7())
+            let destination = FakeStorage(uploadError: ProviderStorageError.fileTooLarge)
+            let (storage, defaults, repository) = try await model([account: destination])
+            defer { defaults.removePersistentDomain(forName: suite) }
+            storage.select(account)
+            #expect(await pollUntil { await destination.listCalls > 0 && !storage.isBusy })
+            let root = FileManager.default.temporaryDirectory.appending(path: "modal-retry-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
+            try await repository.dbQueue.write { try workspace.insert($0) }
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            backup.selectedWorkspaceIds = [workspace.id]
+            var didClose = false
+            let modal = BackupCreationModal(
+                model: backup,
+                storage: storage,
+                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                onShowUnprocessedRecordings: { _ in }, onClose: { didClose = true }
+            )
+            await modal.createBackup()
+            #expect(!didClose)
+            #expect(storage.errorMessage == ProviderStorageError.fileTooLarge.localizedDescription)
+            #expect(backup.selectedWorkspaceIds == [workspace.id])
+            #expect(backup.generations.isEmpty)
+            let transfers = try FileManager.default.contentsOfDirectory(
+                at: root.appending(path: BackupService.transferDirectoryName), includingPropertiesForKeys: nil
+            )
+            #expect(transfers.isEmpty)
+
+            await destination.setUploadError(nil)
+            await modal.createBackup()
+            #expect(didClose)
+            #expect(storage.errorMessage == nil)
+            #expect(await destination.uploads.count == 1)
+        }
+
+        @Test
+        func creationModalDisablesCancellationWhileSavingLocally() async throws {
+            let (storage, defaults, repository) = try await model([:])
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let root = FileManager.default.temporaryDirectory.appending(path: "modal-local-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
+            try await repository.dbQueue.write { try workspace.insert($0) }
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            backup.selectedWorkspaceIds = [workspace.id]
+            var didClose = false
+            let modal = BackupCreationModal(
+                model: backup,
+                storage: storage,
+                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                onShowUnprocessedRecordings: { _ in }, onClose: { didClose = true }
+            )
+            let release = DispatchSemaphore(value: 0)
+            defer { release.signal() }
+            let (started, continuation) = AsyncStream<Void>.makeStream()
+            let blocker = Task.detached {
+                try await repository.dbQueue.write { _ in
+                    continuation.yield(())
+                    release.wait()
+                }
+            }
+            for await _ in started { break }
+            let creation = Task { await backup.createBackup(using: storage) }
+            #expect(await pollUntil { backup.isBusy && storage.isBusy })
+            #expect(!modal.canCancel)
+            modal.closeCreateDialog()
+            #expect(storage.isBusy)
+            #expect(!didClose)
+
+            release.signal()
+            try await blocker.value
+            let result = await creation.value
+            let generation = try #require(result.generation)
+            #expect(result.outcome == .succeeded)
+            #expect(FileManager.default.fileExists(atPath: generation.fileURL.path))
+            #expect(modal.canCancel)
             modal.closeCreateDialog()
             #expect(didClose)
         }
@@ -681,6 +768,24 @@ import GRDB
                 #expect(await storage.files.isEmpty)
             }
             #expect(model.statusMessage == (upload ? L10n.backupStorageUploaded : L10n.backupStorageDeleted))
+            #expect(model.errorMessage == URLError(.timedOut).localizedDescription)
+        }
+
+        @Test
+        func creationSucceedsEvenWhenTheFollowingListingFails() async throws {
+            let account = ProviderAccount.google(connectionID: .v7())
+            let storage = FakeStorage()
+            let (model, defaults, _) = try await model([account: storage])
+            defer { defaults.removePersistentDomain(forName: suite) }
+            model.select(account)
+            #expect(await pollUntil { await storage.listCalls > 0 && !model.isBusy })
+            await storage.failListings(after: storage.listCalls + 1)
+            let generation = try generation(named: "Dahlia-created-before-list-failure.tar.gz")
+            defer { try? FileManager.default.removeItem(at: generation.fileURL.deletingLastPathComponent()) }
+            let outcome = await model.createBackup { generation }
+            #expect(outcome == .succeeded)
+            #expect(await storage.uploads == [generation.fileURL.lastPathComponent])
+            #expect(model.statusMessage == L10n.backupStorageUploaded)
             #expect(model.errorMessage == URLError(.timedOut).localizedDescription)
         }
 
