@@ -109,7 +109,7 @@ AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsu
 stream の開始待ちだけに呼び出し元のキャンセルと 30 秒の期限を適用する。`active` 後は購読が transport request を所有し、解除・切断・終了時に stdio 向けの取消通知と HTTP/SSE 向けの request signal の中断を行う。
 イベントは AI のターン中にだけ読める。届いたイベントでアイドルのチャットを起こすことはしない。webhook の配信、切断後の自動の再購読は持たない。
 `pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
-カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「Pi とチャット」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
+カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「データ → トレーシング」を開く。Pi の `settings.json` には登録しない。
 起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。
 Dahlia の adapter は確認ごとの ID で開始と取り消しを対応付け、取り消した確認だけを承認カードから除く。承認カード（「続行」「キャンセル」）には承認方式（Auto review・フルアクセス）にかかわらず利用者が答える。予定実行・バックグラウンド処理・ターン外の確認は断る。
 設定は upstream の `web-search.json`（アカウントの agent directory。チャットのコマンドからは読めない）を正本にし、カードの設定ボタンのモーダルで Web 検索の有効化と主要な検索プロバイダーの API キーを編集する。保存時は `tools.webSearch.enabled`・`tools.sourceCheck.enabled` の個別指定を解除して両方を Web 検索のスイッチに揃え、それ以外の項目は保持する。

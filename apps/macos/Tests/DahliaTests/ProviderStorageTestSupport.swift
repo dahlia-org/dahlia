@@ -9,6 +9,7 @@ import Synchronization
             var status = 200
             var headers: [String: String] = [:]
             var body = Data()
+            var error: URLError?
 
             static func json(_ text: String, status: Int = 200) -> Self { Self(status: status, body: Data(text.utf8)) }
         }
@@ -58,6 +59,10 @@ import Synchronization
             logged.httpBody = Self.body(request)
             Self.logs.withLock { $0[host, default: []].append(logged) }
             let response = Self.handlers.withLock { $0[host] }?(logged) ?? Response(status: 599)
+            if let error = response.error {
+                client?.urlProtocol(self, didFailWithError: error)
+                return
+            }
             client?.urlProtocol(
                 self,
                 didReceive: HTTPURLResponse(url: url, statusCode: response.status, httpVersion: nil, headerFields: response.headers)!,
