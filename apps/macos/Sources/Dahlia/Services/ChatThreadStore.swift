@@ -276,8 +276,8 @@ struct ChatThreadStore: ChatItemStore, Sendable {
                     guard recent < 3, let inputs = try? ChatHistoryCodec.decodeInputs(run.input), !inputs.isEmpty else { continue }
                     if run.origin != "restart", run.origin == "user" || run.requestedByThreadID != nil {
                         let hasOpening = try Bool.fetchOne(db, sql: """
-                        SELECT EXISTS(SELECT 1 FROM chat_items WHERE runID=? AND json_extract(data, '$.role')='user')
-                        """, arguments: [run.id]) ?? false
+                        SELECT EXISTS(SELECT 1 FROM chat_items WHERE threadID=? AND runID=? AND json_extract(data, '$.role')='user')
+                        """, arguments: [run.threadID, run.id]) ?? false
                         if !hasOpening {
                             try Self.append([ChatHistoryCodec.user(inputs)], threadID: run.threadID, runID: run.id, in: db)
                         }

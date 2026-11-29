@@ -93,6 +93,16 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
+## Memory and skill reviews
+
+- Memory and skill reviews track their progress separately for the app account. Each snapshot reads the conversation
+  after that kind's last completed review, oldest first, up to 100,000 characters; an oversized item is truncated.
+- If a snapshot leaves more items, the next user run can queue the continuation. A pending or running review of the
+  same kind defers another review. Recording pauses background reviews; interrupted or cancelled ranges are read
+  again by a later review.
+- Model failures leave the range unread. After three failures of the range, a later review skips it and records an
+  error. The conversation itself is preserved.
+
 ## Projects and Workspaces
 
 - Projects / プロジェクト tab (Ctrl+2). A Project has a parent (Workspace root or a root Project), a type (root only),

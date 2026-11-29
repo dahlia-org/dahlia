@@ -13,4 +13,6 @@ struct AgentReviewRecord: Codable, FetchableRecord, PersistableRecord, Identifia
     var status: String
     var notified = false
     var createdAt: Date
+    /// The last chat item seq its snapshot holds; a completed review moves its kind's position here. Nil before v70.
+    var throughSeq: Int64?
 }

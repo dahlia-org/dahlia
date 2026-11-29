@@ -19,7 +19,15 @@ final class AppDatabaseManager: Sendable {
     convenience init(onMigration: (@Sendable () -> Void)? = nil) throws {
         try self.init(path: Self.databaseURL.path, usesDatabasePool: true, onMigration: onMigration)
         let directory = DahliaApplicationSupport.currentDirectoryURL
+        let writer = dbQueue
         Task.detached(priority: .utility) {
+            // SQLite's advice for long-lived connections: refresh planner statistics once after opening. The limit keeps
+            // the scan of each index short, so the writer is held for milliseconds even on a large database.
+            do {
+                try await writer.writeWithoutTransaction { try $0.execute(sql: "PRAGMA analysis_limit=400; PRAGMA optimize=0x10002") }
+            } catch {
+                AppLogger(category: "Database").error("Planner statistics refresh failed; will retry on next launch")
+            }
             do {
                 try RetiredEmbeddingModelCleanup.remove(from: directory)
             } catch {
@@ -319,6 +327,10 @@ final class AppDatabaseManager: Sendable {
         // A thread the user put away as done for now, as T3 Code's Settled shelf; a new run brings it back.
         migrator.registerMigration("v69_chatThreadSettled") { db in
             try addColumnIfNeeded(in: db, table: "chat_threads", column: "settledAt", type: .datetime)
+        }
+
+        migrator.registerMigration("v70_schemaScaling") { db in
+            try SchemaScalingMigration.migrate(in: db)
         }
         return migrator
     }()
