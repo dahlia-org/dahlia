@@ -153,7 +153,7 @@ Agents can also read upcoming calendar events and invitation status.
 Each event source's intake runs in one read-only thread, `intake-<source name>`; open it with the history icon button
 to the left of the source's toggle in the agent's settings. The borderless icon highlights its background on hover and
 aligns vertically with the toggle. Its accessibility label is Intake thread / 取り込みのスレッド. Its header is Agents / <agent name> / <intake icon> Intake: <source name>,
-using the same depth as a subagent thread. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
+using the same depth as a subagent thread. Click the agent avatar or name to open that agent’s current conversation and panel, including from a detached intake window. Hover over it to open the agent list and switch to another agent, as with meeting breadcrumbs. The agent conversation’s header supports the same switcher. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
 Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
 that was not selected into the event inbox.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and

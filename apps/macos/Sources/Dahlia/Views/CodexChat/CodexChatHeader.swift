@@ -15,9 +15,11 @@ struct CodexChatHeader: View {
     var onOpenParent: (() -> Void)?
     /// An agent's thread reads `Agents / <its icon and name>` instead of `Dahlia AI / <title>`.
     var agent: AgentRecord?
+    var onOpenAgent: (() -> Void)?
     /// Intake threads show their configured source name with an intake icon.
     var intakeSourceName: String?
     @State private var isParentHovered = false
+    @State private var breadcrumbHoverSession = BreadcrumbHoverSession()
 
     var body: some View {
         DahliaWindowHeader(reservesWindowControls: reservesWindowControls) {
@@ -42,10 +44,20 @@ struct CodexChatHeader: View {
                     Text("/")
                         .foregroundStyle(DahliaDesign.secondaryTextColor)
                         .accessibilityHidden(true)
-                    AgentAvatarView(avatar: agent.avatar, color: agent.color, size: DahliaTypography.size(offset: 4))
-                    Text(agent.name)
-                        .lineLimit(1)
+                    if let onOpenAgent {
+                        BreadcrumbSwitcher(
+                            title: agent.name,
+                            icon: AgentAvatarView(avatar: agent.avatar, color: agent.color, size: DahliaTypography.size(offset: 4)),
+                            sectionTitle: L10n.agentBots,
+                            action: onOpenAgent
+                        ) {
+                            AgentBreadcrumbList()
+                        }
                         .layoutPriority(-1)
+                    } else {
+                        agentLabel(agent)
+                            .layoutPriority(-1)
+                    }
                     if let intakeSourceName {
                         Text("/")
                             .foregroundStyle(DahliaDesign.secondaryTextColor)
@@ -62,6 +74,7 @@ struct CodexChatHeader: View {
                 }
                 .font(.dahliaBody)
                 .foregroundStyle(DahliaDesign.primaryTextColor)
+                .environment(breadcrumbHoverSession)
             } else if showsTitle {
                 HStack(spacing: 8) {
                     Image(systemName: "message")
@@ -128,6 +141,14 @@ struct CodexChatHeader: View {
                     )
                     .accessibilityHidden(true)
             }
+        }
+    }
+
+    private func agentLabel(_ agent: AgentRecord) -> some View {
+        HStack(spacing: 8) {
+            AgentAvatarView(avatar: agent.avatar, color: agent.color, size: DahliaTypography.size(offset: 4))
+            Text(agent.name)
+                .lineLimit(1)
         }
     }
 }

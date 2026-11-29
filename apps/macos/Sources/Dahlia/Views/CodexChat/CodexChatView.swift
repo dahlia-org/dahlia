@@ -43,6 +43,9 @@ struct CodexChatView: View {
                 },
                 onOpenParent: session.parentThread.map { parent in { openHistoryThread(parent) } },
                 agent: agent ?? session.intakeContext?.agent,
+                onOpenAgent: (agent ?? session.intakeContext?.agent).map { agent in
+                    { NotificationCenter.default.post(name: AgentLearningSettings.openAgent, object: agent) }
+                },
                 intakeSourceName: session.intakeContext?.sourceName
             )
             .zIndex(1)

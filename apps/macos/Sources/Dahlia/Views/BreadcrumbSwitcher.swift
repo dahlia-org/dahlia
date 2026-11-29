@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct BreadcrumbSwitcher<Options: View>: View {
+struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
     let title: String
-    let systemImage: String
+    let icon: Icon
     var hasExportFolder = false
     var sectionTitle: String?
     var arrowEdge: Edge = .bottom
@@ -23,7 +23,7 @@ struct BreadcrumbSwitcher<Options: View>: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: systemImage)
+                icon
                     .workspaceExportFolderBadge(isVisible: hasExportFolder)
                 Text(title)
                     .lineLimit(1)
@@ -109,5 +109,27 @@ struct BreadcrumbSwitcher<Options: View>: View {
 
     private func updateHover() {
         hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: isTriggerHovered || isContentHovered)
+    }
+}
+
+extension BreadcrumbSwitcher where Icon == Image {
+    init(
+        title: String,
+        systemImage: String,
+        hasExportFolder: Bool = false,
+        sectionTitle: String? = nil,
+        arrowEdge: Edge = .bottom,
+        action: @escaping () -> Void,
+        @ViewBuilder options: () -> Options
+    ) {
+        self.init(
+            title: title,
+            icon: Image(systemName: systemImage),
+            hasExportFolder: hasExportFolder,
+            sectionTitle: sectionTitle,
+            arrowEdge: arrowEdge,
+            action: action,
+            options: options
+        )
     }
 }
