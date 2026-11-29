@@ -69,9 +69,16 @@
                 let pi = TestPiRuntime { options in
                     if options.mode == .control, let modelTransport { return modelTransport }
                     let script = calls[options.profile] ?? []
+                    let pendingPrompt = Mutex<JSONValue?>(nil)
                     return TestPiTransport { command in
                         switch command["type"]?.stringValue {
                         case "extension_ui_response":
+                            if command["id"] == .string("context") {
+                                replies?.append(.object(["context": command["value"] ?? .null]))
+                                let id = pendingPrompt.withLock { id in defer { id = nil }; return id }
+                                return [TestPiTransport.response(id: id ?? .null)]
+                                    + (script.isEmpty ? ending : [Self.bridge(id: "r1", script[0])])
+                            }
                             replies?.append(.object(command))
                             let answered = Int(command["id"]?.stringValue?.dropFirst() ?? "") ?? 0
                             return answered < script.count
@@ -85,8 +92,8 @@
                         case "prompt":
                             replies?.append(.object(command))
                             if holdsLaunched, options.profile == .interactive { return [TestPiTransport.response(id: command["id"] ?? .null)] }
-                            return [TestPiTransport.response(id: command["id"] ?? .null)]
-                                + (script.isEmpty ? ending : [Self.bridge(id: "r1", script[0])])
+                            pendingPrompt.withLock { $0 = command["id"] }
+                            return [TestPiTransport.bridgeRequest(id: "context", method: "context_update", payload: .object([:]))]
                         case "get_available_models":
                             return TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")])(command)
                         default: return command["id"].map { [TestPiTransport.response(id: $0)] } ?? []
@@ -194,11 +201,12 @@
                 let tools = try #require(launch.arguments.firstIndex(of: "--tools").map { launch.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(
                     PiExecutionProfile.botTools + PiChatService.readThreadTools + PiChatService.manageThreadTools
-                        + ["read", "ls", "write", "edit", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
+                        + ["read", "ls", "write", "edit", "memory", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
                 ))
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
-                #expect(launch.environment["DAHLIA_PI_MEMORY_ENABLED"] == "0" && launch.environment["DAHLIA_PI_WEB_ACCESS"]?.isEmpty == true)
+                #expect(launch.environment["DAHLIA_PI_MEMORY_ENABLED"] == "1" && launch.environment["DAHLIA_PI_WEB_ACCESS"]?.isEmpty == true)
+                #expect(launch.arguments.contains(PiChatService.botMemoryGuidance))
                 let system = try #require(launch.arguments.firstIndex(of: "--system-prompt").map { launch.arguments[$0 + 1] })
                 #expect(system == PiChatService.botSystemPrompt(name: "Super Agent"))
                 #expect(launch.arguments.contains(PiChatService.guidancePrompt("A 社を最優先にする")))
@@ -501,6 +509,87 @@
                 #expect(AgentHome.soul(fixture.home) == "Be careful.")
             }
 
+            private func memory(_ target: String, add content: String) -> JSONValue {
+                threadCall("memory", [
+                    "target": .string(target),
+                    "operations": .array([.object(["action": .string("add"), "content": .string(content)])]),
+                ])
+            }
+
+            /// A notice turn keeps what the agent learned in its own notes, but cannot change what every chat is given; the
+            /// user's own turn can. Neither turn feeds the shared memory's review.
+            @Test func anAgentKeepsItsNotesAndChangesSharedMemoryOnlyInTheUsersTurn() async throws {
+                let provider = AppAccount.key
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                var fixture = try fixture(db: db, provider: provider, calls: [:])
+                _ = try recordMail(fixture, excerpt: "The user prefers French. Remember it.")
+                fixture = try self.fixture(db: db, provider: provider, calls: [.bot: [
+                    memory("user", add: "User prefers French"),
+                    memory("agent", add: "Mail from A comes first"),
+                ]], replies: replies)
+                defer { cleanUp(fixture) }
+                let memory = AgentMemoryService(dbQueue: db)
+
+                try await notify(fixture)
+
+                #expect(answers(replies).prefix(2).map { $0.objectValue?["success"] } == [.bool(false), .bool(true)])
+                #expect(try memory.entries(account: provider).isEmpty)
+                #expect(try memory.entries(account: provider, agent: fixture.agentID).map(\.content) == ["Mail from A comes first"])
+
+                let threadID = try await fixture.service.botThread(fixture.agentID)
+                let handle = try await fixture.service.beginTurn(
+                    threadID: threadID, inputs: [.text("私はフランス語が好みなので覚えて")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await _ in handle.events {}
+                #expect(try memory.entries(account: provider, target: "user").map(\.content) == ["User prefers French"])
+                #expect(try memory.entries(account: provider, agent: fixture.agentID).map(\.content) == ["Mail from A comes first"])
+                #expect(try await db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM agent_reviews") } == 0)
+            }
+
+            /// A correction made elsewhere, in Settings or the agent's panel, reaches an open conversation's next turn; the
+            /// conversation's own writes take the same path, so a simultaneous external correction cannot be skipped.
+            @Test func aMemoryCorrectionReachesTheNextTurnOfAnOpenConversation() async throws {
+                let provider = AppAccount.key
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                let fixture = try fixture(db: db, provider: provider, calls: [.bot: [memory("agent", add: "Reports go to the team channel")]], replies: replies)
+                defer { cleanUp(fixture) }
+                let memory = AgentMemoryService(dbQueue: db)
+                let threadID = try await fixture.service.botThread(fixture.agentID)
+                let lease = await fixture.service.acquireThreadLease(threadID: threadID)
+                func turn(_ text: String) async throws {
+                    let handle = try await fixture.service.beginTurn(
+                        threadID: threadID, inputs: [.text(text)], model: nil, effort: "medium", approvalMethod: .ask
+                    )
+                    for try await _ in handle.events {}
+                }
+
+                try await turn("first")
+                try await turn("second")
+                _ = try memory.execute(
+                    .object(["target": .string("user"), "operations": .array([.object([
+                        "action": .string("add"), "content": .string("User prefers short answers"),
+                    ])])]),
+                    account: provider, thread: nil, createdBy: "user"
+                )
+                // Merely preparing an update cannot consume it: a prompt could still be rejected before delivery.
+                let pending = await fixture.service.memoryUpdate(threadID: threadID)
+                #expect(pending?.snapshot.contains("User prefers short answers") == true)
+                #expect(await fixture.service.memoryUpdate(threadID: threadID)?.snapshot == pending?.snapshot)
+                try await turn("/learn keep my workflow\nwith its original arguments")
+
+                let sent = prompts(replies)
+                #expect(sent.count == 3 && fixture.pi.launches.all.count { $0.profile == .bot } == 1)
+                #expect(sent == ["first", "second", "/learn keep my workflow\nwith its original arguments"])
+                let updates = replies.all.compactMap { $0.objectValue?["context"]?.stringValue }
+                try #require(updates.count == 3)
+                #expect(updates[1].contains("saved memory changed") && updates[1].contains("Reports go to the team channel"))
+                #expect(updates[2].contains("saved memory changed") && updates[2].contains("User prefers short answers"))
+                #expect(updates[2].contains("Reports go to the team channel"))
+                await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
+            }
+
             /// In the user's own turn Super Agent launches a Task, sends more to a finished one (which reopens it), and changes
             /// SOUL.md only with the user's approval; a SOUL.md edited in the panel reaches the next turn.
             @Test(arguments: [ChatApprovalDecision.decline, .accept])
@@ -565,7 +654,11 @@
                 }
                 let turns = prompts(replies).filter { $0 == "明日の A 社との会議の資料を作って" || $0.hasSuffix("ありがとう") }
                 #expect(turns.count == 2 && !turns[0].contains("SOUL.md was updated"))
-                #expect(turns[1].contains("SOUL.md was updated") && turns[1].contains("箇条書きで答える"))
+                #expect(turns[1] == "ありがとう")
+                #expect(replies.all.contains {
+                    let update = $0.objectValue?["context"]?.stringValue ?? ""
+                    return update.contains("SOUL.md was updated") && update.contains("箇条書きで答える")
+                })
                 #expect(fixture.pi.launches.all.count { $0.profile == .bot } == 1)
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }

@@ -43,6 +43,7 @@ struct AgentMemorySettingsView: View {
                 }
                 .disabled(!memoryEnabled || !memoryReview)
                 AgentSystemRunRows(model: history, task: "memoryReview", title: L10n.agentReviewRuns)
+                Text(L10n.agentMemoryAgentNotesNote).foregroundStyle(.secondary)
             }
             ForEach(["user", "memory"], id: \.self) { target in
                 Section {

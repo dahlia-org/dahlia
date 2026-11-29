@@ -886,7 +886,7 @@
 "help.howItWorks.modes.matrix.title" = "使える機能";
 "help.howItWorks.modes.row.chat" = "チャット・ワーカー";
 "help.howItWorks.modes.row.chatCaption" = "作業機能は共通。Web 検索は Web アクセス導入時、メモリーはオンのとき。書き込みは承認方式に従う。ワーカーのスレッド操作は読み取りのみ";
-"help.howItWorks.modes.row.agentCaption" = "会議データ・予定・メモリーは読み取りのみ。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
+"help.howItWorks.modes.row.agentCaption" = "会議データ・予定は読み取りのみ。メモリーは自分の分を書き、全体はあなたの発言でだけ変える。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
 "help.howItWorks.modes.row.intakeCaption" = "アプリを開いている間、ソースごとに動く。そのソースの1つを読み取り、取り込みの手順だけ使う";
 "help.howItWorks.modes.row.scheduledCaption" = "予定の時刻に動く（アプリを開いている間）。承認したツールで読み取るだけ";
 "help.howItWorks.modes.column.agent" = "エージェント";
@@ -2092,6 +2092,13 @@
 "settings.agents.learning.agentMemoryEnvironment" = "環境の事実";
 "settings.agents.learning.agentMemoryUserExample" = "例：回答は日本語で、結論から簡潔に伝えてほしい。";
 "settings.agents.learning.agentMemoryEnvironmentExample" = "例：開発環境は macOS。パッケージ管理には pnpm を使う。";
+"settings.agents.learning.agentNotes" = "このエージェントのメモリー";
+"settings.agents.learning.agentNotesExample" = "例：週報は箇条書き3点までにまとめる。";
+"settings.agents.learning.agentNotesEmpty" = "まだありません。このエージェントが仕事の中で覚えたことが、ここに並びます。";
+"settings.agents.learning.agentNotesHelp" = "このエージェントが仕事の中で覚えたことです。ほかのチャットでは自動で使いません。あなた自身についての情報は、設定のメモリーにあります。";
+"settings.agents.learning.agentNotesOpenSharedMemory" = "設定のメモリーを開く";
+"settings.agents.learning.agentNotesDisabled" = "設定でメモリーがオフのため、このエージェントは使わず、更新もしません。";
+"settings.agents.learning.agentMemoryAgentNotesNote" = "エージェントが仕事の中で覚えたことは、それぞれのエージェントの設定にあります。";
 "settings.agents.learning.agentMemoryByUser" = "利用者";
 "settings.agents.learning.agentMemoryByAgent" = "エージェント";
 "settings.agents.learning.agentMemoryClear" = "メモリーを全削除";
@@ -2258,7 +2265,7 @@
 "bots.edit" = "名前とアイコンを編集";
 "bots.delete" = "エージェントを削除";
 "bots.deleteConfirmation" = "「%@」を削除しますか？";
-"bots.deleteMessage" = "イベントソース、受信箱、タスクの記録が消え、home のフォルダはゴミ箱に移ります。今の会話は履歴に残り、読むだけになります。起動したタスクのスレッドは、通常のチャットとして残ります。";
+"bots.deleteMessage" = "イベントソース、受信箱、タスクの記録と、このエージェントが覚えたことが消え、home のフォルダはゴミ箱に移ります。今の会話は履歴に残り、読むだけになります。起動したタスクのスレッドは、通常のチャットとして残ります。";
 "bots.emptyTitle" = "AI のチームメイト";
 "bots.name" = "名前";
 "bots.soulPlaceholder" = "誰で、何をするか";

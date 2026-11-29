@@ -24,7 +24,8 @@ enum PiExecutionProfile: String, Sendable {
         case .scheduled: ["read", "ls", "skills_list", "skill_view"].contains(tool) || (tool.hasPrefix("mcp__") && readOnly)
         case .review: ["memory", "skills_list", "skill_view", "skill_manage"].contains(tool)
         case .intake: tool == "event_record" || (tool.hasPrefix("mcp__") && !tool.hasPrefix("mcp__dahlia__") && readOnly)
-        case .bot: Self.botTools.contains(tool) || fileTools.contains(tool)
+        // `memory` reaches only its own notes outside the user's turns; `PiChatService.learningTool` decides per run.
+        case .bot: Self.botTools.contains(tool) || fileTools.contains(tool) || tool == "memory"
             || (PiChatService.readThreadTools + PiChatService.manageThreadTools).contains(tool) || (tool.hasPrefix("mcp__dahlia__") && readOnly)
         }
     }

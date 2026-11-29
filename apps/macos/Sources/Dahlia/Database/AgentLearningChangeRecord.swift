@@ -14,4 +14,6 @@ struct AgentLearningChangeRecord: Codable, FetchableRecord, PersistableRecord, I
     var threadID: String?
     var reviewID: String?
     var createdAt: Date
+    /// The agent whose own notes these are; nil for the memory every chat shares.
+    var agentID: String?
 }

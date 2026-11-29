@@ -67,6 +67,11 @@ enum AlwaysOnAgentMigration {
         );
         CREATE INDEX agent_user_inbox_status ON agent_user_inbox(agentID, status, createdAt);
         CREATE INDEX agent_user_inbox_on_taskID ON agent_user_inbox(taskID);
+        -- What an agent learned in its role, and the history of those notes; NULL is the memory every chat shares.
+        ALTER TABLE agent_memories ADD COLUMN agentID TEXT REFERENCES agents(id) ON DELETE CASCADE;
+        CREATE INDEX agent_memories_agent ON agent_memories(agentID);
+        ALTER TABLE agent_learning_changes ADD COLUMN agentID TEXT REFERENCES agents(id) ON DELETE CASCADE;
+        CREATE INDEX agent_learning_changes_agent ON agent_learning_changes(agentID);
         """)
     }
 }
