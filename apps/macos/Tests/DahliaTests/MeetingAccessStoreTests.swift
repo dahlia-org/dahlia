@@ -44,8 +44,8 @@ import ImageIO
             let skills = try #require(list["skills"] as? [[String: Any]])
             let names = skills.compactMap { ($0["frontmatter"] as? [String: Any])?["name"] as? String }
             #expect(names == (allowsWrites
-                    ? ["dahlia-guide", "meeting-reviewer", "meeting-search", "projects-optimizer", "summary-editor"]
-                    : ["dahlia-guide", "meeting-reviewer", "meeting-search", "projects-optimizer"]))
+                    ? ["dahlia-guide", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "summary-editor"]
+                    : ["dahlia-guide", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer"]))
 
             for skill in skills {
                 let uri = try #require(skill["uri"] as? String)

@@ -1730,6 +1730,8 @@
 "settings.agents.piRegistry.invalid" = "npm レジストリには https:// で始まる URL を入力してください。";
 "settings.agents.mcpElicitation.package" = "MCP サーバーがサインインや承認のページへ案内できるようにします。ページは URL を確認してから開き、終えると同じ操作をやり直します。";
 "settings.agents.mcpElicitation.builtIn" = "Dahlia に組み込まれていて、常に有効です。";
+"settings.agents.hermesSkills.package" = "会話からスキルを作成・更新し、使われないスキルを整理します。スキル用のツールと /learn も使えるようにします。";
+"settings.agents.hermesSkills.builtIn" = "Dahlia に組み込まれていて、常に有効です。設定 → エージェント → スキル → 自動最適化で「会話からスキルを更新する」と「自動で整理する」を個別にオフにできます。";
 "chat.approval.confirmation.title" = "MCP サーバーが確認を求めています。";
 "chat.approval.continue" = "続行";
 "settings.agents.webAccess.settings" = "Web アクセス";
@@ -2224,6 +2226,7 @@
 "settings.agents.alwaysOn.botModelConversation" = "会話と同じ";
 "settings.agents.alwaysOn.botSoul" = "人格";
 "settings.agents.alwaysOn.openTask" = "タスクを開く";
+"settings.agents.alwaysOn.openIntakeThread" = "取り込みのスレッド";
 
 "bots.section" = "エージェント";
 "bots.idle" = "話しかけると、用件を振り分けて進めます";
@@ -2359,3 +2362,4 @@
 "settings.tracing.requestFailed" = "送信に失敗しました（HTTP %d）";
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";
+"chat.intakeSource" = "取り込み: %@";

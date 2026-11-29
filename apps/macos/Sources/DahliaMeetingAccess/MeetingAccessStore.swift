@@ -756,7 +756,7 @@ public final class MeetingAccessStore: Sendable {
         }
     }
 
-    private static func transcriptEntry(from row: Row) -> TranscriptEntry {
+    static func transcriptEntry(from row: Row) -> TranscriptEntry {
         let startedAt: Date = row["startTime"]
         let meetingCreatedAt: Date = row["meetingCreatedAt"]
         let sessionStartedAt: Date? = row["sessionStartedAt"]

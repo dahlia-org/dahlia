@@ -110,9 +110,21 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Agent > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Dahlia account, Google).
+- Agent > Advanced Settings > Plugins / エージェント > 詳細設定 > プラグイン shows `pi-hermes-skills` as built in,
+  always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
+  In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
+  会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
 - Dahlia MCP (Advanced): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.
+- MCP clients that support MCP Events (protocol 2026-07-28) can open `events/stream` for
+  `transcript.segment.finalized` with a `meeting_id`. It sends every confirmed segment saved so far, then each new one.
+  While recording, segments arrive only when Create a first draft with live transcription / ライブ文字起こしで初版を作成
+  is on (Meetings, the Live subtitles step, Transcript First Draft / 文字起こしの初版; off by default). The final
+  transcript saved after recording always arrives; when it replaces live segments already sent, a `truncated` notice
+  comes first and the whole transcript is sent again. After an interruption, discard accumulated text and reconnect
+  without a cursor to rebuild the current transcript: a surviving segment cursor cannot detect earlier edits made while
+  disconnected. This is a beta feature; the `meeting-live-follow` skill describes how an AI follows a Meeting with it.
 - Chat can list and read MCP resources only with an explicit registered `server` argument. An unscoped list is blocked,
   including when Pi has connected other servers from a trusted working folder. Use `list_mcp_resources` with that server,
   then `read_mcp_resource` with the same server and a returned URI.
@@ -145,6 +157,9 @@ children or manage other threads. A subagent made by a chat with `delegate_task`
 and its approval mode is never looser than its parent's.
 
 Agents can also read upcoming calendar events and invitation status.
+New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
+reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
+Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
 
 | | Chat and workers | Agent | Intake | Scheduled run |
 | --- | --- | --- | --- | --- |
@@ -159,6 +174,12 @@ Agents can also read upcoming calendar events and invitation status.
 | Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None | None |
 | Writes to other services | Follow the approval mode | Never | Never | Never |
 
+Each event source's intake runs in one read-only thread, `intake-<source name>`; open it with the history icon button
+to the left of the source's toggle in the agent's settings. The borderless icon highlights its background on hover and
+aligns vertically with the toggle. Its accessibility label is Intake thread / 取り込みのスレッド. Its header is Agents / <agent name> / <intake icon> Intake: <source name>,
+using the same depth as a subagent thread. Click the agent avatar or name to open that agent’s current conversation and panel. Hover over it to open the agent list and switch to another agent, as with meeting breadcrumbs. The agent conversation’s header supports the same switcher. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
+Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
+that was not selected into the event inbox.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and
 scheduled runs do not start. Chat, user messages to an agent, and manually requested summaries remain available.
 

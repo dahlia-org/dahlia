@@ -248,6 +248,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentBotSoul: String { String(localized: "settings.agents.alwaysOn.botSoul", bundle: bundle) }
 
     static var agentBotOpenTask: String { String(localized: "settings.agents.alwaysOn.openTask", bundle: bundle) }
+    static var agentOpenIntakeThread: String { String(localized: "settings.agents.alwaysOn.openIntakeThread", bundle: bundle) }
     static var agentBotFinishTask: String { String(localized: "bots.finishTask", bundle: bundle) }
     static var agentBots: String { String(localized: "bots.section", bundle: bundle) }
     static var agentNew: String { String(localized: "bots.new", bundle: bundle) }
@@ -402,6 +403,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var webAccessPackageDescription: String { String(localized: "settings.agents.webAccess.package", bundle: bundle) }
     static var mcpElicitationPackageDescription: String { String(localized: "settings.agents.mcpElicitation.package", bundle: bundle) }
     static var mcpElicitationBuiltIn: String { String(localized: "settings.agents.mcpElicitation.builtIn", bundle: bundle) }
+    static var hermesSkillsPackageDescription: String { String(localized: "settings.agents.hermesSkills.package", bundle: bundle) }
+    static var hermesSkillsBuiltIn: String { String(localized: "settings.agents.hermesSkills.builtIn", bundle: bundle) }
     static var webAccessSettings: String { String(localized: "settings.agents.webAccess.settings", bundle: bundle) }
     static var webAccessWebSearch: String { String(localized: "settings.agents.webAccess.webSearch", bundle: bundle) }
     static var webAccessWebSearchHelp: String { String(localized: "settings.agents.webAccess.webSearch.help", bundle: bundle) }
@@ -3404,6 +3407,10 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var dahliaAI: String { String(localized: "Dahlia AI", bundle: bundle) }
     static var newChat: String { String(localized: "New chat", bundle: bundle) }
     static var chatSelectProject: String { String(localized: "Select chat project", bundle: bundle) }
+    static func chatIntakeSource(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeSource", bundle: bundle), locale: .current, source)
+    }
+
     static var chatHistory: String { String(localized: "Chat history", bundle: bundle) }
     static var chatWelcomeTitle: String { String(localized: "How can I help?", bundle: bundle) }
     static var chatConnectorSettings: String { String(localized: "Connector settings", bundle: bundle) }

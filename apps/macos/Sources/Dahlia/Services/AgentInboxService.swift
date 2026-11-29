@@ -161,11 +161,39 @@ struct AgentInboxService: Sendable {
         }
     }
 
-    /// Deleting a Source removes the events it recorded.
+    /// Deleting a Source removes the events it recorded and its intake thread.
     func deleteSource(id: String) throws {
         try dbQueue.write {
+            try $0.execute(sql: "DELETE FROM chat_threads WHERE id=?", arguments: [id])
             try $0.execute(sql: "DELETE FROM agent_event_sources WHERE id=?", arguments: [id])
         }
+    }
+
+    nonisolated static func intakeContext(threadID: String, in db: any DatabaseReader) -> CodexChatIntakeContext? {
+        try? db.read {
+            guard let source = try AgentSourceRecord.fetchOne($0, key: threadID),
+                  let agent = try AgentRecord.fetchOne($0, key: source.agentID) else { return nil }
+            return CodexChatIntakeContext(agent: agent, sourceName: source.name)
+        }
+    }
+
+    /// The read-only thread for a source, with a fresh Pi session on every run and no ordinary history entry.
+    static func intakeThread(_ source: AgentSourceRecord, now: Date, in db: Database) throws -> String {
+        guard let current = try AgentSourceRecord.fetchOne(db, key: source.id),
+              current.revision == source.revision, current.agentID == source.agentID
+        else { throw Failure(message: "Source configuration changed.") }
+        let title = "intake-" + AgentHome.directoryName(for: current.name, taken: [])
+        if var thread = try ChatThreadRecord.fetchOne(db, key: source.id) {
+            if thread.title != title {
+                thread.title = title
+                try thread.update(db)
+            }
+        } else {
+            try ChatThreadRecord(
+                id: source.id, accountID: AppAccount.key, title: title, createdAt: now, updatedAt: now, agentID: source.agentID
+            ).insert(db)
+        }
+        return source.id
     }
 
     /// The most recently recorded signals for the side panel.
@@ -242,12 +270,17 @@ struct AgentInboxService: Sendable {
         }
     }
 
+    /// The range a first read starts from.
+    static func intakeFloor(_ now: Date) -> String {
+        ISO8601DateFormatter().string(from: now.addingTimeInterval(-86400))
+    }
+
     /// Pins the bootstrap range before the first read, so caps, failures, and crashes all retry the same lower bound.
     func intakeLowerBound(sourceID: String, revision: Int, now: Date) throws -> String {
         try dbQueue.write { db in
             var source = try Self.currentSource(sourceID, revision: revision, in: db)
             if let cursor = source.cursor { return cursor }
-            let lowerBound = ISO8601DateFormatter().string(from: now.addingTimeInterval(-86400))
+            let lowerBound = Self.intakeFloor(now)
             source.cursor = lowerBound
             try source.update(db)
             return lowerBound
