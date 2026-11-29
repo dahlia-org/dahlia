@@ -654,6 +654,9 @@
             let previous = try fixture.store.freshSessionSequence(threadID: fixture.threadID)
             let pending = file.appendingPathExtension("clearing.\(previous)")
             try FileManager.default.moveItem(at: file, to: pending)
+            // pi-session-slim's archive moved with it.
+            let pendingArchive = URL(fileURLWithPath: pending.path + ".zst")
+            try Data("archive".utf8).write(to: pendingArchive)
             // Startup may already have created a provisional session under the same thread ID.
             let provisional = fixture.sessions.appendingPathComponent("provisional_\(fixture.threadID).jsonl")
             if hasProvisionalFile { try Data("provisional".utf8).write(to: provisional) }
@@ -670,6 +673,7 @@
             #expect(!FileManager.default.fileExists(atPath: pending.path))
             let saved = committed ? file.appendingPathExtension("\(previous).cleared") : file
             #expect(try Data(contentsOf: saved) == original)
+            #expect(FileManager.default.fileExists(atPath: saved.path + ".zst"))
         }
 
         @Test(.providerAccounts([.init(id: UUID(), workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
@@ -677,9 +681,13 @@
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
             let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
+            // An archive pi-session-slim left must not be restorable under the thread once its session is retired.
+            try Data("archive".utf8).write(to: URL(fileURLWithPath: file.path + ".zst"))
 
             try await fixture.turn("after", fresh: true)
             #expect(FileManager.default.fileExists(atPath: file.appendingPathExtension("-1.cleared").path))
+            #expect(!FileManager.default.fileExists(atPath: file.path + ".zst"))
+            #expect(FileManager.default.fileExists(atPath: file.path + ".-1.cleared.zst"))
             #expect(fixture.log.all.count == 2)
             let reopened = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
             #expect(reopened.arguments.contains("--session-id") && !reopened.arguments.contains("--session"))

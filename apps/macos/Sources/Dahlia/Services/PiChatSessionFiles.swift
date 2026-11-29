@@ -16,16 +16,31 @@ enum PiChatSessionFiles {
         for pending in files where pending.lastPathComponent.contains(pendingPrefix) {
             guard let previousSequence = Int64(pending.pathExtension) else { continue }
             let original = pending.deletingPathExtension().deletingPathExtension()
+            // The pending stub is the reset marker; a crash may have left its archive at the original path.
+            try moveArchive(of: original, to: pending)
             if committedSequence > previousSequence {
-                try FileManager.default.moveItem(at: pending, to: original.appendingPathExtension("\(previousSequence).cleared"))
+                let retired = original.appendingPathExtension("\(previousSequence).cleared")
+                try moveArchive(of: pending, to: retired)
+                try FileManager.default.moveItem(at: pending, to: retired)
             } else {
                 // Pi may have created a provisional file during startup. Keep it out of resume lookup too.
                 for file in files where file.lastPathComponent.hasSuffix("_\(id).jsonl") {
-                    try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("cleared-\(UUID.v7().uuidString)"))
+                    let retired = file.appendingPathExtension("cleared-\(UUID.v7().uuidString)")
+                    try moveArchive(of: file, to: retired)
+                    try FileManager.default.moveItem(at: file, to: retired)
                 }
+                try moveArchive(of: pending, to: original)
                 try FileManager.default.moveItem(at: pending, to: original)
             }
         }
+    }
+
+    /// pi-session-slim's archive of a session (`<file>.zst`) follows the file, so `/session-slim restore` cannot bring back
+    /// a retired session. Pending and retired archives are outside Pi's `.jsonl.zst` lookup.
+    static func moveArchive(of file: URL, to destination: URL) throws {
+        let archive = URL(fileURLWithPath: file.path + ".zst")
+        guard FileManager.default.fileExists(atPath: archive.path) else { return }
+        try FileManager.default.moveItem(at: archive, to: URL(fileURLWithPath: destination.path + ".zst"))
     }
 
     /// Rewrites the header's `cwd`, the folder Pi runs the session in, when it names another folder.

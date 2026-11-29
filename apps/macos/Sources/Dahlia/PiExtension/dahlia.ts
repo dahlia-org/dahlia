@@ -20,6 +20,7 @@ import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
+import { registerSessionSlim } from "./session-slim.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -163,6 +164,9 @@ export default async function (pi: any) {
     const enforce = strictSchemaPayload[ctx.model?.api];
     return outputSchema && env.PI_OUTPUT_STRICT_SCHEMA === "1" && enforce ? enforce(payload) : payload;
   });
+
+  // Archives sessions idle for a week and restores one when Pi opens it; tool images become WebP.
+  if (mode === "chat") registerSessionSlim(pi);
 
   if (mode === "chat" || mode === "skills") {
     // Keep automatic discovery disabled (it includes ~/.agents/skills); use only this account's resources.

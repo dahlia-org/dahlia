@@ -1,0 +1,22 @@
+{
+  "name": "@mats16/pi-session-slim",
+  "version": "0.1.0",
+  "description": "Keep pi session files small: store tool images as WebP, compress old sessions with zstd, and restore them transparently when they are opened.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "pi-extension",
+    "sessions",
+    "zstd",
+    "webp",
+    "compression"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.js"
+    ]
+  }
+}

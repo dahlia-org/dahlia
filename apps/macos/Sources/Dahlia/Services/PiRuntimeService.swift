@@ -991,6 +991,8 @@ actor PiRuntimeService {
         }
         environment.merge(options.environment) { $1 }
         environment["DAHLIA_PI_PROFILE"] = options.profile.rawValue
+        // pi-session-slim's archive pass converts and compresses sessions on up to four cores; keep them for the recording.
+        if AgentBackgroundActivity.isRecording { environment["PI_SESSION_SLIM_DAYS"] = "0" }
         try PiSandbox.validateSkillsSearchPath(agentURL: agentURL, searchPath: environment["PATH"] ?? "", cwd: options.cwd)
         if options.mode == .chat {
             let searchPath = environment["PATH"] ?? ""

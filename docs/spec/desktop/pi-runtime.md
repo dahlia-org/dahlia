@@ -108,6 +108,9 @@ AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsu
 未読は 1000 件まで保持する。push または `maxEvents` を無視した poll のバッチが上限を超えたら、保存済みの未読を残して理由付きの `ended` で終了する。未読を読み切ってから返された cursor で再購読する。poll のバッチ途中で上限になった場合は直前のバッチの cursor を返すため、一部が再送される。
 stream の開始待ちだけに呼び出し元のキャンセルと 30 秒の期限を適用する。`active` 後は購読が transport request を所有し、解除・切断・終了時に stdio 向けの取消通知と HTTP/SSE 向けの request signal の中断を行う。
 イベントは AI のターン中にだけ読める。届いたイベントでアイドルのチャットを起こすことはしない。webhook の配信、切断後の自動の再購読は持たない。
+`pi-session-slim` は Dahlia が `packages/pi-session-slim` から `PiExtension/pi-session-slim` に bundle して同梱する Pi package で、Dahlia の extension がチャット process にだけ常に登録する（2026-11-30 ユーザー依頼）。
+カードはスイッチをオンのまま固定して表示する。Pi の `settings.json` には登録しない。ツールが返す PNG を品質 80 の WebP にしてから session と model に渡し、7 日間更新のない session を zstd で圧縮して、開くときに Pi の中で復元する。
+録音中に起動したチャット process は自動の圧縮をしない（`PI_SESSION_SLIM_DAYS=0`）。圧縮済みの session（隣に `.jsonl.zst` がある `.jsonl`）も起動前に stub の `cwd` を今の作業フォルダにし、復元した直後にも Dahlia の extension が header の `cwd` を process の作業フォルダにする。
 `pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
 カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「Pi とチャット」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
 起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。
@@ -287,7 +290,7 @@ Local／Server Account に共通で、Private Web／Electron、Local／Server MC
 チャットは作業フォルダで動く（2026-11-11 ユーザー承認）。作業フォルダは「エージェント」>「実行環境」>「セキュリティ」で設定し（`piWorkingDirectory.local`）、
 既定は `~/Dahlia`（development profile は `~/Dahlia-Development`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
 ホームフォルダ自身、それを含むフォルダ、`~/Library` とその中、`~/.dahlia` とその中、相対 path、Pi を探して起動するときの PATH の folder を含むフォルダ（`pi` を置き換えたり、`node` より先に見つかるコマンドを置いたりできる）は、チャットの起動時に拒否する。`~/Documents` は macOS がアクセス許可を求め、iCloud に同期されうるので使わない。フォルダはなければ作る。
-Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える。設定の変更は次に起動する chat process から効く。
+Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える（`pi-session-slim` が圧縮した session は復元後に書き換える）。設定の変更は次に起動する chat process から効く。
 以前の `Application Support/<profile>/CodexChatWorkspace/<Workspace ID>` は使わず、削除もしない。
 
 Pi に渡す tool は `read`・`ls`・`write`・`edit`・`bash`・`mcp__dahlia__*` と、アカウントに登録した MCP server の tool（2026-11-11 ユーザー承認）。`grep`・`find` は渡さない。

@@ -587,6 +587,7 @@ actor PiChatService: ChatServicing {
         guard let file = try? await sessionFile(id: threadID) else { return }
         let retired = file.appendingPathExtension("clearing.\(previousSequence)")
         try FileManager.default.moveItem(at: file, to: retired)
+        try PiChatSessionFiles.moveArchive(of: file, to: retired)
     }
 
     private func finishStartingTurn(_ threadID: String) {

@@ -136,6 +136,11 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
   会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
+- The same Plugins page shows `pi-session-slim` as built in and always on. In chat it stores PNG images that tools return
+  as lossy WebP (quality 80; this cannot be undone) and compresses sessions unused for 7 days, restoring one when its thread
+  is opened again. Chat processes launched during recording skip automatic archiving; starting a recording later does
+  not stop a scheduled or running archive pass. `/session-slim` shows its status; `/session-slim run [days]` and
+  `/session-slim restore` archive or restore by hand.
 - Dahlia MCP (Developer / 開発者向け): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.

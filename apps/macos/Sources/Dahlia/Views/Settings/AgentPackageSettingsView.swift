@@ -29,6 +29,7 @@ struct AgentPackageSettingsView: View {
                     webAccessCard
                     mcpElicitationCard
                     mcpEventsCard
+                    sessionSlimCard
                     otelExporterCard
                     hermesSkillsCard
                     ForEach(otherPackages, id: \.self) { source in
@@ -134,6 +135,18 @@ struct AgentPackageSettingsView: View {
             name: "pi-mcp-events",
             comment: L10n.mcpEventsPackageDescription,
             icon: Image(systemName: "dot.radiowaves.left.and.right"),
+            isEnabled: .constant(true),
+            isLocked: true
+        ) {}
+            .help(L10n.mcpElicitationBuiltIn)
+    }
+
+    /// Bundled with Dahlia; Dahlia's extension always loads it into chat, so it cannot be turned off.
+    private var sessionSlimCard: some View {
+        AgentMCPServiceCard(
+            name: "pi-session-slim",
+            comment: L10n.sessionSlimPackageDescription,
+            icon: Image(systemName: "archivebox"),
             isEnabled: .constant(true),
             isLocked: true
         ) {}
