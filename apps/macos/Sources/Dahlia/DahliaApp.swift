@@ -8,6 +8,7 @@ enum WindowID {
     static let applicationLogs = "application-logs"
     /// The stored value keeps its old name so macOS restores open chat windows.
     static let chat = "codex-chat"
+    static let canvas = "meeting-canvas"
 }
 
 private enum MainWindowMetrics {
@@ -131,7 +132,9 @@ struct DahliaApp: App {
                             mainWindowNavigation.dismissSettingsModal()
                             mainWindowNavigation.dismissSettings()
                             mainWindowNavigation.resetNavigationHistory(to: .chat)
-                            chatCoordinator.sendInNewDockedChat(prompt)
+                            if let previousID = chatCoordinator.sendInNewDockedChat(prompt) {
+                                MainWindowOpener.shared.openChatWindow(sessionID: previousID)
+                            }
                         }
                         .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openThread)) { notification in
                             guard let id = notification.object as? String else { return }
@@ -281,6 +284,24 @@ struct DahliaApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 620, height: 720)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .dahliaSettingsCommands(mainWindowNavigation)
+
+        WindowGroup(L10n.canvas, id: WindowID.canvas, for: UUID.self) { $meetingID in
+            Group {
+                if let meetingID {
+                    MeetingCanvasWindowView(meetingID: meetingID, dbQueue: appDatabase?.dbQueue)
+                } else {
+                    ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
+                }
+            }
+            .environment(mainWindowNavigation)
+            .dahliaAppearance()
+            .dahliaSimpleWindowStyle()
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 900, height: 640)
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
         .dahliaSettingsCommands(mainWindowNavigation)
@@ -653,6 +674,12 @@ private extension Scene {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func application(_: NSApplication, open urls: [URL]) {
+        for url in urls {
+            MainWindowOpener.shared.handle(url)
+        }
+    }
+
     @MainActor private(set) static var hasMutationOwnership = false
     @MainActor static var backupRestoreOutcome: BackupRestoreStartupOutcome = .none
     @MainActor private(set) static var isBackupRestorePreparationActive = false

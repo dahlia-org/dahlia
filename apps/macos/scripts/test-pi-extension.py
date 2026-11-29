@@ -83,7 +83,7 @@ for line in sys.stdin:
         result = {"protocolVersion": msg["params"].get("protocolVersion"), "capabilities": {"tools": {}},
                   "serverInfo": {"name": "dahlia", "version": "1"}}
     elif method == "tools/list":
-        result = {"tools": [{"name": name, "inputSchema": {"type": "object"}} for name in ("get_meetings", "update_meeting")]}
+        result = {"tools": [{"name": name, "inputSchema": {"type": "object"}} for name in ("get_meetings", "update_meeting", "update_meeting_canvas")]}
     elif method == "tools/call":
         result = {"content": [{"type": "text", "text": "MCP_OK"}]}
     sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
@@ -1122,6 +1122,23 @@ def main():
         _, results, bridge, _ = chat({"tool": "mcp__dahlia__update_meeting"}, approval_mode="fullAccess")
         assert results == ["MCP_OK"] and not any(method == "approval" for method, _ in bridge), (results, bridge)
 
+        # Canvas updates skip the approval card and review for chat and agents in every mode, but keep the native preflight.
+        canvas = {"tool": "mcp__dahlia__update_meeting_canvas", "args": {"operations": []}}
+        for profile in ("interactive", "bot"):
+            for mode in ("ask", "autoReview", "fullAccess"):
+                _, results, bridge, _ = chat(canvas, profile=profile, approval_mode=mode)
+                assert results == ["MCP_OK"], (profile, mode, results)
+                assert [method for method, _ in bridge if method in {"approvalCheck", "approval", "reviewModel", "reviewTriage"}] \
+                    == ["approvalCheck"], (profile, mode, bridge)
+            _, results, _, _ = chat(canvas, profile=profile, bridge_answers={"approvalCheck": False})
+            assert "cannot be approved" in results[0] and "MCP_OK" not in results, (profile, results)
+        # Agents still only read Dahlia's other tools, and intake and schedules cannot draw.
+        _, results, _, _ = chat({"tool": "mcp__dahlia__update_meeting"}, profile="bot", approval_mode="fullAccess")
+        assert "only reads" in results[0] and "MCP_OK" not in results, results
+        for profile in ("intake", "scheduled"):
+            _, results, bridge, _ = chat(canvas, profile=profile, approval_mode="fullAccess")
+            assert "MCP_OK" not in results and not any(method == "approvalCheck" for method, _ in bridge), (profile, results)
+
         # Native preflight rejection stops every approval mode before review or execution.
         for mode in ("ask", "autoReview", "fullAccess"):
             requests, results, bridge, _ = chat(
@@ -1407,7 +1424,8 @@ def main():
         mcp_servers=mcp_servers, auth=auth, bridge_answers={"intakeSeen": True})
     observed = [payload for method, payload in bridge if method == "intakeSeen"]
     assert len(observed) == 2 and observed[0]["ids"] == ["1700000000.123456"] and observed[1]["ids"] == [], bridge
-    assert observed[0]["links"] == {"1700000000.123456": "https://team.slack.com/archives/C123/p1700000000123456"}, bridge
+    assert observed[0]["links"] == {key: "https://team.slack.com/archives/C123/p1700000000123456"
+                                    for key in ("1700000000.123456", "C123/1700000000.123456")}, bridge
     assert observed[0]["pages"][0]["nextRequestKey"] == observed[1]["pages"][0]["requestKey"], bridge
     assert observed[1]["pages"][0]["nextRequestKey"] == "" and not observed[1]["pages"][0]["hasMore"], bridge
 

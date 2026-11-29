@@ -18,6 +18,7 @@ struct ChatManualSubmission: Identifiable, Equatable, Sendable {
     let images: [ChatImageAttachment]
     let composerSnapshot: ChatComposerSnapshot?
     let includesCurrentContext: Bool
+    let meetingTarget: ChatMeetingTarget?
 
     init(
         id: UUID = .v7(),
@@ -26,7 +27,8 @@ struct ChatManualSubmission: Identifiable, Equatable, Sendable {
         text: String,
         images: [ChatImageAttachment],
         composerSnapshot: ChatComposerSnapshot? = nil,
-        includesCurrentContext: Bool = true
+        includesCurrentContext: Bool = true,
+        meetingTarget: ChatMeetingTarget? = nil
     ) {
         self.id = id
         self.deliveryMode = deliveryMode
@@ -35,5 +37,6 @@ struct ChatManualSubmission: Identifiable, Equatable, Sendable {
         self.images = images
         self.composerSnapshot = composerSnapshot
         self.includesCurrentContext = includesCurrentContext
+        self.meetingTarget = meetingTarget
     }
 }

@@ -136,6 +136,8 @@ struct ContentView: View {
                     }
                 }
             }
+            // Hover help beside the right side panel stays clear of it instead of being cut off at its edge.
+            .coordinateSpace(name: DahliaWindowHeaderHelpLayout.windowCoordinateSpaceName)
             .layoutPriority(1)
             .overlay(alignment: .top) {
                 MainWorkspaceHeader(

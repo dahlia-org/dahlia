@@ -42,6 +42,7 @@ public extension MeetingAccessStore {
             case let .apply(update):
                 let result = try applySummaryUpdate(update)
                 DahliaWorkspaceChangeNotification.post(workspaceID: workspaceID)
+                DahliaMeetingCanvasChangeNotification.post(meetingID: meetingID)
                 return result
             }
         }

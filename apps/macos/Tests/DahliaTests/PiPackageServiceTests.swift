@@ -67,6 +67,14 @@ import Foundation
         }
 
         @Test
+        func sessionSlimIsBundledWithItsCodecs() throws {
+            let package = try PiBundle.resourceURL("pi-session-slim")
+            for file in ["index.js", "webp.mjs", "codec/pkg/squoosh_png_bg.wasm", "codec/enc/webp_enc.wasm", "codec/dec/webp_dec.wasm"] {
+                #expect(FileManager.default.fileExists(atPath: package.appending(path: file).path), "\(file)")
+            }
+        }
+
+        @Test
         func webAccessSettingsDefaultWebSearchOffAndKeepOtherSettings() throws {
             let agent = FileManager.default.temporaryDirectory.appending(path: "PiWebAccess-\(UUID())")
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)

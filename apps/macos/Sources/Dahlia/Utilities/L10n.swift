@@ -392,6 +392,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var oauthCallbackFailed: String { String(localized: "oauth.callback.failed", bundle: bundle) }
     static var oauthCallbackRetry: String { String(localized: "oauth.callback.retry", bundle: bundle) }
     static var chatResumeStateMissing: String { String(localized: "Chat resume state missing", bundle: bundle) }
+    static var chatResumeFailed: String { String(localized: "Chat resume failed", bundle: bundle) }
     static var agentPackages: String { String(localized: "settings.agents.packages", bundle: bundle) }
     static var agentPackageCatalog: String { String(localized: "settings.agents.packageCatalog", bundle: bundle) }
     static var agentPackageSource: String { String(localized: "settings.agents.packageSource", bundle: bundle) }
@@ -411,6 +412,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var mcpElicitationPackageDescription: String { String(localized: "settings.agents.mcpElicitation.package", bundle: bundle) }
     static var mcpEventsPackageDescription: String { String(localized: "settings.agents.mcpEvents.package", bundle: bundle) }
     static var mcpElicitationBuiltIn: String { String(localized: "settings.agents.mcpElicitation.builtIn", bundle: bundle) }
+    static var sessionSlimPackageDescription: String { String(localized: "settings.agents.sessionSlim.package", bundle: bundle) }
     static var hermesSkillsPackageDescription: String { String(localized: "settings.agents.hermesSkills.package", bundle: bundle) }
     static var hermesSkillsBuiltIn: String { String(localized: "settings.agents.hermesSkills.builtIn", bundle: bundle) }
     static var webAccessSettings: String { String(localized: "settings.agents.webAccess.settings", bundle: bundle) }
@@ -1394,6 +1396,17 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var notesPlaceholder: String { String(localized: "NotesPlaceholder", bundle: bundle) }
     static var screenshots: String { String(localized: "Screenshots", bundle: bundle) }
     static var transcript: String { String(localized: "Transcript", bundle: bundle) }
+    static var canvas: String { String(localized: "Canvas", bundle: bundle) }
+    static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
+    static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
+    static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
+    static var noCanvasYet: String { String(localized: "canvas.empty.title", bundle: bundle) }
+    static var noCanvasDescription: String { String(localized: "canvas.empty.description", bundle: bundle) }
+    static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
+    static var createCanvasPrompt: String { String(localized: "canvas.createPrompt", bundle: bundle) }
+    static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
+    static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
+    static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }
     static var transcriptEmpty: String { String(localized: "No transcript yet.", bundle: bundle) }
     static func transcriptLoadFailed(_ reason: String) -> String {
         String(localized: "Some transcript could not be loaded: \(reason)", bundle: bundle)
@@ -3687,6 +3700,10 @@ extension L10n {
     static var tracingPartiallyRejected: String { String(localized: "settings.tracing.partiallyRejected", bundle: bundle) }
     static var otelExporterPackageDescription: String { String(localized: "settings.agents.otelExporterPackageDescription", bundle: bundle) }
     static var tracingSettings: String { String(localized: "settings.tracing.settings", bundle: bundle) }
+    static func tracingExperimentDeleted(_ name: String) -> String {
+        String(format: String(localized: "settings.tracing.experimentDeleted", bundle: bundle), name)
+    }
+
     static func tracingExperimentConflict(_ name: String) -> String {
         String(format: String(localized: "settings.tracing.experimentConflict", bundle: bundle), name)
     }

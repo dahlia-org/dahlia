@@ -24,6 +24,7 @@ suites=(
     MeetingSidebarProjectionBudgetTests   # sidebar projection limit
     SummaryHistoryTests                   # paged summary history and stale version selection
     ChatCoordinatorTests              # stale sidebar refresh and settled pagination
+    ChatMeetingActionTests            # moving a live chat to a window preserves its streaming projection
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results
     preparingAnAgentHomeDoesNotHoldTheSharedDatabaseWriter # home I/O never holds the durable SQLite writer
     ChatRunTests                         # bounded run subscriptions and history projections
@@ -38,6 +39,7 @@ suites=(
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
+    MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
     TranscriptWebSurfaceTests             # transcript rows render out of process and recover from a stalled page
     MainActorHangMonitorTests             # stall reports carry only fixed tags
 )

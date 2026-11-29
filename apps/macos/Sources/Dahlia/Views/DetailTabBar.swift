@@ -7,6 +7,7 @@ private extension DetailTab {
         case .notes: "2"
         case .screenshots: "3"
         case .transcript: "4"
+        case .canvas: "5"
         }
     }
 }

@@ -173,13 +173,18 @@ final class ChatCoordinator {
         Task { await refreshHistory() }
     }
 
-    /// Shows a new docked chat and sends `prompt` with the selected meeting as its context.
-    func sendInNewDockedChat(_ prompt: String) {
+    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
+    func sendInNewDockedChat(_ prompt: String, meetingTarget: ChatMeetingTarget? = nil) -> ChatSessionID? {
+        let previous = dockedSession
+        let preservesPreviousSession = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
+            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
+        if preservesPreviousSession { detachedSessionIDs.insert(previous.id) }
         newDockedChat()
         let session = dockedSession
         // Submit now, before models load (the composer also allows this), so the context is the meeting selected at the click.
-        session.submit(prompt)
+        session.submit(prompt, meetingTarget: meetingTarget)
         if session.isGenerating { session.usageTelemetryReporter(.aiChatPromptSubmitted) }
+        return preservesPreviousSession ? previous.id : nil
     }
 
     func popOutDocked() -> ChatSessionID {

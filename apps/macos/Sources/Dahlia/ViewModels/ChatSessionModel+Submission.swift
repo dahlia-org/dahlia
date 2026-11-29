@@ -27,6 +27,7 @@ extension ChatSessionModel {
         images: [ChatImageAttachment] = [],
         composerSnapshot: ChatComposerSnapshot? = nil,
         includesCurrentContext: Bool = true,
+        meetingTarget: ChatMeetingTarget? = nil,
         startsFreshSession freshSession: Bool? = nil,
         queuedSubmission: ChatManualSubmission? = nil
     ) {
@@ -47,7 +48,8 @@ extension ChatSessionModel {
         prepareFailureStateForSubmission()
         let input = queuedSubmission ?? ChatManualSubmission(
             startsFreshSession: freshSession ?? startsFreshSession, text: text, images: images,
-            composerSnapshot: composerSnapshot, includesCurrentContext: includesCurrentContext
+            composerSnapshot: composerSnapshot, includesCurrentContext: includesCurrentContext,
+            meetingTarget: meetingTarget
         )
         preparingSubmission = (input: input, fromQueue: queuedSubmission != nil)
         isGenerating = true
@@ -68,6 +70,7 @@ extension ChatSessionModel {
                 text: text,
                 images: images,
                 includesCurrentContext: includesCurrentContext,
+                meetingTarget: input.meetingTarget,
                 approvalMethod: approvalMethod,
                 submissionID: submissionID
             )
@@ -80,6 +83,7 @@ extension ChatSessionModel {
             images: submission.images,
             composerSnapshot: submission.clearsComposerOnDelivery ? submission.composerSnapshot : nil,
             includesCurrentContext: submission.includesCurrentContext,
+            meetingTarget: submission.meetingTarget,
             startsFreshSession: submission.startsFreshSession,
             queuedSubmission: fromQueue ? submission : nil
         )
@@ -90,6 +94,7 @@ extension ChatSessionModel {
         text: String,
         images: [ChatImageAttachment],
         includesCurrentContext: Bool,
+        meetingTarget: ChatMeetingTarget?,
         approvalMethod: ChatApprovalMethod,
         submissionID: UUID
     ) async {
@@ -98,7 +103,11 @@ extension ChatSessionModel {
         }
         let context: ChatContext?
         do {
-            context = try await resolveContext(if: includesCurrentContext)
+            if let meetingTarget {
+                context = try await ChatContextProvider.meetingContext(for: meetingTarget)
+            } else {
+                context = try await resolveContext(if: includesCurrentContext)
+            }
             try ensureSubmissionCanContinue(submissionID)
         } catch is CancellationError {
             return
@@ -108,7 +117,8 @@ extension ChatSessionModel {
             recordFailedSubmission(
                 text: text,
                 images: images,
-                includesCurrentContext: includesCurrentContext
+                includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             )
             return
         }
@@ -121,6 +131,7 @@ extension ChatSessionModel {
             images: images,
             context: context,
             includesCurrentContext: includesCurrentContext,
+            meetingTarget: meetingTarget,
             responseID: responseID,
             approvalMethod: approvalMethod,
             submissionID: submissionID
@@ -180,7 +191,8 @@ extension ChatSessionModel {
             text: submission.text,
             images: submission.images,
             composerSnapshot: composerSnapshot,
-            includesCurrentContext: submission.includesCurrentContext
+            includesCurrentContext: submission.includesCurrentContext,
+            meetingTarget: submission.meetingTarget
         ))
     }
 

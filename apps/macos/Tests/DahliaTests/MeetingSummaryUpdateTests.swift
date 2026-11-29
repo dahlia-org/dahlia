@@ -10,6 +10,32 @@ import GRDB
     @MainActor
     // swiftlint:disable:next type_body_length
     struct MeetingSummaryUpdateTests {
+        @Test(.timeLimit(.minutes(1)))
+        func helperSummaryRenameUpdatesTheOpenCanvasTitle() async throws {
+            let fixture = try Fixture()
+            let model = MeetingCanvasModel()
+            model.show(meetingID: fixture.firstMeetingID, dbQueue: fixture.manager.dbQueue)
+            #expect(await pollUntil { model.isLoaded })
+            let center = DistributedNotificationCenter.default()
+            let (notifications, continuation) = AsyncStream<Void>.makeStream()
+            let observer = center.addObserver(
+                forName: DahliaMeetingCanvasChangeNotification.name(meetingID: fixture.firstMeetingID), object: nil, queue: nil
+            ) { _ in continuation.yield() }
+            defer {
+                center.removeObserver(observer)
+                continuation.finish()
+            }
+            var iterator = notifications.makeAsyncIterator()
+            let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
+            let version = try #require(store.meeting(id: fixture.firstMeetingID).summaryVersion)
+            _ = try store.updateMeetingSummary(
+                meetingID: fixture.firstMeetingID, expectedDocumentVersion: version,
+                document: Self.document(title: "Renamed by helper", body: "Updated")
+            )
+            #expect(await iterator.next() != nil)
+            #expect(await pollUntil { model.meetingName == "Renamed by helper" })
+        }
+
         @Test
         func editingSummaryClearsGenerationButUnchangedSavePreservesIt() throws {
             let fixture = try Fixture()

@@ -10,7 +10,7 @@ enum WorkspaceBackupTransfer {
     static let meetingTables = [
         "recording_sessions", "transcript_segments", "notes", "meeting_attachments", "summaries", "action_items",
         "summary_exports", "meeting_conversation_metrics", "meeting_conversation_source_metrics", "meeting_tags",
-        "summary_versions", "summary_bodies", "document_legacy_imports",
+        "summary_versions", "summary_bodies", "document_legacy_imports", "meeting_canvases",
     ]
     static let documentTables = ["documents", "document_private_copies", "document_updates", "document_recoveries"]
     static let referenceTables = [

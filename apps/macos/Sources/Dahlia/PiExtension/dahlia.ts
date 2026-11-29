@@ -20,6 +20,7 @@ import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
+import { registerSessionSlim } from "./session-slim.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -75,6 +76,8 @@ function openAIFormat(payload: any) {
   return { ...payload, text: { ...(payload.text ?? {}), format } };
 }
 const readOnlyDahliaTool = /^mcp__dahlia__(get|query|list|search)_/;
+// Writes only the meeting's Canvas, which the user watches and can delete, so it skips the approval card and review.
+const canvasTool = "mcp__dahlia__update_meeting_canvas";
 // The MCP servers Dahlia registered for this chat (its own and the user's); any other server is blocked.
 const chatMcpServers = new Set<string>(JSON.parse(env.DAHLIA_PI_MCP_SERVERS ?? "[]"));
 // The extension that connects MCP servers: Pi's own, or pi-mcp-elicitation in its place. Pi names it as the tools' source.
@@ -163,6 +166,9 @@ export default async function (pi: any) {
     const enforce = strictSchemaPayload[ctx.model?.api];
     return outputSchema && env.PI_OUTPUT_STRICT_SCHEMA === "1" && enforce ? enforce(payload) : payload;
   });
+
+  // Archives sessions idle for a week and restores one when Pi opens it; tool images become WebP.
+  if (mode === "chat") registerSessionSlim(pi, bridge);
 
   if (mode === "chat" || mode === "skills") {
     // Keep automatic discovery disabled (it includes ~/.agents/skills); use only this account's resources.
@@ -465,7 +471,10 @@ export default async function (pi: any) {
         const readOnly = server === "dahlia" ? readOnlyDahliaTool.test(name) : tool.annotations?.readOnlyHint === true;
         // Intake reads its one source and nothing of Dahlia's.
         if (profile === "intake") return readOnly && server !== "dahlia" ? undefined : block("Intake can only read its source.");
-        if (profile === "bot") return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
+        const isCanvas = server === "dahlia" && name === canvasTool;
+        if (profile === "bot" && !isCanvas) {
+          return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
+        }
         if (profile === "scheduled") {
           const allowed = new Set<string>(JSON.parse(env.DAHLIA_PI_ALLOWED_TOOLS ?? "[]"));
           if (!readOnly || !allowed.has(name)) return block("This tool was not approved for this schedule.");
@@ -474,9 +483,10 @@ export default async function (pi: any) {
           return permitted === true ? undefined : block("This scheduled tool is no longer available.");
         }
         if (readOnly) return;
-        return approve(ctx, name, {
-          kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input,
-        });
+        const payload = { kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input };
+        // The native preflight still refuses a stopped turn or a replaced process.
+        if (isCanvas) return await bridge(ctx, "approvalCheck", payload) === true ? undefined : block("This tool call cannot be approved.");
+        return approve(ctx, name, payload);
       }
 
       return block("This tool is not available in Dahlia's chat.");

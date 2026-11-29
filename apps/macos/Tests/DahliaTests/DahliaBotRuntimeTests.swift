@@ -318,6 +318,26 @@
                 #expect(try ChatThreadStore(dbQueue: db).latestRun(threadID: task) == nil)
             }
 
+            @Test func anAgentPassesThePreflightOnlyForItsCanvas() async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                func check(_ tool: String) -> JSONValue {
+                    threadCall("approvalCheck", [
+                        "kind": .string("mcpToolCall"), "server": .string("dahlia"), "tool": .string(tool), "arguments": .object([:]),
+                    ])
+                }
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [.bot: [
+                    check("update_meeting_canvas"), check("update_meeting_summary"),
+                ]], replies: replies)
+                defer { cleanUp(fixture) }
+                let bot = try await fixture.service.botThread(fixture.agentID)
+                let handle = try await fixture.service.beginTurn(
+                    threadID: bot, inputs: [.text("Draw")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await _ in handle.events {}
+                #expect(answers(replies) == [.bool(true), .bool(false)])
+            }
+
             @Test(arguments: ["thread_launch", "thread_send"])
             func handedEventsAreIdempotentAfterTheyWereProcessed(method: String) async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue

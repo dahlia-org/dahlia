@@ -44,7 +44,8 @@ import ImageIO
             let skills = try #require(list["skills"] as? [[String: Any]])
             let names = skills.compactMap { ($0["frontmatter"] as? [String: Any])?["name"] as? String }
             #expect(names == (allowsWrites
-                    ? ["dahlia-guide", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "summary-editor"]
+                    ? ["dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer",
+                       "summary-editor"]
                     : ["dahlia-guide", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer"]))
 
             for skill in skills {
@@ -1332,7 +1333,7 @@ import ImageIO
             let definitions = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []
             #expect(definitions.map { $0["name"] as? String } == [
                 "list_workspaces", "query_meetings", "query_screenshots", "get_meetings", "get_meeting_transcript", "get_screenshots",
-                "query_projects", "get_project",
+                "get_meeting_canvas", "query_projects", "get_project",
             ])
             #expect((definitions.first?["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == true)
             #expect(definitions.filter { !["list_workspaces"].contains($0["name"] as? String ?? "") }

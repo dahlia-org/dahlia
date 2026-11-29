@@ -1340,6 +1340,19 @@ import Foundation
         private let delaysFreshSessionStart: Bool
         private let availableCommands: [ChatSlashCommand]
         private let delaysLoad: Bool
+        private let returnsEmptyHistory: Bool
+        private let delaysModels: Bool
+        private var modelErrors: [PiRuntimeError]
+        private var delayedModelsContinuations: [CheckedContinuation<Void, Never>] = []
+        private var modelsReleased = false
+        var modelsWaitingCount: Int { delayedModelsContinuations.count }
+
+        func resumeDelayedModels() {
+            modelsReleased = true
+            let waiting = delayedModelsContinuations
+            delayedModelsContinuations.removeAll()
+            for continuation in waiting { continuation.resume() }
+        }
         private let earlierPages: [String: ChatMessagePage]
         private let initialEarlierCursor: String?
         private let delaysEarlierMessages: Bool
@@ -1412,6 +1425,9 @@ import Foundation
             commands: [ChatSlashCommand] = [],
             steerErrors: [PiRuntimeError] = [],
             delaysLoad: Bool = false,
+            returnsEmptyHistory: Bool = false,
+            delaysModels: Bool = false,
+            modelErrors: [PiRuntimeError] = [],
             restoredApprovalMethod: ChatApprovalMethod? = nil,
             approvalMethodUpdateError: PiRuntimeError? = nil,
             delaysApprovalMethodUpdate: Bool = false,
@@ -1426,6 +1442,9 @@ import Foundation
             self.availableCommands = commands
             self.steerErrors = steerErrors
             self.delaysLoad = delaysLoad
+            self.returnsEmptyHistory = returnsEmptyHistory
+            self.delaysModels = delaysModels
+            self.modelErrors = modelErrors
             self.restoredApprovalMethod = restoredApprovalMethod
             self.approvalMethodUpdateError = approvalMethodUpdateError
             self.delaysApprovalMethodUpdate = delaysApprovalMethodUpdate
@@ -1468,6 +1487,10 @@ import Foundation
 
         func models(forceRefresh _: Bool) async throws -> [AIModel] {
             modelListings += 1
+            if delaysModels, !modelsReleased {
+                await withCheckedContinuation { delayedModelsContinuations.append($0) }
+            }
+            if !modelErrors.isEmpty { throw modelErrors.removeFirst() }
             return [Self.model]
         }
 
@@ -1500,7 +1523,7 @@ import Foundation
             return ChatThread(
                 id: id,
                 title: "Question",
-                messages: userMessages + assistantMessages,
+                messages: returnsEmptyHistory ? [] : userMessages + assistantMessages,
                 model: nil,
                 reasoningEffort: nil, lastItemSeq: Int64(1 + sentTextBlocks.count * 2)
             )

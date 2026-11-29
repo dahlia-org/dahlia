@@ -1,4 +1,5 @@
 import AppKit
+import DahliaRuntimeSupport
 import SwiftUI
 
 /// `View` 以外の文脈からメインウィンドウを開くための小さなブリッジ。
@@ -7,11 +8,29 @@ final class MainWindowOpener {
     static let shared = MainWindowOpener()
 
     private var openWindowAction: OpenWindowAction?
+    private var pendingCanvasMeetings: Set<UUID> = []
 
     private init() {}
 
     func register(openWindow: OpenWindowAction) {
         openWindowAction = openWindow
+        for meetingID in pendingCanvasMeetings {
+            openWindow(id: WindowID.canvas, value: meetingID)
+        }
+        pendingCanvasMeetings.removeAll()
+    }
+
+    @discardableResult
+    func handle(_ url: URL) -> Bool {
+        guard let meetingID = MeetingCanvasLink.meetingID(from: url) else { return false }
+        if let openWindowAction {
+            openWindowAction(id: WindowID.canvas, value: meetingID)
+        } else {
+            pendingCanvasMeetings.insert(meetingID)
+            openMainWindow()
+        }
+        NSApp?.activate(ignoringOtherApps: true)
+        return true
     }
 
     func openMainWindow() {
@@ -39,6 +58,10 @@ final class MainWindowOpener {
         } else {
             mainWindow()?.orderFront(nil)
         }
+    }
+
+    func openChatWindow(sessionID: ChatSessionID) {
+        openWindowAction?(id: WindowID.chat, value: sessionID)
     }
 
     func focusExistingMainWindow() {

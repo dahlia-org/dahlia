@@ -80,7 +80,27 @@ The Notes / ノート tab (Cmd+2) of a Meeting is a document you can write in du
 sent to the summary when the summary is generated, so write the goal, background, or correct names there first.
 Notes stay on the Mac and are not available through MCP.
 
-Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
+Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas.
+
+## Canvas
+
+The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
+numbers. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
+`update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
+chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
+creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
+If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+The Canvas updates
+while you watch, including during recording.
+Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
+window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
+is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`
+(`mtg_…` public ID, or UUID) and open a separate window from chat or another app. The MCP response includes `canvas_url`
+for agents to link in chat. A link opens local data; it does not publish the Canvas. You can view it and
+delete it with Delete Canvas… / キャンバスを削除… in the Meeting's actions menu; the recording, transcript, and summary
+stay. An AI still following the Meeting starts a new Canvas with its next update. Canvas updates need no approval in
+any approval mode. Links in the Canvas open in your browser; HTML blocks never run scripts or load anything from the
+network.
 
 ## Summaries
 
@@ -93,6 +113,7 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
+  Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
@@ -145,6 +166,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   Databricks, Unity Gateway, Dahlia account, Google).
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
+- Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
+  previous unsent composer work, queued input, or active request accessible in a separate window.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
@@ -152,6 +175,14 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
   会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
+- The same Plugins page shows `pi-session-slim` as built in and always on. In chat it stores PNG images that tools return
+  as lossy WebP (quality 80; this cannot be undone) and compresses sessions unused for 7 days, restoring one when its thread
+  is opened again. Chat processes launched during recording skip automatic archiving; starting a recording later does
+  not stop a scheduled or running archive pass. `/session-slim` shows its status; `/session-slim run [days]` and
+  `/session-slim restore` archive or restore by hand.
+  User attachments keep their original image bytes. If startup restoration fails, chat stops with an error and keeps
+  its files and saved history. `/clear` keeps the Dahlia thread and history, and uses a new Pi session for the next
+  accepted message. Old Pi files remain intact; restoring them does not change the thread’s current session.
 - Dahlia MCP (Developer / 開発者向け): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.
@@ -168,7 +199,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   follows only while its turn runs; nothing wakes an idle chat when an event arrives. Agents get the same tools for
   the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート when creating an
   agent) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
-  in the same series or project, reports what is new with a running summary, and hands research on terms outside
+  in the same series or project, reports what is new with a running summary, keeps the meeting's Canvas (current
+  point, decisions, action items, open questions, terms) up to date, and hands research on terms outside
   Dahlia to worker tasks. Between bounded reads it checks the subscribed meeting by its exact ID with `get_meetings`.
   It wraps up from saved text only when that meeting explicitly reports recording stopped, noting when the final
   transcript may be pending or unavailable. Missing meetings and lookup errors are reported as interruptions. Its subscriptions are cancelled when that
@@ -190,14 +222,17 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   the provider's actual folder or volume; backups go in its `backup` folder. Databricks catalog/schema defaults belong to its provider account; Providers
   opens the shared selector, and Cloud Storage offers setup when unset. Choose New… in the schema list to create one.
   Backup creation is a Settings operation, not an AI chat or MCP tool.
-- Tracing / トレーシング: Agent > Runtime Environment > Pi & Chat / 実行環境 > Pi とチャット sends OpenTelemetry traces, metrics, and logs of
+- Tracing / トレーシング: Settings > Data > Tracing / データ > トレーシング sends OpenTelemetry traces, metrics, and logs of
   Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
   counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
   default. It sends model names, token counts, durations, tool names, and outcomes, never prompts, answers, tool
   arguments or results, or file paths. Databricks needs the account's catalog/schema; Dahlia shares the tables
-  `dahlia_desktop_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
-  ID, creates an MLflow experiment named `dahlia-desktop-traces-<catalog>.<schema>` in the user's folder, and needs a
-  SQL warehouse the first time. Users who did not create the tables need SELECT and MODIFY on them. The
+  `dahlia_v0_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
+  ID, shares the MLflow experiment `/Shared/dahlia-traces-v0` (one catalog/schema per workspace), and needs a
+  SQL warehouse the first time. A deleted shared experiment must be restored by a workspace administrator.
+  For a conflicting experiment, ask the administrator to verify its name and destination; changing the provider
+  account’s default catalog/schema also changes cloud storage and backup locations. Shared-folder placement follows
+  workspace access permissions. Users who did not create the tables need SELECT and MODIFY on them. The
   pi-otel-exporter card under Plugins / プラグイン is bundled and follows this setting. What fails to send is dropped.
   Settings also reports partial rejections from the destination. Worker parent/link context is discarded across
   destination or credential changes.
@@ -222,7 +257,7 @@ Existing agents keep their saved choice; a change takes effect the next time the
 | --- | --- | --- | --- | --- |
 | Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open | At the scheduled time, while the app is open |
 | Commands and files | Working folder, read, write, run commands | Only its home, no commands | None | Read only |
-| Dahlia meeting data | Read and write (changes follow the approval mode) | Read only, and follows a meeting's live transcript | None | Approved tools, read only |
+| Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None | Approved tools, read only |
 | Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only | Approved tools, read only |
 | MCP resources | Registered servers | None | None | None |
 | Web search | When Web Access is installed | None | None | None |
@@ -244,7 +279,7 @@ requested summaries remain available.
 ## Shortcuts
 
 Cmd+, Settings · Cmd+N new Meeting · Cmd+Shift+R record · Cmd+F search · Cmd+B sidebar · Cmd+[ / Cmd+] back and
-forward · Cmd+1–4 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
+forward · Cmd+1–5 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 
 ## Troubleshooting
 

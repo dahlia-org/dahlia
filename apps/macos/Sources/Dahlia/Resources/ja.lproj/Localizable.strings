@@ -438,6 +438,17 @@
 "Screenshots" = "スクリーンショット";
 "Meeting Content" = "ミーティング内容";
 "Transcript" = "文字起こし";
+"Canvas" = "キャンバス";
+"canvas.delete" = "キャンバスを削除…";
+"canvas.openWindow" = "別ウィンドウで開く";
+"canvas.copyLink" = "キャンバスのリンクをコピー";
+"canvas.unavailable" = "キャンバスがありません";
+"canvas.empty.title" = "キャンバスはまだありません";
+"canvas.empty.description" = "AI が会議の決定事項・論点・アクションアイテムなどを図解します。録音中も更新されます。";
+"canvas.create" = "キャンバスを作成";
+"canvas.createPrompt" = "この会議の内容を整理して、会議のキャンバスに図解してください。";
+"canvas.delete.confirmation" = "このミーティングのキャンバスを削除しますか？";
+"canvas.delete.warning" = "AI が描いた内容が消えます。録音・文字起こし・要約は残ります。会議を追っている AI が次に描くと、新しいキャンバスが作られます。";
 "Assign to me" = "自分に割り当てる";
 "Edit assignee" = "担当者を編集";
 "Mark action item complete" = "アクションアイテムを完了にする";
@@ -886,7 +897,7 @@
 "help.howItWorks.modes.matrix.title" = "使える機能";
 "help.howItWorks.modes.row.chat" = "チャット・ワーカー";
 "help.howItWorks.modes.row.chatCaption" = "作業機能は共通。Web 検索は Web アクセス導入時、メモリーはオンのとき。書き込みは承認方式に従う。ワーカーのスレッド操作は読み取りのみ";
-"help.howItWorks.modes.row.agentCaption" = "会議データ・予定は読み取りのみ。メモリーは自分の分を書き、全体はあなたの発言でだけ変える。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
+"help.howItWorks.modes.row.agentCaption" = "会議データ・予定は読み取りのみ（会議のキャンバスだけは描ける）。メモリーは自分の分を書き、全体はあなたの発言でだけ変える。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
 "help.howItWorks.modes.row.intakeCaption" = "アプリを開いている間、ソースごとに動く。そのソースの1つを読み取り、取り込みの手順だけ使う";
 "help.howItWorks.modes.row.scheduledCaption" = "予定の時刻に動く（アプリを開いている間）。承認したツールで読み取るだけ";
 "help.howItWorks.modes.column.agent" = "エージェント";
@@ -1735,6 +1746,7 @@
 "settings.agents.mcpElicitation.package" = "MCP サーバーがサインインや承認のページへ案内できるようにします。ページは URL を確認してから開き、終えると同じ操作をやり直します。";
 "settings.agents.mcpEvents.package" = "AI が MCP サーバーのイベントを購読できるようにします。たとえば、会議の文字起こしを保存されるたびに追えます。（ベータ）";
 "settings.agents.mcpElicitation.builtIn" = "Dahlia に組み込まれていて、常に有効です。";
+"settings.agents.sessionSlim.package" = "Pi のセッションファイルを小さく保ちます。ツールが返す PNG 画像を WebP に変換し、7 日間使っていないセッションを圧縮して、開くときに戻します。";
 "settings.agents.hermesSkills.package" = "会話からスキルを作成・更新し、使われないスキルを整理します。スキル用のツールと /learn も使えるようにします。";
 "settings.agents.hermesSkills.builtIn" = "Dahlia に組み込まれていて、常に有効です。設定 → エージェント → スキル → 自動最適化で「会話からスキルを更新する」と「自動で整理する」を個別にオフにできます。";
 "chat.approval.confirmation.title" = "MCP サーバーが確認を求めています。";
@@ -1944,6 +1956,7 @@
 "mcp.scopeUnavailable" = "選択したワークスペースが見つかりません。公開する範囲を選び直してください。";
 "mcp.otherApps" = "その他のアプリ（JSON）";
 "Chat resume state missing" = "このチャットの実行用ファイルがありません。履歴は表示できますが、続けるには新しいチャットを開始してください。";
+"Chat resume failed" = "このチャットの実行履歴を復元できませんでした。メッセージは送信していません。ファイルと保存済みの履歴は保持されています。再試行してください。解決しない場合は、圧縮ファイルを修復するか、新しいチャットを開始してください。";
 "Search meetings, screenshots, projects, and chats" = "ミーティング・スクリーンショット・プロジェクト・チャットを検索";
 
 "Version" = "バージョン";
@@ -2356,7 +2369,7 @@
 "help.howItWorks.providers.tracingUsage" = "Pi の実行のトレースと、アプリのログ・メトリクスの送り先";
 "settings.tracing.destination" = "送信先";
 "settings.tracing.destinationNone" = "送信しない";
-"settings.tracing.description" = "Pi の実行（チャット、要約、エージェントのタスク）のトレース・メトリクス・ログと、アプリのログ・メトリクスを、選んだプロバイダーアカウントへ OpenTelemetry で送ります。送るのはモデル名、トークン数、所要時間、ツール名、成否などで、プロンプト、応答、ツールの引数と結果、ファイルパスは送りません。Databricks では、選んだカタログとスキーマのテーブル（dahlia_desktop_otel_*）を同じスキーマの利用者と共有し、あなたの Databricks の利用者 ID を付けます。送信に失敗した分は再送しません。";
+"settings.tracing.description" = "Pi の実行（チャット、要約、エージェントのタスク）のトレース・メトリクス・ログと、アプリのログ・メトリクスを、選んだプロバイダーアカウントへ OpenTelemetry で送ります。送るのはモデル名、トークン数、所要時間、ツール名、成否などで、プロンプト、応答、ツールの引数と結果、ファイルパスは送りません。Databricks では、選んだカタログとスキーマのテーブル（dahlia_v0_otel_*）を同じスキーマの利用者と共有し、あなたの Databricks の利用者 ID を付けます。送信に失敗した分は再送しません。";
 "settings.tracing.status" = "状態";
 "settings.tracing.tables" = "テーブル";
 "settings.tracing.traces" = "トレース";
@@ -2369,9 +2382,10 @@
 "settings.tracing.permissionDenied" = "テーブルに書き込む権限がありません。テーブルの所有者か管理者に、テーブルの SELECT と MODIFY を付与してもらってください。";
 "settings.tracing.signalNotAccepted" = "送信先がこの種類を受け付けていません";
 "settings.tracing.partiallyRejected" = "送信先が一部のレコードを拒否しました";
-"settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は「Pi とチャット」の「トレーシング」で選びます。";
+"settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は設定の「データ → トレーシング」で選びます。";
 "settings.tracing.settings" = "トレーシングの設定";
-"settings.tracing.experimentConflict" = "MLflow の experiment %@ は、別の場所に結び付いているか、Dahlia が作ったものではありません。名前を変えるか削除してから、もう一度試してください。";
+"settings.tracing.experimentConflict" = "共有 MLflow experiment %@ は別の送信先に結び付いているか、Dahlia が作ったものではありません。設定を変更する前に、ワークスペースの管理者へ experiment の名前と送信先の確認を依頼してください。";
+"settings.tracing.experimentDeleted" = "共有 MLflow experiment %@ は削除済みです。ワークスペースの管理者に復元を依頼してから、再試行してください。";
 "settings.tracing.requestFailed" = "送信に失敗しました（HTTP %d）";
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";

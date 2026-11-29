@@ -8,7 +8,7 @@ enum PiChatSessionFiles {
         return files.first { $0.lastPathComponent.hasSuffix("_\(id).jsonl") }
     }
 
-    /// A pending filename records the previous durable reset sequence, so a crash needs no in-memory rollback state.
+    /// Recovers an interrupted reset left by releases that reused the thread ID as the Pi session ID.
     static func recoverReset(id: String, in directories: [URL], committedSequence: Int64) throws {
         let folders = try directories.filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true }
         let files = try folders.flatMap { try FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) }

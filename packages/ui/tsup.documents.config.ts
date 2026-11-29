@@ -5,6 +5,7 @@ export default defineConfig({
     "document-core": "src/documents/native-core.ts",
     "document-editor": "src/documents/native-editor.ts",
     "transcript-surface": "src/content-surface/transcript.ts",
+    "canvas-surface": "src/content-surface/canvas.ts",
   },
   globalName: "DahliaDocuments", format: "iife", platform: "browser", target: "es2022",
   outDir: "dist/documents", noExternal: [/.*/], minify: true, metafile: true, sourcemap: false, clean: true,
