@@ -438,6 +438,13 @@
 "Screenshots" = "スクリーンショット";
 "Meeting Content" = "ミーティング内容";
 "Transcript" = "文字起こし";
+"Canvas" = "キャンバス";
+"canvas.delete" = "キャンバスを削除…";
+"canvas.openWindow" = "別ウィンドウで開く";
+"canvas.copyLink" = "キャンバスのリンクをコピー";
+"canvas.unavailable" = "キャンバスがありません";
+"canvas.delete.confirmation" = "このミーティングのキャンバスを削除しますか？";
+"canvas.delete.warning" = "AI が描いた内容が消えます。録音・文字起こし・要約は残ります。会議を追っている AI が次に描くと、新しいキャンバスが作られます。";
 "Assign to me" = "自分に割り当てる";
 "Edit assignee" = "担当者を編集";
 "Mark action item complete" = "アクションアイテムを完了にする";
@@ -886,7 +893,7 @@
 "help.howItWorks.modes.matrix.title" = "使える機能";
 "help.howItWorks.modes.row.chat" = "チャット・ワーカー";
 "help.howItWorks.modes.row.chatCaption" = "作業機能は共通。Web 検索は Web アクセス導入時、メモリーはオンのとき。書き込みは承認方式に従う。ワーカーのスレッド操作は読み取りのみ";
-"help.howItWorks.modes.row.agentCaption" = "会議データ・予定・メモリーは読み取りのみ。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
+"help.howItWorks.modes.row.agentCaption" = "会議データ・予定・メモリーは読み取りのみ（会議のキャンバスだけは描ける）。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
 "help.howItWorks.modes.row.intakeCaption" = "アプリを開いている間、ソースごとに動く。そのソースの1つを読み取り、取り込みの手順だけ使う";
 "help.howItWorks.modes.row.scheduledCaption" = "予定の時刻に動く（アプリを開いている間）。承認したツールで読み取るだけ";
 "help.howItWorks.modes.column.agent" = "エージェント";

@@ -15,6 +15,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 - [ローカル全文検索](desktop/search.md)
 - [Workspace archive backup / restore](desktop/database-backup.md)
 - [Local MCP と Project 階層](desktop/local-mcp-and-projects.md)
+- [ミーティング Canvas](desktop/meeting-canvas.md)
 - [Desktop の認証と account 分離](desktop/accounts.md)
 - [内蔵 Pi runtime](desktop/pi-runtime.md)
 - [内蔵 AI skill と context](desktop/ai-skills-and-context.md)

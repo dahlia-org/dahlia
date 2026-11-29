@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+<style>
+/* --base, --inset, and --max-width come from the app so the text matches DahliaTypography and the other tabs. */
+:root { color-scheme: light dark; --base: 14px; --inset: 24px; --max-width: 880px; --gap: 12px; font: -apple-system-body; font-size: var(--base);
+  --tone: -apple-system-label; --surface: color-mix(in srgb, -apple-system-label 5%, transparent); }
+body { margin: 0; background: transparent; color: -apple-system-label; -webkit-font-smoothing: antialiased; line-height: 1.5; }
+main { box-sizing: border-box; max-width: var(--max-width); margin: 0 auto; padding: var(--inset); }
+#title { margin: 0 0 var(--gap); font-size: calc(var(--base) + 6px); font-weight: 700; }
+#blocks { display: flex; flex-direction: column; gap: var(--gap); }
+p, ul, ol { margin: 0; }
+p + p, p + ul, ul + p { margin-top: 6px; }
+ul, ol { padding-left: 1.4em; }
+a { color: -apple-system-link; }
+.head { font-weight: 700; margin-bottom: 4px; }
+.tone-accent { --tone: -apple-system-control-accent; }
+.tone-positive { --tone: -apple-system-green; }
+.tone-caution { --tone: -apple-system-orange; }
+.tone-critical { --tone: -apple-system-red; }
+.tone-muted { --tone: -apple-system-secondary-label; }
+.text[class*="tone-"] { color: var(--tone); }
+.card, .list, .stat, .code { padding: 12px 14px; border-radius: 10px; background: var(--surface); }
+.card[class*="tone-"], .list[class*="tone-"], .stat[class*="tone-"] { background: color-mix(in srgb, var(--tone) 10%, transparent); }
+.card[class*="tone-"] > .head, .list[class*="tone-"] > .head { color: var(--tone); }
+.label { align-self: flex-start; padding: 2px 10px; border-radius: 999px; font-size: calc(var(--base) - 2px); font-weight: 600;
+  background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); }
+.stat .value { font-size: calc(var(--base) * 2); font-weight: 700; line-height: 1.2; color: var(--tone); }
+.stat .unit { margin-left: 4px; font-size: var(--base); font-weight: 600; }
+.stat .caption { color: -apple-system-secondary-label; font-weight: 600; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid -apple-system-separator; }
+th { font-weight: 700; }
+pre { margin: 0; font: calc(var(--base) - 1px) ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.row { display: flex; gap: var(--gap); align-items: stretch; }
+.row > * { flex: 1; min-width: 0; }
+.grid { display: grid; gap: var(--gap); grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+.label, .row > .label, .grid > .label { flex: none; justify-self: start; align-self: start; }
+iframe { display: block; width: 100%; border: 1px solid -apple-system-separator; border-radius: 10px; background: transparent; }
+</style>
+<main><h1 id="title" hidden></h1><div id="blocks"></div></main>
+<script src="canvas-surface.global.js"></script>
+</html>

@@ -7,6 +7,7 @@ private extension DetailTab {
         case .notes: "2"
         case .screenshots: "3"
         case .transcript: "4"
+        case .canvas: "5"
         }
     }
 }
@@ -15,6 +16,7 @@ private extension DetailTab {
 struct DetailTabBar: View {
     @Binding var selection: DetailTab
     @ObservedObject var viewModel: CaptionViewModel
+    var showsCanvas = false
 
     private var isFolderOnly: Bool {
         viewModel.currentMeetingId == nil && !viewModel.isListening && !viewModel.hasDraftMeeting
@@ -22,7 +24,7 @@ struct DetailTabBar: View {
 
     var body: some View {
         UnderlineTabBar(
-            tabs: DetailTab.allCases,
+            tabs: DetailTab.allCases.filter { $0 != .canvas || showsCanvas },
             selection: $selection,
             label: \.label,
             keyboardShortcut: { $0.keyboardShortcut },

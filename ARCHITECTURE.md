@@ -550,7 +550,7 @@ New Server Workspace batch sessions enqueue a durable `recording_archives` job a
 
 ### ライブ MCP 配信
 
-ローカル stdio MCP は追加済み全 Workspace を既定とし、任意の起動引数で読み書きの範囲を制限する。Local / Server の `get_meeting_transcript` は保存済みの確定文だけを読み、`after` で差分取得、`wait` で最大25秒の待機を行う。待機中に DB ロックを保持せず、Server は認証と Workspace 共有権限を各読取で再確認する。Local MCP は MCP Events の `events/stream` で、1 つの会議の確定文を保存順に push する。helper は既存の `transcript_segments` を読み、送信済みの位置はメモリにだけ持つ。未確定文の MCP 公開や専用ライブ HTTP は持たない。AI Chat のライブ自動投入は廃止し、通常チャットと履歴は維持する。契約は [MCP の差分取得とワークスペース](docs/live-mcp.md) にまとめる。
+ローカル stdio MCP は追加済み全 Workspace を既定とし、任意の起動引数で読み書きの範囲を制限する。Local / Server の `get_meeting_transcript` は保存済みの確定文だけを読み、`after` で差分取得、`wait` で最大25秒の待機を行う。待機中に DB ロックを保持せず、Server は認証と Workspace 共有権限を各読取で再確認する。Local MCP は MCP Events の `events/stream` で、1 つの会議の確定文を保存順に push する。helper は既存の `transcript_segments` を読み、送信済みの位置はメモリにだけ持つ。未確定文の MCP 公開や専用ライブ HTTP は持たない。AI Chat のライブ自動投入は廃止し、通常チャットと履歴は維持する。契約は [MCP の差分取得とワークスペース](docs/live-mcp.md) にまとめる。Local MCP の `update_meeting_canvas` は会議ごとの Canvas（`meeting_canvases`）を書いて会議ごとの通知を送り、アプリはその行から読み直す projection として WebContent プロセスで描く（[ミーティング Canvas](docs/spec/desktop/meeting-canvas.md)）。
 
 ## Organization-owned Server Workspaces
 

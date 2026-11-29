@@ -438,6 +438,13 @@
 "Screenshots" = "Screenshots";
 "Meeting Content" = "Meeting Content";
 "Transcript" = "Transcript";
+"Canvas" = "Canvas";
+"canvas.delete" = "Delete Canvas…";
+"canvas.openWindow" = "Open in Window";
+"canvas.copyLink" = "Copy Canvas Link";
+"canvas.unavailable" = "Canvas unavailable";
+"canvas.delete.confirmation" = "Delete this meeting’s canvas?";
+"canvas.delete.warning" = "What the AI drew is removed. The recording, transcript, and summary stay. If an AI is following the meeting, its next update starts a new canvas.";
 "Assign to me" = "Assign to me";
 "Edit assignee" = "Edit assignee";
 "Mark action item complete" = "Mark action item complete";
@@ -886,7 +893,7 @@
 "help.howItWorks.modes.matrix.title" = "What each can use";
 "help.howItWorks.modes.row.chat" = "Chat and workers";
 "help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed; memory must be on. Writes follow the approval mode. Workers only read threads";
-"help.howItWorks.modes.row.agentCaption" = "Reads meetings, calendar events, and memory without changing them. Files only in its home, no commands. Hands work to workers as tasks";
+"help.howItWorks.modes.row.agentCaption" = "Reads meetings, calendar events, and memory without changing them, except that it can draw a meeting’s Canvas. Files only in its home, no commands. Hands work to workers as tasks";
 "help.howItWorks.modes.row.intakeCaption" = "Runs per source while the app is open. Reads its one source and uses only the intake procedure";
 "help.howItWorks.modes.row.scheduledCaption" = "Runs at the scheduled time while the app is open. Only reads, with the approved tools";
 "help.howItWorks.modes.column.agent" = "Agent";
