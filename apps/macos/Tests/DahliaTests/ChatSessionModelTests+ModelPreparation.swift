@@ -1,0 +1,38 @@
+#if canImport(Testing)
+    import Testing
+    @testable import Dahlia
+
+    extension ChatSessionModelTests {
+        @Test(arguments: [false, true], [false, true])
+        func modelLoadingKeepsOperationErrors(catalogFails: Bool, errorBeforeLoading: Bool) async throws {
+            let service = TestChatService(
+                mode: .complete, delaysModels: true,
+                modelErrors: catalogFails ? [.invalidProtocolResponse] : []
+            )
+            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            if errorBeforeLoading { session.errorMessage = "Submission failed" }
+            let loading = Task { await session.prepare() }
+            try #require(await pollUntil { await service.modelsWaitingCount == 1 })
+            if !errorBeforeLoading { session.errorMessage = "Submission failed" }
+            await service.resumeDelayedModels()
+            await loading.value
+            #expect(session.errorMessage == "Submission failed")
+            #expect(session.models.isEmpty == catalogFails)
+        }
+
+        @Test
+        func recoveredModelCatalogClearsItsConnectionError() async throws {
+            let service = TestChatService(mode: .complete, modelErrors: [.invalidProtocolResponse])
+            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            await session.restore()
+            #expect(session.models.isEmpty)
+            #expect(session.errorMessage != nil)
+
+            await session.restore()
+
+            #expect(!session.models.isEmpty)
+            #expect(session.errorMessage == nil)
+            #expect(await service.modelListings == 2)
+        }
+    }
+#endif

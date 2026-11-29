@@ -18,19 +18,19 @@
                 workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dbQueue
             ))
             let session = coordinator.dockedSession
+            if !failsBeforeMount { #expect(session.isGenerating) }
+            try #require(await pollUntil { await service.modelsWaitingCount == 1 })
+            let backgroundListings = await service.modelListings
             if failsBeforeMount {
                 try #require(await pollUntil { !session.hasPendingGenerationWork })
-            } else {
-                #expect(session.isGenerating)
             }
-            var finishedAttaching = false
             let attachment = Task {
                 await coordinator.restoreSession(session)
-                finishedAttaching = true
             }
             try #require(await pollUntil {
-                if finishedAttaching { return true }
-                return await service.isModelsWaiting
+                let listings = await service.modelListings
+                let waiting = await service.modelsWaitingCount
+                return listings == backgroundListings + 1 && waiting == 2
             })
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             await service.resumeDelayedModels()
@@ -39,6 +39,7 @@
             #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
             #expect(session.hasRetryableSubmission)
             #expect(await service.sentTextBlocks.isEmpty)
+            #expect(!(try await service.models(forceRefresh: false)).isEmpty)
         }
 
         @Test

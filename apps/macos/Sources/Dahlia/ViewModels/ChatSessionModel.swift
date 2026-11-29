@@ -49,10 +49,14 @@ final class ChatSessionModel: Identifiable {
     private(set) var needsRestore: Bool
     var isGenerating = false
     private var operationErrorMessage: String?
+    private var modelPreparationErrorMessage: String?
 
     var errorMessage: String? {
-        get { operationErrorMessage ?? failedSubmission?.message }
-        set { operationErrorMessage = newValue }
+        get { operationErrorMessage ?? failedSubmission?.message ?? modelPreparationErrorMessage }
+        set {
+            operationErrorMessage = newValue
+            modelPreparationErrorMessage = nil
+        }
     }
 
     var noticeMessage: String?
@@ -222,7 +226,9 @@ final class ChatSessionModel: Identifiable {
         backendThreadID != nil && !isReadOnly && (!messages.isEmpty || earlierMessagesCursor != nil)
     }
 
-    func prepare(forceRefresh: Bool = false, preservingError: Bool = false) async {
+    func prepare(forceRefresh: Bool = false) async {
+        modelPreparationErrorMessage = nil
+        if forceRefresh { errorMessage = nil }
         // A chat that was hidden when the models changed (it missed `modelsDidChange`) lists the new ones when it shows.
         let modelsGeneration = PiRuntimeService.modelsGeneration.withLock { $0 }
         guard models.isEmpty
@@ -230,7 +236,6 @@ final class ChatSessionModel: Identifiable {
             || preparedModelsGeneration != modelsGeneration
         else { return }
         isLoading = true
-        if !preservingError { errorMessage = nil }
         defer {
             isLoading = false
             unsubscribeIfPossible()
@@ -238,19 +243,20 @@ final class ChatSessionModel: Identifiable {
         do {
             let loadedModels = try await service.models(forceRefresh: forceRefresh)
             models = loadedModels
+            modelPreparationErrorMessage = nil
             preparedModelsGeneration = modelsGeneration
             resolveSelections()
         } catch is CancellationError {
             return
         } catch {
-            if !preservingError || errorMessage == nil { errorMessage = error.localizedDescription }
+            modelPreparationErrorMessage = error.localizedDescription
         }
     }
 
     func restore() async {
         guard !isRestoring else { return }
         guard let backendThreadID, messages.isEmpty, !hasPendingGenerationWork else {
-            await prepare(preservingError: true)
+            await prepare()
             return
         }
         if restoreSelectionGeneration == nil {

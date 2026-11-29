@@ -1342,13 +1342,16 @@ import Foundation
         private let delaysLoad: Bool
         private let returnsEmptyHistory: Bool
         private let delaysModels: Bool
-        private var delayedModelsContinuation: CheckedContinuation<Void, Never>?
-
-        var isModelsWaiting: Bool { delayedModelsContinuation != nil }
+        private var modelErrors: [PiRuntimeError]
+        private var delayedModelsContinuations: [CheckedContinuation<Void, Never>] = []
+        private var modelsReleased = false
+        var modelsWaitingCount: Int { delayedModelsContinuations.count }
 
         func resumeDelayedModels() {
-            delayedModelsContinuation?.resume()
-            delayedModelsContinuation = nil
+            modelsReleased = true
+            let waiting = delayedModelsContinuations
+            delayedModelsContinuations.removeAll()
+            for continuation in waiting { continuation.resume() }
         }
         private let earlierPages: [String: ChatMessagePage]
         private let initialEarlierCursor: String?
@@ -1424,6 +1427,7 @@ import Foundation
             delaysLoad: Bool = false,
             returnsEmptyHistory: Bool = false,
             delaysModels: Bool = false,
+            modelErrors: [PiRuntimeError] = [],
             restoredApprovalMethod: ChatApprovalMethod? = nil,
             approvalMethodUpdateError: PiRuntimeError? = nil,
             delaysApprovalMethodUpdate: Bool = false,
@@ -1440,6 +1444,7 @@ import Foundation
             self.delaysLoad = delaysLoad
             self.returnsEmptyHistory = returnsEmptyHistory
             self.delaysModels = delaysModels
+            self.modelErrors = modelErrors
             self.restoredApprovalMethod = restoredApprovalMethod
             self.approvalMethodUpdateError = approvalMethodUpdateError
             self.delaysApprovalMethodUpdate = delaysApprovalMethodUpdate
@@ -1482,9 +1487,10 @@ import Foundation
 
         func models(forceRefresh _: Bool) async throws -> [AIModel] {
             modelListings += 1
-            if delaysModels {
-                await withCheckedContinuation { delayedModelsContinuation = $0 }
+            if delaysModels, !modelsReleased {
+                await withCheckedContinuation { delayedModelsContinuations.append($0) }
             }
+            if !modelErrors.isEmpty { throw modelErrors.removeFirst() }
             return [Self.model]
         }
 
