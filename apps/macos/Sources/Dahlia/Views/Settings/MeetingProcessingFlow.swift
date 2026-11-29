@@ -137,17 +137,29 @@ struct MeetingProcessingFlow: View {
     }
 
     private func workspaceCard(_ node: Node) -> some View {
-        source(node)
-            .foregroundStyle(DahliaDesign.primaryTextColor)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: DahliaDesign.Card.compactCornerRadius))
-            .overlay {
-                RoundedRectangle(cornerRadius: DahliaDesign.Card.compactCornerRadius)
-                    .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
-            }
-            .anchorPreference(key: MeetingProcessingFlowBounds.self, value: .bounds) { [node: $0] }
-            .allowsHitTesting(false)
+        Button {
+            selection = node
+        } label: {
+            Label(node.title, systemImage: node.symbol)
+                .font(.dahliaBody)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(DahliaDesign.primaryTextColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.dahlia())
+        .overlay {
+            RoundedRectangle(cornerRadius: DahliaDesign.Button.cornerRadius)
+                .strokeBorder(
+                    selection == node ? Color.accentColor : Color.primary.opacity(0.2),
+                    lineWidth: selection == node ? 2 : 1
+                )
+                .allowsHitTesting(false)
+        }
+        .accessibilityAddTraits(selection == node ? [.isSelected] : [])
+        .accessibilityHint(L10n.meetingProcessingFlowHint)
+        .anchorPreference(key: MeetingProcessingFlowBounds.self, value: .bounds) { [node: $0] }
     }
 
     private func source(_ node: Node) -> some View {

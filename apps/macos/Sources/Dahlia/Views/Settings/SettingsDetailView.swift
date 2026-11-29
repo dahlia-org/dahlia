@@ -86,7 +86,7 @@ struct SettingsDetailView: View {
             AppearanceSettingsView()
         case .dahliaAccounts, .macInference, .agents:
             AgentSettingsView()
-        case .accountsAndWorkspaces, .accountPreferences, .modelProvider, .aiSummary:
+        case .accountsAndWorkspaces, .modelProvider:
             AgentModelsPageView()
         case .mcp:
             AgentConnectorSettingsView()
@@ -119,7 +119,7 @@ struct SettingsDetailView: View {
             )
         case .search:
             SearchSettingsView(database: appDatabase)
-        case .meetings, .transcription, .recordingStopDetection, .liveSubtitles, .screenshots:
+        case .meetings, .transcription, .recordingStopDetection, .liveSubtitles, .screenshots, .accountPreferences, .aiSummary:
             MeetingProcessingSettingsView()
         case .meetingLinks:
             MeetingLinkSettingsView()

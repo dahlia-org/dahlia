@@ -170,7 +170,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
             ]
         case .modelProvider:
             [L10n.agentProviders, L10n.unityGateway, "Databricks", "ChatGPT", "OpenAI", "Anthropic", "Claude"]
-                + Self.accountPreferences.searchTerms + Self.macInference.searchTerms
+                + Self.macInference.searchTerms
         case .mcp:
             // The services Unity AI Gateway commonly offers; a workspace lists its own when a server is added.
             [L10n.unityGatewayMCPs, L10n.mcp, L10n.unityGateway, "Databricks"]
@@ -221,7 +221,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 L10n.adaptiveScreenshotInterval,
                 L10n.screenshotInterval,
                 L10n.sharedContent,
-            ]
+            ] + Self.accountPreferences.searchTerms
         case .meetingLinks:
             [
                 L10n.meetingLinks,

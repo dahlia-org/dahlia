@@ -2465,6 +2465,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var meetingProcessingAudio: String { String(localized: "meetingProcessingAudio", bundle: bundle) }
     static var meetingProcessingLiveTranscription: String { String(localized: "meetingProcessingLiveTranscription", bundle: bundle) }
     static var meetingProcessingSummaryGeneration: String { String(localized: "meetingProcessingSummaryGeneration", bundle: bundle) }
+    static var meetingProcessingOpenModelSettings: String { String(localized: "meetingProcessingOpenModelSettings", bundle: bundle) }
     static var meetingProcessingOpenWorkspaceSettings: String { String(localized: "meetingProcessingOpenWorkspaceSettings", bundle: bundle) }
     static var meetingProcessingImageRecognition: String { String(localized: "meetingProcessingImageRecognition", bundle: bundle) }
     static var liveTranscriptionLanguage: String { String(localized: "liveTranscriptionLanguage", bundle: bundle) }

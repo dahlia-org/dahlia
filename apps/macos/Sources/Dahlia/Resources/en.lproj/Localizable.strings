@@ -1572,7 +1572,7 @@
 
 "settings.agents" = "Runtime Environment";
 "settings.agents.intro" = "Configure Pi, chat, plugins, and security on this Mac.";
-"settings.models.intro" = "Configure each provider's models, summaries, and image analysis on this Mac.";
+"settings.models.intro" = "Choose the models each provider offers on this Mac.";
 "settings.group.accounts" = "Accounts";
 "settings.group.developer" = "Developer";
 "settings.agents.tab.piAndChat" = "Pi & Chat";
@@ -1581,7 +1581,7 @@
 "settings.group.agent" = "Agent";
 "settings.connectors.intro" = "Configure the MCP servers that chat uses. Saved on this Mac.";
 "Dahlia MCP" = "Dahlia MCP";
-"settings.meetings.intro" = "Configure audio and visual data processing. Transcription, subtitle, and screenshot capture settings are saved on this Mac.";
+"settings.meetings.intro" = "Configure audio and visual data processing. Transcription, subtitle, screenshot capture, summary, and image analysis settings are saved on this Mac.";
 "settings.dahliaMCP.intro" = "Use Dahlia meetings from an external AI app. Choose what it can access and do, then copy the connection settings.";
 "settings.agents.unityGatewayMCPs" = "Unity AI Gateway MCPs";
 "settings.agents.models" = "Models";
@@ -1987,6 +1987,7 @@
 "meetingProcessingLiveTranscription" = "Live Subtitles";
 "meetingProcessingImageRecognition" = "Image recognition (search)";
 "meetingProcessingSummaryGeneration" = "Summary generation";
+"meetingProcessingOpenModelSettings" = "Manage model choices in Model settings…";
 "meetingProcessingOpenWorkspaceSettings" = "Change output language in Workspace settings…";
 "meetingDataProcessing" = "Data processing";
 "meetingProcessingVideo" = "Video";
