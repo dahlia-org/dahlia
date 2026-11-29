@@ -15,7 +15,8 @@ extension MeetingRepository {
     ) async throws -> (threads: [ChatThreadSummary], hasMore: Bool) {
         try await withSearchDeadline {
             try await dbQueue.read { db in
-                guard criteria.tagIDs.isEmpty else { return ([], false) }
+                // Chats belong to no Project or tag.
+                guard criteria.tagIDs.isEmpty, criteria.projectIDs.isEmpty else { return ([], false) }
                 var conditions = ["t.accountID = ?"]
                 var arguments: StatementArguments = [accountID]
                 if let callerAgentID {
@@ -69,14 +70,6 @@ extension MeetingRepository {
                     prefixArguments += [terms.joined(separator: " OR ")]
                     source = "matches CROSS JOIN chat_threads t"
                     conditions.append("t.id = matches.chatThreadID")
-                }
-                if !criteria.projectIDs.isEmpty {
-                    let ids = criteria.projectIDs
-                    let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
-                    conditions
-                        .append("t.projectID IN (SELECT id FROM projects WHERE id IN (\(placeholders)) OR parentProjectId IN (\(placeholders)))")
-                    arguments += StatementArguments(ids)
-                    arguments += StatementArguments(ids)
                 }
                 if let date = criteria.startDate { conditions.append("t.updatedAt >= ?")
                     arguments += [date]

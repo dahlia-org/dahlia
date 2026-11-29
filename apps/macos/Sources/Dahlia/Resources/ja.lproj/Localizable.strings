@@ -1968,7 +1968,6 @@
 "oauth.callback.failed" = "認証できませんでした";
 "oauth.callback.retry" = "Dahlia で詳細を確認し、もう一度お試しください。このタブは閉じてもかまいません。";
 
-"Select chat project" = "チャットのプロジェクトを選択";
 
 "Workspace Content" = "ワークスペース内のデータ";
 "Move content to another workspace" = "別のワークスペースへ移管する";

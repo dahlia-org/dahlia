@@ -388,7 +388,7 @@ import Foundation
             try await loadThread(id: id)
         }
 
-        func startThread(model _: String?, effort: String, context _: ChatContext?) async throws -> ChatThread {
+        func startThread(model _: String?, effort: String) async throws -> ChatThread {
             ChatThread(
                 id: "thread-image",
                 title: "",

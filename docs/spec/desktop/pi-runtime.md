@@ -421,14 +421,10 @@ Gateway は `<workspace>/ai-gateway/mcp-services/<service>` の `url`・`exposur
 履歴の正本は app の GRDB の `chat_threads` と追記専用 `chat_items`。Dahlia では永続的な会話を Thread、
 その時系列ログを Item と呼ぶ。session は Pi／Databricks のアダプタ内と録音の用語に留める。台帳は常に GRDB に置き、
 将来の Databricks managed memory session store への切り替えは `ChatItemStore` の裏のアイテムログだけを対象とする。
-Thread はアプリのアカウント（`accountID` は `local`）に属し、Workspace とは直接関連付けない。Project は議事録と同じ `projects.id` を任意で参照する。
-チャット入力欄の枠のすぐ上に Project だけを表示する。新規 Thread ではすべての Workspace の Project または「プロジェクトなし」を選べる。
-Project のパスが重複する場合は選択肢と保存済みの表示に Workspace 名を補い、Workspace 名も同じ場合はその識別子を添えて区別する。
-未選択なら最初の入力の Project／Meeting context を初期値に使い、Thread 作成時に「プロジェクトなし」も含めて関連を確定する。
-最初の送信以降は表示のみとし、初回実行前の失敗・再試行でも関連を変更しない。
-Project がない Thread は Workspace に属さず、Workspace 切替では履歴・実行中の会話を維持する。
-Project から実行先 Workspace を解決しない。チャットの Dahlia MCP はすべての Workspace を読み、Project はその範囲を狭めない。
-Project を削除しても Thread は保持して紐づけだけを外す。
+Thread はアプリのアカウント（`accountID` は `local`）に属し、Workspace にも Project にも属さない。通常のチャットは設定した作業フォルダ、
+名前を持つ Agent とその子タスクは Agent ごとの home で動く。Project は作業フォルダを変えない。入力欄に Project の選択や表示を置かない。開いている Meeting／Project は送信する入力の context として渡すだけで、Thread に記録しない。
+`chat_threads.projectID` 列は既存データのために残すが、読み書きしない。Thread の検索は Project・タグで絞り込むと結果に含めない。
+Workspace 切替では履歴・実行中の会話を維持する。チャットの Dahlia MCP はすべての Workspace を読む。
 親 Thread は作成時だけ指定でき、子を持つ。親を削除すると子とその Item も削除する。
 子の起動・結果配送は[スレッド管理の設計判断](chat-thread-orchestration.md)を参照。
 

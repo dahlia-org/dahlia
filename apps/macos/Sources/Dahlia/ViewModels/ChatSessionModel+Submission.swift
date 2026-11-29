@@ -186,7 +186,6 @@ extension ChatSessionModel {
 
     func resolveContext(if isRequired: Bool) async throws -> ChatContext? {
         guard isRequired else { return nil }
-        if backendThreadID == nil, hasSelectedProject { return try selectedScopeContext() }
         guard let workspaceID = contextWorkspaceID else { return nil }
         return try await contextProvider.currentContext(workspaceID: workspaceID)
     }

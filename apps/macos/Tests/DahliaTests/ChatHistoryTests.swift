@@ -249,7 +249,7 @@
         }
 
         @Test
-        func initialMeetingContextUsesTheSharedProjectAndDeletionKeepsHistory() throws {
+        func meetingContextLeavesTheThreadWithoutProjectAndDeletionKeepsHistory() throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Work", createdAt: .now, lastOpenedAt: .now)
             let project = ProjectRecord(id: .v7(), workspaceId: workspace.id, path: "Project", createdAt: .now)
@@ -269,12 +269,13 @@
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             let record = thread()
             let context = ChatContext.meeting(id: meeting.id, name: meeting.name, calendarEvent: nil)
-            try store.createThread(record, initialContext: context)
             let prompt = ChatPromptCodec.encode(text: "hello", context: context)
-            try store.beginTurn(threadID: record.id, message: ChatHistoryCodec.user([.text(prompt)]), model: nil, effort: "high")
-            #expect(try store.thread(id: record.id, accountID: "local").projectID == project.id)
+            try store.createThread(record, items: [ChatHistoryCodec.user([.text(prompt)])])
+            let projectID = try database.dbQueue.read { db in
+                try UUID.fetchOne(db, sql: "SELECT projectID FROM chat_threads WHERE id = ?", arguments: [record.id])
+            }
+            #expect(projectID == nil)
             _ = try database.dbQueue.write { try ProjectRecord.deleteOne($0, key: project.id) }
-            #expect(try store.thread(id: record.id, accountID: "local").projectID == nil)
             #expect(try store.listItems(threadID: record.id).count == 1)
         }
 
@@ -403,7 +404,7 @@
         }
 
         @Test
-        func searchRespectsProjectDescendantsDatesAndTags() async throws {
+        func searchLeavesChatsOutOfProjectAndTagFiltersAndRespectsDates() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Filters", createdAt: .now, lastOpenedAt: .now)
             let parent = ProjectRecord(id: .v7(), workspaceId: workspace.id, path: "Parent", createdAt: .now)
@@ -421,8 +422,7 @@
                 try child.insert(db)
             }
             let store = ChatThreadStore(dbQueue: database.dbQueue)
-            var attached = thread()
-            attached.projectID = child.id
+            let attached = thread()
             let other = thread()
             try store.createThread(attached, items: [ChatHistoryCodec.user([.text("filterword")])])
             try store.createThread(other, items: [ChatHistoryCodec.user([.text("filterword")])])
@@ -433,7 +433,7 @@
                 criteria: .init(text: "filterword", projectIDs: [parent.id]),
                 dbQueue: queue
             )
-            #expect(filtered.threads.map(\.id) == [attached.id])
+            #expect(filtered.threads.isEmpty)
             let tagged = try await MeetingRepository.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword", tagIDs: [1]),

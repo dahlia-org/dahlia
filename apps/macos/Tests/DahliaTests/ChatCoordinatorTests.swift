@@ -288,7 +288,6 @@ import Foundation
             coordinator.activateWorkspace(workspace)
             #expect(coordinator.dockedSession === original)
             #expect(original.isGenerating)
-            #expect(original.canSelectScope == false)
             #expect(await service.interruptCount == 0)
             await service.completeBlockedTurn()
             await waitUntil { await MainActor.run { !original.hasPendingGenerationWork } }
@@ -1045,7 +1044,7 @@ import Foundation
 
         func loadThread(id: String) async throws -> ChatThread { Self.thread(id: id) }
         func resumeThread(id: String) async throws -> ChatThread { Self.thread(id: id) }
-        func startThread(model _: String?, effort _: String, context _: ChatContext?) async throws -> ChatThread {
+        func startThread(model _: String?, effort _: String) async throws -> ChatThread {
             Self.thread(id: "new")
         }
 
@@ -1240,7 +1239,7 @@ import Foundation
             return thread
         }
 
-        func startThread(model _: String?, effort: String, context _: ChatContext?) async throws -> ChatThread {
+        func startThread(model _: String?, effort: String) async throws -> ChatThread {
             if delaysThreadStart || delaysAndFailsThreadStart {
                 await withCheckedContinuation { delayedThreadStartContinuation = $0 }
             }

@@ -317,7 +317,7 @@ Desktop の AI チャットは GRDB の `chat_threads`／追記専用 `chat_item
 スレッド管理と自動結果通知の判断・境界・検証状態は[スレッド管理の仕様](docs/spec/desktop/chat-thread-orchestration.md)を参照。
 履歴表示は直近40メッセージを初期取得し、過去分を操作時に追加取得する。タイトルと各メッセージを別々の全文検索文書にし、
 追記では新しいメッセージだけを索引化して結果を Thread ごとにまとめる。推論文・ツール引数／結果・画像は索引化せず、
-任意の Project で関連付け・絞り込みを行う。Thread は Workspace を直接参照せず、Workspace を切り替えても会話を維持する。辞書の再構築時はチャットも再構築する。チャットとその索引はバックアップの対象外。
+Thread は Project・タグの絞り込み結果に含めない。Thread は Workspace・Project に属さず、Workspace を切り替えても会話を維持する。辞書の再構築時はチャットも再構築する。チャットとその索引はバックアップの対象外。
 
 Desktop 検索は旧 Advanced 相当の全文検索に統一し、Simple／Neural とモード切替を廃止した。Gemma 推論、モデル取得、vector worker は実行しない。追加 migration で vector 検索を無効化し、専用 trigger を撤去する。互換性のため旧 schema、既存 vector と job は保持する。起動時に現在のアプリプロファイルの `Models/EmbeddingGemma` だけをバックグラウンド削除し、失敗時は次回起動で再試行する。Web と Server MCP の検索は `POST /api/v1/search` の共通順位を使う。上位100件は全件完了としない。旧 GET FTS ページングは local content broker と既存クライアントの全件探索用に維持する。
 

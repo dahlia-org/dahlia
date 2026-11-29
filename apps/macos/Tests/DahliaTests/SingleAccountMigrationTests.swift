@@ -148,7 +148,7 @@
                     )
                     for (id, account) in [(databricksThread, key), (localThread, "local")] {
                         try ChatThreadRecord(
-                            id: id, accountID: account, projectID: nil, parentThreadID: nil, title: id,
+                            id: id, accountID: account, parentThreadID: nil, title: id,
                             model: nil, reasoningEffort: nil, createdAt: .now, updatedAt: .now
                         ).insert(db)
                     }
@@ -311,7 +311,7 @@
                 try MeetingRecord(id: meetingID, workspaceId: workspaceID, projectId: nil, name: "M", createdAt: .now, updatedAt: .now)
                     .insert(db)
                 try ChatThreadRecord(
-                    id: serverThread, accountID: server.id.uuidString.lowercased(), projectID: nil, parentThreadID: nil,
+                    id: serverThread, accountID: server.id.uuidString.lowercased(), parentThreadID: nil,
                     title: "t", model: nil, reasoningEffort: nil, createdAt: .now, updatedAt: .now
                 ).insert(db)
             }

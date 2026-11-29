@@ -444,7 +444,7 @@ actor PiChatService: ChatServicing {
         return try await loadThread(id: id)
     }
 
-    func startThread(model: String?, effort: String, context: ChatContext?) async throws -> ChatThread {
+    func startThread(model: String?, effort: String) async throws -> ChatThread {
         try await runtime.requireConfigured()
         let directory = try agentLocator.sessionsURL()
         let available = try await runtime.models()
@@ -462,7 +462,7 @@ actor PiChatService: ChatServicing {
             reasoningEffort: effort,
             createdAt: .now,
             updatedAt: .now
-        ), initialContext: context)
+        ))
         newThreads[threadID] = (directory, selected.model)
         return ChatThread(id: threadID, title: "", messages: [], model: selected.model, reasoningEffort: effort)
     }

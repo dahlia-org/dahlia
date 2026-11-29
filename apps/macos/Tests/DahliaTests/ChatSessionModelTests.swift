@@ -1312,7 +1312,6 @@ import Foundation
     extension ChatSessionModelTests {}
 
     actor TestChatService: ChatServicing {
-        private(set) var initialContexts: [ChatContext?] = []
         struct ApprovalDecision: Equatable {
             let id: String
             let decision: ChatApprovalDecision
@@ -1524,9 +1523,8 @@ import Foundation
             )
         }
 
-        func startThread(model _: String?, effort: String, context: ChatContext?) async throws -> ChatThread {
-            initialContexts.append(context)
-            return ChatThread(
+        func startThread(model _: String?, effort: String) async throws -> ChatThread {
+            ChatThread(
                 id: "thread-1",
                 title: "",
                 messages: [],
