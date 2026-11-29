@@ -318,7 +318,7 @@ import Foundation
             let previousID = coordinator.dockedSessionID
             coordinator.showsHistory = true
 
-            coordinator.sendInNewDockedChat("Export the summary")
+            #expect(coordinator.sendInNewDockedChat("Export the summary") == nil)
 
             #expect(coordinator.isDockedVisible)
             #expect(!coordinator.showsHistory)
@@ -555,6 +555,36 @@ import Foundation
             }
             #expect(backgroundSession.backendThreadID == nil)
             #expect(await service.sentTextBlocks.isEmpty)
+        }
+
+        @Test(arguments: [false, true])
+        func freshActionPreservesSubmittedComposerUntilAcceptance(cancelsOriginal: Bool) async throws {
+            let service = CoordinatorTestChatService(delaysAndFailsThreadStart: true)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = Self.workspace(name: "Pending Acceptance")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let previous = coordinator.dockedSession
+            let referenceID = UUID.v7()
+            previous.draft = "Unaccepted work"
+            previous.selectedMeetingReferenceIDs = [referenceID]
+            previous.sendDraft()
+            try #require(await pollUntil { await service.isThreadStartWaiting })
+            #expect(!previous.hasComposerContent)
+            #expect(previous.backendThreadID == nil)
+
+            let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
+            coordinator.dockedSession.stop()
+            if cancelsOriginal { previous.stop() }
+            await service.resumeThreadStart()
+            try #require(await pollUntil { !previous.hasPendingGenerationWork })
+
+            #expect(preservedID == previous.id)
+            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(coordinator.session(for: previous.id) === previous)
+            #expect(previous.draft == "Unaccepted work")
+            #expect(previous.selectedMeetingReferenceIDs == [referenceID])
+            #expect(!previous.isReleased)
+            coordinator.detachedWindowClosed(sessionID: previous.id)
         }
 
         @Test

@@ -443,6 +443,10 @@
 "canvas.openWindow" = "別ウィンドウで開く";
 "canvas.copyLink" = "キャンバスのリンクをコピー";
 "canvas.unavailable" = "キャンバスがありません";
+"canvas.empty.title" = "キャンバスはまだありません";
+"canvas.empty.description" = "AI が会議の決定事項・論点・アクションアイテムなどを図解します。録音中も更新されます。";
+"canvas.create" = "キャンバスを作成";
+"canvas.createPrompt" = "この会議の内容を整理して、会議のキャンバスに図解してください。";
 "canvas.delete.confirmation" = "このミーティングのキャンバスを削除しますか？";
 "canvas.delete.warning" = "AI が描いた内容が消えます。録音・文字起こし・要約は残ります。会議を追っている AI が次に描くと、新しいキャンバスが作られます。";
 "Assign to me" = "自分に割り当てる";

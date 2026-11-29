@@ -60,6 +60,10 @@ final class MainWindowOpener {
         }
     }
 
+    func openChatWindow(sessionID: ChatSessionID) {
+        openWindowAction?(id: WindowID.chat, value: sessionID)
+    }
+
     func focusExistingMainWindow() {
         guard let mainWindow = mainWindow() else { return }
         mainWindow.orderFrontRegardless()
