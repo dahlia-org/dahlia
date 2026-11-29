@@ -37,12 +37,16 @@ struct CodexChatView: View {
                 reservesSidebarToggle: reservesSidebarToggle,
                 reservesWindowControls: reservesWindowControls,
                 leadingInset: headerLeadingInset,
-                showsTitle: !isSidePanel || session.parentThread != nil,
+                showsTitle: !isSidePanel || session.parentThread != nil || session.intakeContext != nil,
                 parentTitle: session.parentThread.map {
                     CodexChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.meetingNamesByID)
                 },
                 onOpenParent: session.parentThread.map { parent in { openHistoryThread(parent) } },
-                agent: agent
+                agent: agent ?? session.intakeContext?.agent,
+                onOpenAgent: (agent ?? session.intakeContext?.agent).map { agent in
+                    { NotificationCenter.default.post(name: AgentLearningSettings.openAgent, object: agent) }
+                },
+                intakeSourceName: session.intakeContext?.sourceName
             )
             .zIndex(1)
 

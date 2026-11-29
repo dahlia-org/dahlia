@@ -1,6 +1,7 @@
 import Foundation
 
 enum AgentLearningSettings {
+    static let openAgent = Notification.Name("DahliaAgentOpenAgent")
     static let openThread = Notification.Name("DahliaAgentOpenThread")
     /// Opens a new chat and sends the notification's object (a prompt string) in it.
     static let sendChat = Notification.Name("DahliaAgentSendChat")

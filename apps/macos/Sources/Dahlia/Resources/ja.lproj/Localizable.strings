@@ -2224,6 +2224,7 @@
 "settings.agents.alwaysOn.botModelConversation" = "会話と同じ";
 "settings.agents.alwaysOn.botSoul" = "人格";
 "settings.agents.alwaysOn.openTask" = "タスクを開く";
+"settings.agents.alwaysOn.openIntakeThread" = "取り込みのスレッド";
 
 "bots.section" = "エージェント";
 "bots.idle" = "話しかけると、用件を振り分けて進めます";
@@ -2335,3 +2336,5 @@
 "settings.providers.catalogAccountChanged" = "プロバイダーアカウントの認証が変わりました。一覧を更新してから操作してください。";
 "settings.providers.createSchemaDescription" = "カタログ %@ に作成します。CREATE SCHEMA権限が必要です。名前に空白・ピリオド・スラッシュは使えません。スキーマはDatabricksにすぐに作成され、この画面をキャンセルしても残ります。";
 "settings.providers.schemaCreated" = "%@ を作成しました。既定値として使うには保存してください。";
+
+"chat.intakeSource" = "取り込み: %@";

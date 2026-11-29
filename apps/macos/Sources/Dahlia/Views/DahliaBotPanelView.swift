@@ -376,8 +376,16 @@ struct DahliaBotPanelView: View {
                     Text(DahliaBotPanelModel.summary(source)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 8)
-                Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { on in Task { await model.setEnabled(source, enabled: on) } }))
-                    .labelsHidden()
+                HStack(spacing: 10) {
+                    // Calendar sources record their signals without an intake run.
+                    if source.kind != "calendar" {
+                        CodexChatIconButton(label: L10n.agentOpenIntakeThread, systemImage: "clock.arrow.circlepath") {
+                            Task { await model.openIntakeThread(source) }
+                        }
+                    }
+                    Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { on in Task { await model.setEnabled(source, enabled: on) } }))
+                        .labelsHidden()
+                }
             }
             HStack(alignment: .firstTextBaseline) {
                 Text([

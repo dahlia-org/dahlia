@@ -11,6 +11,8 @@ struct CodexChatThread: Equatable {
     var isReadOnly = false
     var parentThread: CodexChatThreadSummary?
     var lastItemSeq: Int64?
+    /// The source and agent shown in the intake breadcrumb.
+    var intakeContext: CodexChatIntakeContext?
 
     init(
         id: String,
@@ -22,8 +24,10 @@ struct CodexChatThread: Equatable {
         earlierMessagesCursor: String? = nil,
         isReadOnly: Bool = false,
         parentThread: CodexChatThreadSummary? = nil,
-        lastItemSeq: Int64? = nil
+        lastItemSeq: Int64? = nil,
+        intakeContext: CodexChatIntakeContext? = nil
     ) {
+        self.intakeContext = intakeContext
         self.isReadOnly = isReadOnly
         self.parentThread = parentThread
         self.lastItemSeq = lastItemSeq

@@ -288,6 +288,14 @@ struct ContentView: View {
     var body: some View {
         presentedContent
             .background { chatNavigationObservation }
+            .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openAgent)) { notification in
+                guard let agent = notification.object as? AgentRecord else { return }
+                mainWindowNavigation.dismissSettingsModal()
+                mainWindowNavigation.dismissSettings()
+                isBotPanelVisible = true
+                MainWindowOpener.shared.openMainWindow()
+                openBotThread(agent)
+            }
             .onChange(of: mainWindowNavigation.isShowingSettings ? nil : shownAgent?.id, initial: true) { _, agentID in
                 botPanel.agentID = agentID
             }

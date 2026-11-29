@@ -2224,6 +2224,7 @@
 "settings.agents.alwaysOn.botModelConversation" = "Same as Conversation";
 "settings.agents.alwaysOn.botSoul" = "Soul";
 "settings.agents.alwaysOn.openTask" = "Open task";
+"settings.agents.alwaysOn.openIntakeThread" = "Intake thread";
 
 "bots.section" = "Agents";
 "bots.idle" = "Talk to it, and it routes your requests and moves them along";
@@ -2335,3 +2336,5 @@
 "settings.providers.catalogAccountChanged" = "The provider account’s sign-in changed. Refresh the list before continuing.";
 "settings.providers.createSchemaDescription" = "Create in catalog %@. Requires CREATE SCHEMA. Names cannot contain spaces, periods, or slashes. The schema is created immediately in Databricks and remains even if you cancel this dialog.";
 "settings.providers.schemaCreated" = "Created %@. Save to use it as this account’s default.";
+
+"chat.intakeSource" = "Intake: %@";

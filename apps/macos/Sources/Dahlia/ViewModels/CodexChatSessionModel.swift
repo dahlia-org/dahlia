@@ -10,6 +10,8 @@ final class CodexChatSessionModel: Identifiable {
     private(set) var isReadOnly = false
     private(set) var backendThreadID: String?
     private(set) var parentThread: CodexChatThreadSummary?
+    /// The source and agent shown in the intake breadcrumb.
+    private(set) var intakeContext: CodexChatIntakeContext?
     private(set) var didStartBackendThread = false
     private(set) var title: String
     private(set) var messages: [CodexChatMessage]
@@ -970,6 +972,7 @@ extension CodexChatSessionModel {
         historySynchronizationGeneration += 1
         backendThreadID = thread.id
         parentThread = thread.parentThread
+        intakeContext = thread.intakeContext
         isReadOnly = thread.isReadOnly
         title = thread.title
         if !preservingPendingMessages {
