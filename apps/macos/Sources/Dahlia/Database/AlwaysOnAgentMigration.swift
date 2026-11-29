@@ -12,6 +12,7 @@ enum AlwaysOnAgentMigration {
             threadID TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
             PRIMARY KEY(requesterID, rootRunID, requestID)
         );
+        CREATE INDEX chat_thread_launches_on_threadID ON chat_thread_launches(threadID);
         CREATE TABLE agents (
             id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, directory TEXT NOT NULL UNIQUE COLLATE NOCASE,
             avatar TEXT NOT NULL, color TEXT NOT NULL,
@@ -52,6 +53,9 @@ enum AlwaysOnAgentMigration {
         );
         CREATE UNIQUE INDEX agent_event_inbox_key ON agent_event_inbox(sourceID, key) WHERE key IS NOT NULL;
         CREATE INDEX agent_event_inbox_open ON agent_event_inbox(agentID, occurredAt, id) WHERE handledAt IS NULL;
+        CREATE INDEX agent_event_inbox_on_agentID ON agent_event_inbox(agentID);
+        CREATE INDEX agent_event_inbox_on_sourceID ON agent_event_inbox(sourceID);
+        CREATE INDEX agent_event_inbox_on_taskID ON agent_event_inbox(taskID);
         CREATE TABLE agent_user_inbox (
             id TEXT PRIMARY KEY NOT NULL, agentID TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
             kind TEXT NOT NULL CHECK(kind IN ('question','report','suggestion')),
@@ -62,6 +66,7 @@ enum AlwaysOnAgentMigration {
             createdAt DATETIME NOT NULL, updatedAt DATETIME NOT NULL
         );
         CREATE INDEX agent_user_inbox_status ON agent_user_inbox(agentID, status, createdAt);
+        CREATE INDEX agent_user_inbox_on_taskID ON agent_user_inbox(taskID);
         """)
     }
 }

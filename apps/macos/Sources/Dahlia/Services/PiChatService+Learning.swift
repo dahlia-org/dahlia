@@ -170,6 +170,11 @@ extension PiChatService {
         }
     }
 
+    /// The most a review snapshot holds; the rest of the thread waits for the next review.
+    nonisolated static let reviewSnapshotCharacterLimit = 100_000
+    /// Failed reviews of the same range before the next review skips it, so one range cannot stop a thread's learning.
+    nonisolated static let reviewFailureLimit = 3
+
     func enqueueReview(_ run: ChatRunRecord, account: String) throws {
         guard AgentLearningSettings.reviewEnabled(account), run.origin == "user", !isBotThread(run.threadID) else { return }
         let store = try history()
@@ -179,38 +184,98 @@ extension PiChatService {
         guard memory || skills else { return }
         let kinds: [AgentLearningSettings.ReviewKind] = (memory ? [.memory] : []) + (skills ? [.skill] : [])
         let session = sessions[run.threadID]
-        // Pi RPC has no supported clone/fork command that can annotate individual mixed-origin messages.
-        // Use the planned GRDB fallback; the complete transcript retains sequence and immutable run provenance.
-        let snapshot = try store.dbQueue.read { db -> ReviewSnapshot in
-            let rows = try Row.fetchAll(db, sql: """
-            SELECT i.seq,i.data,r.origin FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID WHERE i.threadID=? ORDER BY i.seq
-            """, arguments: [run.threadID])
-            let conversation = rows.map { row -> String in
-                let origin: String? = row["origin"]
-                let data: String = row["data"]
-                let seq: Int64 = row["seq"]
-                return "<item seq=\"\(seq)\" source=\"\(origin == "user" ? "user-conversation" : "machine-or-unknown")\">\n\(data)\n</item>"
-            }.joined(separator: "\n")
-            return ReviewSnapshot(
-                conversation: conversation,
-                arguments: session?.reviewArguments ?? [],
-                environment: session?.reviewEnvironment ?? [:],
-                memoryPrompt: session?.reviewMemoryPrompt
-            )
-        }
-        let savedSnapshot = try HermesLearning.json(snapshot)
-        try store.dbQueue.write { db in
+        let skipped = try store.dbQueue.write { db -> Bool in
+            var skipped = false
             for kind in kinds {
-                let review = AgentReviewRecord(
-                    id: UUID.v7().uuidString, accountID: account, threadID: run.threadID, kind: kind.rawValue,
-                    snapshot: savedSnapshot, effort: AgentLearningSettings.reviewEffort(account, kind: kind), status: "pending", createdAt: .now
+                // One review of a kind at a time: its position moves only when it completes, so a second would reread the range.
+                guard try !Self.hasOpenReview(threadID: run.threadID, kind: kind.rawValue, db: db) else { continue }
+                skipped = try Self.skipRepeatedlyFailedRange(threadID: run.threadID, kind: kind, db: db) || skipped
+                // Pi RPC has no supported clone/fork command that can annotate individual mixed-origin messages.
+                // Use the planned GRDB fallback; the transcript retains sequence and immutable run provenance.
+                guard let range = try Self.reviewConversation(threadID: run.threadID, after: Self.reviewedSequence(run.threadID, kind, db), db: db)
+                else { continue }
+                let snapshot = ReviewSnapshot(
+                    conversation: range.conversation,
+                    arguments: session?.reviewArguments ?? [],
+                    environment: session?.reviewEnvironment ?? [:],
+                    memoryPrompt: session?.reviewMemoryPrompt
                 )
-                if try Self.queueReview(review, db: db) {
-                    let counter = kind == .memory ? "memoryTurns" : "skillIterations"
-                    try db.execute(sql: "UPDATE chat_threads SET \(counter)=0 WHERE id=?", arguments: [run.threadID])
+                var review = try AgentReviewRecord(
+                    id: UUID.v7().uuidString, accountID: account, threadID: run.threadID, kind: kind.rawValue,
+                    snapshot: HermesLearning.json(snapshot), effort: AgentLearningSettings.reviewEffort(account, kind: kind),
+                    status: "pending", createdAt: .now
+                )
+                review.throughSeq = range.throughSeq
+                // A range the limit cut short keeps its count, so the next user run queues the rest.
+                if try Self.queueReview(review, db: db), range.isComplete {
+                    try db.execute(sql: "UPDATE chat_threads SET \(kind.counterColumn)=0 WHERE id=?", arguments: [run.threadID])
                 }
             }
+            return skipped
         }
+        if skipped {
+            ErrorReportingService.capture(PiRuntimeError.turnFailed("Learning review skipped a range that kept failing."), context: [
+                "source": "agentReviewSkippedRange",
+            ])
+        }
+    }
+
+    /// The items after `position`, oldest first, up to the character limit; nil when there are none.
+    nonisolated static func reviewConversation(
+        threadID: String, after position: Int64, limit: Int = reviewSnapshotCharacterLimit, db: Database
+    ) throws -> (conversation: String, throughSeq: Int64, isComplete: Bool)? {
+        let rows = try Row.fetchCursor(db, sql: """
+        SELECT i.seq,i.data,r.origin FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID WHERE i.threadID=? AND i.seq>? ORDER BY i.seq
+        """, arguments: [threadID, position])
+        var items: [String] = []
+        var used = 0
+        var throughSeq: Int64?
+        var isComplete = true
+        while let row = try rows.next() {
+            var data: String = row["data"]
+            let fits = used + data.count <= limit
+            guard fits || items.isEmpty else {
+                isComplete = false
+                break
+            }
+            // An item longer than the whole limit is cut, so the position can still move past it.
+            if !fits { data = String(data.prefix(limit)) }
+            let origin: String? = row["origin"]
+            let seq: Int64 = row["seq"]
+            items.append("<item seq=\"\(seq)\" source=\"\(origin == "user" ? "user-conversation" : "machine-or-unknown")\">\n\(data)\n</item>")
+            used += data.count
+            throughSeq = seq
+            if !fits {
+                isComplete = try rows.next() == nil
+                break
+            }
+        }
+        return throughSeq.map { (items.joined(separator: "\n"), $0, isComplete) }
+    }
+
+    private static func reviewedSequence(_ threadID: String, _ kind: AgentLearningSettings.ReviewKind, _ db: Database) throws -> Int64 {
+        try Int64.fetchOne(db, sql: "SELECT \(kind.positionColumn) FROM chat_threads WHERE id=?", arguments: [threadID]) ?? -1
+    }
+
+    /// Moves past the range after `reviewFailureLimit` failed reviews of it; failures never move the position themselves.
+    private static func skipRepeatedlyFailedRange(threadID: String, kind: AgentLearningSettings.ReviewKind, db: Database) throws -> Bool {
+        let position = try reviewedSequence(threadID, kind, db)
+        // Endpoints can grow between retries. Only the third-largest endpoint has three failed exposures behind it.
+        let through = try Int64.fetchOne(db, sql: """
+        SELECT throughSeq FROM agent_reviews
+        WHERE threadID=? AND kind=? AND status='failed' AND throughSeq>?
+        ORDER BY throughSeq DESC LIMIT 1 OFFSET ?
+        """, arguments: [threadID, kind.rawValue, position, reviewFailureLimit - 1])
+        guard let through else { return false }
+        try db.execute(sql: "UPDATE chat_threads SET \(kind.positionColumn)=? WHERE id=?", arguments: [through, threadID])
+        return true
+    }
+
+    private static func hasOpenReview(threadID: String, kind: String, db: Database) throws -> Bool {
+        try Bool.fetchOne(
+            db, sql: "SELECT EXISTS(SELECT 1 FROM agent_reviews WHERE threadID=? AND kind=? AND status IN ('pending','running'))",
+            arguments: [threadID, kind]
+        ) ?? false
     }
 
     /// At most one pending snapshot of each kind per thread; never replace a running review.
@@ -357,21 +422,31 @@ extension PiChatService {
                 _ = try await connection.request("prompt", PiRuntimeService.prompt([.text(prompt)]))
                 var iterations = 0
                 var inputTokens = 0.0
+                var lastStopReason: String?
+                // A process that exits before settling leaves the range unread, like any other interruption.
+                var outcome = "interrupted"
                 for try await event in connection.events {
                     guard Self.effectiveReviewKind(kind, account: job.accountID) == kind, !AgentBackgroundActivity.isRecording,
                           runtime.isConfigured else { throw CancellationError() }
                     if event.objectValue?["type"]?.stringValue == "message_end", let message = event.objectValue?["message"]?.objectValue,
                        message["role"]?.stringValue == "assistant" {
                         iterations += 1
+                        lastStopReason = message["stopReason"]?.stringValue
                         let usage = message["usage"]?.objectValue ?? [:]
                         inputTokens += ["input", "cacheRead", "cacheWrite"].reduce(0.0) { $0 + Double(usage[$1]?.intValue ?? 0) }
-                        if iterations >= 16 || inputTokens >= tokenBudget { break }
+                        if iterations >= 16 || inputTokens >= tokenBudget {
+                            outcome = Self.reviewOutcome(lastStopReason: lastStopReason)
+                            break
+                        }
                     }
-                    if event.objectValue?["type"]?.stringValue == "agent_settled" { break }
+                    if event.objectValue?["type"]?.stringValue == "agent_settled" {
+                        outcome = event.objectValue?["aborted"] == .bool(true) ? "interrupted" : Self.reviewOutcome(lastStopReason: lastStopReason)
+                        break
+                    }
                 }
                 timeout.cancel()
                 await runtime.close(connection)
-                try finishReview(job, status: "completed")
+                try finishReview(job, status: outcome)
             } catch {
                 timeout.cancel()
                 await runtime.close(connection)
@@ -381,6 +456,15 @@ extension PiChatService {
             try? finishReview(job, status: "interrupted")
         }
         await learningSkills?.finishReview(job.id)
+    }
+
+    /// A model error fails the review, which counts toward skipping its range; Pi's abort only interrupts it.
+    nonisolated static func reviewOutcome(lastStopReason: String?) -> String {
+        switch lastStopReason {
+        case "error", nil: "failed"
+        case "aborted": "interrupted"
+        default: "completed"
+        }
     }
 
     private func reviewTool(_ method: String, payload: JSONValue, job: AgentReviewRecord) async throws -> JSONValue {
@@ -445,6 +529,13 @@ extension PiChatService {
                 try db.execute(sql: "UPDATE agent_reviews SET notified=1 WHERE id=?", arguments: [job.id])
             }
             try db.execute(sql: "UPDATE agent_reviews SET status=?,snapshot='' WHERE id=?", arguments: [status, job.id])
+            // Only a completed review moves its kind's position; the next review rereads an interrupted or failed range.
+            if status == "completed", let through = job.throughSeq, let kind = AgentLearningSettings.ReviewKind(rawValue: job.kind) {
+                try db.execute(
+                    sql: "UPDATE chat_threads SET \(kind.positionColumn)=MAX(\(kind.positionColumn), ?) WHERE id=?",
+                    arguments: [through, job.threadID]
+                )
+            }
             let changes = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_learning_changes WHERE reviewID=?", arguments: [job.id]) ?? 0
             let task = switch job.kind {
             case "memory": "memoryReview"

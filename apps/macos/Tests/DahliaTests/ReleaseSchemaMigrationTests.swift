@@ -464,6 +464,7 @@
                 "v67_providerAccounts",
                 "v68_alwaysOnAgent",
                 "v69_chatThreadSettled",
+                "v70_schemaScaling",
             ])
             try database.dbQueue.read { db throws in
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
@@ -592,6 +593,38 @@
             try queue.read { db in
                 let thread = try #require(try ChatThreadRecord.fetchOne(db, key: id))
                 #expect(thread.title == "Kept" && thread.settledAt == nil)
+                #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
+            }
+        }
+
+        @Test
+        func schemaScalingMigrationKeepsRowsAndStartsReviewsFromTheBeginning() throws {
+            let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
+            try AppDatabaseManager.migrator.migrate(queue, upTo: "v69_chatThreadSettled")
+            let thread = UUID.v7().uuidString
+            let review = UUID.v7().uuidString
+            try queue.write { db in
+                try db.execute(sql: """
+                INSERT INTO chat_threads (id, accountID, title, status, createdAt, updatedAt, memoryTurns) VALUES (?, 'local', 'Kept', 'idle', ?, ?, 4);
+                INSERT INTO chat_items (id, threadID, seq, data, createdAt) VALUES (?, ?, 0, '{"type":"message","role":"user","content":"hi"}', ?);
+                INSERT INTO agent_reviews (id, accountID, threadID, kind, snapshot, effort, status, createdAt)
+                VALUES (?, 'local', ?, 'memory', 'saved', 'medium', 'pending', ?);
+                """, arguments: [thread, Date.now, Date.now, UUID.v7(), thread, Date.now, review, thread, Date.now])
+            }
+            let tables = ["chat_threads", "chat_items", "agent_reviews", "jobs_background"]
+            let before = try queue.read { db in try tables.map { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \($0)") } }
+
+            try AppDatabaseManager.migrator.migrate(queue)
+
+            try queue.read { db in
+                #expect(try tables.map { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \($0)") } == before)
+                let row = try #require(try Row.fetchOne(
+                    db, sql: "SELECT memoryTurns, memoryReviewedSeq, skillReviewedSeq FROM chat_threads WHERE id = ?", arguments: [thread]
+                ))
+                #expect(row["memoryTurns"] as Int == 4 && row["memoryReviewedSeq"] as Int64 == -1 && row["skillReviewedSeq"] as Int64 == -1)
+                let saved = try #require(try AgentReviewRecord.fetchOne(db, key: review))
+                #expect(saved.snapshot == "saved" && saved.throughSeq == nil)
+                #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }
         }

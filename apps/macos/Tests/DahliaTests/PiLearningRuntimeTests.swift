@@ -153,7 +153,8 @@
             var record = ChatThreadRecord(id: thread, accountID: account, title: "test", createdAt: .now, updatedAt: .now)
             record.memoryTurns = 10
             record.skillIterations = 10
-            try store.createThread(record)
+            // A review needs something to read; a thread without items queues none.
+            try store.createThread(record, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])])
             let id = UUID.v7()
             let run = ChatRunRecord(
                 id: id,

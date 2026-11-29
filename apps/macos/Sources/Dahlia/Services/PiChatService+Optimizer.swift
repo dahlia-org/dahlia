@@ -7,6 +7,8 @@ import GRDB
 extension PiChatService {
     /// The newest user requests and their replies that the optimizer mines for evaluation examples.
     static let optimizerMessageLimit = 300
+    /// The most recently updated conversations the optimizer reads them from.
+    static let optimizerThreadLimit = 50
 
     /// Starts a run: the skill, the account's other conversations, and the run that records the outcome.
     func optimizerInput(_ payload: JSONValue, run turn: ChatRunRecord, account: String, root: URL) async throws -> JSONValue {
@@ -95,17 +97,33 @@ extension PiChatService {
     }
 
     /// Upstream `HermesSessionImporter`: each request the user typed, paired with the reply that followed it.
-    private func recentRequests(account: String, excluding threadID: String) async throws -> [JSONValue] {
+    func recentRequests(account: String, excluding threadID: String) async throws -> [JSONValue] {
         try await history().dbQueue.read { db in
-            let rows = try Row.fetchAll(db, sql: """
-            SELECT i.threadID, json_extract(i.data,'$.role') AS role, json_extract(i.data,'$.content') AS content, r.origin
-            FROM chat_items i JOIN chat_threads t ON t.id=i.threadID LEFT JOIN chat_runs r ON r.id=i.runID
-            WHERE t.accountID=? AND t.id<>? AND t.scheduleID IS NULL AND t.id NOT IN (SELECT threadID FROM agent_tasks WHERE threadID IS NOT NULL)
-                AND t.agentID IS NULL
-                AND json_extract(i.data,'$.type')='message'
-                AND json_extract(i.data,'$.role') IN ('user','assistant')
-            ORDER BY i.createdAt DESC, i.seq DESC LIMIT ?
-            """, arguments: [account, threadID, Self.optimizerMessageLimit * 4])
+            let limit = Self.optimizerMessageLimit * 4
+            let threads = try String.fetchAll(db, sql: """
+            SELECT id FROM chat_threads
+            WHERE accountID=? AND id<>? AND scheduleID IS NULL AND agentID IS NULL
+                AND id NOT IN (SELECT threadID FROM agent_tasks WHERE threadID IS NOT NULL)
+            ORDER BY updatedAt DESC, id DESC LIMIT \(Self.optimizerThreadLimit)
+            """, arguments: [account, threadID])
+            // Select ordering keys before payloads. Without statistics, SQLite may prefer the narrower thread/seq index
+            // and scan trailing notifications, so pin the message-only index.
+            let keys = try threads.flatMap { thread in
+                try Row.fetchAll(db, sql: """
+                SELECT i.id, i.createdAt, i.seq FROM chat_items i INDEXED BY chat_items_requests
+                WHERE i.threadID=? AND json_extract(i.data, '$.type') = 'message' AND json_extract(i.data, '$.role') IN ('user', 'assistant')
+                ORDER BY i.seq DESC LIMIT ?
+                """, arguments: [thread, limit])
+            }.map { (id: $0["id"] as UUID, createdAt: $0["createdAt"] as Date, seq: $0["seq"] as Int64) }
+                .sorted { ($0.createdAt, $0.seq) > ($1.createdAt, $1.seq) }.prefix(limit)
+            guard !keys.isEmpty else { return [] }
+            let placeholders = Array(repeating: "?", count: keys.count).joined(separator: ",")
+            let selected = try Row.fetchAll(db, sql: """
+            SELECT i.id, i.threadID, json_extract(i.data,'$.role') AS role, json_extract(i.data,'$.content') AS content, r.origin
+            FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID WHERE i.id IN (\(placeholders))
+            """, arguments: StatementArguments(keys.map(\.id)))
+            let byID = Dictionary(uniqueKeysWithValues: selected.map { ($0["id"] as UUID, $0) })
+            let rows = keys.compactMap { byID[$0.id] }
             var pairs: [JSONValue] = []
             // Newest first: the oldest assistant text after a user message, before the next one, is its reply.
             var replies: [String: String] = [:]

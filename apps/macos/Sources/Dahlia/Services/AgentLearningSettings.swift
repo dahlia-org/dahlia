@@ -33,7 +33,14 @@ enum AgentLearningSettings {
     static func memoryInterval(_ account: String) -> Int { interval(memoryIntervalKey(account)) }
     static func skillInterval(_ account: String) -> Int { interval(skillIntervalKey(account)) }
 
-    enum ReviewKind: String, CaseIterable, Sendable { case memory, skill }
+    enum ReviewKind: String, CaseIterable, Sendable {
+        case memory, skill
+
+        /// The `chat_threads` count of turns or tool iterations since this kind last queued a review.
+        var counterColumn: String { self == .memory ? "memoryTurns" : "skillIterations" }
+        /// The `chat_threads` sequence this kind's last completed review read through.
+        var positionColumn: String { self == .memory ? "memoryReviewedSeq" : "skillReviewedSeq" }
+    }
 
     /// Each review has its own account-local model and reasoning level, independent of chat selections.
     static func reviewModelKey(_ account: String, kind: ReviewKind) -> String { "agentReviewModel.\(kind.rawValue).\(account)" }
