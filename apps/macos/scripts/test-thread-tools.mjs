@@ -30,3 +30,20 @@ test("omnigent tools forward to their same-named bridge methods", async () => {
     assert.equal(tool.parameters.additionalProperties, false);
   }
 });
+
+test("thread tools that start or add to another thread's run carry the calling tool's traceparent", async () => {
+  const registered = [];
+  const calls = [];
+  const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+  const key = Symbol.for("pi-otel-exporter");
+  globalThis[key] = { traceparent: (id) => (id === "call" ? traceparent : undefined), link: () => {} };
+  try {
+    registerThreadTools({ registerTool: (tool) => registered.push(tool) }, async (...args) => { calls.push(args); return {}; });
+    for (const tool of registered) await tool.execute("call", { thread_id: "other" }, undefined, undefined, {});
+    const sent = Object.fromEntries(calls.map(([, method, params]) => [method, params]));
+    for (const method of ["thread_launch", "delegate_task", "thread_send"]) assert.deepEqual(sent[method], { thread_id: "other", traceparent });
+    for (const method of ["thread_list", "thread_read", "task_status"]) assert.deepEqual(sent[method], { thread_id: "other" });
+  } finally {
+    delete globalThis[key];
+  }
+});

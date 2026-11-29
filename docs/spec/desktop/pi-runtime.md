@@ -98,6 +98,9 @@ Dahlia の extension は builtin MCP 由来のこの server の tool を通し�
 https（loopback は http も可）以外の URL は確認せずに断る。`-32042` の request は、ページを終えたかを2回目の `confirm` で確かめてから新しい request ID で送り直し、
 利用者が続けなければ元のエラーを返す。待つあいだは progress 通知で Pi の request timeout を延ばす。UI のない process では常に断る。
 Pi の MCP runtime（npm パッケージの `dist/extensions/mcp/runtime.js`）が見つからない Pi（単体バイナリ）では、Pi の MCP をそのまま使い、elicitation が無効だと通知する。
+`pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
+カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「一般」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
+起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。
 Dahlia の adapter は確認ごとの ID で開始と取り消しを対応付け、取り消した確認だけを承認カードから除く。承認カード（「続行」「キャンセル」）には承認方式（Auto review・フルアクセス）にかかわらず利用者が答える。予定実行・バックグラウンド処理・ターン外の確認は断る。
 設定は upstream の `web-search.json`（アカウントの agent directory。チャットのコマンドからは読めない）を正本にし、カードの設定ボタンのモーダルで Web 検索の有効化と主要な検索プロバイダーの API キーを編集する。保存時は `tools.webSearch.enabled`・`tools.sourceCheck.enabled` の個別指定を解除して両方を Web 検索のスイッチに揃え、それ以外の項目は保持する。
 upstream は `webSearch.enabled` がないと Web 検索をオンにするが Dahlia の既定はオフで、読み込む前に未設定なら `false` を書く。変更は新しいチャットから効く。

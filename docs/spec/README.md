@@ -24,6 +24,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 - [チャットの書き込みと承認](desktop/chat-approval.md)
 - [エージェントによる MCP 経由の外部サービス操作](desktop/agent-mcp-operations.md)
 - [匿名 telemetry](desktop/telemetry.md)
+- [トレーシング（OpenTelemetry）](desktop/tracing.md)
 - [Electron アルファ版](desktop/electron-alpha.md)
 - [Desktop v2（Electron、独立実装）](desktop/electron-v2.md)
 

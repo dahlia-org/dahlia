@@ -56,7 +56,7 @@ actor AudioProcessActivityMonitor {
         }
     }
 
-    private static let logger = AppLogger(category: "AudioProcessActivity")
+    private static let logger = AppLogger(category: "AudioProcessActivity", isLocalOnly: true)
     private static let failureLogInterval: Duration = .seconds(60)
 
     private let dependencies: Dependencies

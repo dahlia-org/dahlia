@@ -16,6 +16,7 @@
 | [Super Agent（旧称 Dahlia Bot）を1本のスレッドにまとめる改修](2026-11-25-dahlia-bot-thread.md) | 実装・自動検証済み。タスクは Super Agent が起動したスレッドに付ける記録。実アプリと実モデルでの確認が残る |
 | [エージェントを複数持てるようにする](2026-11-26-multi-agent.md) | 段階1〜6を実装・自動検証済み。[仕様](../spec/desktop/always-on-agent.md)に反映。実アプリでの画面の確認が残る |
 | [デスクトップアプリのバックアップの刷新](2026-11-27-desktop-backup-redesign.md) | 段階1〜3を実装・自動検証済み。[仕様](../spec/desktop/database-backup.md#保存先)に反映。実際の Google アカウントと Databricks workspace での確認が残る |
+| [デスクトップアプリのトレーシング](2026-11-27-desktop-tracing.md) | 段階 0〜3 を実装・自動検証済み。[仕様](../spec/desktop/tracing.md)に反映。実アプリでの確認と、共有テーブルを後から使う利用者の権限の確認が残る |
 
 ## 計画の扱い
 

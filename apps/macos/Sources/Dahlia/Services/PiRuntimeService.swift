@@ -45,11 +45,14 @@ actor PiRuntimeService {
     private let contextStore: PiRuntimeContextStore
     private let configurationReadiness: @Sendable () async -> Bool
     private let launcher: Launcher
+    private let collector: OTelCollector
     private let tokenResolver: TokenResolver
     private let dahliaCatalog: @Sendable (URL, String) async throws -> JSONValue
     private let modelChoices: @Sendable () -> [String: Bool]
     private let gatewayWorkspaces: @Sendable () -> [AgentMCPProvider]
     private var connections: [ObjectIdentifier: (connection: PiRPCConnection, mode: LaunchOptions.Mode)] = [:]
+    /// The OTel collector secret each process sends its telemetry with, revoked when the process closes.
+    private var telemetrySecrets: [ObjectIdentifier: String] = [:]
     private var cachedModels: [CodexModel]?
     private var modelLoad: (task: Task<[CodexModel], any Error>, waiters: Int)?
     private var modelGeneration = 0
@@ -68,6 +71,7 @@ actor PiRuntimeService {
             await WorkspaceAISettingsModel.shared.waitForRuntimeContext()
         },
         launcher: @escaping Launcher = PiRuntimeService.launchPi,
+        collector: OTelCollector = .shared,
         tokenResolver: @escaping TokenResolver = PiRuntimeService.resolveToken,
         dahliaCatalog: @escaping @Sendable (URL, String) async throws -> JSONValue = {
             try await PiProviderConfiguration.fetchDahliaCatalog(baseURL: $0, token: $1)
@@ -81,6 +85,7 @@ actor PiRuntimeService {
         self.contextStore = contextStore
         self.configurationReadiness = configurationReadiness
         self.launcher = launcher
+        self.collector = collector
         self.tokenResolver = tokenResolver
         self.dahliaCatalog = dahliaCatalog
         self.modelChoices = modelChoices
@@ -111,7 +116,21 @@ actor PiRuntimeService {
         let agentURL = try agentLocator.agentURL()
         let providers = configuration.providers
         let contextStore = contextStore
-        let transport = try launcher(options, agentURL)
+        // Chat and summary processes export their runs to the OTel collector, which forwards them to the destination.
+        var launchOptions = options
+        let telemetry = [.chat, .summary].contains(options.mode)
+            ? await collector.piLaunch(mode: options.mode.rawValue, profile: options.profile.rawValue) : nil
+        if let telemetry {
+            launchOptions.environment.merge(telemetry.environment) { $1 }
+            launchOptions.arguments += try ["-e", PiBundle.resourceURL("pi-otel-exporter/index.js").path]
+        }
+        let transport: any CodexAppServerTransport
+        do {
+            transport = try launcher(launchOptions, agentURL)
+        } catch {
+            if let telemetry { await collector.revoke(telemetry.secret) }
+            throw error
+        }
         let tokenResolver = tokenResolver
         let connection = PiRPCConnection(transport: transport) { method, payload in
             switch method {
@@ -142,7 +161,7 @@ actor PiRuntimeService {
                  "thread_update",
                  "omni_list_agents", "omni_list_sessions", "omni_create_session", "omni_get_session",
                  "optimizerInput", "optimizerResult", "skillUsage", "skillStore", "curatorReport", "eventRecord", "intakeSeen", "intakeReadFailed",
-                 "botTool":
+                 "botTool", "otel_context":
                 guard let chatBridge else { return .null }
                 return try await chatBridge(method, payload)
             case "approval", "approvalMode", "reviewModel":
@@ -153,6 +172,7 @@ actor PiRuntimeService {
             }
         }
         connections[ObjectIdentifier(connection)] = (connection, options.mode)
+        telemetrySecrets[ObjectIdentifier(connection)] = telemetry?.secret
         await connection.start()
         do {
             // RPC commands are handled only after Pi has loaded models.json and initialized its session.
@@ -173,6 +193,7 @@ actor PiRuntimeService {
     func close(_ connection: PiRPCConnection) async {
         connections.removeValue(forKey: ObjectIdentifier(connection))
         await connection.close()
+        await revokeTelemetry(ObjectIdentifier(connection))
     }
 
     /// Applies an account change. Interrupting closes every running Pi process, including chat.
@@ -200,7 +221,12 @@ actor PiRuntimeService {
         for (key, entry) in closing {
             connections.removeValue(forKey: key)
             await entry.connection.close()
+            await revokeTelemetry(key)
         }
+    }
+
+    private func revokeTelemetry(_ key: ObjectIdentifier) async {
+        if let secret = telemetrySecrets.removeValue(forKey: key) { await collector.revoke(secret) }
     }
 
     /// Throws until the app's account has written Pi's configuration.
@@ -932,6 +958,11 @@ actor PiRuntimeService {
         environment["DAHLIA_PI_MODE"] = options.mode.rawValue
         environment["DAHLIA_PI_AUTO_REVIEW"] = try? autoReviewEntryURL().path
         environment["DAHLIA_PI_BRIDGED_PROVIDERS"] = PiProviderConfiguration.bridgedProviderIDs.joined(separator: ",")
+        if options.environment["OTEL_EXPORTER_OTLP_ENDPOINT"] != nil {
+            // pi-otel-exporter must reach only the OTel collector: inherited or user OTel settings, such as a
+            // per-signal endpoint that wins over the base one, and a stray parent trace are dropped.
+            environment = environment.filter { key, _ in !key.hasPrefix("OTEL_") && key != "TRACEPARENT" && key != "TRACESTATE" }
+        }
         environment.merge(options.environment) { $1 }
         environment["DAHLIA_PI_PROFILE"] = options.profile.rawValue
         try PiSandbox.validateSkillsSearchPath(agentURL: agentURL, searchPath: environment["PATH"] ?? "", cwd: options.cwd)
@@ -954,7 +985,9 @@ actor PiRuntimeService {
                 )
             ), as: UTF8.self)
             environment["DAHLIA_PI_SANDBOX_HIDDEN_ENV"] = try String(
-                decoding: JSONEncoder().encode(launch.variables.filter(\.isSecret).map(\.name)),
+                // The collector secret authorizes telemetry, so commands the model runs never see it.
+                decoding: JSONEncoder().encode(launch.variables.filter(\.isSecret).map(\.name)
+                    + (environment["OTEL_EXPORTER_OTLP_HEADERS"] == nil ? [] : ["OTEL_EXPORTER_OTLP_HEADERS"])),
                 as: UTF8.self
             )
             environment["DAHLIA_PI_SANDBOX_TMPDIR"] = PiSandbox.temporaryDirectory.path

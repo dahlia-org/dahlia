@@ -129,7 +129,7 @@ final class SearchRankingBenchmarkModel {
                 self.phase = .idle
             } catch {
                 benchmarkLogger.error(
-                    "Search ranking benchmark failed: \(error.localizedDescription)"
+                    "Search ranking benchmark failed \(AppLogger.fields(error))"
                 )
                 guard let self, self.runGeneration == generation else { return }
                 self.errorMessage = error.localizedDescription

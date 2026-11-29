@@ -73,7 +73,7 @@ extension SidebarViewModel {
         meetingListObservation = observation.start(
             in: dbQueue,
             onError: { [weak self] error in
-                sidebarViewModelLogger.error("Failed to load meeting sidebar: \(error)")
+                sidebarViewModelLogger.error("Failed to load meeting sidebar \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "meetingSidebarObservation"])
                 guard let self,
                       self.currentWorkspace?.id == workspaceId,
@@ -150,7 +150,7 @@ extension SidebarViewModel {
             } catch is CancellationError {
                 return
             } catch {
-                sidebarViewModelLogger.error("Failed to search meetings: \(error)")
+                sidebarViewModelLogger.error("Failed to search meetings \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "meetingSidebarSearch"])
                 guard let self,
                       self.currentWorkspace?.id == workspaceId,
@@ -184,7 +184,7 @@ extension SidebarViewModel {
         selectedMeetingObservation = observation.start(
             in: dbQueue,
             onError: { [weak self] error in
-                sidebarViewModelLogger.error("Failed to load selected meeting: \(error)")
+                sidebarViewModelLogger.error("Failed to load selected meeting \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "selectedMeetingObservation"])
                 guard let self,
                       self.currentWorkspace?.id == workspaceId,
@@ -219,7 +219,7 @@ extension SidebarViewModel {
         meetingReferencesObservation = observation.start(
             in: dbQueue,
             onError: { [weak self] error in
-                sidebarViewModelLogger.error("Failed to load meeting references: \(error)")
+                sidebarViewModelLogger.error("Failed to load meeting references \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "meetingReferenceObservation"])
                 guard let self,
                       self.currentWorkspace?.id == workspaceId,
@@ -451,7 +451,7 @@ extension SidebarViewModel {
             } catch is CancellationError {
                 return
             } catch {
-                sidebarViewModelLogger.error("Failed to load more meetings: \(error)")
+                sidebarViewModelLogger.error("Failed to load more meetings \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "meetingSidebarPage"])
                 guard let self,
                       self.currentWorkspace?.id == workspaceId,
@@ -495,7 +495,7 @@ extension SidebarViewModel {
             in: dbQueue,
             onError: { error in
                 sidebarViewModelLogger.error(
-                    "Failed to refresh additional meeting rows: \(error)"
+                    "Failed to refresh additional meeting rows \(AppLogger.fields(error))"
                 )
                 ErrorReportingService.capture(
                     error,

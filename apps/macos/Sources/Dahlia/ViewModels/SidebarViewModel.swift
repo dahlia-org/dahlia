@@ -542,7 +542,7 @@ final class SidebarViewModel {
         allProjectsObservation = observation.start(
             in: dbQueue,
             onError: { [weak self] error in
-                sidebarViewModelLogger.error("Failed to load project catalog: \(error)")
+                sidebarViewModelLogger.error("Failed to load project catalog \(AppLogger.fields(error))")
                 ErrorReportingService.capture(error, context: ["source": "projectCatalogObservation"])
                 Task { @MainActor in
                     guard let self,

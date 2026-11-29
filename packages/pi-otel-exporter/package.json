@@ -1,0 +1,34 @@
+{
+  "name": "pi-otel-exporter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi package that exports metadata-only OpenTelemetry traces, metrics and logs of Pi runs over OTLP/HTTP protobuf.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-coding-agent", "opentelemetry", "otlp"],
+  "pi": {
+    "extensions": ["./src/extension.ts"]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check && node --test test/*.test.ts",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "3.1.0",
+    "@opentelemetry/resources": "3.1.0",
+    "@opentelemetry/sdk-trace": "3.1.0",
+    "@opentelemetry/sdk-metrics": "3.1.0",
+    "@opentelemetry/sdk-logs": "3.1.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.301.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "0.301.0",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.301.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

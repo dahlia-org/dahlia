@@ -38,7 +38,7 @@
         <header class="legal-heading">
           <p class="section-index">PRIVACY</p>
           <h1>Privacy Policy</h1>
-          <p class="legal-effective-date">Effective November 27, 2026</p>
+          <p class="legal-effective-date">Effective November 29, 2026</p>
           <p>
             Dahlia is a macOS meeting transcription and note-taking application. This policy explains what data Dahlia
             accesses, how it is used and stored, when it leaves your Mac, and how you can manage or delete it.
@@ -87,6 +87,20 @@
             You can list, download, and permanently delete these backups in Dahlia. Signing out does not delete them.
             Access and retention are governed by your Databricks workspace permissions and policies.
           </p>
+          <h3>Tracing to your provider account</h3>
+          <p>
+            Tracing is off until you choose a destination in Settings. When you choose a Databricks provider account or a
+            signed-in Dahlia account, Dahlia sends OpenTelemetry traces, metrics, and logs of its built-in AI runs (chats,
+            summaries, and agent tasks) and the app's own log lines and usage counts directly from your Mac to that
+            destination using your credential. They contain model and provider names, token counts, durations, tool names,
+            outcomes, operational identifiers of runs and tool calls, the app and operating-system versions, and the
+            app's log lines, which leave out content and record error codes instead of error messages. They never contain
+            prompts, answers, tool arguments or results, meeting content, or file paths. On Databricks, Dahlia writes to
+            the shared <q>dahlia_desktop_otel_*</q> tables in the catalog and schema you configure, attaches your
+            Databricks user ID, and creates an MLflow experiment under your workspace folder. Everyone who can read those
+            tables can see these records. Choosing <q>Don't send</q> stops sending; records already sent stay until you
+            or your workspace remove them, under your destination's permissions and policies.
+          </p>
           <h3>Diagnostics</h3>
           <p>
             Dahlia may send crash reports, sanitized technical-error categories, and allowlisted short technical context
@@ -128,6 +142,7 @@
             <li>showing your selected upcoming calendars and preparing a meeting from an event;</li>
             <li>associating an event with a meeting and using that context in a summary or AI chat you initiate; and</li>
             <li>uploading the backups you create to Google Drive, and listing, downloading, and deleting them for restore. Google Docs exports through AI use your separately configured MCP connection.</li>
+            <li>sending tracing records to the destination you choose, so you or your organization can review how the built-in AI ran.</li>
           </ul>
           <p>
             Dahlia also uses the anonymous usage analytics and sanitized technical diagnostics described above to measure

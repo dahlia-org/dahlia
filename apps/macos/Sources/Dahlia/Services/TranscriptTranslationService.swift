@@ -32,7 +32,7 @@ actor TranscriptTranslationService {
             let response = try await session.translate(trimmedText)
             return response.targetText.nilIfBlank
         } catch {
-            logger.error("Translation failed: \(error.localizedDescription)")
+            logger.error("Translation failed \(AppLogger.fields(error))")
             return nil
         }
     }

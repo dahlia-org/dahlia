@@ -44,8 +44,11 @@ sudo /usr/bin/log config --subsystem com.dahlia --reset
 ## ログを追加するとき
 
 - 診断に残す行は `AppLogger(category:)` の `info`、`notice`、`error` で書く。
-- メッセージはそのままファイルと OSLog に公開値として残る。文字起こし・要約などの本文、Meeting などの識別子、
-  資格情報を含めない。本文やパスを含みうるエラーは、エラー文ではなく `domain` と `code` で表す。
+- メッセージはそのままファイルと OSLog に公開値として残り、トレーシングの送信先を選んでいれば OTel collector からも
+  送られる（[トレーシング](spec/desktop/tracing.md)）。文字起こし・要約などの本文、Meeting などの識別子、資格情報を
+  含めない。エラーはエラー文ではなく `AppLogger.fields(error)`（`domain` と `code`）で表す。
+- デバイス名や他のアプリの bundle ID など、この Mac の診断にだけ要る値を書くカテゴリは
+  `AppLogger(category:isLocalOnly: true)` にして、collector へ送らない。
 - 録音中にフレーム、トークン、セグメント単位で出す計測は、ファイルに残さず `Logger.debug` を直接使う。
 
 ## 共有する前に

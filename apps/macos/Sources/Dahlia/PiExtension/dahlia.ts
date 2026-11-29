@@ -215,6 +215,22 @@ export default async function (pi: any) {
     },
   });
 
+  if (mode === "chat" && env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+    // pi-otel-exporter starts each run under TRACEPARENT. Dahlia gives the trace of the thread tool call that queued
+    // this run, and links a running run to the call that steered it.
+    pi.on("before_agent_start", async (_event: any, ctx: any) => {
+      const context = await bridge(ctx, "otel_context", { kind: "start" }).catch(() => null);
+      if (typeof context?.traceparent === "string") process.env.TRACEPARENT = context.traceparent;
+      else delete process.env.TRACEPARENT;
+    });
+    pi.on("message_end", async (event: any, ctx: any) => {
+      const exporter = (globalThis as any)[Symbol.for("pi-otel-exporter")];
+      if (!exporter || event.message?.role !== "user" || ctx.isIdle?.()) return;
+      const context = await bridge(ctx, "otel_context", { kind: "message" }).catch(() => null);
+      if (typeof context?.traceparent === "string") exporter.link(context.traceparent);
+    });
+  }
+
   if (mode === "chat") {
     registerThreadTools(pi, bridge);
     registerThreadTools(pi, bridge, omnigentTools);

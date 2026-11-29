@@ -113,7 +113,7 @@ final class MicrophoneDiagnosticAudioWriter: @unchecked Sendable {
         } catch {
             guard !didReportFailure else { return }
             didReportFailure = true
-            Self.logger.error("Failed to write diagnostic audio: \(error.localizedDescription)")
+            Self.logger.error("Failed to write diagnostic audio \(AppLogger.fields(error))")
             failureHandler?(error)
         }
     }
