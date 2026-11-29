@@ -117,8 +117,8 @@ final class MainWindowNavigation {
         if clampedChatSidebarWidth != storedChatSidebarWidth {
             settingsDefaults.set(clampedChatSidebarWidth, forKey: MainChatSidebarLayout.widthDefaultsKey)
         }
-        settingsCategory = initialSettingsCategory.map(SettingsNavigation.visibleSelection)
-            ?? SettingsNavigation.savedSelection(in: settingsDefaults)
+        let category = initialSettingsCategory ?? SettingsNavigation.savedCategory(in: settingsDefaults)
+        settingsCategory = SettingsNavigation.visibleSelection(category)
         #if DEBUG
             isShowingSettings = launchEnvironment[DahliaApplicationSupport.profileEnvironmentKey]
                 == DahliaRuntimeProfile.development.rawValue
@@ -127,6 +127,7 @@ final class MainWindowNavigation {
         pinnedProjectIDsByWorkspace = Self.loadPinnedProjectIDs(from: settingsDefaults)
         projectAppearancesByWorkspace = Self.loadProjectAppearances(from: settingsDefaults)
         projectDetailDisplayModesByWorkspace = Self.loadProjectDetailDisplayModes(from: settingsDefaults)
+        selectSettingsTab(for: category)
     }
 
     func showMeetings() {
@@ -236,28 +237,32 @@ final class MainWindowNavigation {
     func openSettings(category: SettingsCategory? = nil) {
         dismissHelp()
         if let category {
-            switch category {
-            case .eventDisplay:
-                calendarTab = .eventDisplay
-            case .calendar:
-                calendarTab = .sources
-            case .transcription, .recordingStopDetection:
-                meetingProcessingSelection = .transcription
-            case .liveSubtitles:
-                meetingProcessingSelection = .liveTranscription
-            case .screenshots:
-                meetingProcessingSelection = .screenshots
-            case .accountPreferences, .aiSummary:
-                meetingProcessingSelection = .summary
-            case .agents, .macInference, .dahliaAccounts:
-                agentSettingsTab = .general
-            default:
-                break
-            }
+            selectSettingsTab(for: category)
             settingsCategory = SettingsNavigation.visibleSelection(category)
         }
         isShowingSettings = true
         openMainWindow()
+    }
+
+    private func selectSettingsTab(for category: SettingsCategory) {
+        switch category {
+        case .eventDisplay:
+            calendarTab = .eventDisplay
+        case .calendar:
+            calendarTab = .sources
+        case .transcription, .recordingStopDetection:
+            meetingProcessingSelection = .transcription
+        case .liveSubtitles:
+            meetingProcessingSelection = .liveTranscription
+        case .screenshots:
+            meetingProcessingSelection = .screenshots
+        case .accountPreferences, .aiSummary:
+            meetingProcessingSelection = .summary
+        case .agents, .macInference, .dahliaAccounts:
+            agentSettingsTab = .general
+        default:
+            break
+        }
     }
 
     func presentSettingsModal(_ modal: some View) {

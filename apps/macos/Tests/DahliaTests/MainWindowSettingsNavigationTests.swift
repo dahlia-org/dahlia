@@ -171,6 +171,35 @@
             #expect(navigation.meetingProcessingSelection == .summary)
         }
 
+        @Test(arguments: [
+            (SettingsCategory.accountPreferences, MeetingProcessingFlow.Node.summary),
+            (.aiSummary, .summary),
+            (.transcription, .transcription),
+            (.recordingStopDetection, .transcription),
+            (.liveSubtitles, .liveTranscription),
+            (.screenshots, .screenshots),
+        ], [false, true])
+        func initialProcessingAliasesRestoreTheirStep(
+            destination: (category: SettingsCategory, step: MeetingProcessingFlow.Node),
+            useInitialCategory: Bool
+        ) throws {
+            let suite = "MainWindowSettingsNavigationTests.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set(destination.category.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
+
+            let navigation = MainWindowNavigation(
+                openMainWindow: {},
+                initialSettingsCategory: useInitialCategory ? destination.category : nil,
+                settingsDefaults: defaults
+            )
+
+            #expect(navigation.settingsCategory == .meetings)
+            #expect(navigation.meetingProcessingSelection == destination.step)
+            navigation.openSettings()
+            #expect(navigation.meetingProcessingSelection == destination.step)
+        }
+
         @Test
         func inferenceAndMCPLinksOpenTheirAgentPages() {
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general)
