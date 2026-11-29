@@ -24,6 +24,7 @@ import Synchronization
         private func prepare(
             experiment: String?,
             subsequentExperiment: String? = nil,
+            subsequentResponse: StorageStubURLProtocol.Response? = nil,
             createResponse: StorageStubURLProtocol.Response = .json(#"{"experiment_id":"7"}"#),
             locationResponse: StorageStubURLProtocol.Response = Self.created,
             linkResponse: StorageStubURLProtocol.Response = .json("{}"),
@@ -38,6 +39,7 @@ import Synchronization
                 case ("GET", "/api/2.0/mlflow/experiments/get-by-name"):
                     lookups.withLock { count in
                         defer { count += 1 }
+                        if count > 0, let subsequentResponse { return subsequentResponse }
                         let value = count == 0 ? experiment : subsequentExperiment ?? experiment
                         return value.map { .json($0) } ?? .json(#"{"error_code":"RESOURCE_DOES_NOT_EXIST"}"#, status: 404)
                     }
@@ -198,6 +200,44 @@ import Synchronization
                 )
             }
             #expect(paths.filter { $0.contains("trace-location:link") }.count == 1)
+        }
+
+        @Test(arguments: [URLError.timedOut, URLError.cannotConnectToHost])
+        func aFailedRecoveryLookupPreservesTheSetupError(code: URLError.Code) async {
+            defer { StorageStubURLProtocol.reset(host: host) }
+            await #expect(throws: OTelDestinationError.warehouseRequired) {
+                try await prepare(
+                    experiment: Self.experimentJSON(tag: Self.dahliaTag),
+                    subsequentResponse: .init(error: URLError(code)), warehouses: #"{"warehouses":[]}"#
+                )
+            }
+            #expect(paths.filter { $0.contains("get-by-name") }.count == 2)
+        }
+
+        @Test
+        func recoveryLookupCancellationIsPropagated() async {
+            defer { StorageStubURLProtocol.reset(host: host) }
+            do {
+                _ = try await prepare(
+                    experiment: Self.experimentJSON(tag: Self.dahliaTag),
+                    subsequentResponse: .init(error: URLError(.cancelled)), warehouses: #"{"warehouses":[]}"#
+                )
+                Issue.record("Expected recovery lookup cancellation")
+            } catch {
+                #expect((error as? URLError)?.code == .cancelled)
+            }
+        }
+
+        @Test
+        func aFetchedRecoveryConflictStillTakesPrecedence() async {
+            defer { StorageStubURLProtocol.reset(host: host) }
+            await #expect(throws: OTelDestinationError.experimentConflict(Self.experiment)) {
+                try await prepare(
+                    experiment: Self.experimentJSON(tag: Self.dahliaTag),
+                    subsequentExperiment: Self.experimentJSON(destination: "other.ops.dahlia_v0"),
+                    warehouses: #"{"warehouses":[]}"#
+                )
+            }
         }
 
         @Test(arguments: [Self.mlflowTag, Self.dahliaTag])

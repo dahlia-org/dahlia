@@ -174,12 +174,21 @@ struct DatabricksTraceLocation: Equatable, Sendable {
                 body: Link(experimentId: experimentID, ucTablePrefix: created),
                 encoder: snakeEncoder
             ))
-        } catch {
+        } catch let setupError {
+            if setupError is CancellationError || (setupError as? URLError)?.code == .cancelled { throw setupError }
             try Task.checkCancellation()
             // Another client may have completed this shared setup while our create or link failed.
-            if let current = try await fetchExperiment(name: name, host: host, http: http),
-               try current.isLinked(to: destination) { return result }
-            throw error
+            let current: Experiment?
+            do {
+                current = try await fetchExperiment(name: name, host: host, http: http)
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                try Task.checkCancellation()
+                throw setupError
+            }
+            try Task.checkCancellation()
+            if let current, try current.isLinked(to: destination) { return result }
+            throw setupError
         }
         return result
     }
