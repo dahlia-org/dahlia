@@ -30,9 +30,9 @@ actor PiChatService: ChatServicing {
     var botRetryAt: [String: Date] = [:]
     /// The `SOUL.md` text each agent thread's process last received.
     var botSoulGiven: [String: String] = [:]
-    /// The saved memory each thread's process was last given (`AgentMemoryService.snapshot`), so a correction reaches its
-    /// next turn without reopening it.
-    var memoryGiven: [String: String] = [:]
+    /// Immutable launch-time memory. Each turn supplies any current difference without relying on Pi extension state,
+    /// which Pi can recreate when reloading the same session inside this process.
+    var memoryAtLaunch: [String: String] = [:]
     /// Upstream measures Curator idleness from process start as well as from the latest chat activity.
     let launchedAt = Date()
     private var historyStore: ChatThreadStore?
@@ -256,8 +256,7 @@ actor PiChatService: ChatServicing {
         /// A `/compact` turn, which ends with Pi's manual compaction instead of an agent run.
         var compacts = false
         var isCommand = false
-        /// Snapshot handed to Pi after command expansion; committed only when the prompt is accepted.
-        var memoryDelivery: String?
+        /// SOUL snapshot handed to Pi after command expansion; committed only when the prompt is accepted.
         var soulDelivery: String?
     }
 
@@ -731,7 +730,7 @@ actor PiChatService: ChatServicing {
             // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
             let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
             let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + inputs)))
-            recordMemoryDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)
+            recordSoulDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[threadID]?.turn?.id == turn.id {
                 await connection.finishHandledPrompt(turnID: turn.wireID)
@@ -1102,7 +1101,7 @@ actor PiChatService: ChatServicing {
         }
         let memorySnapshot = try memoryEnabled ? memoryService().snapshot(account: AppAccount.key) : nil
         // An agent's thread gets its memory in `botArguments`.
-        if profile != .bot { memoryGiven[threadID] = memorySnapshot }
+        if profile != .bot { memoryAtLaunch[threadID] = memorySnapshot }
         let memoryPrompt = memorySnapshot.map {
             (HermesLearning.prompts["memory_guidance"] ?? "") + " " + AgentMemoryService.grounding + "\n\n" + $0
         }

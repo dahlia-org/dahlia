@@ -232,7 +232,7 @@ extension PiChatService {
     /// What a turn starts with when the saved memory changed since this thread's process was given it, such as a correction
     /// in Settings or the agent's panel, so an open conversation uses it without reopening.
     func memoryUpdate(threadID: String) -> (snapshot: String, input: AgentInput)? {
-        guard let given = memoryGiven[threadID], AgentLearningSettings.memoryEnabled(AppAccount.key) else { return nil }
+        guard let given = memoryAtLaunch[threadID], AgentLearningSettings.memoryEnabled(AppAccount.key) else { return nil }
         let agentID = sessions[threadID]?.profile == .bot ? agent(ofThread: threadID)?.id : nil
         guard let current = try? memoryService().snapshot(account: AppAccount.key, agent: agentID), current != given else { return nil }
         return (current, .text(
@@ -246,19 +246,17 @@ extension PiChatService {
         guard let session = sessions[threadID], session.processID == processID,
               let turn = session.turn, !turn.stopRequested else { return .null }
         let memory = memoryUpdate(threadID: threadID)
-        sessions[threadID]?.turn?.memoryDelivery = memory?.snapshot
         var update: [String: JSONValue] = [:]
         if let content = memory?.input.textValue { update["memory"] = .string(content) }
         if let content = botSoulUpdate(threadID: threadID)?.textValue { update["soul"] = .string(content) }
         return update.isEmpty ? .null : .object(update)
     }
 
-    /// Only an accepted prompt can consume an update; concurrent writes remain pending for the next turn.
-    func recordMemoryDelivery(threadID: String, runID: UUID, connection: PiRPCConnection, response: JSONValue) {
+    /// SOUL updates persist in Pi's history. Only an accepted prompt can consume one.
+    func recordSoulDelivery(threadID: String, runID: UUID, connection: PiRPCConnection, response: JSONValue) {
         guard response.objectValue?["disposition"]?.stringValue != "handled",
               let session = sessions[threadID], session.connection === connection,
               let turn = session.turn, turn.id == runID else { return }
-        if let snapshot = turn.memoryDelivery { memoryGiven[threadID] = snapshot }
         if let soul = turn.soulDelivery { botSoulGiven[threadID] = soul }
     }
 
@@ -290,10 +288,10 @@ extension PiChatService {
         let soul = botSoul(agent)
         botSoulGiven[threadID] = soul
         var arguments = Self.botPromptArguments(guidance: soul)
-        memoryGiven[threadID] = nil
+        memoryAtLaunch[threadID] = nil
         guard memoryEnabled else { return arguments }
         let snapshot = try memoryService().snapshot(account: AppAccount.key, agent: agent.id)
-        memoryGiven[threadID] = snapshot
+        memoryAtLaunch[threadID] = snapshot
         if !isChild { arguments += ["--append-system-prompt", Self.botMemoryGuidance] }
         if let snapshot = snapshot.nilIfBlank {
             arguments += [
@@ -343,7 +341,7 @@ extension PiChatService {
         await interruptActiveTurn(threadID: threadID, turnID: nil, stoppingRequest: false)
         await closeSession(threadID)
         botSoulGiven[threadID] = nil
-        memoryGiven[threadID] = nil
+        memoryAtLaunch[threadID] = nil
     }
 
     /// A thread that is or was an agent's, or a task one delegated.

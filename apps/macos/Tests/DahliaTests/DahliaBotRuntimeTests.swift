@@ -607,6 +607,12 @@
                 #expect(updates[1].contains("saved memory changed") && updates[1].contains("Reports go to the team channel"))
                 #expect(updates[2].contains("saved memory changed") && updates[2].contains("User prefers short answers"))
                 #expect(updates[2].contains("Reports go to the team channel"))
+                // A Pi runtime reload recreates extension closures in this same process. An accepted turn must not
+                // consume a transient correction: the next before_agent_start needs it even without a new DB change.
+                #expect(await fixture.service.memoryUpdate(threadID: threadID)?.snapshot == pending?.snapshot)
+                try await turn("after runtime reload")
+                let refreshed = replies.all.compactMap { $0.objectValue?["context"]?.stringValue }
+                #expect(refreshed.count == 4 && refreshed.last == updates.last)
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
 

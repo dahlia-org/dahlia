@@ -81,11 +81,11 @@ export const learningTools = ["memory", "skills_list", "skill_view", "skill_mana
 
 // App context must follow command/template expansion rather than changing their raw input.
 export function registerContextUpdates(pi: any, bridge: any) {
-  // Memory belongs to this process, not Pi's persisted conversation: disabling memory restarts the process.
+  // Request context for this turn only. Swift supplies any change from the launch snapshot again after a reload.
   let memory: string | undefined;
   pi.on("before_agent_start", async (_event: any, ctx: any) => {
     const update = await bridge(ctx, "context_update", {});
-    if (typeof update?.memory === "string" && update.memory) memory = update.memory;
+    memory = typeof update?.memory === "string" && update.memory ? update.memory : undefined;
     if (typeof update?.soul === "string" && update.soul) {
       return { message: { customType: "dahlia-soul-update", content: update.soul, display: false } };
     }

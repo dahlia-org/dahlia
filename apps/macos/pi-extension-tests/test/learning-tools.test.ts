@@ -101,10 +101,17 @@ test("memory corrections are request-scoped and absent after disable and same-hi
     assert.equal(request.messages.at(-1).content, fact);
     assert.equal(JSON.stringify(history), persisted);
   }
-  // No further change: the process still needs the correction on subsequent turns/tool calls.
+  // Pi's same-session reload re-registers extensions. Swift must supply the current correction again on each turn.
+  update = { memory: fact };
+  const reloaded = processWithCurrentSettings();
+  assert.equal(await reloaded.get("before_agent_start")({}, {}), undefined);
+  assert.equal(reloaded.get("context")({ messages: history }).messages.at(-1).content, fact);
+  assert.equal(await reloaded.get("before_agent_start")({}, {}), undefined);
+  assert.equal(reloaded.get("context")({ messages: history }).messages.at(-1).content, fact);
+  // Restoring the launch-time value means there is no delta; the previous turn's correction must disappear.
   update = null;
-  assert.equal(await enabled.get("before_agent_start")({}, {}), undefined);
-  assert.equal(enabled.get("context")({ messages: history }).messages.at(-1).content, fact);
+  assert.equal(await reloaded.get("before_agent_start")({}, {}), undefined);
+  assert.equal(reloaded.get("context")({ messages: history }), undefined);
   const disabled = processWithCurrentSettings(); // Settings restarts Pi with memory disabled, resuming this same history.
   assert.equal(await disabled.get("before_agent_start")({}, {}), undefined);
   const resumed = disabled.get("context")({ messages: JSON.parse(persisted) })?.messages ?? JSON.parse(persisted);

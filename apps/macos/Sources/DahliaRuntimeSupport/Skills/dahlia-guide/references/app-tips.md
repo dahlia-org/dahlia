@@ -126,7 +126,8 @@ network.
   them; other entries remain usable. An undo that would recreate a duplicate is refused.
 - Tell any chat or agent "覚えておいて" (remember this). An agent decides where it belongs and says where it applies; say
   "ほかのチャットでも" (for every chat), "このエージェントだけにして" (only for this agent), or "今のは忘れて" (forget that)
-  to correct it. A correction made in either page reaches open conversations from their next message.
+  to correct it. A correction made in either page reaches open conversations from their next message, including after
+  the same Pi session is reloaded.
 - Only the user's own messages change the shared memory. Runs the user did not start (an agent's event notices, the
   tasks it launches, the helpers it delegates to) never do, and the memory review reads only the user's runs. An agent
   changes its own memory without asking, and the user can undo it from its history.
