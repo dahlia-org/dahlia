@@ -78,7 +78,7 @@ final class DahliaBotPanelModel {
     private(set) var intakeEffort = ""
     private(set) var unattendedEffort = ""
     /// Whether the agent picks each launched thread's model and effort. Saved on the agent.
-    private(set) var smartRouting = false
+    private(set) var smartRouting = true
     /// The approval method of the threads the agent launches. Saved on the agent.
     private(set) var workerApprovalMethod = CodexChatApprovalMethod.autoReview
 
@@ -154,7 +154,7 @@ final class DahliaBotPanelModel {
         (activeTasks, finishedTasks, hasMoreFinishedTasks) = ([], [], false)
         (soul, soulDraft, draft, error) = ("", nil, nil, nil)
         (intakeModel, intakeEffort, unattendedModel, unattendedEffort) = ("", "", "", "")
-        smartRouting = false
+        smartRouting = true
         workerApprovalMethod = .autoReview
     }
 

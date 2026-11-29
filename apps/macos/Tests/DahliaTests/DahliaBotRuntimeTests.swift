@@ -1069,14 +1069,14 @@
                 #expect(agent.intakeModel == "intake" && agent.intakeEffort == "low")
             }
 
-            /// Smart routing is off until the user turns it on, and its prompt lists only the models a launch may name.
+            /// Smart routing is on until the user turns it off, and its prompt lists only the models a launch may name.
             @Test func smartRoutingIsSavedAndListsTheModelsToChooseFrom() async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
                 defer { cleanUp(fixture) }
-                #expect(try await !fixture.service.agent(fixture.agentID).smartRouting)
-                try await fixture.service.setAgentSmartRouting(fixture.agentID, true)
                 #expect(try await fixture.service.agent(fixture.agentID).smartRouting)
+                try await fixture.service.setAgentSmartRouting(fixture.agentID, false)
+                #expect(try await !fixture.service.agent(fixture.agentID).smartRouting)
 
                 func model(_ id: String, efforts: [String], hidden: Bool = false) -> CodexModel {
                     CodexModel(
