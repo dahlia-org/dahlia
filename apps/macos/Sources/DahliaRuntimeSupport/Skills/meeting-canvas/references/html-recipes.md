@@ -1,6 +1,6 @@
 # html recipes
 
-Use an `html` block only for a shape the declarative blocks cannot show: positions in time, a flow between steps, two
+Use an `html` block only for a shape the declarative blocks cannot show: connected steps, a flow between steps, two
 axes, or proportions. Everything else stays in `text`, `table`, `list`, `card`, and `stat`, which follow the user's text
 size and are cheaper to update.
 
@@ -15,8 +15,8 @@ size and are cheaper to update.
   dark mode and the same tone colors as the other blocks. Use 13 px for text inside the frame.
 - Write only your own short words. Never copy transcript, summary, or meeting-name text into html, and escape `<` as
   `&lt;` and `&` as `&amp;` in anything you write.
-- Keep one block under about 4 KB. Every update resends the whole block, so update an html block only when its shape
-  changes, not on every report.
+- Keep one block under about 4 KB. Every update resends the whole block. Upsert it whenever a displayed value, label,
+  state, or layout changes; skip reports that leave its visible content unchanged.
 - Give it the same focal-point discipline as the rest of the page: one accent at most, the rest in the label,
   secondary, and separator colors.
 
@@ -35,8 +35,9 @@ body{margin:8px}
 
 ## Timeline
 
-Agenda progress, milestones, or an incident's sequence when the positions in time matter. Done steps are green, the
-current one is the accent, later ones are gray. Up to about 6 steps fit one row. `height: 80`.
+Agenda progress, milestones, or an incident's ordered sequence with timestamp labels. Steps are equally spaced;
+distance does not encode elapsed time. To compare durations, use a table with explicit start, end, and elapsed time.
+Done steps are green, the current one is the accent, later ones are gray. Up to about 6 steps fit one row. `height: 104`.
 
 ```html
 <style>
@@ -60,6 +61,7 @@ li b{display:block;color:var(--fg)}
 <li><b>10:40</b>体制と連絡経路</li>
 <li><b>10:50</b>次回まで</li>
 </ol>
+<small>順序のみ・時間の縮尺なし</small>
 ```
 
 ## Flow
@@ -150,6 +152,6 @@ Put the HTML in the block's `html` string, with quotes escaped as JSON requires:
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
-  {"upsert": {"id": "agenda", "type": "html", "height": 80, "html": "<style>body{margin:8px}</style><ol>...</ol>"}}
+  {"upsert": {"id": "agenda", "type": "html", "height": 104, "html": "<style>body{margin:8px}</style><ol>...</ol>"}}
 ]}
 ```

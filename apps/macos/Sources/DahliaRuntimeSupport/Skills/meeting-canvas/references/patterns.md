@@ -35,8 +35,8 @@ to. The same content as a page: the open point first, one table for the work, th
 ## Following a meeting live
 
 The user glances at it while listening. The current topic is the focal point; agenda progress shows where the meeting
-is; decisions and action items accumulate below. Use the timeline recipe instead of the ordered list when the times
-matter.
+is; decisions and action items accumulate below. Use the timeline recipe for connected steps with timestamp labels;
+its equal spacing shows order, not elapsed time.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
@@ -123,8 +123,9 @@ rank the ideas.
 
 ## A review or retrospective
 
-The timeline recipe shows what happened when; the cause is one short paragraph, because it is an explanation, not a
-list; the actions are a table.
+The timeline recipe shows event order with timestamp labels at equal spacing, not a time scale. Use a table with
+explicit start, end, and elapsed time when comparing durations. The cause is one short paragraph, because it is an
+explanation, not a list; the actions are a table.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
@@ -132,7 +133,7 @@ list; the actions are a table.
   {"upsert": {"id": "impact", "type": "row", "items": [
     {"type": "stat", "value": "47", "unit": "分", "label": "決済が止まった時間", "tone": "critical"},
     {"type": "stat", "value": "312", "unit": "件", "label": "失敗した決済"}]}},
-  {"upsert": {"id": "timeline", "type": "html", "height": 80, "html": "<style>:root{--fg:-apple-system-label;--sub:-apple-system-secondary-label;--line:-apple-system-separator;--accent:-apple-system-control-accent;--positive:-apple-system-green;font-size:13px;color:var(--fg)}body{margin:8px}ol{display:flex;margin:0;padding:4px 0 0;list-style:none}li{flex:1;min-width:0;position:relative;padding:22px 8px 0 0;color:var(--sub);line-height:1.35}li::before{content:\"\";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--line)}li::after{content:\"\";position:absolute;top:5px;left:18px;right:6px;height:2px;background:var(--line)}li:last-child::after{display:none}li b{display:block;color:var(--fg)}.now{color:var(--fg)}.now::before{background:var(--accent)}</style><ol><li><b>14:02</b>証明書の期限切れ</li><li><b>14:05</b>決済が失敗し始める</li><li class=\"now\"><b>14:31</b>原因を特定</li><li><b>14:49</b>証明書を更新し復旧</li></ol>"}},
+  {"upsert": {"id": "timeline", "type": "html", "height": 104, "html": "<style>:root{--fg:-apple-system-label;--sub:-apple-system-secondary-label;--line:-apple-system-separator;--accent:-apple-system-control-accent;--positive:-apple-system-green;font-size:13px;color:var(--fg)}body{margin:8px}ol{display:flex;margin:0;padding:4px 0 0;list-style:none}li{flex:1;min-width:0;position:relative;padding:22px 8px 0 0;color:var(--sub);line-height:1.35}li::before{content:\"\";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--line)}li::after{content:\"\";position:absolute;top:5px;left:18px;right:6px;height:2px;background:var(--line)}li:last-child::after{display:none}li b{display:block;color:var(--fg)}.now{color:var(--fg)}.now::before{background:var(--accent)}</style><ol><li><b>14:02</b>証明書の期限切れ</li><li><b>14:05</b>決済が失敗し始める</li><li class=\"now\"><b>14:31</b>原因を特定</li><li><b>14:49</b>証明書を更新し復旧</li></ol><small>順序のみ・時間の縮尺なし</small>"}},
   {"upsert": {"id": "cause", "type": "text", "text": "**原因**　証明書の更新が手作業で、期限の通知が退職者のメールに届いていた。"}},
   {"upsert": {"id": "actions", "type": "table", "rows": [["再発防止", "担当", "期限"], ["証明書の自動更新", "インフラ 中村", "12/6"], ["期限の通知先をチームのアドレスに", "インフラ 中村", "今日"]]}}
 ]}

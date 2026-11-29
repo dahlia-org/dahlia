@@ -46,7 +46,7 @@ Knowing what the app draws explains most of the rules below.
 | Items with two or more attributes (action items with owner and due date, risks with impact, terms with meaning) | `table` |
 | A comparison of options against criteria | `table`, options as columns, criteria as rows; bold the chosen option or the deciding cell |
 | A plain set of points with no attributes | `text` with `- ` bullets, or one `list` with a head when it needs to stand apart |
-| A sequence (agenda progress, milestones, incident timeline) | `list` with `ordered: true`, or the timeline recipe when time positions matter |
+| A sequence (agenda progress, milestones, incident timeline) | `list` with `ordered: true`, or the timeline recipe for connected, equally spaced steps with timestamp labels; compare durations in a table with explicit start, end, and elapsed time |
 | A process, data flow, or who hands what to whom | the flow recipe |
 | Positioning on two axes (impact vs. effort, urgency vs. importance) | the matrix recipe |
 | Proportions or progress against a total | the bars recipe; a single ratio can be a `stat` with `unit: "%"` |
