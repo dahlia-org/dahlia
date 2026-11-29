@@ -13,15 +13,26 @@ final class AgentLearningSettingsModel {
     var scheduleStates: [String: String] = [:]
     var error: String?
     var isBusy = false
+    /// The agent whose own notes this shows, in its panel; nil for Settings, the memory every chat shares.
+    let agentID: String?
 
-    init() {}
+    init(agentID: String? = nil) {
+        self.agentID = agentID
+    }
+
+    /// The tool target an entry of this model is changed through.
+    func store(_ target: String) -> String {
+        agentID == nil ? target : "agent"
+    }
+
     func refresh() async {
         do {
             let memory = try await PiChatService.shared.memoryService()
             let schedule = try await PiChatService.shared.scheduleService()
             let key = AppAccount.key
+            let agentID = agentID
             let loaded = try await Task.detached {
-                let rows = try schedule.list(account: key)
+                let rows = agentID == nil ? try schedule.list(account: key) : []
                 let states = try schedule.dbQueue.read { db in
                     try Dictionary(uniqueKeysWithValues: rows.map { row in
                         try (
@@ -35,14 +46,14 @@ final class AgentLearningSettingsModel {
                         )
                     })
                 }
-                let changes = try memory.changes(account: key)
+                let changes = try memory.changes(account: key, agent: agentID)
                 let previews = Dictionary(uniqueKeysWithValues: changes.map { change in
                     (change.id, (
                         before: change.before.map { Self.preview($0, kind: change.kind) },
                         after: change.after.map { Self.preview($0, kind: change.kind) }
                     ))
                 })
-                return try (memory.entries(account: key), changes, rows, states, previews)
+                return try (memory.entries(account: key, agent: agentID), changes, rows, states, previews)
             }.value
             memories = loaded.0
             changes = loaded.1
@@ -85,12 +96,16 @@ final class AgentLearningSettingsModel {
                 ])
             let service = try await PiChatService.shared.memoryService()
             let key = AppAccount.key
+            let agentID = agentID
+            let store = store(target)
             let result = try await Task.detached {
                 try service.execute(
-                    .object(["target": .string(target), "operations": .array([operation])]),
+                    .object(["target": .string(store), "operations": .array([operation])]),
                     account: key,
                     thread: nil,
-                    createdBy: "user"
+                    createdBy: "user",
+                    agent: agentID,
+                    selected: entry.map { [$0] } ?? []
                 )
             }.value
             if result
@@ -103,19 +118,24 @@ final class AgentLearningSettingsModel {
         await perform {
             let service = try await PiChatService.shared.memoryService()
             let key = AppAccount.key
+            let agentID = agentID
+            let stores = ["user", "memory"].map { (target: $0, store: store($0)) }
             try await Task.detached {
-                for target in ["user", "memory"] {
-                    let operations = entries.filter { $0.target == target }.map { JSONValue.object([
+                for (target, store) in stores {
+                    let selected = entries.filter { $0.target == target }
+                    let operations = selected.map { JSONValue.object([
                         "action": .string("remove"),
                         "old_text": .string($0.content),
                     ])
                     }
                     guard !operations.isEmpty else { continue }
                     let result = try service.execute(
-                        .object(["target": .string(target), "operations": .array(operations)]),
+                        .object(["target": .string(store), "operations": .array(operations)]),
                         account: key,
                         thread: nil,
-                        createdBy: "user"
+                        createdBy: "user",
+                        agent: agentID,
+                        selected: selected
                     )
                     if result
                         .objectValue?["success"] ==

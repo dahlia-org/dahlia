@@ -117,6 +117,25 @@ network.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
+## Memory
+
+- Settings → Memory / メモリー holds what every chat and agent uses: who the user is and shared notes. Each agent also
+  keeps its own memory, what it learned in its role, under Memory / メモリー in its right-panel settings, below SOUL.md.
+  Other chats do not use an agent's memory automatically. Both pages list, add, edit, delete, and undo changes.
+- Identical entries saved by older versions stay intact. Edit or delete the selected entry from the list to correct
+  them; other entries remain usable. An undo that would recreate a duplicate is refused.
+- Tell any chat or agent "覚えておいて" (remember this). An agent decides where it belongs and says where it applies; say
+  "ほかのチャットでも" (for every chat), "このエージェントだけにして" (only for this agent), or "今のは忘れて" (forget that)
+  to correct it. A correction made in either page reaches open conversations from their next message, including after
+  the same Pi session is reloaded.
+- Only the user's own messages change the shared memory. Runs the user did not start (an agent's event notices, the
+  tasks it launches, the helpers it delegates to) never do, and the memory review reads only the user's runs. An agent
+  changes its own memory without asking, and the user can undo it from its history.
+- Turning off Use memory / メモリーを使う stops every chat and agent from using or updating memory; saved entries stay.
+  Automatic memory corrections are supplied only to model requests, so resuming the same conversation with memory off
+  does not replay them from its history. Updates to SOUL.md remain part of the conversation independently.
+  Deleting an agent deletes its memory, not the shared memory.
+
 ## Memory and skill reviews
 
 - Memory and skill reviews track their progress separately for the app account. Each snapshot reads the conversation
@@ -246,7 +265,7 @@ Existing agents keep their saved choice; a change takes effect the next time the
 | MCP resources | Registered servers | None | None | None |
 | Web search | When Web Access is installed | None | None | None |
 | Skills | Use, create, edit | None | Only the intake procedure | Read only |
-| Memory | Read and write (when on) | Read only | None | Read only |
+| Memory | Shared memory: read; write in your own messages (when on) | Its own memory: read and write. Shared memory: read; write in your own messages | None | Read only |
 | Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None | None |
 | Writes to other services | Follow the approval mode | Never | Never | Never |
 

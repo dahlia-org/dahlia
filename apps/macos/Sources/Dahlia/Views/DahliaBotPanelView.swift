@@ -177,7 +177,8 @@ struct DahliaBotPanelView: View {
         soulSection(deleting: agent)
     }
 
-    /// `SOUL.md`; its footer, the last thing in the settings, holds deleting the agent, outside a group as Orca's.
+    /// `SOUL.md`, then what the agent learned; the last footer holds deleting the agent, outside a group as Orca's.
+    @ViewBuilder
     private func soulSection(deleting agent: AgentRecord?) -> some View {
         Section {
             soulContent
@@ -186,11 +187,12 @@ struct DahliaBotPanelView: View {
                 Text(L10n.agentBotSoul).font(.dahliaSectionHeader)
                 SettingsInfoButton(help: L10n.agentBotSoulHelp)
             }
-        } footer: {
-            if let agent {
+        }
+        if let agent {
+            AgentMemorySection(agentID: agent.id) {
                 DeleteAgentButton { agents.pendingDeletion = agent }
-                    .padding(.top, 12)
             }
+            .id(agent.id)
         }
     }
 

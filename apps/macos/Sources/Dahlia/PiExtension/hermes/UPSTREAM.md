@@ -18,7 +18,12 @@ and `cron/scheduler_prompt.py` (`_CRON_HINT`, `_SELF_CONTEXT_INTRO`). These stri
 | combined | 8687 | 3582eec1d1736d8501ba99122ad257595328a56fcff477db9d74e8d7163b9c7a |
 
 `tools.json` evaluates MEMORY_SCHEMA and CRONJOB_SCHEMA from tools/memory_tool.py and tools/cronjob_tools.py.
-The memory schema and description are unchanged. Dahlia calls the cron tool `cronjob`
+The memory schema and description are unchanged in the file. At registration (`learning-tools.ts`), Dahlia replaces
+"Memory is injected into every future turn" with "Saved memory reaches every conversation from its next message",
+since an open conversation is told about changes on its next turn, and an agent's thread gets Dahlia's own schema
+(`agentMemorySchema`: the `agent` target and the `move` action). Dahlia appends `AgentMemoryService.grounding` (who the
+user is comes only from the user's own messages) after `memory_guidance` and the memory review prompt; the strings in
+`prompts.json` stay unchanged. Dahlia calls the cron tool `cronjob`
 (as agreed in the plan; this upstream revision calls it `cronjob_manage`). Its properties
 are limited to action, job_id, schedule, prompt, name and skills; actions are restricted
 to create/list/update/pause/resume/remove/run. Its descriptions are adapted to advertise only Dahlia's accepted schedule forms and

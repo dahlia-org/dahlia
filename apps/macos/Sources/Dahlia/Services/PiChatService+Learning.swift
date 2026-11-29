@@ -3,6 +3,10 @@ import Foundation
 import GRDB
 
 extension PiChatService {
+    static let learningToolMethods = [
+        "context_update", "memory", "skills_list", "skill_view", "skill_manage", "cronjob", "cronjobCommit", "scheduledTool", "optimizerInput",
+    ]
+
     struct ScheduleApproval {
         let payload: JSONValue
         let tools: [String]
@@ -62,14 +66,11 @@ extension PiChatService {
             return .bool(session.profile == .scheduled && name.hasPrefix("mcp__") && payload.objectValue?["readOnly"] == .bool(true)
                 && mcpSettings().allowsScheduledTool(name, grants: session.allowedTools))
         }
+        if method == "context_update" { return turnContextUpdate(threadID: threadID, processID: processID) }
         guard session.profile.allows(method) else { throw HermesLearning.failure("Tool unavailable for this execution profile.") }
         switch method {
         case "memory":
-            guard AgentLearningSettings.memoryEnabled(account) else { throw HermesLearning.failure("Memory is disabled.") }
-            if turn.run.origin == "user" {
-                try learningReset(thread: threadID, column: "memoryTurns")
-            }
-            return try memoryService().execute(payload, account: account, thread: threadID)
+            return try memoryTool(payload, profile: session.profile, run: turn.run, threadID: threadID, account: account)
         case "skills_list", "skill_view", "skill_manage":
             let service = try skillService()
             try await service.setCatalog(runtime.skills(), account: account)
@@ -144,6 +145,23 @@ extension PiChatService {
         }
     }
 
+    private func memoryTool(
+        _ payload: JSONValue, profile: PiExecutionProfile, run: ChatRunRecord, threadID: String, account: String
+    ) throws -> JSONValue {
+        guard AgentLearningSettings.memoryEnabled(account) else { throw HermesLearning.failure("Memory is disabled.") }
+        if run.origin == "user" {
+            try learningReset(thread: threadID, column: "memoryTurns")
+        }
+        // An agent writes its own notes from its current thread; the tasks it delegates only read them.
+        var agentID: String?
+        if profile == .bot {
+            guard let agent = agent(currentThread: threadID) else { throw HermesLearning.failure("Only the agent's own thread saves memory.") }
+            agentID = agent.id
+        }
+        // A run the user did not start, as from mail or a task, never changes what every chat is given.
+        return try memoryService().execute(payload, account: account, thread: threadID, agent: agentID, shared: run.origin == "user")
+    }
+
     func learningCount(thread: String, column: String) throws {
         // Dahlia Bot's threads read mail and other external text, so they never feed memory or skill reviews.
         guard ["memoryTurns", "skillIterations"].contains(column), !isBotThread(thread) else { return }
@@ -192,7 +210,9 @@ extension PiChatService {
                 skipped = try Self.skipRepeatedlyFailedRange(threadID: run.threadID, kind: kind, db: db) || skipped
                 // Pi RPC has no supported clone/fork command that can annotate individual mixed-origin messages.
                 // Use the planned GRDB fallback; the transcript retains sequence and immutable run provenance.
-                guard let range = try Self.reviewConversation(threadID: run.threadID, after: Self.reviewedSequence(run.threadID, kind, db), db: db)
+                guard let range = try Self.reviewConversation(
+                    threadID: run.threadID, after: Self.reviewedSequence(run.threadID, kind, db), userOnly: kind == .memory, db: db
+                )
                 else { continue }
                 let snapshot = ReviewSnapshot(
                     conversation: range.conversation,
@@ -220,18 +240,32 @@ extension PiChatService {
         }
     }
 
-    /// The items after `position`, oldest first, up to the character limit; nil when there are none.
+    /// The items after `position`, oldest first, up to the character limit; nil when there are none. With `userOnly`, as
+    /// for memory, the items of runs the user did not start (a task's, a notice's) are passed over: what every chat is
+    /// given never comes from them.
     nonisolated static func reviewConversation(
-        threadID: String, after position: Int64, limit: Int = reviewSnapshotCharacterLimit, db: Database
+        threadID: String,
+        after position: Int64,
+        through: Int64? = nil,
+        limit: Int = reviewSnapshotCharacterLimit,
+        userOnly: Bool = false,
+        db: Database
     ) throws -> (conversation: String, throughSeq: Int64, isComplete: Bool)? {
         let rows = try Row.fetchCursor(db, sql: """
-        SELECT i.seq,i.data,r.origin FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID WHERE i.threadID=? AND i.seq>? ORDER BY i.seq
-        """, arguments: [threadID, position])
+        SELECT i.seq,i.data,r.origin FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID
+        WHERE i.threadID=? AND i.seq>? AND (? IS NULL OR i.seq<=?) ORDER BY i.seq
+        """, arguments: [threadID, position, through, through])
         var items: [String] = []
         var used = 0
         var throughSeq: Int64?
         var isComplete = true
         while let row = try rows.next() {
+            let origin: String? = row["origin"]
+            let seq: Int64 = row["seq"]
+            if userOnly, origin != "user" {
+                throughSeq = seq
+                continue
+            }
             var data: String = row["data"]
             let fits = used + data.count <= limit
             guard fits || items.isEmpty else {
@@ -240,8 +274,6 @@ extension PiChatService {
             }
             // An item longer than the whole limit is cut, so the position can still move past it.
             if !fits { data = String(data.prefix(limit)) }
-            let origin: String? = row["origin"]
-            let seq: Int64 = row["seq"]
             items.append("<item seq=\"\(seq)\" source=\"\(origin == "user" ? "user-conversation" : "machine-or-unknown")\">\n\(data)\n</item>")
             used += data.count
             throughSeq = seq
@@ -250,6 +282,7 @@ extension PiChatService {
                 break
             }
         }
+        guard !items.isEmpty else { return nil }
         return throughSeq.map { (items.joined(separator: "\n"), $0, isComplete) }
     }
 
@@ -358,7 +391,29 @@ extension PiChatService {
         }
     }
 
-    private func runReview(_ job: AgentReviewRecord) async {
+    /// Rebuild memory input at the claim boundary, including snapshots queued before user-origin filtering existed.
+    /// The durable item range supplies provenance; text inside an old snapshot is never trusted to supply it.
+    func claimReview(_ candidate: AgentReviewRecord, kind: String) throws -> AgentReviewRecord? {
+        try history().dbQueue.write { db in
+            guard var job = try AgentReviewRecord.fetchOne(db, key: candidate.id), job.status == "pending" else { return nil }
+            if kind == "memory" {
+                var snapshot = try JSONDecoder().decode(ReviewSnapshot.self, from: Data(job.snapshot.utf8))
+                let range = try Self.reviewConversation(
+                    threadID: job.threadID, after: Self.reviewedSequence(job.threadID, .memory, db),
+                    through: job.throughSeq, userOnly: true, db: db
+                )
+                snapshot.conversation = range?.conversation ?? ""
+                job.snapshot = try HermesLearning.json(snapshot)
+                job.throughSeq = range?.throughSeq ?? job.throughSeq
+            }
+            job.kind = kind
+            job.status = "running"
+            try job.update(db)
+            return job
+        }
+    }
+
+    func runReview(_ job: AgentReviewRecord) async {
         defer { reviewTask = nil
             activeReview = nil
         }
@@ -373,24 +428,24 @@ extension PiChatService {
                 try splitCombinedReview(job)
                 return
             }
+            guard let job = try claimReview(job, kind: kind) else { return }
+            let snapshot = try JSONDecoder().decode(ReviewSnapshot.self, from: Data(job.snapshot.utf8))
+            if kind == "memory", snapshot.conversation.isEmpty {
+                try finishReview(job, status: "completed")
+                return
+            }
             let reviewKind: AgentLearningSettings.ReviewKind = kind == "memory" ? .memory : .skill
             let models = try await runtime.models(forceRefresh: false)
             guard let model = AgentLearningSettings.prepareReviewModel(job.accountID, kind: reviewKind, models: models)
             else { throw PiRuntimeError.requestedModelUnavailable("") }
             let effort = AgentLearningSettings.reviewEffort(job.accountID, kind: reviewKind)
             let memoryEnabled = kind != "skill"
-            let snapshot = try JSONDecoder().decode(ReviewSnapshot.self, from: Data(job.snapshot.utf8))
             let work = try agentLocator.agentURL()
             var environment = snapshot.environment
             environment["DAHLIA_PI_MEMORY_ENABLED"] = kind == "skill" || !memoryEnabled ? "0" : "1"
             let args = snapshot.arguments
                 .isEmpty ? ["--system-prompt", Self.systemPrompt, "--tools", "memory,skills_list,skill_view,skill_manage"] : snapshot
                 .launchArguments(memoryEnabled: memoryEnabled)
-            let claimed = try await history().dbQueue.write { db in
-                try db.execute(sql: "UPDATE agent_reviews SET status='running' WHERE id=? AND status='pending'", arguments: [job.id])
-                return db.changesCount == 1
-            }
-            guard claimed else { return }
             let connection = try await runtime.connect(
                 .init(mode: .chat, cwd: work, arguments: ["--no-session"] + args, environment: environment, profile: .review)
             ) { [weak self] method, payload in
@@ -412,7 +467,8 @@ extension PiChatService {
                 let state = try await connection.request("get_state")
                 let window = state.objectValue?["model"]?.objectValue?["contextWindow"]?.intValue
                 let tokenBudget = window.map { min(600_000.0, Double($0) * 0.75) } ?? 120_000
-                let prompt = (HermesLearning.prompts[kind + "_review_prompt"] ?? "") +
+                let prompt = (HermesLearning.prompts[kind + "_review_prompt"] ?? "")
+                    + (kind == "skill" ? "" : "\n\n" + AgentMemoryService.grounding) +
                     "\n\nYou can only call " + (kind == "skill" ? "skill " : "memory and skill ") +
                     "management tools. Other tools will be denied at runtime — do not attempt them.\n\n<conversation_snapshot>\n" +
                     snapshot.conversation + "\n</conversation_snapshot>"

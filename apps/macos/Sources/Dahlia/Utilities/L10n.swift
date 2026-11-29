@@ -308,6 +308,13 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentMemoryEnvironment: String { String(localized: "settings.agents.learning.agentMemoryEnvironment", bundle: bundle) }
     static var agentMemoryUserExample: String { String(localized: "settings.agents.learning.agentMemoryUserExample", bundle: bundle) }
     static var agentMemoryEnvironmentExample: String { String(localized: "settings.agents.learning.agentMemoryEnvironmentExample", bundle: bundle) }
+    static var agentNotes: String { String(localized: "settings.agents.learning.agentNotes", bundle: bundle) }
+    static var agentNotesExample: String { String(localized: "settings.agents.learning.agentNotesExample", bundle: bundle) }
+    static var agentNotesEmpty: String { String(localized: "settings.agents.learning.agentNotesEmpty", bundle: bundle) }
+    static var agentNotesHelp: String { String(localized: "settings.agents.learning.agentNotesHelp", bundle: bundle) }
+    static var agentNotesOpenSharedMemory: String { String(localized: "settings.agents.learning.agentNotesOpenSharedMemory", bundle: bundle) }
+    static var agentNotesDisabled: String { String(localized: "settings.agents.learning.agentNotesDisabled", bundle: bundle) }
+    static var agentMemoryAgentNotesNote: String { String(localized: "settings.agents.learning.agentMemoryAgentNotesNote", bundle: bundle) }
     static var agentMemoryByUser: String { String(localized: "settings.agents.learning.agentMemoryByUser", bundle: bundle) }
     static var agentMemoryByAgent: String { String(localized: "settings.agents.learning.agentMemoryByAgent", bundle: bundle) }
     static var agentMemoryClear: String { String(localized: "settings.agents.learning.agentMemoryClear", bundle: bundle) }

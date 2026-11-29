@@ -57,8 +57,10 @@
             let job = try await store.dbQueue.read { db in
                 try #require(try AgentReviewRecord.fetchOne(db, sql: "SELECT * FROM agent_reviews"))
             }
-            #expect(job.snapshot.contains("unknown origin") && job.snapshot.contains("human statement") && job.snapshot.contains("machine statement"))
-            #expect(job.snapshot.contains("machine-or-unknown") && job.snapshot.contains("user-conversation"))
+            // Memory reads only what the user's own runs hold; a task's or an unknown run's items never become memory.
+            #expect(job.kind == "memory" && job.snapshot.contains("human statement"))
+            #expect(!job.snapshot.contains("unknown origin") && !job.snapshot.contains("machine statement"))
+            #expect(job.snapshot.contains("user-conversation") && !job.snapshot.contains("machine-or-unknown"))
             #expect(try store.thread(id: thread, accountID: "synthetic").memoryTurns == 0)
             let memory = AgentMemoryService(dbQueue: store.dbQueue)
             _ = try memory.execute(
@@ -153,10 +155,9 @@
             var record = ChatThreadRecord(id: thread, accountID: account, title: "test", createdAt: .now, updatedAt: .now)
             record.memoryTurns = 10
             record.skillIterations = 10
-            // A review needs something to read; a thread without items queues none.
-            try store.createThread(record, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])])
+            try store.createThread(record)
             let id = UUID.v7()
-            let run = ChatRunRecord(
+            let run = try store.enqueueRun(ChatRunRecord(
                 id: id,
                 threadID: thread,
                 rootRunID: id,
@@ -166,6 +167,10 @@
                 effort: "high",
                 approvalMethod: "ask",
                 createdAt: .now
+            ))
+            // A review needs something to read; a thread without items queues none.
+            try store.appendItems(
+                threadID: thread, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])], runID: run.id
             )
             let chat = PiChatService(historyStore: store)
             try await chat.enqueueReview(run, account: account)
@@ -199,6 +204,83 @@
             #expect(try await store.dbQueue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM jobs_background WHERE indexKind='review'") } == 2)
         }
 
+        @Test(arguments: ["memory", "combined"], [true, false])
+        func claimingQueuedMemoryReviewsRechecksDurableProvenance(kind: String, hasUserItem: Bool) async throws {
+            let store = try store()
+            let thread = UUID.v7().uuidString
+            try store.createThread(ChatThreadRecord(id: thread, accountID: "synthetic", title: "test", createdAt: .now, updatedAt: .now))
+            func append(_ origin: String, _ text: String) throws {
+                var run = ChatRunRecord(
+                    id: .v7(), threadID: thread, rootRunID: .v7(), status: "completed", input: "",
+                    effort: "medium", approvalMethod: "ask", createdAt: .now
+                )
+                run.rootRunID = run.id
+                run.origin = origin
+                _ = try store.enqueueRun(run)
+                try store.appendItems(
+                    threadID: thread,
+                    items: [.object(["type": .string("message"), "role": .string("user"), "content": .string(text)])], runID: run.id
+                )
+            }
+            try append(hasUserItem ? "user" : "thread", "FIRST_ITEM")
+            try append("thread", "MACHINE_ITEM")
+            let snapshot = PiChatService.ReviewSnapshot(
+                conversation: "FIRST_ITEM MACHINE_ITEM", arguments: [], environment: [:], memoryPrompt: nil
+            )
+            var legacy = try AgentReviewRecord(
+                id: UUID.v7().uuidString, accountID: "synthetic", threadID: thread, kind: kind,
+                snapshot: HermesLearning.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
+            )
+            legacy.throughSeq = 1
+            let queued = legacy
+            try await store.dbQueue.write { try queued.insert($0) }
+            try append("user", "AFTER_SNAPSHOT")
+            let chat = PiChatService(historyStore: store)
+            if kind == "combined" {
+                try await chat.splitCombinedReview(legacy)
+                legacy = try await store.dbQueue.read {
+                    try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='memory'"))
+                }
+            }
+            let claimed = try #require(try await chat.claimReview(legacy, kind: "memory"))
+            let filtered = try JSONDecoder().decode(PiChatService.ReviewSnapshot.self, from: Data(claimed.snapshot.utf8))
+            #expect(filtered.conversation.contains("FIRST_ITEM") == hasUserItem)
+            #expect(!filtered.conversation.contains("MACHINE_ITEM") && !filtered.conversation.contains("AFTER_SNAPSHOT"))
+            #expect(claimed.status == "running" && claimed.throughSeq == 1)
+            #expect(try await chat.claimReview(legacy, kind: "memory") == nil)
+            if kind == "combined" {
+                let skill = try await store.dbQueue.read {
+                    try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='skill'"))
+                }
+                #expect(skill.snapshot == legacy.snapshot)
+            }
+        }
+
+        @Test(arguments: ["memory", "combined"])
+        func emptyLegacyMemoryReviewCompletesWithoutDiscoveringModels(kind: String) async throws {
+            let store = try store()
+            let account = "empty-review-\(UUID())"
+            let thread = UUID.v7().uuidString
+            try store.createThread(ChatThreadRecord(id: thread, accountID: account, title: "test", createdAt: .now, updatedAt: .now))
+            let snapshot = PiChatService.ReviewSnapshot(conversation: "legacy unknown origin", arguments: [], environment: [:], memoryPrompt: nil)
+            let legacy = try AgentReviewRecord(
+                id: UUID.v7().uuidString, accountID: account, threadID: thread, kind: kind,
+                snapshot: HermesLearning.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
+            )
+            try await store.dbQueue.write { try legacy.insert($0) }
+            let pi = TestPiRuntime { _ in TestPiTransport(reply: TestPiRuntime.modelsReply([])) }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let chat = PiChatService(runtime: pi.service, historyStore: store)
+            if kind == "combined" { try await chat.splitCombinedReview(legacy) }
+            let memory = try await store.dbQueue.read {
+                try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='memory'"))
+            }
+            await chat.runReview(memory)
+            let result = try await store.dbQueue.read { try AgentReviewRecord.fetchOne($0, key: memory.id) }
+            #expect(result?.status == "completed")
+            #expect(pi.launches.all.isEmpty)
+        }
+
         @Test func disabledReviewLaunchOmitsOnlyFrozenMemoryInjection() {
             let snapshot = PiChatService.ReviewSnapshot(
                 conversation: "history",
@@ -220,7 +302,8 @@
             }
             await #expect(throws: (any Error).self) {
                 try await pi.service.connect(
-                    .init(mode: .chat, cwd: pi.rootURL, environment: ["DAHLIA_PI_MEMORY_ENABLED": "1"], profile: .review))
+                    .init(mode: .chat, cwd: pi.rootURL, environment: ["DAHLIA_PI_MEMORY_ENABLED": "1"], profile: .review)
+                )
             }
             #expect(pi.launches.all.isEmpty)
             await pi.service.shutdown()
@@ -314,8 +397,13 @@
                 .object(["action": .string("create"), "schedule": .string("30m"), "prompt": .string("Read only")]),
                 account: "local",
                 approved: true,
-                tools: AgentMCPSettings.scheduledToolGrants(["mcp__approved__read"], connections: connectors.mcpConnectionIDs, servers: connectors.scheduledServers)
-                    + ["mcp__mail__work__read"] + ["mail", "mail__work"].compactMap { connectors.mcpConnectionIDs[$0].map { "connection|mcp__mail__work__read|\($0)" } },
+                tools: AgentMCPSettings.scheduledToolGrants(
+                    ["mcp__approved__read"],
+                    connections: connectors.mcpConnectionIDs,
+                    servers: connectors.scheduledServers
+                )
+                    + ["mcp__mail__work__read"] + ["mail", "mail__work"]
+                    .compactMap { connectors.mcpConnectionIDs[$0].map { "connection|mcp__mail__work__read|\($0)" } },
                 now: now
             )
             try schedules.tick(account: "local", now: now.addingTimeInterval(1801))
