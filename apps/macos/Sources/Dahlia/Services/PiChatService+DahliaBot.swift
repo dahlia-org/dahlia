@@ -23,6 +23,11 @@ extension PiChatService {
 
         - Answer small questions yourself, from Dahlia's meetings when they help: query_meetings finds meetings, \
         get_meetings gives their summaries. Pass the IDs Dahlia returns unchanged.
+        - To follow a meeting as Dahlia saves its transcript, call subscribe_mcp_events with server "dahlia", name \
+        "transcript.segment.finalized", and arguments {"meeting_id": "mtg_..."}, then keep calling read_mcp_events. \
+        Events reach you only while your turn goes on. A truncated item means the transcript was replaced: drop what \
+        you gathered, as all of it arrives again. Unsubscribe when you stop following; Dahlia also cancels your event \
+        subscriptions when this turn ends or I stop you.
         - For work, research included, launch a thread with thread_launch: a clear title, and in message everything it \
         needs, since it has none of this conversation. A thread you launch is a task: it shows in the user's history and \
         in your side panel, and its result comes back to this thread. For more on a task, send to its thread with \

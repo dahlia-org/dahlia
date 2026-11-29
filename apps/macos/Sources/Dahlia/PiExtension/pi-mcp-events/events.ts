@@ -62,6 +62,7 @@ export function createEvents() {
   const channels = new Map<string, Channel>();
   const subscriptions = new Map<string, Subscription>();
   const lifetime = new AbortController();
+  let subscriptionLifetime = new AbortController();
 
   const end = (subscription: Subscription, reason: string, error?: unknown) => {
     if (subscription.ended) return;
@@ -313,7 +314,7 @@ export function createEvents() {
     /** Subscribes by push, or by poll when the server does not offer push for the event, and returns the ID to read with. */
     async subscribe(server: string, name: string, args: object = {}, cursor: string | null = null, signal?: AbortSignal) {
       const controller = new AbortController();
-      signal = AbortSignal.any([lifetime.signal, ...(signal ? [signal] : [])]);
+      signal = AbortSignal.any([lifetime.signal, subscriptionLifetime.signal, ...(signal ? [signal] : [])]);
       const channel = await channelOf(server, signal);
       const subscription: Subscription = { server, cursor, items: [], ended: false, controller, cancel: () => controller.abort() };
       const id = randomUUID();
@@ -376,9 +377,16 @@ export function createEvents() {
       return true;
     },
 
+    /** Ends this batch of subscriptions, including openings, while keeping the MCP connections usable. */
+    cancelSubscriptions() {
+      subscriptionLifetime.abort();
+      subscriptionLifetime = new AbortController();
+      for (const id of [...subscriptions.keys()]) this.unsubscribe(id);
+    },
+
     closeAll() {
       lifetime.abort();
-      for (const id of [...subscriptions.keys()]) this.unsubscribe(id);
+      this.cancelSubscriptions();
     },
   };
 }

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -363,6 +364,8 @@ def gateway(script, requests, triage=False):
                 return
             index = sum("questions" not in request["body"] for request in requests) - 1
             step = script[min(index, len(script) - 1)]
+            if callable(step):
+                step = step(body)
             if "error" in step:
                 body = json.dumps({"error": {"message": step["error"]}}).encode()
                 self.send_response(401)
@@ -402,7 +405,7 @@ def gateway(script, requests, triage=False):
 
 def run(pi, mode, script, arguments, environment, approval="accept", approval_mode="ask", api="openai-responses", mcp_servers=None,
         compat=None, auth=None, triage=False, prompts=1, bridge_answers=None, steer_message=None, web_access=None,
-        project_mcp_servers=None):
+        project_mcp_servers=None, abort_on_tool=None, on_settled=None):
     """Runs prompts; returns gateway requests, tool results, bridge calls, and whether ../outside.txt exists."""
     requests, tool_results, bridge = [], [], []
     server = gateway(script, requests, triage=triage)
@@ -483,6 +486,8 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
         steered = False
         for line in process.stdout:
             record = json.loads(line)
+            if record.get("type") == "tool_execution_start" and record.get("toolName") == abort_on_tool:
+                send({"id": "stop", "type": "abort"})
             if steer_message and not steered and record.get("type") == "tool_execution_start":
                 send({"id": "steer", "type": "steer", "message": steer_message})
                 steered = True
@@ -497,6 +502,8 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
             elif record.get("type") == "tool_execution_end":
                 tool_results.append("".join(part.get("text", "") for part in record["result"]["content"]))
             elif record.get("type") == "agent_settled":
+                if on_settled:
+                    on_settled()
                 prompts -= 1
                 if prompts == 0:
                     break
@@ -833,7 +840,13 @@ for line in sys.stdin:
 
 
 def scoped_mcp_events(pi):
-    # pi-mcp-events runs events/* on the connection Pi's MCP client holds; only this chat's servers may be named.
+    # pi-mcp-events runs events/* on the connection Pi's MCP client holds; only this chat's servers may be named. An
+    # agent (the bot profile) follows meetings with the same tools.
+    for profile in ("interactive", "bot"):
+        scoped_mcp_events_in(pi, profile)
+
+
+def scoped_mcp_events_in(pi, profile):
     with tempfile.TemporaryDirectory() as temporary:
         selected, foreign = Path(temporary) / "selected.log", Path(temporary) / "foreign.log"
         script = """import json,sys
@@ -862,7 +875,7 @@ for line in sys.stdin:
             {"tool": "list_mcp_events", "args": {"server": "selected"}},
             {"tool": "subscribe_mcp_events", "args": {"server": "selected", "name": "EVENT_TYPE_MARKER"}},
             {"text": "done"}], ["--no-session", "--approve", *CHAT_EXTENSIONS, "--tools", "list_mcp_events,subscribe_mcp_events"],
-            {"DAHLIA_PI_MCP_SERVERS": '["selected"]'}, mcp_servers={"selected": config(selected)},
+            {"DAHLIA_PI_MCP_SERVERS": '["selected"]', "DAHLIA_PI_PROFILE": profile}, mcp_servers={"selected": config(selected)},
             project_mcp_servers={"foreign": config(foreign)})
         assert len(results) == 4 and "EVENT_TYPE_MARKER" in results[2] and "subscription_id" in results[3], results
         assert all("explicit server" in result for result in results[:2]), results
@@ -870,7 +883,59 @@ for line in sys.stdin:
         assert "events/" not in foreign.read_text() and "server/discover" not in foreign.read_text(), foreign.read_text()
         assert "events/list" in selected.read_text() and "events/stream" in selected.read_text(), selected.read_text()
         assert not any(method == "approval" for method, _ in bridge), bridge
-    print("PASS: event tools reach only a registered server, on the connection Pi's MCP client holds")
+    print(f"PASS: {profile} event tools reach only a registered server, on the connection Pi's MCP client holds")
+
+
+def agent_mcp_event_lifetime(pi):
+    # Keep the Pi process and MCP connection open across Stop/normal completion and a fresh follow turn.
+    for stopped in (False, True):
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "events.log"
+            script = """import json,sys
+from pathlib import Path
+for line in sys.stdin:
+    msg=json.loads(line)
+    with Path(sys.argv[1]).open('a') as log: log.write(json.dumps(msg)+'\\n')
+    method=msg.get('method')
+    if method=='events/stream':
+        reply={'method':'notifications/events/active','params':{'cursor':None,'_meta':{'io.modelcontextprotocol/subscriptionId':msg['id']}}}
+    elif 'id' in msg:
+        result=({'protocolVersion':'2024-11-05','capabilities':{'tools':{}},'serverInfo':{'name':'fixture','version':'1'}} if method=='initialize' else
+                {'capabilities':{'extensions':{'io.modelcontextprotocol/events':{}}}} if method=='server/discover' else {'tools':[]})
+        reply={'id':msg['id'],'result':result}
+    else: continue
+    print(json.dumps({'jsonrpc':'2.0',**reply}),flush=True)
+"""
+            subscribe = {"tool": "subscribe_mcp_events", "args": {"server": "selected", "name": "speech"}}
+
+            def read_subscription(body):
+                output = next(item["output"] for item in reversed(body["input"]) if item.get("type") == "function_call_output")
+                subscription = json.loads(output)["subscription_id"]
+                return {"tool": "read_mcp_events", "args": {"subscription_id": subscription, "wait_seconds": 50}}
+
+            completions = []
+
+            def check_cancelled_before_session_closes():
+                deadline = time.monotonic() + 2
+                while True:
+                    messages = [json.loads(line) for line in log.read_text().splitlines()]
+                    streams = [message["id"] for message in messages if message.get("method") == "events/stream"]
+                    cancelled = [message["params"]["requestId"] for message in messages if message.get("method") == "notifications/cancelled"]
+                    if streams and streams == cancelled or time.monotonic() >= deadline:
+                        break
+                    threading.Event().wait(0.01)
+                assert streams and streams == cancelled, messages
+                completions.append(len(streams))
+                assert sum(message.get("method") == "initialize" for message in messages) == 1, messages
+
+            run(pi, "chat", [subscribe, read_subscription if stopped else {"text": "done"}, subscribe, {"text": "done"}],
+                ["--no-session", "--approve", *CHAT_EXTENSIONS, "--tools", "subscribe_mcp_events,read_mcp_events"],
+                {"DAHLIA_PI_MCP_SERVERS": '["selected"]', "DAHLIA_PI_PROFILE": "bot"},
+                mcp_servers={"selected": {"command": sys.executable, "args": ["-u", "-c", script, str(log)], "exposure": "direct"}},
+                prompts=2, abort_on_tool="read_mcp_events" if stopped else None,
+                on_settled=check_cancelled_before_session_closes)
+            assert completions == [1, 2], completions
+        print(f"PASS: agent event subscriptions cancel on {'Stop' if stopped else 'turn completion'} with the session open; next turn resubscribes")
 
 
 def main():
@@ -887,6 +952,7 @@ def main():
     scoped_mcp_startup(pi)
     scoped_mcp_resources(pi)
     scoped_mcp_events(pi)
+    agent_mcp_event_lifetime(pi)
     if args.only_mcp_config:
         return
     if args.only_web_access:

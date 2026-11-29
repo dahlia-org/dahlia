@@ -149,7 +149,14 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   disconnected. This is a beta feature; the `meeting-live-follow` skill describes how an AI follows a Meeting with it.
 - Dahlia's own chat can subscribe too, with the built-in plugin pi-mcp-events (Agents, Advanced, Plugins; always on):
   the AI subscribes with `subscribe_mcp_events` and reads with `read_mcp_events`, naming a registered `server`. It
-  follows only while its turn runs; nothing wakes an idle chat when an event arrives.
+  follows only while its turn runs; nothing wakes an idle chat when an event arrives. Agents get the same tools for
+  the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート when creating an
+  agent) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
+  in the same series or project, reports what is new with a running summary, and hands research on terms outside
+  Dahlia to worker tasks. Between bounded reads it checks the subscribed meeting by its exact ID with `get_meetings`.
+  It wraps up from saved text only when that meeting explicitly reports recording stopped, noting when the final
+  transcript may be pending or unavailable. Missing meetings and lookup errors are reported as interruptions. Its subscriptions are cancelled when that
+  turn ends or you stop it, even with the chat open; a later turn subscribes afresh.
   If the unread limit ends a subscription, drain the queued items before subscribing again from its returned cursor;
   a poll batch may repeat events. To rebuild a Meeting's current transcript after any interruption, use the cursor-free
   restart described above instead.
@@ -199,7 +206,7 @@ Existing agents keep their saved choice; a change takes effect the next time the
 | --- | --- | --- | --- | --- |
 | Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open | At the scheduled time, while the app is open |
 | Commands and files | Working folder, read, write, run commands | Only its home, no commands | None | Read only |
-| Dahlia meeting data | Read and write (changes follow the approval mode) | Read only | None | Approved tools, read only |
+| Dahlia meeting data | Read and write (changes follow the approval mode) | Read only, and follows a meeting's live transcript | None | Approved tools, read only |
 | Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only | Approved tools, read only |
 | MCP resources | Registered servers | None | None | None |
 | Web search | When Web Access is installed | None | None | None |
@@ -215,7 +222,8 @@ using the same depth as a subagent thread. Click the agent avatar or name to ope
 Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
 that was not selected into the event inbox.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and
-scheduled runs do not start. Chat, user messages to an agent, and manually requested summaries remain available.
+scheduled runs do not start. Chat, user messages to an agent, the workers an agent hands work to, and manually
+requested summaries remain available.
 
 ## Shortcuts
 

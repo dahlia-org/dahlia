@@ -97,10 +97,9 @@ extension PiChatService {
 
     /// The queue and its final post-preparation claim use the same current eligibility.
     func unattendedRunEligible(_ run: ChatRunRecord, account _: String) -> Bool {
-        // An agent's notices, and the work it hands to threads, are always-on work: none starts while recording.
-        let fromSuperAgent = (run.origin != "user" && run.profile == PiExecutionProfile.bot.rawValue)
-            || (run.requestedByThreadID.map(isBotThread) ?? false)
-        if ["schedule", "intake"].contains(run.origin) || fromSuperAgent, AgentBackgroundActivity.isRecording { return false }
+        // An agent's own automatic turns are always-on work and none starts while recording. The workers it hands work to
+        // run while recording, like the user's chats, so it can work during a meeting.
+        if ["schedule", "intake"].contains(run.origin) || isBotNotice(run), AgentBackgroundActivity.isRecording { return false }
         if isBotNotice(run) { return (try? inboxService().isPaused()) == false }
         return true
     }

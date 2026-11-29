@@ -69,7 +69,7 @@ stream は 1 つの会議の現在の確定文字起こしを映す。`arguments
 - 無通信が `heartbeatMs`（既定 30 秒、5〜60 秒）続くと `notifications/events/heartbeat` が届く。どの通知も `_meta["io.modelcontextprotocol/subscriptionId"]` に stream の request ID を持つ。終えるときは `notifications/cancelled` を送る。取得に失敗すると、連続する失敗の最初だけ `notifications/events/error` が届く。heartbeat を続けながら、1秒から最大30秒まで待ち時間を倍増して再試行し、成功後は待ち時間を戻す。会議の削除や認証が必要な状態になると `notifications/events/terminated` が届く。
 - `events/poll` と webhook（`events/subscribe` / `events/unsubscribe`）は `-32026`。同時に開ける stream は 32 本まで（超えると `-32025`）。
 - 同梱 skill `meeting-live-follow`（ベータ）が、この購読で会議を追う手順を AI に案内する。
-- Dahlia のチャットは、同梱のプラグイン `pi-mcp-events` の tool（`subscribe_mcp_events`、`read_mcp_events`）で購読する。AI が追えるのは自分のターンが続いているあいだだけで、イベントが届いてもアイドルのチャットは動き出さない。
+- Dahlia のチャットとエージェントは、同梱のプラグイン `pi-mcp-events` の tool（`subscribe_mcp_events`、`read_mcp_events`）で購読する。テンプレートの Live Meeting Assistant は、これで会議を追う。AI が追えるのは自分のターンが続いているあいだだけで、イベントが届いてもアイドルのチャットは動き出さない。
 
 ## English quick reference
 

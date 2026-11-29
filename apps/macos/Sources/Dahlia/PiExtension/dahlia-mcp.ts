@@ -7,5 +7,7 @@ const events = createMCPEvents();
 
 export default async function (pi: any) {
   events.register(pi);
+  // An agent follows only during its current turn, including when Stop aborts a read but keeps the chat open.
+  if (process.env.DAHLIA_PI_PROFILE === "bot") pi.on("agent_end", () => events.cancelSubscriptions());
   return createMCPElicitationExtension({ confirm: confirmInHost, wrapTransport: events.wrapTransport })(pi);
 }

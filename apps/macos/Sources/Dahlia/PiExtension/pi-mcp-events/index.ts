@@ -64,6 +64,7 @@ export function createMCPEvents() {
     },
   ];
   return {
+    cancelSubscriptions: () => events.cancelSubscriptions(),
     wrapTransport: (transport: any, entry: { name: string }) => events.wrap(transport, entry.name),
     register(pi: any) {
       for (const { run, ...tool } of tools) {

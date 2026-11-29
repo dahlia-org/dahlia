@@ -235,7 +235,7 @@ Hermes のふり返りと Curator の統合パスは utility の独立した1本
 予定ごとの結果 Thread は閲覧専用で、発火ごとに新規 Pi process を使う。
 [自己学習](docs/spec/desktop/pi-self-learning.md)・[定期実行](docs/spec/desktop/scheduled-agent-scope.md)を参照。
 always-on エージェントの取り込みも同じ `Housekeeping` が毎分判定し、全エージェントの Source を1本ずつ、`intake` プロファイルの Pi（その Source の読み取り専用 MCP と記録ツールだけ）で読む。
-エージェントの正本は `agents` の行で、Source・イベント・タスク・Item は `agentID` でそのエージェントに属する。記録先は `agent_event_inbox` で、状態の遷移は `AgentInboxService` だけが行い、エージェントを指定して読み書きする。会話と振り分けは各エージェントの1本の現行のスレッドが `bot` プロファイルの Pi（`~/.dahlia/agents/<フォルダ名>` の home で動き、Dahlia の読み取りとスレッドの tool だけ）で行い、新しいイベントがあると件数だけの無人のターンがそのエージェントのスレッドの待ち行列に積まれる。仕事はエージェントが `thread_launch` で起動する通常のスレッドが行い、そのスレッドが `agent_tasks` のタスクになる。結果は既存のスレッド間の通知でそのエージェントに戻る（`PiChatService+DahliaBot`、作成・変更・削除は `PiChatService+Agents`）。取り込みは Source のエージェントの home で動く。録音中は通知のターンとエージェントが依頼した run を開始せず、実行中の取り込みと通知のターンも閉じる。Server 同期・バックアップに含めない（[always-on](docs/spec/desktop/always-on-agent.md)）。
+エージェントの正本は `agents` の行で、Source・イベント・タスク・Item は `agentID` でそのエージェントに属する。記録先は `agent_event_inbox` で、状態の遷移は `AgentInboxService` だけが行い、エージェントを指定して読み書きする。会話と振り分けは各エージェントの1本の現行のスレッドが `bot` プロファイルの Pi（`~/.dahlia/agents/<フォルダ名>` の home で動き、Dahlia の読み取りとスレッドの tool だけ）で行い、新しいイベントがあると件数だけの無人のターンがそのエージェントのスレッドの待ち行列に積まれる。仕事はエージェントが `thread_launch` で起動する通常のスレッドが行い、そのスレッドが `agent_tasks` のタスクになる。結果は既存のスレッド間の通知でそのエージェントに戻る（`PiChatService+DahliaBot`、作成・変更・削除は `PiChatService+Agents`）。取り込みは Source のエージェントの home で動く。録音中は通知のターンを開始せず、実行中の取り込みと通知のターンも閉じる。エージェントが依頼した run は録音中も動く。Server 同期・バックアップに含めない（[always-on](docs/spec/desktop/always-on-agent.md)）。
 
 ## Workload Classes
 

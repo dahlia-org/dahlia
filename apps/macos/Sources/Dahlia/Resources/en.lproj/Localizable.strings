@@ -905,7 +905,7 @@
 "help.howItWorks.modes.access.none" = "No";
 "help.howItWorks.modes.other.title" = "Other AI work";
 "help.howItWorks.modes.other.body" = "Summaries and image analysis use only the material they are given, such as the transcript, notes, and screenshots, with no tools, MCPs, or skills. The review after a conversation only tidies memory and skills.";
-"help.howItWorks.modes.note" = "An agent's SOUL.md decides what it does. While you record, automatic agent runs, intake, and scheduled runs do not start. You can still send messages in chat or to an agent.";
+"help.howItWorks.modes.note" = "An agent's SOUL.md decides what it does. While you record, automatic agent runs, intake, and scheduled runs do not start. Tasks an agent hands off still run. You can still send messages in chat or to an agent.";
 "help.howItWorks.mcp.setupTitle" = "How to connect";
 "help.howItWorks.mcp.setupBody" = "Choose your AI app under Dahlia MCP in Settings to see the command or configuration to register. Copy it into the AI app.";
 "help.howItWorks.mcp.openSettings" = "Open Dahlia MCP Settings";

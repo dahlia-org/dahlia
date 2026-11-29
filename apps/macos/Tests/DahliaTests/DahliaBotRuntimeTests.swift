@@ -194,7 +194,7 @@
                 let tools = try #require(launch.arguments.firstIndex(of: "--tools").map { launch.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(
                     PiExecutionProfile.botTools + PiChatService.readThreadTools + PiChatService.manageThreadTools
-                        + ["read", "ls", "write", "edit", "mcp__dahlia__*"]
+                        + ["read", "ls", "write", "edit", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
                 ))
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
@@ -693,8 +693,7 @@
                 #expect(try await botRuns(fixture).count == 2)
             }
 
-            /// One notice at a time, none while paused or recording; nor does the work Super Agent hands to threads start while
-            /// recording.
+            /// One notice at a time, none while paused or recording; the work an agent hands to threads starts while recording.
             @Test func noticesAreQueuedOnceAndOnlyWhileTheBotRuns() async throws {
                 let provider = AppAccount.key
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
@@ -715,7 +714,7 @@
                 #expect(await fixture.service.unattendedRunEligible(handed, account: provider))
                 AgentBackgroundActivity.setRecording(true)
                 #expect(await !fixture.service.unattendedRunEligible(queued, account: provider))
-                #expect(await !fixture.service.unattendedRunEligible(handed, account: provider))
+                #expect(await fixture.service.unattendedRunEligible(handed, account: provider))
                 AgentBackgroundActivity.setRecording(false)
             }
 
@@ -1126,6 +1125,7 @@
                 #expect(FileManager.default.fileExists(atPath: fixture.home.path))
 
                 let store = ChatThreadStore(dbQueue: db)
+                #expect(await pollUntil { await (try? self.firstRun(fixture, thread: launched).status) == "running" })
                 let original = try await firstRun(fixture, thread: launched)
                 _ = try await fixture.service.updateApprovalMethod(threadID: launched, approvalMethod: .fullAccess)
                 // The agent's worker setting caps its Task; once the agent is gone, its retired thread's own choice does.
@@ -1161,7 +1161,8 @@
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
                 let savedQueued = try #require(try store.run(id: queued.id))
                 #expect(savedQueued.requestedByThreadID == botThread && savedQueued.suppressAutomaticNotification)
-                #expect(await !fixture.service.unattendedRunEligible(savedQueued, account: AppAccount.key))
+                // Work an agent handed off starts while recording, also after the agent is gone.
+                #expect(await fixture.service.unattendedRunEligible(savedQueued, account: AppAccount.key))
                 try store.setRunStatus(work.id, status: "completed")
                 await fixture.service.deliverResults(accountID: AppAccount.key)
                 #expect(try store.undeliveredRuns(requesterID: botThread).isEmpty)

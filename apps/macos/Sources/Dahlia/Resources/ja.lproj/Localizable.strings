@@ -905,7 +905,7 @@
 "help.howItWorks.modes.access.none" = "なし";
 "help.howItWorks.modes.other.title" = "そのほかの AI 処理";
 "help.howItWorks.modes.other.body" = "要約と画像解析は、会議の文字起こし・ノート・スクリーンショットなど渡された材料だけで作り、ツール・MCP・スキルを使いません。会話のあとのふり返りは、メモリーとスキルの整理だけを行います。";
-"help.howItWorks.modes.note" = "エージェントが何をするかは、その SOUL.md が決めます。録音中は、エージェントの自動実行・取り込み・定期実行は開始しません。通常のチャットやエージェントへのメッセージ送信は利用できます。";
+"help.howItWorks.modes.note" = "エージェントが何をするかは、その SOUL.md が決めます。録音中は、エージェントの自動実行・取り込み・定期実行は開始しません。エージェントが任せたタスクは録音中も動きます。通常のチャットやエージェントへのメッセージ送信は利用できます。";
 "help.howItWorks.mcp.setupTitle" = "接続のしかた";
 "help.howItWorks.mcp.setupBody" = "設定の Dahlia MCP で接続する AI アプリを選ぶと、登録用のコマンドや設定がそのまま表示されます。コピーして AI アプリ側に貼り付けてください。";
 "help.howItWorks.mcp.openSettings" = "Dahlia MCP の設定を開く";
