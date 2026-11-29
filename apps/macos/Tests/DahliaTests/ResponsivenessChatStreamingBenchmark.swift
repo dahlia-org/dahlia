@@ -14,17 +14,17 @@
         @Observable
         @MainActor
         final class Conversation {
-            var messages: [CodexChatMessage]
-            init(messages: [CodexChatMessage]) { self.messages = messages }
+            var messages: [ChatMessage]
+            init(messages: [ChatMessage]) { self.messages = messages }
         }
 
         private struct Host: View {
             let conversation: Conversation
-            let coordinator: CodexChatCoordinator
-            let id = CodexChatSessionID()
+            let coordinator: ChatCoordinator
+            let id = ChatSessionID()
 
             var body: some View {
-                CodexChatConversationView(
+                ChatConversationView(
                     conversationID: id, messages: conversation.messages, showsStandaloneThinking: false,
                     meetingNamesByID: [:], meetingReferencesByID: [:], contentMaxWidth: 760,
                     hasStoredEarlierMessages: false, isLoadingEarlierMessages: false, canLoadEarlierMessages: false,
@@ -37,18 +37,18 @@
         @Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_RESPONSIVENESS_BENCHMARK"] == "1"))
         func streamLongMarkdownAnswer() async throws {
             let answer = ResponsivenessFixtureSeeder.longMarkdown(0)
-            var history: [CodexChatMessage] = []
+            var history: [ChatMessage] = []
             let historyCount = Int(ProcessInfo.processInfo.environment["DAHLIA_BENCHMARK_HISTORY"] ?? "") ?? 6
             for turn in 0 ..< historyCount {
-                history.append(CodexChatMessage(role: .user, text: "Question \(turn)"))
-                history.append(CodexChatMessage(role: .assistant, text: ResponsivenessFixtureSeeder.longMarkdown(turn + 1)))
+                history.append(ChatMessage(role: .user, text: "Question \(turn)"))
+                history.append(ChatMessage(role: .assistant, text: ResponsivenessFixtureSeeder.longMarkdown(turn + 1)))
             }
             let streamingID = UUID.v7().uuidString
             let conversation = Conversation(messages: history + [
-                CodexChatMessage(role: .user, text: "Write the plan."),
-                CodexChatMessage(id: streamingID, role: .assistant, text: "", isStreaming: true),
+                ChatMessage(role: .user, text: "Write the plan."),
+                ChatMessage(id: streamingID, role: .assistant, text: "", isStreaming: true),
             ])
-            let coordinator = CodexChatCoordinator(service: TestCodexChatService(mode: .complete), settings: AppSettings())
+            let coordinator = ChatCoordinator(service: TestChatService(mode: .complete), settings: AppSettings())
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 900, height: 900),
                 styleMask: [.borderless],

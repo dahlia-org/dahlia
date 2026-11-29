@@ -9,14 +9,14 @@
         @Test func listsSkillsOnceAndKeepsHistoryForUnavailableSkills() async throws {
             let root = URL(filePath: "/tmp/account-skills")
             let skills = [
-                CodexChatSlashCommand(
+                ChatSlashCommand(
                     name: "skill:mine",
                     description: "own",
                     source: "skill",
                     sourceInfo: .init(path: root.appending(path: "mine/SKILL.md").path)
                 ),
-                CodexChatSlashCommand(name: "skill:meeting-reviewer", description: "bundled", source: "skill"),
-                CodexChatSlashCommand(
+                ChatSlashCommand(name: "skill:meeting-reviewer", description: "bundled", source: "skill"),
+                ChatSlashCommand(
                     name: "skill:installed",
                     description: "package",
                     source: "skill",
@@ -68,7 +68,7 @@
 
         @Test func cancelledGroupingStopsBeforeResolvingPathsAndCanRetry() async throws {
             let root = URL(filePath: "/tmp/account-skills")
-            let skill = CodexChatSlashCommand(
+            let skill = ChatSlashCommand(
                 name: "skill:mine", description: "own", source: "skill",
                 sourceInfo: .init(path: root.appending(path: "mine/SKILL.md").path)
             )

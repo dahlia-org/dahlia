@@ -19,7 +19,7 @@ import Foundation
                     return #"{"screenshots":[{"screenshot_id":"\#(screenshotID)","ocr_text":"Revenue","caption":"\#(caption)"}]}"#
                 }, log: log
             )
-            let result = try await CodexScreenshotAnalysisService(appServer: pi.service).analyze([
+            let result = try await ScreenshotAnalysisService(runtime: pi.service).analyze([
                 .init(
                     id: screenshotID,
                     imageData: Data([1]),
@@ -49,10 +49,10 @@ import Foundation
             let data = try #require(ImageEncoder.encode(image))
             let meetingID = UUID.v7()
             let screenshotID = UUID.v7()
-            let analysis = try await CodexScreenshotAnalysisService.codexInputs(for: [
+            let analysis = try await ScreenshotAnalysisService.agentInputs(for: [
                 ScreenshotAnalysisInput(id: screenshotID, imageData: data, mimeType: "image/webp"),
             ])
-            let summary = try await SummaryService.makeCodexInputs(.init(
+            let summary = try await SummaryService.makeAgentInputs(.init(
                 promptContext: .init(meetingId: meetingID, recordedAt: .now, calendarEvent: nil, projectName: nil, projectDescription: nil),
                 transcriptText: "Transcript", noteText: nil,
                 screenshots: [.init(id: screenshotID, meetingId: meetingID, capturedAt: .now, imageData: data, mimeType: "image/webp")],
@@ -76,7 +76,7 @@ import Foundation
                 while !Task.isCancelled {
                     await Task.yield()
                 }
-                return try await CodexScreenshotAnalysisService.codexInputs(for: [
+                return try await ScreenshotAnalysisService.agentInputs(for: [
                     ScreenshotAnalysisInput(
                         id: .v7(),
                         imageData: Data([1]),
@@ -110,7 +110,7 @@ import Foundation
             }
             let log = TestPiTransportLog()
             let pi = TestPiRuntime.generating(models: models.reversed(), reply: response, log: log)
-            let analyzer = CodexScreenshotAnalysisService(appServer: pi.service)
+            let analyzer = ScreenshotAnalysisService(runtime: pi.service)
             let input = ScreenshotAnalysisInput(
                 id: screenshotID,
                 imageData: Data([1]),
@@ -144,7 +144,7 @@ import Foundation
             """#
             let pi = TestPiRuntime.generating(models: [TestPiTransport.model(provider: "openai", id: "gpt-6-luna")], reply: response)
 
-            let results = try await CodexScreenshotAnalysisService(appServer: pi.service).analyze([
+            let results = try await ScreenshotAnalysisService(runtime: pi.service).analyze([
                 ScreenshotAnalysisInput(id: screenshotID, imageData: Data([1]), mimeType: "image/png"),
             ])
 
@@ -153,7 +153,7 @@ import Foundation
 
         @Test
         func rejectsMultipleScreenshots() async {
-            let analyzer = CodexScreenshotAnalysisService()
+            let analyzer = ScreenshotAnalysisService()
 
             await #expect(throws: ScreenshotAnalysisError.invalidBatchSize) {
                 _ = try await analyzer.analyze([
@@ -178,7 +178,7 @@ import Foundation
             ]}
             """
             let pi = TestPiRuntime.generating(models: [TestPiTransport.model(provider: "openai", id: "gpt-6-luna")], reply: response)
-            let analyzer = CodexScreenshotAnalysisService(appServer: pi.service)
+            let analyzer = ScreenshotAnalysisService(runtime: pi.service)
 
             await #expect(throws: ScreenshotAnalysisError.invalidResponse) {
                 _ = try await analyzer.analyze([

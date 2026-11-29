@@ -499,7 +499,7 @@
             writeCount += 1
         }
 
-        func save(_ id: String, workerApprovalMethod: CodexChatApprovalMethod) throws {
+        func save(_ id: String, workerApprovalMethod: ChatApprovalMethod) throws {
             var agent = try record(id)
             agent.workerApprovalMethod = workerApprovalMethod
             records[id] = agent

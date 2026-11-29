@@ -54,7 +54,7 @@ struct OmnigentSessionView: View {
                     statusRow
                 }
                 .frame(maxWidth: chatContentWidth.maxWidth)
-                .padding(.horizontal, CodexChatDesign.contentHorizontalPadding)
+                .padding(.horizontal, ChatDesign.contentHorizontalPadding)
                 .padding(.vertical, 20)
                 .frame(maxWidth: .infinity)
             }
@@ -64,8 +64,8 @@ struct OmnigentSessionView: View {
     }
 
     private func row(id: String, role: String, text: String, isStreaming: Bool) -> some View {
-        CodexChatMessageRow(
-            message: CodexChatMessage(id: id, role: role == "user" ? .user : .assistant, text: text, isStreaming: isStreaming),
+        ChatMessageRow(
+            message: ChatMessage(id: id, role: role == "user" ? .user : .assistant, text: text, isStreaming: isStreaming),
             meetingNamesByID: [:],
             meetingReferencesByID: [:]
         )

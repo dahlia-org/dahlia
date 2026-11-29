@@ -17,7 +17,7 @@ enum SummaryScreenshotSelection {
     static func select(
         _ candidates: [MeetingScreenshotRecord],
         settings: WorkspaceGenerationSettings,
-        appServer: PiRuntimeService = .shared,
+        runtime: PiRuntimeService = .shared,
         timeout: Duration = .seconds(90),
         imageData: @escaping @Sendable (MeetingScreenshotRecord) async throws -> Data = {
             try await ScreenshotContentProvider.shared.content(id: $0.id, variant: .thumbnail).data
@@ -28,13 +28,13 @@ enum SummaryScreenshotSelection {
         do {
             return try await withThrowingTaskGroup(of: [MeetingScreenshotRecord].self) { group in
                 group.addTask {
-                    try await selectWithModel(pool, settings: settings, appServer: appServer, imageData: imageData)
+                    try await selectWithModel(pool, settings: settings, runtime: runtime, imageData: imageData)
                 }
                 group.addTask {
                     try await Task.sleep(for: timeout)
                     throw SelectionError.timedOut
                 }
-                // Cancelling the model call also interrupts its Codex turn.
+                // Cancelling the model call also interrupts its Pi turn.
                 defer { group.cancelAll() }
                 guard let selected = try await group.next() else { throw SelectionError.timedOut }
                 return selected
@@ -49,11 +49,11 @@ enum SummaryScreenshotSelection {
     private static func selectWithModel(
         _ pool: [MeetingScreenshotRecord],
         settings: WorkspaceGenerationSettings,
-        appServer: PiRuntimeService,
+        runtime: PiRuntimeService,
         imageData: @Sendable (MeetingScreenshotRecord) async throws -> Data
     ) async throws -> [MeetingScreenshotRecord] {
         let start = pool[0].capturedAt
-        var inputs: [CodexAppServerInput] = []
+        var inputs: [AgentInput] = []
         for (index, screenshot) in pool.enumerated() {
             try Task.checkCancellation()
             let data = if let stored = screenshot.imageData { stored } else { try await imageData(screenshot) }
@@ -68,11 +68,11 @@ enum SummaryScreenshotSelection {
         let model = if let model = settings.imageAnalysis.model {
             model
         } else {
-            try await CodexScreenshotAnalysisService.defaultModel(in: appServer.models())
+            try await ScreenshotAnalysisService.defaultModel(in: runtime.models())
         }
         let selectionInputs = inputs
         return try await GenerationModelFallback.run(model: model, fallbackModel: settings.imageAnalysis.fallbackModel) { model in
-            let response = try await appServer.generate(.init(
+            let response = try await runtime.generate(.init(
                 model: model,
                 requiresExactModel: true,
                 requiresImageInput: true,

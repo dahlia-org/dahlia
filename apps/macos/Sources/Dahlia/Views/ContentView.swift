@@ -7,7 +7,7 @@ struct ContentView: View {
     var updateController: AppUpdateController
     var sidebarViewModel: SidebarViewModel
     let recordingCoordinator: RecordingCoordinator
-    @Bindable var chatCoordinator: CodexChatCoordinator
+    @Bindable var chatCoordinator: ChatCoordinator
     @Bindable var mainWindowNavigation: MainWindowNavigation
     let appDatabase: AppDatabaseManager?
     var workspaceManagementModel: WorkspaceManagementModel
@@ -103,7 +103,7 @@ struct ContentView: View {
                             )
                             .id("\(connectionID)/\(omnigentSessionID)")
                         } else if isShowingFullScreenChat {
-                            CodexChatSidebarView(
+                            ChatSidebarView(
                                 coordinator: chatCoordinator,
                                 sidebarViewModel: sidebarViewModel,
                                 showsHistory: $chatCoordinator.showsHistory,
@@ -165,7 +165,7 @@ struct ContentView: View {
             if shownAgent != nil {
                 DahliaBotPanelView(model: botPanel, agents: agents)
             } else {
-                CodexChatSidebarView(
+                ChatSidebarView(
                     coordinator: chatCoordinator,
                     sidebarViewModel: sidebarViewModel,
                     showsHistory: $chatCoordinator.showsHistory,
@@ -214,7 +214,7 @@ struct ContentView: View {
         .overlay(alignment: .bottomTrailing) {
             // The side panel's composer sits at the window's bottom-trailing corner; the full-screen chat anchors its own panel.
             if chatCoordinator.isDockedVisible, !isShowingFullScreenChat {
-                CodexChatConfigurationOverlay(
+                ChatConfigurationOverlay(
                     session: chatCoordinator.dockedSession,
                     isPresented: $isShowingChatConfiguration
                 )
@@ -437,7 +437,7 @@ private extension ContentView {
             guard let id = try? await PiChatService.shared.botThread(agent.id) else { return }
             // Its thread may be new, and the panel follows the thread the main area shows.
             await agents.refresh()
-            openFullScreenChatThread(CodexChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
+            openFullScreenChatThread(ChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
         }
     }
 
@@ -516,7 +516,7 @@ private extension ContentView {
         chatCoordinator.newDockedChat(showDockedSidebar: false)
     }
 
-    private func openFullScreenChatThread(_ thread: CodexChatThreadSummary) {
+    private func openFullScreenChatThread(_ thread: ChatThreadSummary) {
         // A thread already open in its own window comes forward there; the main area stays as it is.
         if let detachedID = chatCoordinator.detachedSessionID(showingThread: thread.id) {
             openDetachedChat(detachedID)
@@ -565,8 +565,8 @@ private extension ContentView {
         }
     }
 
-    private func openDetachedChat(_ sessionID: CodexChatSessionID) {
-        openWindow(id: WindowID.codexChat, value: sessionID)
+    private func openDetachedChat(_ sessionID: ChatSessionID) {
+        openWindow(id: WindowID.chat, value: sessionID)
     }
 
     private func syncChatContext() {
@@ -1054,7 +1054,7 @@ private extension ContentView {
             Task {
                 guard mainWindowNavigation.currentLocation == location,
                       chatCoordinator.dockedSession.accountID == accountID else { return }
-                let thread = CodexChatThreadSummary(id: threadID, title: "", updatedAt: .now)
+                let thread = ChatThreadSummary(id: threadID, title: "", updatedAt: .now)
                 _ = await chatCoordinator.openHistoryThread(thread, showDockedSidebar: false)
             }
         case .omnigentSession:

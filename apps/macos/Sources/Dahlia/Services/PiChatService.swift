@@ -5,7 +5,7 @@ import GRDB
 import os
 
 /// Chat on Pi. Each open thread owns one `pi --mode rpc` process; GRDB owns history; Pi files hold runtime resume state.
-actor PiChatService: CodexChatServicing {
+actor PiChatService: ChatServicing {
     static let shared = PiChatService()
 
     var learningSkills: AgentSkillService?
@@ -218,7 +218,7 @@ actor PiChatService: CodexChatServicing {
         let providerGeneration: Int
         let connection: PiRPCConnection
         let fileAccess: PiFileAccessSettings
-        var approvalMethod: CodexChatApprovalMethod?
+        var approvalMethod: ChatApprovalMethod?
         var model: String?
         var effort: String?
         var turn: Turn?
@@ -242,7 +242,7 @@ actor PiChatService: CodexChatServicing {
         var run: ChatRunRecord
         var messageIndex = 0
         var lastError: String?
-        var pendingApprovals: [String: CheckedContinuation<CodexChatApprovalDecision, Never>] = [:]
+        var pendingApprovals: [String: CheckedContinuation<ChatApprovalDecision, Never>] = [:]
         var pendingSchedules: [String: ScheduleApproval] = [:]
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
@@ -279,10 +279,10 @@ actor PiChatService: CodexChatServicing {
     private var clearingThreads: [String: Int64] = [:]
     /// Names set before the thread's process runs, applied when it opens.
     private var pendingNames: [String: String] = [:]
-    var stateReaders: [UUID: AsyncStream<[CodexChatRuntimeState]>.Continuation] = [:]
+    var stateReaders: [UUID: AsyncStream<[ChatRuntimeState]>.Continuation] = [:]
     /// The method the user chose in each thread during this app session. It outlives the thread's process, so a run that
     /// starts with no user present never has to guess it. After a restart every thread is back at Auto review.
-    var chosenApprovalMethods: [String: CodexChatApprovalMethod] = [:]
+    var chosenApprovalMethods: [String: ChatApprovalMethod] = [:]
     /// Inputs already delivered as a steer, by requester, user request, and retry key, so a retry is not delivered twice.
     var steeredRequests: [String: ChatRunRecord] = [:]
     /// The W3C trace context of the thread tool call that queued a run, by run ID, and of calls that steered a running
@@ -338,13 +338,13 @@ actor PiChatService: CodexChatServicing {
         self.omnigentConnection = omnigentConnection
     }
 
-    func models(forceRefresh: Bool) async throws -> [CodexModel] {
+    func models(forceRefresh: Bool) async throws -> [AIModel] {
         try await runtime.models(forceRefresh: forceRefresh)
     }
 
     // MARK: Threads
 
-    func commands(threadID: String?) async throws -> [CodexChatSlashCommand] {
+    func commands(threadID: String?) async throws -> [ChatSlashCommand] {
         let temporaryID = UUID.v7().uuidString
         let connection: PiRPCConnection
         let ownsConnection: Bool
@@ -361,9 +361,9 @@ actor PiChatService: CodexChatServicing {
                 throw PiRuntimeError.invalidProtocolResponse
             }
             // Pi runs `/compact` only through its own RPC command, so `get_commands` does not list it.
-            var decoded = try JSONDecoder().decode([CodexChatSlashCommand].self, from: JSONEncoder().encode(commands))
+            var decoded = try JSONDecoder().decode([ChatSlashCommand].self, from: JSONEncoder().encode(commands))
             if let threadID, try history().hasAssistantReply(threadID: threadID) {
-                decoded.append(CodexChatSlashCommand(name: "compact", description: L10n.chatCompactCommandDescription, source: "builtin"))
+                decoded.append(ChatSlashCommand(name: "compact", description: L10n.chatCompactCommandDescription, source: "builtin"))
             }
             decoded.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             if ownsConnection { await closeSession(temporaryID) }
@@ -374,12 +374,12 @@ actor PiChatService: CodexChatServicing {
         }
     }
 
-    func listThreads(cursor: String?) async throws -> CodexChatThreadPage {
+    func listThreads(cursor: String?) async throws -> ChatThreadPage {
         try await runtime.requireConfigured()
         return try history().listThreads(accountID: AppAccount.key, cursor: cursor)
     }
 
-    func listSettledThreads(cursor: String?) async throws -> CodexChatThreadPage {
+    func listSettledThreads(cursor: String?) async throws -> ChatThreadPage {
         try await runtime.requireConfigured()
         return try history().listThreads(accountID: AppAccount.key, cursor: cursor, settled: true)
     }
@@ -402,7 +402,7 @@ actor PiChatService: CodexChatServicing {
         }.value
     }
 
-    func loadThread(id: String) async throws -> CodexChatThread {
+    func loadThread(id: String) async throws -> ChatThread {
         try await runtime.requireConfigured()
         let store = try history()
         // A reopened view shows the method chosen in this thread instead of replacing it with the default.
@@ -411,7 +411,7 @@ actor PiChatService: CodexChatServicing {
             let record = try store.thread(id: id, accountID: AppAccount.key)
             let page = try store.messagePage(threadID: id)
             let parent = try store.parentSummary(for: record)
-            return CodexChatThread(
+            return ChatThread(
                 id: record.id,
                 title: record.title,
                 messages: page.messages,
@@ -427,7 +427,7 @@ actor PiChatService: CodexChatServicing {
         }.value
     }
 
-    func loadEarlierMessages(threadID: String, cursor: String) async throws -> CodexChatMessagePage {
+    func loadEarlierMessages(threadID: String, cursor: String) async throws -> ChatMessagePage {
         try await runtime.requireConfigured()
         let store = try history()
         guard let before = Int64(cursor) else { throw PiRuntimeError.invalidProtocolResponse }
@@ -438,19 +438,19 @@ actor PiChatService: CodexChatServicing {
     }
 
     /// Restoring history never starts a Pi process.
-    func resumeThread(id: String) async throws -> CodexChatThread {
+    func resumeThread(id: String) async throws -> ChatThread {
         try await runtime.requireConfigured()
         _ = try history().thread(id: id, accountID: AppAccount.key)
         return try await loadThread(id: id)
     }
 
-    func startThread(model: String?, effort: String, context: CodexChatContext?) async throws -> CodexChatThread {
+    func startThread(model: String?, effort: String, context: ChatContext?) async throws -> ChatThread {
         try await runtime.requireConfigured()
         let directory = try agentLocator.sessionsURL()
         let available = try await runtime.models()
         guard !available.isEmpty else { throw PiRuntimeError.notLoggedIn }
         let selected = try PiRuntimeService.resolvedModel(
-            for: CodexAppServerRequest(model: model, developerInstructions: "", inputs: [], outputSchema: Data()), in: available
+            for: AgentRequest(model: model, developerInstructions: "", inputs: [], outputSchema: Data()), in: available
         )
         guard runtime.isConfigured else { throw AIConfigurationError.accountNotReady }
         let threadID = UUID.v7().uuidString.lowercased()
@@ -464,7 +464,7 @@ actor PiChatService: CodexChatServicing {
             updatedAt: .now
         ), initialContext: context)
         newThreads[threadID] = (directory, selected.model)
-        return CodexChatThread(id: threadID, title: "", messages: [], model: selected.model, reasoningEffort: effort)
+        return ChatThread(id: threadID, title: "", messages: [], model: selected.model, reasoningEffort: effort)
     }
 
     func acquireThreadLease(threadID: String) async -> UUID {
@@ -509,21 +509,21 @@ actor PiChatService: CodexChatServicing {
 
     func send(
         threadID: String,
-        inputs: [CodexAppServerInput],
+        inputs: [AgentInput],
         model: String?,
         effort: String
-    ) async throws -> AsyncThrowingStream<CodexChatTurnEvent, any Error> {
+    ) async throws -> AsyncThrowingStream<ChatTurnEvent, any Error> {
         try await beginTurn(threadID: threadID, inputs: inputs, model: model, effort: effort, approvalMethod: .autoReview).events
     }
 
     func beginTurn(
         threadID: String,
-        inputs: [CodexAppServerInput],
+        inputs: [AgentInput],
         model: String?,
         effort: String,
-        approvalMethod: CodexChatApprovalMethod,
+        approvalMethod: ChatApprovalMethod,
         startsFreshSession: Bool = false
-    ) async throws -> CodexChatTurnHandle {
+    ) async throws -> ChatTurnHandle {
         guard startingTurns[threadID] == nil else { throw PiRuntimeError.rpcError(code: nil, message: "turn already starting") }
         startingTurns[threadID] = 1
         let wasSuperAgent = isSuperAgentThread(threadID)
@@ -546,7 +546,7 @@ actor PiChatService: CodexChatServicing {
                 await closeSession(threadID)
                 do { try recoverSessionReset(threadID: threadID) } catch { failure = error }
                 if let sequence = try? history().freshSessionSequence(threadID: threadID), sequence > previousSequence {
-                    failure = CodexChatFreshSessionCommittedError(underlyingError: failure)
+                    failure = ChatFreshSessionCommittedError(underlyingError: failure)
                 }
             }
             clearingThreads[threadID] = nil
@@ -557,7 +557,7 @@ actor PiChatService: CodexChatServicing {
         }
     }
 
-    private func preparedApprovalMethod(threadID: String, requested: CodexChatApprovalMethod) throws -> CodexChatApprovalMethod {
+    private func preparedApprovalMethod(threadID: String, requested: ChatApprovalMethod) throws -> ChatApprovalMethod {
         var method = requested
         if let scheduled = scheduledRuns[threadID] {
             let parentID = try history().thread(id: threadID, accountID: AppAccount.key).parentThreadID
@@ -596,13 +596,13 @@ actor PiChatService: CodexChatServicing {
 
     private func startTurn(
         threadID: String,
-        inputs: [CodexAppServerInput],
+        inputs: [AgentInput],
         model: String?,
         effort: String,
-        approvalMethod: CodexChatApprovalMethod,
+        approvalMethod: ChatApprovalMethod,
         wasSuperAgent: Bool,
         startsFreshSession: Bool
-    ) async throws -> CodexChatTurnHandle {
+    ) async throws -> ChatTurnHandle {
         try await runtime.requireConfigured()
         let record = try history().thread(id: threadID, accountID: AppAccount.key)
         guard record.scheduleID == nil || scheduledRuns[threadID]?.origin == "schedule" else {
@@ -659,7 +659,7 @@ actor PiChatService: CodexChatServicing {
         }
         try validateUnattendedStart(threadID: threadID, account: AppAccount.key)
         try validateScheduledStart(threadID: threadID, account: AppAccount.key)
-        let (events, continuation) = AsyncThrowingStream<CodexChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
+        let (events, continuation) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
         let runID = UUID.v7()
         var userRun = ChatRunRecord(
             id: runID, threadID: threadID, rootRunID: runID, status: "running",
@@ -727,17 +727,17 @@ actor PiChatService: CodexChatServicing {
                 }
                 await connection.finishHandledPrompt(turnID: turn.wireID)
             }
-            return CodexChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+            return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
         }
         do {
             // A changed SOUL.md reaches Super Agent first, in Pi only; the history keeps the user's words.
-            let preface: [CodexAppServerInput] = (run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : [])
+            let preface: [AgentInput] = (run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : [])
                 + (botSoulUpdate(threadID: threadID).map { [$0] } ?? [])
             let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + inputs)))
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[threadID]?.turn?.id == turn.id {
                 await connection.finishHandledPrompt(turnID: turn.wireID)
-                return CodexChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+                return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
             }
         } catch {
             // Readers that attached while the prompt was pending live only in the stored turn.
@@ -753,12 +753,12 @@ actor PiChatService: CodexChatServicing {
             if error is CancellationError { await runtime.close(connection) }
             throw error
         }
-        return CodexChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+        return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
     }
 
     /// A direct manual turn already committed its opening and choices with the run; queued starts append here.
     private func saveTurnOpening(
-        _ run: ChatRunRecord, inputs: [CodexAppServerInput], notice: JSONValue?, model: String?, alreadySaved: Bool, startsFreshSession: Bool
+        _ run: ChatRunRecord, inputs: [AgentInput], notice: JSONValue?, model: String?, alreadySaved: Bool, startsFreshSession: Bool
     ) throws {
         if let notice {
             // Notifications, including crash continuations, never change conversation defaults.
@@ -797,9 +797,9 @@ actor PiChatService: CodexChatServicing {
         }
     }
 
-    nonisolated static func toolActivity(_ event: [String: JSONValue]) -> CodexChatToolActivity? {
+    nonisolated static func toolActivity(_ event: [String: JSONValue]) -> ChatToolActivity? {
         guard let name = event["toolName"]?.stringValue else { return nil }
-        let status: CodexChatToolActivity.Status
+        let status: ChatToolActivity.Status
         switch event["type"]?.stringValue {
         case "tool_execution_start":
             status = .running
@@ -819,17 +819,17 @@ actor PiChatService: CodexChatServicing {
         default:
             return nil
         }
-        return CodexChatToolActivity(
+        return ChatToolActivity(
             name: String(name.prefix(128)), status: status,
             callID: event["toolCallId"]?.stringValue,
-            detail: CodexChatToolActivity.displayDetail(event["args"]),
-            input: CodexChatToolActivity.displayInput(event["args"]),
-            output: CodexChatToolActivity.displayOutput(event["result"]?.objectValue?["content"] ?? event["result"])
+            detail: ChatToolActivity.displayDetail(event["args"]),
+            input: ChatToolActivity.displayInput(event["args"]),
+            output: ChatToolActivity.displayOutput(event["result"]?.objectValue?["content"] ?? event["result"])
         )
     }
 
     /// Takes effect at the next tool call, including during a running turn, because the extension asks for the mode each time.
-    func updateApprovalMethod(threadID: String, approvalMethod: CodexChatApprovalMethod) async throws -> CodexChatApprovalMethod {
+    func updateApprovalMethod(threadID: String, approvalMethod: ChatApprovalMethod) async throws -> ChatApprovalMethod {
         let inherited = try inheritedApprovalMethod(threadID: threadID, requested: approvalMethod)
         // Kept without an open process too, so a choice made in a restored view holds for a run another thread requests.
         chosenApprovalMethods[threadID] = inherited
@@ -837,7 +837,7 @@ actor PiChatService: CodexChatServicing {
         return inherited
     }
 
-    func decideApproval(turnID: UUID, id: String, decision: CodexChatApprovalDecision) async throws {
+    func decideApproval(turnID: UUID, id: String, decision: ChatApprovalDecision) async throws {
         guard let threadID = threadID(turnID: turnID),
               let waiter = sessions[threadID]?.turn?.pendingApprovals.removeValue(forKey: id)
         else { throw PiRuntimeError.approvalNoLongerPending }
@@ -856,7 +856,7 @@ actor PiChatService: CodexChatServicing {
         waiter.resume(returning: decision)
     }
 
-    func respondToApproval(id: String, decision: CodexChatApprovalDecision) async {
+    func respondToApproval(id: String, decision: ChatApprovalDecision) async {
         guard let turnID = sessions.values.first(where: { $0.turn?.pendingApprovals[id] != nil })?.turn?.id else { return }
         try? await decideApproval(turnID: turnID, id: id, decision: decision)
     }
@@ -866,7 +866,7 @@ actor PiChatService: CodexChatServicing {
         await interruptActiveTurn(threadID: threadID, turnID: nil)
     }
 
-    func steer(threadID: String, turnID _: String, inputs: [CodexAppServerInput]) async throws {
+    func steer(threadID: String, turnID _: String, inputs: [AgentInput]) async throws {
         guard let session = sessions[threadID], let turn = session.turn, await session.connection.isOpen,
               (try? live(threadID, session.connection))?.turn?.id == turn.id
         else {
@@ -983,7 +983,7 @@ actor PiChatService: CodexChatServicing {
            let model = try? history().thread(id: origin, accountID: record.accountID).model?.nilIfBlank {
             return model
         }
-        let request = CodexAppServerRequest(model: nil, developerInstructions: "", inputs: [], outputSchema: Data())
+        let request = AgentRequest(model: nil, developerInstructions: "", inputs: [], outputSchema: Data())
         return await (try? PiRuntimeService.resolvedModel(for: request, in: runtime.models()).model) ?? ""
     }
 
@@ -1238,7 +1238,7 @@ actor PiChatService: CodexChatServicing {
         }
         guard var turn = sessions[threadID]?.turn else { return }
         if let message = PiRuntimeService.notification(event) {
-            let level = CodexChatNoticeLevel(rawValue: object["notifyType"]?.stringValue ?? "") ?? .info
+            let level = ChatNoticeLevel(rawValue: object["notifyType"]?.stringValue ?? "") ?? .info
             turn.broadcast.yield(.notice(message: message, level: level))
             return
         }
@@ -1320,7 +1320,7 @@ actor PiChatService: CodexChatServicing {
             let result = object["result"]?.objectValue
             let compaction = result.flatMap { result in
                 result["tokensBefore"]?.intValue.map {
-                    CodexChatCompaction(tokensBefore: $0, tokensAfter: result["estimatedTokensAfter"]?.intValue ?? $0)
+                    ChatCompaction(tokensBefore: $0, tokensAfter: result["estimatedTokensAfter"]?.intValue ?? $0)
                 }
             }
             if let compaction {
@@ -1358,7 +1358,7 @@ actor PiChatService: CodexChatServicing {
     }
 
     /// The instructions of a `/compact` message, empty when it has none; nil for any other message.
-    nonisolated static func compactInstructions(_ inputs: [CodexAppServerInput]) -> String? {
+    nonisolated static func compactInstructions(_ inputs: [AgentInput]) -> String? {
         guard case let .text(text)? = textJoined(inputs).first,
               let match = text.wholeMatch(of: /\/compact(?:\s+([\s\S]*))?/) else { return nil }
         return match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
@@ -1427,7 +1427,7 @@ actor PiChatService: CodexChatServicing {
         return await .string(Self.wireDecision(requestApproval(threadID: threadID, payload: payload)))
     }
 
-    func requestApproval(threadID: String, payload: JSONValue) async -> CodexChatApprovalDecision {
+    func requestApproval(threadID: String, payload: JSONValue) async -> ChatApprovalDecision {
         let mcpServers = sessions[threadID]?.mcpServers ?? []
         guard let request = Self.approvalRequest(id: UUID.v7().uuidString, payload: payload, mcpServers: mcpServers),
               request.canApprove,
@@ -1500,8 +1500,8 @@ actor PiChatService: CodexChatServicing {
         return "\n\n# User's custom instructions for AI chat\n" + instructions
     }
 
-    /// Pi prompts are one text message; blocks are rejoined the way `CodexChatPromptCodec` decodes a single string.
-    nonisolated static func textJoined(_ inputs: [CodexAppServerInput]) -> [CodexAppServerInput] {
+    /// Pi prompts are one text message; blocks are rejoined the way `ChatPromptCodec` decodes a single string.
+    nonisolated static func textJoined(_ inputs: [AgentInput]) -> [AgentInput] {
         let text = inputs.compactMap { input -> String? in
             if case let .text(text) = input { return text }
             return nil
@@ -1524,7 +1524,7 @@ actor PiChatService: CodexChatServicing {
         ]
     }
 
-    nonisolated static func wireDecision(_ decision: CodexChatApprovalDecision) -> String {
+    nonisolated static func wireDecision(_ decision: ChatApprovalDecision) -> String {
         switch decision {
         case .accept: "accept"
         case .acceptForSession: "acceptForSession"
@@ -1533,11 +1533,11 @@ actor PiChatService: CodexChatServicing {
         }
     }
 
-    nonisolated static func approvalRequest(id: String, payload: JSONValue, mcpServers: Set<String> = ["dahlia"]) -> CodexChatApprovalRequest? {
+    nonisolated static func approvalRequest(id: String, payload: JSONValue, mcpServers: Set<String> = ["dahlia"]) -> ChatApprovalRequest? {
         guard let object = payload.objectValue else { return nil }
         switch object["kind"]?.stringValue {
         case "commandExecution":
-            return try? CodexChatApprovalNormalizer.request(
+            return try? ChatApprovalNormalizer.request(
                 id: id,
                 params: [
                     "command": object["command"] ?? .null,
@@ -1549,13 +1549,13 @@ actor PiChatService: CodexChatServicing {
             )
         case "fileChange":
             guard let path = object["path"]?.stringValue else { return nil }
-            let change = CodexChatApprovalRequest.FileChange(
+            let change = ChatApprovalRequest.FileChange(
                 path: path,
                 diff: object["diff"]?.stringValue ?? "",
                 kind: object["change"]?.stringValue == "add" ? .add : .update(movePath: nil)
             )
-            let snapshot = CodexChatApprovalNormalizer.boundedFileChangeSnapshot([change])
-            return try? CodexChatApprovalNormalizer.request(
+            let snapshot = ChatApprovalNormalizer.boundedFileChangeSnapshot([change])
+            return try? ChatApprovalNormalizer.request(
                 id: id,
                 params: ["availableDecisions": .array([.string("accept"), .string("acceptForSession"), .string("decline")])],
                 kind: .fileChange,
@@ -1564,7 +1564,7 @@ actor PiChatService: CodexChatServicing {
             )
         case "mcpToolCall":
             guard let server = object["server"]?.stringValue, let tool = object["tool"]?.stringValue else { return nil }
-            return try? CodexChatApprovalNormalizer.request(
+            return try? ChatApprovalNormalizer.request(
                 id: id,
                 params: [
                     "availableDecisions": .array([.string("accept"), .string("decline")]),
@@ -1572,7 +1572,7 @@ actor PiChatService: CodexChatServicing {
                 ],
                 kind: .mcpToolCall,
                 fileChanges: [],
-                mcpToolCall: CodexChatApprovalNormalizer.boundedMCPToolCall(
+                mcpToolCall: ChatApprovalNormalizer.boundedMCPToolCall(
                     server: server,
                     tool: tool,
                     arguments: object["arguments"] ?? .null
@@ -1582,7 +1582,7 @@ actor PiChatService: CodexChatServicing {
         case "confirmation":
             // An extension's question (title and message) can carry a server's text; a page URL stays whole up to the bound.
             let text = [object["title"]?.stringValue, object["message"]?.stringValue].compactMap { $0?.nilIfBlank }.joined(separator: "\n\n")
-            return CodexChatApprovalRequest(
+            return ChatApprovalRequest(
                 id: id, kind: .confirmation, reason: String(text.prefix(4096)).nilIfBlank,
                 reviewability: text.count > 4096 ? .tooLarge : .ready
             )

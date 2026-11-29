@@ -50,14 +50,14 @@ protocol ScreenshotAnalyzing: Sendable {
     func analyze(_ screenshots: [ScreenshotAnalysisInput]) async throws -> [ScreenshotAnalysis]
 }
 
-actor CodexScreenshotAnalysisService: ScreenshotAnalyzing {
+actor ScreenshotAnalysisService: ScreenshotAnalyzing {
     /// Light image models, in order of preference, for an account with no saved image-analysis model.
     static let defaultModels = ["gpt-6-luna", "claude-haiku-5-5"]
 
     /// A Databricks account's gateway default comes first; when none of the preferred models is listed (Haiku turned
     /// off), the first listed model that takes images serves. The account's own providers are searched before added
     /// workspaces, so a preference only another organization's gateway serves never wins over the account's own model.
-    static func defaultModel(in models: [CodexModel]) -> String {
+    static func defaultModel(in models: [AIModel]) -> String {
         // Image analysis needs a model that takes images, so a preference the gateway lists as text-only is passed over.
         PiRuntimeService.ownProvidersFirst(models.filter(\.supportsImages)) { candidates in
             ([PiProviderConfiguration.databricksDefaultModel] + defaultModels).lazy
@@ -70,9 +70,9 @@ actor CodexScreenshotAnalysisService: ScreenshotAnalyzing {
     static let reasoningEffort = "low"
     static let maximumBatchSize = 1
 
-    private let appServer: PiRuntimeService
-    init(appServer: PiRuntimeService = .shared) {
-        self.appServer = appServer
+    private let runtime: PiRuntimeService
+    init(runtime: PiRuntimeService = .shared) {
+        self.runtime = runtime
     }
 
     func analyze(_ screenshots: [ScreenshotAnalysisInput]) async throws -> [ScreenshotAnalysis] {
@@ -80,10 +80,10 @@ actor CodexScreenshotAnalysisService: ScreenshotAnalyzing {
             throw ScreenshotAnalysisError.invalidBatchSize
         }
         try Task.checkCancellation()
-        let inputs = try await Self.codexInputs(for: screenshots)
-        let model = if let model = screenshots[0].model { model } else { try await Self.defaultModel(in: appServer.models()) }
+        let inputs = try await Self.agentInputs(for: screenshots)
+        let model = if let model = screenshots[0].model { model } else { try await Self.defaultModel(in: runtime.models()) }
         return try await GenerationModelFallback.run(model: model, fallbackModel: screenshots[0].fallbackModel) { model in
-            let response = try await self.appServer.generate(.init(
+            let response = try await self.runtime.generate(.init(
                 model: model,
                 requiresExactModel: true,
                 requiresImageInput: true,
@@ -122,10 +122,10 @@ actor CodexScreenshotAnalysisService: ScreenshotAnalyzing {
         return results
     }
 
-    nonisolated static func codexInputs(
+    nonisolated static func agentInputs(
         for screenshots: [ScreenshotAnalysisInput]
-    ) async throws -> [CodexAppServerInput] {
-        var inputs: [CodexAppServerInput] = []
+    ) async throws -> [AgentInput] {
+        var inputs: [AgentInput] = []
         inputs.reserveCapacity(screenshots.count * 2)
         for screenshot in screenshots {
             try Task.checkCancellation()
@@ -179,7 +179,7 @@ private struct ScreenshotAnalysisResponse: Decodable {
                 "screenshots": [
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": CodexScreenshotAnalysisService.maximumBatchSize,
+                    "maxItems": ScreenshotAnalysisService.maximumBatchSize,
                     "items": [
                         "type": "object",
                         "properties": [

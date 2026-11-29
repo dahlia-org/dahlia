@@ -43,7 +43,7 @@ struct PiRuntimeContextTests {
 
     @Test
     func prepareNormalizesEffortAfterFallingBackToAnAvailableModel() async throws {
-        let service = TestCodexChatService(mode: .complete)
+        let service = TestChatService(mode: .complete)
         let settings = AppSettings()
         settings.currentWorkspace = WorkspaceRecord(
             id: .v7(),
@@ -59,7 +59,7 @@ struct PiRuntimeContextTests {
         try workspaceSettings.activate(workspace: #require(settings.currentWorkspace))
         workspaceSettings.chatModelID = "unavailable-model"
         workspaceSettings.chatReasoningEffort = "high"
-        let session = CodexChatSessionModel(
+        let session = ChatSessionModel(
             modelID: "unavailable-model",
             effort: "high",
             service: service,

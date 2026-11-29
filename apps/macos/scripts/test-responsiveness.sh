@@ -23,17 +23,17 @@ suites=(
     MeetingSidebarRepositoryTests         # indexed per-project candidates stay bounded as history grows
     MeetingSidebarProjectionBudgetTests   # sidebar projection limit
     SummaryHistoryTests                   # paged summary history and stale version selection
-    CodexChatCoordinatorTests              # stale sidebar refresh and settled pagination
+    ChatCoordinatorTests              # stale sidebar refresh and settled pagination
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results
     preparingAnAgentHomeDoesNotHoldTheSharedDatabaseWriter # home I/O never holds the durable SQLite writer
     ChatRunTests                         # bounded run subscriptions and history projections
-    CodexChatSubscriptionTests           # dropped readers reattach or reload completed history
-    CodexChatHistoryPagingTests           # bounded initial chat history and stale page cancellation
-    CodexChatThinkingPresentationTests    # immediate submission acknowledgement before Pi startup
-    CodexChatStreamingUpdateLimiterTests  # coalesced streaming updates
-    CodexChatMarkdownProjectionModelTests # latest-wins Markdown projection
-    CodexChatMarkdownCacheTests           # completed-cache count and byte limits
-    CodexChatSlashCommandTests            # bounded slash command candidate projection
+    ChatSubscriptionTests           # dropped readers reattach or reload completed history
+    ChatHistoryPagingTests           # bounded initial chat history and stale page cancellation
+    ChatThinkingPresentationTests    # immediate submission acknowledgement before Pi startup
+    ChatStreamingUpdateLimiterTests  # coalesced streaming updates
+    ChatMarkdownProjectionModelTests # latest-wins Markdown projection
+    ChatMarkdownCacheTests           # completed-cache count and byte limits
+    ChatSlashCommandTests            # bounded slash command candidate projection
     GoogleCalendarConnectionTests         # disabled connections reject late transport completions
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists

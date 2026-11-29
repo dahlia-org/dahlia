@@ -927,7 +927,7 @@ import Synchronization
             #expect(reported.first?.reason == .modelUnavailable)
             #expect(try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT lastErrorCode FROM jobs_background WHERE targetKind = 'screenshotAnalysis' LIMIT 1")
-            } == PiRuntimeError.requestedModelUnavailable(CodexScreenshotAnalysisService.defaultModels[0]).localizedDescription)
+            } == PiRuntimeError.requestedModelUnavailable(ScreenshotAnalysisService.defaultModels[0]).localizedDescription)
 
             try await database.dbQueue.write { db in
                 try db.execute(
@@ -1236,7 +1236,7 @@ import Synchronization
         func analyze(_ screenshots: [ScreenshotAnalysisInput]) async throws -> [ScreenshotAnalysis] {
             for screenshot in screenshots {
                 analyzedIDs.insert(screenshot.id)
-                models.append(screenshot.model ?? CodexScreenshotAnalysisService.defaultModels[0])
+                models.append(screenshot.model ?? ScreenshotAnalysisService.defaultModels[0])
                 fallbackModels.append(screenshot.fallbackModel)
             }
             return screenshots.map {
@@ -1367,7 +1367,7 @@ import Synchronization
                 if screenshots[0].id == failingID {
                     await withCheckedContinuation { failureWaiter = $0 }
                     isFirstWave = false
-                    throw PiRuntimeError.requestedModelUnavailable(CodexScreenshotAnalysisService.defaultModels[0])
+                    throw PiRuntimeError.requestedModelUnavailable(ScreenshotAnalysisService.defaultModels[0])
                 }
                 do {
                     try await Task.sleep(for: .seconds(60))

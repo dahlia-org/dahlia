@@ -11,7 +11,7 @@ final class MainSearchModel {
     private(set) var tokens: [MeetingSearchToken] = []
     private(set) var localMeetings: [MeetingSidebarItem] = []
     private(set) var localScreenshots: [ScreenshotSearchResult] = []
-    private(set) var localChats: [CodexChatThreadSummary] = []
+    private(set) var localChats: [ChatThreadSummary] = []
     private(set) var hasMoreChats = false
     private var isFetchingChats = false
     private var lastChatSearchError: String?
@@ -23,7 +23,7 @@ final class MainSearchModel {
     var isLoadingChats: Bool { showsChats && isFetchingChats }
     var chatSearchError: String? { showsChats ? lastChatSearchError : nil }
 
-    var chats: [CodexChatThreadSummary] { showsChats ? localChats : [] }
+    var chats: [ChatThreadSummary] { showsChats ? localChats : [] }
 
     private(set) var localProjects: [ProjectOverviewItem] = []
     private(set) var isLoading = false

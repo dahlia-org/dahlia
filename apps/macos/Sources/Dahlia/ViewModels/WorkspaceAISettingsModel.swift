@@ -89,7 +89,7 @@ final class WorkspaceAISettingsModel {
             databricksProfile = localSettings.databricksProfile
         }
         chatModelID = ""
-        chatReasoningEffort = CodexReasoningEffortOption.defaultValue
+        chatReasoningEffort = ReasoningEffortOption.defaultValue
         databricksObserver = NotificationCenter.default.addObserver(
             forName: .databricksConnectionDidChange, object: nil, queue: .main
         ) { [weak self] _ in

@@ -70,7 +70,7 @@ final class DahliaBotPanelModel {
     var hasMoreFinishedTasks = false
     private(set) var isLoadingFinishedTasks = false
     var soul = ""
-    var models: [CodexModel] = []
+    var models: [AIModel] = []
     private(set) var areModelSettingsLoaded = false
     /// Empty follows the default: Pi's model for intake, the conversation's for notices. Saved on the agent.
     private(set) var intakeModel = ""
@@ -80,7 +80,7 @@ final class DahliaBotPanelModel {
     /// Whether the agent picks each launched thread's model and effort. Saved on the agent.
     private(set) var smartRouting = true
     /// The approval method of the threads the agent launches. Saved on the agent.
-    private(set) var workerApprovalMethod = CodexChatApprovalMethod.autoReview
+    private(set) var workerApprovalMethod = ChatApprovalMethod.autoReview
 
     /// The text being edited, while the user edits `SOUL.md`.
     var soulDraft: String?
@@ -103,7 +103,7 @@ final class DahliaBotPanelModel {
         saveSmartRouting: @escaping @Sendable (String, Bool) async throws -> Void = {
             try await PiChatService.shared.setAgentSmartRouting($0, $1)
         },
-        saveWorkerApprovalMethod: @escaping @Sendable (String, CodexChatApprovalMethod) async throws -> Void = {
+        saveWorkerApprovalMethod: @escaping @Sendable (String, ChatApprovalMethod) async throws -> Void = {
             try await PiChatService.shared.setAgentWorkerApprovalMethod($0, $1)
         },
         saveSoulFile: @escaping @Sendable (String, String) async throws -> Void = {
@@ -128,7 +128,7 @@ final class DahliaBotPanelModel {
     private let loadAgent: @Sendable (String) async throws -> AgentRecord
     private let saveAgentModel: @Sendable (String, AgentRecord.ModelUse, String, String) async throws -> Void
     private let saveSmartRouting: @Sendable (String, Bool) async throws -> Void
-    private let saveWorkerApprovalMethod: @Sendable (String, CodexChatApprovalMethod) async throws -> Void
+    private let saveWorkerApprovalMethod: @Sendable (String, ChatApprovalMethod) async throws -> Void
     private var modelSettingsRevision = 0
     private var pendingModelSaves = 0
     private var taskGeneration = 0
@@ -192,7 +192,7 @@ final class DahliaBotPanelModel {
         saveModelSetting { [saveSmartRouting] in try await saveSmartRouting(agentID, enabled) }
     }
 
-    func setWorkerApprovalMethod(_ method: CodexChatApprovalMethod) {
+    func setWorkerApprovalMethod(_ method: ChatApprovalMethod) {
         guard areModelSettingsLoaded, let agentID else { return }
         workerApprovalMethod = method
         saveModelSetting { [saveWorkerApprovalMethod] in try await saveWorkerApprovalMethod(agentID, method) }

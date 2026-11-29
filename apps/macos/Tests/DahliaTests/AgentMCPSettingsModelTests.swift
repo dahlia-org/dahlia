@@ -57,7 +57,7 @@ import os
 
         private static func model(
             _ pi: TestPiRuntime,
-            urlOpener: TestCodexLoginURLOpener = TestCodexLoginURLOpener(),
+            urlOpener: TestLoginURLOpener = TestLoginURLOpener(),
             settings: AgentMCPSettings = AgentMCPSettings(),
             signInWorkspace: @escaping @Sendable (String) async throws -> DatabricksConnection = { _ in
                 Issue.record("Unexpected sign-in")
@@ -519,7 +519,7 @@ import os
         @Test
         func aServicesOwnSignInOpensInTheBrowser() async throws {
             let commands = OSAllocatedUnfairLock<[String]>(initialState: [])
-            let urlOpener = TestCodexLoginURLOpener()
+            let urlOpener = TestLoginURLOpener()
             let (model, _) = try Self.model(Self.runtime(commands: commands), urlOpener: urlOpener)
             let provider = try AgentMCPProvider(workspaceURL: #require(URL(string: "https://example.cloud.databricks.com")))
 

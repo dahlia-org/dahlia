@@ -160,7 +160,7 @@ struct DahliaBotPanelView: View {
                 Picker(L10n.agentBotWorkerApproval, selection: Binding(
                     get: { model.workerApprovalMethod }, set: { model.setWorkerApprovalMethod($0) }
                 )) {
-                    ForEach(CodexChatApprovalMethod.allCases) { Label($0.title, systemImage: $0.systemImage).font(.dahliaBody).tag($0) }
+                    ForEach(ChatApprovalMethod.allCases) { Label($0.title, systemImage: $0.systemImage).font(.dahliaBody).tag($0) }
                 }
                 .labelsHidden()
                 .fixedSize()
@@ -379,7 +379,7 @@ struct DahliaBotPanelView: View {
                 HStack(spacing: 10) {
                     // Calendar sources record their signals without an intake run.
                     if source.kind != "calendar" {
-                        CodexChatIconButton(label: L10n.agentOpenIntakeThread, systemImage: "clock.arrow.circlepath") {
+                        ChatIconButton(label: L10n.agentOpenIntakeThread, systemImage: "clock.arrow.circlepath") {
                             Task { await model.openIntakeThread(source) }
                         }
                     }

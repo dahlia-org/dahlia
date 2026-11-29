@@ -43,35 +43,35 @@
             // Image analysis saves no model: it prefers Haiku while Haiku is on, and another listed model once it is off.
             #expect(account.imageAnalysis.model == nil)
             let model = { (reference: String) in
-                CodexModel(
+                AIModel(
                     id: reference, model: reference, displayName: reference, description: "", hidden: false, isDefault: false,
                     supportedReasoningEfforts: [], defaultReasoningEffort: "low", inputModalities: ["text", "image"]
                 )
             }
             let haiku = model("databricks/system.ai.claude-haiku-5-5")
             let luna = model("databricks/system.ai.gpt-6-luna")
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [luna, haiku]) == haiku.model)
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [luna]) == luna.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [luna, haiku]) == haiku.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [luna]) == luna.model)
             // With Haiku turned off and no preferred model on, the first listed model that takes images serves.
             let opus = model("databricks/system.ai.claude-opus-5-5")
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [opus]) == opus.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [opus]) == opus.model)
             // A bare preference resolves to the account's own provider before a workspace added in Agents settings.
             let workspaceLuna = model("dbc-1.cloud.databricks.com/system.ai.gpt-6-luna")
             let subscriptionLuna = model("openai/gpt-6-luna")
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [workspaceLuna, subscriptionLuna]) == subscriptionLuna.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [workspaceLuna, subscriptionLuna]) == subscriptionLuna.model)
             #expect(PiRuntimeService.matchingModel("gpt-6-luna", in: [workspaceLuna]) == workspaceLuna)
             // A later preference the account's own provider serves wins over an earlier one only a workspace serves.
             let subscriptionHaiku = model("anthropic/claude-haiku-5-5")
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [workspaceLuna, subscriptionHaiku]) == subscriptionHaiku.model)
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [workspaceLuna, opus]) == opus.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [workspaceLuna, subscriptionHaiku]) == subscriptionHaiku.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [workspaceLuna, opus]) == opus.model)
             // A preferred model the gateway lists as text-only is passed over for one that takes images.
-            let textHaiku = CodexModel(
+            let textHaiku = AIModel(
                 id: haiku.model, model: haiku.model, displayName: haiku.model, description: "", hidden: false, isDefault: false,
                 supportedReasoningEfforts: [], defaultReasoningEffort: "low", inputModalities: ["text"]
             )
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: [textHaiku, opus]) == opus.model)
+            #expect(ScreenshotAnalysisService.defaultModel(in: [textHaiku, opus]) == opus.model)
             // With no listed default, the bare preference stays, not a gateway model another account cannot have.
-            #expect(CodexScreenshotAnalysisService.defaultModel(in: []) == "gpt-6-luna")
+            #expect(ScreenshotAnalysisService.defaultModel(in: []) == "gpt-6-luna")
 
             // A model the workspace already chose stays, and other accounts keep their defaults.
             var chosen = workspace

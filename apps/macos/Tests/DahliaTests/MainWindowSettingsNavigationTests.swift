@@ -46,7 +46,7 @@
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let message = try #require(error.errorDescription)
-            let view = CodexChatErrorView(message: message, onRetry: {})
+            let view = ChatErrorView(message: message, onRetry: {})
             #expect(view.recoverySettingsCategory == .agents)
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             for previousTab in AgentSettingsView.Tab.allCases {
@@ -59,8 +59,8 @@
 
         @Test
         func chatRecoveryKeepsProviderAndModelDestinations() {
-            #expect(CodexChatErrorView(message: L10n.codexNotLoggedIn, onRetry: {}).recoverySettingsCategory == .providers)
-            #expect(CodexChatErrorView(message: L10n.codexTurnFailed, onRetry: {}).recoverySettingsCategory == .modelProvider)
+            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategory == .providers)
+            #expect(ChatErrorView(message: L10n.piTurnFailed, onRetry: {}).recoverySettingsCategory == .modelProvider)
         }
 
         @Test
@@ -158,9 +158,9 @@
             navigation.openSettings(category: .mcp)
             #expect(navigation.settingsCategory == .mcp)
 
-            navigation.agentSettingsTab = .schedules
+            navigation.agentSettingsTab = .security
             navigation.openSettings()
-            #expect(navigation.agentSettingsTab == .schedules)
+            #expect(navigation.agentSettingsTab == .security)
         }
 
         @Test
@@ -200,7 +200,7 @@
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general)
             navigation.openSettings(category: .modelProvider)
             #expect(navigation.settingsCategory == .modelProvider)
-            #expect(AgentSettingsView.Tab.allCases == [.general, .schedules, .packages, .security])
+            #expect(AgentSettingsView.Tab.allCases == [.general, .packages, .security])
         }
 
         @Test

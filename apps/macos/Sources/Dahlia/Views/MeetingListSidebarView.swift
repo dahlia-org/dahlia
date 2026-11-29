@@ -6,12 +6,12 @@ struct MeetingListSidebarView: View {
     var sidebarViewModel: SidebarViewModel
     @Bindable var mainWindowNavigation: MainWindowNavigation
     let recordingCoordinator: RecordingCoordinator
-    var chatCoordinator: CodexChatCoordinator
+    var chatCoordinator: ChatCoordinator
     let isShowingUpcomingSchedule: Bool
     let onShowUpcomingSchedule: () -> Void
     let isShowingChat: Bool
     let onNewChat: () -> Void
-    let onOpenChatThread: (CodexChatThreadSummary) -> Void
+    let onOpenChatThread: (ChatThreadSummary) -> Void
     let agents: AgentsModel
     let onOpenBot: (AgentRecord) -> Void
     let omnigentSessionID: String?

@@ -143,8 +143,8 @@ import ImageIO
                 #expect(try NSDictionary(dictionary: body) == NSDictionary(dictionary: #require(textBody)))
                 return body
             }
-            func contextID(_ context: CodexChatContext, tag: String) throws -> String {
-                let prompt = CodexChatPromptCodec.encode(text: "Review", context: context)
+            func contextID(_ context: ChatContext, tag: String) throws -> String {
+                let prompt = ChatPromptCodec.encode(text: "Review", context: context)
                 let start = try #require(prompt.range(of: "<\(tag)>"))
                 let end = try #require(prompt.range(of: "</\(tag)>"))
                 return String(prompt[start.upperBound ..< end.lowerBound])
@@ -157,7 +157,7 @@ import ImageIO
             let meeting = try #require(detail["meeting"] as? [String: Any])
             #expect(meeting["id"] as? String == meetingID)
             #expect(meeting["project_id"] as? String == projectID)
-            let mention = CodexChatMeetingReference.serializedText(referenceIDs: [fixture.firstMeetingID], draft: "")
+            let mention = ChatMeetingReference.serializedText(referenceIDs: [fixture.firstMeetingID], draft: "")
             #expect(try ((call(
                 "get_meetings",
                 ["meeting_ids": [String(mention.dropFirst("meeting:".count))]]

@@ -6,7 +6,7 @@
 
 Pi の process は `pi-otel-exporter` で traces・metrics・logs を作り、アプリの OTel collector（`OTelCollector`）が 127.0.0.1 で受けて、選んだプロバイダーアカウントへ転送する。collector はアプリ自身の logs と metrics も同じ送信先へ送る。collector は MainActor の外の actor で、受信・送信・待機のどれも録音・保存・画面・Pi の実行を待たせない。
 
-送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「エージェント → 詳細設定 → 一般」の「トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
+送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「エージェント → 実行環境 → Pi とチャット」の「トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
 
 | 送信先 | URL | ヘッダー | token |
 | --- | --- | --- | --- |

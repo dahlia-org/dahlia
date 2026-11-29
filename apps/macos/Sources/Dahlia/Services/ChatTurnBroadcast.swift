@@ -4,16 +4,16 @@ import Foundation
 struct ChatTurnBroadcast {
     struct ReaderOverflow: Error {}
 
-    typealias Continuation = AsyncThrowingStream<CodexChatTurnEvent, any Error>.Continuation
+    typealias Continuation = AsyncThrowingStream<ChatTurnEvent, any Error>.Continuation
     var readers: [UUID: Continuation] = [:]
     var text = ""
     var reasoning = ""
     var itemID: String?
-    var activity: CodexChatToolActivity?
+    var activity: ChatToolActivity?
     var isCompacting = false
-    var approvals: [String: CodexChatApprovalRequest] = [:]
+    var approvals: [String: ChatApprovalRequest] = [:]
 
-    mutating func yield(_ event: CodexChatTurnEvent) {
+    mutating func yield(_ event: ChatTurnEvent) {
         switch event {
         case let .delta(id, delta): itemID = id
             text += delta

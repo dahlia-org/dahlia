@@ -43,7 +43,7 @@ struct WorkspaceRecord: Codable, FetchableRecord, PersistableRecord, Identifiabl
     }
 
     var chatModelID = ""
-    var chatReasoningEffort: String = CodexReasoningEffortOption.defaultValue
+    var chatReasoningEffort: String = ReasoningEffortOption.defaultValue
     var aiSettingsBackfilled = true
 
     var localProvider: AIAccountProvider {

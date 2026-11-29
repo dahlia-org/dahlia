@@ -33,7 +33,7 @@
             try FileManager.default.createDirectory(at: accountRoot, withIntermediateDirectories: true)
             _ = try await service.execute("skill_manage", payload: operations([create(content)]), account: "a", root: accountRoot, thread: nil)
             await service.setCatalog([
-                CodexChatSlashCommand(
+                ChatSlashCommand(
                     name: "skill:sample",
                     description: selectedDescription,
                     source: "skill",
@@ -89,7 +89,7 @@
             let packageFile = package.appending(path: "SKILL.md")
             try content.write(to: packageFile, atomically: true, encoding: .utf8)
             await service.setCatalog([
-                CodexChatSlashCommand(name: "skill:sample", description: "Package skill", source: "skill", sourceInfo: .init(path: packageFile.path)),
+                ChatSlashCommand(name: "skill:sample", description: "Package skill", source: "skill", sourceInfo: .init(path: packageFile.path)),
             ], account: "a")
             try FileManager.default.removeItem(at: package)
             let accountDirectory = accountRoot.appending(path: "sample")

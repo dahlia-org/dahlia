@@ -2,13 +2,13 @@ import SwiftUI
 
 /// Chat history rows for the Chat sidebar's `List`.
 struct MainSidebarChatHistorySection: View {
-    var coordinator: CodexChatCoordinator
+    var coordinator: ChatCoordinator
     var sidebarViewModel: SidebarViewModel
     /// Whether the main area shows the chat, so the open thread's row is the selected item.
     let isShowingChat: Bool
     @Binding var selection: MainSidebarChatSelection
     let onNewChat: () -> Void
-    let onOpenThread: (CodexChatThreadSummary) -> Void
+    let onOpenThread: (ChatThreadSummary) -> Void
 
     @State private var isExpanded = true
 
@@ -42,7 +42,7 @@ struct MainSidebarChatHistorySection: View {
         if isExpanded {
             MainSidebarChatThreadRows(
                 coordinator: coordinator,
-                threads: CodexChatThreadSummary.sidebarThreads(coordinator.history),
+                threads: ChatThreadSummary.sidebarThreads(coordinator.history),
                 isShowingChat: isShowingChat,
                 isSettled: false,
                 selection: $selection,
@@ -75,7 +75,7 @@ struct MainSidebarChatHistorySection: View {
                     .foregroundStyle(DahliaDesign.sidebarSecondaryTextColor)
                 Button(L10n.retry) { Task { await coordinator.refreshHistory() } }
             }
-        } else if CodexChatThreadSummary.sidebarThreads(coordinator.history).isEmpty, coordinator.historyCursor == nil {
+        } else if ChatThreadSummary.sidebarThreads(coordinator.history).isEmpty, coordinator.historyCursor == nil {
             Text(L10n.noRecentChats)
                 .foregroundStyle(DahliaDesign.sidebarSecondaryTextColor)
         } else if coordinator.historyCursor != nil {
@@ -94,11 +94,11 @@ struct MainSidebarChatHistorySection: View {
 /// sidebar's footer; expanded, the section joins the end of the sidebar's list, which scrolls as a whole. It shows its
 /// count either way and lists 25 threads at a time.
 struct MainSidebarSettledSection: View {
-    var coordinator: CodexChatCoordinator
+    var coordinator: ChatCoordinator
     let isShowingChat: Bool
     @Binding var isExpanded: Bool
     @Binding var selection: MainSidebarChatSelection
-    let onOpenThread: (CodexChatThreadSummary) -> Void
+    let onOpenThread: (ChatThreadSummary) -> Void
 
     var body: some View {
         if coordinator.settledCount > 0 {
@@ -113,13 +113,13 @@ struct MainSidebarSettledSection: View {
             if isExpanded {
                 MainSidebarChatThreadRows(
                     coordinator: coordinator,
-                    threads: CodexChatThreadSummary.sidebarThreads(coordinator.settledHistory),
+                    threads: ChatThreadSummary.sidebarThreads(coordinator.settledHistory),
                     isShowingChat: isShowingChat,
                     isSettled: true,
                     selection: $selection,
                     onOpenThread: onOpenThread
                 )
-                let remaining = coordinator.settledCount - CodexChatThreadSummary.sidebarThreads(coordinator.settledHistory).count
+                let remaining = coordinator.settledCount - ChatThreadSummary.sidebarThreads(coordinator.settledHistory).count
                 if coordinator.settledCursor != nil, remaining > 0 {
                     Button { Task { await coordinator.loadMoreSettled() } } label: {
                         MainSidebarNavigationLabel(title: L10n.chatShowMore(min(remaining, 25)), systemImage: "chevron.down")
@@ -179,7 +179,7 @@ struct MainSidebarChatSelection: Equatable {
     }
 
     /// The threads an action on `thread` applies to: the selection when it includes the thread, otherwise the thread alone.
-    func targets(for thread: CodexChatThreadSummary, in threads: [CodexChatThreadSummary]) -> [CodexChatThreadSummary] {
+    func targets(for thread: ChatThreadSummary, in threads: [ChatThreadSummary]) -> [ChatThreadSummary] {
         ids.contains(thread.id) ? threads.filter { ids.contains($0.id) } : [thread]
     }
 
@@ -193,12 +193,12 @@ struct MainSidebarChatSelection: Equatable {
 
 /// One section's thread rows, sharing the sidebar's chat selection.
 private struct MainSidebarChatThreadRows: View {
-    var coordinator: CodexChatCoordinator
-    let threads: [CodexChatThreadSummary]
+    var coordinator: ChatCoordinator
+    let threads: [ChatThreadSummary]
     let isShowingChat: Bool
     let isSettled: Bool
     @Binding var selection: MainSidebarChatSelection
-    let onOpenThread: (CodexChatThreadSummary) -> Void
+    let onOpenThread: (ChatThreadSummary) -> Void
 
     private var openID: String? { isShowingChat ? coordinator.dockedSession.backendThreadID : nil }
 
@@ -218,7 +218,7 @@ private struct MainSidebarChatThreadRows: View {
         }
     }
 
-    private func open(_ thread: CodexChatThreadSummary) {
+    private func open(_ thread: ChatThreadSummary) {
         let order = threads.map(\.id)
         if !selection.click(thread.id, modifiers: NSEvent.modifierFlags, order: order, openID: openID, isSettled: isSettled) {
             onOpenThread(thread)
@@ -226,11 +226,11 @@ private struct MainSidebarChatThreadRows: View {
     }
 
     /// Work in progress is not settled from here; its status stays in view.
-    private func actionTargets(for thread: CodexChatThreadSummary) -> [CodexChatThreadSummary] {
+    private func actionTargets(for thread: ChatThreadSummary) -> [ChatThreadSummary] {
         selection.targets(for: thread, in: threads).filter { coordinator.activity(for: $0.id) == nil }
     }
 
-    private func toggleSettled(_ thread: CodexChatThreadSummary) {
+    private func toggleSettled(_ thread: ChatThreadSummary) {
         let targets = actionTargets(for: thread)
         guard !targets.isEmpty else { return }
         selection.clear()
@@ -241,8 +241,8 @@ private struct MainSidebarChatThreadRows: View {
 /// A thread's row. On hover, a button settles it (or, in the Settled section, brings it back) in place of its status;
 /// on a selected row, the button and the context menu act on the whole selection.
 private struct MainSidebarChatThreadRow: View {
-    var coordinator: CodexChatCoordinator
-    let thread: CodexChatThreadSummary
+    var coordinator: ChatCoordinator
+    let thread: ChatThreadSummary
     let isSelected: Bool
     let isSettled: Bool
     /// How many threads the settle action covers; 0 when the thread has work in progress.
@@ -253,13 +253,13 @@ private struct MainSidebarChatThreadRow: View {
     @State private var isHovered = false
 
     private var title: String {
-        CodexChatMeetingReference.displayText(
+        ChatMeetingReference.displayText(
             for: thread.title.nilIfBlank ?? L10n.newChat,
             namesByID: coordinator.dockedSession.meetingNamesByID
         )
     }
 
-    private var activity: CodexChatThreadActivity? { coordinator.activity(for: thread.id) }
+    private var activity: ChatThreadActivity? { coordinator.activity(for: thread.id) }
     private var showsSettleButton: Bool { isHovered && activity == nil }
 
     private var settleLabel: String {
@@ -278,7 +278,7 @@ private struct MainSidebarChatThreadRow: View {
                 Spacer(minLength: 8)
 
                 // Hidden, not removed, so the title does not move when the button shows.
-                CodexChatThreadStatusView(thread: thread, activity: activity)
+                ChatThreadStatusView(thread: thread, activity: activity)
                     .opacity(showsSettleButton ? 0 : 1)
             }
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
@@ -288,7 +288,7 @@ private struct MainSidebarChatThreadRow: View {
         .buttonStyle(.plain)
         .overlay(alignment: .trailing) {
             if showsSettleButton {
-                CodexChatIconButton(
+                ChatIconButton(
                     label: settleLabel,
                     systemImage: isSettled ? "arrow.uturn.backward" : "checkmark",
                     size: 22,

@@ -36,8 +36,8 @@
 - 文字起こしは行ごとに `NSTextView`（TextKit 1）を作り、`sizeThatFits` のたびに同期レイアウトする（`Views/SelectableTextContent.swift:20-26`）。
   録音中は負荷を避けるため選択を無効にしており（`Views/ControlPanelView.swift:72`）、停止の瞬間に全行を作り直す。
 - AI チャットは非 lazy の `VStack` に `NSTextView` を並べ、4096 文字ごとの段階レイアウトで高さを何度も変える
-  （`Views/CodexChat/CodexChatConversationView.swift:150-151`, `CodexChatMarkdownTextView.swift:186-254`）。
-  解析は全文と末尾の 2 経路が並走する（`CodexChatMarkdownProjectionModel.swift`）。
+  （`Views/Chat/ChatConversationView.swift:150-151`, `ChatMarkdownTextView.swift:186-254`）。
+  解析は全文と末尾の 2 経路が並走する（`ChatMarkdownProjectionModel.swift`）。
 - ライブ字幕は 1 更新で `NSHostingView` を 2 回強制レイアウトし、全履歴の `LazyVStack` を末尾追従させる
   （`Services/LiveSubtitleOverlayService.swift:111-152`, `:321-359`）。
 - 同じ問題（可変高さの長い文書、選択、追記）を 3 通りに解いており、Web 版（`packages/ui`）には 4 つ目の実装がある。
@@ -111,7 +111,7 @@ AI チャットの会話と文字起こしを、`packages/ui` の部品を載せ
   - Web 側は、更新を描画した次の `requestAnimationFrame` で `presented(seq)` を返す。表示面が隠れている間は
     `requestAnimationFrame` が動かないので、DOM へ反映した時点で返す。
 - **待っている間の更新は、Swift 側で増えない形で持つ。**
-  - チャットの本文: 配送用のバッファを持たない。本文は既に Swift 側の集約（`CodexChatTurnAccumulator`）にあるので、
+  - チャットの本文: 配送用のバッファを持たない。本文は既に Swift 側の集約（`ChatTurnAccumulator`）にあるので、
     メッセージごとに「送信済みの位置」だけを覚え、次の送信でその位置から後ろを送る。
   - 文字起こしの確定行: 未送信を 300 件または 256 KB まで持つ。どちらかを超えたら捨てて「再同期が必要」に切り替える。
     pipeline の UI キューと同じ規則である。
@@ -131,8 +131,8 @@ AI チャットの会話と文字起こしを、`packages/ui` の部品を載せ
 - 入力欄、モデル選択、スラッシュコマンド候補はネイティブのまま残す。
 - 書体と配色は `DahliaTypography.baseSize` と外観設定を CSS 変数として渡す。
 
-この柱で削除できるもの: `CodexChatMarkdownParser`、`…BlockRenderer`、`…Renderer`、`…Cache`、`…ProjectionModel`、`…TextView`、`…TableDocument`、
-`CodexChatStreamingUpdateLimiter`、`SelectableTextView`、`SelectableTextContent`、`SharedSelectionLayoutManager`、`TextSelectionGroup`、
+この柱で削除できるもの: `ChatMarkdownParser`、`…BlockRenderer`、`…Renderer`、`…Cache`、`…ProjectionModel`、`…TextView`、`…TableDocument`、
+`ChatStreamingUpdateLimiter`、`SelectableTextView`、`SelectableTextContent`、`SharedSelectionLayoutManager`、`TextSelectionGroup`、
 `TranscriptStore` のページ読み込み状態機械と preview の間引き。対応するテストは Web 側のテストと橋渡しのテストに置き換える。
 
 Web にしない画面:
@@ -318,10 +318,10 @@ ContentSurface の回復試験（P4 の終了条件）:
 - P3（ライブ字幕）: 最新 1〜5 件だけを表示する `VStack` にした。差分 projector、参照型のコレクション、計測用の 2 枚目の `NSHostingView`、
   `Task.yield` 後の再計測、末尾追従を削除した。録音が必要なので実測はしていない。
 
-- AI チャット: 実モデルの認証ができなかったため、実際の会話ビュー（`CodexChatConversationView`）に 50 KB の Markdown を 20 Hz で
+- AI チャット: 実モデルの認証ができなかったため、実際の会話ビュー（`ChatConversationView`）に 50 KB の Markdown を 20 Hz で
   流し込むベンチマーク（`ResponsivenessChatStreamingBenchmark`、`DAHLIA_RESPONSIVENESS_BENCHMARK=1` のときだけ動く）で測った。
   過去の長い応答 6 件がある会話では、25 秒の流し込みに 145 秒かかり、50 ms 以上の停止が 389 回（最長 1.5 秒、合計 115 秒）あった。
-  原因は、SwiftUI が 1 回のレイアウト中に幅 0・32・167.5・688 などで高さを問い合わせるたびに、`CodexChatSelectableTextView` が
+  原因は、SwiftUI が 1 回のレイアウト中に幅 0・32・167.5・688 などで高さを問い合わせるたびに、`ChatSelectableTextView` が
   レイアウトを捨てて組版をやり直していたこと（計測中 30 万回）。問い合わせの幅には推定値を返し、レイアウトは実際に置かれた幅
   （`setFrameSize`）でだけ行うようにした結果、37.5 秒、停止 2 回（いずれも開いた直後の初回レイアウト、577 ms と 412 ms）、
   ストリーミング中の停止 0 回になった。1 更新のレイアウトは中央値 36 ms から 13 ms。

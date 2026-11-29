@@ -6,7 +6,8 @@ enum WindowID {
     static let main = "main"
     static let audioRecognitionTest = "audio-recognition-test"
     static let applicationLogs = "application-logs"
-    static let codexChat = "codex-chat"
+    /// The stored value keeps its old name so macOS restores open chat windows.
+    static let chat = "codex-chat"
 }
 
 private enum MainWindowMetrics {
@@ -26,7 +27,7 @@ struct DahliaApp: App {
     @State private var liveSubtitleOverlayCoordinator: LiveSubtitleOverlayCoordinator
     @State private var recordingCoordinator: RecordingCoordinator
     @State private var menuBarCalendarViewModel: MenuBarCalendarViewModel
-    @State private var chatCoordinator: CodexChatCoordinator
+    @State private var chatCoordinator: ChatCoordinator
     @State private var workspaceManagementModel: WorkspaceManagementModel
     @State private var dahliaAccountController = DahliaCloudAccountController.shared
     @State private var imageBroker: DahliaImageBrokerServer?
@@ -68,7 +69,7 @@ struct DahliaApp: App {
             viewModel: viewModel,
             liveSubtitleOverlayService: liveSubtitleOverlayService
         )
-        let chatCoordinator = CodexChatCoordinator()
+        let chatCoordinator = ChatCoordinator()
         _viewModel = StateObject(wrappedValue: viewModel)
         _updateController = State(initialValue: updateController)
         _sidebarViewModel = State(initialValue: sidebarViewModel)
@@ -139,7 +140,7 @@ struct DahliaApp: App {
                                 mainWindowNavigation.dismissSettingsModal()
                                 mainWindowNavigation.dismissSettings()
                                 mainWindowNavigation.resetNavigationHistory(to: .chat)
-                                _ = await chatCoordinator.openHistoryThread(CodexChatThreadSummary(
+                                _ = await chatCoordinator.openHistoryThread(ChatThreadSummary(
                                     id: thread.id,
                                     title: thread.title,
                                     updatedAt: .now
@@ -253,10 +254,10 @@ struct DahliaApp: App {
             }
         }
 
-        WindowGroup(L10n.chat, id: WindowID.codexChat, for: CodexChatSessionID.self) { $sessionID in
+        WindowGroup(L10n.chat, id: WindowID.chat, for: ChatSessionID.self) { $sessionID in
             Group {
                 if let sessionID {
-                    CodexChatWindowView(
+                    ChatWindowView(
                         coordinator: chatCoordinator,
                         sidebarViewModel: sidebarViewModel,
                         sessionID: sessionID

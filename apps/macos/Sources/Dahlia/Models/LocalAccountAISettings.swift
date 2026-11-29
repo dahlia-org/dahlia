@@ -55,7 +55,7 @@ struct AccountInferenceSettings: Codable, Equatable, Sendable {
     var automaticProcessing = true
     var liveTranscriptDraft = false
     var chatModelID = ""
-    var chatReasoningEffort = CodexReasoningEffortOption.defaultValue
+    var chatReasoningEffort = ReasoningEffortOption.defaultValue
 
     /// One key per account: a Dahlia account, or the app's account (`local`).
     static func key(connectionID: UUID?) -> String {

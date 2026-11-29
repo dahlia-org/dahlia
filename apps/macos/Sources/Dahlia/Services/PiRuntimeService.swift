@@ -38,7 +38,7 @@ actor PiRuntimeService {
 
     /// Answers the chat extension's approval and reviewer-model requests.
     typealias ChatBridge = PiRPCConnection.Bridge
-    typealias Launcher = @Sendable (LaunchOptions, URL) throws -> any CodexAppServerTransport
+    typealias Launcher = @Sendable (LaunchOptions, URL) throws -> any AgentTransport
     typealias TokenResolver = @Sendable (ProviderAccount) async throws -> String
     /// Native-only provenance: overwritten at RPC ingress, never trusted from a Pi payload.
     nonisolated static let traceGenerationKey = "_dahlia_otel_generation"
@@ -55,8 +55,8 @@ actor PiRuntimeService {
     private var connections: [ObjectIdentifier: (connection: PiRPCConnection, mode: LaunchOptions.Mode)] = [:]
     /// The OTel collector secret each process sends its telemetry with, revoked when the process closes.
     private var telemetrySecrets: [ObjectIdentifier: String] = [:]
-    private var cachedModels: [CodexModel]?
-    private var modelLoad: (task: Task<[CodexModel], any Error>, waiters: Int)?
+    private var cachedModels: [AIModel]?
+    private var modelLoad: (task: Task<[AIModel], any Error>, waiters: Int)?
     private var modelGeneration = 0
     /// The background listing of the Unity AI Gateways in this activation (see `refreshGateways`).
     private var gatewayRefresh: Task<Void, Never>?
@@ -126,7 +126,7 @@ actor PiRuntimeService {
             launchOptions.environment.merge(telemetry.environment) { $1 }
             launchOptions.arguments += try ["-e", PiBundle.resourceURL("pi-otel-exporter/index.js").path]
         }
-        let transport: any CodexAppServerTransport
+        let transport: any AgentTransport
         do {
             transport = try launcher(launchOptions, agentURL)
         } catch {
@@ -267,7 +267,7 @@ actor PiRuntimeService {
 
     // MARK: Models
 
-    func models(forceRefresh: Bool = false) async throws -> [CodexModel] {
+    func models(forceRefresh: Bool = false) async throws -> [AIModel] {
         try await requireConfigured()
         let models = try await listedModels(forceRefresh: forceRefresh)
         if models.isEmpty { throw PiRuntimeError.notLoggedIn }
@@ -279,7 +279,7 @@ actor PiRuntimeService {
     }
 
     /// Visibility is app-only: Pi's complete listing still supplies settings and sign-in status.
-    func subscriptionModels(for subscription: PiSubscription) async throws -> [CodexModel] {
+    func subscriptionModels(for subscription: PiSubscription) async throws -> [AIModel] {
         try await listedModels(forceRefresh: false).filter { $0.model.hasPrefix("\(subscription.rawValue)/") }
     }
 
@@ -291,7 +291,7 @@ actor PiRuntimeService {
     /// that started before an invalidation (a sign-in, a model switch in Agents settings) is neither cached nor
     /// returned: its callers list again, so a slower old listing cannot replace a newer one. An empty list (nothing
     /// signed in, Server unreachable) is listed again next time.
-    private func listedModels(forceRefresh: Bool) async throws -> [CodexModel] {
+    private func listedModels(forceRefresh: Bool) async throws -> [AIModel] {
         if !forceRefresh, let cachedModels { return cachedModels }
         let generation = modelGeneration
         let load = modelLoad?.task ?? Task {
@@ -318,7 +318,7 @@ actor PiRuntimeService {
         return models
     }
 
-    private func leaveModelLoad(_ load: Task<[CodexModel], any Error>) {
+    private func leaveModelLoad(_ load: Task<[AIModel], any Error>) {
         guard modelLoad?.task == load else { return }
         modelLoad?.waiters -= 1
         if modelLoad?.waiters == 0 {
@@ -498,7 +498,7 @@ actor PiRuntimeService {
         return changed
     }
 
-    private func availableModels() async throws -> [CodexModel] {
+    private func availableModels() async throws -> [AIModel] {
         let cwd = try agentLocator.agentURL()
         let connection = try await connect(.init(mode: .control, cwd: cwd, arguments: ["--no-session", "--no-tools"]))
         let result = await Result {
@@ -510,17 +510,17 @@ actor PiRuntimeService {
             .compactMap(\.objectValue)
             // A workspace added in Agents settings is named by its host, the only provider IDs with a dot.
             .filter { $0["provider"]?.stringValue.map { providerIDs.contains($0) || PiProviderConfiguration.isAddedWorkspace($0) } == true }
-            .compactMap(PiProviderConfiguration.codexModel)
+            .compactMap(PiProviderConfiguration.aiModel)
         // The account's own providers come first, so every "first available model" fallback (summary, chat, image
         // analysis) stays on them rather than on another organization's gateway the user did not name.
-        let isOwn = { (model: CodexModel) in PiProviderConfiguration.isOwnProvider(model.model.prefix { $0 != "/" }) }
+        let isOwn = { (model: AIModel) in PiProviderConfiguration.isOwnProvider(model.model.prefix { $0 != "/" }) }
         return models.filter(isOwn) + models.filter { !isOwn($0) }
     }
 
     // MARK: Subscription sign-in (Local Account only)
 
     /// Ask Pi's resource loader, so validation, package filters, and name collisions match a new chat.
-    func skills() async throws -> [CodexChatSlashCommand] {
+    func skills() async throws -> [ChatSlashCommand] {
         let cwd = try agentLocator.agentURL()
         let arguments = ["--no-session", "--no-tools"] + PiBundle.presetSkillURLs().flatMap { ["--skill", $0.path] }
         let connection = try await connect(.init(mode: .skills, cwd: cwd, arguments: arguments))
@@ -531,7 +531,7 @@ actor PiRuntimeService {
         guard let commands = try result.get().objectValue?["commands"] else {
             throw PiRuntimeError.invalidProtocolResponse
         }
-        return try JSONDecoder().decode([CodexChatSlashCommand].self, from: JSONEncoder().encode(commands))
+        return try JSONDecoder().decode([ChatSlashCommand].self, from: JSONEncoder().encode(commands))
             .filter { $0.source == "skill" }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -750,9 +750,9 @@ actor PiRuntimeService {
     /// Returns one JSON object that matches `request.outputSchema`. Refusals, Markdown, truncated, and empty
     /// replies fail instead of reaching a Markdown fallback.
     func generate(
-        _ request: CodexAppServerRequest
+        _ request: AgentRequest
     ) async throws -> String {
-        let model: CodexModel
+        let model: AIModel
         do {
             model = try await Self.resolvedModel(for: request, in: models(forceRefresh: false))
         } catch PiRuntimeError.requestedModelUnavailable {
@@ -803,11 +803,11 @@ actor PiRuntimeService {
     /// missing fails as unavailable; any other request falls back to the first suitable model.
     /// Picks a model the user did not name: among the account's own providers whenever one fits, and only then among the
     /// workspaces added in Agents settings, which serve another organization's gateway.
-    nonisolated static func ownProvidersFirst<Value>(_ models: [CodexModel], _ pick: ([CodexModel]) -> Value?) -> Value? {
+    nonisolated static func ownProvidersFirst<Value>(_ models: [AIModel], _ pick: ([AIModel]) -> Value?) -> Value? {
         pick(models.filter { PiProviderConfiguration.isOwnProvider($0.model.prefix { $0 != "/" }) }) ?? pick(models)
     }
 
-    nonisolated static func resolvedModel(for request: CodexAppServerRequest, in models: [CodexModel]) throws -> CodexModel {
+    nonisolated static func resolvedModel(for request: AgentRequest, in models: [AIModel]) throws -> AIModel {
         let suitable = request.requiresImageInput ? models.filter(\.supportsImages) : models
         if let requested = request.model?.nilIfBlank {
             if let match = matchingModel(requested, in: suitable) { return match }
@@ -820,7 +820,7 @@ actor PiRuntimeService {
     }
 
     /// The model a saved value names: the exact `provider/id`, or for a Codex-era bare name the model whose ID ends with it.
-    nonisolated static func matchingModel(_ saved: String, in models: [CodexModel]) -> CodexModel? {
+    nonisolated static func matchingModel(_ saved: String, in models: [AIModel]) -> AIModel? {
         let saved = saved.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !saved.isEmpty else { return nil }
         if let exact = models.first(where: { $0.model == saved }) { return exact }
@@ -839,11 +839,11 @@ actor PiRuntimeService {
     }
 
     nonisolated static func thinkingLevel(_ effort: String) -> String {
-        effort == "none" ? "off" : effort.nilIfBlank ?? CodexReasoningEffortOption.defaultValue
+        effort == "none" ? "off" : effort.nilIfBlank ?? ReasoningEffortOption.defaultValue
     }
 
     /// Pi takes one text message with images attached in order, so image metadata is numbered in the text.
-    nonisolated static func prompt(_ inputs: [CodexAppServerInput]) -> [String: JSONValue] {
+    nonisolated static func prompt(_ inputs: [AgentInput]) -> [String: JSONValue] {
         var texts: [String] = []
         var images: [JSONValue] = []
         for input in inputs {
@@ -941,7 +941,7 @@ actor PiRuntimeService {
     nonisolated static func launchPi(
         _ options: LaunchOptions,
         agentURL: URL
-    ) throws -> any CodexAppServerTransport {
+    ) throws -> any AgentTransport {
         let executableURL = try PiBundle.executableURL()
         let environment = try launchEnvironment(
             options, agentURL: agentURL, executableURL: executableURL,
@@ -953,7 +953,7 @@ actor PiRuntimeService {
             "--no-skills", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve",
         ] + options.arguments
         let command = PiBundle.processCommand(executableURL, arguments, environment: environment)
-        return try CodexAppServerProcessTransport(
+        return try AgentProcessTransport(
             executableURL: command.executable,
             arguments: command.arguments,
             environment: command.environment,

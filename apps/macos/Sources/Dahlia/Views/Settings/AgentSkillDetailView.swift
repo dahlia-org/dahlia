@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AgentSkillDetailView: View {
-    let skill: CodexChatSlashCommand
+    let skill: ChatSlashCommand
     let onClose: () -> Void
     @State private var content: String?
     @State private var errorMessage: String?
@@ -20,7 +20,7 @@ struct AgentSkillDetailView: View {
                             Text(description).foregroundStyle(.secondary)
                         }
                         if let content {
-                            CodexChatMarkdownView(markdown: content)
+                            ChatMarkdownView(markdown: content)
                         } else if let errorMessage {
                             Text(errorMessage).foregroundStyle(.red)
                         } else if skill.skillFileURL == nil {

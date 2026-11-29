@@ -1,11 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// Agent advanced settings for the open account: Pi, chat, schedules, plugins, and security.
+/// Agent advanced settings for the open account: Pi, chat, plugins, and security.
 struct AgentSettingsView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case general
-        case schedules
         case packages
         case security
 
@@ -13,8 +12,7 @@ struct AgentSettingsView: View {
 
         var label: String {
             switch self {
-            case .general: L10n.general
-            case .schedules: L10n.agentSchedules
+            case .general: L10n.agentPiAndChatTab
             case .packages: L10n.agentPackages
             case .security: L10n.agentSecurity
             }
@@ -65,8 +63,6 @@ private struct AgentSettingsTabs: View {
                 .font(.dahliaBody)
             case .packages:
                 AgentPackageSettingsView(model: packages)
-            case .schedules:
-                AgentScheduleSettingsView()
             case .security:
                 AgentSecuritySettingsView()
             }
@@ -645,7 +641,7 @@ private struct AgentModelSettingsView: View {
                     .disabled(loadingProviderIDs.contains(provider.id))
             }
         } else if !loadingProviderIDs.contains(provider.id), providerModels.isEmpty {
-            Text(L10n.codexNoModels).foregroundStyle(.secondary)
+            Text(L10n.piNoModels).foregroundStyle(.secondary)
         }
         ForEach(providerModels, id: \.reference) { model in
             let isOn = model.isOn(shownChoices(provider.id))

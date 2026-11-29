@@ -3,7 +3,7 @@ import Foundation
 @testable import Dahlia
 
 /// A scripted `pi --mode rpc` process. `reply` returns the records Pi would write after each command.
-actor TestPiTransport: CodexAppServerTransport {
+actor TestPiTransport: AgentTransport {
     typealias Reply = @Sendable (_ command: [String: JSONValue]) -> [JSONValue]
 
     private let reply: Reply

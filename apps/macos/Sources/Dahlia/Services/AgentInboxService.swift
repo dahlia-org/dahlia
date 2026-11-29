@@ -169,11 +169,11 @@ struct AgentInboxService: Sendable {
         }
     }
 
-    nonisolated static func intakeContext(threadID: String, in db: any DatabaseReader) -> CodexChatIntakeContext? {
+    nonisolated static func intakeContext(threadID: String, in db: any DatabaseReader) -> ChatIntakeContext? {
         try? db.read {
             guard let source = try AgentSourceRecord.fetchOne($0, key: threadID),
                   let agent = try AgentRecord.fetchOne($0, key: source.agentID) else { return nil }
-            return CodexChatIntakeContext(agent: agent, sourceName: source.name)
+            return ChatIntakeContext(agent: agent, sourceName: source.name)
         }
     }
 

@@ -79,7 +79,7 @@ extension PiChatService {
     }
 
     /// Applies to new Task runs and caps each tool call of a running Task.
-    func setAgentWorkerApprovalMethod(_ id: String, _ method: CodexChatApprovalMethod) throws {
+    func setAgentWorkerApprovalMethod(_ id: String, _ method: ChatApprovalMethod) throws {
         try history().dbQueue.write {
             try $0.execute(sql: "UPDATE agents SET workerApprovalMethod=? WHERE id=?", arguments: [method.rawValue, id])
         }

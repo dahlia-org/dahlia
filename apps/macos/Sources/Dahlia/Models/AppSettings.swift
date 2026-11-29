@@ -143,7 +143,7 @@ final class AppSettings: ObservableObject {
         defaults.object(forKey: chatContinueAfterRestartUserDefaultsKey) as? Bool ?? true
     }
 
-    @AppStorage(AppSettings.chatDeliveryModeUserDefaultsKey) var chatDeliveryMode: CodexChatDeliveryMode = .queue
+    @AppStorage(AppSettings.chatDeliveryModeUserDefaultsKey) var chatDeliveryMode: ChatDeliveryMode = .queue
 
     init(
         appearanceDefaults: UserDefaults = .standard,
@@ -664,47 +664,47 @@ final class AppSettings: ObservableObject {
 
     // MARK: - LLM 設定
 
-    @AppStorage(LocalAccountAISettings.providerKey) var codexAccountProviderRawValue = AIAccountProvider.chatGPTSubscription.rawValue
-    @AppStorage("codexConfiguredAccountProvider") var codexConfiguredAccountProviderRawValue =
+    @AppStorage(LocalAccountAISettings.providerKey) var aiAccountProviderRawValue = AIAccountProvider.chatGPTSubscription.rawValue
+    @AppStorage("codexConfiguredAccountProvider") var configuredAIAccountProviderRawValue =
         AIAccountProvider.chatGPTSubscription.rawValue
-    @AppStorage(LocalAccountAISettings.databricksProfileKey) var codexDatabricksProfile = ""
-    @AppStorage("codexConfiguredDatabricksProfile") var codexConfiguredDatabricksProfile = ""
-    var codexModelID: String {
+    @AppStorage(LocalAccountAISettings.databricksProfileKey) var aiDatabricksProfile = ""
+    @AppStorage("codexConfiguredDatabricksProfile") var configuredAIDatabricksProfile = ""
+    var aiModelID: String {
         get { WorkspaceAISettingsModel.shared.summaryModelID }
         set { WorkspaceAISettingsModel.shared.summaryModelID = newValue }
     }
 
-    var codexReasoningEffort: String {
+    var aiReasoningEffort: String {
         get { WorkspaceAISettingsModel.shared.summaryReasoningEffort }
         set { WorkspaceAISettingsModel.shared.summaryReasoningEffort = newValue }
     }
 
-    @AppStorage("codexChatModelID") var codexChatModelID = ""
-    @AppStorage("codexChatReasoningEffort") var codexChatReasoningEffort = CodexReasoningEffortOption.defaultValue
+    @AppStorage("codexChatModelID") var chatModelID = ""
+    @AppStorage("codexChatReasoningEffort") var chatReasoningEffort = ReasoningEffortOption.defaultValue
 
-    var codexAccountProvider: AIAccountProvider {
-        get { AIAccountProvider(rawValue: codexAccountProviderRawValue) ?? .chatGPTSubscription }
+    var aiAccountProvider: AIAccountProvider {
+        get { AIAccountProvider(rawValue: aiAccountProviderRawValue) ?? .chatGPTSubscription }
         set {
-            guard codexAccountProviderRawValue != newValue.rawValue else { return }
-            codexDatabricksProfile = ""
-            codexAccountProviderRawValue = newValue.rawValue
+            guard aiAccountProviderRawValue != newValue.rawValue else { return }
+            aiDatabricksProfile = ""
+            aiAccountProviderRawValue = newValue.rawValue
         }
     }
 
-    var isCodexAccountConfigurationCurrent: Bool {
-        configuredCodexAccountProvider != nil
+    var isAIAccountConfigurationCurrent: Bool {
+        configuredAIAccountProvider != nil
     }
 
-    var configuredCodexAccountProvider: AIAccountProvider? {
-        Self.configuredCodexAccountProvider(
-            selectedProviderRawValue: codexAccountProviderRawValue,
-            selectedDatabricksProfile: codexDatabricksProfile,
-            configuredProviderRawValue: codexConfiguredAccountProviderRawValue,
-            configuredDatabricksProfile: codexConfiguredDatabricksProfile
+    var configuredAIAccountProvider: AIAccountProvider? {
+        Self.configuredAIAccountProvider(
+            selectedProviderRawValue: aiAccountProviderRawValue,
+            selectedDatabricksProfile: aiDatabricksProfile,
+            configuredProviderRawValue: configuredAIAccountProviderRawValue,
+            configuredDatabricksProfile: configuredAIDatabricksProfile
         )
     }
 
-    nonisolated static func configuredCodexAccountProvider(
+    nonisolated static func configuredAIAccountProvider(
         selectedProviderRawValue: String,
         selectedDatabricksProfile: String,
         configuredProviderRawValue: String,
@@ -719,23 +719,23 @@ final class AppSettings: ObservableObject {
         return selectedProvider
     }
 
-    func invalidateCodexAccountConfiguration() {
-        codexConfiguredAccountProviderRawValue = ""
-        codexConfiguredDatabricksProfile = ""
+    func invalidateAIAccountConfiguration() {
+        configuredAIAccountProviderRawValue = ""
+        configuredAIDatabricksProfile = ""
         objectWillChange.send()
     }
 
-    func markCodexAccountConfigurationCurrent(
+    func markAIAccountConfigurationCurrent(
         provider: AIAccountProvider,
         databricksProfile: String
     ) {
-        codexConfiguredAccountProviderRawValue = provider.rawValue
-        codexConfiguredDatabricksProfile = provider == .databricks ? databricksProfile : ""
+        configuredAIAccountProviderRawValue = provider.rawValue
+        configuredAIDatabricksProfile = provider == .databricks ? databricksProfile : ""
         objectWillChange.send()
     }
 
-    func selectCodexAccountProvider(_ provider: AIAccountProvider) {
-        codexAccountProviderRawValue = provider.rawValue
+    func selectAIAccountProvider(_ provider: AIAccountProvider) {
+        aiAccountProviderRawValue = provider.rawValue
     }
 
     var summaryDetailLevel: SummaryDetailLevel {

@@ -1,10 +1,12 @@
 # Using the Dahlia macOS app
 
 UI names are given as English / Japanese. Settings opens with Cmd+, or from the menu bar item. Its sidebar groups are
-This Mac / このMac (General, Appearance, Permissions), Features / 機能 (Workspace, Meetings, Calendar,
-Meeting Links, Cloud Storage, Backups), Agent / エージェント (Providers, Models, Connectors, Skills, Memory, Advanced Settings), and Advanced /
-詳細 (Dahlia MCP, Search, Diagnostics). Transcription, screenshots, stop detection, and live subtitles are steps of
-the Meetings page, not separate items.
+Accounts / アカウント (Providers / プロバイダー: every sign-in that models, connectors, calendars, cloud storage, and backups
+choose among), This Mac / このMac (General, Appearance, Permissions), Meetings / ミーティング (Recording & Transcription /
+録音と文字起こし, Calendar, Meeting Links), Data / データ (Workspace, Cloud Storage, Backups, Search), Agent / エージェント
+(Models, Connectors, Skills, Memory, Schedules / 定期実行, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
+Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
+separate items.
 
 ## Screenshots
 
@@ -12,7 +14,7 @@ the Meetings page, not separate items.
   Entire Desktop / デスクトップ全体, or one window. Dahlia's own windows are not listed. Entire Desktop captures the first
   display macOS reports, so pick the window itself when you use several displays.
 - Capture runs only while recording. There is no manual "capture now" action.
-- Settings (Meetings page, screenshot step):
+- Settings (Recording & Transcription page, screenshot step):
   - Adaptive Screenshot Interval / 取得間隔をアダプティブにする, on by default.
   - Screenshot Interval / 取得間隔: 5, 10, 20 (default), or 30 seconds.
   - Screenshot Change Threshold / 画面変化の閾値: 5 (default), 10, 20, 30, or 50 percent of the screen.
@@ -61,8 +63,8 @@ See `summary-generation.md` for how screenshots reach a summary.
 
 ## Transcription
 
-- Apple Speech transcribes on the Mac after recording. Set the language in the transcription step of the Meetings
-  page; it defaults to the system language. Automatic language detection can be enabled with the languages to detect.
+- Apple Speech transcribes on the Mac after recording. Set the language in the transcription step of the Recording &
+  Transcription page; it defaults to the system language. Automatic language detection can be enabled with the languages to detect.
 - Process automatically after recording / 録音終了後に自動処理 (on by default) transcribes and summarizes when recording
   stops. This app-account setting applies to every Desktop Workspace on this Mac. Export summary to workspace is on
   by default.
@@ -87,7 +89,7 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Generate Summary / 要約を生成 opens a dialog where you choose the detail level / 詳細度 for that run. Select several
   Meetings to regenerate their summaries together.
 - The output language is set per Workspace (Settings > Workspace).
-- Custom instructions / カスタム指示 in Agent > Advanced Settings > General apply to chat; turn on 要約生成にも適用する
+- Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
@@ -115,14 +117,14 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 ## Search
 
 - Cmd+F searches Meeting titles, tags, calendar titles, descriptions, and summaries. Transcripts are not searched.
-- Settings > Search: download IPADIC NEologd for better Japanese tokenization, import a user dictionary CSV for your
+- Settings > Data > Search: download IPADIC NEologd for better Japanese tokenization, import a user dictionary CSV for your
   own terms, and adjust ranking weights. Dictionary changes apply only after Rebuild Full-Text Search.
 
 ## AI and connections
 
-- Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Agent > Providers (ChatGPT, Claude,
+- Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Dahlia account, Google).
-- Agent > Advanced Settings > Plugins / エージェント > 詳細設定 > プラグイン shows `pi-hermes-skills` as built in,
+- Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
   会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
@@ -146,18 +148,18 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Chat can list and read MCP resources only with an explicit registered `server` argument. An unscoped list is blocked,
   including when Pi has connected other servers from a trusted working folder. Use `list_mcp_resources` with that server,
   then `read_mcp_resource` with the same server and a returned URI.
-- Backups: Features > Backups lists backups in the chosen destination and imports and restores them. Create Backup…
+- Backups: Data > Backups lists backups in the chosen destination and imports and restores them. Create Backup…
   opens a dialog to choose the local Workspaces to back up. Local-only archive creation cannot be cancelled once started.
   Cloud creation can be cancelled, and closes after temporary-copy cleanup. An upload failure keeps the dialog open
   with the error and selected Workspaces so you can retry. Validation or refresh errors after the provider acknowledges
   the save appear on the Backups page without asking you to create another backup. Choose This Mac Only
   to retain local generations, or a Google/Databricks provider account for cloud backups. Cloud creation and restore use
   temporary transfer copies and extracted validation files, removed when finished or cancelled; files left by an
-  interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Features shows
+  interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Data shows
   the provider's actual folder or volume. Databricks catalog/schema defaults belong to its provider account; Providers
   opens the shared selector, and Cloud Storage offers setup when unset. Choose New… in the schema list to create one.
   Backup creation is a Settings operation, not an AI chat or MCP tool.
-- Tracing / トレーシング: Agent > Advanced Settings > General / 一般 sends OpenTelemetry traces, metrics, and logs of
+- Tracing / トレーシング: Agent > Runtime Environment > Pi & Chat / 実行環境 > Pi とチャット sends OpenTelemetry traces, metrics, and logs of
   Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
   counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
   default. It sends model names, token counts, durations, tool names, and outcomes, never prompts, answers, tool
@@ -219,6 +221,6 @@ forward · Cmd+1–4 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 | No system audio or screenshots | Settings > Permissions: Screen & System Audio Recording |
 | No microphone audio | Settings > Permissions: Microphone, and the microphone chosen in the recording bar |
 | No screenshots at all | The Screen menu is Not Selected by default; choose a window or the desktop |
-| Summaries or image analysis stay pending | Pi is not installed or not signed in; check Agent > Providers |
+| Summaries or image analysis stay pending | Pi is not installed or not signed in; check Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |

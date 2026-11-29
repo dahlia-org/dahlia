@@ -38,9 +38,9 @@ enum PiChatSessionFiles {
         try (JSONEncoder().encode(JSONValue.object(header)) + data[headerEnd...]).write(to: url, options: .atomic)
     }
 
-    static func messages(_ records: [[String: JSONValue]]) -> [CodexChatMessage] {
-        var messages: [CodexChatMessage] = []
-        var assistant: CodexChatMessage?
+    static func messages(_ records: [[String: JSONValue]]) -> [ChatMessage] {
+        var messages: [ChatMessage] = []
+        var assistant: ChatMessage?
         func flush() {
             if let assistant, !assistant.text.isEmpty || !assistant.reasoning.isEmpty { messages.append(assistant) }
             assistant = nil
@@ -51,17 +51,17 @@ enum PiChatSessionFiles {
             switch message["role"]?.stringValue {
             case "user":
                 flush()
-                let decoded = CodexChatPromptCodec.decodeTextBlocks([text(blocks, type: "text", key: "text")])
-                let images = Array(blocks.compactMap { block -> CodexChatImageAttachment? in
+                let decoded = ChatPromptCodec.decodeTextBlocks([text(blocks, type: "text", key: "text")])
+                let images = Array(blocks.compactMap { block -> ChatImageAttachment? in
                     guard block["type"]?.stringValue == "image",
                           let data = block["data"]?.stringValue,
                           let mimeType = block["mimeType"]?.stringValue else { return nil }
-                    return CodexChatImageAttachment(dataURI: "data:\(mimeType);base64,\(data)")
-                }.prefix(CodexChatImageAttachment.maximumAttachmentCount))
+                    return ChatImageAttachment(dataURI: "data:\(mimeType);base64,\(data)")
+                }.prefix(ChatImageAttachment.maximumAttachmentCount))
                 guard decoded.text.nilIfBlank != nil || !images.isEmpty else { continue }
-                messages.append(CodexChatMessage(id: id, role: .user, text: decoded.text, context: decoded.context, images: images))
+                messages.append(ChatMessage(id: id, role: .user, text: decoded.text, context: decoded.context, images: images))
             case "assistant":
-                var current = assistant ?? CodexChatMessage(id: id, role: .assistant, text: "")
+                var current = assistant ?? ChatMessage(id: id, role: .assistant, text: "")
                 current.text = [current.text, text(blocks, type: "text", key: "text")].filter { !$0.isEmpty }.joined(separator: "\n\n")
                 current.reasoning = [current.reasoning, text(blocks, type: "thinking", key: "thinking")]
                     .filter { !$0.isEmpty }.joined(separator: "\n\n")

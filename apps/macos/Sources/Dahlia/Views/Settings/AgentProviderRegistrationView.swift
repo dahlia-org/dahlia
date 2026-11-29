@@ -199,7 +199,7 @@ struct AgentProviderRegistrationView: View {
     @ViewBuilder
     private func trailing(_ choice: Kind, isAdded: Bool) -> some View {
         if isAdded {
-            Label(choice == .databricks ? L10n.providerRegistered : L10n.codexSignedIn, systemImage: "checkmark.circle.fill")
+            Label(choice == .databricks ? L10n.providerRegistered : L10n.signedIn, systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.secondary)
                 .labelStyle(.titleAndIcon)
         } else if signingIn == choice || subscriptions.contains(where: { choice == .subscription($0.subscription) && $0.isBusy }) {

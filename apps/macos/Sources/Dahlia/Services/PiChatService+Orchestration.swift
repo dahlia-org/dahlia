@@ -78,7 +78,7 @@ extension PiChatService {
                         inputs: run.origin == "restart" ? ChatHistoryCodec.decodeInputs(run.input) : [.text(run.input)],
                         model: run.model,
                         effort: run.effort,
-                        approvalMethod: CodexChatApprovalMethod(rawValue: run.approvalMethod) ?? .ask
+                        approvalMethod: ChatApprovalMethod(rawValue: run.approvalMethod) ?? .ask
                     )
                 } catch {
                     scheduledRuns[run.threadID] = nil
@@ -172,7 +172,7 @@ extension PiChatService {
                     input: text,
                     model: unattended(requester, account: accountID)?.model ?? parent.model,
                     effort: unattended(requester, account: accountID)?.effort ?? parent.reasoningEffort ?? "medium",
-                    approvalMethod: chosenApprovalMethod(requester)?.rawValue ?? CodexChatApprovalMethod.autoReview.rawValue,
+                    approvalMethod: chosenApprovalMethod(requester)?.rawValue ?? ChatApprovalMethod.autoReview.rawValue,
                     createdAt: .now
                 )
                 run.profile = launchProfile(requester).rawValue
@@ -642,7 +642,7 @@ extension PiChatService {
         input: String,
         requestID: String,
         arguments: [String: JSONValue],
-        context: CodexChatContext? = nil,
+        context: ChatContext? = nil,
         notifiesCaller: Bool = true,
         updating: @Sendable (Database) throws -> Void = { _ in }
     ) throws -> ChatRunRecord {
@@ -653,7 +653,7 @@ extension PiChatService {
         guard target.scheduleID == nil, target.parentThreadID != nil || !isBotThread(targetID) else {
             throw HermesLearning.failure(L10n.agentScheduleReadOnly)
         }
-        let text = context.map { CodexChatPromptCodec.encode(text: input, context: $0) } ?? input
+        let text = context.map { ChatPromptCodec.encode(text: input, context: $0) } ?? input
         var run = try ChatRunRecord(
             id: .v7(),
             threadID: targetID,

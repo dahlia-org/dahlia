@@ -13,9 +13,9 @@ enum AIConfigurationError: LocalizedError, Equatable {
         case .invalidDatabricksWorkspaceURL:
             L10n.databricksWorkspaceURLInvalid
         case .accountNotReady:
-            L10n.codexAccountConfigurationNotReady
+            L10n.aiAccountConfigurationNotReady
         case let .updateFailed(detail):
-            L10n.codexConfigurationUpdateFailed(detail)
+            L10n.piConfigurationUpdateFailed(detail)
         }
     }
 }

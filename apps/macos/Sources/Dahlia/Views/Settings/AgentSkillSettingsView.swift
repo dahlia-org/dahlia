@@ -172,7 +172,7 @@ struct AgentSkillSettingsView: View {
         }
     }
 
-    private func openFolder(for skill: CodexChatSlashCommand) {
+    private func openFolder(for skill: ChatSlashCommand) {
         guard let file = skill.skillFileURL else { return }
         if !NSWorkspace.shared.open(file.deletingLastPathComponent()) {
             errorMessage = L10n.agentSkillOpenFolderFailed

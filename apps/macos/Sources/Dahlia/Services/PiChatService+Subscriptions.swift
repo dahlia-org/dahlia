@@ -3,7 +3,7 @@ import GRDB
 
 extension PiChatService {
     /// The threads a conversation started: its children and the threads it sent work to.
-    func relatedThreads(parentThreadID: String) async throws -> [CodexChatThreadSummary] {
+    func relatedThreads(parentThreadID: String) async throws -> [ChatThreadSummary] {
         try await runtime.requireConfigured()
         let store = try history()
         _ = try store.thread(id: parentThreadID, accountID: AppAccount.key)
@@ -31,7 +31,7 @@ extension PiChatService {
                 AND \(ChatItemRecord.messagePredicate()) ORDER BY seq LIMIT 1
                 """, arguments: [parentThreadID, sourceRunID]) ?? source?["id"]
                 let latestRun = try ChatThreadStore.latestRun(threadID: thread.id, in: db)
-                return try CodexChatThreadSummary(
+                return try ChatThreadSummary(
                     id: thread.id,
                     title: thread.title,
                     updatedAt: thread.updatedAt,
@@ -48,9 +48,9 @@ extension PiChatService {
         }
     }
 
-    func observeThreads() async -> AsyncStream<[CodexChatRuntimeState]> {
+    func observeThreads() async -> AsyncStream<[ChatRuntimeState]> {
         let id = UUID.v7()
-        let (stream, reader) = AsyncStream<[CodexChatRuntimeState]>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let (stream, reader) = AsyncStream<[ChatRuntimeState]>.makeStream(bufferingPolicy: .bufferingNewest(1))
         stateReaders[id] = reader
         reader.yield(runtimeStates())
         reader.onTermination = { [weak self] _ in Task { await self?.removeStateReader(id) } }
@@ -59,10 +59,10 @@ extension PiChatService {
 
     func removeStateReader(_ id: UUID) { stateReaders[id] = nil }
 
-    func runtimeStates() -> [CodexChatRuntimeState] {
-        var states = sessions.compactMap { id, session -> CodexChatRuntimeState? in
+    func runtimeStates() -> [ChatRuntimeState] {
+        var states = sessions.compactMap { id, session -> ChatRuntimeState? in
             guard let turn = session.turn else { return nil }
-            return CodexChatRuntimeState(
+            return ChatRuntimeState(
                 threadID: id,
                 accountID: AppAccount.key,
                 turnID: turn.id,
@@ -78,7 +78,7 @@ extension PiChatService {
         for run in queued where !included.contains(run.threadID) {
             if let record = try? history().dbQueue.read({
                 try ChatThreadRecord.fetchOne($0, key: run.threadID) }) {
-                states.append(CodexChatRuntimeState(
+                states.append(ChatRuntimeState(
                     threadID: run.threadID,
                     accountID: record.accountID,
                     turnID: run.id,
@@ -89,7 +89,7 @@ extension PiChatService {
             }
         }
         for (threadID, settled) in settledRuns where !included.contains(threadID) {
-            states.append(CodexChatRuntimeState(
+            states.append(ChatRuntimeState(
                 threadID: threadID, accountID: settled.accountID, turnID: settled.runID, approvals: [], status: "settled",
                 isScheduled: settled.isScheduled
             ))
@@ -110,14 +110,14 @@ extension PiChatService {
     }
 
     /// History and the partial message are captured without an actor suspension, so no event falls between them.
-    func attach(threadID: String) async throws -> CodexChatTurnHandle? {
+    func attach(threadID: String) async throws -> ChatTurnHandle? {
         try await runtime.requireConfigured()
         let store = try history()
         let record = try store.thread(id: threadID, accountID: AppAccount.key)
         guard var turn = sessions[threadID]?.turn else { return nil }
         let page = try store.messagePage(threadID: threadID)
         let parent = try store.parentSummary(for: record)
-        let snapshot = CodexChatThread(
+        let snapshot = ChatThread(
             id: record.id,
             title: record.title,
             messages: page.messages,
@@ -130,7 +130,7 @@ extension PiChatService {
             intakeContext: AgentInboxService.intakeContext(threadID: record.id, in: store.dbQueue)
         )
         let id = UUID.v7()
-        let (stream, reader) = AsyncThrowingStream<CodexChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
+        let (stream, reader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
         reader.yield(.started(turnID: turn.wireID))
         if turn.broadcast.isCompacting { reader.yield(.compactionStarted) }
         if let itemID = turn.broadcast.itemID {
@@ -145,7 +145,7 @@ extension PiChatService {
         sessions[threadID]?.turn = turn
         let runID = turn.id
         reader.onTermination = { [weak self] _ in Task { await self?.detachReader(threadID: threadID, runID: runID, readerID: id) } }
-        return CodexChatTurnHandle(
+        return ChatTurnHandle(
             id: turn.id, events: stream, approvalMethod: sessions[threadID]?.approvalMethod,
             snapshot: snapshot, isCommand: turn.isCommand
         )
@@ -168,13 +168,13 @@ extension PiChatService {
         stoppingAccounts.subtract(accounts)
     }
 
-    func chosenApprovalMethod(_ threadID: String) -> CodexChatApprovalMethod? {
+    func chosenApprovalMethod(_ threadID: String) -> ChatApprovalMethod? {
         sessions[threadID]?.approvalMethod ?? chosenApprovalMethods[threadID]
     }
 
     /// What a tool call is judged by. The thread's method is never looser than the current choice of the thread that
     /// requested the running work, or of its parent, even when that choice changed after the run began.
-    func effectiveApprovalMethod(_ threadID: String) -> CodexChatApprovalMethod {
+    func effectiveApprovalMethod(_ threadID: String) -> ChatApprovalMethod {
         guard let session = sessions[threadID], var method = session.approvalMethod else { return .ask }
         let parent = (try? history().thread(id: threadID, accountID: AppAccount.key))?.parentThreadID
         var requester: String?
@@ -190,11 +190,11 @@ extension PiChatService {
     }
 
     /// What work a thread requested may not be looser than: an agent's worker setting for its Tasks, else its own choice.
-    func requesterApprovalCeiling(_ requester: String, thread threadID: String) -> CodexChatApprovalMethod? {
+    func requesterApprovalCeiling(_ requester: String, thread threadID: String) -> ChatApprovalMethod? {
         workerApprovalMethod(requester: requester, thread: threadID) ?? chosenApprovalMethod(requester)
     }
 
-    func inheritedApprovalMethod(threadID: String, requested: CodexChatApprovalMethod) throws -> CodexChatApprovalMethod {
+    func inheritedApprovalMethod(threadID: String, requested: ChatApprovalMethod) throws -> ChatApprovalMethod {
         guard sessions[threadID] != nil else { return requested }
         let record = try history().thread(id: threadID, accountID: AppAccount.key)
         guard let parent = record.parentThreadID else { return requested }
@@ -202,8 +202,8 @@ extension PiChatService {
         return Self.stricterApproval(requested, parentMethod)
     }
 
-    nonisolated static func stricterApproval(_ left: CodexChatApprovalMethod, _ right: CodexChatApprovalMethod) -> CodexChatApprovalMethod {
-        let order: [CodexChatApprovalMethod] = [.ask, .autoReview, .fullAccess]
+    nonisolated static func stricterApproval(_ left: ChatApprovalMethod, _ right: ChatApprovalMethod) -> ChatApprovalMethod {
+        let order: [ChatApprovalMethod] = [.ask, .autoReview, .fullAccess]
         return order[min(order.firstIndex(of: left) ?? 0, order.firstIndex(of: right) ?? 0)]
     }
 }

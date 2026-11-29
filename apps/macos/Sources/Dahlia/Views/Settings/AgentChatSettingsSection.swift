@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct AgentChatSettingsSection: View {
-    @AppStorage(AppSettings.chatDeliveryModeUserDefaultsKey) private var deliveryMode: CodexChatDeliveryMode = .queue
+    @AppStorage(AppSettings.chatDeliveryModeUserDefaultsKey) private var deliveryMode: ChatDeliveryMode = .queue
     @AppStorage(AppSettings.chatContinueAfterRestartUserDefaultsKey) private var continuesAfterRestart = true
 
     var body: some View {
         Section {
             Picker(L10n.chatFollowUpBehavior, selection: $deliveryMode) {
-                ForEach(CodexChatDeliveryMode.allCases, id: \.self) { mode in
+                ForEach(ChatDeliveryMode.allCases, id: \.self) { mode in
                     Text(mode.title).font(.dahliaBody).tag(mode)
                 }
             }

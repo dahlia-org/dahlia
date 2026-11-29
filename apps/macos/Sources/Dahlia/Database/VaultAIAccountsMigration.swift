@@ -22,7 +22,7 @@ enum VaultAIAccountsMigration {
             column.notNull().defaults(to: "")
         }
         try addColumnIfNeeded("chatReasoningEffort", type: .text, in: db) { column in
-            column.notNull().defaults(to: CodexReasoningEffortOption.defaultValue)
+            column.notNull().defaults(to: ReasoningEffortOption.defaultValue)
         }
         try db.create(
             index: "vaults_on_accountConnectionId",

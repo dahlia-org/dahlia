@@ -51,7 +51,7 @@
             let messages = ChatHistoryCodec.messages(records)
             #expect(messages.map(\.id) == records.map(\.id))
             #expect(messages.map(\.timestamp) == records.map(\.createdAt))
-            let items = CodexChatConversationItem.build(from: messages)
+            let items = ChatConversationItem.build(from: messages)
             let workIndex = includesOpeningRequest ? 1 : 0
             guard case let .work(_, steps, duration) = items[workIndex] else {
                 Issue.record("Expected intermediate text in the work log")
@@ -75,13 +75,13 @@
                 item("r", ["type": .string("tool_result"), "callID": .string("call"), "name": .string("read")]),
             ])
             #expect(messages.last?.endsWithToolActivity == true)
-            #expect(CodexChatConversationItem.build(from: messages) == messages.map { .message($0) })
+            #expect(ChatConversationItem.build(from: messages) == messages.map { .message($0) })
         }
 
         @Test func toolMetadataIsBoundedAndDoesNotAttachToAnEarlierTurn() {
-            let detail = CodexChatToolActivity.displayDetail(.object(["command": .string(String(repeating: "x", count: 1000))]))
+            let detail = ChatToolActivity.displayDetail(.object(["command": .string(String(repeating: "x", count: 1000))]))
             #expect(detail?.count == 240)
-            var message = CodexChatMessage(role: .assistant, text: "")
+            var message = ChatMessage(role: .assistant, text: "")
             for index in 0 ..< 150 {
                 message.recordToolActivity(.init(name: "bash", status: .running, callID: "call-\(index)"))
             }
@@ -105,14 +105,14 @@
         }
 
         @Test func toolCallAndResultAcrossPagesMergeAtTheCallPosition() {
-            let call = CodexChatMessage(role: .assistant, text: "Inspecting", toolActivities: [
+            let call = ChatMessage(role: .assistant, text: "Inspecting", toolActivities: [
                 .init(name: "read", status: .running, callID: "call", detail: "README.md"),
             ])
-            let result = CodexChatMessage(role: .assistant, text: "", toolActivities: [
+            let result = ChatMessage(role: .assistant, text: "", toolActivities: [
                 .init(name: "read", status: .succeeded, callID: "call"),
             ])
-            let reply = CodexChatMessage(role: .assistant, text: "Done")
-            let merged = CodexChatMessage.prependingHistory([call], to: [result, reply])
+            let reply = ChatMessage(role: .assistant, text: "Done")
+            let merged = ChatMessage.prependingHistory([call], to: [result, reply])
             #expect(merged.count == 2)
             #expect(merged.first?.id == call.id)
             #expect(merged.first?.toolActivities == [.init(name: "read", status: .succeeded, callID: "call", detail: "README.md")])
@@ -139,13 +139,13 @@
         }
 
         @Test func toolPagingDoesNotMergeCallIDsAcrossRuns() {
-            let first = CodexChatMessage(role: .assistant, text: "First", toolActivities: [
+            let first = ChatMessage(role: .assistant, text: "First", toolActivities: [
                 .init(name: "read", status: .running, callID: "shared"),
             ], runID: .v7())
-            let second = CodexChatMessage(role: .assistant, text: "Second", toolActivities: [
+            let second = ChatMessage(role: .assistant, text: "Second", toolActivities: [
                 .init(name: "read", status: .succeeded, callID: "shared"),
             ], runID: .v7())
-            #expect(CodexChatMessage.prependingHistory([first], to: [second]) == [first, second])
+            #expect(ChatMessage.prependingHistory([first], to: [second]) == [first, second])
         }
 
         @Test func decodedMessagesAndToolsRetainTheirStoredRunIdentity() {
@@ -320,18 +320,18 @@
         }
 
         @Test func historyKeepsChildrenWithTheirParentAndShowsUnloadedParentsChildren() {
-            let parent = CodexChatThreadSummary(id: "parent", title: "Parent", updatedAt: .now)
-            let child = CodexChatThreadSummary(id: "child", title: "Child", updatedAt: .now, parentThreadID: parent.id)
-            let orphan = CodexChatThreadSummary(id: "orphan", title: "Orphan", updatedAt: .now, parentThreadID: "not-loaded")
-            #expect(CodexChatThreadSummary.treeOrder([child, orphan, parent]).map(\.id) == ["orphan", "parent", "child"])
+            let parent = ChatThreadSummary(id: "parent", title: "Parent", updatedAt: .now)
+            let child = ChatThreadSummary(id: "child", title: "Child", updatedAt: .now, parentThreadID: parent.id)
+            let orphan = ChatThreadSummary(id: "orphan", title: "Orphan", updatedAt: .now, parentThreadID: "not-loaded")
+            #expect(ChatThreadSummary.treeOrder([child, orphan, parent]).map(\.id) == ["orphan", "parent", "child"])
         }
 
         @Test func sidebarHidesChildrenEvenWhenTheirParentIsNotLoaded() {
-            let parent = CodexChatThreadSummary(id: "parent", title: "Parent", updatedAt: .now)
-            let child = CodexChatThreadSummary(id: "child", title: "Child", updatedAt: .now, parentThreadID: parent.id)
-            let orphan = CodexChatThreadSummary(id: "orphan", title: "Orphan", updatedAt: .now, parentThreadID: "not-loaded")
-            #expect(CodexChatThreadSummary.sidebarThreads([child, orphan, parent]).map(\.id) == [parent.id])
-            #expect(CodexChatThreadSummary.sidebarThreads([child, orphan]).isEmpty)
+            let parent = ChatThreadSummary(id: "parent", title: "Parent", updatedAt: .now)
+            let child = ChatThreadSummary(id: "child", title: "Child", updatedAt: .now, parentThreadID: parent.id)
+            let orphan = ChatThreadSummary(id: "orphan", title: "Orphan", updatedAt: .now, parentThreadID: "not-loaded")
+            #expect(ChatThreadSummary.sidebarThreads([child, orphan, parent]).map(\.id) == [parent.id])
+            #expect(ChatThreadSummary.sidebarThreads([child, orphan]).isEmpty)
         }
 
         @Test func migrationPreservesExistingHistoryAndAddsAnEmptyRunLedger() throws {
@@ -499,7 +499,7 @@
             let next = try #require(continuations.first)
             #expect(continuations.count == 1)
             #expect(next.threadID == worker.id && next.requestedByThreadID == parent.id && next.rootRunID == cut.rootRunID)
-            #expect(next.input == cut.input && next.approvalMethod == CodexChatApprovalMethod.autoReview.rawValue)
+            #expect(next.input == cut.input && next.approvalMethod == ChatApprovalMethod.autoReview.rawValue)
             // The continuation reports for the cut run; the one that waited reports that it was interrupted.
             #expect(try store.run(id: cut.id)?.status == "interrupted" && store.run(id: cut.id)?.resultDeliveredAt != nil)
             #expect(try store.undeliveredRuns(requesterID: parent.id).map(\.id) == [asked.id])
@@ -513,7 +513,7 @@
             let target = thread(), legacy = thread()
             try store.createThread(target)
             try store.createThread(legacy)
-            let inputs: [CodexAppServerInput] = [
+            let inputs: [AgentInput] = [
                 .text("Original request"),
                 .imageMetadata("Screenshot"),
                 .imageDataURI("data:image/png;base64,aW1hZ2U="),
@@ -770,8 +770,8 @@
 
         @Test func slowSubscriberIsDisconnectedWithoutFinishingOtherSubscribers() async throws {
             var broadcast = ChatTurnBroadcast()
-            let (slow, slowReader) = AsyncThrowingStream<CodexChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(1))
-            let (fast, fastReader) = AsyncThrowingStream<CodexChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(10))
+            let (slow, slowReader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(1))
+            let (fast, fastReader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(10))
             broadcast.readers[UUID.v7()] = slowReader
             broadcast.readers[UUID.v7()] = fastReader
             broadcast.yield(.delta(itemID: "one", text: "a"))
@@ -780,7 +780,7 @@
             #expect(broadcast.text == "ab")
             broadcast.yield(.completed(itemID: "one", text: "ab"))
             broadcast.finish()
-            var fastEvents: [CodexChatTurnEvent] = []
+            var fastEvents: [ChatTurnEvent] = []
             for try await event in fast {
                 fastEvents.append(event)
             }

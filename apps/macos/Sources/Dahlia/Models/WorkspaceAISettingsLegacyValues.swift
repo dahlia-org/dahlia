@@ -12,8 +12,8 @@ extension WorkspaceAISettingsLegacyValues {
     @MainActor
     init(settings: AppSettings) {
         self.init(
-            chatModelID: settings.codexChatModelID,
-            chatReasoningEffort: settings.codexChatReasoningEffort
+            chatModelID: settings.chatModelID,
+            chatReasoningEffort: settings.chatReasoningEffort
         )
     }
 }

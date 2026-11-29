@@ -14,7 +14,7 @@ import Foundation
             let pi = TestPiRuntime.generating(models: Self.models, reply: #"{"indices":[1]}"#)
 
             let selected = try await SummaryScreenshotSelection.select(
-                candidates, settings: Self.settings(), appServer: pi.service
+                candidates, settings: Self.settings(), runtime: pi.service
             )
 
             #expect(selected.count > SummaryScreenshotSelection.candidateLimit)
@@ -32,7 +32,7 @@ import Foundation
             )
 
             let selected = try await SummaryScreenshotSelection.select(
-                candidates, settings: settings, appServer: pi.service
+                candidates, settings: settings, runtime: pi.service
             )
 
             #expect(selected.map(\.id) == [candidates[1].id])
@@ -84,7 +84,7 @@ import Foundation
             let pi = TestPiRuntime.generating(models: Self.models, reply: #"{"indices":[3,1,3]}"#, log: log)
 
             let selected = try await SummaryScreenshotSelection.select(
-                candidates, settings: Self.settings(), appServer: pi.service
+                candidates, settings: Self.settings(), runtime: pi.service
             )
 
             #expect(selected.map(\.id) == [candidates[0].id, candidates[2].id])
@@ -106,7 +106,7 @@ import Foundation
             for (enabled, response) in [(false, #"{"indices":[1]}"#), (true, #"{"indices":[3]}"#)] {
                 let pi = TestPiRuntime.generating(models: Self.models, reply: response)
                 let selected = try await SummaryScreenshotSelection.select(
-                    candidates, settings: Self.settings(enabled: enabled), appServer: pi.service
+                    candidates, settings: Self.settings(enabled: enabled), runtime: pi.service
                 )
                 #expect(selected.map(\.id) == (enabled ? candidates.map(\.id) : [candidates[0].id]))
                 #expect(pi.launches.all.contains { $0.mode == .summary })
@@ -120,7 +120,7 @@ import Foundation
             let pi = Self.stalled(log: log)
 
             let selected = try await SummaryScreenshotSelection.select(
-                candidates, settings: Self.settings(), appServer: pi.service,
+                candidates, settings: Self.settings(), runtime: pi.service,
                 timeout: .milliseconds(200)
             )
 
@@ -135,7 +135,7 @@ import Foundation
             let pi = Self.stalled(log: log)
             let selection = Task {
                 try await SummaryScreenshotSelection.select(
-                    candidates, settings: Self.settings(), appServer: pi.service
+                    candidates, settings: Self.settings(), runtime: pi.service
                 )
             }
 

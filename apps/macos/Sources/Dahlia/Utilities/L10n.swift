@@ -422,7 +422,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var settingsDataAndAccounts: String { String(localized: "settings.organization.settingsDataAndAccounts", bundle: bundle) }
     static var workspaceSettings: String { String(localized: "settings.organization.workspaceSettings", bundle: bundle) }
     static var searchSettings: String { String(localized: "settings.organization.searchSettings", bundle: bundle) }
-    static var settingsAccountIntro: String { String(localized: "settings.organization.settingsAccountIntro", bundle: bundle) }
     static var settingsWorkspaceManagementIntro: String { String(
         localized: "settings.organization.settingsWorkspaceManagementIntro",
         bundle: bundle
@@ -1816,7 +1815,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     }
 
     static var app: String { String(localized: "App", bundle: bundle) }
-    static var advanced: String { String(localized: "Advanced", bundle: bundle) }
     static var modelProvider: String { String(localized: "Model Provider", bundle: bundle) }
     static var setupDahlia: String { String(localized: "Set Up Dahlia", bundle: bundle) }
 
@@ -2485,53 +2483,57 @@ enum L10n { // swiftlint:disable:this type_body_length
         localized: "Requested Pi model is unavailable: \(model)",
         bundle: bundle
     ) }
-    static var codexHelperNotBundled: String { String(
+    static var helperNotBundled: String { String(
         localized: "Dahlia's helper files are unavailable. Run Dahlia with scripts/run-dev.sh or install a signed app build.",
         bundle: bundle
     ) }
-    static func codexLaunchFailed(_ detail: String) -> String { String(
+    static func piLaunchFailed(_ detail: String) -> String { String(
         localized: "Could not start Pi: \(detail)",
         bundle: bundle
     ) }
-    static var codexNotLoggedIn: String { String(
+    static var piNotLoggedIn: String { String(
         localized: "Pi is not signed in. Sign in under Settings > Providers, then try again.",
         bundle: bundle
     ) }
-    static func codexLoginFailed(_ detail: String) -> String { String(
+    static func piLoginFailed(_ detail: String) -> String { String(
         localized: "Pi sign-in failed: \(detail)",
         bundle: bundle
     ) }
-    static var codexLoginFailedWithoutDetail: String { String(localized: "Pi sign-in failed.", bundle: bundle) }
-    static var codexLoginPageCouldNotOpen: String { String(
+    static var piLoginFailedWithoutDetail: String { String(localized: "Pi sign-in failed.", bundle: bundle) }
+    static var piLoginPageCouldNotOpen: String { String(
         localized: "Could not open the Pi sign-in page.",
         bundle: bundle
     ) }
-    static var codexProcessExited: String { String(localized: "Pi exited unexpectedly.", bundle: bundle) }
-    static func codexProcessExitedWithDetail(_ detail: String) -> String { String(
+    static var piProcessExited: String { String(localized: "Pi exited unexpectedly.", bundle: bundle) }
+    static func piProcessExitedWithDetail(_ detail: String) -> String { String(
         localized: "Pi exited unexpectedly: \(detail)",
         bundle: bundle
     ) }
-    static func codexRequestTimedOut(_ operation: String) -> String { String(
+    static func piRequestTimedOut(_ operation: String) -> String { String(
         localized: "Pi did not respond in time (\(operation)). Try again.",
         bundle: bundle
     ) }
-    static var codexInvalidResponse: String { String(localized: "Pi returned an invalid response.", bundle: bundle) }
-    static func codexRequestFailed(_ detail: String) -> String { String(
+    static var piInvalidResponse: String { String(localized: "Pi returned an invalid response.", bundle: bundle) }
+    static func piRequestFailed(_ detail: String) -> String { String(
         localized: "Pi request failed: \(detail)",
         bundle: bundle
     ) }
-    static var codexTurnFailed: String { String(localized: "Pi could not complete the request.", bundle: bundle) }
-    static var codexTurnInterrupted: String { String(localized: "Pi generation was interrupted.", bundle: bundle) }
-    static var codexBackendResetForSafety: String {
+    static var piTurnFailed: String { String(localized: "Pi could not complete the request.", bundle: bundle) }
+    static var piTurnInterrupted: String { String(localized: "Pi generation was interrupted.", bundle: bundle) }
+    static var aiBackendResetForSafety: String {
         String(localized: "The AI backend was restarted to stop an unconfirmed operation safely.", bundle: bundle)
     }
 
-    static var codexApprovalNoLongerPending: String {
+    static var approvalNoLongerPending: String {
         String(localized: "This approval request is no longer pending.", bundle: bundle)
     }
 
     static var account: String { String(localized: "Account", bundle: bundle) }
-    static var features: String { String(localized: "settings.group.features", bundle: bundle) }
+    static var accountsSettingsGroup: String { String(localized: "settings.group.accounts", bundle: bundle) }
+    static var developerSettingsGroup: String { String(localized: "settings.group.developer", bundle: bundle) }
+    static var agentPiAndChatTab: String { String(localized: "settings.agents.tab.piAndChat", bundle: bundle) }
+    static var dataSettingsGroup: String { String(localized: "settings.group.data", bundle: bundle) }
+    static var recordingAndTranscription: String { String(localized: "settings.meetings.title", bundle: bundle) }
     static var agentSettingsGroup: String { String(localized: "settings.group.agent", bundle: bundle) }
     static var settingsConnectorsIntro: String { String(localized: "settings.connectors.intro", bundle: bundle) }
 
@@ -2791,7 +2793,7 @@ enum L10n { // swiftlint:disable:this type_body_length
         localized: "No executable Pi at \(path). Install Pi in Settings > Agent > Advanced Settings.",
         bundle: bundle
     ) }
-    static var codexSignedIn: String { String(localized: "Signed in", bundle: bundle) }
+    static var signedIn: String { String(localized: "Signed in", bundle: bundle) }
     static var cancelSignIn: String { String(localized: "Cancel Sign-In", bundle: bundle) }
     static var signOut: String { String(localized: "Sign Out", bundle: bundle) }
     static var databricksProfileRequired: String { String(localized: "Connect a Databricks workspace.", bundle: bundle) }
@@ -2804,15 +2806,15 @@ enum L10n { // swiftlint:disable:this type_body_length
         localized: "https://your-workspace.cloud.databricks.com",
         bundle: bundle
     ) }
-    static func codexConfigurationUpdateFailed(_ detail: String) -> String { String(
+    static func piConfigurationUpdateFailed(_ detail: String) -> String { String(
         localized: "Could not update the Pi configuration: \(detail)",
         bundle: bundle
     ) }
-    static var codexAccountConfigurationNotReady: String { String(
+    static var aiAccountConfigurationNotReady: String { String(
         localized: "The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration.",
         bundle: bundle
     ) }
-    static var codexNoModels: String { String(localized: "Pi returned no available models. Try again.", bundle: bundle) }
+    static var piNoModels: String { String(localized: "Pi returned no available models. Try again.", bundle: bundle) }
     static var fallbackModel: String { String(localized: "Fallback Model", bundle: bundle) }
     static var fallbackModelDescription: String { String(
         localized: "Try this model once if generation fails or returns an invalid response. None disables fallback.",
@@ -3347,7 +3349,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     ) }
     static var noScreenshotsYet: String { String(localized: "No screenshots yet.", bundle: bundle) }
 
-    // MARK: - Codex Chat
+    // MARK: - Chat
 
     static var chatSteer: String { String(localized: "Steer", bundle: bundle) }
     static var chatQueue: String { String(localized: "Queue", bundle: bundle) }

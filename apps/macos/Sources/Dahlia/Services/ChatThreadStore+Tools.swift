@@ -158,7 +158,7 @@ extension ChatThreadStore {
                 let data = try JSONDecoder().decode(JSONValue.self, from: Data(row.data.utf8)).objectValue ?? [:]
                 let type = data["type"]?.stringValue ?? ""
                 let content = data["content"]?.stringValue ?? data["result"].map { String(describing: $0) } ?? ""
-                let text = (type == "message" ? CodexChatPromptCodec.decodeTextBlocks([content]).text : content).dropFirst(offset)
+                let text = (type == "message" ? ChatPromptCodec.decodeTextBlocks([content]).text : content).dropFirst(offset)
                 let truncated = text.count > maximumCharacters
                 if truncated { complete = false }
                 return .object([
@@ -182,7 +182,7 @@ extension ChatThreadStore {
         }
     }
 
-    func toolContext(arguments: [String: JSONValue], accountID: String) throws -> CodexChatContext? {
+    func toolContext(arguments: [String: JSONValue], accountID: String) throws -> ChatContext? {
         try dbQueue.read { db in
             if let raw = arguments["meeting_id"]?.stringValue {
                 let id = try TypeID.decode(raw, as: .meeting)

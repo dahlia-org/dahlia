@@ -3,11 +3,11 @@ import SwiftUI
 /// Independent model and reasoning settings for memory or skill reviews.
 struct AgentReviewModelRows: View {
     let kind: AgentLearningSettings.ReviewKind
-    let models: [CodexModel]
+    let models: [AIModel]
     @AppStorage private var model: String
     @AppStorage private var effort: String
 
-    init(kind: AgentLearningSettings.ReviewKind, models: [CodexModel]) {
+    init(kind: AgentLearningSettings.ReviewKind, models: [AIModel]) {
         self.kind = kind
         self.models = models
         _model = AppStorage(
@@ -50,14 +50,14 @@ struct AgentReviewModelRows: View {
     }
 }
 
-extension [CodexModel] {
+extension [AIModel] {
     /// The selected model's levels; with the automatic model, every level a listed model offers. A saved level that no
     /// listed model offers stays selectable instead of silently changing.
-    func reasoningEfforts(for model: String, keeping current: String) -> [CodexReasoningEffortOption] {
+    func reasoningEfforts(for model: String, keeping current: String) -> [ReasoningEffortOption] {
         let options = first(where: { $0.model == model })?.supportedReasoningEfforts ?? flatMap(\.supportedReasoningEfforts)
         var seen: Set<String> = []
         let unique = options.filter { seen.insert($0.reasoningEffort).inserted }
         return unique.contains(where: { $0.reasoningEffort == current }) || current.isEmpty
-            ? unique : unique + [CodexReasoningEffortOption(reasoningEffort: current, description: "")]
+            ? unique : unique + [ReasoningEffortOption(reasoningEffort: current, description: "")]
     }
 }

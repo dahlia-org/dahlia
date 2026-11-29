@@ -78,7 +78,7 @@ final class SearchSettingsModel {
             lastErrorCode = snapshot.lastErrorCode
             switch snapshot.lastImageAnalysisError {
             case "CodexAppServerError": lastImageAnalysisError = L10n.searchLegacyImageAnalysisError
-            case "CodexConfigurationError": lastImageAnalysisError = L10n.codexAccountConfigurationNotReady
+            case "CodexConfigurationError": lastImageAnalysisError = L10n.aiAccountConfigurationNotReady
             case "ScreenshotAnalysisError": lastImageAnalysisError = L10n.searchInvalidImageAnalysisResponse
             case let message? where message.hasPrefix("Requested Codex model is unavailable: "):
                 lastImageAnalysisError = L10n.piRequestedModelUnavailable(String(message.dropFirst("Requested Codex model is unavailable: ".count)))

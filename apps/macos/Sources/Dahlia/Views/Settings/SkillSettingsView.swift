@@ -47,7 +47,7 @@ struct SkillSettingsView: View {
 /// Skill updates from conversations, the Hermes Curator with its archived skills, and skill optimization, each with its runs.
 private struct SkillCurationSettingsView: View {
     @State private var model: AgentOptimizationSettingsModel
-    @State private var models: [CodexModel] = []
+    @State private var models: [AIModel] = []
     @AppStorage private var consolidationModel: String
     @AppStorage private var consolidationEffort: String
     @AppStorage private var curatorEnabled: Bool

@@ -122,8 +122,6 @@ struct ProviderAccountsSettingsView: View {
                     Button(L10n.addProvider, systemImage: "plus", action: presentRegistration)
                         .disabled(mcp.isBusy || databricks.isBusy)
                 }
-            } footer: {
-                Text(L10n.providerAccountsDescription)
             }
         }
         .formStyle(.grouped)
@@ -143,7 +141,7 @@ struct ProviderAccountsSettingsView: View {
             if controller.isSigningOut {
                 ProgressView().controlSize(.small)
             } else {
-                Text(L10n.codexSignedIn).foregroundStyle(.secondary)
+                Text(L10n.signedIn).foregroundStyle(.secondary)
             }
             AgentProviderActions {
                 Button(L10n.signOut) { Task { await controller.signOut() } }

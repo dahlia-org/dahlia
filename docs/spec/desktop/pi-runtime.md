@@ -6,7 +6,7 @@
 ## Pi の実行ファイル
 
 Dahlia は Pi を同梱せず、利用者がインストールした `pi` を使う（2026-11-07 ユーザー承認）。
-実行する `pi` は、「エージェント」>「詳細設定」>「一般」の「アプリ管理下の Pi を使う」で切り替える（2026-11-12 ユーザー承認）。
+実行する `pi` は、「エージェント」>「実行環境」>「Pi とチャット」の「アプリ管理下の Pi を使う」で切り替える（2026-11-12 ユーザー承認）。
 オフが既定で、PATH 上の `pi` を探索して表示・利用する。オンでは Dahlia がインストールした `bin/pi` のパスを表示・利用する。
 実行ファイルのパスやコマンド名は手入力させない。選択はアプリのアカウント（`local`）の設定として保存し、
 Dahlia がインストールする Pi はアプリプロファイルごとに 1 つ置く。旧パス設定がその `bin/pi` を指していた場合はオンを引き継ぎ、
@@ -64,7 +64,7 @@ GitHub の 429、または rate limit header を持つ 403 はアクセス制限
 Dahlia は利用者の shell 設定や `~/.pi` には書かない。版は固定しないため、`dahlia.ts` が使う RPC と extension API の互換は
 Pi の更新時に `test-pi-extension.py` で確かめる。ユーザーの `~/.pi` は使わない。
 
-利用者は「エージェント」>「一般」の「環境変数」で、アカウントのすべての Pi process（要約・チャット・control）に環境変数を足せる
+利用者は「エージェント」>「実行環境」>「Pi とチャット」の「環境変数」で、アカウントのすべての Pi process（要約・チャット・control）に環境変数を足せる
 （2026-11-09 ユーザー承認。`piLaunch.local`）。Dahlia が設定する変数より先に入れるので、Dahlia の指定
 （agent directory・`PI_OFFLINE` など）が勝つ。秘密にした値は Keychain（`piEnvironment.<profile>.local.<変数 ID>`）に置き、
 起動のたびに読む。設定画面には戻さない。変数名が環境変数として不正なもの、値のないものは渡さない。起動引数は足させない。
@@ -82,7 +82,7 @@ extension・context file・theme・project trust の自動読込を無効化し�
 [Claude Code Skill Creator](https://github.com/anthropics/skills/tree/main/skills/skill-creator) の試行・評価・改善を参考にし、
 保存先・呼出形式・利用可能な tool・承認は Dahlia の Pi runtime に合わせる。
 
-「エージェント」>「詳細設定」>「プラグイン」から npm source または Git URL を Pi の `install`・`remove` で管理し、同じアカウントの `settings.json` を一覧の正本にする。変更は次に開始するチャット process から適用する。
+「エージェント」>「実行環境」>「プラグイン」から npm source または Git URL を Pi の `install`・`remove` で管理し、同じアカウントの `settings.json` を一覧の正本にする。変更は次に開始するチャット process から適用する。
 パッケージ操作はアカウントの Pi 選択と環境変数を使い、`PI_CODING_AGENT_DIR` は Dahlia のアカウント directory に固定する。`~/.pi` や project の設定には追加しない。拡張コードは無効のままとし、インストール元は利用者が信頼できるものを指定する。
 プラグインは「コネクタ」と同じカードで一覧し、カードのスイッチでインストール・アンインストールする。新規追加は「プラグインを追加」カードから専用のアプリ内モーダルを開き、npm source または Git URL を入力する。モーダルにはカタログへのリンクを表示し、インストール成功時に閉じる。Dahlia に同梱した `pi-auto-review` は、スイッチをオンに固定したカードとして先頭に表示し、オフにできない（2026-11-27 ユーザー承認）。そのカードの設定ボタンから、審査モデルとトリアージの設定をアプリ内モーダルで開く。以前のリリースでインストールした `pi-auto-review` の登録は一覧に出さず、使わない。同じ旧 source の新規インストールは、内蔵済みであることを案内して拒否する。
 `pi-hermes-skills` は Dahlia に同梱し、Dahlia の extension が常に登録する。プラグイン一覧ではスイッチをオンに固定したカードを表示し、オフにはできない。Pi の `settings.json` には登録しない。
@@ -109,7 +109,7 @@ AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsu
 stream の開始待ちだけに呼び出し元のキャンセルと 30 秒の期限を適用する。`active` 後は購読が transport request を所有し、解除・切断・終了時に stdio 向けの取消通知と HTTP/SSE 向けの request signal の中断を行う。
 イベントは AI のターン中にだけ読める。届いたイベントでアイドルのチャットを起こすことはしない。webhook の配信、切断後の自動の再購読は持たない。
 `pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
-カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「一般」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
+カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「Pi とチャット」の「トレーシング」を開く。Pi の `settings.json` には登録しない。
 起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。
 Dahlia の adapter は確認ごとの ID で開始と取り消しを対応付け、取り消した確認だけを承認カードから除く。承認カード（「続行」「キャンセル」）には承認方式（Auto review・フルアクセス）にかかわらず利用者が答える。予定実行・バックグラウンド処理・ターン外の確認は断る。
 設定は upstream の `web-search.json`（アカウントの agent directory。チャットのコマンドからは読めない）を正本にし、カードの設定ボタンのモーダルで Web 検索の有効化と主要な検索プロバイダーの API キーを編集する。保存時は `tools.webSearch.enabled`・`tools.sourceCheck.enabled` の個別指定を解除して両方を Web 検索のスイッチに揃え、それ以外の項目は保持する。
@@ -172,7 +172,7 @@ Pi の codemode（未有効）の script は Pi の process 内の QuickJS で�
 ## Provider
 
 アプリのアカウントは OpenAI と Anthropic に別々にサインインでき、サインイン済みの両方のモデルをまとめて一覧に出す。サインインは
-「エージェント」>「プロバイダー」で行う（セットアップツアーにも残す）。「プロバイダー」には、アカウント自身のサインインと、
+「アカウント」>「プロバイダー」で行う（セットアップツアーにも残す）。「プロバイダー」には、アカウント自身のサインインと、
 サインイン済みのサブスクリプション、追加した Databricks を並べ、それぞれに使い道（「モデル」「MCP」）のバッジを付ける（Databricks は両方）。サブスクリプションと
 Databricks は「プロバイダーを追加」のモーダルで選んで追加する。設定のモーダルは窓全体に重ねる。追加はアプリ側のサインインで、接続は `provider_accounts` の行になり、Keychain が認証を持つ。アプリのアカウントは、Pi のサブスクリプションと、すべての接続の Gateway のモデルを一覧に出す。接続の provider ID はその workspace のホスト名（ドットを含む）である。接続の追加・削除では Pi のプロセスを止めない。`models.json` を書き直し、新しく起動するプロセスから使う。待機中のチャットは閉じて次の送信で開き直し、実行中のチャットはそのターンが終わってから閉じる。
 表示名は Pi の名前に合わせる（`openai` は「OpenAI (ChatGPT subscription)」）。Dahlia account は自分の Server の provider だけを使う。
@@ -217,7 +217,7 @@ Dahlia account はサインイン時に Server の URL だけを記録し（netw
 `models.json` に書く（一覧を取るのはサインイン済みの workspace だけ）。`models.json` を書くたびに Gateway の項目をまとめて作り直し、
 「プロバイダー」から外したときも書き直すので、外した workspace の項目は（サインアウトに失敗しても）すぐに消え、Gateway 以外の項目（Dahlia account の `dahlia`）は残る。
 
-「エージェント」>「モデル」ページは、各プロバイダーのモデル、要約生成、画像解析を同じページで設定する。AI による代理承認 (pi-auto-review) は「詳細設定」>「プラグイン」タブで設定する。要約生成・画像解析の設定リンクも「モデル」を開く。
+「エージェント」>「モデル」ページは、各プロバイダーのモデル、要約生成、画像解析を同じページで設定する。AI による代理承認 (pi-auto-review) は「実行環境」>「プラグイン」タブで設定する。要約生成・画像解析の設定リンクも「モデル」を開く。
 Databricks の接続があるときは、Gateway ごとのモデルも「コネクタ」と同じくプロバイダーの行の下に折りたたんで並べ、モデルごとのスイッチでオン・オフする。
 Local Account の ChatGPT・Claude も同じくプロバイダー行の下でモデルごとに表示を切り替える。
 選択のないモデルは Claude Opus 5.5・Sonnet 5.5・Haiku 5.5、GPT 6.1 Sol・GPT 6.1 Terra・GPT 6 Luna だけをオンにし、保存した選択は再サインイン後も保つ。
@@ -271,7 +271,7 @@ macOS のチャットは、会議記録を得意とする汎用 AI アシスタ�
 要約生成・画像解析、および Local／Server MCP の提供する操作は変更しない。
 
 実行中の入力欄が空なら中止ボタンを表示し、本文・参照・画像があれば既定の方式で送信する。
-既定は Queue（完了後の次の応答）。「エージェント」>「詳細設定」>「一般」>「チャット」の「実行中の追加送信」で
+既定は Queue（完了後の次の応答）。「エージェント」>「実行環境」>「Pi とチャット」>「チャット」の「実行中の追加送信」で
 Steer（現在の応答への追加指示）に変更できる。この Mac の全アカウント・チャット画面で共通とする。
 入力欄に方式の選択メニューは出さず、Queue の追加アイコン／Steer の矢印を送信ボタンに表示する。
 Command キーを押している間は反対の方式のアイコンになり、クリック／⌘Return ともその方式で送信する。
@@ -284,7 +284,7 @@ Steer で受理したユーザーメッセージは吹き出し右上に Steer �
 チャットを閉じた場合やアプリ再起動後の復元は行わない。macOS のサイドパネル・メイン画面・独立ウィンドウと
 Local／Server Account に共通で、Private Web／Electron、Local／Server MCP には追加しない。
 
-チャットは作業フォルダで動く（2026-11-11 ユーザー承認）。作業フォルダは「エージェント」>「詳細設定」>「セキュリティ」で設定し（`piWorkingDirectory.local`）、
+チャットは作業フォルダで動く（2026-11-11 ユーザー承認）。作業フォルダは「エージェント」>「実行環境」>「セキュリティ」で設定し（`piWorkingDirectory.local`）、
 既定は `~/Dahlia`（development profile は `~/Dahlia-Development`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
 ホームフォルダ自身、それを含むフォルダ、`~/Library` とその中、`~/.dahlia` とその中、相対 path、Pi を探して起動するときの PATH の folder を含むフォルダ（`pi` を置き換えたり、`node` より先に見つかるコマンドを置いたりできる）は、チャットの起動時に拒否する。`~/Documents` は macOS がアクセス許可を求め、iCloud に同期されうるので使わない。フォルダはなければ作る。
 Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える。設定の変更は次に起動する chat process から効く。
@@ -316,7 +316,7 @@ MCP の読み取り結果も untrusted data として扱う。
 Pi は `--no-extensions` で起動するためその既定 extension は読み込まれず、Dahlia の MCP gate が同梱ファイル（`DAHLIA_PI_AUTO_REVIEW`）から
 公開された `review` 関数だけを import し、審査モデル・推論強度・トリアージを呼び出しごとの設定で渡す。同梱ファイルはアプリの bundle にあり、チャットから書き換えられない。
 import できない、または設定を受け取らない API の場合は審査せず、手動確認へ戻す。チャットの「AIにより確認する」はどのアカウントでもいつも選べる。
-審査モデルは「エージェント」>「詳細設定」>「プラグイン」> pi-auto-review のカードの設定で指定し、`autoReviewModel.local` に保存する。
+審査モデルは「エージェント」>「実行環境」>「プラグイン」> pi-auto-review のカードの設定で指定し、`autoReviewModel.local` に保存する。
 空の選択（既定）は審査時点のチャットモデルを使う。変更は起動済みのチャットでも次の審査から効き、`PI_AUTO_REVIEW_MODEL` や Pi 側の `autoReview` 設定より優先する。
 reasoning effort は審査モデルの価格情報から自動設定する。Pi の100万トークン当たりの入力価格が2 USD以上、または出力価格が10 USD以上なら low、それ未満なら high。
 価格情報がない・ゼロの場合はモデル名に関係なく high にする。「チャットと同じモデル」でも審査の推論強度はこの規則で選ぶ。
@@ -349,8 +349,8 @@ Codex の web search、`request_user_input` は Pi にないため提供しな�
 ### Unity AI Gateway の MCP
 
 採否は[エージェントによる MCP 経由の外部サービス操作](agent-mcp-operations.md)に従う。
-設定のサイドバーは「エージェント」グループに「プロバイダー」「モデル」「コネクタ」「スキル」「メモリー」「詳細設定」をこの順で並べる。「モデル」と「コネクタ」は独立したページで、「詳細設定」（旧「Dahlia AI」）は「一般」「定期実行」「プラグイン」「セキュリティ」のタブを持つ（2026-11-27 ユーザー依頼）。
-アプリのアカウントに、「エージェント」>「プロバイダー」で Databricks の workspace（sign-in）を追加し、「エージェント」>「コネクタ」で
+設定のサイドバーは「エージェント」グループに「モデル」「コネクタ」「スキル」「メモリー」「定期実行」「実行環境」をこの順で並べる。「モデル」「コネクタ」「定期実行」は独立したページで、「実行環境」は「Pi とチャット」「プラグイン」「セキュリティ」のタブを持つ。「プロバイダー」は最上部の「アカウント」グループに置く（[アカウント](accounts.md)）。
+アプリのアカウントに、「アカウント」>「プロバイダー」で Databricks の workspace（sign-in）を追加し、「エージェント」>「コネクタ」で
 その workspace の MCP server を登録する（2026-11-09 ユーザー承認）。「プロバイダー」には、アカウント自身のモデルのサインインも並べる。モデルの
 workspace と MCP の workspace が異なることが多いため、MCP 用の workspace はモデルとは別にサインインできる。
 Databricks の接続（プロバイダーアカウント）の workspace の MCP も選べ、その server は `auth.provider` にその接続の bridged provider（ホスト名）を指定して

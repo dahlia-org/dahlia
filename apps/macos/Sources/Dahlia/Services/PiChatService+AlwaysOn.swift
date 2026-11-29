@@ -196,7 +196,7 @@ extension PiChatService {
             let effort = agent.intakeChoice?.effort ?? ""
             var intake = ChatRunRecord(
                 id: UUID.v7(), threadID: thread, rootRunID: UUID.v7(), status: "running", input: "", model: nil, effort: effort,
-                approvalMethod: CodexChatApprovalMethod.ask.rawValue, createdAt: startedAt
+                approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: startedAt
             )
             intake.origin = "intake"
             intake.profile = PiExecutionProfile.intake.rawValue
@@ -240,7 +240,7 @@ extension PiChatService {
     }
 
     /// Display readers can overflow; only the service's saved run outcome decides whether intake completed.
-    private func awaitIntake(_ handle: CodexChatTurnHandle, threadID: String) async throws {
+    private func awaitIntake(_ handle: ChatTurnHandle, threadID: String) async throws {
         for await _ in await observeThreads() {
             guard let intake = activeIntake, intake.threadID == threadID else {
                 throw CancellationError()

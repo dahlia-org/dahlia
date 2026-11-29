@@ -103,7 +103,7 @@ import Synchronization
             }
             let first = service(firstPi)
             let thread = try await first.startThread(model: nil, effort: "medium")
-            let inputs: [CodexAppServerInput] = [
+            let inputs: [AgentInput] = [
                 .text("REQUEST_BEFORE_PI_ACK"),
                 .imageMetadata("Screenshot"),
                 .imageDataURI("data:image/png;base64,aW1hZ2U="),
@@ -183,8 +183,8 @@ import Synchronization
             await fixture.pi.service.shutdown()
         }
 
-        @Test(arguments: [CodexChatApprovalMethod.ask, .autoReview, .fullAccess])
-        func scheduleApprovalCommitsOnlyTheFrozenRequestOnce(method: CodexChatApprovalMethod) async throws {
+        @Test(arguments: [ChatApprovalMethod.ask, .autoReview, .fullAccess])
+        func scheduleApprovalCommitsOnlyTheFrozenRequestOnce(method: ChatApprovalMethod) async throws {
             let fixture = try Self.fixture { _ in }
             defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
             let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
@@ -341,7 +341,7 @@ import Synchronization
             await fixture.chat.releaseThreadLease(threadID: thread.id, leaseID: lease)
             await fixture.chatTransport.emit(TestPiTransport.assistantEnd("Saved answer"))
             await fixture.chatTransport.emit(TestPiTransport.settled())
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in attached.events {
                 events.append(event)
             }
@@ -365,7 +365,7 @@ import Synchronization
             while let event = try await first.next() {
                 if event == .compactionStarted { break }
             }
-            let result = CodexChatCompaction(tokensBefore: 900, tokensAfter: 300)
+            let result = ChatCompaction(tokensBefore: 900, tokensAfter: 300)
             let end: JSONValue = .object([
                 "type": .string("compaction_end"), "reason": .string("threshold"),
                 "result": .object(["tokensBefore": .number(900), "estimatedTokensAfter": .number(300)]),
@@ -384,7 +384,7 @@ import Synchronization
             }
             await fixture.chatTransport.emit(TestPiTransport.assistantEnd("Done"))
             await fixture.chatTransport.emit(TestPiTransport.settled())
-            var replay: [CodexChatTurnEvent] = []
+            var replay: [ChatTurnEvent] = []
             for try await event in attached.events {
                 replay.append(event)
             }
@@ -409,7 +409,7 @@ import Synchronization
                 "kind": .string("mcpToolCall"), "server": .string("dahlia"), "tool": .string("update_meeting"), "arguments": .object([:]),
             ])))
             var first = handle.events.makeAsyncIterator()
-            var request: CodexChatApprovalRequest?
+            var request: ChatApprovalRequest?
             while let event = try await first.next() {
                 if case let .approvalRequested(value) = event { request = value
                     break
@@ -418,7 +418,7 @@ import Synchronization
             let approval = try #require(request)
             let attached = try #require(await fixture.chat.attach(threadID: thread.id))
             var late = attached.events.makeAsyncIterator()
-            var restored: CodexChatApprovalRequest?
+            var restored: ChatApprovalRequest?
             while let event = try await late.next() {
                 if case let .approvalRequested(value) = event { restored = value
                     break
@@ -777,12 +777,12 @@ import Synchronization
             let turn = try await fixture.chat.beginTurn(
                 threadID: thread.id, inputs: [.text("/mcp")], model: nil, effort: "medium", approvalMethod: .ask
             )
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in turn.events {
                 events.append(event)
             }
             #expect(events.count == 3)
-            #expect(events.contains(.notice(message: "dahlia: connected\n12 tools", level: CodexChatNoticeLevel(rawValue: notifyType) ?? .info)))
+            #expect(events.contains(.notice(message: "dahlia: connected\n12 tools", level: ChatNoticeLevel(rawValue: notifyType) ?? .info)))
             #expect(events.last == .completed(itemID: nil, text: nil))
         }
 
@@ -822,7 +822,7 @@ import Synchronization
                 mcpExecutableURL: URL(filePath: "/usr/bin/true"),
                 mcpSettings: { AgentMCPSettings() }, fileAccessSettings: { PiFileAccessSettings() }
             )
-            var threads: [CodexChatThread] = []
+            var threads: [ChatThread] = []
             var leases: [UUID] = []
             for index in 0 ..< 2 {
                 let thread = try await chat.startThread(model: "openai/gpt-test", effort: "medium")
@@ -1046,7 +1046,7 @@ import Synchronization
                 threadID: thread.id, inputs: [.text("inspect agent")], model: nil, effort: "medium",
                 approvalMethod: .ask
             )
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in handle.events {
                 events.append(event)
             }
@@ -1060,12 +1060,12 @@ import Synchronization
         }
 
         @Test(arguments: [
-            (false, "Operation not permitted", CodexChatToolActivity.Status.succeeded),
+            (false, "Operation not permitted", ChatToolActivity.Status.succeeded),
             (true, "Permission denied", .inaccessible),
             (true, "Cannot read /agent/auth.json", .inaccessible),
             (true, "ENOENT: file not found", .failed),
         ])
-        func toolResultDistinguishesFailureFromOutput(isError: Bool, text: String, expected: CodexChatToolActivity.Status) {
+        func toolResultDistinguishesFailureFromOutput(isError: Bool, text: String, expected: ChatToolActivity.Status) {
             let event: [String: JSONValue] = [
                 "type": .string("tool_execution_end"), "toolName": .string("read"), "isError": .bool(isError),
                 "result": .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])])]),
@@ -1096,7 +1096,7 @@ import Synchronization
                 effort: "high",
                 approvalMethod: .autoReview
             )
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in handle.events {
                 events.append(event)
             }
@@ -1242,7 +1242,7 @@ import Synchronization
             #expect(await process.command { $0["id"]?.stringValue == "m1" }["value"]?.stringValue == #""autoReview""#)
             await process.emit(TestPiTransport.assistantEnd("Hello"))
             await process.emit(TestPiTransport.settled())
-            var events: [CodexChatTurnEvent] = []
+            var events: [ChatTurnEvent] = []
             for try await event in handle.events {
                 events.append(event)
             }
@@ -1298,7 +1298,7 @@ import Synchronization
                 "kind": .string("mcpToolCall"), "server": .string("dahlia"), "tool": .string("update_meeting"), "arguments": .object([:]),
             ])))
             var reader = handle.events.makeAsyncIterator()
-            var request: CodexChatApprovalRequest?
+            var request: ChatApprovalRequest?
             while let event = try await reader.next() {
                 if case let .approvalRequested(value) = event { request = value
                     break
@@ -1370,7 +1370,7 @@ import Synchronization
                 threadID: thread.id, inputs: [.text("write")], model: nil, effort: "medium",
                 approvalMethod: .ask
             )
-            var last: CodexChatTurnEvent?
+            var last: ChatTurnEvent?
             for try await event in handle.events {
                 if case let .approvalRequested(request) = event {
                     #expect(request.fileChanges == [.init(path: "/tmp/a.txt", diff: "+a", kind: .add)])
@@ -1491,7 +1491,7 @@ import Synchronization
                 threadID: thread.id, inputs: [.text("hello")], model: nil, effort: "medium",
                 approvalMethod: .autoReview
             )
-            var last: CodexChatTurnEvent?
+            var last: ChatTurnEvent?
             for try await event in handle.events {
                 last = event
             }
@@ -1604,7 +1604,7 @@ import Synchronization
             #expect(await !chatTransport.isClosed)
             try await chatTransport.emit(TestPiTransport.response(id: #require(thinking["id"])))
 
-            var last: CodexChatTurnEvent?
+            var last: ChatTurnEvent?
             for try await event in try await turn.value.events {
                 last = event
             }
@@ -1616,13 +1616,13 @@ import Synchronization
             let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
             let image: JSONValue = .object(["type": .string("image"), "data": .string(png), "mimeType": .string("image/png")])
             let content: [JSONValue] = [.object(["type": .string("text"), "text": .string("look")])]
-                + Array(repeating: image, count: CodexChatImageAttachment.maximumAttachmentCount)
+                + Array(repeating: image, count: ChatImageAttachment.maximumAttachmentCount)
             let messages = PiChatSessionFiles.messages([[
                 "type": .string("message"),
                 "id": .string("u1"),
                 "message": .object(["role": .string("user"), "content": .array(content)]),
             ]])
-            #expect(messages.first?.images.count == CodexChatImageAttachment.maximumAttachmentCount)
+            #expect(messages.first?.images.count == ChatImageAttachment.maximumAttachmentCount)
         }
 
         @Test
@@ -1676,12 +1676,12 @@ import Synchronization
             let thread = try await chat.startThread(model: "openai/gpt-test", effort: "medium")
             _ = await chat.acquireThreadLease(threadID: thread.id)
 
-            func turn() async throws -> [CodexChatTurnEvent] {
+            func turn() async throws -> [ChatTurnEvent] {
                 let handle = try await chat.beginTurn(
                     threadID: thread.id, inputs: [.text("Hi")], model: "openai/gpt-test", effort: "medium",
                     approvalMethod: .autoReview
                 )
-                var events: [CodexChatTurnEvent] = []
+                var events: [ChatTurnEvent] = []
                 for try await event in handle.events {
                     events.append(event)
                 }
@@ -1698,8 +1698,8 @@ import Synchronization
             #expect(second.dropFirst(started + 1).first == .mcpSignInRequired(servers: ["gmail", "slack"]))
         }
 
-        @Test(arguments: [CodexChatApprovalMethod.ask, .autoReview, .fullAccess])
-        func approvalPreflightUsesNativeBoundsAndRejectsStoppedTurns(method: CodexChatApprovalMethod) async throws {
+        @Test(arguments: [ChatApprovalMethod.ask, .autoReview, .fullAccess])
+        func approvalPreflightUsesNativeBoundsAndRejectsStoppedTurns(method: ChatApprovalMethod) async throws {
             let fixture = try Self.fixture { _ in }
             defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
             let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
@@ -1718,8 +1718,8 @@ import Synchronization
             }
             #expect(try await check("small", text: "New note"))
             #expect(try await check("summary", text: String(repeating: "会議の要約\n", count: 2000)))
-            #expect(try await !check("large", text: String(repeating: "a", count: CodexChatApprovalNormalizer.byteLimit)))
-            #expect(try await !check("multibyte", text: String(repeating: "あ", count: CodexChatApprovalNormalizer.byteLimit / 2)))
+            #expect(try await !check("large", text: String(repeating: "a", count: ChatApprovalNormalizer.byteLimit)))
+            #expect(try await !check("multibyte", text: String(repeating: "あ", count: ChatApprovalNormalizer.byteLimit / 2)))
             #expect(try await !check("unregistered", text: "New note", server: "unregistered"))
             #expect(await fixture.chat.sessions[thread.id]?.turn?.pendingApprovals.isEmpty == true)
             await fixture.chat.abort(threadID: thread.id)
@@ -1742,7 +1742,7 @@ import Synchronization
 
         @Test
         func approvalPayloadsAreBoundedLikeCodexApprovals() {
-            let large = String(repeating: "x", count: CodexChatApprovalNormalizer.byteLimit + 1)
+            let large = String(repeating: "x", count: ChatApprovalNormalizer.byteLimit + 1)
             let request = PiChatService.approvalRequest(id: "a", payload: .object([
                 "kind": .string("mcpToolCall"), "server": .string("dahlia"), "tool": .string("update_meeting"),
                 "arguments": .object(["note": .string(large)]),
@@ -1753,7 +1753,7 @@ import Synchronization
         }
     }
 
-    private extension [CodexChatTurnEvent] {
+    private extension [ChatTurnEvent] {
         func itemID(_ index: Int) -> String {
             switch self[index] {
             case let .reasoningDelta(itemID, _, _), let .delta(itemID, _): itemID

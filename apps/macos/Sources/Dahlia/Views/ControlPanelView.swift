@@ -38,7 +38,7 @@ struct ControlPanelView: View {
     @Binding var expandedScreenshot: ExpandedScreenshotPresentation?
 
     @Environment(MainWindowNavigation.self) private var mainWindowNavigation
-    @Environment(CodexChatCoordinator.self) private var chatCoordinator
+    @Environment(ChatCoordinator.self) private var chatCoordinator
     @Environment(\.locale) private var locale
     @ObservedObject private var appSettings = AppSettings.shared
     @AppStorage("screenshotMinimumWidth") private var screenshotMinimumWidth = ScreenshotGridSizing.defaultMinimumWidth

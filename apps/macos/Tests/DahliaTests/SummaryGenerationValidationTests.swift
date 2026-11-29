@@ -29,7 +29,7 @@ import Foundation
 
             let result = try await SummaryService.generateSummary(
                 promptContext: .init(meetingId: .v7(), recordedAt: .now, calendarEvent: nil, projectName: nil, projectDescription: nil),
-                transcriptText: "We decided to ship next week.", generationSettings: settings, appServer: pi.service
+                transcriptText: "We decided to ship next week.", generationSettings: settings, runtime: pi.service
             )
 
             #expect(result.document.title == "Complete")

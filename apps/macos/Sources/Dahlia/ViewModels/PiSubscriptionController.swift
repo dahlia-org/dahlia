@@ -7,19 +7,19 @@ import Observation
 final class PiSubscriptionController {
     let subscription: PiSubscription
     private(set) var accountStatus: PiRuntimeService.AccountStatus?
-    private(set) var models: [CodexModel] = []
+    private(set) var models: [AIModel] = []
     private(set) var isCheckingStatus = false
     private(set) var isSigningIn = false
     private(set) var isSigningOut = false
     private(set) var errorMessage: String?
 
     private let service: PiRuntimeService
-    private let urlOpener: any CodexLoginURLOpening
+    private let urlOpener: any LoginURLOpening
 
     init(
         subscription: PiSubscription,
         service: PiRuntimeService = .shared,
-        urlOpener: any CodexLoginURLOpening = WorkspaceCodexLoginURLOpener()
+        urlOpener: any LoginURLOpening = WorkspaceLoginURLOpener()
     ) {
         self.subscription = subscription
         self.service = service

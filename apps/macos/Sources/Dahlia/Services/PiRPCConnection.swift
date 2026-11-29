@@ -9,7 +9,7 @@ actor PiRPCConnection {
 
     nonisolated let events: AsyncThrowingStream<JSONValue, any Error>
     private let eventContinuation: AsyncThrowingStream<JSONValue, any Error>.Continuation
-    private let transport: any CodexAppServerTransport
+    private let transport: any AgentTransport
     private let bridge: Bridge
     private var pending: [String: AsyncThrowingStream<JSONValue, any Error>.Continuation] = [:]
     private var nextID = 1
@@ -21,7 +21,7 @@ actor PiRPCConnection {
     /// Adapter-owned IDs correlate open/cancel before either bridge Task gets executor time.
     private var confirmationRequests: [String: String] = [:]
 
-    init(transport: any CodexAppServerTransport, bridge: @escaping Bridge) {
+    init(transport: any AgentTransport, bridge: @escaping Bridge) {
         self.transport = transport
         self.bridge = bridge
         (events, eventContinuation) = AsyncThrowingStream.makeStream()

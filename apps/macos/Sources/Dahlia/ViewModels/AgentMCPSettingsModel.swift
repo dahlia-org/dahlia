@@ -23,13 +23,13 @@ final class AgentMCPSettingsModel {
     var errorMessage: String?
 
     private let service: PiRuntimeService
-    private let urlOpener: any CodexLoginURLOpening
+    private let urlOpener: any LoginURLOpening
     private let defaults: UserDefaults
     private let signInWorkspace: @Sendable (String) async throws -> DatabricksConnection
 
     init(
         service: PiRuntimeService = .shared,
-        urlOpener: any CodexLoginURLOpening = WorkspaceCodexLoginURLOpener(),
+        urlOpener: any LoginURLOpening = WorkspaceLoginURLOpener(),
         defaults: UserDefaults = .standard,
         signInWorkspace: @escaping @Sendable (String) async throws -> DatabricksConnection = {
             try await DatabricksOAuthService.shared.signIn(workspaceURL: $0)

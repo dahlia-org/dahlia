@@ -38,7 +38,7 @@ import Foundation
                 $0["type"] == .string("extension_ui_response") && $0["id"] == .string("cancel-first")
             }
             #expect(acknowledgement["value"] == .string("true"))
-            var second: CodexChatApprovalRequest?
+            var second: ChatApprovalRequest?
             var resolvedFirst = false
             while let event = try await events.next() {
                 if case let .approvalRequested(request) = event, request.reason?.hasPrefix("Second") == true { second = request }

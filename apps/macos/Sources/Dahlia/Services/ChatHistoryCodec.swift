@@ -4,12 +4,12 @@ import Foundation
 /// The memory-compatible envelope stays independent of Pi's resume-file format.
 enum ChatHistoryCodec {
     /// Running work keeps its exact input until it settles, independently of Pi's session-file acknowledgement.
-    static func encodeInputs(_ inputs: [CodexAppServerInput]) throws -> String {
+    static func encodeInputs(_ inputs: [AgentInput]) throws -> String {
         try String(decoding: JSONEncoder().encode(inputs), as: UTF8.self)
     }
 
-    static func decodeInputs(_ input: String) throws -> [CodexAppServerInput] {
-        try JSONDecoder().decode([CodexAppServerInput].self, from: Data(input.utf8))
+    static func decodeInputs(_ input: String) throws -> [AgentInput] {
+        try JSONDecoder().decode([AgentInput].self, from: Data(input.utf8))
     }
 
     static func message(_ message: [String: JSONValue], isSteer: Bool = false) -> JSONValue {
@@ -26,7 +26,7 @@ enum ChatHistoryCodec {
     }
 
     /// `startsFreshSession` marks the message `/clear` sent; Pi's session holds nothing before it.
-    static func user(_ inputs: [CodexAppServerInput], isSteer: Bool = false, startsFreshSession: Bool = false) -> JSONValue {
+    static func user(_ inputs: [AgentInput], isSteer: Bool = false, startsFreshSession: Bool = false) -> JSONValue {
         let prompt = PiRuntimeService.prompt(PiChatService.textJoined(inputs))
         var blocks: [JSONValue] = [.object(["type": .string("text"), "text": prompt["message"] ?? .string("")])]
         blocks += prompt["images"]?.arrayValue ?? []
@@ -36,12 +36,12 @@ enum ChatHistoryCodec {
         return .object(record)
     }
 
-    static func messages(_ items: [ChatItemRecord]) throws -> [CodexChatMessage] {
+    static func messages(_ items: [ChatItemRecord]) throws -> [ChatMessage] {
         try messages(items.map(ChatItem.init))
     }
 
-    static func messages(_ items: [ChatItem]) -> [CodexChatMessage] {
-        var messages: [CodexChatMessage] = []
+    static func messages(_ items: [ChatItem]) -> [ChatMessage] {
+        var messages: [ChatMessage] = []
         var records: [[String: JSONValue]] = []
         var steeredIDs: Set<String> = []
         var freshSessionIDs: Set<String> = []
@@ -64,22 +64,22 @@ enum ChatHistoryCodec {
             switch data["type"]?.stringValue {
             case "tool_call", "tool_result":
                 flush()
-                let status: CodexChatToolActivity.Status = switch data["status"]?.stringValue {
+                let status: ChatToolActivity.Status = switch data["status"]?.stringValue {
                 case "failed": .failed
                 case "inaccessible": .inaccessible
                 default: data["type"]?.stringValue == "tool_result" ? .succeeded : .running
                 }
-                let activity = CodexChatToolActivity(
+                let activity = ChatToolActivity(
                     name: String((data["name"]?.stringValue ?? "tool").prefix(128)), status: status,
                     callID: data["callID"]?.stringValue,
-                    detail: CodexChatToolActivity.displayDetail(data["arguments"]),
-                    input: CodexChatToolActivity.displayInput(data["arguments"]),
-                    output: CodexChatToolActivity.displayOutput(data["result"])
+                    detail: ChatToolActivity.displayDetail(data["arguments"]),
+                    input: ChatToolActivity.displayInput(data["arguments"]),
+                    output: ChatToolActivity.displayOutput(data["result"])
                 )
                 if let index = messages.indices.last, messages[index].role == .assistant, messages[index].runID == item.runID {
                     messages[index].recordToolActivity(activity)
                 } else {
-                    messages.append(CodexChatMessage(
+                    messages.append(ChatMessage(
                         id: item.id, role: .assistant, text: "", toolActivities: [activity], runID: item.runID, timestamp: item.createdAt
                     ))
                 }
@@ -87,15 +87,15 @@ enum ChatHistoryCodec {
                 flush()
                 if let compaction = data["compaction"]?.objectValue {
                     guard let before = compaction["tokensBefore"]?.intValue, let after = compaction["tokensAfter"]?.intValue else { continue }
-                    messages.append(CodexChatMessage(
-                        id: item.id, role: .compaction(CodexChatCompaction(tokensBefore: before, tokensAfter: after)), text: "",
+                    messages.append(ChatMessage(
+                        id: item.id, role: .compaction(ChatCompaction(tokensBefore: before, tokensAfter: after)), text: "",
                         runID: item.runID, timestamp: item.createdAt
                     ))
                     continue
                 }
                 let content = data["content"]?.stringValue ?? ""
                 let notification = notification(content, notifiedAt: item.createdAt)
-                messages.append(CodexChatMessage(
+                messages.append(ChatMessage(
                     id: item.id, role: .notice(.info), text: notification.text, threadResults: notification.results, runID: item.runID,
                     // Opens its run: the collapsed steps measure from here.
                     timestamp: item.createdAt
@@ -122,12 +122,12 @@ enum ChatHistoryCodec {
         return messages
     }
 
-    private static func notification(_ content: String, notifiedAt: Date) -> (text: String, results: [CodexChatThreadResult]) {
+    private static func notification(_ content: String, notifiedAt: Date) -> (text: String, results: [ChatThreadResult]) {
         guard let start = content.firstIndex(of: "\n"), let end = content.range(of: "</thread_results>")?.lowerBound,
               start < end,
               let rows = try? JSONDecoder().decode(JSONValue.self, from: Data(content[start ..< end].utf8)).arrayValue else { return (content, []) }
         var text: [String] = []
-        var results: [CodexChatThreadResult] = []
+        var results: [ChatThreadResult] = []
         for row in rows {
             guard let fields = row.objectValue, let title = fields["title"]?.stringValue,
                   let status = fields["status"]?.stringValue else { continue }
@@ -145,7 +145,7 @@ enum ChatHistoryCodec {
             } else {
                 nil
             }
-            results.append(CodexChatThreadResult(id: runID, thread: CodexChatThreadSummary(
+            results.append(ChatThreadResult(id: runID, thread: ChatThreadSummary(
                 id: threadID, title: title, updatedAt: completedAt ?? notifiedAt, status: status,
                 firstMessage: fields["excerpt"]?.stringValue, model: fields["model"]?.stringValue,
                 startedAt: startedAt, completedAt: completedAt
