@@ -403,6 +403,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var webAccessPackageDescription: String { String(localized: "settings.agents.webAccess.package", bundle: bundle) }
     static var mcpElicitationPackageDescription: String { String(localized: "settings.agents.mcpElicitation.package", bundle: bundle) }
     static var mcpElicitationBuiltIn: String { String(localized: "settings.agents.mcpElicitation.builtIn", bundle: bundle) }
+    static var hermesSkillsPackageDescription: String { String(localized: "settings.agents.hermesSkills.package", bundle: bundle) }
+    static var hermesSkillsBuiltIn: String { String(localized: "settings.agents.hermesSkills.builtIn", bundle: bundle) }
     static var webAccessSettings: String { String(localized: "settings.agents.webAccess.settings", bundle: bundle) }
     static var webAccessWebSearch: String { String(localized: "settings.agents.webAccess.webSearch", bundle: bundle) }
     static var webAccessWebSearchHelp: String { String(localized: "settings.agents.webAccess.webSearch.help", bundle: bundle) }
