@@ -7,16 +7,19 @@ const SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** A connected server the test plays: it answers `server/discover` and records everything else. */
-function setup(extensions: object = { [EVENTS_EXTENSION]: {} }, options: { discover?: boolean; elicitation?: boolean } = {}) {
+function setup(extensions: object = { [EVENTS_EXTENSION]: {} }, options: { discover?: boolean; elicitation?: boolean; streamFailure?: Promise<void> } = {}) {
   const sent: any[] = [];
+  const signals = new Map<string, AbortSignal>();
   let deliver: (message: any) => void = () => {};
   const closeListeners = new Set<() => void>();
   const disconnect = () => { for (const listener of closeListeners) listener(); };
   const inner = {
     start: async () => {},
-    send: async (message: any) => {
+    send: async (message: any, sendOptions?: { signal?: AbortSignal }) => {
       sent.push(message);
+      if (message.id !== undefined && sendOptions?.signal) signals.set(message.id, sendOptions.signal);
       if (message.method === "server/discover" && options.discover !== false) deliver({ jsonrpc: "2.0", id: message.id, result: { capabilities: { extensions } } });
+      if (message.method === "events/stream") return options.streamFailure;
     },
     close: async () => disconnect(),
     onMessage: (listener: any) => { deliver = listener; return () => {}; },
@@ -38,7 +41,7 @@ function setup(extensions: object = { [EVENTS_EXTENSION]: {} }, options: { disco
     notify(request.id, "active", { cursor, truncated: false, heartbeatMs: 30000 });
     return { id: await opening, request };
   };
-  return { events, transport, sent, received, deliver, notify, subscribe, disconnect: () => disconnect() };
+  return { events, transport, sent, signals, received, deliver, notify, subscribe, disconnect: () => disconnect() };
 }
 
 const event = (n: number) => ({ eventId: `e${n}`, name: "transcript.segment.finalized", timestamp: "t", data: { text: `text ${n}` }, cursor: `seg_${n}` });
@@ -143,7 +146,7 @@ test("an event the server does not push is polled at the pace the server asks fo
   await settle();
   const polls = () => sent.filter((message) => message.method === "events/poll");
   const answer = (result: object) => deliver({ jsonrpc: "2.0", id: polls().at(-1).id, result });
-  assert.deepEqual({ ...polls()[0].params, _meta: undefined }, { name: "email.received", arguments: { from: "a" }, cursor: "c0", _meta: undefined });
+  assert.deepEqual({ ...polls()[0].params, _meta: undefined }, { name: "email.received", arguments: { from: "a" }, cursor: "c0", maxEvents: 999, _meta: undefined });
 
   t.mock.timers.enable({ apis: ["setTimeout"] });
   // A partial batch is followed at once; its cursor belongs to the last event.
@@ -224,7 +227,7 @@ test("poll overflow keeps the previous batch cursor for replay", async (t) => {
 });
 
 test("stream events and cancellation retain correlation after repeated elicitation retries", async () => {
-  const { events, transport, sent, deliver, notify } = setup(undefined, { elicitation: true });
+  const { events, transport, sent, signals, deliver, notify } = setup(undefined, { elicitation: true });
   await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
   const opening = events.subscribe("dahlia", "x");
   await settle();
@@ -244,6 +247,7 @@ test("stream events and cancellation retain correlation after repeated elicitati
   events.unsubscribe(id);
   assert.equal(sent.at(-1).method, "notifications/cancelled");
   assert.equal(sent.at(-1).params.requestId, wireID);
+  assert.equal(signals.get(wireID)!.aborted, true);
 });
 
 test("disconnect ends poll subscriptions without waiting for their next poll", async (t) => {
@@ -333,7 +337,7 @@ test("an active stream outlives its setup deadline and caller signal", async (t)
     deadlines.push(controller);
     return controller.signal;
   });
-  const { events, transport, sent, notify } = setup(undefined, { elicitation: true });
+  const { events, transport, sent, signals, notify } = setup(undefined, { elicitation: true });
   await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
   const caller = new AbortController();
   const opening = events.subscribe("dahlia", "x", {}, null, caller.signal);
@@ -343,6 +347,7 @@ test("an active stream outlives its setup deadline and caller signal", async (t)
   const id = await opening;
   for (const deadline of deadlines) deadline.abort();
   caller.abort();
+  assert.equal(signals.get(wireID)!.aborted, false);
   assert.ok(!sent.some((message) => message.method === "notifications/cancelled"));
   notify(wireID, "event", event(1));
   assert.equal((await events.read(id)).items[0].type, "event");
@@ -367,4 +372,154 @@ test("the setup deadline still cancels a stream that never becomes active", asyn
   await assert.rejects(opening, /did not answer/);
   assert.equal(sent.at(-1).method, "notifications/cancelled");
   assert.equal(sent.at(-1).params.requestId, wireID);
+});
+
+test("successful stateless discovery exposes the channel without initialized", async () => {
+  const { events, transport, sent, received, deliver, notify, subscribe } = setup(undefined, { discover: false });
+  await transport.send({ jsonrpc: "2.0", id: "discovery", method: "server/discover" });
+  await assert.rejects(events.list("dahlia"), /not connected/);
+  deliver({ jsonrpc: "2.0", id: "discovery", result: {
+    supportedVersions: ["2026-07-28"], capabilities: { extensions: { [EVENTS_EXTENSION]: {} } },
+  } });
+  assert.equal(received.at(-1).id, "discovery");
+  const listing = events.list("dahlia");
+  await settle();
+  assert.equal(sent.at(-1).method, "events/list");
+  deliver({ jsonrpc: "2.0", id: sent.at(-1).id, result: { events: [] } });
+  await listing;
+  const { id, request } = await subscribe();
+  notify(request.id, "event", event(1));
+  assert.equal((await events.read(id)).items[0].type, "event");
+  events.unsubscribe(id);
+});
+
+test("failed, incompatible, cancelled and disconnected discovery cannot expose a channel", async () => {
+  for (const state of ["failed", "incompatible", "cancelled", "closed"]) {
+    const { events, transport, deliver, disconnect } = setup(undefined, { discover: false });
+    const controller = new AbortController();
+    await transport.send({ jsonrpc: "2.0", id: "discovery", method: "server/discover" }, { signal: controller.signal });
+    if (state === "cancelled") controller.abort();
+    if (state === "closed") disconnect();
+    deliver({ jsonrpc: "2.0", id: "discovery", ...(state === "failed"
+      ? { error: { code: -32603, message: "Failed" } }
+      : { result: { supportedVersions: [state === "incompatible" ? "2025-06-18" : "2026-07-28"], capabilities: { extensions: { [EVENTS_EXTENSION]: {} } } } }) });
+    await assert.rejects(events.list("dahlia"), /not connected/);
+  }
+});
+
+test("every subscription termination aborts the active transport send signal", async () => {
+  for (const reason of ["unsubscribe", "disconnect", "shutdown", "terminated", "complete", "overflow"]) {
+    const { events, transport, sent, signals, deliver, notify, subscribe, disconnect } = setup(undefined, { elicitation: true });
+    await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    const { id, request } = await subscribe();
+    const signal = signals.get(request.id)!;
+    assert.equal(signal.aborted, false);
+    if (reason === "unsubscribe") events.unsubscribe(id);
+    if (reason === "disconnect") disconnect();
+    if (reason === "shutdown") events.closeAll();
+    if (reason === "terminated") notify(request.id, "terminated");
+    if (reason === "complete") deliver({ jsonrpc: "2.0", id: request.id, result: {} });
+    if (reason === "overflow") for (let n = 0; n < 1001; n++) notify(request.id, "event", event(n));
+    assert.equal(signal.aborted, true, reason);
+    if (reason === "unsubscribe") assert.equal(sent.at(-1).params.requestId, request.id);
+  }
+});
+
+test("poll requests fit the remaining buffer and advance beyond a large server default", async (t) => {
+  const { events, transport, sent, deliver } = setup();
+  await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const opening = events.subscribe("dahlia", "x", {}, "0");
+  await settle();
+  deliver({ jsonrpc: "2.0", id: sent.at(-1).id, error: { code: -32026, message: "Unsupported" } });
+  await settle();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const answer = () => {
+    const poll = sent.at(-1);
+    assert.equal(poll.method, "events/poll");
+    const start = Number(poll.params.cursor);
+    const end = Math.min(start + (poll.params.maxEvents ?? 1500), 1500);
+    deliver({ jsonrpc: "2.0", id: poll.id, result: {
+      events: Array.from({ length: end - start }, (_, i) => event(start + i + 1)),
+      cursor: String(end), truncated: true, hasMore: end < 1500,
+    } });
+  };
+  assert.equal(sent.at(-1).params.maxEvents, 999);
+  answer();
+  const id = await opening;
+  t.mock.timers.tick(0); // Full buffer pauses polling, even with hasMore.
+  const first = await events.read(id, { limit: 600 });
+  t.mock.timers.tick(30000);
+  assert.equal(sent.at(-1).params.maxEvents, 599);
+  assert.equal(sent.at(-1).params.cursor, "999");
+  answer();
+  await settle();
+  const second = await events.read(id, { limit: 2000 });
+  assert.equal([...first.items, ...second.items].filter((item) => item.type === "event").length, 1500);
+  assert.ok([...first.items, ...second.items].every((item) => item.type !== "ended"));
+  assert.equal(second.cursor, "1500");
+  events.unsubscribe(id);
+});
+
+test("unsubscribing closes a stateless HTTP SSE response", { timeout: 5000 }, async (t) => {
+  const { createServer } = await import("node:http");
+  let onMessage = (_message: any) => {};
+  let streamClosed = () => {};
+  const closed = new Promise<void>((resolve) => { streamClosed = resolve; });
+  const server = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const message = JSON.parse(Buffer.concat(chunks).toString());
+    if (message.method === "events/stream") {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(`data: ${JSON.stringify({ jsonrpc: "2.0", method: "notifications/events/active", params: {
+        cursor: null, _meta: { [SUBSCRIPTION_ID]: message.id },
+      } })}\n\n`);
+      response.once("close", streamClosed);
+    } else {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: {
+        supportedVersions: ["2026-07-28"], capabilities: { extensions: { [EVENTS_EXTENSION]: {} } },
+      } }));
+    }
+  });
+  const events = createEvents();
+  t.after(async () => {
+    events.closeAll();
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address() as { port: number };
+  const inner = {
+    start: async () => {}, close: async () => {},
+    onMessage: (listener: any) => { onMessage = listener; return () => {}; },
+    onError: () => () => {}, onClose: () => () => {},
+    send: async (message: any, { signal }: { signal?: AbortSignal } = {}) => {
+      if (message.method === "notifications/cancelled") return; // Stateless HTTP ignores this notification.
+      const response = await fetch(`http://127.0.0.1:${address.port}`, { method: "POST", body: JSON.stringify(message), signal });
+      if (message.method === "events/stream") {
+        const reader = response.body!.getReader();
+        const first = await reader.read();
+        onMessage(JSON.parse(new TextDecoder().decode(first.value).slice("data: ".length).trim()));
+        void reader.read().catch(() => {});
+      } else onMessage(await response.json());
+    },
+  };
+  const transport = events.wrap(withElicitation(inner, "http", { open: async () => true, finished: async () => true }, () => {}), "http");
+  await transport.send({ jsonrpc: "2.0", id: "discover", method: "server/discover" });
+  const id = await events.subscribe("http", "x");
+  assert.equal(events.unsubscribe(id), true);
+  await closed;
+});
+
+test("a transport send failure after active visibly ends the subscription", async () => {
+  let fail = (_error: Error) => {};
+  const streamFailure = new Promise<void>((_resolve, reject) => { fail = reject; });
+  const { events, transport, signals, subscribe } = setup(undefined, { elicitation: true, streamFailure });
+  await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const { id, request } = await subscribe();
+  const reading = events.read(id, { waitMs: 5000 });
+  fail(new Error("Request failed"));
+  assert.equal((await reading).items[0].type, "ended");
+  assert.equal(signals.get(request.id)!.aborted, true);
 });

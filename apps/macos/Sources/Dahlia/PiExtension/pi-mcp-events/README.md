@@ -13,6 +13,8 @@
 - Events run on the connection Pi's MCP client already holds, so the server's sign-in and process are shared. The
   package adds the protocol `2026-07-28` metadata to its own requests, and Pi's MCP client never sees them.
 - A server gets `events/*` only after `server/discover` advertises the extension.
+- Connections become available after legacy initialization or a successful stateless discovery. Unsubscribing sends
+  stdio cancellation and aborts the stream's transport request; the opening deadline stops applying after `active`.
 - Delivery is push (`events/stream`). When the server answers that it does not push the event (`Unsupported`, or method
   not found), the package polls instead (`events/poll`): at once while the server reports `hasMore`, otherwise at the
   server's `nextPollMs`, never faster than once a second. The agent reads both the same way.
@@ -25,11 +27,12 @@
 
 - The agent reads events only during its turn. An event does not start a turn in an idle session.
 - Webhook delivery is not supported.
-- Polling pauses while 1000 items are unread. If push delivery or a poll batch exceeds that bound, the subscription
+- Polling caps each batch to the free buffer space, reserving a slot for a possible `truncated` marker, and pauses
+  when there is no room for another batch. If push delivery or a server ignoring the poll cap exceeds 1000 items, the subscription
   ends with an explicit reason. Read the queued items, then subscribe again from the returned cursor; an incomplete
   poll batch is replayed from its previous cursor, so it may repeat events.
 - A dropped connection ends its subscriptions; the agent subscribes again with the last `cursor`.
-- Verified with stdio servers. Streamable HTTP servers are untested.
+- Verified with stdio servers and a local HTTP/SSE cancellation fixture. Real Streamable HTTP MCP servers are untested.
 
 ## Install
 

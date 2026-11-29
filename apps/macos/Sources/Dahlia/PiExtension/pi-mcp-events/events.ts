@@ -102,45 +102,62 @@ export function createEvents() {
     const listeners = new Set<(message: Message) => void>();
     const pending = new Map<string | number, { resolve: (result: any) => void; reject: (error: Error) => void }>();
     const streams = new Map<string | number, Subscription>();
+    const discoveries = new Map<string | number, { signal?: AbortSignal }>();
+    let closed = false;
 
-    const call = (id: string, method: string, params: object, signal: AbortSignal | undefined, onAbort?: () => void) =>
+    // The caller owns delivery. Settling this waiter only detaches the setup deadline and caller signal.
+    const call = (id: string, method: string, params: object, delivery: AbortController, signal?: AbortSignal, onAbort?: () => void) =>
       new Promise<any>((resolve, reject) => {
-        const limit = AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(signal ? [signal] : [])]);
-        // A stream outlives its opening call. Only forward setup cancellation while that call is pending.
-        const sending = new AbortController();
+        const limit = AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), delivery.signal, ...(signal ? [signal] : [])]);
         const settle = (finish: () => void) => {
           limit.removeEventListener("abort", aborted);
           pending.delete(id);
           finish();
         };
         const aborted = () => settle(() => {
-          sending.abort();
           onAbort?.();
+          delivery.abort();
           reject(new Error(`MCP server "${server}" did not answer ${method}.`));
         });
         if (limit.aborted) return aborted();
         limit.addEventListener("abort", aborted, { once: true });
         pending.set(id, { resolve: (result) => settle(() => resolve(result)), reject: (error) => settle(() => reject(error)) });
-        inner.send({ jsonrpc: "2.0", id, method, params: { ...params, _meta: META } }, { signal: sending.signal }).catch((error: Error) => pending.get(id)?.reject(error));
+        inner.send({ jsonrpc: "2.0", id, method, params: { ...params, _meta: META } }, { signal: delivery.signal }).catch((error: Error) => {
+          const waiter = pending.get(id);
+          if (waiter) waiter.reject(error);
+          else {
+            const subscription = streams.get(id);
+            if (subscription) end(subscription, "The stream request failed.", error.message);
+          }
+        });
       });
 
     const channel: Channel = {
       subscriptions: new Set(),
-      request: (method, params, signal) => call(randomUUID(), method, params, signal),
+      async request(method, params, signal) {
+        const delivery = new AbortController();
+        try {
+          return await call(randomUUID(), method, params, delivery, signal);
+        } finally {
+          delivery.abort();
+        }
+      },
       // The stream's request stays open: an error reply refuses the subscription, the first `active` confirms it.
       async open(subscription, params, signal) {
         const id = randomUUID();
         const cancel = () => {
           const active = streams.delete(id);
-          subscription.controller.abort();
+          // Let elicitation map the current wire ID before aborting its request ownership.
           if (active) void inner.send({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } }).catch(() => {});
+          subscription.controller.abort();
         };
         subscription.cancel = cancel;
         streams.set(id, subscription);
         try {
-          await call(id, "events/stream", params, signal, cancel);
+          await call(id, "events/stream", params, subscription.controller, signal, cancel);
         } catch (error) {
           streams.delete(id);
+          subscription.controller.abort();
           throw error;
         }
       },
@@ -156,6 +173,15 @@ export function createEvents() {
         return;
       }
       if (message.method === undefined && message.id !== undefined) {
+        const discovery = discoveries.get(message.id);
+        if (discovery) {
+          discoveries.delete(message.id);
+          if (!closed && !lifetime.signal.aborted && !discovery.signal?.aborted && !message.error
+            && message.result?.supportedVersions?.includes("2026-07-28") && message.result?.capabilities) {
+            channel.supported = Promise.resolve(EVENTS_EXTENSION in (message.result.capabilities.extensions ?? {}));
+            channels.set(server, channel);
+          }
+        }
         const waiter = pending.get(message.id);
         const subscription = streams.get(message.id);
         if (waiter) {
@@ -179,6 +205,8 @@ export function createEvents() {
     });
 
     inner.onClose(() => {
+      closed = true;
+      discoveries.clear();
       if (channels.get(server) === channel) channels.delete(server);
       for (const waiter of [...pending.values()]) waiter.reject(new Error(`The connection to MCP server "${server}" closed.`));
       for (const subscription of channel.subscriptions) end(subscription, "The connection to the server closed. Subscribe again to continue.");
@@ -189,9 +217,13 @@ export function createEvents() {
     return {
       start: () => inner.start(),
       send(message: Message, options?: any) {
-        // Until the MCP client has initialized the connection, nothing else may be sent on it.
-        if (message.method === "notifications/initialized") channels.set(server, channel);
-        return inner.send(message, options);
+        // Legacy connects with initialized; stateless connects with a successful server/discover response.
+        if (!closed && message.method === "notifications/initialized") channels.set(server, channel);
+        if (message.method === "server/discover" && message.id !== undefined) discoveries.set(message.id, { signal: options?.signal });
+        return inner.send(message, options).catch((error: Error) => {
+          if (message.method === "server/discover" && message.id !== undefined) discoveries.delete(message.id);
+          throw error;
+        });
       },
       close: () => inner.close(),
       onMessage(listener: (message: Message) => void) {
@@ -226,7 +258,10 @@ export function createEvents() {
       subscription.controller.abort();
     };
     const poll = async (signal?: AbortSignal) => {
-      const result = await channel.request("events/poll", { ...params, cursor: subscription.cursor },
+      // Reserve one slot for a possible truncated marker so every compliant batch fits and advances its cursor.
+      const maxEvents = MAX_UNREAD - subscription.items.length - 1;
+      if (maxEvents < 1) return POLL_DEFAULT_MS;
+      const result = await channel.request("events/poll", { ...params, cursor: subscription.cursor, maxEvents },
         AbortSignal.any([subscription.controller.signal, ...(signal ? [signal] : [])]));
       if (stopped || subscription.ended) return 0;
       const batch: any[] = result?.events ?? [];
@@ -244,7 +279,7 @@ export function createEvents() {
       timer = setTimeout(async () => {
         let next = POLL_DEFAULT_MS;
         try {
-          if (subscription.items.length < MAX_UNREAD) next = await poll();
+          next = await poll();
           failing = false;
         } catch (error: any) {
           if (stopped) return;
@@ -278,7 +313,7 @@ export function createEvents() {
     /** Subscribes by push, or by poll when the server does not offer push for the event, and returns the ID to read with. */
     async subscribe(server: string, name: string, args: object = {}, cursor: string | null = null, signal?: AbortSignal) {
       const controller = new AbortController();
-      signal = AbortSignal.any([lifetime.signal, controller.signal, ...(signal ? [signal] : [])]);
+      signal = AbortSignal.any([lifetime.signal, ...(signal ? [signal] : [])]);
       const channel = await channelOf(server, signal);
       const subscription: Subscription = { server, cursor, items: [], ended: false, controller, cancel: () => controller.abort() };
       const id = randomUUID();
@@ -289,6 +324,7 @@ export function createEvents() {
           await channel.open(subscription, { name, arguments: args, cursor }, signal);
         } catch (error: any) {
           if (subscription.ended || (error.code !== UNSUPPORTED && error.code !== METHOD_NOT_FOUND)) throw error;
+          subscription.controller = new AbortController();
           await startPolling(channel, subscription, { name, arguments: args }, signal);
         }
       } catch (error) {
