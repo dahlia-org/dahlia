@@ -278,7 +278,9 @@ import Synchronization
             #expect(await collector.receive(.metrics, authorization: "Bearer \(launch.secret)", body: Data("points".utf8)) == 200)
             #expect(await collector.status.signals[.traces]?.dropped == 1)
             await collector.exportNow()
-            #expect(sent(.traces).map { $0.httpBody?.count } == [megabyte.count, megabyte.count, megabyte.count, megabyte.count])
+            let sizes: [Int?] = sent(.traces).map { $0.httpBody?.count }
+            let expectedSizes: [Int?] = Array(repeating: megabyte.count, count: 4)
+            #expect(sizes == expectedSizes)
             #expect(sent(.metrics).isEmpty)
             await finish(session, collector)
         }
