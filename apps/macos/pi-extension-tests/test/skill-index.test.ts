@@ -1,7 +1,7 @@
-// node --test apps/macos/scripts/test-skill-index.mjs [PI_DIST=<pi>/dist for the prompt-builder check]
+// [PI_DIST=<pi>/dist for the prompt-builder check]
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clip, formatSkillIndex, registerSkillIndex } from "../Sources/Dahlia/PiExtension/pi-hermes-skills/skill-index.ts";
+import { clip, formatSkillIndex, registerSkillIndex } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/skill-index.ts";
 
 const skill = (name, description = `Does ${name} things. Use when the user asks about ${name} work in detail.`.repeat(4)) =>
   ({ name, description, filePath: `/skills/${name}/SKILL.md` });

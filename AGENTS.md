@@ -110,6 +110,7 @@ swift run Dahlia                       # Unsigned debug run; development profile
 swift test --experimental-maximum-parallelization-width 4 # Full test suite; matches CI
 swift test --filter SummaryServiceTests # Example targeted suite
 CI=true ./scripts/lint.sh              # Check SwiftFormat and SwiftLint without modifying files
+(cd apps/macos/pi-extension-tests && node --run test) # Pi extension and bundled Pi package tests (TypeScript)
 ```
 
 Use `run-dev.sh` for local app launches. Never invoke `build-app.sh --production` directly or launch its production-profile app; the production flag is reserved for the notarization workflow.
@@ -121,6 +122,7 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
 ## Definition of Done
 
 - The requested outcome and all applicable repository instructions are satisfied.
+- Changes under `apps/macos/Sources/Dahlia/PiExtension/` pass the Pi extension tests in `apps/macos/pi-extension-tests`; add tests there, not to the Swift suite, for TypeScript behavior.
 - Swift changes pass `swift build`, behavior changes pass targeted tests, and broader changes run `swift test --experimental-maximum-parallelization-width 4` when warranted. Swift source changes also pass `CI=true ./scripts/lint.sh`.
 - Confirm from the test summary—not only exit code 0—that the intended tests actually ran.
 - Changes to public behavior, settings, or schemas include the corresponding tests, localization, and documentation. When a documented contract or decision changes, rewrite or remove the affected text instead of appending a new account. Put the reason for the change in the commit message or pull request, not in the docs. Keep contracts such as allowlists, schemas, and required ordering current, but do not restate implementation details the code already records or add per-PR summaries.

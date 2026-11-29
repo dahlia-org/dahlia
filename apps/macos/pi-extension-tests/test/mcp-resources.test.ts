@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowsMcpResourceTool } from "../mcp-resources.ts";
+import { allowsMcpResourceTool } from "../../Sources/Dahlia/PiExtension/mcp-resources.ts";
 
 test("resource tools reach only the chat's registered MCP servers", () => {
   const servers = new Set(["dahlia", "gmail"]);

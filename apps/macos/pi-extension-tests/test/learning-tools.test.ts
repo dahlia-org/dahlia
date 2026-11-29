@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerLearningTools } from "../learning-tools.ts";
+import { registerLearningTools } from "../../Sources/Dahlia/PiExtension/learning-tools.ts";
 
 test("schedule grants use the active MCP source and retain builtin compatibility", async () => {
   const previous = process.env.DAHLIA_PI_MCP_SERVERS;
