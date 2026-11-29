@@ -1043,6 +1043,7 @@ actor PiChatService: ChatServicing {
         // An agent's worker goes without the tools the agent turned off for its workers.
         let workerDenied = try workerDeniedTools(threadID)
         let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: workerDenied)
+        let dahliaMCPCommand = try serverNames.contains("dahlia") ? HermesLearning.json(mcpCommand) : ""
         let serverConfiguration = try HermesLearning.json(mcpServers.filter { serverNames.contains($0.key) })
         // `--no-extensions` also drops Pi's MCP extension; explicitly enable it and the tools chat may call.
         let isChild = (try? history().thread(id: threadID, accountID: AppAccount.key).parentThreadID) != nil
@@ -1115,7 +1116,7 @@ actor PiChatService: ChatServicing {
                     "DAHLIA_PI_ALLOWED_TOOLS": HermesLearning.json(allowedTools),
                     // Patterns narrower than a whole tool or server, which `--tools` cannot drop; the extension blocks them.
                     "DAHLIA_PI_WORKER_DENIED_TOOLS": HermesLearning.json(workerDenied),
-                    "DAHLIA_PI_MCP_COMMAND": String(decoding: JSONEncoder().encode(mcpCommand), as: UTF8.self),
+                    "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                     // The only MCP servers whose tools chat may call; the extension blocks every other server.
                     "DAHLIA_PI_MCP_SERVERS": String(decoding: JSONEncoder().encode(serverNames), as: UTF8.self),
                     "DAHLIA_PI_MCP_CONFIG": serverConfiguration,
@@ -1170,7 +1171,7 @@ actor PiChatService: ChatServicing {
         sessions[threadID] = try Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: fileAccess,
             reviewArguments: reviewArguments, reviewMemoryPrompt: memoryPrompt, reviewEnvironment: [
-                "DAHLIA_PI_MCP_COMMAND": HermesLearning.json(mcpCommand),
+                "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": HermesLearning.json(serverNames),
             ],
             profile: profile, memoryEnabled: memorySetting, allowedTools: Set(allowedTools), mcpConnections: mcp.mcpConnectionIDs,

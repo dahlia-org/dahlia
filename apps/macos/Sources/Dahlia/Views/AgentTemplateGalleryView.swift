@@ -10,28 +10,31 @@ struct AgentTemplateGalleryView: View {
     @State private var selectedID = AgentTemplate.all.first?.id
 
     var body: some View {
-        ZStack {
-            DahliaModalBackdrop(action: model.closeTemplateGallery)
+        GeometryReader { geometry in
+            ZStack {
+                DahliaModalBackdrop(action: model.closeTemplateGallery)
 
-            VStack(spacing: 0) {
-                header
-                Divider()
-                HStack(spacing: 0) {
-                    ScrollView {
-                        VStack(spacing: 2) {
-                            ForEach(AgentTemplate.all) { row($0) }
-                        }
-                        .padding(12)
-                    }
-                    .frame(width: 340)
+                VStack(spacing: 0) {
+                    header
                     Divider()
-                    if let template = AgentTemplate.all.first(where: { $0.id == selectedID }) {
-                        detail(template)
+                    HStack(spacing: 0) {
+                        ScrollView {
+                            VStack(spacing: 2) {
+                                ForEach(AgentTemplate.all) { row($0) }
+                            }
+                            .padding(12)
+                        }
+                        .frame(width: 340)
+                        Divider()
+                        if let template = AgentTemplate.all.first(where: { $0.id == selectedID }) {
+                            detail(template)
+                        }
                     }
                 }
+                .frame(width: min(820, geometry.size.width - 48), height: min(540, geometry.size.height - 48))
+                .dahliaModalSurface()
             }
-            .frame(width: 820, height: 540)
-            .dahliaModalSurface()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .transition(.identity)
         .onExitCommand(perform: model.closeTemplateGallery)

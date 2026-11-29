@@ -684,6 +684,9 @@
                 #expect(tools.isSuperset(of: ["read", "ls", "delegate_task", "thread_read"]))
                 // The extension blocks what `--tools` cannot drop.
                 #expect(try taskLaunch.environment["DAHLIA_PI_WORKER_DENIED_TOOLS"] == HermesLearning.json(denied))
+                #expect(taskLaunch.environment["DAHLIA_PI_MCP_COMMAND"]?.isEmpty == true)
+                let agentLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .bot })
+                #expect(agentLaunch.environment["DAHLIA_PI_MCP_COMMAND"]?.isEmpty == false)
 
                 let taskThread = try #require(try tasks(fixture).first?.threadID)
                 var child = ChatThreadRecord(id: UUID.v7().uuidString, accountID: provider, title: "要点", createdAt: .now, updatedAt: .now)
