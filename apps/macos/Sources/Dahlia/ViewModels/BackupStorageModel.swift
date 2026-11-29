@@ -213,7 +213,6 @@ final class BackupStorageModel {
             do {
                 try await self.checkOperation()
                 let message = try await self.uploadGeneration(generation)
-                try await self.checkOperation()
                 succeeded = true
                 await discard(generation)
                 return message
@@ -222,8 +221,9 @@ final class BackupStorageModel {
                 throw error
             }
         }
-        if outcome == .succeeded, !succeeded { return .failed }
-        return outcome
+        if outcome == .cancelled { return .cancelled }
+        // Acknowledged saves stay successful even if subsequent validation or refresh fails.
+        return succeeded ? .succeeded : .failed
     }
 
     /// Uploads a local generation unless a file with its name is already there. Names carry the generation UUID and a

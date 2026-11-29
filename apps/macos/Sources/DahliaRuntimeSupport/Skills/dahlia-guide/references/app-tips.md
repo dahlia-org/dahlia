@@ -143,7 +143,8 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Backups: Features > Backups lists backups in the chosen destination and imports and restores them. Create Backup…
   opens a dialog to choose the local Workspaces to back up. Local-only archive creation cannot be cancelled once started.
   Cloud creation can be cancelled, and closes after temporary-copy cleanup. An upload failure keeps the dialog open
-  with the error and selected Workspaces so you can retry. Choose This Mac Only
+  with the error and selected Workspaces so you can retry. Validation or refresh errors after the provider acknowledges
+  the save appear on the Backups page without asking you to create another backup. Choose This Mac Only
   to retain local generations, or a Google/Databricks provider account for cloud backups. Cloud creation and restore use
   temporary transfer copies and extracted validation files, removed when finished or cancelled; files left by an
   interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Features shows

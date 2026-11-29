@@ -15,6 +15,7 @@ import GRDB
         private(set) var listReturns = 0
         private var uploadError: (any Error)?
         private var failListingAfter: Int?
+        private var failsValidationAfterUpload = false
         private var held = false
         private var waiters: [CheckedContinuation<Void, Never>] = []
         private var downloadURL: URL?
@@ -58,6 +59,10 @@ import GRDB
         }
 
         func failListings(after calls: Int) { failListingAfter = calls }
+        func failValidationAfterUpload() { failsValidationAfterUpload = true }
+        func validate() async throws {
+            if failsValidationAfterUpload, !uploads.isEmpty { throw URLError(.timedOut) }
+        }
         func setUploadError(_ error: (any Error)?) { uploadError = error }
         func holdListings() { held = true }
         func delete(_ file: ProviderStorageFile) async throws { files.removeAll { $0.id == file.id } }
@@ -771,21 +776,27 @@ import GRDB
             #expect(model.errorMessage == URLError(.timedOut).localizedDescription)
         }
 
-        @Test
-        func creationSucceedsEvenWhenTheFollowingListingFails() async throws {
+        @Test(arguments: [false, true])
+        func creationSucceedsEvenWhenPostUploadValidationOrListingFails(validationFails: Bool) async throws {
             let account = ProviderAccount.google(connectionID: .v7())
             let storage = FakeStorage()
             let (model, defaults, _) = try await model([account: storage])
             defer { defaults.removePersistentDomain(forName: suite) }
             model.select(account)
             #expect(await pollUntil { await storage.listCalls > 0 && !model.isBusy })
-            await storage.failListings(after: storage.listCalls + 1)
+            if validationFails {
+                await storage.failValidationAfterUpload()
+            } else {
+                await storage.failListings(after: storage.listCalls + 1)
+            }
             let generation = try generation(named: "Dahlia-created-before-list-failure.tar.gz")
             defer { try? FileManager.default.removeItem(at: generation.fileURL.deletingLastPathComponent()) }
-            let outcome = await model.createBackup { generation }
+            var discarded = false
+            let outcome = await model.createBackup { generation } discard: { _ in discarded = true }
             #expect(outcome == .succeeded)
+            #expect(discarded)
             #expect(await storage.uploads == [generation.fileURL.lastPathComponent])
-            #expect(model.statusMessage == L10n.backupStorageUploaded)
+            #expect(model.statusMessage == (validationFails ? nil : L10n.backupStorageUploaded))
             #expect(model.errorMessage == URLError(.timedOut).localizedDescription)
         }
 
