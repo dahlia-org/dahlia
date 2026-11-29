@@ -135,7 +135,7 @@ struct AgentPackageSettingsView: View {
             isEnabled: .constant(true),
             isLocked: true
         ) {}
-            .help(L10n.mcpElicitationBuiltIn)
+            .help(L10n.hermesSkillsBuiltIn)
     }
 
     /// Recommended, so it shows switched off until installed; its settings open once its files are in place.

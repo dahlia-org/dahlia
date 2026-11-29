@@ -112,6 +112,8 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
   Databricks, Unity Gateway, Dahlia account, Google).
 - Agent > Advanced Settings > Plugins / エージェント > 詳細設定 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
+  In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
+  会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
 - Dahlia MCP (Advanced): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.
