@@ -38,12 +38,7 @@ struct HelpModalView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Button(action: onClose) {
-                    Color.black.opacity(0.16).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHidden(true)
+                DahliaModalBackdrop(action: onClose)
 
                 card
                     .frame(

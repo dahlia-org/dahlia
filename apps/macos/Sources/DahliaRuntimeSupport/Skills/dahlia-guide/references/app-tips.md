@@ -1,8 +1,8 @@
 # Using the Dahlia macOS app
 
 UI names are given as English / Japanese. Settings opens with Cmd+, or from the menu bar item. Its sidebar groups are
-This Mac / このMac (General, Appearance, Permissions, Data Protection), Features / 機能 (Workspace, Meetings, Calendar,
-Meeting Links), Agent / エージェント (Providers, Models, Connectors, Skills, Memory, Advanced Settings), and Advanced /
+This Mac / このMac (General, Appearance, Permissions), Features / 機能 (Workspace, Meetings, Calendar,
+Meeting Links, Cloud Storage, Backups), Agent / エージェント (Providers, Models, Connectors, Skills, Memory, Advanced Settings), and Advanced /
 詳細 (Dahlia MCP, Search, Diagnostics). Transcription, screenshots, stop detection, and live subtitles are steps of
 the Meetings page, not separate items.
 
@@ -55,7 +55,7 @@ See `summary-generation.md` for how screenshots reach a summary.
   detection (off by default). It watches meeting apps such as Zoom, Teams, Slack, Discord, Webex, FaceTime, and
   browsers (not Safari). It stops when every watched meeting app has released the microphone for 4 seconds, and only
   after both the recording and the meeting have lasted 30 seconds. It does nothing for in-person meetings.
-- Recorded audio (CAF) in a local Workspace is kept for 3 days by default. Change it in Data Protection > Local
+- Recorded audio (CAF) in a local Workspace is kept for 3 days by default. Change it in General > Data protection and recovery > Local
   Workspace CAF Recording Retention: forever, 1, 3, 7, or 14 days. Retranscription needs the audio, so keep it longer
   if you may retranscribe.
 
@@ -140,7 +140,11 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Chat can list and read MCP resources only with an explicit registered `server` argument. An unscoped list is blocked,
   including when Pi has connected other servers from a trusted working folder. Use `list_mcp_resources` with that server,
   then `read_mcp_resource` with the same server and a returned URI.
-- Backups: Data Protection > Backups creates, imports, and restores backups of local Workspaces. Choose This Mac Only
+- Backups: Features > Backups lists backups in the chosen destination and imports and restores them. Create Backup…
+  opens a dialog to choose the local Workspaces to back up. Local-only archive creation cannot be cancelled once started.
+  Cloud creation can be cancelled, and closes after temporary-copy cleanup. An upload failure keeps the dialog open
+  with the error and selected Workspaces so you can retry. Validation or refresh errors after the provider acknowledges
+  the save appear on the Backups page without asking you to create another backup. Choose This Mac Only
   to retain local generations, or a Google/Databricks provider account for cloud backups. Cloud creation and restore use
   temporary transfer copies and extracted validation files, removed when finished or cancelled; files left by an
   interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Features shows

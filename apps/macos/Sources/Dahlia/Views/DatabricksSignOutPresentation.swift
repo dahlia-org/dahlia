@@ -11,13 +11,7 @@ struct DatabricksSignOutPresentation: ViewModifier {
 
             if let connection = settings.pendingDatabricksSignOut {
                 ZStack {
-                    Button(action: settings.cancelDatabricksSignOut) {
-                        Color.black.opacity(0.16)
-                            .ignoresSafeArea()
-                    }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityHidden(true)
+                    DahliaModalBackdrop(action: settings.cancelDatabricksSignOut)
 
                     VStack(alignment: .leading, spacing: 20) {
                         ProjectEditorSheetHeader(

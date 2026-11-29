@@ -1667,7 +1667,9 @@
 
 
 "settings.dataProtection" = "Data Protection";
-"settings.dataProtection.intro" = "Manage data retention and recovery on this Mac. Backups cover Local Account workspaces.";
+"settings.backups.intro" = "Back up and restore Local Account workspaces.";
+"settings.backups.createEllipsis" = "Create Backup…";
+"settings.badge.beta" = "Beta";
 
 "settings.agents.mcpServiceSignedIn" = "Signed in to this service.";
 "settings.agents.mcpServiceSignInRequired" = "Sign in to this service (sign-in required).";

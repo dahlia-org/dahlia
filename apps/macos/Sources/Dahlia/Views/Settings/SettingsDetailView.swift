@@ -47,7 +47,7 @@ struct SettingsDetailView: View {
             selectedSettings
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .overlay {
+        .dahliaModal {
             if let workspace = workspaceManagementModel.workspaces.first(where: { $0.id == workspaceDetailsID }) {
                 WorkspaceSettingsDetailsView(
                     workspace: workspace,
@@ -55,7 +55,7 @@ struct SettingsDetailView: View {
                 )
             }
         }
-        .overlay {
+        .dahliaModal {
             if let workspace = deletingWorkspace {
                 WorkspaceDeletionDialog(
                     workspace: workspace,
@@ -110,7 +110,7 @@ struct SettingsDetailView: View {
         case .storage:
             StorageSettingsView()
         case .backups:
-            DataProtectionSettingsView(
+            BackupSettingsView(
                 dbQueue: sidebarViewModel.dbQueue,
                 captionViewModel: captionViewModel,
                 onShowUnprocessedRecordings: onShowUnprocessedRecordings
@@ -148,7 +148,7 @@ struct SettingsDetailView: View {
         case .dahliaMCP: L10n.settingsDahliaMCPIntro
         case .workspace: L10n.settingsWorkspaceManagementIntro
         case .storage: L10n.settingsStorageIntro
-        case .backups: L10n.settingsDataProtectionIntro
+        case .backups: L10n.settingsBackupsIntro
         default: L10n.thisMacSettingsDescription
         }
     }

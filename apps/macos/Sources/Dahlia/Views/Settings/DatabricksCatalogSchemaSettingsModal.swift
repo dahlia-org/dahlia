@@ -17,10 +17,7 @@ struct DatabricksCatalogSchemaSettingsModal: View {
         @Bindable var model = model
         GeometryReader { geometry in
             ZStack {
-                Button(action: close) { Color.black.opacity(0.16).ignoresSafeArea() }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityHidden(true)
+                DahliaModalBackdrop(action: close)
 
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L10n.databricksCatalogSchema).font(.dahliaTitle2).accessibilityAddTraits(.isHeader)

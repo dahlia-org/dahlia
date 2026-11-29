@@ -74,6 +74,10 @@ struct BackupStorageOption: Identifiable, Equatable {
 @Observable
 @MainActor
 final class BackupStorageModel {
+    enum OperationOutcome {
+        case succeeded, failed, cancelled
+    }
+
     private(set) var options: [BackupStorageOption] = []
     private(set) var destination: ProviderAccount?
     private(set) var files: [ProviderStorageFile] = []
@@ -192,17 +196,24 @@ final class BackupStorageModel {
     /// Always create locally first, even if the destination needs configuration or authorization. With a destination,
     /// `discard` removes the local copy after the upload attempt, whatever its outcome: the source data stays in the
     /// database, so a failed backup is made again rather than kept hidden on this Mac.
+    @discardableResult
     func createBackup(
         _ create: @escaping @MainActor () async -> BackupGeneration?,
         discard: @escaping @MainActor (BackupGeneration) async -> Void = { _ in }
-    ) async {
+    ) async -> OperationOutcome {
+        guard !isBusy else { return .failed }
         let isTransferCopy = destination != nil
-        await run(createsLocally: true) {
+        var succeeded = false
+        let outcome = await run(createsLocally: true) {
             guard let generation = await create() else { return nil }
-            guard isTransferCopy else { return nil }
+            guard isTransferCopy else {
+                succeeded = true
+                return nil
+            }
             do {
                 try await self.checkOperation()
                 let message = try await self.uploadGeneration(generation)
+                succeeded = true
                 await discard(generation)
                 return message
             } catch {
@@ -210,6 +221,9 @@ final class BackupStorageModel {
                 throw error
             }
         }
+        if outcome == .cancelled { return .cancelled }
+        // Acknowledged saves stay successful even if subsequent validation or refresh fails.
+        return succeeded ? .succeeded : .failed
     }
 
     /// Uploads a local generation unless a file with its name is already there. Names carry the generation UUID and a
@@ -312,9 +326,11 @@ final class BackupStorageModel {
         return storage
     }
 
-    private func run(createsLocally: Bool = false, _ body: @escaping @MainActor () async throws -> String?) async {
-        guard !isBusy else { return }
+    @discardableResult
+    private func run(createsLocally: Bool = false, _ body: @escaping @MainActor () async throws -> String?) async -> OperationOutcome {
+        guard !isBusy else { return .failed }
         let revision = revision
+        var outcome = OperationOutcome.failed
         let authorizationGeneration: UUID? = if case let .databricks(id) = destination {
             DatabricksOAuthService.shared.storageGeneration(connectionID: id)
         } else if case let .google(id) = destination {
@@ -358,6 +374,7 @@ final class BackupStorageModel {
                 try await checkOperation()
                 guard self.revision == revision else { return }
                 statusMessage = message
+                outcome = .succeeded
                 let files: [ProviderStorageFile] = if destination != nil {
                     try await requireStorage().list(directory: BackupStorageDestination.directory)
                 } else {
@@ -368,6 +385,7 @@ final class BackupStorageModel {
                 self.files = files.filter { BackupArchive.isBackupFile(URL(fileURLWithPath: $0.name)) }
                 needsAuthorization = false
             } catch {
+                if error is CancellationError { outcome = .cancelled }
                 guard self.revision == revision else { return }
                 if case .google = destination {
                     switch error {
@@ -383,5 +401,6 @@ final class BackupStorageModel {
         }
         operation = task
         await task.value
+        return self.revision == revision ? outcome : .cancelled
     }
 }

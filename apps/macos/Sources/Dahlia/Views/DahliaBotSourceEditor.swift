@@ -10,12 +10,7 @@ struct DahliaBotSourceEditor: View {
         let draft = Binding(get: { model.draft ?? .init() }, set: { model.draft = $0 })
         let isNew = model.draft?.id == nil
         ZStack {
-            Button(action: cancel) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
+            DahliaModalBackdrop(action: cancel)
 
             VStack(alignment: .leading, spacing: 16) {
                 ProjectEditorSheetHeader(

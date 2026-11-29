@@ -19,13 +19,7 @@ struct DahliaServerSignInView: View {
     var body: some View {
         ZStack {
             if !isEmbedded {
-                Button(action: onCancel) {
-                    Color.black.opacity(0.16)
-                        .ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHidden(true)
+                DahliaModalBackdrop(action: onCancel)
             }
 
             VStack(spacing: 20) {

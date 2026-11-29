@@ -86,13 +86,7 @@ private struct DocumentRecoveryHistoryPresentationModifier: ViewModifier {
                 .accessibilityHidden(presentedModel != nil)
 
             if let presentedModel {
-                Button(action: dismiss) {
-                    Color.black.opacity(0.16)
-                        .ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHidden(true)
+                DahliaModalBackdrop(action: dismiss)
 
                 DocumentRecoveryHistoryView(model: presentedModel, editable: editable, onClose: dismiss)
                     .dahliaModalSurface()

@@ -7,29 +7,25 @@ struct DataProtectionPreferencesView: View {
     @State private var isShowingAudioRetentionConfirmation = false
 
     var body: some View {
-        Form {
-            Section {
-                DahliaMenuPicker(
-                    title: L10n.batchAudioRetentionPeriod,
-                    description: L10n.batchAudioRetentionPeriodDescription,
-                    selection: audioRetentionPeriodSelection,
-                    options: BatchAudioRetentionPeriod.allCases,
-                    label: \.displayName
-                )
-                DahliaMenuPicker(
-                    title: L10n.batchTranscriptionStallTimeout,
-                    description: L10n.batchTranscriptionStallTimeoutDescription,
-                    selection: $settings.batchTranscriptionStallTimeout,
-                    options: BatchTranscriptionStallTimeout.allCases,
-                    label: \.displayName
-                )
-            } header: {
-                Text(L10n.transcriptionRecoverySettings)
-                    .font(.dahliaSectionHeader)
-            }
+        Section {
+            DahliaMenuPicker(
+                title: L10n.batchAudioRetentionPeriod,
+                description: L10n.batchAudioRetentionPeriodDescription,
+                selection: audioRetentionPeriodSelection,
+                options: BatchAudioRetentionPeriod.allCases,
+                label: \.displayName
+            )
+            DahliaMenuPicker(
+                title: L10n.batchTranscriptionStallTimeout,
+                description: L10n.batchTranscriptionStallTimeoutDescription,
+                selection: $settings.batchTranscriptionStallTimeout,
+                options: BatchTranscriptionStallTimeout.allCases,
+                label: \.displayName
+            )
+        } header: {
+            Text(L10n.transcriptionRecoverySettings)
+                .font(.dahliaSectionHeader)
         }
-        .formStyle(.grouped)
-        .font(.dahliaBody)
         .confirmationDialog(
             L10n.shortenBatchAudioRetentionPeriodTitle,
             isPresented: $isShowingAudioRetentionConfirmation,

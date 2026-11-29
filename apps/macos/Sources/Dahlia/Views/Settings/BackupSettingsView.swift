@@ -36,65 +36,6 @@ struct BackupSettingsView: View {
     var body: some View {
         Form {
             storageSection
-            if !model.preflightItems.isEmpty {
-                unresolvedAudioSection
-            }
-
-            Section {
-                HStack {
-                    Button(L10n.selectAll) { model.selectedWorkspaceIds = Set(model.workspaces.map(\.id)) }
-                        .buttonStyle(.dahlia())
-                    Button(L10n.backupDeselectAll) { model.selectedWorkspaceIds.removeAll() }
-                        .buttonStyle(.dahlia())
-                }
-                .disabled(model.isBusy || model.workspaces.isEmpty)
-                ForEach(model.workspaces) { workspace in
-                    Toggle(isOn: Binding(
-                        get: { model.selectedWorkspaceIds.contains(workspace.id) },
-                        set: { selected in
-                            if selected {
-                                model.selectedWorkspaceIds.insert(workspace.id)
-                            } else {
-                                model.selectedWorkspaceIds.remove(workspace.id)
-                            }
-                        }
-                    )) {
-                        Text(workspace.name)
-                        Text(TypeID.encode(workspace.id, as: .workspace)).font(.dahliaSecondary).foregroundStyle(.secondary)
-                    }
-                    .toggleStyle(.dahliaCheckbox)
-                    .disabled(model.isBusy)
-                }
-                HStack {
-                    Button(L10n.createBackup) { Task { await model.createBackup(using: storage) } }
-                        .buttonStyle(.dahlia(.primary))
-                        .disabled(dbQueue == nil || model.selectedWorkspaceIds.isEmpty || model.isBusy || storage.isBusy || !model.preflightItems
-                            .isEmpty)
-
-                    Button(L10n.importBackup) {
-                        importBackup()
-                    }
-                    .buttonStyle(.dahlia())
-                    .disabled(model.isBusy)
-
-                    if model.isBusy {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-
-                if let statusMessage = model.statusMessage {
-                    SettingsStatusMessage(text: statusMessage, systemImage: "checkmark.circle", tint: .green)
-                }
-                if let errorMessage = model.errorMessage {
-                    SettingsStatusMessage(text: errorMessage, systemImage: "exclamationmark.triangle", tint: .orange)
-                }
-            } header: {
-                Text(L10n.workspaceBackup)
-                    .font(.dahliaSectionHeader)
-            } footer: {
-                Text(L10n.workspaceBackupDescription + "\n" + L10n.backupLocalWorkspacesOnly)
-            }
 
             if storage.destination != nil {
                 remoteBackupsSection
@@ -103,6 +44,7 @@ struct BackupSettingsView: View {
             }
         }
         .onDisappear {
+            navigation.dismissSettingsModal()
             storage.cancel()
             model.dismissRestore()
         }
@@ -113,10 +55,10 @@ struct BackupSettingsView: View {
             await storage.reloadOptions()
             await storage.refresh()
         }
-        .overlay {
+        .dahliaModal {
             if let disclosure = googleConsent.pendingDisclosure {
                 ZStack {
-                    Color.black.opacity(0.3).ignoresSafeArea().onTapGesture { closeGoogleConsent() }
+                    DahliaModalBackdrop(action: closeGoogleConsent)
                     GoogleOAuthConsentSheet(disclosure: disclosure, onClose: closeGoogleConsent) { googleConsent.grantConsent() }
                         .frame(width: 520, height: 600)
                         .dahliaModalSurface()
@@ -166,15 +108,47 @@ struct BackupSettingsView: View {
         } message: {
             Text(storage.destination?.databricksConnectionID == nil ? L10n.backupStorageDeleteGoogleDescription : L10n.backupStorageDeleteDescription)
         }
-        .overlay {
+        .dahliaModal {
             if let generation = model.restoreGeneration {
                 restoreDialog(generation)
             }
         }
     }
 
+    /// Create and import, above the list of backups in the selected destination.
+    @ViewBuilder
+    private var backupActions: some View {
+        HStack {
+            Button(L10n.createBackupEllipsis) {
+                model.errorMessage = nil
+                navigation.presentSettingsModal(BackupCreationModal(
+                    model: model,
+                    storage: storage,
+                    captionViewModel: captionViewModel,
+                    onShowUnprocessedRecordings: onShowUnprocessedRecordings,
+                    onClose: navigation.dismissSettingsModal
+                ))
+            }
+            .buttonStyle(.dahlia(.primary))
+            .disabled(dbQueue == nil || model.isBusy || storage.isBusy)
+            Button(L10n.importBackup) { importBackup() }
+                .buttonStyle(.dahlia())
+                .disabled(model.isBusy)
+            if model.isBusy {
+                ProgressView().controlSize(.small)
+            }
+        }
+        if let statusMessage = model.statusMessage {
+            SettingsStatusMessage(text: statusMessage, systemImage: "checkmark.circle", tint: .green)
+        }
+        if let errorMessage = model.errorMessage {
+            SettingsStatusMessage(text: errorMessage, systemImage: "exclamationmark.triangle", tint: .orange)
+        }
+    }
+
     private var localBackupsSection: some View {
         Section {
+            backupActions
             if model.generations.isEmpty {
                 ContentUnavailableView(
                     L10n.noBackups,
@@ -221,6 +195,7 @@ struct BackupSettingsView: View {
     /// Backups in the destination. Creating and restoring move them through this Mac without showing a local copy.
     private var remoteBackupsSection: some View {
         Section {
+            backupActions
             HStack {
                 Button(L10n.backupDriveRefresh) { Task { await storage.refresh() } }
                     .buttonStyle(.dahlia())
@@ -276,9 +251,7 @@ struct BackupSettingsView: View {
 
     private func restoreDialog(_ generation: BackupGeneration) -> some View {
         ZStack {
-            Color.black.opacity(0.3)
-                .ignoresSafeArea()
-                .onTapGesture { if !model.isBusy { model.dismissRestore() } }
+            DahliaModalBackdrop { if !model.isBusy { model.dismissRestore() } }
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.restoreBackupConfirmation).font(.dahliaHeadline)
                 ScrollView {
@@ -342,44 +315,6 @@ struct BackupSettingsView: View {
                 Text(L10n.backupRestoreTargetUnavailable).font(.dahliaSecondary).foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var unresolvedAudioSection: some View {
-        Section {
-            LabeledContent {
-                Button(L10n.viewUnprocessedRecordings, systemImage: "arrow.right") {
-                    guard let workspaceID = unprocessedRecordingsTargetWorkspaceID else { return }
-                    onShowUnprocessedRecordings(workspaceID)
-                }
-                .buttonStyle(.dahlia(.primary))
-                .disabled(unprocessedRecordingsTargetWorkspaceID == nil)
-                .help(unprocessedRecordingsNavigationHelp)
-            } label: {
-                Label(
-                    L10n.resolveUnprocessedRecordings(model.preflightItems.count),
-                    systemImage: "waveform.badge.exclamationmark"
-                )
-            }
-        } header: {
-            Text(L10n.unprocessedRecordings)
-                .font(.dahliaSectionHeader)
-        } footer: {
-            Text(L10n.unprocessedRecordingsDescription)
-        }
-    }
-
-    private var unprocessedRecordingsTargetWorkspaceID: UUID? {
-        Self.unprocessedRecordingsTargetWorkspaceID(
-            in: model.preflightItems,
-            currentWorkspaceID: settings.currentWorkspace?.id,
-            canSwitchWorkspace: captionViewModel.canSwitchWorkspace
-        )
-    }
-
-    private var unprocessedRecordingsNavigationHelp: String {
-        unprocessedRecordingsTargetWorkspaceID == nil
-            ? L10n.finishRecordingBeforeOpeningAnotherWorkspace
-            : L10n.viewUnprocessedRecordings
     }
 
     nonisolated static func unprocessedRecordingsTargetWorkspaceID(

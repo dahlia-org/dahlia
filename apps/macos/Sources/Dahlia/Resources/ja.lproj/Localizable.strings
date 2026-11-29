@@ -1667,7 +1667,9 @@
 
 
 "settings.dataProtection" = "データ保護";
-"settings.dataProtection.intro" = "このMacでのデータの保持と復旧を設定します。バックアップはローカルアカウントのワークスペースが対象です。";
+"settings.backups.intro" = "ローカルアカウントのワークスペースをバックアップ・復元します。";
+"settings.backups.createEllipsis" = "バックアップを作成…";
+"settings.badge.beta" = "ベータ";
 
 "settings.agents.mcpServiceSignedIn" = "このサービスにサインイン済みです。";
 "settings.agents.mcpServiceSignInRequired" = "このサービスへのサインインが必要です。";

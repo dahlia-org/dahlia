@@ -32,12 +32,7 @@ struct AgentMCPDirectServerView: View {
 
     var body: some View {
         ZStack {
-            Button(action: onClose) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
+            DahliaModalBackdrop(action: onClose)
 
             ViewThatFits(in: .vertical) {
                 form

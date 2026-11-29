@@ -4,6 +4,7 @@ struct MainSidebarNavigationLabel: View {
     let title: String
     let systemImage: String
     var badgeCount = 0
+    var badgeText: String?
     var isSelected = false
 
     var body: some View {
@@ -20,6 +21,15 @@ struct MainSidebarNavigationLabel: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .background(.quaternary, in: Capsule())
+            }
+
+            if let badgeText {
+                Text(badgeText)
+                    .font(.dahliaSecondary.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
         }
         .font(.dahliaBody)
