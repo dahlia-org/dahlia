@@ -1838,7 +1838,7 @@
 
 "backup.storage.invalidResponse" = "The destination returned an unexpected response.";
 
-"google.driveDisclosure.overview" = "Dahlia manages backups in folders it creates in Google Drive. It creates these folders, uploads the backups you create, and lists, downloads, and deletes them. Cloud Storage shows the destination path.";
+"google.driveDisclosure.overview" = "Dahlia manages backups in folders it creates in Google Drive. It creates these folders, uploads the backups you create, and lists, downloads, and deletes them. Cloud Storage shows the parent Drive folder. Backups are stored in its backup subfolder.";
 
 "google.driveDisclosure.access" = "Google grants access only to the folders and files Dahlia creates. Dahlia cannot see your other Drive files.";
 

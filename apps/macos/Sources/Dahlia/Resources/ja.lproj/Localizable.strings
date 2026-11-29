@@ -1838,7 +1838,7 @@
 
 "backup.storage.invalidResponse" = "保存先から想定外の応答が返りました。";
 
-"google.driveDisclosure.overview" = "Dahliaは、Google Driveで自分が作成するフォルダにバックアップを置きます。フォルダを作り、作成したバックアップをアップロードし、一覧・ダウンロード・削除を行います。保存場所はクラウドストレージに表示します。";
+"google.driveDisclosure.overview" = "Dahliaは、Google Driveで自分が作成するフォルダにバックアップを置きます。フォルダを作り、作成したバックアップをアップロードし、一覧・ダウンロード・削除を行います。クラウドストレージには親のDriveフォルダを表示します。バックアップはその中のbackupフォルダに保存します。";
 
 "google.driveDisclosure.access" = "Google が許可するのは、Dahlia が作ったフォルダとファイルだけです。Drive のほかのファイルは Dahlia から見えません。";
 
