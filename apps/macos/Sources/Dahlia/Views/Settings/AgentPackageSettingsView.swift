@@ -28,6 +28,7 @@ struct AgentPackageSettingsView: View {
                     autoReviewCard
                     webAccessCard
                     mcpElicitationCard
+                    hermesSkillsCard
                     ForEach(otherPackages, id: \.self) { source in
                         AgentMCPServiceCard(
                             name: PiPackageService.displayName(source),
@@ -119,6 +120,18 @@ struct AgentPackageSettingsView: View {
             name: AgentMCPElicitationSettings.packageName,
             comment: L10n.mcpElicitationPackageDescription,
             icon: Image(systemName: "person.badge.key"),
+            isEnabled: .constant(true),
+            isLocked: true
+        ) {}
+            .help(L10n.mcpElicitationBuiltIn)
+    }
+
+    /// Bundled with Dahlia; Dahlia's extension always registers it, so it cannot be turned off.
+    private var hermesSkillsCard: some View {
+        AgentMCPServiceCard(
+            name: "pi-hermes-skills",
+            comment: L10n.hermesSkillsPackageDescription,
+            icon: Image(systemName: "graduationcap"),
             isEnabled: .constant(true),
             isLocked: true
         ) {}

@@ -1730,6 +1730,7 @@
 "settings.agents.piRegistry.invalid" = "npm レジストリには https:// で始まる URL を入力してください。";
 "settings.agents.mcpElicitation.package" = "MCP サーバーがサインインや承認のページへ案内できるようにします。ページは URL を確認してから開き、終えると同じ操作をやり直します。";
 "settings.agents.mcpElicitation.builtIn" = "Dahlia に組み込まれていて、常に有効です。";
+"settings.agents.hermesSkills.package" = "会話からスキルを作成・更新し、使われないスキルを整理します。スキル用のツールと /learn も使えるようにします。";
 "chat.approval.confirmation.title" = "MCP サーバーが確認を求めています。";
 "chat.approval.continue" = "続行";
 "settings.agents.webAccess.settings" = "Web アクセス";

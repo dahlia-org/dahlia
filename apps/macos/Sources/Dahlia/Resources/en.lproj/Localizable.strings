@@ -1730,6 +1730,7 @@
 "settings.agents.piRegistry.invalid" = "Enter an npm registry URL that starts with https://.";
 "settings.agents.mcpElicitation.package" = "Lets MCP servers send you to a page to sign in or approve. You check the URL before it opens, and the call runs again when you finish.";
 "settings.agents.mcpElicitation.builtIn" = "Built into Dahlia and always on.";
+"settings.agents.hermesSkills.package" = "Keeps skills up to date from your conversations, retires unused ones, and adds skill tools and /learn.";
 "chat.approval.confirmation.title" = "An MCP server needs your confirmation.";
 "chat.approval.continue" = "Continue";
 "settings.agents.webAccess.settings" = "Web access";
