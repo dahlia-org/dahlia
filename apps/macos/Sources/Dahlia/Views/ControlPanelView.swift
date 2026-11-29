@@ -316,12 +316,10 @@ struct ControlPanelView: View {
                 } description: {
                     Text(L10n.noCanvasDescription)
                 } actions: {
-                    Button(L10n.createCanvas, systemImage: "sparkles") {
-                        chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt)
-                    }
-                    .buttonStyle(.dahlia(.primary))
-                    // A draft meeting has no row for the Canvas to belong to until recording saves it.
-                    .disabled(viewModel.currentMeetingId == nil || !sidebarViewModel.canEditCurrentWorkspace)
+                    Button(L10n.createCanvas, systemImage: "sparkles", action: createCanvas)
+                        .buttonStyle(.dahlia(.primary))
+                        // A draft meeting has no row for the Canvas to belong to until recording saves it.
+                        .disabled(viewModel.currentMeetingId == nil || !sidebarViewModel.canEditCurrentWorkspace)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -330,6 +328,17 @@ struct ControlPanelView: View {
             pageFooter
                 .frame(maxWidth: mainContentWidth.maxWidth)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func createCanvas() {
+        guard let meetingID = viewModel.currentMeetingId,
+              let workspaceID = sidebarViewModel.currentWorkspace?.id,
+              let dbQueue = viewModel.documentDatabaseQueue,
+              sidebarViewModel.canEditCurrentWorkspace else { return }
+        let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
+        if let previousID = chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt, meetingTarget: target) {
+            openWindow(id: WindowID.chat, value: previousID)
         }
     }
 

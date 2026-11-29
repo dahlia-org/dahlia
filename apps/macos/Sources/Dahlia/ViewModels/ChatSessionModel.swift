@@ -687,6 +687,7 @@ extension ChatSessionModel {
         images: [ChatImageAttachment] = [],
         context: ChatContext?,
         includesCurrentContext: Bool,
+        meetingTarget: ChatMeetingTarget?,
         responseID: String,
         approvalMethod: ChatApprovalMethod,
         submissionID: UUID
@@ -713,7 +714,8 @@ extension ChatSessionModel {
                 recordFailedSubmission(
                     text: text,
                     images: images,
-                    includesCurrentContext: includesCurrentContext
+                    includesCurrentContext: includesCurrentContext,
+                    meetingTarget: meetingTarget
                 )
                 return false
             }
@@ -755,7 +757,8 @@ extension ChatSessionModel {
             let submission = ChatManualSubmission(
                 text: text ?? "",
                 images: images,
-                includesCurrentContext: includesCurrentContext
+                includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             )
             lastSubmittedText = submission.text
             lastManualSubmission = submission
@@ -812,7 +815,8 @@ extension ChatSessionModel {
                 recordFailedSubmission(
                     text: text,
                     images: images,
-                    includesCurrentContext: includesCurrentContext
+                    includesCurrentContext: includesCurrentContext,
+                    meetingTarget: meetingTarget
                 )
             }
 
@@ -827,7 +831,8 @@ extension ChatSessionModel {
             recordFailedSubmission(
                 text: text,
                 images: images,
-                includesCurrentContext: includesCurrentContext
+                includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             )
             updateLimiter.submit(force: true)
             completeTurnResponse(responseID: responseID, accumulator: accumulator)
@@ -1349,11 +1354,17 @@ extension ChatSessionModel {
         failedSubmission = nil
     }
 
-    func recordFailedSubmission(text: String?, images: [ChatImageAttachment] = [], includesCurrentContext: Bool = true) {
+    func recordFailedSubmission(
+        text: String?,
+        images: [ChatImageAttachment] = [],
+        includesCurrentContext: Bool = true,
+        meetingTarget: ChatMeetingTarget? = nil
+    ) {
         if text?.nilIfBlank != nil || !images.isEmpty {
             recordFailedManualSubmission(ChatManualSubmission(
                 startsFreshSession: preparingSubmission?.input.startsFreshSession == true,
-                text: text ?? "", images: images, includesCurrentContext: includesCurrentContext
+                text: text ?? "", images: images, includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             ))
         }
     }

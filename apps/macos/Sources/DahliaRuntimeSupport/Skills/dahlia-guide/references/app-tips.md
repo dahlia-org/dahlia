@@ -87,7 +87,10 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, C
 The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
 numbers. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
 `update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
-chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. The Canvas updates
+chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
+creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
+If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+The Canvas updates
 while you watch, including during recording.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
@@ -110,6 +113,7 @@ network.
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
+  Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
@@ -146,6 +150,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   Databricks, Unity Gateway, Dahlia account, Google).
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
+- Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
+  previous unsent composer work, queued input, or active request accessible in a separate window.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.

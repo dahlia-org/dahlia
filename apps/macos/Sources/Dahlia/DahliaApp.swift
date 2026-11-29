@@ -132,7 +132,9 @@ struct DahliaApp: App {
                             mainWindowNavigation.dismissSettingsModal()
                             mainWindowNavigation.dismissSettings()
                             mainWindowNavigation.resetNavigationHistory(to: .chat)
-                            chatCoordinator.sendInNewDockedChat(prompt)
+                            if let previousID = chatCoordinator.sendInNewDockedChat(prompt) {
+                                MainWindowOpener.shared.openChatWindow(sessionID: previousID)
+                            }
                         }
                         .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openThread)) { notification in
                             guard let id = notification.object as? String else { return }
