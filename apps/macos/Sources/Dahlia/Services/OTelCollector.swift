@@ -32,6 +32,7 @@ actor OTelCollector {
     struct PiLaunch: Equatable, Sendable {
         let environment: [String: String]
         let secret: String
+        let generation: UUID
     }
 
     /// The app's logs and counters, recorded synchronously from any thread and drained by the export loop.
@@ -58,6 +59,7 @@ actor OTelCollector {
 
     private var destination: OTLPDestination?
     private var generation = 0
+    private var traceGeneration = UUID()
     private var secrets: [String: Int] = [:]
     private var queue: [(signal: OTLPSignal, data: Data)] = []
     private var queuedBytes = 0
@@ -88,6 +90,7 @@ actor OTelCollector {
         preparation?.cancel()
         preparation = nil
         generation += 1
+        traceGeneration = UUID()
         let current = generation
         destination = nil
         queue.removeAll()
@@ -166,7 +169,11 @@ actor OTelCollector {
             "OTEL_EXPORTER_OTLP_HEADERS": "authorization=Bearer \(secret)",
             "OTEL_SERVICE_NAME": "dahlia-desktop-pi",
             "OTEL_RESOURCE_ATTRIBUTES": resource.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ","),
-        ], secret: secret)
+        ], secret: secret, generation: traceGeneration)
+    }
+
+    func isCurrentTraceGeneration(_ candidate: UUID) -> Bool {
+        destination != nil && candidate == traceGeneration
     }
 
     func revoke(_ secret: String) {
@@ -301,11 +308,11 @@ actor OTelCollector {
                     request.setValue(value, forHTTPHeaderField: name)
                 }
                 try await request.setValue("Bearer \(destination.accessToken(attempt == 1))", forHTTPHeaderField: "Authorization")
-                let (_, response) = try await session.data(for: request)
+                let (data, response) = try await responseData(for: request)
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401, attempt == 0 { continue }
                 failure = switch code {
-                case 200 ... 299: nil
+                case 200 ... 299: try OTLPExportResponse.hasRejectedRecords(data) ? L10n.tracingPartiallyRejected : nil
                 case 403: L10n.tracingPermissionDenied
                 // The Dahlia Server has a receiver only for the signals it forwards somewhere.
                 case 404: L10n.tracingSignalNotAccepted
@@ -326,6 +333,18 @@ actor OTelCollector {
             status.signals[signal, default: .init()].lastSuccess = .now
             status.signals[signal, default: .init()].lastFailure = nil
         }
+    }
+
+    private func responseData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let maximumBytes = 64 * 1024
+        let (bytes, response) = try await session.bytes(for: request)
+        guard response.expectedContentLength <= maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
     }
 
     private nonisolated static func now() -> UInt64 {

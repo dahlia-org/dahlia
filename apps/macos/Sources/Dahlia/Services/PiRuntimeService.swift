@@ -40,6 +40,8 @@ actor PiRuntimeService {
     typealias ChatBridge = PiRPCConnection.Bridge
     typealias Launcher = @Sendable (LaunchOptions, URL) throws -> any CodexAppServerTransport
     typealias TokenResolver = @Sendable (ProviderAccount) async throws -> String
+    /// Native-only provenance: overwritten at RPC ingress, never trusted from a Pi payload.
+    nonisolated static let traceGenerationKey = "_dahlia_otel_generation"
 
     private let agentLocator: PiAgentDirectoryLocator
     private let contextStore: PiRuntimeContextStore
@@ -132,7 +134,9 @@ actor PiRuntimeService {
             throw error
         }
         let tokenResolver = tokenResolver
+        let collector = collector
         let connection = PiRPCConnection(transport: transport) { method, payload in
+            let payload = Self.scopedTracePayload(payload, generation: telemetry?.generation)
             switch method {
             case "token":
                 do {
@@ -155,13 +159,15 @@ actor PiRuntimeService {
                     // Keep authentication failures distinct so callers can defer work and report a sanitized category.
                     throw PiRuntimeError.providerAuthenticationFailed(error.localizedDescription)
                 }
+            case "otel_context":
+                return await Self.telemetryContext(chatBridge, payload: payload, collector: collector, generation: telemetry?.generation)
             case "memory", "skills_list", "skill_view", "skill_manage", "cronjob", "cronjobCommit", "scheduledTool",
                  "reviewTriage", "approvalCheck", "thread_list", "thread_search", "thread_read",
                  "thread_launch", "delegate_task", "task_status", "task_cancel", "thread_send", "thread_wait", "thread_interrupt",
                  "thread_update",
                  "omni_list_agents", "omni_list_sessions", "omni_create_session", "omni_get_session",
                  "optimizerInput", "optimizerResult", "skillUsage", "skillStore", "curatorReport", "eventRecord", "intakeSeen", "intakeReadFailed",
-                 "botTool", "otel_context":
+                 "botTool":
                 guard let chatBridge else { return .null }
                 return try await chatBridge(method, payload)
             case "approval", "approvalMode", "reviewModel":
@@ -188,6 +194,26 @@ actor PiRuntimeService {
             return try await connect(options, chatBridge: chatBridge)
         }
         return connection
+    }
+
+    private static func scopedTracePayload(_ payload: JSONValue, generation: UUID?) -> JSONValue {
+        guard var object = payload.objectValue else { return payload }
+        object[traceGenerationKey] = generation.map { .string($0.uuidString) }
+        return .object(object)
+    }
+
+    private static func telemetryContext(
+        _ bridge: ChatBridge?, payload: JSONValue, collector: OTelCollector, generation: UUID?
+    ) async -> JSONValue {
+        // Observation must not become a turn failure when a profile does not provide trace context.
+        guard let bridge else { return .null }
+        do {
+            let result = try await bridge("otel_context", payload)
+            guard let generation, await collector.isCurrentTraceGeneration(generation) else { return .null }
+            return result
+        } catch {
+            return .null
+        }
     }
 
     func close(_ connection: PiRPCConnection) async {

@@ -686,20 +686,25 @@ extension PiChatService {
     }
 
     /// The trace context a thread tool call carries, when it is a W3C `traceparent`.
-    nonisolated static func traceparent(_ arguments: [String: JSONValue]) -> String? {
+    nonisolated static func traceparent(_ arguments: [String: JSONValue]) -> TraceContext? {
         guard let value = arguments["traceparent"]?.stringValue,
+              let issued = arguments[PiRuntimeService.traceGenerationKey]?.stringValue,
+              let generation = UUID(uuidString: issued),
               value.wholeMatch(of: /[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}/) != nil else { return nil }
-        return value
+        return TraceContext(traceparent: value, generation: generation)
     }
 
     /// `otel_context` from a thread's process: the parent of the run it starts, or a link for its running run.
     func traceContext(_ payload: JSONValue, threadID: String) -> JSONValue {
-        let traceparent: String? = if payload.objectValue?["kind"]?.stringValue == "message" {
+        let context: TraceContext? = if payload.objectValue?["kind"]?.stringValue == "message" {
             traceLinks[threadID]?.isEmpty == false ? traceLinks[threadID]?.removeFirst() : nil
         } else {
             sessions[threadID]?.turn.flatMap { traceParents.removeValue(forKey: $0.run.id) }
         }
-        return .object(traceparent.map { ["traceparent": .string($0)] } ?? [:])
+        guard let context, payload.objectValue?[PiRuntimeService.traceGenerationKey]?.stringValue == context.generation.uuidString else {
+            return .object([:])
+        }
+        return .object(["traceparent": .string(context.traceparent)])
     }
 
     /// JSON escaping keeps agent text (including forged closing tags) inside its provenance envelope.

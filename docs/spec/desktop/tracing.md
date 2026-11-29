@@ -39,15 +39,15 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## ワーカーの追跡
 
-`thread_launch`、`delegate_task`、`thread_send` は、呼んだツールの span の `traceparent` を bridge の payload に足す。アプリは、それで queue に入れた実行には親として、実行中の実行への steer には link として、メモリにだけ持つ。対象の process の `dahlia.ts` は、実行の前（`before_agent_start`）に `otel_context`（`kind: start`）で親を聞いて `TRACEPARENT` を書き換え、実行中に届いた user のメッセージでは `kind: message` で link を聞いて exporter に渡す。アプリの再起動をまたぐ実行は新しい trace になる。
+`thread_launch`、`delegate_task`、`thread_send` は、呼んだツールの span の `traceparent` を bridge の payload に足す。アプリは、それで queue に入れた実行には親として、実行中の実行への steer には link として、メモリにだけ持つ。対象の process の `dahlia.ts` は、実行の前（`before_agent_start`）に `otel_context`（`kind: start`）で親を聞いて `TRACEPARENT` を書き換え、実行中に届いた user のメッセージでは `kind: message` で link を聞いて exporter に渡す。アプリの再起動や送信先・認証の切替をまたぐ実行は新しい trace になる。親と link は、送信元と受信先の process が現在の collector の同じ世代に属するときだけ渡す。
 
 ## OTel collector
 
-- 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、1要求 4 MiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
+- 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、本文は1要求 4 MiB まで、ヘッダーと chunk framing を含む受信バッファは 4 MiB + 64 KiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
 - 待機は Pi の分とアプリの分を合わせて 4 MiB まで。超えた分は捨てて件数を数える。5秒ごとに signal ごとに、1要求 1 MiB までまとめて送る（protobuf の連結は同じ要求の結合になる）。失敗は再送せず捨てる。401 のときだけ token を強制更新して1回やり直す。
 - 送信先、その `catalog.schema`、接続の追加・削除、Dahlia account のサインインが変わると、送信先を作り直す。前の送信先の待機と送信中の要求を捨て、前に起動した Pi の process の記録は以後どこにも送らない。
 - 送信先の準備 Task は collector が所有する。設定画面を閉じても準備を続け、同じ設定で再表示してもやり直さない。送信先・認証・schema の変更と明示的な再試行は前の準備を取り消す。
-- 状態（signal ごとの直近の送信、失敗、捨てた件数、Databricks のテーブル）を設定画面に出す。
+- 状態（signal ごとの直近の送信、失敗、捨てた件数、Databricks のテーブル）を設定画面に出す。HTTP 成功でも OTLP の部分拒否があれば失敗を表示し、再送しない。応答本文は 64 KiB まで読み、送信先のエラー自由文は表示しない。
 
 ## アプリの logs と metrics
 

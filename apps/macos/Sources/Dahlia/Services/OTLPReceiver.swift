@@ -9,6 +9,8 @@ final class OTLPReceiver: Sendable {
     typealias Handler = @Sendable (_ signal: OTLPSignal, _ authorization: String?, _ body: Data) async -> Int
 
     static let maximumBodyBytes = 4 * 1024 * 1024
+    /// Includes HTTP headers and chunk framing, before authentication or decoding.
+    static let maximumRequestBytes = maximumBodyBytes + 64 * 1024
     private static let maximumHeaderBytes = 16 * 1024
 
     let port: UInt16
@@ -49,7 +51,13 @@ final class OTLPReceiver: Sendable {
     private static func receive(_ connection: NWConnection, buffer: Data, handler: @escaping Handler) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { data, _, isComplete, error in
             var buffer = buffer
-            if let data { buffer.append(data) }
+            if let data {
+                guard data.count <= maximumRequestBytes - buffer.count else {
+                    reply(connection, status: 413)
+                    return
+                }
+                buffer.append(data)
+            }
             switch Request.parse(buffer) {
             case .incomplete where error == nil && !isComplete:
                 receive(connection, buffer: buffer, handler: handler)
@@ -97,6 +105,7 @@ final class OTLPReceiver: Sendable {
         var body: Data
 
         static func parse(_ data: Data) -> Parsed {
+            guard data.count <= maximumRequestBytes else { return .failed(413) }
             guard let end = data.firstRange(of: Data("\r\n\r\n".utf8)) else {
                 return data.count > maximumHeaderBytes ? .failed(431) : .incomplete
             }
@@ -131,7 +140,7 @@ final class OTLPReceiver: Sendable {
                 let sizeText = String(decoding: data[index ..< line.lowerBound], as: UTF8.self).split(separator: ";").first ?? ""
                 guard let size = Int(sizeText.trimmingCharacters(in: .whitespaces), radix: 16), size >= 0 else { return .failed(400) }
                 if size == 0 { return .complete(body) }
-                guard body.count + size <= maximumBodyBytes else { return .failed(413) }
+                guard size <= maximumBodyBytes - body.count else { return .failed(413) }
                 let start = line.upperBound
                 guard data.distance(from: start, to: data.endIndex) >= size + 2 else { return .incomplete }
                 let stop = data.index(start, offsetBy: size)

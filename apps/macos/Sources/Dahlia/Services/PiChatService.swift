@@ -287,8 +287,13 @@ actor PiChatService: CodexChatServicing {
     var steeredRequests: [String: ChatRunRecord] = [:]
     /// The W3C trace context of the thread tool call that queued a run, by run ID, and of calls that steered a running
     /// run, by thread ID. pi-otel-exporter reads each once through `otel_context`. Memory only.
-    var traceParents: [UUID: String] = [:]
-    var traceLinks: [String: [String]] = [:]
+    struct TraceContext: Sendable {
+        let traceparent: String
+        let generation: UUID
+    }
+
+    var traceParents: [UUID: TraceContext] = [:]
+    var traceLinks: [String: [TraceContext]] = [:]
     /// The last run each thread ended in this app session. Views compare it with the run they displayed.
     var settledRuns: [String: (accountID: String, runID: UUID, isScheduled: Bool)] = [:]
     var scheduledRuns: [String: ChatRunRecord] = [:]

@@ -2356,6 +2356,7 @@
 "settings.tracing.notSignedIn" = "This provider account is not signed in.";
 "settings.tracing.permissionDenied" = "You cannot write to the table. Ask its owner or an admin to grant you SELECT and MODIFY on it.";
 "settings.tracing.signalNotAccepted" = "The destination does not accept this signal";
+"settings.tracing.partiallyRejected" = "The destination rejected some records";
 "settings.agents.otelExporterPackageDescription" = "Sends Pi runs as traces, metrics and logs. Choose the destination under Tracing in General.";
 "settings.tracing.settings" = "Tracing Settings";
 "settings.tracing.experimentConflict" = "The MLflow experiment %@ is linked to another location or was not created by Dahlia. Rename or delete it, then try again.";

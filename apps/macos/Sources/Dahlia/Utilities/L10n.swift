@@ -3672,6 +3672,7 @@ extension L10n {
     static var tracingNotSignedIn: String { String(localized: "settings.tracing.notSignedIn", bundle: bundle) }
     static var tracingPermissionDenied: String { String(localized: "settings.tracing.permissionDenied", bundle: bundle) }
     static var tracingSignalNotAccepted: String { String(localized: "settings.tracing.signalNotAccepted", bundle: bundle) }
+    static var tracingPartiallyRejected: String { String(localized: "settings.tracing.partiallyRejected", bundle: bundle) }
     static var otelExporterPackageDescription: String { String(localized: "settings.agents.otelExporterPackageDescription", bundle: bundle) }
     static var tracingSettings: String { String(localized: "settings.tracing.settings", bundle: bundle) }
     static func tracingExperimentConflict(_ name: String) -> String {

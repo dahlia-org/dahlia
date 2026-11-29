@@ -13,9 +13,12 @@
             let transports: TestPiTransportLog
         }
 
-        private func fixture(reply: @escaping TestPiTransport.Reply = TestPiTransport.acknowledge) throws -> Fixture {
+        private func fixture(
+            collector: OTelCollector = .shared,
+            reply: @escaping TestPiTransport.Reply = TestPiTransport.acknowledge
+        ) throws -> Fixture {
             let transports = TestPiTransportLog()
-            let runtime = TestPiRuntime { options in
+            let runtime = TestPiRuntime(collector: collector) { options in
                 if options.mode == .chat {
                     let transport = TestPiTransport(reply: reply)
                     transports.append(transport)
@@ -34,6 +37,53 @@
                 fileAccessSettings: { PiFileAccessSettings() }
             )
             return Fixture(runtime: runtime, service: service, store: store, transports: transports)
+        }
+
+        @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+        func queuedParentAndSteeredLinkStayInTheirDestination(switched: Bool) async throws {
+            let collector = OTelBridgeTests.collector()
+            await collector.apply(.databricks(connectionID: UUID()))
+            await collector.waitForPreparation()
+            let generation = try #require(await collector.piLaunch(mode: "chat", profile: "interactive")).generation
+            let fixture = try fixture(collector: collector)
+            defer { try? FileManager.default.removeItem(at: fixture.runtime.rootURL) }
+            let parent = try await fixture.service.startThread(model: nil, effort: "medium")
+            _ = try await fixture.service.beginTurn(
+                threadID: parent.id, inputs: [.text("Delegate")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            let turn = try #require(await fixture.service.sessions[parent.id]?.turn)
+            let caller = try fixture.store.thread(id: parent.id, accountID: AppAccount.key)
+            let child = try await fixture.service.startThread(model: nil, effort: "medium")
+            let traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+            let arguments: [String: JSONValue] = [
+                "traceparent": .string(traceparent), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
+            ]
+            _ = try await fixture.service.queueAgentRun(
+                targetID: child.id, caller: caller, turn: turn, input: "Work", requestID: "queued", arguments: arguments
+            )
+            if switched {
+                await collector.apply(.dahlia(connectionID: UUID()))
+                await collector.waitForPreparation()
+            }
+            await fixture.service.scheduleRuns(accountID: AppAccount.key)
+            let transport = await fixture.transports.transport(at: 1)
+            for kind in ["start", "message"] {
+                if kind == "message" {
+                    _ = try await fixture.service.sendToThread(child.id, arguments: arguments.merging([
+                        "mode": .string("steer"), "message": .string("More"), "client_request_id": .string("steer"),
+                    ]) { $1 }, caller: caller, callerTurn: turn)
+                }
+                // A Pi-provided generation must never override the receiving process's native generation.
+                await transport.emit(TestPiTransport.bridgeRequest(id: kind, method: "otel_context", payload: .object([
+                    "kind": .string(kind), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
+                ])))
+                let response = await transport.command {
+                    $0["type"]?.stringValue == "extension_ui_response" && $0["id"] == .string(kind)
+                }
+                #expect((response["value"]?.stringValue?.contains(traceparent) == true) == !switched)
+            }
+            await fixture.service.stopAccountRuns(except: "other")
+            await collector.apply(nil)
         }
 
         @Test(.timeLimit(.minutes(1)))

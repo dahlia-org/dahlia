@@ -144,6 +144,8 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
   ID, creates an MLflow experiment named `dahlia-desktop-traces-<catalog>.<schema>` in the user's folder, and needs a
   SQL warehouse the first time. Users who did not create the tables need SELECT and MODIFY on them. The
   pi-otel-exporter card under Plugins / プラグイン is bundled and follows this setting. What fails to send is dropped.
+  Settings also reports partial rejections from the destination. Worker parent/link context is discarded across
+  destination or credential changes.
 
 ## What each kind of AI run can use
 

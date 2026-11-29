@@ -2356,6 +2356,7 @@
 "settings.tracing.notSignedIn" = "このプロバイダーアカウントにサインインしていません。";
 "settings.tracing.permissionDenied" = "テーブルに書き込む権限がありません。テーブルの所有者か管理者に、テーブルの SELECT と MODIFY を付与してもらってください。";
 "settings.tracing.signalNotAccepted" = "送信先がこの種類を受け付けていません";
+"settings.tracing.partiallyRejected" = "送信先が一部のレコードを拒否しました";
 "settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は「一般」の「トレーシング」で選びます。";
 "settings.tracing.settings" = "トレーシングの設定";
 "settings.tracing.experimentConflict" = "MLflow の experiment %@ は、別の場所に結び付いているか、Dahlia が作ったものではありません。名前を変えるか削除してから、もう一度試してください。";

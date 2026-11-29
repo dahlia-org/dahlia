@@ -355,9 +355,17 @@ import Synchronization
         @Test
         func threadToolsCarryOnlyAW3CTraceparent() {
             let valid = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-            #expect(PiChatService.traceparent(["traceparent": .string(valid)]) == valid)
+            let generation = UUID()
+            let context = PiChatService.traceparent([
+                "traceparent": .string(valid), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
+            ])
+            #expect(context?.traceparent == valid)
+            #expect(context?.generation == generation)
+            #expect(PiChatService.traceparent(["traceparent": .string(valid)]) == nil)
             for value in ["", "00-xyz", valid + " ", "00-0AF7651916CD43DD8448EB211C80319C-B7AD6B7169203331-01"] {
-                #expect(PiChatService.traceparent(["traceparent": .string(value)]) == nil)
+                #expect(PiChatService.traceparent([
+                    "traceparent": .string(value), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
+                ]) == nil)
             }
             #expect(PiChatService.traceparent([:]) == nil)
         }
