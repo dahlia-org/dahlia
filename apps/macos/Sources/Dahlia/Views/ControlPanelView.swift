@@ -43,10 +43,12 @@ struct ControlPanelView: View {
     @Environment(MainWindowNavigation.self) private var mainWindowNavigation
     @Environment(ChatCoordinator.self) private var chatCoordinator
     @Environment(\.locale) private var locale
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject private var appSettings = AppSettings.shared
     @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
     @StateObject private var canvasModel = MeetingCanvasModel()
     @State private var isConfirmingCanvasDeletion = false
+    @State private var isCanvasOpenHovered = false
     @AppStorage("screenshotMinimumWidth") private var screenshotMinimumWidth = ScreenshotGridSizing.defaultMinimumWidth
     @State private var notesEditorError = ""
     @State private var isSelectingScreenshots = false
@@ -121,7 +123,7 @@ struct ControlPanelView: View {
         .task(id: viewModel.currentMeetingId) {
             canvasModel.show(meetingID: viewModel.currentMeetingId, dbQueue: viewModel.documentDatabaseQueue)
         }
-        .onChange(of: canvasModel.canvas == nil) { _, isMissing in
+        .onChange(of: (viewModel.currentMeetingId == nil || canvasModel.isLoaded) && canvasModel.canvas == nil, initial: true) { _, isMissing in
             if isMissing, selectedTab == .canvas { selectedTab = .summary }
         }
         .confirmationDialog(L10n.deleteCanvasConfirmation, isPresented: $isConfirmingCanvasDeletion, titleVisibility: .visible) {
@@ -276,9 +278,37 @@ struct ControlPanelView: View {
                 .frame(maxWidth: mainContentWidth.maxWidth)
                 .frame(maxWidth: .infinity)
             if let canvas = canvasModel.canvas, let meetingID = canvasModel.meetingID {
+                HStack(alignment: .top) {
+                    Text(verbatim: canvas.title)
+                        .font(.system(size: DahliaTypography.size(offset: 6), weight: .bold))
+                        .textSelection(.enabled)
+                    Spacer(minLength: 12)
+                    Button {
+                        openWindow(id: WindowID.canvas, value: meetingID)
+                    } label: {
+                        Label(L10n.openCanvasWindow, systemImage: "arrow.up.forward.app")
+                            .labelStyle(.iconOnly)
+                            .dahliaFixedSymbol()
+                            .frame(width: DahliaDesign.windowHeaderControlSize, height: DahliaDesign.windowHeaderControlSize)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(DahliaDesign.secondaryTextColor)
+                    .background(
+                        isCanvasOpenHovered ? DahliaDesign.contentHighlightColor : .clear,
+                        in: .rect(cornerRadius: DahliaDesign.Highlight.regularCornerRadius)
+                    )
+                    .onHover { isCanvasOpenHovered = $0 }
+                    .dahliaHoverHelp(label: L10n.openCanvasWindow)
+                }
+                .padding(.horizontal, DahliaDesign.tabContentInset)
+                .padding(.top, DahliaDesign.tabContentInset)
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
+                .zIndex(1)
                 CanvasWebSurface(
                     contentID: meetingID,
-                    canvas: canvas,
+                    canvas: MeetingCanvas(blocks: canvas.blocks),
                     baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
                         ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
                     maxWidth: mainContentWidth.maxWidth

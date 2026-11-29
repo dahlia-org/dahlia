@@ -1,3 +1,4 @@
+import DahliaRuntimeSupport
 import SwiftUI
 
 private struct MeetingActionsMenu: View {
@@ -6,6 +7,7 @@ private struct MeetingActionsMenu: View {
     let onRename: () -> Void
     let onDelete: () -> Void
     let onDeleteCanvas: (() -> Void)?
+    var showsCanvas = false
 
     private var canOpenSummary: Bool {
         viewModel.lastSummaryURL != nil || viewModel.currentSummaryGoogleFileURL != nil
@@ -19,6 +21,13 @@ private struct MeetingActionsMenu: View {
 
             if canOpenSummary {
                 SummaryOpenMenu(viewModel: viewModel)
+            }
+
+            if showsCanvas, let meetingID = viewModel.currentMeetingId {
+                Button(L10n.copyCanvasLink, systemImage: "link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(MeetingCanvasLink.url(meetingID: meetingID).absoluteString, forType: .string)
+                }
             }
 
             if canEdit {
@@ -86,7 +95,8 @@ struct MeetingDetailNavigationBar: View {
                     canEdit: canEdit,
                     onRename: onRename,
                     onDelete: onDelete,
-                    onDeleteCanvas: showsCanvas ? onDeleteCanvas : nil
+                    onDeleteCanvas: showsCanvas ? onDeleteCanvas : nil,
+                    showsCanvas: showsCanvas
                 )
                 .controlSize(.regular)
                 .fixedSize(horizontal: true, vertical: false)

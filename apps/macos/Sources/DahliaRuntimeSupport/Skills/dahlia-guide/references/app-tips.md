@@ -88,7 +88,11 @@ has one).
 The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
 numbers. It appears once an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
 `update_meeting_canvas` (see the `meeting-canvas` skill), and it updates while you watch, including during recording.
-Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. You can view it and
+Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
+window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
+is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`
+(`mtg_…` public ID, or UUID) and open a separate window from chat or another app. The MCP response includes `canvas_url`
+for agents to link in chat. A link opens local data; it does not publish the Canvas. You can view it and
 delete it with Delete Canvas… / キャンバスを削除… in the Meeting's actions menu; the recording, transcript, and summary
 stay. An AI still following the Meeting starts a new Canvas with its next update. Canvas updates need no approval in
 any approval mode. Links in the Canvas open in your browser; HTML blocks never run scripts or load anything from the

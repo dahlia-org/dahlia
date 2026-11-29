@@ -440,6 +440,9 @@
 "Transcript" = "文字起こし";
 "Canvas" = "キャンバス";
 "canvas.delete" = "キャンバスを削除…";
+"canvas.openWindow" = "別ウィンドウで開く";
+"canvas.copyLink" = "キャンバスのリンクをコピー";
+"canvas.unavailable" = "キャンバスがありません";
 "canvas.delete.confirmation" = "このミーティングのキャンバスを削除しますか？";
 "canvas.delete.warning" = "AI が描いた内容が消えます。録音・文字起こし・要約は残ります。会議を追っている AI が次に描くと、新しいキャンバスが作られます。";
 "Assign to me" = "自分に割り当てる";

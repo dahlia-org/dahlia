@@ -440,6 +440,9 @@
 "Transcript" = "Transcript";
 "Canvas" = "Canvas";
 "canvas.delete" = "Delete Canvas…";
+"canvas.openWindow" = "Open in Window";
+"canvas.copyLink" = "Copy Canvas Link";
+"canvas.unavailable" = "Canvas unavailable";
 "canvas.delete.confirmation" = "Delete this meeting’s canvas?";
 "canvas.delete.warning" = "What the AI drew is removed. The recording, transcript, and summary stay. If an AI is following the meeting, its next update starts a new canvas.";
 "Assign to me" = "Assign to me";

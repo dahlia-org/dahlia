@@ -10,6 +10,22 @@ import WebKit
     import Testing
 
     struct MeetingCanvasTests {
+        @Test
+        func deepLinksRoundTripPublicIDsAndAcceptUUIDs() throws {
+            let meetingID = UUID.v7()
+            let url = MeetingCanvasLink.url(meetingID: meetingID)
+            #expect(url.absoluteString == "dahlia://meetings/\(TypeID.encode(meetingID, as: .meeting))/canvas")
+            #expect(MeetingCanvasLink.meetingID(from: url) == meetingID)
+            #expect(try MeetingCanvasLink.meetingID(from: #require(URL(string: "dahlia://meetings/\(meetingID)/canvas"))) == meetingID)
+            for invalid in [
+                "https://meetings/\(meetingID)/canvas", "dahlia://meetings/no-id/canvas",
+                "dahlia://meetings/\(TypeID.encode(meetingID, as: .workspace))/canvas",
+                "dahlia://meetings/\(meetingID)/notes", "dahlia://meetings/\(meetingID)/canvas/extra",
+            ] {
+                #expect(try MeetingCanvasLink.meetingID(from: #require(URL(string: invalid))) == nil)
+            }
+        }
+
         /// Every component and key of `canvas/v1`.
         static var allComponents: [[String: Any]] { [
             ["id": "intro", "type": "text", "text": "**Goal**: ship [the plan](https://example.com)\n- one\n- two", "tone": "muted"],
@@ -165,6 +181,7 @@ import WebKit
 
             let first = try #require(Self.update(server, fixture.meetingA, [Self.label("a"), ["title": "Weekly"]])["structuredContent"] as? [String: Any])
             #expect(first["meeting_id"] as? String == meetingID)
+            #expect(first["canvas_url"] as? String == MeetingCanvasLink.url(meetingID: fixture.meetingA).absoluteString)
             #expect(first["revision"] as? Int == 1 && first["block_ids"] as? [String] == ["a"])
             #expect(first["canvas"] == nil)
             let second = try #require(Self.update(server, fixture.meetingA, [Self.label("b")])["structuredContent"] as? [String: Any])
@@ -172,6 +189,7 @@ import WebKit
 
             let stored = try #require(Self.call(server, "get_meeting_canvas", ["meeting_id": meetingID])["structuredContent"] as? [String: Any])
             let canvas = try #require(stored["canvas"] as? [String: Any])
+            #expect(stored["canvas_url"] as? String == first["canvas_url"] as? String)
             #expect(canvas["apiVersion"] as? String == "canvas/v1" && canvas["title"] as? String == "Weekly")
             #expect((canvas["blocks"] as? [[String: Any]])?.compactMap { $0["id"] as? String } == ["a", "b"])
         }
@@ -279,6 +297,127 @@ import WebKit
     @MainActor
     @Suite(.serialized)
     struct MeetingCanvasDisplayTests {
+        @Test
+        func chatMarkdownPreservesAndHandlesTheCanvasLinkInThisApp() throws {
+            let meetingID = UUID.v7()
+            let url = MeetingCanvasLink.url(meetingID: meetingID)
+            let markdown = try AttributedString(markdown: "[キャンバスを開く](\(url.absoluteString))")
+            #expect(markdown.runs.first?.link == url)
+            let view = ChatSelectableTextView.makeConfigured()
+            var opened: [UUID] = []
+            view.openAppLink = { link in
+                guard let id = MeetingCanvasLink.meetingID(from: link) else { return false }
+                opened.append(id)
+                return true
+            }
+            view.clicked(onLink: url, at: 0)
+            view.clicked(onLink: url.absoluteString, at: 0)
+            #expect(opened == [meetingID, meetingID])
+        }
+
+        @Test
+        func initialMissingCanvasPublishesResolvedAbsenceAfterLoading() async throws {
+            let fixture = try MeetingCanvasMCPTests.Fixture()
+            let model = MeetingCanvasModel()
+            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            #expect(!model.isLoaded)
+            #expect(await pollUntil { model.isLoaded })
+            #expect(model.isLoaded && model.canvas == nil)
+            model.show(meetingID: fixture.meetingB, dbQueue: fixture.manager.dbQueue)
+            #expect(!model.isLoaded)
+            #expect(await pollUntil { model.isLoaded })
+            #expect(model.isLoaded && model.canvas == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func deletionUpdatesOtherOpenCanvasViews() async throws {
+            let fixture = try MeetingCanvasMCPTests.Fixture()
+            _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
+            let main = MeetingCanvasModel()
+            let popup = MeetingCanvasModel()
+            for model in [main, popup] {
+                model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+                #expect(await pollUntil { model.isLoaded })
+                #expect(model.canvas?.blockIDs == ["a"])
+            }
+            try await main.delete()
+            #expect(await pollUntil { main.canvas == nil })
+            #expect(await pollUntil { popup.canvas == nil })
+        }
+
+        @Test
+        func deletionReloadsACanvasRecreatedBeforeItsContinuationResumes() async throws {
+            let fixture = try MeetingCanvasMCPTests.Fixture()
+            let meetingID = fixture.meetingA
+            let originalBody = try String(decoding: MeetingCanvas(title: "Original").data(), as: UTF8.self)
+            try await fixture.manager.dbQueue.write { db in
+                try MeetingCanvasRecord(
+                    meetingId: meetingID, body: originalBody, revision: 1, createdAt: .now, updatedAt: .now
+                ).insert(db)
+            }
+            let model = MeetingCanvasModel()
+            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            #expect(await pollUntil { model.isLoaded })
+            let body = try String(decoding: MeetingCanvas(title: "Recreated").data(), as: UTF8.self)
+            // Recreate immediately after DELETE commits, before the writer returns to the deletion task.
+            try await fixture.manager.dbQueue.writeWithoutTransaction { db in
+                db.afterNextTransaction { db in
+                    try? MeetingCanvasRecord(
+                        meetingId: meetingID, body: body, revision: 1, createdAt: .now, updatedAt: .now
+                    ).insert(db)
+                    // Deliver the notification's reload before the deletion continuation can clear it.
+                    // The main actor is free because delete() awaits the asynchronous database write.
+                    DispatchQueue.main.sync {
+                        MainActor.assumeIsolated { model.reload() }
+                    }
+                }
+            }
+            try await model.delete()
+            #expect(await pollUntil { model.canvas?.title == "Recreated" })
+        }
+
+        @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+        func meetingRenameAndDeletionUpdateOpenCanvasViews(bulkDeletion: Bool) async throws {
+            let fixture = try MeetingCanvasMCPTests.Fixture()
+            _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
+            let model = MeetingCanvasModel()
+            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            #expect(await pollUntil { model.isLoaded })
+            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
+            try repository.renameMeeting(id: fixture.meetingA, newName: "Renamed")
+            #expect(await pollUntil { model.meetingName == "Renamed" })
+            if bulkDeletion {
+                try repository.deleteMeetings(ids: [fixture.meetingA])
+            } else {
+                try repository.deleteMeeting(id: fixture.meetingA)
+            }
+            #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
+        }
+
+        @Test(.timeLimit(.minutes(1)), arguments: ["project", "workspace"])
+        func parentDeletionClearsTheOpenCanvas(parent: String) async throws {
+            let fixture = try MeetingCanvasMCPTests.Fixture()
+            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
+            let project = try repository.createProject(
+                workspaceId: fixture.workspaceA, parentProjectId: nil, name: "Parent", description: "", projectType: nil
+            )
+            try await fixture.manager.dbQueue.write { db in
+                try db.execute(sql: "UPDATE meetings SET projectId = ? WHERE id = ?", arguments: [project.id, fixture.meetingA])
+            }
+            _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
+            let model = MeetingCanvasModel()
+            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            #expect(await pollUntil { model.canvas?.blockIDs == ["a"] })
+            if parent == "project" {
+                _ = try repository.deleteProjectHierarchy(
+                    projectId: project.id, workspaceId: fixture.workspaceA, meetingDisposition: .deleteMeetings
+                )
+            } else {
+                try repository.deleteWorkspace(id: fixture.workspaceA)
+            }
+            #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func openingAMeetingShowsItsCanvasAndFollowsHelperUpdates() async throws {
             let fixture = try MeetingCanvasMCPTests.Fixture()
@@ -287,14 +426,14 @@ import WebKit
             _ = try MeetingCanvasMCPTests.update(server, fixture.meetingA, [MeetingCanvasMCPTests.label("before")])
             let model = MeetingCanvasModel()
             model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
-            await model.loading?.value
+            #expect(await pollUntil { model.isLoaded })
             #expect(model.canvas?.blockIDs == ["before"])
 
             _ = try MeetingCanvasMCPTests.update(server, fixture.meetingA, [MeetingCanvasMCPTests.label("after")])
             #expect(await pollUntil { model.canvas?.blockIDs == ["before", "after"] })
 
             try await model.delete()
-            #expect(model.canvas == nil)
+            #expect(await pollUntil { model.canvas == nil })
             #expect(try await fixture.manager.dbQueue.read { db in try MeetingCanvasRecord.fetchCount(db) } == 0)
         }
 
@@ -308,7 +447,7 @@ import WebKit
             model.show(meetingID: fixture.meetingB, dbQueue: fixture.manager.dbQueue)
             #expect(model.canvas == nil)
             await stale?.value
-            await model.loading?.value
+            #expect(await pollUntil { model.isLoaded })
             #expect(model.canvas == nil && model.meetingID == fixture.meetingB)
         }
 

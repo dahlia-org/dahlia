@@ -79,6 +79,8 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         - Use these blocks, by id: now (card, tone accent: the point under discussion), decisions (list), actions (list, \
         each with its owner), open (list of open questions), terms (table of the terms you looked up, with a short \
         meaning). Delete a block when it has nothing left in it. Do not use html blocks.
+        - After your first Canvas update, include a Markdown link using the response’s canvas_url so I can open it \
+        in a separate window from chat.
         - Write your own short summaries on it, never pasted transcript text.
         - If a response's block_ids no longer has your blocks, I deleted the Canvas: stop drawing and ask me once \
         whether to draw it again.
