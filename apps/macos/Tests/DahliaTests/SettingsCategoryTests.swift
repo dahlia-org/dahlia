@@ -35,7 +35,7 @@ import Foundation
 
         @Test
         func accountAndWorkspacePreferencesHaveSeparateDestinations() {
-            #expect(SettingsGroup.features.categories == [.workspace, .meetings, .calendar, .meetingLinks, .storage])
+            #expect(SettingsGroup.features.categories == [.workspace, .meetings, .calendar, .meetingLinks, .storage, .backups])
             #expect(SettingsGroup.agent.categories == [.providers, .modelProvider, .mcp, .skills, .memory, .agents])
             #expect(SettingsGroup.advanced.categories == [.dahliaMCP, .search, .audioDiagnostics])
             #expect(SettingsCategory.mcp.matches("Gmail"))
@@ -151,8 +151,9 @@ import Foundation
             #expect(SettingsCategory.appearance.matches(L10n.sidebarDisplayStyle))
             #expect(SettingsCategory.general.matches(L10n.appLanguages))
             #expect(!SettingsCategory.meetings.matches(L10n.batchAudioRetentionPeriod))
-            #expect(SettingsCategory.backups.matches(L10n.batchAudioRetentionPeriod))
-            #expect(SettingsCategory.backups.matches(L10n.batchTranscriptionStallTimeout))
+            #expect(SettingsCategory.general.matches(L10n.batchAudioRetentionPeriod))
+            #expect(SettingsCategory.general.matches(L10n.batchTranscriptionStallTimeout))
+            #expect(!SettingsCategory.backups.matches(L10n.batchAudioRetentionPeriod))
             #expect(SettingsCategory.backups.matches(L10n.backups))
             #expect(SettingsCategory.meetings.matches(L10n.liveTranscriptDraft))
             #expect(SettingsCategory.meetings.matches(L10n.transcriptionModel))

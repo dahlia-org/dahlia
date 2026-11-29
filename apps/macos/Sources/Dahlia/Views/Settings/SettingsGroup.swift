@@ -20,8 +20,8 @@ enum SettingsGroup: CaseIterable, Identifiable {
 
     var categories: [SettingsCategory] {
         switch self {
-        case .app: [.general, .appearance, .permissions, .backups]
-        case .features: [.workspace, .meetings, .calendar, .meetingLinks, .storage]
+        case .app: [.general, .appearance, .permissions]
+        case .features: [.workspace, .meetings, .calendar, .meetingLinks, .storage, .backups]
         case .agent: [.providers, .modelProvider, .mcp, .skills, .memory, .agents]
         case .advanced: [.dahliaMCP, .search, .audioDiagnostics]
         }

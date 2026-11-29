@@ -303,6 +303,48 @@ import GRDB
             #expect(FileManager.default.fileExists(atPath: generation.fileURL.path))
         }
 
+        @Test
+        func creationModalCanCancelCloudWorkAndWaitsForTransferCleanup() async throws {
+            let account = ProviderAccount.google(connectionID: .v7())
+            let destination = FakeStorage()
+            let (storage, defaults, repository) = try await model([account: destination])
+            defer { defaults.removePersistentDomain(forName: suite) }
+            storage.select(account)
+            #expect(await pollUntil { await destination.listCalls > 0 && !storage.isBusy })
+            let initialListCalls = await destination.listCalls
+            await destination.holdListings()
+
+            let root = FileManager.default.temporaryDirectory.appending(path: "modal-cancel-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
+            try await repository.dbQueue.write { try workspace.insert($0) }
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            backup.selectedWorkspaceIds = [workspace.id]
+            var didClose = false
+            let modal = BackupCreationModal(
+                model: backup,
+                storage: storage,
+                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                onShowUnprocessedRecordings: { _ in },
+                onClose: { didClose = true }
+            )
+            let creation = Task { await backup.createBackup(using: storage) }
+            #expect(await pollUntil { await destination.listCalls > initialListCalls })
+            #expect(backup.isBusy)
+            modal.closeCreateDialog()
+            #expect(!storage.isBusy)
+            #expect(!didClose)
+            #expect(backup.isBusy)
+
+            await destination.release()
+            let generation = try #require(await creation.value)
+            #expect(!FileManager.default.fileExists(atPath: generation.fileURL.path))
+            #expect(await destination.uploads.isEmpty)
+            #expect(!backup.isBusy)
+            modal.closeCreateDialog()
+            #expect(didClose)
+        }
+
         @Test(arguments: Invalidation.allCases)
         func cancellationBetweenPreflightAndUploadNeverSendsTheFile(_ change: Invalidation) async throws {
             let account = ProviderAccount.google(connectionID: .v7())

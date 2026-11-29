@@ -11,13 +11,8 @@ struct AgentMemoryEditor: View {
     var body: some View {
         let title = target == "user" ? L10n.agentMemoryUser : L10n.agentMemoryEnvironment
         ZStack {
-            Button(action: onClose) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
-            .disabled(model.isBusy)
+            DahliaModalBackdrop(action: onClose)
+                .disabled(model.isBusy)
 
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {

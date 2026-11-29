@@ -15,13 +15,7 @@ struct ProjectEditorPresentation: View {
     var body: some View {
         let project = request.project
         ZStack {
-            Button(action: cancel) {
-                Color.black.opacity(0.16)
-                    .ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
+            DahliaModalBackdrop(action: cancel)
 
             ProjectEditorSheet(
                 title: project == nil ? L10n.createProject : L10n.editProject,

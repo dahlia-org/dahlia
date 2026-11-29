@@ -198,12 +198,7 @@ private struct AgentPackageInstallView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Button(action: onClose) {
-                    Color.black.opacity(0.16).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHidden(true)
+                DahliaModalBackdrop(action: onClose)
 
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L10n.agentPackageAdd)
@@ -283,13 +278,8 @@ struct AgentPluginSettingsModal<Content: View, Actions: View>: View {
 
     var body: some View {
         ZStack {
-            Button(action: onClose) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
-            .disabled(isSaving)
+            DahliaModalBackdrop(action: onClose)
+                .disabled(isSaving)
 
             VStack(alignment: .leading, spacing: 0) {
                 content

@@ -59,7 +59,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .workspace: L10n.workspace
         case .permissions: L10n.permissions
         case .storage: L10n.cloudStorage
-        case .backups: L10n.dataProtection
+        case .backups: L10n.backups
         case .search: L10n.search
         case .meetings: L10n.meetings
         case .transcription: L10n.transcription
@@ -95,7 +95,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .workspace: ProjectIcon.workspace.systemImageName
         case .permissions: "hand.raised"
         case .storage: "externaldrive"
-        case .backups: "lock.shield"
+        case .backups: "clock.arrow.circlepath"
         case .search: "magnifyingglass"
         case .meetings: "waveform.badge.microphone"
         case .transcription: "waveform.and.mic"
@@ -110,6 +110,13 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .dahliaMCP: "point.3.connected.trianglepath.dotted"
         case .instructions: "list.bullet.clipboard"
         case .audioDiagnostics: "stethoscope"
+        }
+    }
+
+    /// A short label after the sidebar title, such as a release stage.
+    var badge: String? {
+        switch self {
+        default: nil
         }
     }
 
@@ -132,6 +139,9 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 L10n.notificationConditions,
                 L10n.audioInput,
                 L10n.externalMicrophoneEchoCancellation,
+                L10n.dataProtection,
+                L10n.batchAudioRetentionPeriod,
+                L10n.batchTranscriptionStallTimeout,
             ]
         case .accountPreferences:
             [
@@ -242,8 +252,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 L10n.createBackup,
                 L10n.importBackup,
                 L10n.restoreBackup,
-                L10n.batchAudioRetentionPeriod,
-                L10n.batchTranscriptionStallTimeout,
             ]
         case .search:
             [

@@ -14,13 +14,8 @@ struct AgentSkillEditor: View {
 
     var body: some View {
         ZStack {
-            Button(action: onClose) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
-            .disabled(isSaving)
+            DahliaModalBackdrop(action: onClose)
+                .disabled(isSaving)
 
             VStack(alignment: .leading, spacing: 16) {
                 Text(name)

@@ -13,12 +13,7 @@ struct WorkspaceDeletionDialog: View {
 
     var body: some View {
         ZStack {
-            Button(action: cancel) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
+            DahliaModalBackdrop(action: cancel)
 
             VStack(alignment: .leading, spacing: 20) {
                 ProjectEditorSheetHeader(

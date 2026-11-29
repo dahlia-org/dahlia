@@ -79,12 +79,7 @@ struct AgentProviderRegistrationView: View {
                 content
             } else {
                 ZStack {
-                    Button(action: cancel) {
-                        Color.black.opacity(0.16).ignoresSafeArea()
-                    }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityHidden(true)
+                    DahliaModalBackdrop(action: cancel)
 
                     content
                         .padding(24)

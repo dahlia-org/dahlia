@@ -16,12 +16,7 @@ struct AgentMCPReplaceDialog: View {
 
     var body: some View {
         ZStack {
-            Button(action: onClose) {
-                Color.black.opacity(0.16).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityHidden(true)
+            DahliaModalBackdrop(action: onClose)
 
             VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.mcpNameConflictTitle)

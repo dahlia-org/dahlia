@@ -12,13 +12,7 @@ private struct SummaryGenerationConfirmationPresentationModifier: ViewModifier {
                 .accessibilityHidden(isPresented)
 
             if isPresented {
-                Button(action: dismiss) {
-                    Color.black.opacity(0.16)
-                        .ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityHidden(true)
+                DahliaModalBackdrop(action: dismiss)
 
                 SummaryGenerationConfirmationView(
                     title: isBulk ? L10n.regenerateSelectedSummariesConfirmationTitle : L10n.summaryGenerationConfirmationTitle,

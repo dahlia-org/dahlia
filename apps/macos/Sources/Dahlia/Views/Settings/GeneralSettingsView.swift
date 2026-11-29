@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Mac-wide language, notification, and audio input preferences. How the app looks is in `AppearanceSettingsView`.
+/// Mac-wide language, notification, audio input, and data protection preferences. How the app looks is in `AppearanceSettingsView`.
 struct GeneralSettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
 
@@ -77,6 +77,7 @@ struct GeneralSettingsView: View {
                     .font(.dahliaSectionHeader)
             }
 
+            DataProtectionPreferencesView()
         }
         .formStyle(.grouped)
         .font(.dahliaBody)

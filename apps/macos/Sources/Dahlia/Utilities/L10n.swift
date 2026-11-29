@@ -1703,6 +1703,7 @@ enum L10n { // swiftlint:disable:this type_body_length
 
     static var backups: String { String(localized: "Backups", bundle: bundle) }
     static var createBackup: String { String(localized: "Create Backup", bundle: bundle) }
+    static var createBackupEllipsis: String { String(localized: "settings.backups.createEllipsis", bundle: bundle) }
     static var importBackup: String { String(localized: "Import Backup", bundle: bundle) }
     static var exportBackup: String { String(localized: "Export", bundle: bundle) }
     static var restoreBackup: String { String(localized: "Restore", bundle: bundle) }
@@ -2537,7 +2538,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var databricks: String { String(localized: "Databricks", bundle: bundle) }
     static var unityGateway: String { String(localized: "Unity Gateway", bundle: bundle) }
     static var dataProtection: String { String(localized: "settings.dataProtection", bundle: bundle) }
-    static var settingsDataProtectionIntro: String { String(localized: "settings.dataProtection.intro", bundle: bundle) }
+    static var settingsBackupsIntro: String { String(localized: "settings.backups.intro", bundle: bundle) }
+    static var settingsBadgeBeta: String { String(localized: "settings.badge.beta", bundle: bundle) }
     static var agentAdvancedSettings: String { String(localized: "settings.agents", bundle: bundle) }
     static var settingsModelsIntro: String { String(localized: "settings.models.intro", bundle: bundle) }
     static var settingsAgentsIntro: String { String(localized: "settings.agents.intro", bundle: bundle) }

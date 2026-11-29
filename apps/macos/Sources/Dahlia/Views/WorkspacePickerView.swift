@@ -112,7 +112,7 @@ struct WorkspacePickerView: View {
                 }
             }
         }
-        .overlay {
+        .dahliaModal {
             if let workspace = deletingWorkspace {
                 WorkspaceDeletionDialog(
                     workspace: workspace,

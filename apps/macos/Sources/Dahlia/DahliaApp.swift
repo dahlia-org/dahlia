@@ -162,6 +162,7 @@ struct DahliaApp: App {
                     )
                 }
             }
+            .dahliaModalHost()
             .modifier(DatabricksSignOutPresentation())
             .dahliaAppearance()
             .frame(

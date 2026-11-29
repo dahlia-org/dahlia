@@ -36,6 +36,7 @@ struct SettingsSidebarView: View {
                         MainSidebarNavigationLabel(
                             title: category.label,
                             systemImage: category.systemImage,
+                            badgeText: category.badge,
                             isSelected: selection == category
                         )
                         .tag(category)
