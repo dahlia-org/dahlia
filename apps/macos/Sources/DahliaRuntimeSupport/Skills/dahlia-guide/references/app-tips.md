@@ -80,14 +80,15 @@ The Notes / ノート tab (Cmd+2) of a Meeting is a document you can write in du
 sent to the summary when the summary is generated, so write the goal, background, or correct names there first.
 Notes stay on the Mac and are not available through MCP.
 
-Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas (only when the Meeting
-has one).
+Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas.
 
 ## Canvas
 
 The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
-numbers. It appears once an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
-`update_meeting_canvas` (see the `meeting-canvas` skill), and it updates while you watch, including during recording.
+numbers. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
+`update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
+chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. The Canvas updates
+while you watch, including during recording.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
 is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`

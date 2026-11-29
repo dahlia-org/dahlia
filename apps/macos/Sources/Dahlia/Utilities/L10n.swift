@@ -1391,6 +1391,10 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
     static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
     static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
+    static var noCanvasYet: String { String(localized: "canvas.empty.title", bundle: bundle) }
+    static var noCanvasDescription: String { String(localized: "canvas.empty.description", bundle: bundle) }
+    static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
+    static var createCanvasPrompt: String { String(localized: "canvas.createPrompt", bundle: bundle) }
     static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
     static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
     static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }

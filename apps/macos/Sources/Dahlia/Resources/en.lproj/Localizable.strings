@@ -443,6 +443,10 @@
 "canvas.openWindow" = "Open in Window";
 "canvas.copyLink" = "Copy Canvas Link";
 "canvas.unavailable" = "Canvas unavailable";
+"canvas.empty.title" = "No canvas yet";
+"canvas.empty.description" = "AI lays out the meeting’s decisions, open points, action items, and more. It updates during recording.";
+"canvas.create" = "Create Canvas";
+"canvas.createPrompt" = "Organize this meeting and lay it out on the meeting’s canvas.";
 "canvas.delete.confirmation" = "Delete this meeting’s canvas?";
 "canvas.delete.warning" = "What the AI drew is removed. The recording, transcript, and summary stay. If an AI is following the meeting, its next update starts a new canvas.";
 "Assign to me" = "Assign to me";

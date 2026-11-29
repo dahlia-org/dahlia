@@ -8,7 +8,7 @@
     @MainActor
     struct ControlPanelViewTests {
         @Test(arguments: [DetailTab.notes, .canvas])
-        func reconcilesSelectedTabWhenDetailViewIsRecreatedForAnotherMeeting(selectedTab: DetailTab) async throws {
+        func preservesSelectedTabWhenDetailViewIsRecreatedForAnotherMeeting(selectedTab: DetailTab) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let viewModel = CaptionViewModel()
             let sidebarViewModel = SidebarViewModel(settings: AppSettings())
@@ -47,7 +47,7 @@
             state.showsControlPanel = true
 
             #expect(await pollUntil { state.detailAppearanceCount == 2 })
-            #expect(await pollUntil { state.selectedTab == (selectedTab == .canvas ? .summary : .notes) })
+            #expect(state.selectedTab == selectedTab)
         }
     }
 
