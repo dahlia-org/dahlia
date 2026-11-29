@@ -116,7 +116,7 @@ struct ChatView: View {
                             Task { await session.loadEarlierMessages() }
                         })
                         .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    } else if let historyError = coordinator.historyError, showsHistory || showsEmptyState {
+                    } else if let historyError = coordinator.historyError, showsHistory || (showsEmptyState && agent == nil) {
                         ChatErrorView(
                             message: historyError,
                             onRetry: retryHistory
