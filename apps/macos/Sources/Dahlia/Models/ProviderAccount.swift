@@ -1,12 +1,14 @@
 import Foundation
 import Synchronization
 
-/// A service offered by a provider account. Storage holds backups (Google Drive, a Databricks volume); database is reserved.
+/// A service offered by a provider account. Storage holds backups (Google Drive, a Databricks volume); tracing receives
+/// the OTel collector's traces, metrics and logs; database is reserved.
 enum ProviderCapability: String, CaseIterable, Sendable {
     case model
     case mcp
     case calendar
     case storage
+    case tracing
     case database
 }
 
@@ -30,8 +32,8 @@ enum ProviderAccount: Hashable, Sendable {
 
     var capabilities: Set<ProviderCapability> {
         switch self {
-        case .databricks: [.model, .mcp, .calendar, .storage]
-        case .dahlia: [.model]
+        case .databricks: [.model, .mcp, .calendar, .storage, .tracing]
+        case .dahlia: [.model, .tracing]
         case .google: [.calendar, .storage]
         }
     }

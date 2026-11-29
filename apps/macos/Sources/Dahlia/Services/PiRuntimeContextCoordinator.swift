@@ -49,6 +49,8 @@ actor PiRuntimeContextCoordinator {
     /// Writes the providers again after a provider account was added or removed. Pi reads them when it starts: each new
     /// process has them, and chats reopen with them as their turns end (`PiChatService`), so no running work stops.
     func providerAccountsDidChange() async throws {
+        // A Dahlia sign-in or sign-out changes which tracing destinations exist.
+        await OTelSettingsModel.shared.requestRefresh(reprepare: true)
         guard hasConfigured else { return }
         activationGeneration += 1
         let generation = activationGeneration

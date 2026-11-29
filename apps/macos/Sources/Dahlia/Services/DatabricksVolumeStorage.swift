@@ -103,8 +103,7 @@ actor DatabricksVolumeStorage: ProviderStorage {
     /// The volume name for a SCIM user ID. Only its digits are used; an ID shaped `<user>@<account>` keeps the part
     /// before `@`. Anything else is rejected rather than put into a volume name.
     static func volumeName(userID: String) throws -> String {
-        let digits = userID.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { throw ProviderStorageError.unsupportedUserID }
+        guard let digits = DatabricksUser.numericID(userID) else { throw ProviderStorageError.unsupportedUserID }
         return "user_data_\(digits)"
     }
 
@@ -120,14 +119,8 @@ actor DatabricksVolumeStorage: ProviderStorage {
         let volumeType: String?
     }
 
-    private struct SCIMUser: Decodable {
-        let id: String
-        let userName: String
-    }
-
-    private func me() async throws -> SCIMUser {
-        let (data, _) = try await http.data(URLRequest(url: host.appending(path: "api/2.0/preview/scim/v2/Me")))
-        return try JSONDecoder().decode(SCIMUser.self, from: data)
+    private func me() async throws -> DatabricksUser {
+        try await DatabricksUser.current(host: host, http: http)
     }
 
     /// The backup folder's path for display. It does not check whether the volume exists yet.
@@ -196,5 +189,22 @@ actor DatabricksVolumeStorage: ProviderStorage {
         let items = query.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
         components.queryItems = items.isEmpty ? nil : items
         return components.url!
+    }
+}
+
+/// The signed-in Databricks user (SCIM `Me`), which storage and tracing name their objects after.
+struct DatabricksUser: Decodable, Equatable, Sendable {
+    let id: String
+    let userName: String
+
+    static func current(host: URL, http: ProviderStorageHTTP) async throws -> Self {
+        let (data, _) = try await http.data(URLRequest(url: host.appending(path: "api/2.0/preview/scim/v2/Me")))
+        return try JSONDecoder().decode(Self.self, from: data)
+    }
+
+    /// The digits of a SCIM user ID; an ID shaped `<user>@<account>` keeps the part before `@`. Nil for anything else.
+    static func numericID(_ id: String) -> String? {
+        let digits = id.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        return !digits.isEmpty && digits.allSatisfy { $0.isASCII && $0.isNumber } ? String(digits) : nil
     }
 }

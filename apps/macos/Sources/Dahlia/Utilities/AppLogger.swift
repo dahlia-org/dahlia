@@ -22,9 +22,13 @@ struct AppLogger: Sendable {
 
     private let category: String
     private let logger: Logger
+    private let isLocalOnly: Bool
 
-    init(category: String) {
+    /// `isLocalOnly` keeps the lines on this Mac, out of the OTel collector, for diagnostics that name devices or other
+    /// apps.
+    init(category: String, isLocalOnly: Bool = false) {
         self.category = category
+        self.isLocalOnly = isLocalOnly
         logger = Logger(subsystem: ApplicationLogFile.subsystem, category: category)
     }
 
@@ -40,6 +44,12 @@ struct AppLogger: Sendable {
         log(message, level: .error)
     }
 
+    /// An error as `domain=… code=…`: its description can contain content or paths, so it is never logged.
+    static func fields(_ error: any Error) -> String {
+        let error = error as NSError
+        return "domain=\(error.domain) code=\(error.code)"
+    }
+
     static func fields(_ values: [String: String]) -> String {
         values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
     }
@@ -47,6 +57,7 @@ struct AppLogger: Sendable {
     func log(_ message: String, level: Level) {
         logger.log(level: level.osLogType, "\(message, privacy: .public)")
         ApplicationLogFile.shared.append(message, level: level, category: category)
+        if !isLocalOnly { OTelCollector.shared.recordLog(message, level: level, category: category) }
     }
 }
 

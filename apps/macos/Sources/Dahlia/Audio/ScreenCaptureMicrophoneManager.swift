@@ -227,7 +227,7 @@ final class ScreenCaptureMicrophoneManager: NSObject, @unchecked Sendable {
                 try await capture.stream.updateConfiguration(capture.configuration)
             } catch {
                 Self.logger.error(
-                    "Failed to disable system audio after AEC bypass: \(error.localizedDescription)"
+                    "Failed to disable system audio after AEC bypass \(AppLogger.fields(error))"
                 )
                 self?.systemAudioConversionState.withLock { $0 = ConversionState() }
             }

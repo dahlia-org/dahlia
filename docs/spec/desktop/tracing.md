@@ -1,0 +1,77 @@
+# トレーシング（OpenTelemetry）
+
+対象: Desktop（macOS アプリ）と同梱の Pi package `pi-otel-exporter`。採択: 2026-11-29（[計画](../../plans/2026-11-27-desktop-tracing.md)）。開発元へ送る [匿名 telemetry](telemetry.md) とは別の仕組みで、利用者が選んだ自分の送信先へ送る。
+
+## 構成
+
+Pi の process は `pi-otel-exporter` で traces・metrics・logs を作り、アプリの OTel collector（`OTelCollector`）が 127.0.0.1 で受けて、選んだプロバイダーアカウントへ転送する。collector はアプリ自身の logs と metrics も同じ送信先へ送る。collector は MainActor の外の actor で、受信・送信・待機のどれも録音・保存・画面・Pi の実行を待たせない。
+
+送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「エージェント → 詳細設定 → 一般」の「トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
+
+| 送信先 | URL | ヘッダー | token |
+| --- | --- | --- | --- |
+| Dahlia account | `<origin>/api/v1/{traces,logs,metrics}` | なし | Dahlia account の token |
+| Databricks 接続 | `<workspace>/api/2.0/otel/v1/{traces,logs,metrics}` | `X-Databricks-UC-Table-Name: <signal のテーブル>` | 接続の `all-apis` の token |
+
+Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者のサインインからテーブル単位の token を取れないので使わない（2026-11-29 に実 workspace で確認）。logs と metrics をこの受け口に送るのは文書にない使い方である。
+
+## Pi 側（`pi-otel-exporter`）
+
+- ソースは `packages/pi-otel-exporter`（独立した pnpm workspace）。`@leocavalcante/pi-otel` 0.1.7（MIT）からの派生で、出所と変更は `UPSTREAM.md`。build で OpenTelemetry の依存ごと1ファイルにまとめ、`apps/macos/Sources/Dahlia/PiExtension/pi-otel-exporter/`（`index.js`、`package.json`、`LICENSES.txt`）に書き出して commit する。`pnpm check` が書き出しの最新と package のテストを確かめる。
+- 標準の `OTEL_*` の環境変数と `TRACEPARENT` だけを読み、Dahlia 用のコードを持たない。endpoint がなければ何もしない。
+- span は `pi.coding.run`（最初の `agent_start` から `agent_settled`）、`pi.coding.model`（assistant のメッセージ）、`pi.coding.tool`、`pi.coding.compaction`。compaction は実行を閉じず、実行中なら実行の子になる。span は終わるたびに送り、root の終了を待たない。OpenTelemetry GenAI の属性（`gen_ai.operation.name`、`gen_ai.request.model`、`gen_ai.usage.*`、`gen_ai.tool.name`）を付ける。
+- プロンプト、応答、ツールの引数と結果、エラー文を送らない。span・event・metric の属性は許可リストで絞る。
+- 同じ process の他の extension は `globalThis[Symbol.for("pi-otel-exporter")]` の `traceparent(toolCallId)` と `link(traceparent)` を使える。
+
+## Pi の起動
+
+送信先があるとき、チャット（`mode` が `chat` の全 profile）と要約の Pi の process は `-e pi-otel-exporter/index.js` で読み込み、次を受け取る。引き継いだ環境と利用者の設定にある `OTEL_*`、`TRACEPARENT`、`TRACESTATE` は除く。
+
+| 環境変数 | 値 |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://127.0.0.1:<collector のポート>` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `authorization=Bearer <process ごとの合言葉>`。ツールが動かすコマンドからは隠す |
+| `OTEL_SERVICE_NAME` | `dahlia-desktop-pi` |
+| `OTEL_RESOURCE_ATTRIBUTES` | `dahlia.pi.mode`、`dahlia.pi.profile`、Databricks なら `user.id` |
+
+合言葉は process を閉じると取り消す。送信先がないときは読み込まず、環境も変えない。
+
+## ワーカーの追跡
+
+`thread_launch`、`delegate_task`、`thread_send` は、呼んだツールの span の `traceparent` を bridge の payload に足す。アプリは、それで queue に入れた実行には親として、実行中の実行への steer には link として、メモリにだけ持つ。対象の process の `dahlia.ts` は、実行の前（`before_agent_start`）に `otel_context`（`kind: start`）で親を聞いて `TRACEPARENT` を書き換え、実行中に届いた user のメッセージでは `kind: message` で link を聞いて exporter に渡す。アプリの再起動や送信先・認証の切替をまたぐ実行は新しい trace になる。親と link は、送信元と受信先の process が現在の collector の同じ世代に属するときだけ渡す。
+
+## OTel collector
+
+- 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、本文は1要求 4 MiB まで、ヘッダーと chunk framing を含む受信バッファは 4 MiB + 64 KiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
+- 待機は Pi の分とアプリの分を合わせて 4 MiB まで。超えた分は捨てて件数を数える。5秒ごとに signal ごとに、1要求 1 MiB までまとめて送る（protobuf の連結は同じ要求の結合になる）。失敗は再送せず捨てる。401 のときだけ token を強制更新して1回やり直す。
+- 送信先、その `catalog.schema`、接続の追加・削除、Dahlia account のサインインが変わると、送信先を作り直す。前の送信先の待機と送信中の要求を捨て、前に起動した Pi の process の記録は以後どこにも送らない。
+- 送信先の準備 Task は collector が所有する。設定画面を閉じても準備を続け、同じ設定で再表示してもやり直さない。送信先・認証・schema の変更と明示的な再試行は前の準備を取り消す。
+- 状態（signal ごとの直近の送信、失敗、捨てた件数、Databricks のテーブル）を設定画面に出す。HTTP 成功でも OTLP の部分拒否があれば失敗を表示し、再送しない。応答本文は 64 KiB まで読み、送信先のエラー自由文は表示しない。
+
+## アプリの logs と metrics
+
+- logs: `AppLogger` の行（ファイルログと同じ）。`isLocalOnly` のカテゴリ（マイクの診断、音声プロセスの監視）は送らない。エラーは `domain` と `code` で書く（[ログの規則](../../desktop-logs.md)）。
+- metrics: `UsageTelemetryEvent` を `dahlia.<component>.count`（属性は許可済みのパラメータと `outcome`）として、録音の完了は `dahlia.recording.duration`（分）として数える。`dahlia.otel.dropped`（signal 別）も送る。60秒ごとに、送信先を作ってからの累計を送る。MCP tool の件数は Pi 側の `pi.coding.tool.results` で数え、アプリでは数えない。
+- resource: `service.name = dahlia-desktop`、アプリと OS のバージョン、起動ごとの `service.instance.id`、Databricks なら `user.id`。
+
+## Databricks のテーブル
+
+- テーブルは `<catalog>.<schema>.dahlia_desktop_otel_{spans,logs,metrics}` で、同じ schema に送る利用者で共有する。すでにあればそのまま使う。
+- ないときは MLflow の API で作る。experiment `/Users/<メールアドレス>/dahlia-desktop-traces-<catalog>.<schema>` を Dahlia の tag `dahlia.desktop.traceDestination` 付きで作り、`POST /api/5.0/mlflow/tracing/locations`（SQL warehouse の ID を渡す）でテーブルを作り、`POST /api/5.0/mlflow/experiments/<ID>/trace-location:link` で結び付ける。MLflow の tag `mlflow.experiment.databricksTraceDestinationPath` が今の保存先なら作成を省く。Dahlia の tag だけあれば、途中で止まった設定として続きから行う。どちらでもなければ止めて experiment の名前を出す。
+- SQL warehouse は実行中のもの、次に serverless を選び、止まっていれば起動して待つ。アプリは warehouse を作らない。
+- 書き込みが 403 なら、テーブルの `SELECT` と `MODIFY` の付与が要ることを出す。テーブルと experiment は、送信先を外しても接続を削除しても消さない。
+
+## 未適合・未検証
+
+- 実アプリ（`run-dev.sh`）で、Databricks と Dahlia Server の両方へ、チャット・要約・ワーカーを起動するエージェントの実行を送る確認をしていない。
+- 共有テーブルを後から使う利用者（所有者でも catalog の `ALL PRIVILEGES` の持ち主でもない利用者）が、どの付与で設定と書き込みを通せるか。
+- workspace の OTLP 受け口の logs と metrics は、AWS の1つの workspace でしか試していない。
+- MLflow の Traces タブに、GenAI の属性からモデル名や token 数が出るか。
+- `dahlia.ts` の `otel_context` の受け渡しは、実際の Pi のワーカーで trace がつながるところまでは試していない（package 単体と bridge の各部分はテスト済み）。
+
+## 却下した案
+
+- Pi に送信先の token を渡して直接送る: token の更新のために Dahlia 用の差し込み口が package に残り、送信先の切り替えも止められない。
+- Zerobus: 利用者のサインインからテーブル単位の token を取れない（`all-apis` の scope での取り直しを含めて試した）。service principal を接続ごとに持たせる案は、利用者ごとの払い出しと付与が要る。
+- 利用者ごとのテーブル: 組織で横断して見られず、テーブルが利用者の数だけ増える。

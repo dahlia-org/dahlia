@@ -707,6 +707,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ErrorReportingService.start()
         MainActorHangMonitor.shared.start()
         UsageTelemetryService.shared.start()
+        OTelSettingsModel.shared.start()
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }

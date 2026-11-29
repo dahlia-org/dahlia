@@ -5,6 +5,7 @@ enum AgentProviderCapability: CaseIterable, Hashable {
     case mcp
     case calendar
     case storage
+    case tracing
 
     var title: String {
         switch self {
@@ -12,6 +13,7 @@ enum AgentProviderCapability: CaseIterable, Hashable {
         case .mcp: L10n.mcp
         case .calendar: L10n.calendar
         case .storage: L10n.agentProviderStorage
+        case .tracing: L10n.agentProviderTracing
         }
     }
 }

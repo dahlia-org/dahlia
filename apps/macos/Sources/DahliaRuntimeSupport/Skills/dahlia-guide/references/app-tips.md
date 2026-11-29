@@ -147,6 +147,17 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
   the provider's actual folder or volume. Databricks catalog/schema defaults belong to its provider account; Providers
   opens the shared selector, and Cloud Storage offers setup when unset. Choose New… in the schema list to create one.
   Backup creation is a Settings operation, not an AI chat or MCP tool.
+- Tracing / トレーシング: Agent > Advanced Settings > General / 一般 sends OpenTelemetry traces, metrics, and logs of
+  Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
+  counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
+  default. It sends model names, token counts, durations, tool names, and outcomes, never prompts, answers, tool
+  arguments or results, or file paths. Databricks needs the account's catalog/schema; Dahlia shares the tables
+  `dahlia_desktop_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
+  ID, creates an MLflow experiment named `dahlia-desktop-traces-<catalog>.<schema>` in the user's folder, and needs a
+  SQL warehouse the first time. Users who did not create the tables need SELECT and MODIFY on them. The
+  pi-otel-exporter card under Plugins / プラグイン is bundled and follows this setting. What fails to send is dropped.
+  Settings also reports partial rejections from the destination. Worker parent/link context is discarded across
+  destination or credential changes.
 
 ## What each kind of AI run can use
 

@@ -15,7 +15,7 @@ struct AgentProviderRegistrationView: View {
         var capabilities: [AgentProviderCapability] {
             switch self {
             case .subscription: [.models]
-            case .databricks: [.models, .mcp, .calendar, .storage]
+            case .databricks: [.models, .mcp, .calendar, .storage, .tracing]
             case .google: [.calendar, .storage]
             }
         }

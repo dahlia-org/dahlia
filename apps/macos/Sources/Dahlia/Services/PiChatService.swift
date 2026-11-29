@@ -285,6 +285,15 @@ actor PiChatService: CodexChatServicing {
     var chosenApprovalMethods: [String: CodexChatApprovalMethod] = [:]
     /// Inputs already delivered as a steer, by requester, user request, and retry key, so a retry is not delivered twice.
     var steeredRequests: [String: ChatRunRecord] = [:]
+    /// The W3C trace context of the thread tool call that queued a run, by run ID, and of calls that steered a running
+    /// run, by thread ID. pi-otel-exporter reads each once through `otel_context`. Memory only.
+    struct TraceContext: Sendable {
+        let traceparent: String
+        let generation: UUID
+    }
+
+    var traceParents: [UUID: TraceContext] = [:]
+    var traceLinks: [String: [TraceContext]] = [:]
     /// The last run each thread ended in this app session. Views compare it with the run they displayed.
     var settledRuns: [String: (accountID: String, runID: UUID, isScheduled: Bool)] = [:]
     var scheduledRuns: [String: ChatRunRecord] = [:]
@@ -1123,6 +1132,9 @@ actor PiChatService: CodexChatServicing {
                 }
                 if method == "botTool" {
                     return try await self.threadBotTool(payload, threadID: threadID, processID: processID)
+                }
+                if method == "otel_context" {
+                    return await self.traceContext(payload, threadID: threadID)
                 }
                 // Recorded even after the turn stopped, so the run does not stay running.
                 if method == "optimizerResult" {

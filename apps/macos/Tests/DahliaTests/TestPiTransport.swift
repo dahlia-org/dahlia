@@ -181,6 +181,7 @@ struct TestPiRuntime {
         },
         gatewayWorkspaces: @escaping @Sendable () -> [AgentMCPProvider] = { [] },
         contextStore: PiRuntimeContextStore? = nil,
+        collector: OTelCollector = .shared,
         transport: @escaping @Sendable (PiRuntimeService.LaunchOptions) -> TestPiTransport
     ) {
         let rootURL = FileManager.default.temporaryDirectory
@@ -209,6 +210,7 @@ struct TestPiRuntime {
                 }
                 return transport(options)
             },
+            collector: collector,
             tokenResolver: tokenResolver,
             dahliaCatalog: dahliaCatalog,
             modelChoices: modelChoices,

@@ -37,6 +37,7 @@ final class UsageTelemetryService {
     func record(_ event: UsageTelemetryEvent) {
         // 許可済みの内容を含まない値なので、送信の有無にかかわらずローカルログにも残す。
         Self.logger.notice("\(event.signalName) \(AppLogger.fields(event.parameters))")
+        OTelCollector.shared.recordUsage(event)
         guard isEnabled else { return }
         client.signal(event.signalName, parameters: event.parameters, floatValue: event.floatValue)
     }

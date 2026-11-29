@@ -221,6 +221,7 @@ private struct ProvidersExplainer: View {
         case mcp
         case calendar
         case storage
+        case tracing
 
         var title: String {
             switch self {
@@ -228,6 +229,7 @@ private struct ProvidersExplainer: View {
             case .mcp: L10n.mcp
             case .calendar: L10n.howItWorksProvidersCalendar
             case .storage: L10n.howItWorksProvidersStorage
+            case .tracing: L10n.agentProviderTracing
             }
         }
 
@@ -237,6 +239,7 @@ private struct ProvidersExplainer: View {
             case .mcp: "point.3.connected.trianglepath.dotted"
             case .calendar: "calendar"
             case .storage: "externaldrive"
+            case .tracing: "waveform.path.ecg"
             }
         }
 
@@ -246,6 +249,7 @@ private struct ProvidersExplainer: View {
             case .mcp: L10n.howItWorksProvidersMCPUsage
             case .calendar: L10n.howItWorksProvidersCalendarUsage
             case .storage: L10n.howItWorksProvidersStorageUsage
+            case .tracing: L10n.howItWorksProvidersTracingUsage
             }
         }
 
@@ -255,6 +259,7 @@ private struct ProvidersExplainer: View {
             case .mcp: .orange
             case .calendar: .red
             case .storage: .teal
+            case .tracing: .indigo
             }
         }
     }
@@ -265,13 +270,13 @@ private struct ProvidersExplainer: View {
                 name: "Databricks",
                 caption: L10n.howItWorksProvidersDatabricksCaption,
                 systemImage: "server.rack",
-                capabilities: [.model, .mcp, .calendar]
+                capabilities: [.model, .mcp, .calendar, .storage, .tracing]
             ),
             Provider(
                 name: L10n.howItWorksProvidersDahlia,
                 caption: L10n.howItWorksProvidersDahliaCaption,
                 systemImage: "person.crop.circle",
-                capabilities: [.model]
+                capabilities: [.model, .tracing]
             ),
             Provider(name: "Google", caption: L10n.howItWorksProvidersGoogleCaption, systemImage: "globe", capabilities: [.calendar, .storage]),
             Provider(name: "ChatGPT · Anthropic", caption: L10n.howItWorksProvidersSubscriptionCaption, systemImage: "key", capabilities: [.model]),

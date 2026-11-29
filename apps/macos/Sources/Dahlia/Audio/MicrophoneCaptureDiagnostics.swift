@@ -3,7 +3,7 @@ import Foundation
 import os
 
 final class MicrophoneCaptureDiagnostics: Sendable {
-    private static let logger = AppLogger(category: "MicrophoneCapture")
+    private static let logger = AppLogger(category: "MicrophoneCapture", isLocalOnly: true)
     private static let maximumSnapshotCount = 200
 
     static let shared = MicrophoneCaptureDiagnostics()

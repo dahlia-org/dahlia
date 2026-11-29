@@ -28,6 +28,7 @@ struct AgentPackageSettingsView: View {
                     autoReviewCard
                     webAccessCard
                     mcpElicitationCard
+                    otelExporterCard
                     hermesSkillsCard
                     ForEach(otherPackages, id: \.self) { source in
                         AgentMCPServiceCard(
@@ -124,6 +125,19 @@ struct AgentPackageSettingsView: View {
             isLocked: true
         ) {}
             .help(L10n.mcpElicitationBuiltIn)
+    }
+
+    /// Bundled with Dahlia; it is loaded while the OTel collector has a destination, which its settings choose.
+    private var otelExporterCard: some View {
+        AgentMCPServiceCard(
+            name: "pi-otel-exporter", comment: L10n.otelExporterPackageDescription, icon: Image(systemName: "waveform.path.ecg"),
+            isEnabled: .constant(OTelSettingsModel.shared.selection != nil), isLocked: true
+        ) {
+            Button(L10n.tracingSettings, systemImage: "gearshape") { navigation.agentSettingsTab = .general }
+                .labelStyle(.iconOnly)
+                .help(L10n.tracingSettings)
+                .buttonStyle(AgentMCPIconButtonStyle())
+        }
     }
 
     /// Bundled with Dahlia; Dahlia's extension always registers it, so it cannot be turned off.

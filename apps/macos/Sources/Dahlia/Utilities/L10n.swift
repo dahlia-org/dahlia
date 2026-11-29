@@ -3654,4 +3654,40 @@ extension L10n {
         bundle: bundle
     ) }
 
+    // MARK: Tracing
+
+    static var agentProviderTracing: String { String(localized: "settings.agents.providerTracing", bundle: bundle) }
+    static var howItWorksProvidersTracingUsage: String { String(localized: "help.howItWorks.providers.tracingUsage", bundle: bundle) }
+    static var tracingDestination: String { String(localized: "settings.tracing.destination", bundle: bundle) }
+    static var tracingDestinationNone: String { String(localized: "settings.tracing.destinationNone", bundle: bundle) }
+    static var tracingDescription: String { String(localized: "settings.tracing.description", bundle: bundle) }
+    static var tracingStatus: String { String(localized: "settings.tracing.status", bundle: bundle) }
+    static var tracingTables: String { String(localized: "settings.tracing.tables", bundle: bundle) }
+    static var tracingTraces: String { String(localized: "settings.tracing.traces", bundle: bundle) }
+    static var tracingLogs: String { String(localized: "settings.tracing.logs", bundle: bundle) }
+    static var tracingMetrics: String { String(localized: "settings.tracing.metrics", bundle: bundle) }
+    static var tracingNothingSent: String { String(localized: "settings.tracing.nothingSent", bundle: bundle) }
+    static var tracingWarehouseRequired: String { String(localized: "settings.tracing.warehouseRequired", bundle: bundle) }
+    static var tracingUnsupportedUserID: String { String(localized: "settings.tracing.unsupportedUserID", bundle: bundle) }
+    static var tracingNotSignedIn: String { String(localized: "settings.tracing.notSignedIn", bundle: bundle) }
+    static var tracingPermissionDenied: String { String(localized: "settings.tracing.permissionDenied", bundle: bundle) }
+    static var tracingSignalNotAccepted: String { String(localized: "settings.tracing.signalNotAccepted", bundle: bundle) }
+    static var tracingPartiallyRejected: String { String(localized: "settings.tracing.partiallyRejected", bundle: bundle) }
+    static var otelExporterPackageDescription: String { String(localized: "settings.agents.otelExporterPackageDescription", bundle: bundle) }
+    static var tracingSettings: String { String(localized: "settings.tracing.settings", bundle: bundle) }
+    static func tracingExperimentConflict(_ name: String) -> String {
+        String(format: String(localized: "settings.tracing.experimentConflict", bundle: bundle), name)
+    }
+
+    static func tracingRequestFailed(_ statusCode: Int) -> String {
+        String(format: String(localized: "settings.tracing.requestFailed", bundle: bundle), statusCode)
+    }
+
+    static func tracingLastSent(_ time: String) -> String {
+        String(format: String(localized: "settings.tracing.lastSent", bundle: bundle), time)
+    }
+
+    static func tracingDropped(_ count: Int) -> String {
+        String(format: String(localized: "settings.tracing.dropped", bundle: bundle), count)
+    }
 }
