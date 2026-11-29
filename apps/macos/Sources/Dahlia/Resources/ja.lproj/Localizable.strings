@@ -1742,6 +1742,7 @@
 "settings.agents.mcpElicitation.package" = "MCP サーバーがサインインや承認のページへ案内できるようにします。ページは URL を確認してから開き、終えると同じ操作をやり直します。";
 "settings.agents.mcpEvents.package" = "AI が MCP サーバーのイベントを購読できるようにします。たとえば、会議の文字起こしを保存されるたびに追えます。（ベータ）";
 "settings.agents.mcpElicitation.builtIn" = "Dahlia に組み込まれていて、常に有効です。";
+"settings.agents.sessionSlim.package" = "Pi のセッションファイルを小さく保ちます。ツールが返す PNG 画像を WebP に変換し、7 日間使っていないセッションを圧縮して、開くときに戻します。";
 "settings.agents.hermesSkills.package" = "会話からスキルを作成・更新し、使われないスキルを整理します。スキル用のツールと /learn も使えるようにします。";
 "settings.agents.hermesSkills.builtIn" = "Dahlia に組み込まれていて、常に有効です。設定 → エージェント → スキル → 自動最適化で「会話からスキルを更新する」と「自動で整理する」を個別にオフにできます。";
 "chat.approval.confirmation.title" = "MCP サーバーが確認を求めています。";
@@ -1951,6 +1952,7 @@
 "mcp.scopeUnavailable" = "選択したワークスペースが見つかりません。公開する範囲を選び直してください。";
 "mcp.otherApps" = "その他のアプリ（JSON）";
 "Chat resume state missing" = "このチャットの実行用ファイルがありません。履歴は表示できますが、続けるには新しいチャットを開始してください。";
+"Chat resume failed" = "このチャットの実行履歴を復元できませんでした。メッセージは送信していません。ファイルと保存済みの履歴は保持されています。再試行してください。解決しない場合は、圧縮ファイルを修復するか、新しいチャットを開始してください。";
 "Search meetings, screenshots, projects, and chats" = "ミーティング・スクリーンショット・プロジェクト・チャットを検索";
 
 "Version" = "バージョン";

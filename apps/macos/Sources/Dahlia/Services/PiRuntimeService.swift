@@ -135,6 +135,8 @@ actor PiRuntimeService {
         }
         let tokenResolver = tokenResolver
         let collector = collector
+        let resuming = Self.resumesSession(options)
+        let resumeReady = OSAllocatedUnfairLock(initialState: !resuming)
         let connection = PiRPCConnection(transport: transport) { method, payload in
             let payload = Self.scopedTracePayload(payload, generation: telemetry?.generation)
             switch method {
@@ -159,8 +161,10 @@ actor PiRuntimeService {
                     // Keep authentication failures distinct so callers can defer work and report a sanitized category.
                     throw PiRuntimeError.providerAuthenticationFailed(error.localizedDescription)
                 }
-            case "otel_context":
-                return await Self.telemetryContext(chatBridge, payload: payload, collector: collector, generation: telemetry?.generation)
+            case "otel_context", "sessionSlimReady":
+                return await Self.localSessionContext(
+                    method, payload: payload, ready: resumeReady, bridge: chatBridge, collector: collector, generation: telemetry?.generation
+                )
             case "memory", "skills_list", "skill_view", "skill_manage", "cronjob", "cronjobCommit", "scheduledTool",
                  "reviewTriage", "approvalCheck", "thread_list", "thread_search", "thread_read",
                  "thread_launch", "delegate_task", "task_status", "task_cancel", "thread_send", "thread_wait", "thread_interrupt",
@@ -183,6 +187,7 @@ actor PiRuntimeService {
         do {
             // RPC commands are handled only after Pi has loaded models.json and initialized its session.
             _ = try await connection.request("get_state", timeout: Self.controlTimeout)
+            try await Self.restoreSessionIfNeeded(connection, needed: resuming, ready: resumeReady)
             try await contextStore.waitUntilActive()
             try Task.checkCancellation()
         } catch {
@@ -194,6 +199,32 @@ actor PiRuntimeService {
             return try await connect(options, chatBridge: chatBridge)
         }
         return connection
+    }
+
+    private static func localSessionContext(
+        _ method: String,
+        payload: JSONValue,
+        ready: OSAllocatedUnfairLock<Bool>,
+        bridge: ChatBridge?,
+        collector: OTelCollector,
+        generation: UUID?
+    ) async -> JSONValue {
+        if method == "sessionSlimReady" {
+            ready.withLock { $0 = payload.objectValue?["success"]?.boolValue == true }
+            return .null
+        }
+        return await telemetryContext(bridge, payload: payload, collector: collector, generation: generation)
+    }
+
+    private static func resumesSession(_ options: LaunchOptions) -> Bool {
+        options.mode == .chat && options.arguments.contains("--session")
+    }
+
+    private static func restoreSessionIfNeeded(_ connection: PiRPCConnection, needed: Bool, ready: OSAllocatedUnfairLock<Bool>) async throws {
+        if needed {
+            _ = try await connection.request("prompt", ["message": .string("/session-slim reload")], timeout: controlTimeout)
+        }
+        guard ready.withLock({ $0 }) else { throw PiRuntimeError.rpcError(code: nil, message: L10n.chatResumeFailed) }
     }
 
     private static func scopedTracePayload(_ payload: JSONValue, generation: UUID?) -> JSONValue {
@@ -991,6 +1022,8 @@ actor PiRuntimeService {
         }
         environment.merge(options.environment) { $1 }
         environment["DAHLIA_PI_PROFILE"] = options.profile.rawValue
+        // pi-session-slim's archive pass converts and compresses sessions on up to four cores; keep them for the recording.
+        if AgentBackgroundActivity.isRecording { environment["PI_SESSION_SLIM_DAYS"] = "0" }
         try PiSandbox.validateSkillsSearchPath(agentURL: agentURL, searchPath: environment["PATH"] ?? "", cwd: options.cwd)
         if options.mode == .chat {
             let searchPath = environment["PATH"] ?? ""

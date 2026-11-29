@@ -1742,6 +1742,7 @@
 "settings.agents.mcpElicitation.package" = "Lets MCP servers send you to a page to sign in or approve. You check the URL before it opens, and the call runs again when you finish.";
 "settings.agents.mcpEvents.package" = "Lets the AI subscribe to events from MCP servers, for example to follow a Meeting's transcript as it is saved. (Beta)";
 "settings.agents.mcpElicitation.builtIn" = "Built into Dahlia and always on.";
+"settings.agents.sessionSlim.package" = "Keeps Pi's session files small: converts PNG images from tools to WebP, and compresses sessions unused for 7 days, restoring them when opened.";
 "settings.agents.hermesSkills.package" = "Keeps skills up to date from your conversations, retires unused ones, and adds skill tools and /learn.";
 "settings.agents.hermesSkills.builtIn" = "Built into Dahlia and always enabled. In Settings → Agent → Skills → Auto optimization, you can turn off “Update skills from conversations” and “Organize automatically” separately.";
 "chat.approval.confirmation.title" = "An MCP server needs your confirmation.";
@@ -1951,6 +1952,7 @@
 "mcp.scopeUnavailable" = "The selected workspace is no longer available. Choose the access scope again.";
 "mcp.otherApps" = "Other apps (JSON)";
 "Chat resume state missing" = "The runtime file for this chat is missing. You can view its history; start a new chat to continue.";
+"Chat resume failed" = "This chat's runtime history could not be restored. No message was sent. Its files and saved history have been kept. Try again; if restoration keeps failing, repair the archive or start a new chat.";
 "Search meetings, screenshots, projects, and chats" = "Search meetings, screenshots, projects, and chats";
 
 "Version" = "Version";

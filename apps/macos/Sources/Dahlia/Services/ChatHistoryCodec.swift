@@ -26,13 +26,16 @@ enum ChatHistoryCodec {
     }
 
     /// `startsFreshSession` marks the message `/clear` sent; Pi's session holds nothing before it.
-    static func user(_ inputs: [AgentInput], isSteer: Bool = false, startsFreshSession: Bool = false) -> JSONValue {
+    static func user(
+        _ inputs: [AgentInput], isSteer: Bool = false, startsFreshSession: Bool = false, piSessionID: String? = nil
+    ) -> JSONValue {
         let prompt = PiRuntimeService.prompt(PiChatService.textJoined(inputs))
         var blocks: [JSONValue] = [.object(["type": .string("text"), "text": prompt["message"] ?? .string("")])]
         blocks += prompt["images"]?.arrayValue ?? []
         let item = message(["role": .string("user"), "content": .array(blocks)], isSteer: isSteer)
         guard startsFreshSession, var record = item.objectValue else { return item }
         record["freshSession"] = .bool(true)
+        if let piSessionID { record["piSessionID"] = .string(piSessionID) }
         return .object(record)
     }
 
