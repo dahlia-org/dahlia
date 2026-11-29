@@ -30,7 +30,8 @@ test("needsReview lets reads and ordinary edits in the working directory or /tmp
   assert.equal(needsReview("mcp__x__get", {}, cwd, true), false);
   assert.equal(needsReview("edit", { path: "src/a.ts" }, cwd), false);
   assert.equal(needsReview("write", { path: "/tmp/scratch.txt" }, cwd), false);
-  for (const path of [".env", "src/.git/config", "../outside.txt", "/tmp/../etc/hosts", "linked/hosts"]) {
+  assert.equal(needsReview("write", { path: "../etc/hosts" }, "/usr"), true);
+  for (const path of [".env", "src/.git/config", "/tmp/../etc/hosts", "linked/hosts"]) {
     assert.equal(needsReview("write", { path }, cwd), true, path);
   }
   assert.equal(needsReview("bash", { command: "ls" }, cwd), true);
