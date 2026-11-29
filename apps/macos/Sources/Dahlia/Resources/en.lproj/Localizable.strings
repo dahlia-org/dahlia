@@ -1838,7 +1838,7 @@
 
 "backup.storage.invalidResponse" = "The destination returned an unexpected response.";
 
-"google.driveDisclosure.overview" = "Dahlia manages backups in folders it creates in Google Drive. It creates these folders, uploads the backups you create, and lists, downloads, and deletes them. Cloud Storage shows the destination path.";
+"google.driveDisclosure.overview" = "Dahlia manages backups in folders it creates in Google Drive. It creates these folders, uploads the backups you create, and lists, downloads, and deletes them. Cloud Storage shows the parent Drive folder. Backups are stored in its backup subfolder.";
 
 "google.driveDisclosure.access" = "Google grants access only to the folders and files Dahlia creates. Dahlia cannot see your other Drive files.";
 
@@ -2326,9 +2326,9 @@
 "settings.storage.open" = "Cloud Storage Settings…";
 "settings.storage.locations" = "Storage Locations";
 "settings.storage.noProviders" = "No provider offers storage. Add Google or Databricks.";
-"settings.storage.googleDrivePath" = "My Drive/%@/backup";
-"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<user ID>/backup";
-"settings.storage.intro" = "Shows the Google Drive folder and Databricks volume where backups are kept.";
+"settings.storage.googleDrivePath" = "My Drive/%@";
+"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<user ID>";
+"settings.storage.intro" = "Shows the Google Drive folder and Databricks volume that Dahlia uses.";
 "settings.storage.locationChangeDescription" = "Folders and volumes have fixed names and are created on the first upload. Databricks needs a catalog and schema before it can be used.";
 
 /* Databricks provider namespace */

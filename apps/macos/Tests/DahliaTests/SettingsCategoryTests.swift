@@ -9,7 +9,7 @@ import Foundation
     struct SettingsCategoryTests {
         @Test
         func storageHasItsOwnSearchableAndPersistentPage() throws {
-            #expect(SettingsGroup.data.categories.contains(.storage))
+            #expect(SettingsGroup.accounts.categories.contains(.storage))
             #expect(!SettingsGroup.app.categories.contains(.storage))
             #expect(SettingsCategory.storage.label == L10n.cloudStorage)
             #expect(SettingsNavigation.visibleSelection(.storage) == .storage)
@@ -51,9 +51,9 @@ import Foundation
         @Test
         func accountAndWorkspacePreferencesHaveSeparateDestinations() {
             // Every group below uses provider accounts, so they come first and belong to none of them.
-            #expect(SettingsGroup.allCases.first?.categories == [.providers])
+            #expect(SettingsGroup.allCases.first?.categories == [.providers, .storage])
             #expect(SettingsGroup.meetings.categories == [.meetings, .calendar, .meetingLinks])
-            #expect(SettingsGroup.data.categories == [.workspace, .storage, .backups, .search])
+            #expect(SettingsGroup.data.categories == [.workspace, .backups, .search])
             #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .memory, .schedules, .agents])
             #expect(SettingsGroup.developer.categories == [.dahliaMCP, .audioDiagnostics])
             // The page is named for what it sets, and is still found by the group's word.

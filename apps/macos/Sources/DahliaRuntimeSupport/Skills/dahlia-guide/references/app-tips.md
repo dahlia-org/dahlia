@@ -2,8 +2,8 @@
 
 UI names are given as English / Japanese. Settings opens with Cmd+, or from the menu bar item. Its sidebar groups are
 Accounts / アカウント (Providers / プロバイダー: every sign-in that models, connectors, calendars, cloud storage, and backups
-choose among), This Mac / このMac (General, Appearance, Permissions), Meetings / ミーティング (Recording & Transcription /
-録音と文字起こし, Calendar, Meeting Links), Data / データ (Workspace, Cloud Storage, Backups, Search), Agent / エージェント
+choose among; Cloud Storage / クラウドストレージ: the Drive folder and volume each provider keeps), This Mac / このMac (General, Appearance, Permissions), Meetings / ミーティング (Recording & Transcription /
+録音と文字起こし, Calendar, Meeting Links), Data / データ (Workspace, Backups, Search), Agent / エージェント
 (Models, Connectors, Skills, Memory, Schedules / 定期実行, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
@@ -158,8 +158,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   the save appear on the Backups page without asking you to create another backup. Choose This Mac Only
   to retain local generations, or a Google/Databricks provider account for cloud backups. Cloud creation and restore use
   temporary transfer copies and extracted validation files, removed when finished or cancelled; files left by an
-  interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Data shows
-  the provider's actual folder or volume. Databricks catalog/schema defaults belong to its provider account; Providers
+  interruption are cleared on the next launch. Retained local generations and pre-restore safety backups remain available. Cloud Storage under Accounts shows
+  the provider's actual folder or volume; backups go in its `backup` folder. Databricks catalog/schema defaults belong to its provider account; Providers
   opens the shared selector, and Cloud Storage offers setup when unset. Choose New… in the schema list to create one.
   Backup creation is a Settings operation, not an AI chat or MCP tool.
 - Tracing / トレーシング: Agent > Runtime Environment > Pi & Chat / 実行環境 > Pi とチャット sends OpenTelemetry traces, metrics, and logs of

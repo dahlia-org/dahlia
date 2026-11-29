@@ -57,12 +57,12 @@ import Synchronization
         }
 
         @Test
-        func backupPathNamesTheUsersVolumeWithoutTouchingIt() async throws {
+        func volumePathNamesTheUsersVolumeWithoutTouchingIt() async throws {
             let (storage, session) = storage { request in
                 request.url!.path == "/api/2.0/preview/scim/v2/Me" ? Self.me : StorageStubURLProtocol.Response(status: 500)
             }
             defer { finish(session) }
-            #expect(try await storage.backupPath() == "/Volumes/main/dahlia/user_data_42/backup")
+            #expect(try await storage.volumePath() == "/Volumes/main/dahlia/user_data_42")
             #expect(StorageStubURLProtocol.requests(host: host).map { $0.url!.path } == ["/api/2.0/preview/scim/v2/Me"])
         }
 

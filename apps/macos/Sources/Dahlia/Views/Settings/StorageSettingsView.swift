@@ -12,12 +12,12 @@ struct StorageSettingsView: View {
             Section {
                 ForEach(googleAccounts.controllers) { google in
                     StorageLocationRow(title: google.displayName, icon: .googleLogo, accountID: google.id) {
-                        try await ProviderAccount.google(connectionID: google.id).backupLocationDescription()
+                        try await ProviderAccount.google(connectionID: google.id).storageLocationDescription()
                     }
                 }
                 ForEach(workspaceSettings.databricksConnections) { connection in
                     StorageLocationRow(title: connection.displayName, icon: .databricksLogo, accountID: connection.id) {
-                        try await ProviderAccount.databricks(connectionID: connection.id).backupLocationDescription()
+                        try await ProviderAccount.databricks(connectionID: connection.id).storageLocationDescription()
                     } unset: {
                         Button(L10n.databricksCatalogSchemaEdit) { navigation.editDatabricksCatalogSchema(for: connection) }
                             .buttonStyle(.dahlia())
@@ -74,7 +74,14 @@ private struct StorageLocationRow<Unset: View>: View {
             if isLoaded, location == nil { unset }
         } label: {
             Label {
-                Text(title)
+                HStack(spacing: 6) {
+                    Text(title)
+                    // What the location is used for; backups are its only use today.
+                    Text(L10n.backups)
+                        .font(.dahliaSecondary)
+                        .foregroundStyle(.secondary)
+                        .dahliaChipSurface()
+                }
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.orange)
                 } else if let location {

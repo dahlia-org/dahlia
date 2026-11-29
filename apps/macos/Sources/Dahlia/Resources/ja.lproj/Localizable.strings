@@ -1838,7 +1838,7 @@
 
 "backup.storage.invalidResponse" = "保存先から想定外の応答が返りました。";
 
-"google.driveDisclosure.overview" = "Dahliaは、Google Driveで自分が作成するフォルダにバックアップを置きます。フォルダを作り、作成したバックアップをアップロードし、一覧・ダウンロード・削除を行います。保存場所はクラウドストレージに表示します。";
+"google.driveDisclosure.overview" = "Dahliaは、Google Driveで自分が作成するフォルダにバックアップを置きます。フォルダを作り、作成したバックアップをアップロードし、一覧・ダウンロード・削除を行います。クラウドストレージには親のDriveフォルダを表示します。バックアップはその中のbackupフォルダに保存します。";
 
 "google.driveDisclosure.access" = "Google が許可するのは、Dahlia が作ったフォルダとファイルだけです。Drive のほかのファイルは Dahlia から見えません。";
 
@@ -2326,9 +2326,9 @@
 "settings.storage.open" = "クラウドストレージ設定…";
 "settings.storage.locations" = "保存場所";
 "settings.storage.noProviders" = "ストレージを使えるプロバイダーがありません。Google か Databricks を追加してください。";
-"settings.storage.googleDrivePath" = "マイドライブ/%@/backup";
-"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<利用者 ID>/backup";
-"settings.storage.intro" = "バックアップを置く Google ドライブのフォルダと Databricks の volume を表示します。";
+"settings.storage.googleDrivePath" = "マイドライブ/%@";
+"settings.storage.databricksVolumePath" = "/Volumes/%@/%@/user_data_<利用者 ID>";
+"settings.storage.intro" = "Dahlia が使う Google ドライブのフォルダと Databricks の volume を表示します。";
 "settings.storage.locationChangeDescription" = "フォルダと volume は決まった名前で、最初のアップロードのときに作ります。Databricks はカタログとスキーマを設定するまで使えません。";
 
 /* Databricks provider namespace */
