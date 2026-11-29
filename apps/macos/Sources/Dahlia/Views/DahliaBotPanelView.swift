@@ -174,10 +174,14 @@ struct DahliaBotPanelView: View {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
         .disabled(!model.areModelSettingsLoaded)
+        let toolSettingsAgentID = model.agentID
         AgentWorkerToolsList(
             servers: model.workerToolServers,
-            denied: Binding(get: { model.workerDeniedTools }, set: { model.setWorkerDeniedTools($0) })
+            denied: Binding(get: { model.workerDeniedTools }, set: {
+                if model.agentID == toolSettingsAgentID { model.setWorkerDeniedTools($0) }
+            })
         )
+        .id(toolSettingsAgentID)
         .disabled(!model.areModelSettingsLoaded)
         soulSection(deleting: agent)
     }

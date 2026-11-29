@@ -26,7 +26,10 @@ struct AgentEditorView: View {
     }
 
     private var card: some View {
-        let draft = Binding(get: { model.draft ?? .init() }, set: { model.draft = $0 })
+        let draft = Binding(get: { model.draft ?? .init() }, set: {
+            // A disappearing text field may commit after the card was cancelled.
+            if model.draft != nil { model.draft = $0 }
+        })
         let isNew = model.draft?.id == nil
         return ZStack {
             DahliaModalBackdrop(action: cancel)

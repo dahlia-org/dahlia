@@ -6,6 +6,7 @@ struct AgentWorkerToolsList: View {
     @Binding var denied: [String]
 
     @State private var text = ""
+    @State private var hasPendingText = false
     @FocusState private var isEditingText: Bool
 
     var body: some View {
@@ -14,9 +15,13 @@ struct AgentWorkerToolsList: View {
                 Toggle(isOn: Binding(
                     get: { !option.patterns.allSatisfy(denied.contains) },
                     set: { allowed in
+                        if isEditingText { commitText() }
                         denied = allowed
                             ? denied.filter { !option.patterns.contains($0) }
                             : denied + option.patterns.filter { !denied.contains($0) }
+                        // The outside-click callback runs after the switch's action; keep its commit up to date.
+                        text = denied.joined(separator: ", ")
+                        isEditingText = false
                     }
                 )) {
                     Label(option.title, systemImage: option.systemImage)
@@ -29,13 +34,18 @@ struct AgentWorkerToolsList: View {
             Text(L10n.agentWorkerToolsAllowedHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
         }
         Section {
-            TextField(L10n.agentWorkerToolsPatterns, text: $text, prompt: Text(verbatim: "mcp__slack__*, bash"), axis: .vertical)
+            TextField(L10n.agentWorkerToolsPatterns, text: Binding(get: { text }, set: {
+                text = $0
+                hasPendingText = true
+            }), prompt: Text(verbatim: "mcp__slack__*, bash"), axis: .vertical)
                 .font(.dahliaBody.monospaced())
                 .focused($isEditingText)
+                .dismissOnOutsideClick { isEditingText = false }
                 .onSubmit(commitText)
                 .onChange(of: isEditingText) { _, isEditing in
                     if !isEditing { commitText() }
                 }
+                .onDisappear(perform: commitText)
                 // A switch or a saved value replaces the text, except while the user is typing it.
                 .onChange(of: denied, initial: true) { _, denied in
                     if !isEditingText { text = denied.joined(separator: ", ") }
@@ -48,6 +58,8 @@ struct AgentWorkerToolsList: View {
     }
 
     private func commitText() {
+        guard hasPendingText else { return }
+        hasPendingText = false
         let patterns = AgentWorkerTools.patterns(text)
         if patterns != denied { denied = patterns }
         text = patterns.joined(separator: ", ")

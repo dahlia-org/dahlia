@@ -2279,7 +2279,7 @@
 "bots.templateGallery" = "エージェントのテンプレート";
 "bots.templateBlank" = "空のエージェント";
 "bots.templateUse" = "テンプレートを使う";
-"bots.template.supervisor.summary" = "メール・Slack・カレンダーに届いたものを振り分け、必要な仕事をタスクに任せます。";
+"bots.template.supervisor.summary" = "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。";
 "bots.template.liveMeetingAssistant.summary" = "会議を追いかけて要約を続け、知らない用語や話題を調べます。";
 "bots.workerTools" = "ワーカーのツール";
 "bots.workerTools.allowed" = "許可するツール";

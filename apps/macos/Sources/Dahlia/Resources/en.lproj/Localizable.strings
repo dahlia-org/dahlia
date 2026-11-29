@@ -2279,7 +2279,7 @@
 "bots.templateGallery" = "Agent templates";
 "bots.templateBlank" = "Blank agent";
 "bots.templateUse" = "Use template";
-"bots.template.supervisor.summary" = "Routes what arrives in your mail, Slack, and calendar, and hands the work to Tasks.";
+"bots.template.supervisor.summary" = "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.";
 "bots.template.liveMeetingAssistant.summary" = "Follows a meeting with running summaries and looks up the terms and topics you may not know.";
 "bots.workerTools" = "Worker tools";
 "bots.workerTools.allowed" = "Allowed tools";

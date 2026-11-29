@@ -226,6 +226,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 Help > Chat and agent differences / チャットとエージェントの違い shows this in the app.
 
+The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
+and sends follow-up instructions, routing work from mail, Slack, and calendar.
+
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
@@ -235,7 +238,7 @@ and its approval mode is never looser than its parent's.
 
 Worker tools / ワーカーのツール denies tools to an agent's workers and the subagents they delegate to. It separates
 Allowed tools / 許可するツール (common permission switches) from Detailed deny settings / 詳細な禁止設定 (free-form patterns).
-Matching deny patterns take priority even when a switch is on. Denied tools /
+Click outside the patterns field to finish editing and save it. Matching deny patterns take priority even when a switch is on. Denied tools /
 禁止するツール holds comma-separated Pi tool-name patterns, where `*` matches anything (`mcp__slack__*` for a whole
 connector, `mcp__slack__post_*` for some of its tools). The switches (Change files / ファイルの変更, Run commands /
 コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove
