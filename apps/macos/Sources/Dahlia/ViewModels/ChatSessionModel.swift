@@ -49,10 +49,14 @@ final class ChatSessionModel: Identifiable {
     private(set) var needsRestore: Bool
     var isGenerating = false
     private var operationErrorMessage: String?
+    private var modelPreparationErrorMessage: String?
 
     var errorMessage: String? {
-        get { operationErrorMessage ?? failedSubmission?.message }
-        set { operationErrorMessage = newValue }
+        get { operationErrorMessage ?? failedSubmission?.message ?? modelPreparationErrorMessage }
+        set {
+            operationErrorMessage = newValue
+            modelPreparationErrorMessage = nil
+        }
     }
 
     var noticeMessage: String?
@@ -223,6 +227,8 @@ final class ChatSessionModel: Identifiable {
     }
 
     func prepare(forceRefresh: Bool = false) async {
+        modelPreparationErrorMessage = nil
+        if forceRefresh { errorMessage = nil }
         // A chat that was hidden when the models changed (it missed `modelsDidChange`) lists the new ones when it shows.
         let modelsGeneration = PiRuntimeService.modelsGeneration.withLock { $0 }
         guard models.isEmpty
@@ -230,7 +236,6 @@ final class ChatSessionModel: Identifiable {
             || preparedModelsGeneration != modelsGeneration
         else { return }
         isLoading = true
-        errorMessage = nil
         defer {
             isLoading = false
             unsubscribeIfPossible()
@@ -238,18 +243,19 @@ final class ChatSessionModel: Identifiable {
         do {
             let loadedModels = try await service.models(forceRefresh: forceRefresh)
             models = loadedModels
+            modelPreparationErrorMessage = nil
             preparedModelsGeneration = modelsGeneration
             resolveSelections()
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            modelPreparationErrorMessage = error.localizedDescription
         }
     }
 
     func restore() async {
         guard !isRestoring else { return }
-        guard let backendThreadID, messages.isEmpty else {
+        guard let backendThreadID, messages.isEmpty, !hasPendingGenerationWork else {
             await prepare()
             return
         }
@@ -274,6 +280,7 @@ final class ChatSessionModel: Identifiable {
             async let restoredThread = service.resumeThread(id: backendThreadID)
             let (models, thread) = try await (availableModels, restoredThread)
             try await ensureThreadLease(thread.id)
+            guard !hasPendingGenerationWork, messages.isEmpty else { return }
             self.models = models
             apply(thread)
             restoreApprovalMethod(
@@ -687,6 +694,7 @@ extension ChatSessionModel {
         images: [ChatImageAttachment] = [],
         context: ChatContext?,
         includesCurrentContext: Bool,
+        meetingTarget: ChatMeetingTarget?,
         responseID: String,
         approvalMethod: ChatApprovalMethod,
         submissionID: UUID
@@ -713,7 +721,8 @@ extension ChatSessionModel {
                 recordFailedSubmission(
                     text: text,
                     images: images,
-                    includesCurrentContext: includesCurrentContext
+                    includesCurrentContext: includesCurrentContext,
+                    meetingTarget: meetingTarget
                 )
                 return false
             }
@@ -755,7 +764,8 @@ extension ChatSessionModel {
             let submission = ChatManualSubmission(
                 text: text ?? "",
                 images: images,
-                includesCurrentContext: includesCurrentContext
+                includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             )
             lastSubmittedText = submission.text
             lastManualSubmission = submission
@@ -812,7 +822,8 @@ extension ChatSessionModel {
                 recordFailedSubmission(
                     text: text,
                     images: images,
-                    includesCurrentContext: includesCurrentContext
+                    includesCurrentContext: includesCurrentContext,
+                    meetingTarget: meetingTarget
                 )
             }
 
@@ -827,7 +838,8 @@ extension ChatSessionModel {
             recordFailedSubmission(
                 text: text,
                 images: images,
-                includesCurrentContext: includesCurrentContext
+                includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             )
             updateLimiter.submit(force: true)
             completeTurnResponse(responseID: responseID, accumulator: accumulator)
@@ -1349,11 +1361,17 @@ extension ChatSessionModel {
         failedSubmission = nil
     }
 
-    func recordFailedSubmission(text: String?, images: [ChatImageAttachment] = [], includesCurrentContext: Bool = true) {
+    func recordFailedSubmission(
+        text: String?,
+        images: [ChatImageAttachment] = [],
+        includesCurrentContext: Bool = true,
+        meetingTarget: ChatMeetingTarget? = nil
+    ) {
         if text?.nilIfBlank != nil || !images.isEmpty {
             recordFailedManualSubmission(ChatManualSubmission(
                 startsFreshSession: preparingSubmission?.input.startsFreshSession == true,
-                text: text ?? "", images: images, includesCurrentContext: includesCurrentContext
+                text: text ?? "", images: images, includesCurrentContext: includesCurrentContext,
+                meetingTarget: meetingTarget
             ))
         }
     }

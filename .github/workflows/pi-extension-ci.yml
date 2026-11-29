@@ -8,6 +8,7 @@ on:
       - "apps/macos/Sources/Dahlia/Resources/*.lproj/Localizable.strings"
       - "apps/macos/pi-extension-tests/**"
       - "packages/pi-otel-exporter/**"
+      - "packages/pi-session-slim/**"
   push:
     branches:
       - main
@@ -17,6 +18,7 @@ on:
       - "apps/macos/Sources/Dahlia/Resources/*.lproj/Localizable.strings"
       - "apps/macos/pi-extension-tests/**"
       - "packages/pi-otel-exporter/**"
+      - "packages/pi-session-slim/**"
 
 concurrency:
   group: pi-extension-ci-${{ github.ref }}
@@ -65,4 +67,26 @@ jobs:
           cache-dependency-path: packages/pi-otel-exporter/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       # Fails when the bundle committed to the app's PiExtension resources is stale, then runs the tests.
+      - run: pnpm check
+
+  pi-session-slim:
+    name: pi-session-slim
+    runs-on: macos-26
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/pi-session-slim
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+          run_install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: packages/pi-session-slim/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # Fails when the bundle committed to the app's PiExtension resources is stale, then runs upstream's tests.
       - run: pnpm check

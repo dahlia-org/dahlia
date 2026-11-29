@@ -83,8 +83,7 @@ struct MeetingDetailNavigationBar: View {
         HStack(spacing: 12) {
             DetailTabBar(
                 selection: $selection,
-                viewModel: viewModel,
-                showsCanvas: showsCanvas
+                viewModel: viewModel
             )
 
             Spacer(minLength: 0)

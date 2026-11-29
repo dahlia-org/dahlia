@@ -17,7 +17,7 @@
 | Skill | 担当 |
 | --- | --- |
 | dahlia-guide | 要約の入力・スクリーンショット選別・プロンプトの仕組みと、アプリの使い方・設定の案内 |
-| meeting-canvas | 会議の Canvas を、変わったブロックだけを送って描き続ける手順と例。read-only では一覧・取得から除く |
+| meeting-canvas | 会議の Canvas を、変わったブロックだけを送って描き続ける手順と、カードの羅列にしないためのデザインの原則、会議の種類ごとのページ例、`html` ブロックの実装例（タイムライン・フロー・2 軸・棒）。read-only では一覧・取得から除く |
 | meeting-live-follow（ベータ） | 1件の会議の確定文字起こしを `transcript.segment.finalized` の購読で、保存されるたびに追う。置き換えを受けたら蓄積を作り直す。購読できない client では、使えないことを伝える |
 | meeting-reviewer | 1件の会議を目的に照らして振り返り、タイムスタンプ付きで改善点を示す |
 | meeting-search | 検索パラメーター（`ical_uid`・`attendee`・Project・期間）の使い分けと検索シナリオ |

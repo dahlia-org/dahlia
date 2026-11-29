@@ -104,6 +104,23 @@ import WebKit
             #expect(try Self.error([]) == "operations must contain 1 to 50 items")
         }
 
+        /// The bundled skill's worked examples are what agents copy, so each must be a valid first call.
+        @Test
+        func bundledSkillExamplesAreValidCalls() throws {
+            let skill = try #require(DahliaBundledSkills.url(named: "meeting-canvas"))
+            var count = 0
+            for path in ["SKILL.md", "references/patterns.md", "references/html-recipes.md"] {
+                let content = try String(contentsOf: skill.appending(path: path), encoding: .utf8)
+                for match in content.matches(of: /```json\n([\s\S]*?)```/) {
+                    let call = try #require(JSONDecoder().decode(JSONValue.self, from: Data(match.1.utf8)).objectValue)
+                    var canvas = MeetingCanvas()
+                    try canvas.apply(#require(call["operations"]?.arrayValue))
+                    count += 1
+                }
+            }
+            #expect(count == 10)
+        }
+
         @Test
         func canvasLimitsBlocksAndBytes() throws {
             var canvas = MeetingCanvas()

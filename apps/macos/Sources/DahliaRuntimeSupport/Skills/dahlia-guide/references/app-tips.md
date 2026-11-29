@@ -80,14 +80,18 @@ The Notes / ノート tab (Cmd+2) of a Meeting is a document you can write in du
 sent to the summary when the summary is generated, so write the goal, background, or correct names there first.
 Notes stay on the Mac and are not available through MCP.
 
-Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas (only when the Meeting
-has one).
+Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas.
 
 ## Canvas
 
 The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
-numbers. It appears once an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
-`update_meeting_canvas` (see the `meeting-canvas` skill), and it updates while you watch, including during recording.
+numbers. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
+`update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
+chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
+creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
+If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+The Canvas updates
+while you watch, including during recording.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
 is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`
@@ -109,6 +113,7 @@ network.
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
+  Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
@@ -145,6 +150,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   Databricks, Unity Gateway, Dahlia account, Google).
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
+- Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
+  previous unsent composer work, queued input, or active request accessible in a separate window.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
@@ -152,6 +159,14 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
   会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
+- The same Plugins page shows `pi-session-slim` as built in and always on. In chat it stores PNG images that tools return
+  as lossy WebP (quality 80; this cannot be undone) and compresses sessions unused for 7 days, restoring one when its thread
+  is opened again. Chat processes launched during recording skip automatic archiving; starting a recording later does
+  not stop a scheduled or running archive pass. `/session-slim` shows its status; `/session-slim run [days]` and
+  `/session-slim restore` archive or restore by hand.
+  User attachments keep their original image bytes. If startup restoration fails, chat stops with an error and keeps
+  its files and saved history. `/clear` keeps the Dahlia thread and history, and uses a new Pi session for the next
+  accepted message. Old Pi files remain intact; restoring them does not change the thread’s current session.
 - Dahlia MCP (Developer / 開発者向け): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.

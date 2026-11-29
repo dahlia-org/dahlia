@@ -288,8 +288,13 @@
                 #expect(thread.messages.filter { $0.role == .user }.map(\.startsFreshSession) == [true, true])
                 let launches = fixture.pi.launches.all.filter { $0.profile == .intake }
                 #expect(launches.count == 2 && launches.allSatisfy {
-                    $0.arguments.contains("--session-id") && $0.arguments.contains(fixture.source) && !$0.arguments.contains("--no-session")
+                    $0.arguments.contains("--session-id") && !$0.arguments.contains("--no-session")
                 })
+                let sessionIDs = launches.compactMap { launch in
+                    launch.arguments.firstIndex(of: "--session-id").map { launch.arguments[$0 + 1] }
+                }
+                #expect(Set(sessionIDs).count == 2 && !sessionIDs.contains(fixture.source))
+                #expect(try ChatThreadStore(dbQueue: fixture.db).piSessionID(threadID: fixture.source) == sessionIDs.last)
                 let runs = try await fixture.db.read {
                     try ChatRunRecord.fetchAll($0, sql: "SELECT * FROM chat_runs WHERE threadID=?", arguments: [fixture.source])
                 }

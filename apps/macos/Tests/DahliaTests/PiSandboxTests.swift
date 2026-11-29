@@ -483,5 +483,20 @@ import Foundation
             #expect(header?["cwd"]?.stringValue == "/new" && header?["id"]?.stringValue == "s")
             #expect(lines[1] == rest)
         }
+
+        @Test
+        func anArchivedThreadUpdatesItsStubBeforePiValidatesTheWorkingDirectory() throws {
+            let file = FileManager.default.temporaryDirectory.appending(path: "PiSandboxTests-\(UUID()).jsonl")
+            let archive = URL(fileURLWithPath: file.path + ".zst")
+            defer { for url in [file, archive] { try? FileManager.default.removeItem(at: url) } }
+            let stub = Data((#"{"type":"session","id":"s","cwd":"/old"}"# + "\n").utf8)
+            try stub.write(to: file)
+            try Data().write(to: archive)
+            try PiChatSessionFiles.setWorkingDirectory(URL(fileURLWithPath: "/new"), in: file)
+            let header = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: file))
+            #expect(header.objectValue?["cwd"]?.stringValue == "/new")
+            #expect(FileManager.default.fileExists(atPath: archive.path))
+        }
+
     }
 #endif

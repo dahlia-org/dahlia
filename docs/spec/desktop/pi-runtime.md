@@ -108,6 +108,11 @@ AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsu
 未読は 1000 件まで保持する。push または `maxEvents` を無視した poll のバッチが上限を超えたら、保存済みの未読を残して理由付きの `ended` で終了する。未読を読み切ってから返された cursor で再購読する。poll のバッチ途中で上限になった場合は直前のバッチの cursor を返すため、一部が再送される。
 stream の開始待ちだけに呼び出し元のキャンセルと 30 秒の期限を適用する。`active` 後は購読が transport request を所有し、解除・切断・終了時に stdio 向けの取消通知と HTTP/SSE 向けの request signal の中断を行う。
 イベントは AI のターン中にだけ読める。届いたイベントでアイドルのチャットを起こすことはしない。webhook の配信、切断後の自動の再購読は持たない。
+`pi-session-slim` は Dahlia が `packages/pi-session-slim` から `PiExtension/pi-session-slim` に bundle して同梱する Pi package で、Dahlia の extension がチャット process にだけ常に登録する（2026-11-30 ユーザー依頼）。
+カードはスイッチをオンのまま固定して表示する。Pi の `settings.json` には登録しない。ツールが返す PNG を品質 80 の WebP にしてから session と model に渡し、7 日間更新のない session を zstd で圧縮して、開くときに Pi の中で復元する。
+ユーザー添付画像は圧縮時も元の bytes を保持する。`/clear` は別の Pi session に切り替えるため、旧 session の圧縮・復元は現在の session の選択に影響しない。
+既存 session の再開は Pi 内の再読み込み成功を確認してから送信を受け付ける。起動時の復元が失敗・取消・時間切れになった場合はチャットを開始せずエラーを表示し、stub と圧縮ファイル、保存済みのチャット履歴を保持する。
+録音中に起動したチャット process は自動の圧縮をしない（`PI_SESSION_SLIM_DAYS=0`）。圧縮済みの session（隣に `.jsonl.zst` がある `.jsonl`）も起動前に stub の `cwd` を今の作業フォルダにし、復元した直後にも Dahlia の extension が header の `cwd` を process の作業フォルダにする。
 `pi-otel-exporter` は Dahlia が `PiExtension/pi-otel-exporter` に同梱する Pi package で、トレーシングの送信先があるときだけ、チャットと要約の process に `-e` で読み込む。
 カードはスイッチを送信先の有無に合わせて固定して表示し、設定ボタンは「データ → トレーシング」を開く。Pi の `settings.json` には登録しない。
 起動時の `OTEL_*` の環境変数、合言葉の扱い、`dahlia.ts` が使う bridge の `otel_context` は [トレーシング](tracing.md) に従う。
@@ -287,7 +292,7 @@ Local／Server Account に共通で、Private Web／Electron、Local／Server MC
 チャットは作業フォルダで動く（2026-11-11 ユーザー承認）。作業フォルダは「エージェント」>「実行環境」>「セキュリティ」で設定し（`piWorkingDirectory.local`）、
 既定は `~/Dahlia`（development profile は `~/Dahlia-Development`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
 ホームフォルダ自身、それを含むフォルダ、`~/Library` とその中、`~/.dahlia` とその中、相対 path、Pi を探して起動するときの PATH の folder を含むフォルダ（`pi` を置き換えたり、`node` より先に見つかるコマンドを置いたりできる）は、チャットの起動時に拒否する。`~/Documents` は macOS がアクセス許可を求め、iCloud に同期されうるので使わない。フォルダはなければ作る。
-Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える。設定の変更は次に起動する chat process から効く。
+Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える（`pi-session-slim` が圧縮した session は復元後に書き換える）。設定の変更は次に起動する chat process から効く。
 以前の `Application Support/<profile>/CodexChatWorkspace/<Workspace ID>` は使わず、削除もしない。
 
 Pi に渡す tool は `read`・`ls`・`write`・`edit`・`bash`・`mcp__dahlia__*` と、アカウントに登録した MCP server の tool（2026-11-11 ユーザー承認）。`grep`・`find` は渡さない。
@@ -440,7 +445,7 @@ Pi の応答を保存済みの Thread に Pi ファイルがなければ閲覧�
 スラッシュ候補で `/clear` を選ぶ（または入力して送る）と Pi には送らず、次に受け付けたメッセージから同じ Thread ID の新しい Pi session を始める。待機中は入力欄の上に表示し、そこから取り消せる。
 切り替え指定はそのメッセージに属し、先にキューへ入れた入力には適用しない。キュー内の編集・開始前の失敗後の再試行でも保持し、該当入力を削除すれば取り消せる。キュー内では該当入力に新しいセッションの表示を付ける。先の入力が失敗した場合は、エラー表示の「スキップして続行」でその入力を再送せず、切り替え指定と後続入力を残して待機列を順に進められる。切り替え指定を持つ入力自体が保存前に失敗した場合は、新しい入力も待機列へ入れ、スキップ時にその先頭へ指定を引き継ぐ。保存済みの指定は引き継がない。未確定の切り替えが失敗した状態と理由はモデル一覧の再読込では消さず、再試行またはスキップを選ぶまで自動送信・待機列の再開・「今すぐ送信」を止める。
 「今すぐ送信」でも切り替えの入力と前後の入力は互いを追い越さない。該当入力とそれより後の入力は切り替え前のセッションへの追加指示（`steer`）に流さず、現在の turn の後に送る。そのメッセージの Item に `freshSession` を保存し、表示履歴は残したまま
-メッセージの上に「新しいセッション」の区切りを表示する。旧 session file は削除せず拡張子 `.cleared` を付けて Pi と Dahlia の探索から外す。エージェントのイベントソースの取り込みは、毎回この方法で取り込みのスレッドに新しいセッションを始める（[always-on エージェント](always-on-agent.md)）。
+メッセージの上に「新しいセッション」の区切りを表示する。Pi session は新しい ID で発行し、切替先を送信受付時に Item の `piSessionID` として `freshSession` と同じトランザクションで永続化する。受付前の失敗では元の session を維持し、受付後は再起動・再試行でも新しい session を参照する。旧 session file と archive は変更しない。既存の Item に切替先 ID がない場合は従来どおり Thread ID と同じ Pi session を参照し、旧版の未完了の切替は保存済みの区切りに従って復旧する。エージェントのイベントソースの取り込みは、毎回この方法で取り込みのスレッドに新しいセッションを始める（[always-on エージェント](always-on-agent.md)）。
 上の閲覧専用の判定は最後の `/clear` 以降の応答だけで行う。開始中にアプリが終了した場合も、`/clear` のメッセージが未保存なら旧セッションを復旧し、保存済みなら新しい境界を維持する。保存後に Pi が入力を拒否した場合も、開始中に停止して待機列へ戻した場合も、再試行で切り替えを重ねない。別の実行がすでに動いていて切り替えを拒否した場合、その実行を中断しない。
 
 履歴を開くと直近40件のメッセージだけを読み込み、過去分はユーザー操作で40件ずつ追加取得する。

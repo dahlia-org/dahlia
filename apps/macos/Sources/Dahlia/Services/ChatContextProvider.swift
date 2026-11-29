@@ -55,10 +55,16 @@ final class ChatContextProvider: ChatContextProviding {
 
         guard let meetingID else { return nil }
         guard let dbQueue else { throw ChatContextError.selectedMeetingUnavailable }
-        let repository = MeetingRepository(dbQueue: dbQueue)
-        let detail = try await repository.fetchChatContext(id: meetingID)
+        return try await Self.meetingContext(for: ChatMeetingTarget(
+            workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue
+        ))
+    }
+
+    static func meetingContext(for target: ChatMeetingTarget) async throws -> ChatContext {
+        let repository = MeetingRepository(dbQueue: target.dbQueue)
+        let detail = try await repository.fetchChatContext(id: target.meetingID)
         guard let meeting = detail.meeting,
-              meeting.workspaceId == workspaceID else {
+              meeting.workspaceId == target.workspaceID else {
             throw ChatContextError.selectedMeetingUnavailable
         }
         return .meeting(

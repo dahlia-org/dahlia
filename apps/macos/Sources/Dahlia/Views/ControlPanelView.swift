@@ -14,7 +14,7 @@ enum DetailTab: String, CaseIterable, Identifiable {
     case notes
     case screenshots
     case transcript
-    /// Shown only for a meeting that has a Canvas.
+    /// Always shown; a meeting without a Canvas offers to ask chat to draw one.
     case canvas
 
     var id: String { rawValue }
@@ -122,9 +122,6 @@ struct ControlPanelView: View {
         }
         .task(id: viewModel.currentMeetingId) {
             canvasModel.show(meetingID: viewModel.currentMeetingId, dbQueue: viewModel.documentDatabaseQueue)
-        }
-        .onChange(of: (viewModel.currentMeetingId == nil || canvasModel.isLoaded) && canvasModel.canvas == nil, initial: true) { _, isMissing in
-            if isMissing, selectedTab == .canvas { selectedTab = .summary }
         }
         .confirmationDialog(L10n.deleteCanvasConfirmation, isPresented: $isConfirmingCanvasDeletion, titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {
@@ -313,12 +310,35 @@ struct ControlPanelView: View {
                         ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
                     maxWidth: mainContentWidth.maxWidth
                 )
+            } else if canvasModel.isLoaded || viewModel.currentMeetingId == nil {
+                ContentUnavailableView {
+                    Label(L10n.noCanvasYet, systemImage: "rectangle.on.rectangle")
+                } description: {
+                    Text(L10n.noCanvasDescription)
+                } actions: {
+                    Button(L10n.createCanvas, systemImage: "sparkles", action: createCanvas)
+                        .buttonStyle(.dahlia(.primary))
+                        // A draft meeting has no row for the Canvas to belong to until recording saves it.
+                        .disabled(viewModel.currentMeetingId == nil || !sidebarViewModel.canEditCurrentWorkspace)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Spacer()
             }
             pageFooter
                 .frame(maxWidth: mainContentWidth.maxWidth)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func createCanvas() {
+        guard let meetingID = viewModel.currentMeetingId,
+              let workspaceID = sidebarViewModel.currentWorkspace?.id,
+              let dbQueue = viewModel.documentDatabaseQueue,
+              sidebarViewModel.canEditCurrentWorkspace else { return }
+        let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
+        if let previousID = chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt, meetingTarget: target) {
+            openWindow(id: WindowID.chat, value: previousID)
         }
     }
 

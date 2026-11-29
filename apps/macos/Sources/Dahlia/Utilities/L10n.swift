@@ -405,6 +405,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var oauthCallbackFailed: String { String(localized: "oauth.callback.failed", bundle: bundle) }
     static var oauthCallbackRetry: String { String(localized: "oauth.callback.retry", bundle: bundle) }
     static var chatResumeStateMissing: String { String(localized: "Chat resume state missing", bundle: bundle) }
+    static var chatResumeFailed: String { String(localized: "Chat resume failed", bundle: bundle) }
     static var agentPackages: String { String(localized: "settings.agents.packages", bundle: bundle) }
     static var agentPackageCatalog: String { String(localized: "settings.agents.packageCatalog", bundle: bundle) }
     static var agentPackageSource: String { String(localized: "settings.agents.packageSource", bundle: bundle) }
@@ -424,6 +425,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var mcpElicitationPackageDescription: String { String(localized: "settings.agents.mcpElicitation.package", bundle: bundle) }
     static var mcpEventsPackageDescription: String { String(localized: "settings.agents.mcpEvents.package", bundle: bundle) }
     static var mcpElicitationBuiltIn: String { String(localized: "settings.agents.mcpElicitation.builtIn", bundle: bundle) }
+    static var sessionSlimPackageDescription: String { String(localized: "settings.agents.sessionSlim.package", bundle: bundle) }
     static var hermesSkillsPackageDescription: String { String(localized: "settings.agents.hermesSkills.package", bundle: bundle) }
     static var hermesSkillsBuiltIn: String { String(localized: "settings.agents.hermesSkills.builtIn", bundle: bundle) }
     static var webAccessSettings: String { String(localized: "settings.agents.webAccess.settings", bundle: bundle) }
@@ -1411,6 +1413,10 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
     static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
     static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
+    static var noCanvasYet: String { String(localized: "canvas.empty.title", bundle: bundle) }
+    static var noCanvasDescription: String { String(localized: "canvas.empty.description", bundle: bundle) }
+    static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
+    static var createCanvasPrompt: String { String(localized: "canvas.createPrompt", bundle: bundle) }
     static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
     static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
     static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }
