@@ -37,6 +37,7 @@ enum OTelDestinationError: LocalizedError, Equatable {
     case warehouseRequired
     case unsupportedUserID
     case experimentConflict(String)
+    case experimentDeleted(String)
     case notSignedIn
 
     var errorDescription: String? {
@@ -45,6 +46,7 @@ enum OTelDestinationError: LocalizedError, Equatable {
         case .warehouseRequired: L10n.tracingWarehouseRequired
         case .unsupportedUserID: L10n.tracingUnsupportedUserID
         case let .experimentConflict(name): L10n.tracingExperimentConflict(name)
+        case let .experimentDeleted(name): L10n.tracingExperimentDeleted(name)
         case .notSignedIn: L10n.tracingNotSignedIn
         }
     }
@@ -97,8 +99,8 @@ extension ProviderAccount {
 
 /// The tables `<catalog>.<schema>.dahlia_v0_otel_{spans,logs,metrics}`, shared by everyone who sends to that
 /// schema, and the shared MLflow experiment that shows them. MLflow creates the tables (`/api/5.0/mlflow/tracing`,
-/// which its client also calls) and they are reused once they exist. The experiment sits under `/Shared` so no user
-/// owns it; since an experiment cannot be linked to a second location, one workspace sends to one schema. Dahlia's tag
+/// which its client also calls) and they are reused once they exist. The experiment sits outside personal folders
+/// under `/Shared`; since it cannot be linked to a second location, one workspace sends to one schema. Dahlia's tag
 /// lets a setup that stopped halfway resume.
 struct DatabricksTraceLocation: Equatable, Sendable {
     static let tablePrefix = "dahlia_v0"
@@ -128,52 +130,57 @@ struct DatabricksTraceLocation: Equatable, Sendable {
         let name = experimentName
         let result = Self(tables: tables(location), userID: userID)
         var experiment = try await fetchExperiment(name: name, host: host, http: http)
-        if let experiment {
-            if experiment.tag(mlflowDestinationTag) == destination { return result }
-            // Only an experiment Dahlia created for this location and left unlinked may be finished.
-            guard experiment.tag(mlflowDestinationTag) == nil, experiment.tag(destinationTag) == destination else {
-                throw OTelDestinationError.experimentConflict(name)
-            }
-        } else {
+        if experiment == nil {
             experiment = try await createExperiment(name: name, destination: destination, host: host, http: http)
+            if experiment == nil { experiment = try await fetchExperiment(name: name, host: host, http: http) }
         }
-        guard let experimentID = experiment?.experimentId else { throw ProviderStorageError.invalidResponse }
-        let warehouse = try await runningWarehouse(host: host, http: http)
-        struct Prefix: Codable, Equatable {
-            let catalogName: String
-            let schemaName: String
-            let tablePrefix: String
-            var spansTableName: String?
-            var logsTableName: String?
-            var metricsTableName: String?
+        guard let experiment else { throw ProviderStorageError.invalidResponse }
+        if try experiment.isLinked(to: destination) { return result }
+        let experimentID = experiment.experimentId
+        do {
+            let warehouse = try await runningWarehouse(host: host, http: http)
+            struct Prefix: Codable, Equatable {
+                let catalogName: String
+                let schemaName: String
+                let tablePrefix: String
+                var spansTableName: String?
+                var logsTableName: String?
+                var metricsTableName: String?
+            }
+            struct Location: Codable { let ucTablePrefix: Prefix }
+            struct CreateLocation: Encodable {
+                let ucTablePrefix: Prefix
+                let sqlWarehouseId: String
+            }
+            struct Link: Encodable {
+                let experimentId: String
+                let ucTablePrefix: Prefix
+            }
+            let (data, _) = try await http.data(ProviderStorageHTTP.jsonRequest(
+                host.appending(path: "api/5.0/mlflow/tracing/locations"),
+                method: "POST",
+                body: CreateLocation(
+                    ucTablePrefix: .init(catalogName: location.catalog, schemaName: location.schema, tablePrefix: tablePrefix),
+                    sqlWarehouseId: warehouse
+                ),
+                encoder: snakeEncoder
+            ))
+            let created = try snakeDecoder.decode(Location.self, from: data).ucTablePrefix
+            guard [created.spansTableName, created.logsTableName, created.metricsTableName]
+                == [result.tables[.traces], result.tables[.logs], result.tables[.metrics]] else { throw ProviderStorageError.invalidResponse }
+            _ = try await http.data(ProviderStorageHTTP.jsonRequest(
+                host.appending(path: "api/5.0/mlflow/experiments/\(experimentID)/trace-location:link"),
+                method: "POST",
+                body: Link(experimentId: experimentID, ucTablePrefix: created),
+                encoder: snakeEncoder
+            ))
+        } catch {
+            try Task.checkCancellation()
+            // Another client may have completed this shared setup while our create or link failed.
+            if let current = try await fetchExperiment(name: name, host: host, http: http),
+               try current.isLinked(to: destination) { return result }
+            throw error
         }
-        struct Location: Codable { let ucTablePrefix: Prefix }
-        struct CreateLocation: Encodable {
-            let ucTablePrefix: Prefix
-            let sqlWarehouseId: String
-        }
-        struct Link: Encodable {
-            let experimentId: String
-            let ucTablePrefix: Prefix
-        }
-        let (data, _) = try await http.data(ProviderStorageHTTP.jsonRequest(
-            host.appending(path: "api/5.0/mlflow/tracing/locations"),
-            method: "POST",
-            body: CreateLocation(
-                ucTablePrefix: .init(catalogName: location.catalog, schemaName: location.schema, tablePrefix: tablePrefix),
-                sqlWarehouseId: warehouse
-            ),
-            encoder: snakeEncoder
-        ))
-        let created = try snakeDecoder.decode(Location.self, from: data).ucTablePrefix
-        guard [created.spansTableName, created.logsTableName, created.metricsTableName]
-            == [result.tables[.traces], result.tables[.logs], result.tables[.metrics]] else { throw ProviderStorageError.invalidResponse }
-        _ = try await http.data(ProviderStorageHTTP.jsonRequest(
-            host.appending(path: "api/5.0/mlflow/experiments/\(experimentID)/trace-location:link"),
-            method: "POST",
-            body: Link(experimentId: experimentID, ucTablePrefix: created),
-            encoder: snakeEncoder
-        ))
         return result
     }
 
@@ -184,7 +191,19 @@ struct DatabricksTraceLocation: Equatable, Sendable {
         }
 
         let experimentId: String
+        let lifecycleStage: String
         var tags: [Tag]?
+
+        func isLinked(to destination: String) throws -> Bool {
+            guard lifecycleStage != "deleted" else { throw OTelDestinationError.experimentDeleted(experimentName) }
+            guard lifecycleStage == "active" else { throw ProviderStorageError.invalidResponse }
+            if tag(mlflowDestinationTag) == destination { return true }
+            // Only an experiment Dahlia created for this location and left unlinked may be finished.
+            guard tag(mlflowDestinationTag) == nil, tag(destinationTag) == destination else {
+                throw OTelDestinationError.experimentConflict(experimentName)
+            }
+            return false
+        }
 
         func tag(_ key: String) -> String? {
             tags?.first { $0.key == key }?.value
@@ -199,7 +218,7 @@ struct DatabricksTraceLocation: Equatable, Sendable {
         return response.statusCode == 404 ? nil : try snakeDecoder.decode(Response.self, from: data).experiment
     }
 
-    private static func createExperiment(name: String, destination: String, host: URL, http: ProviderStorageHTTP) async throws -> Experiment {
+    private static func createExperiment(name: String, destination: String, host: URL, http: ProviderStorageHTTP) async throws -> Experiment? {
         struct Tag: Encodable {
             let key: String
             let value: String
@@ -209,13 +228,24 @@ struct DatabricksTraceLocation: Equatable, Sendable {
             let tags: [Tag]
         }
         struct Response: Decodable { let experimentId: String }
-        let (data, _) = try await http.data(ProviderStorageHTTP.jsonRequest(
+        let (data, response) = try await http.data(ProviderStorageHTTP.jsonRequest(
             host.appending(path: "api/2.0/mlflow/experiments/create"),
             method: "POST",
             body: Create(name: name, tags: [Tag(key: destinationTag, value: destination)]),
             encoder: snakeEncoder
-        ))
-        return try Experiment(experimentId: snakeDecoder.decode(Response.self, from: data).experimentId)
+        ), allowing: [400, 409])
+        if !(200 ... 299).contains(response.statusCode) {
+            struct Failure: Decodable { let errorCode: String }
+            let code = try? snakeDecoder.decode(Failure.self, from: data).errorCode
+            guard code == "RESOURCE_ALREADY_EXISTS" || code == "ALREADY_EXISTS" else {
+                throw ProviderStorageHTTP.failure(statusCode: response.statusCode, body: data)
+            }
+            return nil
+        }
+        return try Experiment(
+            experimentId: snakeDecoder.decode(Response.self, from: data).experimentId,
+            lifecycleStage: "active", tags: [.init(key: destinationTag, value: destination)]
+        )
     }
 
     /// A running warehouse first, then a serverless one, which is started and waited for (MLflow creates the tables

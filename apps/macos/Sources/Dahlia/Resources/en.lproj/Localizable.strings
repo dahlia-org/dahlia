@@ -2364,7 +2364,8 @@
 "settings.tracing.partiallyRejected" = "The destination rejected some records";
 "settings.agents.otelExporterPackageDescription" = "Sends Pi runs as traces, metrics and logs. Choose the destination under Data → Tracing in Settings.";
 "settings.tracing.settings" = "Tracing Settings";
-"settings.tracing.experimentConflict" = "The MLflow experiment %@ is linked to another catalog and schema, or was not created by Dahlia. If it is linked to another catalog and schema, choose that location and try again. Otherwise, ask your workspace administrator to check the shared experiment’s name and destination before changing it.";
+"settings.tracing.experimentConflict" = "The shared MLflow experiment %@ is linked to another destination or was not created by Dahlia. Ask your workspace administrator to verify its name and destination before changing any settings.";
+"settings.tracing.experimentDeleted" = "The shared MLflow experiment %@ is deleted. Ask your workspace administrator to restore it, then try again.";
 "settings.tracing.requestFailed" = "Sending failed (HTTP %d)";
 "settings.tracing.lastSent" = "Sent at %@";
 "settings.tracing.dropped" = "%d dropped";

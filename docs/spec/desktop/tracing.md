@@ -58,7 +58,8 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 ## Databricks のテーブル
 
 - テーブルは `<catalog>.<schema>.dahlia_v0_otel_{spans,logs,metrics}` で、同じ schema に送る利用者で共有する。すでにあればそのまま使う。
-- ないときは MLflow の API で作る。experiment `/Shared/dahlia-traces-v0` を Dahlia の tag `dahlia.desktop.traceDestination` 付きで作り、`POST /api/5.0/mlflow/tracing/locations`（SQL warehouse の ID を渡す）でテーブルを作り、`POST /api/5.0/mlflow/experiments/<ID>/trace-location:link` で結び付ける。MLflow の tag `mlflow.experiment.databricksTraceDestinationPath` が今の保存先なら作成を省く。Dahlia の tag だけあれば、途中で止まった設定として続きから行う。どちらでもなければ止めて experiment の名前を出す。experiment は利用者が所有しないよう `/Shared` に置いて workspace の全員で共有し、1つの場所にしか結び付けられないため、workspace ごとに送れる schema は1つになる。
+- ないときは MLflow の API で作る。experiment `/Shared/dahlia-traces-v0` を Dahlia の tag `dahlia.desktop.traceDestination` 付きで作り、`POST /api/5.0/mlflow/tracing/locations`（SQL warehouse の ID を渡す）でテーブルを作り、`POST /api/5.0/mlflow/experiments/<ID>/trace-location:link` で結び付ける。MLflow の tag `mlflow.experiment.databricksTraceDestinationPath` が今の保存先なら作成を省く。Dahlia の tag だけあれば、途中で止まった設定として続きから行う。どちらでもなければ止めて experiment の名前を出す。experiment は個人フォルダを避けて `/Shared` に置く。アクセス権は workspace の設定に従う。1つの場所にしか結び付けられないため、workspace ごとに送れる schema は1つになる。
+- 同時作成で名前が競合した場合は experiment を再取得し、同じ送信先かを確認して再利用・再開する。テーブル作成・リンク中の失敗も、再取得した有効な experiment が同じ送信先にリンク済みなら成功として扱う。削除済み experiment は再利用・再開せず、管理者に復元を依頼する状態を表示する。送信先の競合は管理者に名前と送信先の確認を依頼し、バックアップの保存先も変わるアカウント既定の schema の変更を復旧手順として勧めない。
 - SQL warehouse は実行中のもの、次に serverless を選び、止まっていれば起動して待つ。アプリは warehouse を作らない。
 - 書き込みが 403 なら、テーブルの `SELECT` と `MODIFY` の付与が要ることを出す。テーブルと experiment は、送信先を外しても接続を削除しても消さない。
 

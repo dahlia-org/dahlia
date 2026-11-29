@@ -3680,6 +3680,10 @@ extension L10n {
     static var tracingPartiallyRejected: String { String(localized: "settings.tracing.partiallyRejected", bundle: bundle) }
     static var otelExporterPackageDescription: String { String(localized: "settings.agents.otelExporterPackageDescription", bundle: bundle) }
     static var tracingSettings: String { String(localized: "settings.tracing.settings", bundle: bundle) }
+    static func tracingExperimentDeleted(_ name: String) -> String {
+        String(format: String(localized: "settings.tracing.experimentDeleted", bundle: bundle), name)
+    }
+
     static func tracingExperimentConflict(_ name: String) -> String {
         String(format: String(localized: "settings.tracing.experimentConflict", bundle: bundle), name)
     }

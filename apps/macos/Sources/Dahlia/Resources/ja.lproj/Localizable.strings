@@ -2364,7 +2364,8 @@
 "settings.tracing.partiallyRejected" = "送信先が一部のレコードを拒否しました";
 "settings.agents.otelExporterPackageDescription" = "Pi の実行をトレース・メトリクス・ログとして送ります。送信先は設定の「データ → トレーシング」で選びます。";
 "settings.tracing.settings" = "トレーシングの設定";
-"settings.tracing.experimentConflict" = "MLflow の experiment %@ は、別のカタログとスキーマに結び付いているか、Dahlia が作ったものではありません。別のカタログとスキーマに結び付いている場合は、その場所を選んで再試行してください。それ以外の場合は、変更する前にワークスペースの管理者へ共有 experiment の名前と送信先の確認を依頼してください。";
+"settings.tracing.experimentConflict" = "共有 MLflow experiment %@ は別の送信先に結び付いているか、Dahlia が作ったものではありません。設定を変更する前に、ワークスペースの管理者へ experiment の名前と送信先の確認を依頼してください。";
+"settings.tracing.experimentDeleted" = "共有 MLflow experiment %@ は削除済みです。ワークスペースの管理者に復元を依頼してから、再試行してください。";
 "settings.tracing.requestFailed" = "送信に失敗しました（HTTP %d）";
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";

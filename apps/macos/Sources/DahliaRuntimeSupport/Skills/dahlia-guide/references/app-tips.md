@@ -181,7 +181,10 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   arguments or results, or file paths. Databricks needs the account's catalog/schema; Dahlia shares the tables
   `dahlia_v0_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
   ID, shares the MLflow experiment `/Shared/dahlia-traces-v0` (one catalog/schema per workspace), and needs a
-  SQL warehouse the first time. Users who did not create the tables need SELECT and MODIFY on them. The
+  SQL warehouse the first time. A deleted shared experiment must be restored by a workspace administrator.
+  For a conflicting experiment, ask the administrator to verify its name and destination; changing the provider
+  account’s default catalog/schema also changes cloud storage and backup locations. Shared-folder placement follows
+  workspace access permissions. Users who did not create the tables need SELECT and MODIFY on them. The
   pi-otel-exporter card under Plugins / プラグイン is bundled and follows this setting. What fails to send is dropped.
   Settings also reports partial rejections from the destination. Worker parent/link context is discarded across
   destination or credential changes.
