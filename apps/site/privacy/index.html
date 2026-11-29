@@ -96,8 +96,8 @@
             outcomes, operational identifiers of runs and tool calls, the app and operating-system versions, and the
             app's log lines, which leave out content and record error codes instead of error messages. They never contain
             prompts, answers, tool arguments or results, meeting content, or file paths. On Databricks, Dahlia writes to
-            the shared <q>dahlia_desktop_otel_*</q> tables in the catalog and schema you configure, attaches your
-            Databricks user ID, and creates an MLflow experiment under your workspace folder. Everyone who can read those
+            the shared <q>dahlia_v0_otel_*</q> tables in the catalog and schema you configure, attaches your
+            Databricks user ID, and uses a shared MLflow experiment under the workspace's Shared folder. Everyone who can read those
             tables can see these records. Choosing <q>Don't send</q> stops sending; records already sent stay until you
             or your workspace remove them, under your destination's permissions and policies.
           </p>

@@ -30,6 +30,15 @@ struct ChatMarkdownTextView: NSViewRepresentable {
 }
 
 final class ChatSelectableTextView: NSTextView {
+    /// Handle app links here so a development chat never sends them to another installed Dahlia profile.
+    var openAppLink: (URL) -> Bool = { MainWindowOpener.shared.handle($0) }
+
+    override func clicked(onLink link: Any, at charIndex: Int) {
+        let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))
+        if let url, openAppLink(url) { return }
+        super.clicked(onLink: link, at: charIndex)
+    }
+
     private static let layoutBatchCharacterCount = 4096
     /// リサイズドラッグのように幅が連続で変わる間、レイアウトのやり直しを 1 表示フレームぶん待って合流させる。
     private static let settleInterval = Duration.milliseconds(16)

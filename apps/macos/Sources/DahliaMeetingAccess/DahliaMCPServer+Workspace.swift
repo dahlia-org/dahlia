@@ -92,6 +92,7 @@ extension DahliaMCPServer {
         }
         let mapping: [String: (String, String)] = [
             "get_meeting_transcript": ("meeting_id", "meetings"),
+            "get_meeting_canvas": ("meeting_id", "meetings"),
             "get_project": ("project_id", "projects"),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
             "query_screenshots": ("meeting_id", "meetings"),

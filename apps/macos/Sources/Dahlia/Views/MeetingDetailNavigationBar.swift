@@ -1,3 +1,4 @@
+import DahliaRuntimeSupport
 import SwiftUI
 
 private struct MeetingActionsMenu: View {
@@ -5,6 +6,8 @@ private struct MeetingActionsMenu: View {
     let canEdit: Bool
     let onRename: () -> Void
     let onDelete: () -> Void
+    let onDeleteCanvas: (() -> Void)?
+    var showsCanvas = false
 
     private var canOpenSummary: Bool {
         viewModel.lastSummaryURL != nil || viewModel.currentSummaryGoogleFileURL != nil
@@ -18,6 +21,13 @@ private struct MeetingActionsMenu: View {
 
             if canOpenSummary {
                 SummaryOpenMenu(viewModel: viewModel)
+            }
+
+            if showsCanvas, let meetingID = viewModel.currentMeetingId {
+                Button(L10n.copyCanvasLink, systemImage: "link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(MeetingCanvasLink.url(meetingID: meetingID).absoluteString, forType: .string)
+                }
             }
 
             if canEdit {
@@ -37,6 +47,12 @@ private struct MeetingActionsMenu: View {
 
                 Divider()
 
+                if let onDeleteCanvas {
+                    Button(role: .destructive, action: onDeleteCanvas) {
+                        Label(L10n.deleteCanvas, systemImage: "rectangle.on.rectangle.slash")
+                    }
+                }
+
                 Button(role: .destructive, action: onDelete) {
                     Label(L10n.delete, systemImage: "trash")
                 }
@@ -54,8 +70,10 @@ struct MeetingDetailNavigationBar: View {
     @Binding var selection: DetailTab
     @ObservedObject var viewModel: CaptionViewModel
     let canEdit: Bool
+    var showsCanvas = false
     let onRename: () -> Void
     let onDelete: () -> Void
+    var onDeleteCanvas: (() -> Void)?
 
     private var showsActions: Bool {
         viewModel.hasDraftMeeting || viewModel.currentMeetingId != nil
@@ -65,7 +83,8 @@ struct MeetingDetailNavigationBar: View {
         HStack(spacing: 12) {
             DetailTabBar(
                 selection: $selection,
-                viewModel: viewModel
+                viewModel: viewModel,
+                showsCanvas: showsCanvas
             )
 
             Spacer(minLength: 0)
@@ -75,7 +94,9 @@ struct MeetingDetailNavigationBar: View {
                     viewModel: viewModel,
                     canEdit: canEdit,
                     onRename: onRename,
-                    onDelete: onDelete
+                    onDelete: onDelete,
+                    onDeleteCanvas: showsCanvas ? onDeleteCanvas : nil,
+                    showsCanvas: showsCanvas
                 )
                 .controlSize(.regular)
                 .fixedSize(horizontal: true, vertical: false)

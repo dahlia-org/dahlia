@@ -438,6 +438,13 @@
 "Screenshots" = "Screenshots";
 "Meeting Content" = "Meeting Content";
 "Transcript" = "Transcript";
+"Canvas" = "Canvas";
+"canvas.delete" = "Delete Canvas…";
+"canvas.openWindow" = "Open in Window";
+"canvas.copyLink" = "Copy Canvas Link";
+"canvas.unavailable" = "Canvas unavailable";
+"canvas.delete.confirmation" = "Delete this meeting’s canvas?";
+"canvas.delete.warning" = "What the AI drew is removed. The recording, transcript, and summary stay. If an AI is following the meeting, its next update starts a new canvas.";
 "Assign to me" = "Assign to me";
 "Edit assignee" = "Edit assignee";
 "Mark action item complete" = "Mark action item complete";
@@ -886,7 +893,7 @@
 "help.howItWorks.modes.matrix.title" = "What each can use";
 "help.howItWorks.modes.row.chat" = "Chat and workers";
 "help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed; memory must be on. Writes follow the approval mode. Workers only read threads";
-"help.howItWorks.modes.row.agentCaption" = "Reads meetings, calendar events, and memory without changing them. Files only in its home, no commands. Hands work to workers as tasks";
+"help.howItWorks.modes.row.agentCaption" = "Reads meetings, calendar events, and memory without changing them, except that it can draw a meeting’s Canvas. Files only in its home, no commands. Hands work to workers as tasks";
 "help.howItWorks.modes.row.intakeCaption" = "Runs per source while the app is open. Reads its one source and uses only the intake procedure";
 "help.howItWorks.modes.row.scheduledCaption" = "Runs at the scheduled time while the app is open. Only reads, with the approved tools";
 "help.howItWorks.modes.column.agent" = "Agent";
@@ -2363,7 +2370,7 @@
 "help.howItWorks.providers.tracingUsage" = "Where Pi's run traces and the app's logs and metrics go";
 "settings.tracing.destination" = "Destination";
 "settings.tracing.destinationNone" = "Don’t send";
-"settings.tracing.description" = "Sends traces, metrics and logs of Pi runs (chats, summaries, agent tasks) and the app’s own logs and metrics to the chosen provider account with OpenTelemetry. It sends model names, token counts, durations, tool names and outcomes, never prompts, answers, tool arguments or results, or file paths. On Databricks, the tables (dahlia_desktop_otel_*) in the chosen catalog and schema are shared with everyone who sends to that schema, and your Databricks user ID is attached. What fails to send is not sent again.";
+"settings.tracing.description" = "Sends traces, metrics and logs of Pi runs (chats, summaries, agent tasks) and the app’s own logs and metrics to the chosen provider account with OpenTelemetry. It sends model names, token counts, durations, tool names and outcomes, never prompts, answers, tool arguments or results, or file paths. On Databricks, the tables (dahlia_v0_otel_*) in the chosen catalog and schema are shared with everyone who sends to that schema, and your Databricks user ID is attached. What fails to send is not sent again.";
 "settings.tracing.status" = "Status";
 "settings.tracing.tables" = "Tables";
 "settings.tracing.traces" = "Traces";
@@ -2376,9 +2383,10 @@
 "settings.tracing.permissionDenied" = "You cannot write to the table. Ask its owner or an admin to grant you SELECT and MODIFY on it.";
 "settings.tracing.signalNotAccepted" = "The destination does not accept this signal";
 "settings.tracing.partiallyRejected" = "The destination rejected some records";
-"settings.agents.otelExporterPackageDescription" = "Sends Pi runs as traces, metrics and logs. Choose the destination under Tracing in Pi & Chat.";
+"settings.agents.otelExporterPackageDescription" = "Sends Pi runs as traces, metrics and logs. Choose the destination under Data → Tracing in Settings.";
 "settings.tracing.settings" = "Tracing Settings";
-"settings.tracing.experimentConflict" = "The MLflow experiment %@ is linked to another location or was not created by Dahlia. Rename or delete it, then try again.";
+"settings.tracing.experimentConflict" = "The shared MLflow experiment %@ is linked to another destination or was not created by Dahlia. Ask your workspace administrator to verify its name and destination before changing any settings.";
+"settings.tracing.experimentDeleted" = "The shared MLflow experiment %@ is deleted. Ask your workspace administrator to restore it, then try again.";
 "settings.tracing.requestFailed" = "Sending failed (HTTP %d)";
 "settings.tracing.lastSent" = "Sent at %@";
 "settings.tracing.dropped" = "%d dropped";

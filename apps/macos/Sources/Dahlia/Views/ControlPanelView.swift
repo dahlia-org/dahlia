@@ -14,6 +14,8 @@ enum DetailTab: String, CaseIterable, Identifiable {
     case notes
     case screenshots
     case transcript
+    /// Shown only for a meeting that has a Canvas.
+    case canvas
 
     var id: String { rawValue }
 
@@ -23,6 +25,7 @@ enum DetailTab: String, CaseIterable, Identifiable {
         case .notes: L10n.notes
         case .screenshots: L10n.screenshots
         case .transcript: L10n.transcript
+        case .canvas: L10n.canvas
         }
     }
 }
@@ -40,7 +43,12 @@ struct ControlPanelView: View {
     @Environment(MainWindowNavigation.self) private var mainWindowNavigation
     @Environment(ChatCoordinator.self) private var chatCoordinator
     @Environment(\.locale) private var locale
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject private var appSettings = AppSettings.shared
+    @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
+    @StateObject private var canvasModel = MeetingCanvasModel()
+    @State private var isConfirmingCanvasDeletion = false
+    @State private var isCanvasOpenHovered = false
     @AppStorage("screenshotMinimumWidth") private var screenshotMinimumWidth = ScreenshotGridSizing.defaultMinimumWidth
     @State private var notesEditorError = ""
     @State private var isSelectingScreenshots = false
@@ -69,6 +77,8 @@ struct ControlPanelView: View {
                 }
             case .screenshots:
                 screenshotsTabContent
+            case .canvas:
+                canvasTabContent
             default:
                 ScrollView {
                     VStack(spacing: 0) {
@@ -109,6 +119,20 @@ struct ControlPanelView: View {
             if !isSelecting {
                 selectedScreenshotIds.removeAll()
             }
+        }
+        .task(id: viewModel.currentMeetingId) {
+            canvasModel.show(meetingID: viewModel.currentMeetingId, dbQueue: viewModel.documentDatabaseQueue)
+        }
+        .onChange(of: (viewModel.currentMeetingId == nil || canvasModel.isLoaded) && canvasModel.canvas == nil, initial: true) { _, isMissing in
+            if isMissing, selectedTab == .canvas { selectedTab = .summary }
+        }
+        .confirmationDialog(L10n.deleteCanvasConfirmation, isPresented: $isConfirmingCanvasDeletion, titleVisibility: .visible) {
+            Button(L10n.delete, role: .destructive) {
+                Task { try? await canvasModel.delete() }
+            }
+            Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text(L10n.deleteCanvasWarning)
         }
         .onChange(of: displayedMeetingIdentity) { _, _ in
             viewModel.requestShowSummaryTab = false
@@ -189,8 +213,10 @@ struct ControlPanelView: View {
                     selection: $selectedTab,
                     viewModel: viewModel,
                     canEdit: sidebarViewModel.canEditCurrentWorkspace,
+                    showsCanvas: canvasModel.canvas != nil,
                     onRename: beginMeetingRename,
-                    onDelete: requestCurrentMeetingDeletion
+                    onDelete: requestCurrentMeetingDeletion,
+                    onDeleteCanvas: { isConfirmingCanvasDeletion = true }
                 )
             }
             .padding(.horizontal, DahliaDesign.detailHorizontalPadding)
@@ -233,7 +259,7 @@ struct ControlPanelView: View {
                 summaryTabContent
             case .notes:
                 notesTabContent
-            case .transcript, .screenshots:
+            case .transcript, .screenshots, .canvas:
                 EmptyView()
             }
         }
@@ -243,6 +269,57 @@ struct ControlPanelView: View {
             Rectangle().fill(tabContentBackgroundColor)
         }
 
+    }
+
+    /// The page renders in a web view so its layout runs in the WebContent process; the header stays native above it.
+    private var canvasTabContent: some View {
+        VStack(spacing: 0) {
+            pageHeader
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
+            if let canvas = canvasModel.canvas, let meetingID = canvasModel.meetingID {
+                HStack(alignment: .top) {
+                    Text(verbatim: canvas.title)
+                        .font(.system(size: DahliaTypography.size(offset: 6), weight: .bold))
+                        .textSelection(.enabled)
+                    Spacer(minLength: 12)
+                    Button {
+                        openWindow(id: WindowID.canvas, value: meetingID)
+                    } label: {
+                        Label(L10n.openCanvasWindow, systemImage: "arrow.up.forward.app")
+                            .labelStyle(.iconOnly)
+                            .dahliaFixedSymbol()
+                            .frame(width: DahliaDesign.windowHeaderControlSize, height: DahliaDesign.windowHeaderControlSize)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(DahliaDesign.secondaryTextColor)
+                    .background(
+                        isCanvasOpenHovered ? DahliaDesign.contentHighlightColor : .clear,
+                        in: .rect(cornerRadius: DahliaDesign.Highlight.regularCornerRadius)
+                    )
+                    .onHover { isCanvasOpenHovered = $0 }
+                    .dahliaHoverHelp(label: L10n.openCanvasWindow)
+                }
+                .padding(.horizontal, DahliaDesign.tabContentInset)
+                .padding(.top, DahliaDesign.tabContentInset)
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
+                .zIndex(1)
+                CanvasWebSurface(
+                    contentID: meetingID,
+                    canvas: MeetingCanvas(blocks: canvas.blocks),
+                    baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
+                        ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
+                    maxWidth: mainContentWidth.maxWidth
+                )
+            } else {
+                Spacer()
+            }
+            pageFooter
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
+        }
     }
 
     private var summaryTabContent: some View {

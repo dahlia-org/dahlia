@@ -1410,7 +1410,10 @@ actor PiChatService: ChatServicing {
     private func answer(_ method: String, payload: JSONValue, threadID: String, processID: UUID) async -> JSONValue {
         let isLive = sessions[threadID]?.processID == processID
         if method == "approvalCheck" {
-            guard isLive, let session = sessions[threadID], session.profile == .interactive,
+            // An agent's thread checks only its Canvas updates here; its other writes never reach approval.
+            let isCanvas = payload.objectValue?["server"]?.stringValue == "dahlia"
+                && payload.objectValue?["tool"]?.stringValue == "update_meeting_canvas"
+            guard isLive, let session = sessions[threadID], session.profile == .interactive || (session.profile == .bot && isCanvas),
                   session.turn?.stopRequested == false else { return .bool(false) }
             return .bool(Self.approvalRequest(id: UUID.v7().uuidString, payload: payload, mcpServers: session.mcpServers)?.canApprove == true)
         }

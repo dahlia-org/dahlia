@@ -38,6 +38,7 @@ suites=(
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
+    MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
     TranscriptWebSurfaceTests             # transcript rows render out of process and recover from a stalled page
     MainActorHangMonitorTests             # stall reports carry only fixed tags
 )

@@ -76,6 +76,8 @@ function openAIFormat(payload: any) {
   return { ...payload, text: { ...(payload.text ?? {}), format } };
 }
 const readOnlyDahliaTool = /^mcp__dahlia__(get|query|list|search)_/;
+// Writes only the meeting's Canvas, which the user watches and can delete, so it skips the approval card and review.
+const canvasTool = "mcp__dahlia__update_meeting_canvas";
 // The MCP servers Dahlia registered for this chat (its own and the user's); any other server is blocked.
 const chatMcpServers = new Set<string>(JSON.parse(env.DAHLIA_PI_MCP_SERVERS ?? "[]"));
 // The tool patterns an agent denied the worker this process runs, if it is one.
@@ -467,7 +469,10 @@ export default async function (pi: any) {
         const readOnly = server === "dahlia" ? readOnlyDahliaTool.test(name) : tool.annotations?.readOnlyHint === true;
         // Intake reads its one source and nothing of Dahlia's.
         if (profile === "intake") return readOnly && server !== "dahlia" ? undefined : block("Intake can only read its source.");
-        if (profile === "bot") return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
+        const isCanvas = server === "dahlia" && name === canvasTool;
+        if (profile === "bot" && !isCanvas) {
+          return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
+        }
         if (profile === "scheduled") {
           const allowed = new Set<string>(JSON.parse(env.DAHLIA_PI_ALLOWED_TOOLS ?? "[]"));
           if (!readOnly || !allowed.has(name)) return block("This tool was not approved for this schedule.");
@@ -476,9 +481,10 @@ export default async function (pi: any) {
           return permitted === true ? undefined : block("This scheduled tool is no longer available.");
         }
         if (readOnly) return;
-        return approve(ctx, name, {
-          kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input,
-        });
+        const payload = { kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input };
+        // The native preflight still refuses a stopped turn or a replaced process.
+        if (isCanvas) return await bridge(ctx, "approvalCheck", payload) === true ? undefined : block("This tool call cannot be approved.");
+        return approve(ctx, name, payload);
       }
 
       return block("This tool is not available in Dahlia's chat.");

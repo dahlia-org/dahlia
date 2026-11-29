@@ -332,6 +332,10 @@ final class AppDatabaseManager: Sendable {
         migrator.registerMigration("v70_schemaScaling") { db in
             try SchemaScalingMigration.migrate(in: db)
         }
+
+        migrator.registerMigration("v71_meetingCanvases") { db in
+            try MeetingCanvasRecord.createTable(in: db)
+        }
         return migrator
     }()
 

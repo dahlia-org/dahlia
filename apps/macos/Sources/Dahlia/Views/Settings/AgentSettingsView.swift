@@ -57,7 +57,6 @@ private struct AgentSettingsTabs: View {
                     AgentEnvironmentSection(model: launch)
                     AgentChatSettingsSection()
                     AgentChatInstructionsSection()
-                    OTelSettingsSection()
                 }
                 .formStyle(.grouped)
                 .font(.dahliaBody)

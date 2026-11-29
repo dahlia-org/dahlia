@@ -19,6 +19,10 @@ import GRDB
                 let tagId = db.lastInsertedRowID
                 for meetingId in [fixture.meeting.id, second.meeting.id] {
                     try db.execute(sql: "INSERT INTO meeting_tags(meetingId, tagId) VALUES (?, ?)", arguments: [meetingId, tagId])
+                    try MeetingCanvasRecord(
+                        meetingId: meetingId, body: #"{"apiVersion":"canvas/v1","blocks":[],"title":"Kept"}"#, revision: 3,
+                        createdAt: fixture.now, updatedAt: fixture.now
+                    ).insert(db)
                 }
             }
             // Chats are not in backups; an overwritten Workspace keeps the Threads that referenced its Projects in older versions.
@@ -83,7 +87,12 @@ import GRDB
                 for meeting in [second.meeting, skipped.meeting, other.meeting] {
                     #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.name == "Changed")
                 }
-                #expect(try MeetingRecord.filter(Column("workspace_id") == freshID).fetchOne(db)?.name == second.meeting.name)
+                let restored = try #require(try MeetingRecord.filter(Column("workspace_id") == freshID).fetchOne(db))
+                #expect(restored.name == second.meeting.name)
+                // A new Workspace gets new meeting IDs; its Canvas follows the restored meeting.
+                for meetingId in [fixture.meeting.id, restored.id] {
+                    #expect(try MeetingCanvasRecord.fetchOne(db, key: meetingId)?.revision == 3)
+                }
                 #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tags") == 1)
                 #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM meeting_tags") == 3)
             }

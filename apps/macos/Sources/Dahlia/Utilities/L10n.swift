@@ -1404,6 +1404,13 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var notesPlaceholder: String { String(localized: "NotesPlaceholder", bundle: bundle) }
     static var screenshots: String { String(localized: "Screenshots", bundle: bundle) }
     static var transcript: String { String(localized: "Transcript", bundle: bundle) }
+    static var canvas: String { String(localized: "Canvas", bundle: bundle) }
+    static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
+    static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
+    static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
+    static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
+    static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
+    static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }
     static var transcriptEmpty: String { String(localized: "No transcript yet.", bundle: bundle) }
     static func transcriptLoadFailed(_ reason: String) -> String {
         String(localized: "Some transcript could not be loaded: \(reason)", bundle: bundle)
@@ -3697,6 +3704,10 @@ extension L10n {
     static var tracingPartiallyRejected: String { String(localized: "settings.tracing.partiallyRejected", bundle: bundle) }
     static var otelExporterPackageDescription: String { String(localized: "settings.agents.otelExporterPackageDescription", bundle: bundle) }
     static var tracingSettings: String { String(localized: "settings.tracing.settings", bundle: bundle) }
+    static func tracingExperimentDeleted(_ name: String) -> String {
+        String(format: String(localized: "settings.tracing.experimentDeleted", bundle: bundle), name)
+    }
+
     static func tracingExperimentConflict(_ name: String) -> String {
         String(format: String(localized: "settings.tracing.experimentConflict", bundle: bundle), name)
     }

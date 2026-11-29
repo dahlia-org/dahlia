@@ -22,6 +22,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case backups
     case storage
     case search
+    case tracing
     case meetings
     /// Opens the corresponding step in the meeting processing flow.
     case transcription
@@ -63,6 +64,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .storage: L10n.cloudStorage
         case .backups: L10n.backups
         case .search: L10n.search
+        case .tracing: L10n.agentProviderTracing
         case .meetings: L10n.recordingAndTranscription
         case .transcription: L10n.transcription
         case .recordingStopDetection: L10n.recordingStopDetection
@@ -100,6 +102,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .storage: "externaldrive"
         case .backups: "clock.arrow.circlepath"
         case .search: "magnifyingglass"
+        case .tracing: "waveform.path.ecg"
         case .meetings: "waveform.badge.microphone"
         case .transcription: "waveform.and.mic"
         case .recordingStopDetection: "stop.circle"
@@ -274,6 +277,11 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 "IPADIC",
                 "NEologd",
                 "CSV",
+            ]
+        case .tracing:
+            [
+                L10n.tracingDestination, L10n.tracingTables, L10n.tracingTraces, L10n.tracingLogs, L10n.tracingMetrics,
+                "OpenTelemetry", "OTel", "MLflow", "Databricks", "pi-otel-exporter",
             ]
         default: []
         }
