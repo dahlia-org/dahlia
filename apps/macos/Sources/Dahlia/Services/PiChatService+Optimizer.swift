@@ -106,16 +106,24 @@ extension PiChatService {
                 AND id NOT IN (SELECT threadID FROM agent_tasks WHERE threadID IS NOT NULL)
             ORDER BY updatedAt DESC, id DESC LIMIT \(Self.optimizerThreadLimit)
             """, arguments: [account, threadID])
-            // Each thread's newest messages come from the end of `chat_items_requests`, so a long thread reads no more than a short one.
-            let rows = try threads.flatMap { thread in
+            // Select ordering keys before payloads. Without statistics, SQLite may prefer the narrower thread/seq index
+            // and scan trailing notifications, so pin the message-only index.
+            let keys = try threads.flatMap { thread in
                 try Row.fetchAll(db, sql: """
-                SELECT i.threadID, i.createdAt, i.seq, json_extract(i.data,'$.role') AS role, json_extract(i.data,'$.content') AS content, r.origin
-                FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID
+                SELECT i.id, i.createdAt, i.seq FROM chat_items i INDEXED BY chat_items_requests
                 WHERE i.threadID=? AND json_extract(i.data, '$.type') = 'message' AND json_extract(i.data, '$.role') IN ('user', 'assistant')
                 ORDER BY i.seq DESC LIMIT ?
                 """, arguments: [thread, limit])
-            }.map { (createdAt: $0["createdAt"] as Date, seq: $0["seq"] as Int64, row: $0) }
-                .sorted { ($0.createdAt, $0.seq) > ($1.createdAt, $1.seq) }.prefix(limit).map(\.row)
+            }.map { (id: $0["id"] as UUID, createdAt: $0["createdAt"] as Date, seq: $0["seq"] as Int64) }
+                .sorted { ($0.createdAt, $0.seq) > ($1.createdAt, $1.seq) }.prefix(limit)
+            guard !keys.isEmpty else { return [] }
+            let placeholders = Array(repeating: "?", count: keys.count).joined(separator: ",")
+            let selected = try Row.fetchAll(db, sql: """
+            SELECT i.id, i.threadID, json_extract(i.data,'$.role') AS role, json_extract(i.data,'$.content') AS content, r.origin
+            FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID WHERE i.id IN (\(placeholders))
+            """, arguments: StatementArguments(keys.map(\.id)))
+            let byID = Dictionary(uniqueKeysWithValues: selected.map { ($0["id"] as UUID, $0) })
+            let rows = keys.compactMap { byID[$0.id] }
             var pairs: [JSONValue] = []
             // Newest first: the oldest assistant text after a user message, before the next one, is its reply.
             var replies: [String: String] = [:]

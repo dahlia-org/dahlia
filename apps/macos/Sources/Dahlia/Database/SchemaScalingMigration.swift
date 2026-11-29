@@ -15,7 +15,7 @@ enum SchemaScalingMigration {
         DROP INDEX IF EXISTS sync_relation_identity;
 
         CREATE INDEX chat_items_fresh_session ON chat_items(threadID, seq) WHERE json_extract(data, '$.freshSession') = 1;
-        CREATE INDEX chat_items_requests ON chat_items(threadID, seq)
+        CREATE INDEX chat_items_requests ON chat_items(threadID, seq, createdAt, id)
             WHERE json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant');
         """)
         if try !db.columns(in: "agent_reviews").contains(where: { $0.name == "throughSeq" }) {

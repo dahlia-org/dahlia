@@ -105,7 +105,8 @@
             try fixture.say("first")
             try await fixture.enqueue()
             let review = try #require(try await fixture.open("memory"))
-            try await fixture.store.dbQueue.write { try $0.execute(sql: "UPDATE agent_reviews SET status=? WHERE id=?", arguments: [status, review.id]) }
+            try await fixture.store.dbQueue
+                .write { try $0.execute(sql: "UPDATE agent_reviews SET status=? WHERE id=?", arguments: [status, review.id]) }
             try fixture.say("second")
             try await fixture.enqueue()
             #expect(try await fixture.store.dbQueue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM agent_reviews") } == 1)
@@ -136,6 +137,30 @@
             let next = try #require(try await fixture.open("memory"))
             #expect(!next.snapshot.contains("poison") && next.snapshot.contains("later-item"))
             #expect(try await fixture.position(.memory) == 0)
+        }
+
+        @Test(arguments: AgentLearningSettings.ReviewKind.allCases)
+        func growingFailedRangesSkipOnlyItemsWithThreeAttempts(kind: AgentLearningSettings.ReviewKind) async throws {
+            let fixture = try Fixture()
+            for attempt in 0 ..< PiChatService.reviewFailureLimit {
+                try fixture.say("attempt-\(attempt)")
+                try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
+                let review = try #require(try await fixture.open(kind.rawValue))
+                #expect(review.throughSeq == Int64(attempt))
+                try await fixture.chat.finishReview(review, status: "failed")
+            }
+            try fixture.say("new-item")
+            try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
+            let next = try #require(try await fixture.open(kind.rawValue))
+            #expect(try await fixture.position(kind) == 0)
+            #expect(!next.snapshot.contains("attempt-0"))
+            #expect(next.snapshot.contains("attempt-1") && next.snapshot.contains("attempt-2") && next.snapshot.contains("new-item"))
+
+            try await fixture.chat.finishReview(next, status: "failed")
+            try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
+            let later = try #require(try await fixture.open(kind.rawValue))
+            #expect(try await fixture.position(kind) == 1)
+            #expect(!later.snapshot.contains("attempt-1") && later.snapshot.contains("attempt-2") && later.snapshot.contains("new-item"))
         }
 
         @Test func limitCutsTheRangeAndKeepsTheCountDue() async throws {

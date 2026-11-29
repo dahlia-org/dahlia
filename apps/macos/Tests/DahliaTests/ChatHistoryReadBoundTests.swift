@@ -84,6 +84,44 @@
             Self.expectFlat(counts[0], counts[2], "recentRequests, 10x trailing notifications")
         }
 
+        @Test func optimizerMaterializesOnlyTheGlobalMessageWindow() async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let account = "optimizer-payload-\(UUID())"
+            let limit = PiChatService.optimizerMessageLimit * 4
+            for _ in 0 ..< 3 {
+                let thread = UUID.v7().uuidString
+                try await Self.insertThread(database.dbQueue, id: thread, account: account, messages: limit)
+                try await database.dbQueue.write { db in
+                    try db.execute(sql: """
+                    UPDATE chat_items SET data=json_set(data, '$.content', json_extract(data, '$.content') || ?) WHERE threadID=?
+                    """, arguments: [String(repeating: "x", count: 4096), thread])
+                }
+            }
+            let counter = UnsafeMutablePointer<Int>.allocate(capacity: 1)
+            counter.initialize(to: 0)
+            defer { counter.deallocate() }
+            let address = Int(bitPattern: counter)
+            try await database.dbQueue.writeWithoutTransaction { db in
+                sqlite3_trace_v2(db.sqliteConnection, UInt32(SQLITE_TRACE_ROW), { _, context, statement, _ in
+                    if let context, let statement, let sql = sqlite3_sql(OpaquePointer(statement)),
+                       String(cString: sql).contains(" AS content") {
+                        context.assumingMemoryBound(to: Int.self).pointee += 1
+                    }
+                    return 0
+                }, UnsafeMutableRawPointer(bitPattern: address))
+            }
+            let chat = PiChatService(historyStore: ChatThreadStore(dbQueue: database.dbQueue))
+            var pairs: [JSONValue] = []
+            var failure: (any Error)?
+            do { pairs = try await chat.recentRequests(account: account, excluding: "other") } catch { failure = error }
+            try await database.dbQueue.writeWithoutTransaction { sqlite3_trace_v2($0.sqliteConnection, 0, nil, nil) }
+            if let failure { throw failure }
+            #expect(counter.pointee == limit)
+            #expect(pairs.count == PiChatService.optimizerMessageLimit)
+            #expect(pairs.first?.objectValue?["task_input"]?.stringValue?.hasPrefix("message \(limit - 2) ") == true)
+            #expect(pairs.first?.objectValue?["assistant_response"]?.stringValue?.hasPrefix("message \(limit - 1) ") == true)
+        }
+
         @Test func freshSessionBoundaryIgnoresThreadLength() async throws {
             var counts: [Int] = []
             for messages in [2000, 20000] {

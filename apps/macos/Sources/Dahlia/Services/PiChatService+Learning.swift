@@ -260,11 +260,13 @@ extension PiChatService {
     /// Moves past the range after `reviewFailureLimit` failed reviews of it; failures never move the position themselves.
     private static func skipRepeatedlyFailedRange(threadID: String, kind: AgentLearningSettings.ReviewKind, db: Database) throws -> Bool {
         let position = try reviewedSequence(threadID, kind, db)
-        let row = try Row.fetchOne(db, sql: """
-        SELECT COUNT(*) AS failures, MAX(throughSeq) AS throughSeq FROM agent_reviews
+        // Endpoints can grow between retries. Only the third-largest endpoint has three failed exposures behind it.
+        let through = try Int64.fetchOne(db, sql: """
+        SELECT throughSeq FROM agent_reviews
         WHERE threadID=? AND kind=? AND status='failed' AND throughSeq>?
-        """, arguments: [threadID, kind.rawValue, position])
-        guard let row, row["failures"] as Int >= reviewFailureLimit, let through = row["throughSeq"] as Int64? else { return false }
+        ORDER BY throughSeq DESC LIMIT 1 OFFSET ?
+        """, arguments: [threadID, kind.rawValue, position, reviewFailureLimit - 1])
+        guard let through else { return false }
         try db.execute(sql: "UPDATE chat_threads SET \(kind.positionColumn)=? WHERE id=?", arguments: [through, threadID])
         return true
     }

@@ -100,8 +100,10 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - If a snapshot leaves more items, the next user run can queue the continuation. A pending or running review of the
   same kind defers another review. Recording pauses background reviews; interrupted or cancelled ranges are read
   again by a later review.
-- Model failures leave the range unread. After three failures of the range, a later review skips it and records an
-  error. The conversation itself is preserved.
+- Model failures leave the range unread. A later review skips only items included in at least three failed reviews
+  and records an error. Newer items stay eligible until they reach that threshold. The conversation itself is preserved.
+- Skill optimization considers up to 50 recently updated eligible conversations. It selects the newest 1,200 message
+  keys across their bounded windows before reading the selected message bodies and forming up to 300 request/reply pairs.
 
 ## Projects and Workspaces
 

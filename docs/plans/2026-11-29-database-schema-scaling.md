@@ -70,10 +70,10 @@ DB を開いて migration が済んだ後に、メインスレッド外で `PRAG
 2. v70 で部分インデックス `chat_items(threadID, seq) WHERE json_extract(data, '$.freshSession') = 1` を足す。
 3. `recentRequests` は、読む item の数に上限を付ける。スレッドの数を絞るだけでは、長い 1 スレッドの全 item を解析して並べ替える処理が残る（合成 DB で 615ms）。
    - 対象のスレッドを更新の新しい順に 50 件選ぶ（`chat_threads_listing`、除外条件は今と同じ）。
-   - v70 で、対象のメッセージだけを含む部分インデックス `chat_items_requests` を足す：`chat_items(threadID, seq) WHERE json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant')`。条件は今の `recentRequests` と同じ。既存の `chat_items_messages` は `thread_notification` も含むので使わない。通知が続くスレッドでは、通知を読み飛ばす分だけ読み取り量が増え続けるためである（通知 3 万件の合成データで 18 万命令）。
-   - スレッドごとに、最新のメッセージを 1,200 件まで読む。`WHERE threadID = ? AND type = 'message' AND role IN ('user', 'assistant') ORDER BY seq DESC LIMIT 1200` で、`chat_items_requests` を末尾から読む。
-   - 読んだ行を `createdAt`、`seq` の新しい順に並べ、先頭 1,200 件を今と同じ組み立てに渡す。返すのは今と同じ最新 300 件の依頼。
-   - 読む量は最大 50 × 1,200 行で、スレッドの長さにも、通知やツールの item の数にも依存しない。今との違いは、51 番目以降に古いスレッドを見ないことだけである（最新 1,200 件のメッセージが 50 を超えるスレッドにまたがるときだけ結果が変わる）。
+   - v70 で、対象のメッセージだけを含む部分インデックス `chat_items_requests` を足す：`chat_items(threadID, seq, createdAt, id) WHERE json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant')`。条件は今の `recentRequests` と同じ。既存の `chat_items_messages` は `thread_notification` も含むので使わない。通知が続くスレッドでは、通知を読み飛ばす分だけ読み取り量が増え続けるためである（通知 3 万件の合成データで 18 万命令）。
+   - スレッドごとに、最新のメッセージの ID・日時・seq だけを 1,200 件まで読む。`WHERE threadID = ? AND type = 'message' AND role IN ('user', 'assistant') ORDER BY seq DESC LIMIT 1200` で、`chat_items_requests` を末尾から読む。
+   - キーを `createdAt`、`seq` の新しい順に並べ、全体の先頭 1,200 件を選んでから、その ID に対応する本文と由来を同じ読み取りトランザクション内で取得する。取得後は選んだ順に戻して、今と同じ組み立てに渡す。本文を読むのは全体で最大 1,200 件で、返すのは最新 300 件の依頼。
+   - 候補のキーは最大 50 × 1,200 行、本文は全体で最大 1,200 行で、スレッドの長さにも、通知やツールの item の数にも依存しない。今との違いは、51 番目以降に古いスレッドを見ないことだけである（最新 1,200 件のメッセージが 50 を超えるスレッドにまたがるときだけ結果が変わる）。
 4. 学習レビューは、全会話ではなく「前回のレビュー以降」の会話を、文字数の上限までスナップショットに入れる（2026-11-29 にユーザーが決めた）。レビューが見る範囲が変わるので、[自己学習の仕様](../spec/desktop/pi-self-learning.md)と同梱スキル `dahlia-guide` の該当箇所も直す。
 
    位置と範囲：
@@ -99,7 +99,7 @@ DB を開いて migration が済んだ後に、メインスレッド外で `PRAG
    | 失敗 | 最後の応答の `stopReason` が `error` | `failed`（新しい値） | 進めない | 数える |
 
    - 位置を進めるのは `finishReview` の同じトランザクションで行う。中断と失敗では、次のレビューが同じ位置から読み直す。
-   - 同じ位置で失敗が 3 回続いたら、その範囲を飛ばす。予約の前に、その種類の `status = 'failed'` で `throughSeq` が今の位置より後の行を数える。3 件以上なら、位置をその `throughSeq` の最大値まで進めてからスナップショットを作り、`ErrorReportingService` に記録する。位置は失敗では動かないので、回数のための列は足さない。
+   - 失敗したレビューに 3 回以上含まれた Item だけを飛ばす。予約の前に、その種類の `status = 'failed'` で `throughSeq` が今の位置より後の行を、大きい順に 3 件まで読む。3 件あれば、位置を 3 番目の `throughSeq` まで進めてからスナップショットを作り、`ErrorReportingService` に記録する。過去の開始位置は今の位置以下なので、その終端までの各 Item が 3 回の失敗に含まれたと分かる。途中で追加された新しい Item は、各 Item が 3 回の失敗に含まれるまで飛ばさない。回数のための列は足さない。
    - 飛ばしたときに失うのは、最大で上限 1 回分の会話からの学習である。会話は残る。飛ばさなければ、そのスレッドの学習が以後すべて止まる。
    - `failed` を足すので、`agent_reviews.status` を読む画面と `agent_system_runs` への記録が新しい値を扱えることを確かめる。
 
