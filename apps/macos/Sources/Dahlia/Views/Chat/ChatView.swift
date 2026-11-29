@@ -19,6 +19,8 @@ struct ChatView: View {
     /// The side panel leaves out the title and keeps a new chat's composer at the bottom, as in a conversation. Elsewhere a
     /// new chat centers its composer under a welcome.
     var isSidePanel = false
+    /// The full-screen chat page starts new chats from the main sidebar instead of its header.
+    var showsNewChatButton = true
     /// The agent whose thread this is: its conversation keeps the composer at the bottom even while empty.
     var agent: AgentRecord?
 
@@ -38,6 +40,7 @@ struct ChatView: View {
                 reservesWindowControls: reservesWindowControls,
                 leadingInset: headerLeadingInset,
                 showsTitle: !isSidePanel || session.parentThread != nil || session.intakeContext != nil,
+                showsNewChatButton: showsNewChatButton,
                 parentTitle: session.parentThread.map {
                     ChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.meetingNamesByID)
                 },
@@ -74,10 +77,13 @@ struct ChatView: View {
                             .padding(.bottom, 24)
                     } else if showsEmptyState {
                         // The side panel lists the shortcuts and recent chats above its bottom composer.
+                        // An agent's thread starts empty.
                         Spacer(minLength: 12)
-                        emptyState
-                            .frame(maxHeight: geometry.size.height * 0.4)
-                            .padding(.bottom, 12)
+                        if agent == nil {
+                            emptyState
+                                .frame(maxHeight: geometry.size.height * 0.4)
+                                .padding(.bottom, 12)
+                        }
                     } else {
                         ChatConversationView(
                             conversationID: session.id,
@@ -229,11 +235,6 @@ struct ChatView: View {
                 .padding(.horizontal, ChatDesign.contentHorizontalPadding)
                 .padding(.vertical, 6)
         }
-
-        ChatScopeBar(
-            session: session,
-            sidebarViewModel: sidebarViewModel
-        )
 
         if session.isReadOnly {
             HStack {

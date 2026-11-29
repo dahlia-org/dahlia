@@ -23,8 +23,8 @@
 | projects-optimizer | Project 構成、meeting assignment、description の改善と Project の分け方 |
 | summary-editor | 指示による訂正と、文字起こし・スクリーンショットを確認した見直し。証拠の判断基準を含む |
 
-Thread は任意の Project だけに関連付ける。Project から Workspace を解決しない。Workspace 切替では会話を維持する。
-chat の Dahlia helper は `--account` を付けずに起動し、Project の有無にかかわらずすべての Workspace を参照する。
+Thread は Workspace・Project に属さず、開いている Meeting／Project は送信時の context としてだけ渡す。Workspace 切替では会話を維持する。
+chat の Dahlia helper は `--account` を付けずに起動し、すべての Workspace を参照する。
 start / resume とも Dahlia helper を使い、要約は全 MCP を無効にする。外部 client の登録範囲は chat の選択と独立する。
 
 ## Project の正本

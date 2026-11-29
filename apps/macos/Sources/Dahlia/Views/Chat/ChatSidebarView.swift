@@ -33,6 +33,7 @@ struct ChatSidebarView: View {
             headerLeadingInset: headerLeadingInset,
             contentMaxWidth: isFullScreen ? chatContentWidth.maxWidth : nil,
             isSidePanel: !isFullScreen,
+            showsNewChatButton: !isFullScreen,
             agent: agent
         )
         .task(id: sidebarViewModel.currentWorkspace?.id) {

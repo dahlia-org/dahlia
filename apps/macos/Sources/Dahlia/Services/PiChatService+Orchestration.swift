@@ -474,8 +474,7 @@ extension PiChatService {
         let context = try store.toolContext(arguments: args, accountID: account)
         let child = try await startThread(
             model: args["model"]?.stringValue ?? callerSession.model,
-            effort: args["effort"]?.stringValue ?? caller.reasoningEffort ?? "medium",
-            context: context
+            effort: args["effort"]?.stringValue ?? caller.reasoningEffort ?? "medium"
         )
         do {
             if let existing = try store.requestedRun(requesterID: threadID, rootRunID: rootRunID, clientRequestID: requestID) {
@@ -534,8 +533,7 @@ extension PiChatService {
         let context = try store.toolContext(arguments: args, accountID: caller.accountID)
         let thread = try await startThread(
             model: args["model"]?.stringValue ?? callerSession.model,
-            effort: args["effort"]?.stringValue ?? caller.reasoningEffort ?? "medium",
-            context: context
+            effort: args["effort"]?.stringValue ?? caller.reasoningEffort ?? "medium"
         )
         do {
             // Model discovery yields; a concurrent call may already have committed this request.

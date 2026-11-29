@@ -16,7 +16,7 @@ protocol ChatServicing: Sendable {
     func loadThread(id: String) async throws -> ChatThread
     func loadEarlierMessages(threadID: String, cursor: String) async throws -> ChatMessagePage
     func resumeThread(id: String) async throws -> ChatThread
-    func startThread(model: String?, effort: String, context: ChatContext?) async throws -> ChatThread
+    func startThread(model: String?, effort: String) async throws -> ChatThread
     func acquireThreadLease(threadID: String) async -> UUID
     func releaseThreadLease(threadID: String, leaseID: UUID) async
     func setThreadName(threadID: String, name: String) async
@@ -61,10 +61,6 @@ extension ChatServicing {
     func relatedThreads(parentThreadID _: String) async throws -> [ChatThreadSummary] { [] }
     func attach(threadID _: String) async throws -> ChatTurnHandle? { nil }
     func observeThreads() async -> AsyncStream<[ChatRuntimeState]> { AsyncStream { $0.finish() } }
-
-    func startThread(model: String?, effort: String) async throws -> ChatThread {
-        try await startThread(model: model, effort: effort, context: nil)
-    }
 
     func loadEarlierMessages(threadID _: String, cursor _: String) async throws -> ChatMessagePage {
         ChatMessagePage(messages: [], earlierCursor: nil)

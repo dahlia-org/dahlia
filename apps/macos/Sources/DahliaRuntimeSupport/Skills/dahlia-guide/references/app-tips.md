@@ -126,6 +126,11 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Dahlia account, Google).
+- Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
+  Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
+- Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
+  The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
+  searching with Project or tag filters leaves chats out of the results.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /

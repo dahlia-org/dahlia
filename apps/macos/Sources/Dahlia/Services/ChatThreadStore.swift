@@ -11,7 +11,7 @@ struct ChatThreadStore: ChatItemStore, Sendable {
         var errorDescription: String? { L10n.chatCannotSettleActiveThread }
     }
 
-    func createThread(_ thread: ChatThreadRecord, items: [JSONValue] = [], initialContext: ChatContext? = nil) throws {
+    func createThread(_ thread: ChatThreadRecord, items: [JSONValue] = []) throws {
         try dbQueue.write { db in
             if let parentID = thread.parentThreadID {
                 guard let parent = try ChatThreadRecord.fetchOne(db, key: parentID),
@@ -21,12 +21,6 @@ struct ChatThreadStore: ChatItemStore, Sendable {
             }
             try thread.insert(db)
             try Self.append(items, threadID: thread.id, in: db)
-            if let initialContext {
-                try Self.attachInitialProject(context: initialContext, threadID: thread.id, in: db)
-            }
-            if let message = items.first {
-                try Self.attachInitialProject(message: message, threadID: thread.id, in: db)
-            }
         }
     }
 
@@ -315,26 +309,6 @@ struct ChatThreadStore: ChatItemStore, Sendable {
             for id in continued {
                 try db.execute(sql: "UPDATE chat_runs SET resultDeliveredAt = ? WHERE id = ?", arguments: [now, id])
             }
-        }
-    }
-
-    private static func attachInitialProject(message: JSONValue, threadID: String, in db: Database) throws {
-        let content = message.objectValue?["content"]?.stringValue ?? ""
-        let context = ChatPromptCodec.decodeTextBlocks([content]).context
-        try attachInitialProject(context: context, threadID: threadID, in: db)
-    }
-
-    private static func attachInitialProject(context: ChatContext?, threadID: String, in db: Database) throws {
-        let accountID = try String.fetchOne(db, sql: "SELECT accountID FROM chat_threads WHERE id = ?", arguments: [threadID])
-        let projectID: UUID? = switch context {
-        case let .project(id, _, _): id
-        case let .meeting(id, _, _): try MeetingRecord.fetchOne(db, key: id)?.projectId
-        default: nil
-        }
-        if let projectID, let project = try ProjectRecord.fetchOne(db, key: projectID),
-           try WorkspaceRecord.exists(db, key: project.workspaceId),
-           AppAccount.key == accountID {
-            try db.execute(sql: "UPDATE chat_threads SET projectID = ? WHERE id = ? AND projectID IS NULL", arguments: [projectID, threadID])
         }
     }
 

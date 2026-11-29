@@ -11,6 +11,7 @@ struct ChatHeader: View {
     let reservesWindowControls: Bool
     let leadingInset: CGFloat
     var showsTitle = true
+    var showsNewChatButton = true
     var parentTitle: String?
     var onOpenParent: (() -> Void)?
     /// An agent's thread reads `Agents / <its icon and name>` instead of `Dahlia AI / <title>`.
@@ -117,7 +118,7 @@ struct ChatHeader: View {
 
             Spacer(minLength: 8)
 
-            if !showsHistory, hasConversation {
+            if showsNewChatButton, !showsHistory, hasConversation {
                 DahliaWindowHeaderIconButton(
                     label: L10n.newChat,
                     systemImage: "plus.message",

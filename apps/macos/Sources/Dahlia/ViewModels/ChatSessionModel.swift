@@ -29,9 +29,6 @@ final class ChatSessionModel: Identifiable {
     var draft = ""
     /// Armed by `/clear`: the next turn starts a new Pi session while this thread and its history stay.
     var startsFreshSession = false
-    var scopeSnapshot: ChatScopeSnapshot?
-    private(set) var hasSelectedProject = false
-    private(set) var selectedScopeProjectID: UUID?
 
     var selectedModelID: String
     var selectedEffort: String
@@ -197,12 +194,6 @@ final class ChatSessionModel: Identifiable {
         self.contextProvider = contextProvider
         self.streamingUpdateInterval = streamingUpdateInterval
         self.usageTelemetryReporter = usageTelemetryReporter
-    }
-
-    func selectScopeProject(_ projectID: UUID?) {
-        guard canSelectScope, projectID == nil || scopeSnapshot?.projects.contains(where: { $0.id == projectID }) == true else { return }
-        selectedScopeProjectID = projectID
-        hasSelectedProject = true
     }
 
     func slashCommands() async throws -> [ChatSlashCommand] {
@@ -712,7 +703,6 @@ extension ChatSessionModel {
             let backendThreadID = try await ensureBackendThread(
                 text: text,
                 images: images,
-                context: context,
                 submissionID: submissionID
             )
             try await ensureThreadLease(backendThreadID)
@@ -1311,7 +1301,6 @@ extension ChatSessionModel {
     func ensureBackendThread(
         text: String?,
         images: [ChatImageAttachment],
-        context: ChatContext?,
         submissionID: UUID
     ) async throws -> String {
         if let backendThreadID {
@@ -1322,8 +1311,7 @@ extension ChatSessionModel {
         }
         let thread = try await service.startThread(
             model: selectedModelID.nilIfBlank,
-            effort: selectedEffort,
-            context: hasSelectedProject ? selectedScopeContext() : context ?? scopeProjectContext
+            effort: selectedEffort
         )
         try ensureSubmissionCanContinue(submissionID)
         apply(thread, preservingPendingMessages: true)

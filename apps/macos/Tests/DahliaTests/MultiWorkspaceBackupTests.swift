@@ -21,7 +21,7 @@ import GRDB
                     try db.execute(sql: "INSERT INTO meeting_tags(meetingId, tagId) VALUES (?, ?)", arguments: [meetingId, tagId])
                 }
             }
-            // Chats are not in backups; an overwritten Workspace's Threads keep their Project.
+            // Chats are not in backups; an overwritten Workspace keeps the Threads that referenced its Projects in older versions.
             let chatProjectID = UUID.v7()
             try await fixture.database.dbQueue.write { db in
                 try db.execute(
@@ -79,7 +79,7 @@ import GRDB
             try await result.dbQueue.read { db throws in
                 #expect(try WorkspaceRecord.fetchCount(db) == 5)
                 #expect(try MeetingRecord.fetchOne(db, key: fixture.meeting.id)?.name == fixture.meeting.name)
-                #expect(try UUID.fetchOne(db, sql: "SELECT projectID FROM chat_threads WHERE title = 'Linked'") == chatProjectID)
+                #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM chat_threads WHERE title = 'Linked'") == 1)
                 for meeting in [second.meeting, skipped.meeting, other.meeting] {
                     #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.name == "Changed")
                 }

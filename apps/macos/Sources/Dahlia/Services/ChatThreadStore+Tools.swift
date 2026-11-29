@@ -103,10 +103,6 @@ extension ChatThreadStore {
             if let title = args["title_contains"]?.stringValue { conditions.append("instr(lower(title), lower(?)) > 0")
                 values += [String(title.prefix(256))]
             }
-            if let raw = args["project_id"]?.stringValue {
-                conditions.append("projectID = ?")
-                try values += [TypeID.decode(raw, as: .project)]
-            }
             if let cursor = args["cursor"]?.stringValue {
                 guard let data = Data(base64Encoded: cursor), let parts = try? JSONDecoder().decode([String].self, from: data),
                       parts.count == 2, let timestamp = Double(parts[0]) else { throw PiRuntimeError.invalidProtocolResponse }
@@ -132,7 +128,6 @@ extension ChatThreadStore {
                     "title": .string(String(row.title.prefix(256))),
                     "status": .string(status),
                     "parent_thread_id": row.parentThreadID.map(JSONValue.string) ?? .null,
-                    "project_id": row.projectID.map { .string(TypeID.encode($0, as: .project)) } ?? .null,
                 ])
             }
             return .object(["threads": .array(threads), "next_cursor": cursor.map(JSONValue.string) ?? .null])

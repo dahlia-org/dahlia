@@ -49,7 +49,9 @@
             let store = ChatThreadStore(dbQueue: queue)
             #expect(try Set(store.listThreads(accountID: "local", cursor: nil).threads.map(\.id)) == [parentID, childID])
             #expect(try store.listThreads(accountID: "another", cursor: nil).threads.isEmpty)
-            #expect(try store.thread(id: parentID, accountID: "local").projectID == project.id)
+            #expect(try queue.read { db in
+                try UUID.fetchOne(db, sql: "SELECT projectID FROM chat_threads WHERE id = ?", arguments: [parentID])
+            } == project.id)
             #expect(try store.thread(id: childID, accountID: "local").parentThreadID == parentID)
             #expect(try store.listItems(threadID: parentID).first?.id == itemID)
             try queue.read { db throws in

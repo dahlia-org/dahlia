@@ -1968,7 +1968,6 @@
 "oauth.callback.failed" = "Authorization unsuccessful";
 "oauth.callback.retry" = "Return to Dahlia for details and try again. You can close this tab.";
 
-"Select chat project" = "Select chat project";
 
 "Workspace Content" = "Workspace Content";
 "Move content to another workspace" = "Move content to another workspace";
