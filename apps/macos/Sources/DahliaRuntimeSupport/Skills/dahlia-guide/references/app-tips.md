@@ -147,8 +147,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート when creating an
   agent) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
   in the same series or project, reports what is new with a running summary, and hands research on terms outside
-  Dahlia to worker tasks. It checks recording state between bounded reads and wraps up from saved text when recording
-  stops, noting when the final transcript may be pending or unavailable. Its subscriptions are cancelled when that
+  Dahlia to worker tasks. Between bounded reads it checks the subscribed meeting by its exact ID with `get_meetings`.
+  It wraps up from saved text only when that meeting explicitly reports recording stopped, noting when the final
+  transcript may be pending or unavailable. Missing meetings and lookup errors are reported as interruptions. Its subscriptions are cancelled when that
   turn ends or you stop it, even with the chat open; a later turn subscribes afresh.
   If the unread limit ends a subscription, drain the queued items before subscribing again from its returned cursor;
   a poll batch may repeat events. To rebuild a Meeting's current transcript after any interruption, use the cursor-free

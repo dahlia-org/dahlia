@@ -56,9 +56,13 @@ Subscribe to `transcript.segment.finalized` with `arguments: {"meeting_id": "mtg
 - Agree with the user how often to report and what to watch for.
 - Report what is new since your last report, not the whole transcript again: decisions, questions raised, action items,
   and anything the user asked you to watch for. Quote briefly, with the segment's `timestamp` (`HH:MM:SS`).
-- When the transcript is replaced, say that the earlier live text was superseded by the final transcript, and correct
-  any report that depended on it.
-- To tell whether the recording is still going, check `is_recording` with `query_meetings`. When it has ended, give a
-  short wrap-up and point to the Meeting's summary for the final record.
+- When the transcript is replaced or edited, say the earlier text was superseded and correct reports that depended
+  on it. Replacement alone does not establish that final transcription completed.
+- After each bounded read, check the subscribed Meeting with `get_meetings`, passing only its unchanged ID in
+  `meeting_ids`. Wrap up only when that Meeting explicitly has `is_recording: false`; search results, an error or a
+  missing Meeting do not establish that it stopped. Report an error or missing Meeting as an interruption.
+  Use its saved transcript for the wrap-up without waiting for batch transcription, which may need confirmation.
+  If final transcription is unconfirmed, say the final transcript may be pending or unavailable; if no text is saved,
+  say so. Point to the Meeting's summary for the final record.
 
 This skill is read-only. Never call a write tool or change Dahlia data while following a Meeting.
