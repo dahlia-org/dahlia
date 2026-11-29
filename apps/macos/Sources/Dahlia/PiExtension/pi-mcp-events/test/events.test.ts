@@ -523,3 +523,61 @@ test("a transport send failure after active visibly ends the subscription", asyn
   assert.equal((await reading).items[0].type, "ended");
   assert.equal(signals.get(request.id)!.aborted, true);
 });
+
+
+test("cancelling subscriptions ends reads and streams but permits a fresh subscription on the same connection", async () => {
+  const { events, transport, sent, signals, notify, subscribe } = setup();
+  await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const { id, request } = await subscribe();
+  const reading = events.read(id, { waitMs: 50000 });
+  events.cancelSubscriptions();
+  assert.equal(signals.get(request.id)!.aborted, true);
+  assert.ok(sent.some((message) => message.method === "notifications/cancelled" && message.params.requestId === request.id));
+  assert.deepEqual((await reading).items, []);
+  notify(request.id, "event", event(1));
+  await assert.rejects(events.read(id), /Unknown subscription/);
+  const fresh = await subscribe();
+  notify(fresh.request.id, "event", event(2));
+  assert.equal((await events.read(fresh.id)).items[0].type, "event");
+  events.closeAll();
+});
+
+test("cancelling subscriptions rejects late openings without closing the session", async () => {
+  const { events, transport, sent, signals, notify, subscribe } = setup();
+  await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const opening = events.subscribe("dahlia", "x");
+  await settle();
+  const wireID = sent.at(-1).id;
+  events.cancelSubscriptions();
+  notify(wireID, "active", { cursor: null });
+  await assert.rejects(opening, /did not answer/);
+  assert.equal(signals.get(wireID)!.aborted, true);
+  const fresh = await subscribe();
+  assert.ok(fresh.id);
+  events.closeAll();
+});
+
+
+test("cancelling subscriptions discards a late poll result and its scheduled retries", async (t) => {
+  const { events, transport, sent, signals, deliver } = setup();
+  await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const opening = events.subscribe("dahlia", "x");
+  await settle();
+  deliver({ jsonrpc: "2.0", id: sent.at(-1).id, error: { code: -32026, message: "Unsupported" } });
+  await settle();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  deliver({ jsonrpc: "2.0", id: sent.at(-1).id, result: { events: [], cursor: "c1", nextPollMs: 1000 } });
+  const id = await opening;
+  t.mock.timers.tick(1000);
+  const pollID = sent.at(-1).id;
+  events.cancelSubscriptions();
+  assert.equal(signals.get(pollID)!.aborted, true);
+  deliver({ jsonrpc: "2.0", id: pollID, result: { events: [event(2)], cursor: "c2", hasMore: true } });
+  await settle();
+  const count = sent.length;
+  t.mock.timers.tick(60000);
+  await settle();
+  assert.equal(sent.length, count);
+  await assert.rejects(events.read(id), /Unknown subscription/);
+  events.closeAll();
+});

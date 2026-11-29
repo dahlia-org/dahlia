@@ -54,7 +54,8 @@ a host instead (below).
 `list`, `subscribe`, `read` and `unsubscribe` work on the wrapped connections.
 
 `createMCPEvents()` from `index.ts` gives a host that builds the MCP extension itself `wrapTransport(transport, entry)`
-and `register(pi)`, which registers the tools.
+and `register(pi)`, which registers the tools. Hosts can call `cancelSubscriptions()` at a turn boundary to cancel
+streams, polls and openings without closing the MCP connection; later turns can subscribe again.
 
 ## Test
 
