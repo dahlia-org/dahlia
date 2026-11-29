@@ -1166,7 +1166,7 @@
 "Enter a valid HTTPS Databricks workspace root URL." = "有効な HTTPS の Databricks ワークスペース URL を入力してください。";
 "https://your-workspace.cloud.databricks.com" = "https://your-workspace.cloud.databricks.com";
 "Could not update the Pi configuration: %@" = "Pi 設定を更新できませんでした: %@";
-"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "選択した AI アカウントの準備が完了していません。設定の「プロバイダー」でサインインを完了してください。";
+"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "AI の設定を準備できませんでした。設定の「エージェント」>「モデル」で設定とエラーを確認し、もう一度お試しください。";
 "Pi returned no available models. Try again." = "Pi から利用可能なモデルが返されませんでした。再試行してください。";
 
 /* Chat */
@@ -2106,7 +2106,7 @@
 "settings.agents.learning.agentScheduleReadOnly" = "定期実行の結果を表示する閲覧専用スレッドです。結果について話すときは、新しいチャットでこのスレッドを参照してください。";
 "settings.agents.learning.agentScheduleResultReady" = "定期実行の結果が届きました。";
 "settings.agents.learning.agentScheduleUnread" = "定期実行の未読結果";
-"settings.agents.learning.agentScheduleHelp" = "予定の作成はチャットで依頼してください。アプリが開き、このアカウントを選択し、録音していない間だけ、読み取り専用で動きます。実行できなかった分は1回にまとめます。";
+"settings.agents.learning.agentScheduleHelp" = "予定の作成はチャットで依頼してください。アプリが開き、録音していない間だけ、読み取り専用で動きます。実行できなかった分は1回にまとめます。";
 "settings.agents.learning.agentSchedulesEmpty" = "予定はありません";
 "settings.agents.learning.agentSchedulePause" = "停止";
 "settings.agents.learning.agentScheduleResume" = "再開";

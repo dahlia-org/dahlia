@@ -120,6 +120,8 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
 - Settings > Data > Search: download IPADIC NEologd for better Japanese tokenization, import a user dictionary CSV for your
   own terms, and adjust ranking weights. Dictionary changes apply only after Rebuild Full-Text Search.
 
+Settings search also accepts the former names Advanced Settings / 詳細設定 and Calendar Sources / カレンダーソース.
+
 ## AI and connections
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
@@ -128,7 +130,7 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript.
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
   会話からスキルを更新する and Organize automatically / 自動で整理する independently to stop those automatic behaviors.
-- Dahlia MCP (Advanced): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
+- Dahlia MCP (Developer / 開発者向け): choose the app (Claude Code, Codex CLI, or JSON for others), the Workspaces, and whether to
   allow AI to edit (off by default). Run the shown command, then restart that app. After a Dahlia update, open Dahlia
   once before using MCP again.
 - MCP clients that support MCP Events (protocol 2026-07-28) can open `events/stream` for
@@ -221,6 +223,6 @@ forward · Cmd+1–4 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 | No system audio or screenshots | Settings > Permissions: Screen & System Audio Recording |
 | No microphone audio | Settings > Permissions: Microphone, and the microphone chosen in the recording bar |
 | No screenshots at all | The Screen menu is Not Selected by default; choose a window or the desktop |
-| Summaries or image analysis stay pending | Pi is not installed or not signed in; check Accounts > Providers |
+| Summaries or image analysis stay pending | Check Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |

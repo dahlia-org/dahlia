@@ -63,6 +63,20 @@
             #expect(ChatErrorView(message: L10n.piTurnFailed, onRetry: {}).recoverySettingsCategory == .modelProvider)
         }
 
+        @Test(arguments: ["en", "ja"])
+        func genericReadinessGuidanceMatchesModelRecovery(language: String) throws {
+            let path = try #require(Bundle.appModule.path(forResource: language, ofType: "lproj"))
+            let localized = try #require(Bundle(path: path))
+            let message = localized.localizedString(
+                forKey: "The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration.",
+                value: nil, table: nil
+            )
+            let models = localized.localizedString(forKey: "settings.agents.models", value: nil, table: nil)
+            #expect(message.contains(models))
+            #expect(ChatErrorView(message: message, onRetry: {}).recoverySettingsCategory == .modelProvider)
+            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategory == .providers)
+        }
+
         @Test
         func meetingsStartWithProcessingFlowAndKeepItWhenReturningFromWorkspaceSettings() throws {
             let suite = "MainWindowSettingsNavigationTests.\(UUID())"

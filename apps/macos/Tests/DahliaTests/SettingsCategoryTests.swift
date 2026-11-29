@@ -33,6 +33,21 @@ import Foundation
             #expect(SettingsCategory.mcp.matches(L10n.agentMCPs))
         }
 
+        @Test(arguments: ["Advanced Settings", "詳細設定"])
+        func runtimePageRetainsFormerSearchNames(query: String) {
+            #expect(SettingsCategory.agents.matches(query))
+        }
+
+        @Test(arguments: ["Calendar Sources", "カレンダーソース"])
+        func calendarPageRetainsFormerSearchNames(query: String) {
+            #expect(SettingsCategory.calendar.matches(query))
+        }
+
+        @Test
+        func runtimePageIndexesItsVisibleTabTitle() {
+            #expect(SettingsCategory.agents.matches(L10n.agentPiAndChatTab))
+        }
+
         @Test
         func accountAndWorkspacePreferencesHaveSeparateDestinations() {
             // Every group below uses provider accounts, so they come first and belong to none of them.

@@ -1166,7 +1166,7 @@
 "Enter a valid HTTPS Databricks workspace root URL." = "Enter a valid HTTPS Databricks workspace URL.";
 "https://your-workspace.cloud.databricks.com" = "https://your-workspace.cloud.databricks.com";
 "Could not update the Pi configuration: %@" = "Could not update the Pi configuration: %@";
-"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "The selected AI account is not ready. Finish signing in under Settings > Providers.";
+"The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration." = "AI configuration is not ready. Open Settings > Agent > Models to check the configuration and any reported errors, then try again.";
 "Pi returned no available models. Try again." = "Pi returned no available models. Try again.";
 
 /* Chat */
@@ -2106,7 +2106,7 @@
 "settings.agents.learning.agentScheduleReadOnly" = "This thread contains scheduled results and is read-only. Start a new chat and reference this thread to discuss a result.";
 "settings.agents.learning.agentScheduleResultReady" = "A scheduled result is ready.";
 "settings.agents.learning.agentScheduleUnread" = "Unread scheduled result";
-"settings.agents.learning.agentScheduleHelp" = "Ask the chat to create a schedule. Tasks run read-only while this app is open, this account is selected, and recording is stopped. Missed executions are combined into one.";
+"settings.agents.learning.agentScheduleHelp" = "Ask the chat to create a schedule. Tasks run read-only while this app is open and recording is stopped. Missed executions are combined into one.";
 "settings.agents.learning.agentSchedulesEmpty" = "No schedules";
 "settings.agents.learning.agentSchedulePause" = "Pause";
 "settings.agents.learning.agentScheduleResume" = "Resume";
