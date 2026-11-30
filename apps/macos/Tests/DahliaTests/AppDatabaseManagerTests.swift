@@ -40,6 +40,30 @@ import os
         }
     }
 
+    struct MigratedFileDatabaseTests {
+        @Test(arguments: [false, true])
+        func migratedFileMatchesTheMigrationPathAndRefusesAnExistingFile(usesPool: Bool) throws {
+            let directory = FileManager.default.temporaryDirectory.appending(path: "dahlia-migrated-file-\(UUID.v7())")
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let path = directory.appending(path: "database.sqlite").path
+            let database = try AppDatabaseManager.migratedFile(path: path, usesDatabasePool: usesPool)
+            try database.dbQueue.read { db throws in
+                #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
+                #expect(try AppDatabaseManager.migrator.hasCompletedMigrations(db))
+                #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
+            }
+            #expect(try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int == 0o600)
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Preserved", createdAt: .now, lastOpenedAt: .now)
+            try database.dbQueue.write { db in try workspace.insert(db) }
+            try database.close()
+            #expect(throws: CocoaError.self) { try AppDatabaseManager.migratedFile(path: path, usesDatabasePool: usesPool) }
+            let reopened = try AppDatabaseManager(path: path, usesDatabasePool: usesPool)
+            #expect(try reopened.dbQueue.read { db in try WorkspaceRecord.fetchOne(db, key: workspace.id) } != nil)
+            try reopened.close()
+        }
+    }
+
     @MainActor
     // Migration coverage is intentionally kept in one suite so schema versions remain easy to audit together.
     // swiftlint:disable:next type_body_length
