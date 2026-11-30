@@ -1921,7 +1921,7 @@ import ImageIO
             databaseURL = URL.temporaryDirectory
                 .appending(path: "dahlia-meeting-access-\(UUID.v7().uuidString)")
                 .appendingPathExtension("sqlite")
-            manager = try AppDatabaseManager(path: databaseURL.path)
+            manager = try AppDatabaseManager.migratedFile(path: databaseURL.path)
             let createdAt = Date(timeIntervalSince1970: 1_800_000_000)
             let sessionID = UUID.v7()
 

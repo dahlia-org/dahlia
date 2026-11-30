@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 @testable import Dahlia
 
 /// Deadline shared by the polling waits in this test target.
@@ -34,4 +35,15 @@ func pollUntil(
         try? await Task.sleep(for: interval)
     }
     return await condition()
+}
+
+extension AppDatabaseManager {
+    /// Opens a new database file that only the calling test owns, cloned from the migrated in-memory schema.
+    ///
+    /// A fresh file otherwise replays every migration, which dominated the suite's CPU time. Tests of
+    /// initialization, migration, or an existing file keep using `init(path:)`.
+    static func migratedFile(path: String, usesDatabasePool: Bool = false) throws -> AppDatabaseManager {
+        try AppDatabaseManager(path: ":memory:").dbQueue.backup(to: DatabaseQueue(path: path))
+        return try AppDatabaseManager(path: path, usesDatabasePool: usesDatabasePool)
+    }
 }
