@@ -51,10 +51,10 @@ import Foundation
         @Test
         func accountAndWorkspacePreferencesHaveSeparateDestinations() {
             // Every group below uses provider accounts, so they come first and belong to none of them.
-            #expect(SettingsGroup.allCases.first?.categories == [.providers, .storage])
+            #expect(SettingsGroup.allCases.first?.categories == [.profile, .providers, .storage])
             #expect(SettingsGroup.meetings.categories == [.meetings, .calendar, .meetingLinks])
             #expect(SettingsGroup.data.categories == [.workspace, .backups, .search, .tracing])
-            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .profile, .memory, .agents])
+            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .memory, .agents])
             #expect(SettingsGroup.developer.categories == [.dahliaMCP, .audioDiagnostics])
             // The page is named for what it sets, and is still found by the group's word.
             #expect(SettingsCategory.meetings.label != SettingsGroup.meetings.label)
