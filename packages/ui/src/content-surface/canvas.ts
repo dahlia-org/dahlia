@@ -223,8 +223,8 @@ export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, endpoin
   return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run, transposedBounds).map(transpose);
 }
 
-/** Prefer long horizontal legs, choosing a side that keeps the measured label clear of both endpoints. */
-export function labelRect(points: Point[], size: Size, endpoints: Rect[] = [], available?: number): Rect {
+/** Prefer long horizontal legs, choosing a side that keeps the measured label clear of frame content. */
+export function labelRect(points: Point[], size: Size, obstacles: Rect[] = [], available?: number): Rect {
   const segments = points.slice(1).map((end, index) => [points[index]!, end] as const);
   const length = ([a, b]: readonly [Point, Point]) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
   segments.sort((a, b) => Number(b[0].y === b[1].y) - Number(a[0].y === a[1].y) || length(b) - length(a));
@@ -236,9 +236,9 @@ export function labelRect(points: Point[], size: Size, endpoints: Rect[] = [], a
   for (const label of candidates) {
     if (available !== undefined) label.x = Math.max(frameMetrics.margin, Math.min(available - frameMetrics.margin - label.w, label.x));
   }
-  return candidates.find(label => endpoints.every(rect => label.x + label.w <= rect.x || label.x >= rect.x + rect.w
+  return candidates.find(label => obstacles.every(rect => label.x + label.w <= rect.x || label.x >= rect.x + rect.w
     || label.y + label.h <= rect.y || label.y >= rect.y + rect.h))
-    ?? { ...candidates[0]!, y: Math.min(...endpoints.map(rect => rect.y)) - size.h - 2 };
+    ?? { ...candidates[0]!, y: Math.min(...obstacles.map(rect => rect.y)) - size.h - 2 };
 }
 
 const sidePoint = (rect: Rect, side: Side, t: number): Point => ({
@@ -278,7 +278,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     top[box.row] = Math.max(top[box.row]!, stacked(box, (s) => s.row, headed));
     bottom[endRow(box)] = Math.max(bottom[endRow(box)]!, stacked(box, endRow));
   }
-  const spans = new Map<string, Span>();
+  const spans = new Map<string, CanvasBlock & Span>();
   for (const item of placed) if (item.id) spans.set(item.id, item);
   const resolved = arrows.map((arrow) => {
     const from = endpoint(arrow.from ?? ""), to = endpoint(arrow.to ?? "");
@@ -334,6 +334,20 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const total = sum(spanned.map((r) => rowHeight[r]! + (r < endRow(cell) ? bottom[r]! + rowGaps[r]! + top[r + 1]! : 0)));
     if (measured[index]! > total) rowHeight[endRow(cell)] = rowHeight[endRow(cell)]! + measured[index]! - total;
   });
+  // An outward detour can use empty intervening rows; add only the label space that is still missing.
+  for (const connection of outward) {
+    const size = labels[resolved.indexOf(connection)];
+    if (!size || !horizontal(connection.s1)) continue;
+    const [upper, lower] = [connection.a, connection.b].sort((a, b) => a.row - b.row) as [CanvasBlock & Span, CanvasBlock & Span];
+    const first = endRow(upper), last = lower.row;
+    if (first >= last || cells.some(cell => cell !== upper && cell !== lower && cell.row < last && endRow(cell) > first)) continue;
+    const space = bottom[first]! + top[last]!
+      + sum(range(last - first).map(offset => rowGaps[first + offset - 1]!))
+      + sum(range(last - first - 1).map(offset => rowHeight[first + offset]! + top[first + offset]! + bottom[first + offset]!))
+      - (upper.type === "box" ? stacked(upper, endRow) : 0)
+      - (lower.type === "box" ? stacked(lower, span => span.row, headed) : 0);
+    rowGaps[first] = rowGaps[first]! + Math.max(0, 2 * size.h + lead - space);
+  }
   const y = track(rows, 0);
   cursor = margin;
   for (const r of range(rows)) {
@@ -398,6 +412,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
   const beyond = (rect: Rect, side: Side) => ({ top: -rect.y, left: -rect.x, bottom: rect.y + rect.h, right: rect.x + rect.w })[side];
   const outside = (id: string, span: Span, side: Side) =>
     Math.max(beyond(rects.get(id)!, side), ...boxes.filter((box) => contains(box, span)).map((box) => beyond(rectOf.get(box)!, side)));
+  const obstacles = cells.map(cell => rectOf.get(cell)!);
   const routed = resolved.map(({ from, to, a, b, s1, s2, kind }, index) => {
     const size = labels[index];
     const [p1, p2] = ends[index]!;
@@ -406,7 +421,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
       : size && horizontal(s1) ? size.w + lead : 0;
     const start = rects.get(from)!, end = rects.get(to)!;
     const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
-    const label = size && labelRect(line, size, [start, end], available);
+    const label = size && labelRect(line, size, [...obstacles, start, end], available);
     return { points: line, label };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.

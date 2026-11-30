@@ -151,6 +151,45 @@ describe("canvas surface", () => {
     expect(overlaps).toBe(false);
   });
 
+  it("fits outward labels between endpoints across empty rows without hitting other cards", () => {
+    for (const row of [3, 4, 5, 8]) {
+      for (const height of [16, 36, 60]) {
+        for (const reverse of [false, true]) {
+          const layout = layoutFrame([
+            { type: "card", id: "earlier", col: 1, row: 1, head: "Earlier" },
+            { type: "card", id: "a", col: 1, row: 2, head: "A" },
+            { type: "card", id: "b", col: 1, row, head: "B" },
+            { type: "arrow", from: reverse ? "b.right" : "a.left", to: reverse ? "a.left" : "b.right", label: "Multiline" },
+          ], 888, () => [32, 32, 32], () => [{ w: 50, h: height }]);
+          const label = layout.arrows[0]!.label!;
+          expect(label.y).toBeGreaterThanOrEqual(layout.rects[1]!.y + layout.rects[1]!.h);
+          expect(label.y + label.h).toBeLessThanOrEqual(layout.rects[2]!.y);
+          expect(layout.width).toBeLessThanOrEqual(888);
+          for (const rect of layout.rects.slice(0, 3)) {
+            const card = rect!;
+            const overlaps = label.x < card.x + card.w && label.x + label.w > card.x
+              && label.y < card.y + card.h && label.y + label.h > card.y;
+            expect(overlaps).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("chooses the clear side of a straight label when an intermediate card occupies the other side", () => {
+    const layout = layoutFrame([
+      { type: "card", id: "a", col: 2, row: 1, head: "A" },
+      { type: "card", id: "middle", col: 2, row: 3, head: "Middle" },
+      { type: "card", id: "b", col: 1, row: 5, head: "B" },
+      { type: "arrow", from: "a", to: "b", label: "Two\nlines" },
+    ], 888, () => [32, 32, 32], () => [{ w: 50, h: 36 }]);
+    const label = layout.arrows[0]!.label!;
+    expect(label.x + label.w).toBeLessThanOrEqual(layout.rects[1]!.x);
+    expect(label.y).toBeGreaterThanOrEqual(layout.rects[0]!.y + layout.rects[0]!.h);
+    expect(label.y + label.h).toBeLessThanOrEqual(layout.rects[2]!.y);
+    expect(layout.width).toBeLessThanOrEqual(888);
+  });
+
   it("wraps long labels before six boxed columns run out of width", () => {
     const items: CanvasBlock[] = Array.from({ length: 6 }, (_, index) => [
       { type: "box" as const, col: index + 1, row: 1 },
