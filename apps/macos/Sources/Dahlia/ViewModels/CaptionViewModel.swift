@@ -176,7 +176,7 @@ final class CaptionViewModel: ObservableObject {
     @Published var pendingBatchTranscriptionConfirmation: BatchTranscriptionConfirmation?
     /// Error banners keyed by the Meeting they concern, so each shows only on that Meeting; the `nil` key holds errors that concern no Meeting.
     @Published private(set) var errorMessages: [UUID?: String] = [:]
-    @Published private(set) var recordingStartFailure: String?
+    @Published private(set) var recordingStartFailures: [UUID?: String] = [:]
     @Published var availableMicrophones: [MicrophoneDevice] = []
     @Published private(set) var defaultInputDeviceID: AudioDeviceID? {
         didSet { updateCanBeginRecording() }
@@ -263,8 +263,16 @@ final class CaptionViewModel: ObservableObject {
         }
     }
 
+    var recordingStartFailure: String? {
+        recordingStartFailures[displayedMeetingId]
+    }
+
+    func dismissRecordingStartFailure(meetingId: UUID?) {
+        recordingStartFailures[meetingId] = nil
+    }
+
     func dismissRecordingStartFailure() {
-        recordingStartFailure = nil
+        dismissRecordingStartFailure(meetingId: displayedMeetingId)
     }
 
     @Published var lastSummaryURL: URL?
@@ -2992,17 +3000,17 @@ final class CaptionViewModel: ObservableObject {
         }
     }
 
-    private func canStartRecording() -> Bool {
+    private func canStartRecording(errorMeetingId: UUID?) -> Bool {
         guard hasEnabledAudioSource else {
-            recordingStartFailure = L10n.noAudioSourceSelected
+            recordingStartFailures[errorMeetingId] = L10n.noAudioSourceSelected
             return false
         }
         return true
     }
 
-    private func markRecordingStarted(recordingSessionId: UUID) {
+    private func markRecordingStarted(recordingSessionId: UUID, errorMeetingId: UUID?) {
         guard recordingLifecycle == .starting(recordingSessionId) else { return }
-        recordingStartFailure = nil
+        recordingStartFailures[errorMeetingId] = nil
         recordingLifecycle = .recording(recordingSessionId)
         startingMicrophoneSelection = nil
         startingSystemAudioEnabled = nil
@@ -3133,6 +3141,7 @@ final class CaptionViewModel: ObservableObject {
         recordingSessionId: UUID,
         rollbackState: RecordingStartRollbackState,
         existingMeetingId: UUID?,
+        errorMeetingId: UUID?,
         meetingScope: UsageTelemetryEvent.MeetingScope,
         previousBatchTranscriptionState: BatchTranscriptionState?
     ) async {
@@ -3207,7 +3216,7 @@ final class CaptionViewModel: ObservableObject {
             currentDbQueue = preservedDraftContext.dbQueue
             setupNoteAutoSave()
         }
-        recordingStartFailure = error.localizedDescription
+        recordingStartFailures[errorMeetingId] = error.localizedDescription
     }
 
     // MARK: - Recording Control
@@ -3274,14 +3283,15 @@ final class CaptionViewModel: ObservableObject {
             startReservation = reservation
         }
         defer { releaseRecordingStart(startReservation) }
+        let activeDraftMeeting = usesDraftMeeting ? draftMeeting : nil
+        let errorMeetingId = existingMeetingId ?? activeDraftMeeting?.id
         guard await retryFailedPersistenceIfNeeded() else { return }
         await refreshDefaultInputDevice()
         guard recordingLifecycle == .idle,
               !isFinalizingRecording,
               !isTerminationRequested,
-              canStartRecording() else { return }
+              canStartRecording(errorMeetingId: errorMeetingId) else { return }
         let previousBatchTranscriptionState = batchTranscriptionState
-        let activeDraftMeeting = usesDraftMeeting ? draftMeeting : nil
         let preservedDraftContext: PreservedDraftContext? = if !usesDraftMeeting, let draftMeeting {
             PreservedDraftContext(
                 meeting: draftMeeting,
@@ -3389,7 +3399,7 @@ final class CaptionViewModel: ObservableObject {
                 existingMeetingId: existingMeetingId,
                 activeDraftMeeting: activeDraftMeeting
             )
-            markRecordingStarted(recordingSessionId: recordingSessionId)
+            markRecordingStarted(recordingSessionId: recordingSessionId, errorMeetingId: errorMeetingId)
             let mode = UsageTelemetryEvent.TranscriptionModeValue(transcriptionMode)
             if let sources = UsageTelemetryEvent.AudioSources(sources: activeControllerSources) {
                 activeRecordingTelemetryContext = RecordingTelemetryContext(
@@ -3417,6 +3427,7 @@ final class CaptionViewModel: ObservableObject {
                 recordingSessionId: recordingSessionId,
                 rollbackState: rollbackState,
                 existingMeetingId: existingMeetingId,
+                errorMeetingId: errorMeetingId,
                 meetingScope: meetingScope,
                 previousBatchTranscriptionState: previousBatchTranscriptionState
             )

@@ -211,6 +211,7 @@ struct ControlPanelView: View {
 
     private var pageFooter: some View {
         VStack(spacing: 0) {
+            RecordingStartFailureBanner(message: viewModel.recordingStartFailure, onDismiss: viewModel.dismissRecordingStartFailure)
             if let batchTranscriptionState = viewModel.batchTranscriptionState {
                 BatchTranscriptionStatusBanner(
                     state: batchTranscriptionState,

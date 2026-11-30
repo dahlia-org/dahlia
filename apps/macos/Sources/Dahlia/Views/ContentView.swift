@@ -130,7 +130,11 @@ struct ContentView: View {
                     }
                     .mainDetailPane()
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        RecordingStartFailureBanner(viewModel: viewModel)
+                        if viewModel.currentMeetingId == nil {
+                            RecordingStartFailureBanner(message: viewModel.recordingStartFailures[nil]) {
+                                viewModel.dismissRecordingStartFailure(meetingId: nil)
+                            }
+                        }
                     }
                     .overlay(alignment: .top) {
                         if !isShowingSettings, !isShowingFullScreenChat {

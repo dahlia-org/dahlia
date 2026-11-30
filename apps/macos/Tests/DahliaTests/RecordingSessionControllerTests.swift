@@ -695,19 +695,96 @@
             #expect(viewModel.currentMeetingId == nil)
             #expect(viewModel.draftMeeting?.id == draftID)
             #expect(try await database.dbQueue.read { try MeetingRecord.fetchCount($0) } == 0)
-            #expect(viewModel.recordingStartFailure == FakeRuntimeError.captureStart.localizedDescription)
+            let errorMeetingID = usesDraft ? draftID : nil
+            #expect(viewModel.recordingStartFailures[errorMeetingID] == FakeRuntimeError.captureStart.localizedDescription)
             #expect(viewModel.errorMessage == nil)
             // This same root-pane banner is mounted on the schedule, without a Meeting detail view.
-            let host = NSHostingView(rootView: RecordingStartFailureBanner(viewModel: viewModel))
+            let host = NSHostingView(rootView: RecordingStartBannerFixture(viewModel: viewModel, meetingID: errorMeetingID))
             host.frame = NSRect(x: 0, y: 0, width: 720, height: 100)
             #expect(await pollUntil { host.fittingSize.height > 0 })
-            viewModel.dismissRecordingStartFailure()
-            #expect(viewModel.recordingStartFailure == nil)
+            viewModel.dismissRecordingStartFailure(meetingId: errorMeetingID)
+            #expect(viewModel.recordingStartFailures[errorMeetingID] == nil)
             #expect(await pollUntil { host.fittingSize.height == 0 })
         }
 
         @Test(arguments: [true, false])
-        func successfulRetryRetiresStartFailureWithoutClearingOtherWarnings(failsDuringCapture: Bool) async throws {
+        func appendFailuresStayWithTheirRequestAcrossNavigationAndOtherStarts(failsDuringCapture: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            let firstID = UUID.v7()
+            let secondID = UUID.v7()
+            try await database.dbQueue.write { db in
+                try workspace.insert(db)
+                for id in [firstID, secondID] {
+                    try MeetingRecord(
+                        id: id, workspaceId: workspace.id, projectId: nil,
+                        name: "Existing", createdAt: .now, updatedAt: .now
+                    ).insert(db)
+                }
+            }
+            let probe = RecordingRuntimeProbe()
+            let controller = RecordingSessionController(
+                captureFactory: FakeAudioCaptureFactory(probe: probe, failingDeviceID: 42),
+                recognitionFactory: FakeRecognitionFactory(probe: probe),
+                batchRecordingFactory: FakeBatchFactory(probe: probe)
+            )
+            let viewModel = CaptionViewModel(
+                recordingSessionController: controller,
+                audioHardwareQueryService: AudioHardwareQueryService(
+                    availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
+                    inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
+                ),
+                usageTelemetryReporter: { _ in }
+            )
+            viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
+            viewModel.isSystemAudioEnabled = false
+            viewModel.currentMeetingId = firstID
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil, appendingTo: firstID
+            )
+            let firstFailure = try #require(viewModel.recordingStartFailure)
+            viewModel.clearCurrentMeeting()
+            viewModel.currentMeetingId = secondID
+            #expect(viewModel.recordingStartFailure == nil)
+            #expect(viewModel.recordingStartFailures[nil] == nil)
+            viewModel.dismissRecordingStartFailure()
+            #expect(viewModel.recordingStartFailures[firstID] == firstFailure)
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil, appendingTo: secondID
+            )
+            #expect(viewModel.recordingStartFailure != nil)
+            #expect(viewModel.recordingStartFailures.count == 2)
+            viewModel.dismissRecordingStartFailure()
+            #expect(viewModel.recordingStartFailure == nil)
+            #expect(viewModel.recordingStartFailures[firstID] == firstFailure)
+
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil, appendingTo: secondID
+            )
+            #expect(viewModel.isListening)
+            #expect(viewModel.recordingStartFailures[firstID] == firstFailure)
+            viewModel.stopListening()
+            #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+            viewModel.clearCurrentMeeting()
+            viewModel.currentMeetingId = firstID
+            #expect(viewModel.recordingStartFailure == firstFailure)
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil, appendingTo: firstID
+            )
+            #expect(viewModel.isListening)
+            #expect(viewModel.recordingStartFailures.isEmpty)
+            viewModel.stopListening()
+            #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+        }
+
+        @Test(arguments: [true, false], [true, false])
+        func successfulRetryRetiresStartFailureWithoutClearingOtherWarnings(failsDuringCapture: Bool, hasDraft: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { try workspace.insert($0) }
@@ -727,6 +804,9 @@
             )
             viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
             viewModel.isSystemAudioEnabled = false
+            if hasDraft {
+                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+            }
             await viewModel.startListening(
                 dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil
@@ -743,6 +823,7 @@
             )
             #expect(viewModel.isListening)
             #expect(viewModel.recordingStartFailure == nil)
+            #expect(viewModel.recordingStartFailures.isEmpty)
             #expect(viewModel.errorMessage == "unrelated warning")
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
@@ -843,6 +924,17 @@
             ].joined(separator: "\n"))
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+        }
+    }
+
+    private struct RecordingStartBannerFixture: View {
+        @ObservedObject var viewModel: CaptionViewModel
+        let meetingID: UUID?
+
+        var body: some View {
+            RecordingStartFailureBanner(message: viewModel.recordingStartFailures[meetingID]) {
+                viewModel.dismissRecordingStartFailure(meetingId: meetingID)
+            }
         }
     }
 

@@ -699,8 +699,8 @@ import os
             )
             viewModel.updateDraftMeetingTitle("Edited design review")
             let reportedStartFailure = OSAllocatedUnfairLock(initialState: false)
-            let errorObservation = viewModel.$recordingStartFailure.sink { failure in
-                if failure != nil {
+            let errorObservation = viewModel.$recordingStartFailures.sink { failures in
+                if !failures.isEmpty {
                     reportedStartFailure.withLock { $0 = true }
                 }
             }
