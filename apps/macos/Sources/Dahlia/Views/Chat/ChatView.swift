@@ -100,7 +100,8 @@ struct ChatView: View {
                             currentRunID: session.runtimeState?.turnID,
                             agent: agent,
                             coordinator: coordinator,
-                            onOpenThread: openHistoryThread
+                            onOpenThread: openHistoryThread,
+                            meetingHoverCard: meetingHoverCard
                         )
                     }
 
@@ -279,6 +280,23 @@ struct ChatView: View {
             .padding(.horizontal, ChatDesign.composerHorizontalPadding)
             .padding(.bottom, ChatDesign.composerBottomPadding)
         }
+    }
+
+    private func meetingHoverCard(id: UUID) async -> MeetingSidebarHoverCard? {
+        guard let content = await sidebarViewModel.meetingHoverCardContent(id: id) else { return nil }
+        let item = content.item
+        return MeetingSidebarHoverCard(
+            item: item,
+            description: content.description,
+            isActiveRecording: false,
+            projectAppearance: item.projectId.map {
+                navigation.projectAppearance(
+                    for: $0,
+                    in: sidebarViewModel.projectItemsByID,
+                    workspaceId: item.workspaceId
+                )
+            }
+        )
     }
 
     private var showsEmptyState: Bool {

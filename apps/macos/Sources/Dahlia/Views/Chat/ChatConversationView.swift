@@ -111,6 +111,7 @@ struct ChatConversationView: View {
     var agent: AgentRecord?
     @Bindable var coordinator: ChatCoordinator
     let onOpenThread: (ChatThreadSummary) -> Void
+    var meetingHoverCard: ((UUID) async -> MeetingSidebarHoverCard?)?
 
     @Environment(\.isChatSidebarResizing) private var isChatSidebarResizing
     @State private var isFollowingLatest = true
@@ -183,7 +184,7 @@ struct ChatConversationView: View {
                 ForEach(items) { item in
                     switch item {
                     case let .contextDivider(_, context):
-                        ChatContextDivider(context: context)
+                        ChatContextDivider(context: context, meetingHoverCard: meetingHoverCard)
                     case let .message(message):
                         if message.startsFreshSession {
                             ChatTimelineDivider(title: L10n.chatNewSession, systemImage: "eraser")

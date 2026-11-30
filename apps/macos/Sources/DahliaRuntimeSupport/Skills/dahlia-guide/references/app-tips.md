@@ -174,6 +174,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
+- Meeting context dividers in chat use the same document icon as the Meeting header. Hover over the divider's
+  icon or title to see the sidebar's Meeting information card above or below it, including for a Meeting in
+  another Workspace. Project dividers and unsaved Meeting drafts do not show this card.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /

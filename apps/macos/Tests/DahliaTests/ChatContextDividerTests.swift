@@ -25,6 +25,9 @@ import Foundation
             #expect(meetingDivider.title == "Planning")
             #expect(draftDivider.title == L10n.chatMeetingDraft(L10n.newMeeting))
             #expect(clearedDivider.title == L10n.noMeetingSelected)
+            #expect(meetingDivider.systemImage == "doc.text")
+            #expect(draftDivider.systemImage == "doc.text")
+            #expect(clearedDivider.systemImage == "rectangle.3.group")
             #expect(meetingDivider.accessibilityLabel == L10n.chatContextChanged("Planning"))
             #expect(clearedDivider.accessibilityLabel == L10n.chatContextChanged(L10n.noMeetingSelected))
         }
@@ -35,6 +38,7 @@ import Foundation
             let divider = ChatContextDivider(context: context)
 
             #expect(divider.title == "Customer/Project")
+            #expect(divider.systemImage == "rectangle.3.group")
             #expect(divider.accessibilityLabel == L10n.chatContextChanged("Customer/Project"))
         }
     }
