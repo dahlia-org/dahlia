@@ -592,10 +592,10 @@
                 INSERT INTO agent_tasks (id, agentID, title, instructions, threadID, status, createdAt, updatedAt)
                 VALUES (?, ?, 'Finished', 'Keep instructions', ?, 'done', ?, ?)
                 """, arguments: [taskID, agent.id, threadID, Date.now, Date.now])
-                try ChatRunRecord(
-                    id: runID, threadID: threadID, rootRunID: runID, status: "queued", input: "Pending", effort: "medium",
-                    approvalMethod: "ask", createdAt: .now
-                ).insert(db)
+                try db.execute(sql: """
+                INSERT INTO chat_runs (id, threadID, rootRunID, status, input, effort, approvalMethod, createdAt)
+                VALUES (?, ?, ?, 'queued', 'Pending', 'medium', 'ask', ?)
+                """, arguments: [runID, threadID, runID, Date.now])
             }
             try AppDatabaseManager.migrator.migrate(queue)
             try ChatThreadStore(dbQueue: queue).interruptQueuedRun(runID)
@@ -604,6 +604,7 @@
                 #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil && task.settleRequestID == nil)
                 #expect(try ChatThreadRecord.fetchOne(db, key: threadID)?.settledAt == nil)
                 #expect(try Int64.fetchOne(db, sql: "SELECT revision FROM chat_settled_state WHERE id=1") == 0)
+                #expect(try ChatRunRecord.fetchOne(db, key: runID)?.recoverySteerFinishID == nil)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }

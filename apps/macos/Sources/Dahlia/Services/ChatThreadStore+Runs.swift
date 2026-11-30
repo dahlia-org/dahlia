@@ -101,7 +101,7 @@ extension ChatThreadStore {
             if !run.input.isEmpty {
                 let previous = try ChatHistoryCodec.decodeInputs(run.input)
                 let saved = try ChatHistoryCodec.encodeInputs(previous + [.text("Additional instruction during this turn:")] + inputs)
-                try db.execute(sql: "UPDATE chat_runs SET input=? WHERE id=?", arguments: [saved, runID])
+                try db.execute(sql: "UPDATE chat_runs SET input=?, recoverySteerFinishID=? WHERE id=?", arguments: [saved, finishID, runID])
             }
             return finishID
         }
@@ -125,7 +125,7 @@ extension ChatThreadStore {
     /// A failed steer may or may not have reached Pi; the agreed input can no longer be reconstructed safely.
     func invalidateRecoveryInput(_ runID: UUID) throws {
         try dbQueue.write { db in
-            try db.execute(sql: "UPDATE chat_runs SET input='' WHERE id=?", arguments: [runID])
+            try db.execute(sql: "UPDATE chat_runs SET input='', recoverySteerFinishID=NULL WHERE id=?", arguments: [runID])
         }
     }
 

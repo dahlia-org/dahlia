@@ -28,4 +28,6 @@ struct ChatRunRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var logicalSequence: Int64?
     /// Actual first-start order, inherited by continuations; createdAt remains this attempt's timestamp.
     var executionSequence: Int64?
+    /// Finish captured with a saved follow-up; only replaying this input can confirm it after restart.
+    var recoverySteerFinishID: String?
 }

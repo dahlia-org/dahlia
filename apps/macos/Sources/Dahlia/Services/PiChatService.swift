@@ -724,6 +724,7 @@ actor PiChatService: ChatServicing {
             Task {
                 do {
                     _ = try await connection.request("compact", fields)
+                    try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
                 } catch {
                     await self.setCompactionError(error.localizedDescription, threadID: threadID, runID: turn.id)
                 }
@@ -735,6 +736,7 @@ actor PiChatService: ChatServicing {
             // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
             let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
             let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + inputs)))
+            try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
             recordSoulDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[threadID]?.turn?.id == turn.id {
@@ -1352,6 +1354,7 @@ actor PiChatService: ChatServicing {
             }
             turn.broadcast.yield(.compactionEnded(compaction))
             guard turn.compacts, object["reason"]?.stringValue == "manual" else { return false }
+            try history().confirmSteer(runID: turn.id, finishID: turn.run.recoverySteerFinishID)
             let error = object["errorMessage"]?.stringValue
             // Pi has nothing new to summarize; the request succeeded without a compaction, so it is not a failure.
             if let error, error.hasSuffix("Nothing to compact (session too small)") || error.hasSuffix("Already compacted") {
@@ -1391,6 +1394,7 @@ actor PiChatService: ChatServicing {
         guard message["role"]?.stringValue == "user" else { return }
         if !turn.sawPrompt {
             turn.sawPrompt = true
+            try history().confirmSteer(runID: turn.id, finishID: turn.run.recoverySteerFinishID)
         } else if !turn.pendingSteers.isEmpty {
             let steer = turn.pendingSteers.removeFirst()
             try history().confirmSteer(runID: turn.id, finishID: steer.finishID)
