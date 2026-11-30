@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ChatWindowView: View {
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(ContentWidth.chatUserDefaultsKey) private var chatContentWidth = ContentWidth.chatDefault
     @Bindable var coordinator: ChatCoordinator
     @Bindable var sidebarViewModel: SidebarViewModel
@@ -55,6 +56,9 @@ struct ChatWindowView: View {
         .onDisappear {
             coordinator.detachedWindowClosed(sessionID: sessionID)
         }
+        .onChange(of: coordinator.detachedSessionIDs.contains(sessionID)) { _, isDetached in
+            if !isDetached { dismiss() }
+        }
     }
 
     private func startNewChat() {
@@ -62,11 +66,9 @@ struct ChatWindowView: View {
     }
 
     private func openHistory(_ thread: ChatThreadSummary) {
-        Task {
-            let id = await coordinator.openHistoryThreadInDetachedWindow(thread)
-            guard id != sessionID else { return }
-            coordinator.detachedWindowClosed(sessionID: sessionID)
-            sessionID = id
-        }
+        let id = coordinator.selectHistoryThreadInDetachedWindow(thread)
+        guard id != sessionID else { return }
+        coordinator.detachedWindowClosed(sessionID: sessionID)
+        sessionID = id
     }
 }

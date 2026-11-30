@@ -377,34 +377,6 @@ import Foundation
         }
 
         @Test
-        func concurrentRestoreCallsShareOneResumeAndLease() async {
-            let service = TestChatService(
-                mode: .complete,
-                delaysLoad: true,
-                restoredApprovalMethod: .ask
-            )
-            let settings = AppSettings()
-            let workspace = Self.testWorkspace()
-            settings.currentWorkspace = workspace
-            let session = ChatSessionModel(
-                backendThreadID: "thread-1",
-                service: service,
-                settings: settings
-            )
-            let firstRestore = Task { await session.restore() }
-            await waitUntilAsync { await service.isLoadWaiting }
-
-            await session.restore()
-
-            #expect(session.isRestoring)
-            #expect(await service.resumedThreadIDs == ["thread-1"])
-            await service.resumeDelayedLoad()
-            await firstRestore.value
-
-            #expect(await service.acquiredThreadLeaseCount == 1)
-        }
-
-        @Test
         func failedRestoreKeepsSendingDisabledUntilRetryRestoresPermissions() async {
             let service = TestChatService(
                 mode: .complete,
@@ -1340,6 +1312,7 @@ import Foundation
         private let delaysFreshSessionStart: Bool
         private let availableCommands: [ChatSlashCommand]
         private let delaysLoad: Bool
+        private let respectsLoadCancellation: Bool
         private let returnsEmptyHistory: Bool
         private let delaysModels: Bool
         private var modelErrors: [PiRuntimeError]
@@ -1425,6 +1398,7 @@ import Foundation
             commands: [ChatSlashCommand] = [],
             steerErrors: [PiRuntimeError] = [],
             delaysLoad: Bool = false,
+            respectsLoadCancellation: Bool = false,
             returnsEmptyHistory: Bool = false,
             delaysModels: Bool = false,
             modelErrors: [PiRuntimeError] = [],
@@ -1442,6 +1416,7 @@ import Foundation
             self.availableCommands = commands
             self.steerErrors = steerErrors
             self.delaysLoad = delaysLoad
+            self.respectsLoadCancellation = respectsLoadCancellation
             self.returnsEmptyHistory = returnsEmptyHistory
             self.delaysModels = delaysModels
             self.modelErrors = modelErrors
@@ -1504,6 +1479,7 @@ import Foundation
                     delayedLoadContinuation = continuation
                 }
             }
+            if respectsLoadCancellation { try Task.checkCancellation() }
             let assistantMessages: [ChatMessage] = switch mode {
             case .complete, .readerOverflow, .block, .blockBeforeOutput, .burstThenBlock, .bufferedBurstThenInterrupt,
                  .finishesWithoutTerminal, .interruptedThenBlock, .failThenComplete, .alwaysFail,

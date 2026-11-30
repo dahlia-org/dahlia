@@ -25,6 +25,7 @@ suites=(
     SummaryHistoryTests                   # paged summary history and stale version selection
     ChatCoordinatorTests              # stale sidebar refresh and settled pagination
     ChatMeetingActionTests            # moving a live chat to a window preserves its streaming projection
+    ChatSessionModelRestoreTests      # shared history loading survives window handoff and rejects released results
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results
     preparingAnAgentHomeDoesNotHoldTheSharedDatabaseWriter # home I/O never holds the durable SQLite writer
     ChatRunTests                         # bounded run subscriptions and history projections

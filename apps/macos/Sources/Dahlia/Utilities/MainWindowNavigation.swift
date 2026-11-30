@@ -16,6 +16,14 @@ enum MainWindowLocation: Equatable {
     /// A Databricks workspace's Omnigent session, shown read-only in the chat section.
     case omnigentSession(connectionID: UUID, sessionID: String)
 
+    /// Chat threads belong to the app account; the other locations, Omnigent sessions included, belong to the open Workspace.
+    var isWorkspaceIndependent: Bool {
+        switch self {
+        case .chat, .chatThread: true
+        default: false
+        }
+    }
+
     var section: MainWindowSection {
         switch self {
         case .upcomingSchedule, .unprocessedRecordings, .meeting, .meetingDraft:
@@ -394,27 +402,22 @@ final class MainWindowNavigation {
     func replaceDraftNavigation(draftID: UUID, with meetingID: UUID) {
         let replacement = MainWindowLocation.meeting(meetingID)
         currentLocation = currentLocation.replacingDraft(id: draftID, with: replacement)
-        backHistory = replacingDraft(id: draftID, with: replacement, in: backHistory)
-        forwardHistory = replacingDraft(id: draftID, with: replacement, in: forwardHistory)
-        if backHistory.last == currentLocation {
-            backHistory.removeLast()
-        }
-        if forwardHistory.last == currentLocation {
-            forwardHistory.removeLast()
-        }
+        backHistory = backHistory.map { $0.replacingDraft(id: draftID, with: replacement) }
+        forwardHistory = forwardHistory.map { $0.replacingDraft(id: draftID, with: replacement) }
+        collapseRepeatedHistory()
     }
 
-    private func replacingDraft(
-        id: UUID,
-        with replacement: MainWindowLocation,
-        in history: [MainWindowLocation]
-    ) -> [MainWindowLocation] {
-        history.reduce(into: []) { result, location in
-            let location = location.replacingDraft(id: id, with: replacement)
-            if result.last != location {
-                result.append(location)
+    /// Drops the repeats a rewrite of the history leaves next to each other or next to the current location.
+    private func collapseRepeatedHistory() {
+        let collapse: ([MainWindowLocation]) -> [MainWindowLocation] = { history in
+            history.reduce(into: []) { result, location in
+                if result.last != location { result.append(location) }
             }
         }
+        backHistory = collapse(backHistory)
+        forwardHistory = collapse(forwardHistory)
+        if backHistory.last == currentLocation { backHistory.removeLast() }
+        if forwardHistory.last == currentLocation { forwardHistory.removeLast() }
     }
 
     func recordUpcomingScheduleIfVisible(_ isVisible: Bool) {
@@ -438,9 +441,12 @@ final class MainWindowNavigation {
         resetNavigationHistory(to: location)
     }
 
-    func changeWorkspace(to _: UUID?) {
-        let location: MainWindowLocation = if section == .chat {
-            .chat
+    /// The conversations shown and in the history stay; the locations of the previous Workspace leave the history.
+    func changeWorkspace(to _: UUID?, revealedChatLocation: MainWindowLocation = .chat) {
+        let location: MainWindowLocation = if section == .chat, currentLocation.isWorkspaceIndependent {
+            currentLocation
+        } else if section == .chat {
+            revealedChatLocation
         } else if section == .projects {
             .projects
         } else if currentLocation == .unprocessedRecordings {
@@ -448,7 +454,12 @@ final class MainWindowNavigation {
         } else {
             .upcomingSchedule
         }
+        let back = backHistory.filter(\.isWorkspaceIndependent)
+        let forward = forwardHistory.filter(\.isWorkspaceIndependent)
         resetNavigationHistory(to: location)
+        backHistory = back
+        forwardHistory = forward
+        collapseRepeatedHistory()
     }
 
     func goBack(
