@@ -1417,6 +1417,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var screenshots: String { String(localized: "Screenshots", bundle: bundle) }
     static var transcript: String { String(localized: "Transcript", bundle: bundle) }
     static var canvas: String { String(localized: "Canvas", bundle: bundle) }
+    static var canvasWindow: String { String(localized: "canvas.window", bundle: bundle) }
     static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
     static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
     static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }

@@ -7,17 +7,32 @@ principles; when a page is not covered by them, decide from the principles here.
 
 Knowing what the app draws explains most of the rules below.
 
-- Top-level blocks stack top to bottom, 12 px apart, in one column at most 880 px wide. The window may be narrower.
-- `card`, `list`, `stat`, and `code` sit on a gray rounded surface. A `tone` tints that surface and colors the head.
+- The page is always 960 px wide, the width of a 16:9 slide, with 36 px margins: the content is 888 px wide. Body text is
+  11 px and small text (labels on arrows, chart numbers, gantt bars, notes) is 9 px, the same as slides/v1's 11 pt and
+  9 pt, so what fits on a slide's width fits here. The height grows with the content.
+- The app zooms the whole page to the Meeting's configured content width, shrinking as far as needed to fit a narrow
+  tab. A separate window opens with a native 960 × 540 pt viewport (16:9, 1:1), excluding its header; the document
+  still scrolls vertically. Resizing the window scales the page up to 1.5.
+  Layout never depends on the window, and the user's text size setting does not apply.
+- Top-level blocks stack top to bottom, 10 px apart.
+- `card`, `stat`, and `code` sit on a gray rounded surface. A `tone` tints that surface and colors the head.
   Every boxed block therefore reads as "a separate thing"; ten of them read as ten equal things.
 - `text` has no surface: plain paragraphs, and plain bullets for lines starting with `- `. It is the quiet default.
 - `table` has no surface either: full width, a bold header row, thin rules between rows.
+- `list` has no surface: each item has a mark (a number in a circle, counted from `start`, the list's `icon`, or the item's own `num`, `icon`, or `image`)
+  beside its text, and an item with `head` shows the head in bold and its text in gray below. A `tone` colors the marks.
+- `gantt` draws a schedule: month (or week) columns, one row per workstream with bars, milestones as red diamonds, a
+  red line for today, and an optional note column. `bars` draws a bar chart with the number at each bar's end. See
+  `charts.md`.
 - `label` is a small pill on its own line. `stat` shows its value at twice the body size, the only large text besides
   the title.
 - `row` divides the width equally among up to 6 components; `grid` lays out up to 24 in 1 to 4 columns. Equal widths say
   "these are peers".
-- `html` is a framed sandbox of the height you give it. It does not grow with its content and does not follow the user's
-  text size setting, so use it only where the declarative blocks cannot show the shape.
+- `row` with `"arrows": true` joins neighbors with arrows. `frame` places cards, labels, and `box` enclosures on a grid
+  of up to 6 columns and joins them with `arrow`s that attach to the sides of the boxes (desk-tools `slides/v1`
+  notation). The app sizes the items.
+- `html` is a framed sandbox of the height you give it. It does not grow with its content, so use it only where the
+  declarative blocks cannot show the shape.
 
 ## Principles
 
@@ -45,11 +60,13 @@ Knowing what the app draws explains most of the rules below.
 | A few real numbers (counts, amounts, dates left) | `stat`, two to four in a `row` |
 | Items with two or more attributes (action items with owner and due date, risks with impact, terms with meaning) | `table` |
 | A comparison of options against criteria | `table`, options as columns, criteria as rows; bold the chosen option or the deciding cell |
-| A plain set of points with no attributes | `text` with `- ` bullets, or one `list` with a head when it needs to stand apart |
-| A sequence (agenda progress, milestones, incident timeline) | `list` with `ordered: true`, or the timeline recipe for connected, equally spaced steps with timestamp labels; compare durations in a table with explicit start, end, and elapsed time |
-| A process, data flow, or who hands what to whom | the flow recipe |
+| A plain set of points with no attributes | `text` with `- ` bullets, or a `card` with a head and bullets when it needs to stand apart |
+| A sequence (agenda progress, steps, incident timeline) | `list` (numbered marks), or the timeline recipe for connected, equally spaced steps with timestamp labels; compare durations in a table with explicit start, end, and elapsed time |
+| A schedule over weeks or months (plan, migration, who does what when) | `gantt` (`charts.md`) |
+| Numbers to compare (per month, per team, plan against actual) | `bars` (`charts.md`); a single ratio can be a `stat` with `unit: "%"` |
+| A system architecture, data flow, request path, or who hands what to whom | a `row` with `arrows` for a straight sequence of up to about 5 steps, otherwise a `frame` (`diagrams.md`) |
 | Positioning on two axes (impact vs. effort, urgency vs. importance) | the matrix recipe |
-| Proportions or progress against a total | the bars recipe; a single ratio can be a `stat` with `unit: "%"` |
+| Proportions or progress against a total | `bars` with `"max": 100` and `"horizontal": true` |
 | Status of the whole meeting or a section ("合意済み", "要確認") | one `label` |
 | Commands, queries, or configuration that came up | `code` |
 
@@ -65,12 +82,17 @@ When you find one of these, ask whether it helps this page; remove it if it does
 - `stat` for something that is not a number ("Status: OK", "Owner: Sato"). Use `label` or a table cell.
 - A head that restates what the content already shows ("Summary", "Details", "Information").
 - The same fact in two blocks, such as a decision both in `now` and in `decisions`. Move it when it is settled.
+- Boxes and `→` characters drawn in `html`, or a `row` of cards without `arrows`, to show a flow. Use `arrows` or a
+  `frame`, whose arrows attach to the boxes.
 - Emoji, uppercase English headings ("KEY POINTS"), long dashes, and empty phrases ("seamless", "next-generation").
 - Long paragraphs that retell the conversation. Write your own short summary; detail lives in the transcript.
 - Blocks left behind with nothing current in them. Delete them.
 
 ## Keeping it readable as it grows
 
+- Keep each top-level block to the height of one slide: about 460 px, the 540 px of a 16:9 slide less its title. A
+  taller block (a long table, a frame of many rows) is split into two blocks. Export to slides, PDF, and print will
+  break pages between top-level blocks.
 - Aim for about 4 to 10 top-level blocks. When a section grows past about 8 items, summarize or split it, and move
   settled items down or out.
 - Keep the order stable during a meeting so the user's eye finds the same section in the same place. Move a block only

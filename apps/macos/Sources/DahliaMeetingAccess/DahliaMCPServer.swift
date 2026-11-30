@@ -1297,19 +1297,43 @@ extension DahliaMCPServer {
     private static var canvasWriteToolDefinition: [String: Any] {
         let tone: [String: Any] = ["type": "string", "enum": MeetingCanvas.tones]
         let text: [String: Any] = ["type": "string"]
+        let limits = MeetingCanvas.frameLimits
+        let flag: [String: Any] = ["type": "boolean"]
+        let integer: [String: Any] = ["type": "integer", "minimum": 1]
+        let number: [String: Any] = ["type": "number", "minimum": 0]
+        let numbers: [String: Any] = ["type": "array", "items": ["type": "number"]]
+        let object: [String: Any] = ["type": "object"]
+        // Loose on purpose: the same slides/v1 key takes different shapes in different components (cols is a count in
+        // grid and month names in gantt), and the server validates each one with its location.
         let block: [String: Any] = [
             "type": "object",
             "properties": [
                 "id": ["type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"],
                 "type": ["type": "string", "enum": MeetingCanvas.types],
-                "text": text, "head": text, "value": text, "unit": text, "label": text, "title": text, "html": text,
+                "text": text, "value": text, "unit": text, "label": text, "sub": text, "title": text, "html": text, "alt": text,
+                "note": text, "from": text, "to": text,
+                "icon": ["type": "string", "pattern": "^lucide:[a-z0-9-]+$"], "name": ["type": "string", "pattern": "^lucide:[a-z0-9-]+$"],
+                "head": ["type": ["string", "boolean"]],
                 "tone": tone,
-                "ordered": ["type": "boolean"],
-                "header": ["type": "boolean"],
-                "cols": ["type": "integer", "minimum": 1, "maximum": 4],
-                "height": ["type": "integer", "minimum": 40, "maximum": 1200],
-                "rows": ["type": "array", "items": ["type": "array", "items": text]],
-                "items": ["type": "array", "items": ["type": ["string", "object"]]],
+                "items": ["type": "array"], "rows": ["type": "array"], "cols": ["type": ["integer", "array"]],
+                "series": ["type": "array", "items": text], "tentative": ["type": "array"],
+                "hot": numbers, "mono_cols": numbers, "widths": numbers,
+                "line": object, "threshold": object,
+                "num": ["type": ["integer", "string"]], "n": ["type": ["integer", "string"]],
+                "image": ["type": "string", "pattern": "^data:image/"], "src": ["type": "string", "pattern": "^data:image/"],
+                "align": ["type": ["string", "array"]],
+                "valign": ["type": "string", "enum": ["top", "middle", "bottom"]],
+                "size": ["type": "string", "enum": ["xsmall", "small", "medium", "large"]],
+                "shape": ["type": "string", "enum": ["ellipse", "round_rectangle"]],
+                "corner": ["type": "string", "enum": ["round", "square", "pill"]],
+                "borders": ["type": "string", "enum": ["rows", "grid", "none"]],
+                "route": ["type": "string", "enum": MeetingCanvas.routes],
+                "header": ["type": ["boolean", "integer"]],
+                "bold": flag, "mono": flag, "dash": flag, "arrows": flag, "first_col": flag, "zebra": flag,
+                "ticks": flag, "horizontal": flag, "stack": flag,
+                "start": integer, "digits": integer, "height": integer,
+                "col": integer, "row": integer, "colspan": integer, "rowspan": integer,
+                "today": number, "max": number,
             ],
             "required": ["id", "type"],
         ]
@@ -1321,13 +1345,34 @@ extension DahliaMCPServer {
                 + "first call creates the Canvas. Operations: {\"upsert\": block} replaces the block with the same id where it "
                 + "is, or adds it at the end; add \"after\": id or \"before\": id to place or move it. {\"delete\": id} "
                 + "removes a block. {\"title\": text} sets the Canvas title. "
-                + "Blocks state meaning, not layout or colors. Every top-level block has a unique id (letters, digits, - "
-                + "or _) and a type: text {text}, label {text}, card {head, text}, list {head, items: [strings], ordered}, "
-                + "stat {value, unit, label}, table {rows: [[cells]], header (default true)}, code {text, title}, "
-                + "row {items: up to 6 components side by side}, grid {items: up to 24 components, cols 1-4}, "
-                + "html {html, height 40-1200 px}. text, label, card, list, and stat take an optional tone: "
-                + MeetingCanvas.tones.joined(separator: ", ") + ". Components inside row and grid have no id and cannot "
-                + "be row, grid, or html. Text supports **bold**, [name](https://...), and lines starting with \"- \" as "
+                + "Blocks state meaning, not layout or colors. The notation is desk-tools slides/v1: the same component "
+                + "types, keys, and meanings, except that the Canvas decides sizes and positions (no size, w, h, x, y, gap) and "
+                + "colors are tone (" + MeetingCanvas.tones.joined(separator: ", ") + ") instead of fill, color, and line. "
+                + "Every top-level block has a unique id (letters, digits, - or _); components inside may have one too, "
+                + "unique within the block. Components: text {text, tone, bold, mono, align, valign}, label {text, tone, "
+                + "bold, mono, align}, card {head, text, items: [[heading, description]], tone, one mark: num, icon, or image, shape, "
+                + "align left|center, valign top|middle, corner}, list {items: [text or {head, text, num, icon, image}], icon (every item's mark), start, "
+                + "digits, size, shape, tone; items without a mark are numbered}, stat {value, unit, label, sub, tone, align}, "
+                + "table {rows: [[text or {text, colspan, rowspan, tone, align, valign}]], header (boolean or heading rows), "
+                + "widths, first_col, zebra, align (per column), valign, borders rows|grid|none, mono_cols}, code {text, "
+                + "title, hot: line numbers}, image {src: data:image/ URL, alt}, num {n, size, shape, tone}, icon {name, tone}. "
+                + "Icons are Lucide icons written lucide:<name> (lucide.dev/icons, such as lucide:database or lucide:cloud-upload), "
+                + "bundled in the app: other icon sets are refused. "
+                + "gantt {cols: [names], rows: [{head, bars: [{from, to, text, status: plan|tbd|done|hot}], marks: [{at, "
+                + "text}], note}], today}: column n runs from position n to n + 1, "
+                + "bars {items: [[name, number]], unit, label, max, ticks, horizontal, hot: [bar], tentative: [bar], line: "
+                + "{values, unit, label}, threshold: {value, label}, series: [2-4 names] with items [[name, [numbers]]], stack}, "
+                + "row {items: up to 6, arrows: true joins neighbors with arrows, widths}, stack {items: up to 12, top to "
+                + "bottom}, grid {items: up to 24, cols 1-4}, frame {items}, html {html, height 40-1200 px}. row and grid "
+                + "hold stacks and components; stack holds components. "
+                + "frame draws a free-form diagram: each item except arrows takes grid cells col 1-\(limits.columns) and row "
+                + "1-\(limits.rows), with colspan and rowspan, instead of x, y, w, h; the app sizes them, and no two items "
+                + "share a cell. box {head, tone, dash} encloses the cells it covers; boxes nest or stay apart. arrow {from, "
+                + "to, label, tone, dash, head: false drops the arrowhead, route: bent} joins two ids in the frame: straight "
+                + "by default (diagonal when the boxes do not overlap), bent at right angles from the side centers for "
+                + "branches; write both ends as id.top, id.right, id.bottom, or id.left (and no route) to choose the sides, "
+                + "and the same side on both ends draws a U. box and arrow go only in a frame. Text supports **bold**, "
+                + "***emphasis***, `code`, <br>, [name](https://...), and lines starting with \"- \" as "
                 + "bullets. html renders without scripts, links, or network access; prefer the other blocks. "
                 + "Limits: \(MeetingCanvas.maximumOperations) operations and 1 MiB per call, "
                 + "\(MeetingCanvas.maximumBlocks) blocks and 1 MiB per Canvas. An invalid operation rejects the whole call "

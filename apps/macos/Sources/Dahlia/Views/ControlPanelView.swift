@@ -45,7 +45,6 @@ struct ControlPanelView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openWindow) private var openWindow
     @ObservedObject private var appSettings = AppSettings.shared
-    @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
     @StateObject private var canvasModel = MeetingCanvasModel()
     @State private var isConfirmingCanvasDeletion = false
     @State private var isCanvasOpenHovered = false
@@ -305,11 +304,10 @@ struct ControlPanelView: View {
                 .zIndex(1)
                 CanvasWebSurface(
                     contentID: meetingID,
-                    canvas: MeetingCanvas(blocks: canvas.blocks),
-                    baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
-                        ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
-                    maxWidth: mainContentWidth.maxWidth
+                    canvas: MeetingCanvas(blocks: canvas.blocks)
                 )
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
             } else if canvasModel.isLoaded || viewModel.currentMeetingId == nil {
                 ContentUnavailableView {
                     Label(L10n.noCanvasYet, systemImage: "rectangle.on.rectangle")

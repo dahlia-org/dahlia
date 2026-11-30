@@ -278,7 +278,10 @@ struct DahliaApp: App {
             .dahliaSimpleWindowStyle()
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 900, height: 640)
+        .defaultSize(width: MeetingCanvasWindowView.defaultSize.width, height: MeetingCanvasWindowView.defaultSize.height)
+        .defaultWindowPlacement { _, context in
+            WindowPlacement(size: MeetingCanvasWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
+        }
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
         .dahliaSettingsCommands(mainWindowNavigation)

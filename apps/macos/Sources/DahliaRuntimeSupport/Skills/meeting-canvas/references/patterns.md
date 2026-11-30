@@ -42,8 +42,8 @@ its equal spacing shows order, not elapsed time.
 {"meeting_id": "mtg_...", "operations": [
   {"title": "四半期計画レビュー"},
   {"upsert": {"id": "now", "type": "card", "head": "いまの論点", "text": "採用計画を 2 名から 4 名に増やすか。予算の上限が論点。", "tone": "accent"}},
-  {"upsert": {"id": "agenda", "type": "list", "ordered": true, "items": ["前回の宿題（済）", "売上見込み（済）", "**採用計画**（いまここ）", "来期の重点", "次回まで"]}},
-  {"upsert": {"id": "decisions", "type": "list", "head": "決まったこと", "items": ["売上見込みは **4.2 億円** で据え置く"]}},
+  {"upsert": {"id": "agenda", "type": "list", "items": ["前回の宿題（済）", "売上見込み（済）", "**採用計画**（いまここ）", "来期の重点", "次回まで"]}},
+  {"upsert": {"id": "decisions", "type": "text", "text": "**決まったこと**\n- 売上見込みは **4.2 億円** で据え置く"}},
   {"upsert": {"id": "actions", "type": "table", "rows": [["やること", "担当", "期限"], ["採用費の内訳を出す", "山本", "来週月曜"]]}},
   {"upsert": {"id": "open", "type": "text", "text": "**未決**\n- 来期の重点を 2 つに絞るか 3 つにするか", "tone": "muted"}}
 ]}
@@ -88,12 +88,13 @@ column in words; only the late item gets attention, as the risk card.
 ]}
 ```
 
-For progress against a total per workstream, the bars recipe replaces the table; keep the table when the notes matter.
+For progress against a total per workstream, horizontal `bars` with `"max": 100` replace the table; keep the table when
+the notes matter. When the dates are the point, a `gantt` shows each workstream's plan against today (`charts.md`).
 
 ## A customer conversation
 
-Their situation in plain text, their issues in a table so each issue keeps its impact, and the flow recipe when the
-current data flow or hand-off is the point. Next steps carry an owner on each side.
+Their situation in plain text, their issues in a table so each issue keeps its impact, and a `frame` when the
+current data flow or hand-off is the point (`diagrams.md`). Next steps carry an owner on each side.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
@@ -107,16 +108,16 @@ current data flow or hand-off is the point. Next steps carry an owner on each si
 
 ## Ideas and brainstorming
 
-Themes really are peers here, so a grid of lists, one per theme, fits. Use the matrix recipe once the group starts to
+Themes really are peers here, so a grid of cards, one per theme, fits. Use the matrix recipe once the group starts to
 rank the ideas.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
   {"title": "問い合わせを減らすアイデア"},
   {"upsert": {"id": "themes", "type": "grid", "cols": 3, "items": [
-    {"type": "list", "head": "画面", "items": ["エラー文に次の手順を書く", "よくある質問を入力欄の横に"]},
-    {"type": "list", "head": "案内", "items": ["導入時の動画", "月 1 回の説明会"]},
-    {"type": "list", "head": "仕組み", "items": ["請求書の自動送付", "重複登録のチェック"]}]}},
+    {"type": "card", "head": "画面", "text": "- エラー文に次の手順を書く\n- よくある質問を入力欄の横に"},
+    {"type": "card", "head": "案内", "text": "- 導入時の動画\n- 月 1 回の説明会"},
+    {"type": "card", "head": "仕組み", "text": "- 請求書の自動送付\n- 重複登録のチェック"}]}},
   {"upsert": {"id": "count", "type": "text", "text": "6 件のアイデア。次は効果と工数で並べる。", "tone": "muted"}}
 ]}
 ```
@@ -133,7 +134,7 @@ explanation, not a list; the actions are a table.
   {"upsert": {"id": "impact", "type": "row", "items": [
     {"type": "stat", "value": "47", "unit": "分", "label": "決済が止まった時間", "tone": "critical"},
     {"type": "stat", "value": "312", "unit": "件", "label": "失敗した決済"}]}},
-  {"upsert": {"id": "timeline", "type": "html", "height": 104, "html": "<style>:root{--fg:-apple-system-label;--sub:-apple-system-secondary-label;--line:-apple-system-separator;--accent:-apple-system-control-accent;--positive:-apple-system-green;font-size:13px;color:var(--fg)}body{margin:8px}ol{display:flex;margin:0;padding:4px 0 0;list-style:none}li{flex:1;min-width:0;position:relative;padding:22px 8px 0 0;color:var(--sub);line-height:1.35}li::before{content:\"\";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--line)}li::after{content:\"\";position:absolute;top:5px;left:18px;right:6px;height:2px;background:var(--line)}li:last-child::after{display:none}li b{display:block;color:var(--fg)}.now{color:var(--fg)}.now::before{background:var(--accent)}</style><ol><li><b>14:02</b>証明書の期限切れ</li><li><b>14:05</b>決済が失敗し始める</li><li class=\"now\"><b>14:31</b>原因を特定</li><li><b>14:49</b>証明書を更新し復旧</li></ol><small>順序のみ・時間の縮尺なし</small>"}},
+  {"upsert": {"id": "timeline", "type": "html", "height": 92, "html": "<style>:root{--fg:-apple-system-label;--sub:-apple-system-secondary-label;--line:-apple-system-separator;--accent:-apple-system-control-accent;--positive:-apple-system-green;font-size:11px;color:var(--fg)}body{margin:8px}ol{display:flex;margin:0;padding:4px 0 0;list-style:none}li{flex:1;min-width:0;position:relative;padding:22px 8px 0 0;color:var(--sub);line-height:1.35}li::before{content:\"\";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--line)}li::after{content:\"\";position:absolute;top:5px;left:18px;right:6px;height:2px;background:var(--line)}li:last-child::after{display:none}li b{display:block;color:var(--fg)}.now{color:var(--fg)}.now::before{background:var(--accent)}</style><ol><li><b>14:02</b>証明書の期限切れ</li><li><b>14:05</b>決済が失敗し始める</li><li class=\"now\"><b>14:31</b>原因を特定</li><li><b>14:49</b>証明書を更新し復旧</li></ol><small>順序のみ・時間の縮尺なし</small>"}},
   {"upsert": {"id": "cause", "type": "text", "text": "**原因**　証明書の更新が手作業で、期限の通知が退職者のメールに届いていた。"}},
   {"upsert": {"id": "actions", "type": "table", "rows": [["再発防止", "担当", "期限"], ["証明書の自動更新", "インフラ 中村", "12/6"], ["期限の通知先をチームのアドレスに", "インフラ 中村", "今日"]]}}
 ]}

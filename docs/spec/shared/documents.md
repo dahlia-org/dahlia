@@ -54,7 +54,7 @@ Server の未公開 baseline は最終 schema に直接更新する。既存 DB 
 
 Documents 同期の capability と request protocol はともに v3 とする（2026-10-02 ユーザー承認）。Yjs 文書の schema は v2 で、`SharedDocument.schemaVersion` は 2 とする。旧 Notes の平文取り込みは v2 で生成する。domain 同期の `sync.version` は [同期](sync.md) に従う。
 
-TypeScript のコア・エディタ・資材生成は `packages/ui` が所有する（[依存管理](../monorepo/dependencies.md) はアプリ単位を維持し、生成資材を共有する）。依存は `yjs`、`@tiptap/core`、`@tiptap/react`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/extension-collaboration`、`@tiptap/extension-unique-id`、`@tiptap/y-tiptap` で、バージョンを固定する。同梱ライセンスと生成物の再現性を検査する。collaboration 関連ライブラリは bundle と同梱ライセンスから外れる。package.json / lockfile からの依存削除は別途承認まで行わない。
+TypeScript のコア・エディタ・資材生成は `packages/ui` が所有する（[依存管理](../monorepo/dependencies.md) はアプリ単位を維持し、生成資材を共有する）。依存は `yjs`、`@tiptap/core`、`@tiptap/react`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/extension-collaboration`、`@tiptap/extension-unique-id`、`@tiptap/y-tiptap` で、バージョンを固定する。同梱ライセンスと生成物の再現性を検査する。ミーティング Canvas のページは Lucide のアイコン（`lucide`、版を固定）を同梱する（2026-11-30 ユーザー承認）。collaboration 関連ライブラリは bundle と同梱ライセンスから外れる。package.json / lockfile からの依存削除は別途承認まで行わない。
 
 ## 既存決定との関係と範囲
 

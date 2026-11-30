@@ -3,37 +3,44 @@ import GRDB
 import SwiftUI
 
 struct MeetingCanvasWindowView: View {
+    /// The Canvas opens at its maximum zoom; the header is additional window content.
+    static let defaultSize: CGSize = {
+        let width = CanvasWebSurface.pageWidth * CanvasWebSurface.maximumZoom
+        return CGSize(width: width, height: width * 9 / 16 + DahliaDesign.windowHeaderHeight + 1)
+    }()
+
+    static func initialSize(in visibleSize: CGSize) -> CGSize {
+        let header = DahliaDesign.windowHeaderHeight + 1
+        let width = min(defaultSize.width, visibleSize.width, (visibleSize.height - header) * 16 / 9)
+        return CGSize(width: width, height: width * 9 / 16 + header)
+    }
+
     let meetingID: UUID
     let dbQueue: (any DatabaseWriter)?
     @StateObject private var model = MeetingCanvasModel()
-    @AppStorage(ContentWidth.mainUserDefaultsKey) private var contentWidth = ContentWidth.mainDefault
-    @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
+
+    private var windowTitle: String {
+        model.meetingName.map { "\(L10n.canvasWindow) - \($0)" } ?? L10n.canvasWindow
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             DahliaWindowHeader(reservesWindowControls: true) {
-                Text(model.meetingName ?? L10n.canvas)
+                Text(windowTitle)
                     .font(.dahliaHeadline)
                     .lineLimit(1)
-                if model.meetingName != nil {
-                    Text(L10n.canvas).foregroundStyle(.secondary)
-                }
                 Spacer(minLength: 0)
-                Button(L10n.copyCanvasLink, systemImage: "link") {
+                DahliaWindowHeaderIconButton(label: L10n.copyCanvasLink, systemImage: "link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(MeetingCanvasLink.url(meetingID: meetingID).absoluteString, forType: .string)
                 }
-                .labelStyle(.iconOnly)
-                .help(L10n.copyCanvasLink)
             }
             Divider()
+                .frame(height: 1)
             if let canvas = model.canvas {
                 CanvasWebSurface(
                     contentID: meetingID,
-                    canvas: canvas,
-                    baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
-                        ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
-                    maxWidth: contentWidth.maxWidth
+                    canvas: canvas
                 )
             } else if model.isLoaded {
                 ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
@@ -43,7 +50,7 @@ struct MeetingCanvasWindowView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 300)
-        .navigationTitle(model.meetingName.map { "\($0) — \(L10n.canvas)" } ?? L10n.canvas)
+        .navigationTitle(windowTitle)
         .task(id: dbQueue != nil) {
             model.show(meetingID: meetingID, dbQueue: dbQueue)
         }
