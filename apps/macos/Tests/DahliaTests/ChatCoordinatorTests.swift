@@ -34,6 +34,45 @@ import GRDB
             #expect(try await database.dbQueue.read { try ChatThreadRecord.fetchOne($0, key: thread.id)?.settledAt != nil })
         }
 
+        @Test func activeThreadChangesPreserveBothLoadedShelves() async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let first = ChatThreadRecord(id: UUID.v7().uuidString, accountID: "local", title: "Existing", createdAt: .now, updatedAt: .now)
+            var previous = ChatThreadRecord(id: UUID.v7().uuidString, accountID: "local", title: "Settled", createdAt: .now, updatedAt: .now)
+            previous.settledAt = .now
+            let previouslySettled = previous
+            try await database.dbQueue.write { db in
+                try first.insert(db)
+                try previouslySettled.insert(db)
+            }
+            let service = CoordinatorTestChatService()
+            await service.enablePagedHistory()
+            let coordinator = ChatCoordinator(service: service, settings: AppSettings())
+            let observation = Task { await coordinator.observeSettledThreads(in: database.dbQueue) }
+            defer { observation.cancel() }
+            await waitUntil { await service.historyRequests == 1 }
+            await coordinator.loadMoreHistory()
+            await coordinator.loadMoreSettled()
+            let active = coordinator.history.map(\.id), settled = coordinator.settledHistory.map(\.id)
+            #expect(active.count == 2 && settled.count == 2)
+            let activeCursor = coordinator.historyCursor, settledCursor = coordinator.settledCursor
+            let inserted = ChatThreadRecord(id: UUID.v7().uuidString, accountID: "local", title: "Unrelated", createdAt: .now, updatedAt: .now)
+            try await database.dbQueue.write { try inserted.insert($0) }
+            await waitUntil { await MainActor.run { coordinator.activeCount == 2 } }
+            #expect(coordinator.history.map(\.id) == active && coordinator.settledHistory.map(\.id) == settled)
+            #expect(coordinator.historyCursor == activeCursor && coordinator.settledCursor == settledCursor)
+            try await database.dbQueue.write { _ = try ChatThreadRecord.deleteOne($0, key: inserted.id) }
+            await waitUntil { await MainActor.run { coordinator.activeCount == 1 } }
+            #expect(coordinator.history.map(\.id) == active && coordinator.settledHistory.map(\.id) == settled)
+            #expect(await service.historyRequests == 2)
+            // Membership changes even though one transaction leaves the same settled count.
+            try await database.dbQueue.write { db in
+                try db.execute(sql: "UPDATE chat_threads SET settledAt=? WHERE id=?", arguments: [Date(), first.id])
+                try db.execute(sql: "UPDATE chat_threads SET settledAt=NULL WHERE id=?", arguments: [previouslySettled.id])
+            }
+            await waitUntil { await service.historyRequests == 3 }
+            #expect(coordinator.history.map(\.id) == ["history-thread"])
+        }
+
         @Test(arguments: [false, true])
         func busyFallbackPreservesHistoryReloadErrors(settledHistoryFails: Bool) async {
             let service = CoordinatorTestChatService(failFirstHistoryRequest: !settledHistoryFails)
@@ -1297,11 +1336,17 @@ import GRDB
 
     private actor CoordinatorTestChatService: ChatServicing {
         private var failsSettledHistory = false
+        private var pagesHistory = false
+        func enablePagedHistory() { pagesHistory = true }
 
         func failSettledHistory(_ fails: Bool) { failsSettledHistory = fails }
 
-        func listSettledThreads(cursor _: String?) async throws -> ChatThreadPage {
+        func listSettledThreads(cursor: String?) async throws -> ChatThreadPage {
             if failsSettledHistory { throw PiRuntimeError.processExited(nil) }
+            if pagesHistory {
+                return ChatThreadPage(threads: [.init(id: cursor == nil ? "settled-first" : "settled-next", title: "Settled", updatedAt: .now)],
+                                      nextCursor: cursor == nil ? "more-settled" : "last-settled")
+            }
             return ChatThreadPage(threads: [], nextCursor: nil)
         }
 
@@ -1426,17 +1471,20 @@ import GRDB
             [Self.model]
         }
 
-        func listThreads(cursor _: String?) async throws -> ChatThreadPage {
+        func listThreads(cursor: String?) async throws -> ChatThreadPage {
             historyRequestCount += 1
             if failFirstHistoryRequest, historyRequestCount == 1 {
                 throw PiRuntimeError.processExited(nil)
             }
             if let listedSummary { return ChatThreadPage(threads: [listedSummary], nextCursor: nil) }
+            if pagesHistory, cursor != nil {
+                return ChatThreadPage(threads: [.init(id: "history-next", title: "Next", updatedAt: .now)], nextCursor: "last-active")
+            }
             let threadID = listsStartedThread && didStartThread ? "new-thread" : "history-thread"
             let title = threadID == "new-thread" ? startedThreadName ?? "" : "History"
             return ChatThreadPage(
                 threads: [ChatThreadSummary(id: threadID, title: title, updatedAt: .now)],
-                nextCursor: nil
+                nextCursor: pagesHistory ? "more-active" : nil
             )
         }
 

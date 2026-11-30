@@ -354,11 +354,22 @@ final class ChatCoordinator {
 
     /// Observe only shelf changes; streamed text and title updates do not invalidate the loaded pages.
     func observeSettledThreads(in dbQueue: any DatabaseWriter) async {
-        let observation = ValueObservation.tracking(region: ChatThreadRecord.select(Column("settledAt")), fetch: { _ in () })
+        let accountID = dockedSession.accountID
+        let observation = ValueObservation.tracking { db in
+            let counts = try ChatThreadStore.threadCounts(accountID: accountID, in: db)
+            let revision = try Int64.fetchOne(db, sql: "SELECT revision FROM chat_settled_state WHERE id=1") ?? 0
+            return (active: counts.active, settled: counts.settled, revision: revision)
+        }
+        var previousRevision: Int64?
         do {
-            for try await _ in observation.values(in: dbQueue, bufferingPolicy: .bufferingNewest(1)) {
-                guard !Task.isCancelled else { return }
-                await refreshHistory()
+            for try await counts in observation.values(in: dbQueue, bufferingPolicy: .bufferingNewest(1)) {
+                guard !Task.isCancelled, dockedSession.accountID == accountID else { return }
+                if previousRevision != counts.revision {
+                    previousRevision = counts.revision
+                    await refreshHistory()
+                } else {
+                    (activeCount, settledCount) = (counts.active, counts.settled)
+                }
             }
         } catch {
             if !Task.isCancelled { historyError = error.localizedDescription }

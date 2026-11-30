@@ -86,13 +86,15 @@ struct ChatThreadStore: ChatItemStore, Sendable {
 
     /// How many top-level threads the sidebar's Chat section (active) and Settled section hold.
     func threadCounts(accountID: String) throws -> (active: Int, settled: Int) {
-        try dbQueue.read {
-            let row = try Row.fetchOne($0, sql: """
-            SELECT COUNT(*) FILTER (WHERE settledAt IS NULL) AS active, COUNT(*) FILTER (WHERE settledAt IS NOT NULL) AS settled
-            FROM chat_threads WHERE accountID = ? AND id NOT IN \(Self.agentThreads) AND parentThreadID IS NULL
-            """, arguments: [accountID])
-            return (row?["active"] ?? 0, row?["settled"] ?? 0)
-        }
+        try dbQueue.read { try Self.threadCounts(accountID: accountID, in: $0) }
+    }
+
+    static func threadCounts(accountID: String, in db: Database) throws -> (active: Int, settled: Int) {
+        let row = try Row.fetchOne(db, sql: """
+        SELECT COUNT(*) FILTER (WHERE settledAt IS NULL) AS active, COUNT(*) FILTER (WHERE settledAt IS NOT NULL) AS settled
+        FROM chat_threads WHERE accountID = ? AND id NOT IN \(Self.agentThreads) AND parentThreadID IS NULL
+        """, arguments: [accountID])
+        return (row?["active"] ?? 0, row?["settled"] ?? 0)
     }
 
     /// Un-settling returns the thread to the top of the active list, as in T3 Code; settling keeps its place in time.
@@ -109,6 +111,12 @@ struct ChatThreadStore: ChatItemStore, Sendable {
                     : "UPDATE chat_threads SET settledAt = NULL, updatedAt = ? WHERE id = ? AND accountID = ? AND settledAt IS NOT NULL",
                 arguments: [now, threadID, accountID]
             )
+            if !settled {
+                try db.execute(sql: """
+                UPDATE agent_tasks SET settleRequestedAt=NULL, settleRequestID=NULL
+                WHERE threadID IN (SELECT id FROM chat_threads WHERE id=? AND accountID=?)
+                """, arguments: [threadID, accountID])
+            }
         }
     }
 

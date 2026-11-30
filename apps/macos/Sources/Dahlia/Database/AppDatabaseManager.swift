@@ -338,6 +338,7 @@ final class AppDatabaseManager: Sendable {
         }
         migrator.registerMigration("v72_agentTaskSettlement") { db in
             try addColumnIfNeeded(in: db, table: "agent_tasks", column: "settleRequestedAt", type: .datetime)
+            try addColumnIfNeeded(in: db, table: "agent_tasks", column: "settleRequestID", type: .text)
             try AgentTaskSettlementMigration.migrate(in: db)
         }
         return migrator

@@ -254,7 +254,8 @@
             try store.setRunStatus(runID, status: "running")
             try service.finishTask(threadID: id, status: "done")
             if recoveryInputInvalidated { try store.invalidateRecoveryInput(runID) }
-            try store.appendRecoveryInputs([.text("Continue this conversation")], runID: runID)
+            let finishID = try store.appendRecoveryInputs([.text("Continue this conversation")], runID: runID)
+            try store.confirmSteer(runID: runID, finishID: finishID)
             if restarting {
                 try store.recoverInterruptedThreads(continuing: true)
                 for run in try store.queuedRuns(accountID: account) {
@@ -264,6 +265,43 @@
                 try store.setRunStatus(runID, status: "completed")
             }
             #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+        }
+
+        @Test(arguments: ["none", "newFinish", "manualRestore", "newRun"])
+        func lateSteerConfirmationSupersedesOnlyItsOriginalFinish(intervening: String) throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            let id = try thread(service)
+            _ = try service.openTask(threadID: id, title: "Late ack", instructions: "", eventIDs: [])
+            let runID = UUID.v7()
+            _ = try store.enqueueRun(ChatRunRecord(
+                id: runID, threadID: id, rootRunID: runID, status: "queued",
+                input: ChatHistoryCodec.encodeInputs([.text("Work")]), effort: "medium", approvalMethod: "ask", createdAt: .now
+            ))
+            try store.setRunStatus(runID, status: "running")
+            try service.finishTask(threadID: id, status: "done")
+            let finishID = try #require(try store.appendRecoveryInputs([.text("More")], runID: runID))
+            try store.setRunStatus(runID, status: "completed")
+            #expect(try store.thread(id: id, accountID: account).settledAt != nil)
+            switch intervening {
+            case "newFinish": try service.finishTask(threadID: id, status: "done")
+            case "manualRestore":
+                try store.setSettled(false, threadID: id, accountID: account)
+                try store.setSettled(true, threadID: id, accountID: account)
+            case "newRun":
+                let next = UUID.v7()
+                _ = try store.enqueueRun(ChatRunRecord(
+                    id: next, threadID: id, rootRunID: next, status: "queued", input: "New work", effort: "medium",
+                    approvalMethod: "ask", createdAt: .now
+                ))
+                try store.setRunStatus(next, status: "running")
+                try store.setRunStatus(next, status: "completed")
+                try store.setSettled(true, threadID: id, accountID: account)
+            default: break
+            }
+            try store.confirmSteer(runID: runID, finishID: finishID)
+            try store.confirmSteer(runID: runID, finishID: finishID)
+            #expect(try (store.thread(id: id, accountID: account).settledAt == nil) == (intervening == "none"))
         }
 
         @Test func aRestartContinuationKeepsThePendingFinishUntilItsWorkEnds() throws {

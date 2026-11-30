@@ -601,8 +601,9 @@
             try ChatThreadStore(dbQueue: queue).interruptQueuedRun(runID)
             try queue.read { db in
                 let task = try #require(try AgentTaskRecord.fetchOne(db, key: taskID))
-                #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil)
+                #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil && task.settleRequestID == nil)
                 #expect(try ChatThreadRecord.fetchOne(db, key: threadID)?.settledAt == nil)
+                #expect(try Int64.fetchOne(db, sql: "SELECT revision FROM chat_settled_state WHERE id=1") == 0)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }
