@@ -190,11 +190,11 @@ const transposed: Record<Side, Side> = { top: "left", left: "top", bottom: "righ
  * An orthogonal line from p1 leaving side s1 to p2 entering side s2. Facing sides join straight or bend twice
  * (`run` is the length of the first leg, for a label); perpendicular sides bend once; sides facing the same way
  * draw a U, `run` further out than the farther end. Outward-facing sides detour above/left of both endpoints'
- * `topLeft` bounds, leaving and entering through short stubs.
+ * bounds when they overlap, or through the gap between them, leaving and entering through short stubs.
  */
-export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, topLeft?: Point): Point[] {
+export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, endpoints?: [Rect, Rect]): Point[] {
   const { lead } = frameMetrics;
-  const transposedBounds = topLeft && transpose(topLeft);
+  const transposedBounds = endpoints?.map(rect => ({ ...transpose(rect), w: rect.h, h: rect.w })) as [Rect, Rect] | undefined;
   if (!horizontal(s1) && !horizontal(s2)) return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run, transposedBounds).map(transpose);
   const d1 = normal[s1], d2 = normal[s2];
   if (horizontal(s1) && horizontal(s2)) {
@@ -209,7 +209,10 @@ export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, topLeft
       return [p1, { x, y: p1.y }, { x, y: p2.y }, p2];
     }
     const a = { x: p1.x + d1.x * lead, y: p1.y }, b = { x: p2.x + d2.x * lead, y: p2.y };
-    const y = (topLeft?.y ?? Math.min(p1.y, p2.y)) - lead - run;
+    const [upper, lower] = endpoints ? [...endpoints].sort((a, b) => a.y - b.y) : [];
+    const y = upper && lower && upper.y + upper.h <= lower.y
+      ? (upper.y + upper.h + lower.y) / 2
+      : (upper?.y ?? Math.min(p1.y, p2.y)) - lead - run;
     return [p1, a, { x: a.x, y }, { x: b.x, y }, b, p2];
   }
   if (horizontal(s1)) {
@@ -268,10 +271,6 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     top[box.row] = Math.max(top[box.row]!, stacked(box, (s) => s.row, headed));
     bottom[endRow(box)] = Math.max(bottom[endRow(box)]!, stacked(box, endRow));
   }
-  // Reserve room for the cells before measuring labels; long labels wrap rather than consume every column.
-  const padding = 2 * margin + left.reduce((sum, value) => sum + value, 0) + right.reduce((sum, value) => sum + value, 0);
-  const maxGap = cols > 1 ? Math.max(gap, (available - padding - cols * 48) / (cols - 1)) : available;
-  const labels = measureLabels(Math.max(1, Math.floor(maxGap - 2 * lead)));
   const spans = new Map<string, Span>();
   for (const item of placed) if (item.id) spans.set(item.id, item);
   const resolved = arrows.map((arrow) => {
@@ -281,6 +280,18 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const kind = from.side ? "sides" : arrow.route === "bent" ? "bent" : "straight";
     return { from: from.id, to: to.id, a, b, s1, s2, kind };
   });
+  // Outward-facing ports need space for their exterior stubs before the cells are measured.
+  const outward = resolved.filter(({ a, b, s1, s2, kind }) => {
+    if (kind !== "sides" || s1 === s2 || horizontal(s1) !== horizontal(s2)) return false;
+    const axis = horizontal(s1) ? "col" : "row";
+    return s1 === "left" || s1 === "top" ? a[axis] <= b[axis] : a[axis] >= b[axis];
+  });
+  const edgeLeft = outward.length ? lead : 0;
+  const edgeRight = outward.some(({ s1 }) => horizontal(s1)) ? lead : 0;
+  // Reserve room for the cells and lateral detour before measuring labels; long labels wrap.
+  const padding = 2 * margin + edgeLeft + edgeRight + left.reduce((sum, value) => sum + value, 0) + right.reduce((sum, value) => sum + value, 0);
+  const maxGap = cols > 1 ? Math.max(gap, (available - padding - cols * 48) / (cols - 1)) : available - edgeLeft - edgeRight;
+  const labels = measureLabels(Math.max(1, Math.floor(maxGap - 2 * lead)));
   resolved.forEach(({ a, b, s1, s2 }, index) => {
     const size = labels[index];
     if (!size) return;
@@ -293,15 +304,15 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
   });
   const range = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  const fixed = 2 * margin + sum(range(cols).map((c) => left[c]! + right[c]!)) + sum(range(cols - 1).map((c) => colGaps[c]!));
+  const fixed = 2 * margin + edgeLeft + edgeRight + sum(range(cols).map((c) => left[c]! + right[c]!)) + sum(range(cols - 1).map((c) => colGaps[c]!));
   const column = Math.max(1, (available - fixed) / cols);
   const x = track(cols, 0);
-  let cursor = margin;
+  let cursor = margin + edgeLeft;
   for (const c of range(cols)) {
     x[c] = cursor + left[c]!;
     cursor = x[c] + column + right[c]! + (c < cols ? colGaps[c]! : 0);
   }
-  const totalWidth = cursor + margin;
+  const totalWidth = cursor + edgeRight + margin;
   const width = (span: Span) => x[endCol(span)]! + column - x[span.col]!;
   const measured = heights(cells.map(width));
   const rowHeight = track(rows, 0);
@@ -384,11 +395,12 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const [p1, p2] = ends[index]!;
     const run = s1 === s2
       ? Math.max(outside(from, a, s1), outside(to, b, s1)) - Math.max(beyond({ ...p1, w: 0, h: 0 }, s1), beyond({ ...p2, w: 0, h: 0 }, s1))
-      : size ? size.w + lead : 0;
+      : size && horizontal(s1) ? size.w + lead : 0;
     const start = rects.get(from)!, end = rects.get(to)!;
-    const topLeft = { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) };
-    const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, topLeft);
-    return { points: line, label: size && labelRect(line, size) };
+    const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
+    const label = size && labelRect(line, size);
+    if (label) label.x = Math.max(margin, Math.min(available - margin - label.w, label.x));
+    return { points: line, label };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.
   const extent = routed.flatMap(({ points: line, label }) => [...line, ...label ? [label, { x: label.x + label.w, y: label.y + label.h }] : []]);

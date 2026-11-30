@@ -74,26 +74,47 @@ describe("canvas surface", () => {
     expect(arrowSides({ col: 1, row: 1 }, { col: 2, row: 1 }, "bottom", "bottom")).toEqual(["bottom", "bottom"]);
   });
 
-  it("routes outward-facing ports outside aligned endpoint cards in both orientations", () => {
-    for (const vertical of [false, true]) {
-      const items: CanvasBlock[] = [
+  it("keeps aligned and unequal-span outward detours clear and inside the width budget", () => {
+    const cases: CanvasBlock[][] = [
+      ...[false, true].map((vertical): CanvasBlock[] => [
         { type: "card", id: "a", head: "A", col: 1, row: 1 },
         { type: "card", id: "b", head: "B", col: vertical ? 1 : 2, row: vertical ? 2 : 1 },
         { type: "arrow", from: vertical ? "a.top" : "a.left", to: vertical ? "b.bottom" : "b.right" },
-      ];
-      const layout = layoutFrame(items, 888, measure, () => []);
-      const points = layout.arrows[0]!.points;
-      const axis = vertical ? "y" : "x";
-      expect(points[1]![axis]).toBeLessThan(points[0]![axis]);
-      expect(points.at(-2)![axis]).toBeGreaterThan(points.at(-1)![axis]);
-      for (const rect of layout.rects.slice(0, 2)) {
-        const box = rect!;
-        for (let i = 1; i < points.length; i++) {
-          const a = points[i - 1]!, b = points[i]!;
-          const crosses = a.y === b.y
-            ? a.y > box.y && a.y < box.y + box.h && Math.max(a.x, b.x) > box.x && Math.min(a.x, b.x) < box.x + box.w
-            : a.x > box.x && a.x < box.x + box.w && Math.max(a.y, b.y) > box.y && Math.min(a.y, b.y) < box.y + box.h;
-          expect(crosses).toBe(false);
+      ]),
+      [
+        { type: "card", id: "a", head: "A", col: 1, row: 2 },
+        { type: "card", id: "b", head: "B", col: 1, row: 1, colspan: 2 },
+        { type: "arrow", from: "a.right", to: "b.left" },
+      ],
+      [
+        { type: "card", id: "a", head: "A", col: 2, row: 1 },
+        { type: "card", id: "b", head: "B", col: 1, row: 1, rowspan: 2 },
+        { type: "arrow", from: "a.bottom", to: "b.top" },
+      ],
+    ];
+    for (const items of cases) {
+      for (const label of [undefined, { w: 100, h: 16 }]) {
+        const layout = layoutFrame(items, 888, measure, () => [label]);
+        const points = layout.arrows[0]!.points;
+        const from = items[2]!.from!, to = items[2]!.to!;
+        const axis = from.endsWith("top") || from.endsWith("bottom") ? "y" : "x";
+        expect(Math.sign(points[1]![axis] - points[0]![axis])).toBe(from.endsWith("top") || from.endsWith("left") ? -1 : 1);
+        expect(Math.sign(points.at(-2)![axis] - points.at(-1)![axis])).toBe(to.endsWith("top") || to.endsWith("left") ? -1 : 1);
+        expect(layout.width).toBeLessThanOrEqual(888);
+        const placedLabel = layout.arrows[0]!.label;
+        if (placedLabel) {
+          expect(placedLabel.x).toBeGreaterThanOrEqual(frameMetrics.margin);
+          expect(placedLabel.x + placedLabel.w).toBeLessThanOrEqual(888 - frameMetrics.margin);
+        }
+        for (const rect of layout.rects.slice(0, 2)) {
+          const box = rect!;
+          for (let i = 1; i < points.length; i++) {
+            const a = points[i - 1]!, b = points[i]!;
+            const crosses = a.y === b.y
+              ? a.y > box.y && a.y < box.y + box.h && Math.max(a.x, b.x) > box.x && Math.min(a.x, b.x) < box.x + box.w
+              : a.x > box.x && a.x < box.x + box.w && Math.max(a.y, b.y) > box.y && Math.min(a.y, b.y) < box.y + box.h;
+            expect(crosses).toBe(false);
+          }
         }
       }
     }
