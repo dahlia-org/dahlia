@@ -2271,7 +2271,7 @@
 "bots.timers.approvalDetails" = "Save this standing request?\n\nName: %@\nSchedule: %@\nRequest:\n%@";
 "bots.timers.next" = "Next: %@";
 "bots.timers.deleteConfirmation" = "Delete the schedule “%@”?";
-"bots.languageHelp" = "The language this agent mainly uses. Auto follows the conversation. Changes take effect on the next turn.";
+"bots.languageHelp" = "The language this agent replies in, even when you write in another language. Ask explicitly to switch. Auto follows the conversation. Changes take effect on the next turn.";
 "bots.soulEmpty" = "Nothing written yet.";
 "bots.showInFinder" = "Show in Finder";
 "bots.settings" = "Settings";

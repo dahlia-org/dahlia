@@ -2271,7 +2271,7 @@
 "bots.timers.approvalDetails" = "この内容を定期の依頼として保存しますか？\n\n名前: %@\nスケジュール: %@\n依頼:\n%@";
 "bots.timers.next" = "次回: %@";
 "bots.timers.deleteConfirmation" = "スケジュール「%@」を削除しますか？";
-"bots.languageHelp" = "このエージェントが主に使う言語です。「自動」では会話の言語に合わせます。変更は次のターンから反映されます。";
+"bots.languageHelp" = "別の言語で話しかけても、エージェントは設定した言語で返答します。別の言語で返答してほしいときは、そのように伝えてください。「自動」では会話の言語に合わせます。変更は次のターンから反映されます。";
 "bots.soulEmpty" = "まだ何も書かれていません。";
 "bots.showInFinder" = "Finder で表示";
 "bots.settings" = "設定";

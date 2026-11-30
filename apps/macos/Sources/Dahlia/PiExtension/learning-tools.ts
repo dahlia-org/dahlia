@@ -69,9 +69,12 @@ export const learningTools = ["memory", "skills_list", "skill_view", "skill_mana
 export function registerContextUpdates(pi: any, bridge: any) {
   // Request context for this turn only. Swift supplies any change from the launch snapshot again after a reload.
   let memory: string | undefined;
-  pi.on("before_agent_start", async (_event: any, ctx: any) => {
+  pi.on("before_agent_start", async (event: any, ctx: any) => {
     const update = await bridge(ctx, "context_update", {});
     memory = typeof update?.memory === "string" && update.memory ? update.memory : undefined;
+    if (typeof update?.languageRule === "string" && update.languageRule) {
+      event.systemPromptOptions.sections.dahlia_reply_language = update.languageRule;
+    }
     if (typeof update?.soul === "string" && update.soul) {
       return { message: { customType: "dahlia-soul-update", content: update.soul, display: false } };
     }

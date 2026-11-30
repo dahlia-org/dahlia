@@ -70,11 +70,14 @@
                     if options.mode == .control, let modelTransport { return modelTransport }
                     let script = calls[options.profile] ?? []
                     let pendingPrompt = Mutex<JSONValue?>(nil)
+                    let systemPrompt = options.arguments.firstIndex(of: "--system-prompt").map { options.arguments[$0 + 1] }
                     return TestPiTransport { command in
                         switch command["type"]?.stringValue {
                         case "extension_ui_response":
                             if command["id"] == .string("context") {
-                                replies?.append(.object(["context": command["value"] ?? .null]))
+                                replies?.append(.object([
+                                    "context": command["value"] ?? .null, "systemPrompt": systemPrompt.map(JSONValue.string) ?? .null,
+                                ]))
                                 let id = pendingPrompt.withLock { id in defer { id = nil }
                                     return id
                                 }
@@ -126,6 +129,11 @@
                 replies.all.compactMap { reply in
                     reply.objectValue?["value"]?.stringValue.flatMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
                 }
+            }
+
+            private func contextUpdate(_ reply: [String: JSONValue]) -> JSONValue? {
+                guard let context = reply["context"]?.stringValue else { return nil }
+                return try? JSONDecoder().decode(JSONValue.self, from: Data(context.utf8))
             }
 
             private func prompts(_ replies: CommandLog) -> [String] {
@@ -813,18 +821,20 @@
                 ], replies: replies)
                 defer { cleanUp(fixture) }
                 try AgentHome.saveSoul("Be careful.", home: fixture.home)
+                try await fixture.service.setAgentLanguage(fixture.agentID, "english")
                 let threadID = try await fixture.service.botThread(fixture.agentID)
                 let lease = await fixture.service.acquireThreadLease(threadID: threadID)
+                let language = decision == .accept ? "japanese" : nil
                 let first = try await fixture.service.beginTurn(
                     threadID: threadID, inputs: [.text("Update your guidance")], model: nil, effort: "medium", approvalMethod: .ask
                 )
                 for try await event in first.events {
                     if case let .approvalRequested(request) = event {
-                        try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
+                        try await fixture.service.setAgentLanguage(fixture.agentID, language)
                         try await fixture.service.decideApproval(turnID: first.id, id: request.id, decision: decision)
                     }
                 }
-                #expect(try await fixture.service.agent(fixture.agentID).settings.language == "japanese")
+                #expect(try await fixture.service.agent(fixture.agentID).settings.language == language)
                 #expect(AgentHome.soulFile(fixture.home) == (decision == .accept ? "Be brief." : "Be careful."))
 
                 let next = try await fixture.service.beginTurn(
@@ -835,10 +845,14 @@
                         try await fixture.service.decideApproval(turnID: next.id, id: request.id, decision: .decline)
                     }
                 }
-                #expect(replies.all.contains {
-                    let context = $0.objectValue?["context"]?.stringValue ?? ""
-                    return context.contains("SOUL.md was updated") && context.contains("Your main language is japanese.")
-                })
+                let updates = replies.all.compactMap(\.objectValue).compactMap { contextUpdate($0)?.objectValue }
+                #expect(updates.count == 2)
+                let firstUpdate = try #require(updates.first)
+                let nextUpdate = try #require(updates.last)
+                #expect(firstUpdate["languageRule"]?.stringValue?.contains("Write to the user in english") == true)
+                #expect(nextUpdate["languageRule"]?.stringValue == PiChatService.languageRule(language))
+                #expect(nextUpdate["soul"]?.stringValue?.contains("SOUL.md was updated") == (decision == .accept ? true : nil))
+                #expect(fixture.pi.launches.all.count { $0.profile == .bot } == 1)
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
 
@@ -857,6 +871,7 @@
                     "event_ids": .array([]),
                     "mode": .null,
                 ]
+                let replies = CommandLog()
                 let fixture = try fixture(db: db, provider: provider, calls: [.bot: [
                     threadCall(
                         "thread_launch",
@@ -866,7 +881,7 @@
                         "delegate_task",
                         empty.merging(["task": .string("会議を読んで要点を出して"), "title": .string("要点"), "client_request_id": .string("d1")]) { $1 }
                     ),
-                ]])
+                ]], replies: replies)
                 defer { cleanUp(fixture) }
                 try await fixture.service.setAgentSmartRouting(fixture.agentID, smartRouting)
                 try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
@@ -902,12 +917,18 @@
                     .first { $0.arguments.contains(PiChatService.botSystemPrompt(name: "Super Agent")) })
                 #expect(agentLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") } == smartRouting)
                 #expect(!helper.arguments.contains { $0.hasPrefix("Smart routing is on:") })
-                let language = PiChatService.guidancePrompt("Your main language is japanese. Write to the user in it unless they ask for another.")
-                #expect(agentLaunch.arguments.contains(language) && helper.arguments.contains(language))
+                #expect(!PiChatService.botSystemPrompt(name: "Super Agent").contains("Reply in the user's language"))
+                let helperPrompt = PiChatService.botTaskSystemPrompt(name: "Super Agent")
+                let agentPrompt = PiChatService.botSystemPrompt(name: "Super Agent")
+                #expect(await pollUntil { replies.all.contains { $0.objectValue?["systemPrompt"] == .string(helperPrompt) } })
+                let updates = replies.all.compactMap(\.objectValue)
+                let agentUpdate = try #require(updates.first { $0["systemPrompt"] == .string(agentPrompt) })
+                let helperUpdate = try #require(updates.first { $0["systemPrompt"] == .string(helperPrompt) })
+                #expect(contextUpdate(agentUpdate)?.objectValue?["languageRule"] == .string(PiChatService.languageRule("japanese")))
+                #expect(contextUpdate(helperUpdate)?.objectValue?["languageRule"] == nil)
                 #expect(await pollUntil { fixture.pi.launches.all.contains { $0.profile == .interactive } })
                 let taskLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .interactive })
                 #expect(!taskLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") })
-                #expect(!taskLaunch.arguments.contains(language))
                 let tools = try #require(helper.arguments.firstIndex(of: "--tools").map { helper.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + ["read", "ls", "write", "edit", "mcp__dahlia__*"]))
                 #expect(try await !fixture.service.loadThread(id: delegated.id).isReadOnly)
@@ -1400,7 +1421,7 @@
                     workerApprovalMethod: .ask, workerDeniedTools: ["bash"]
                 ))
                 #expect(AgentHome.soulFile(fixture.home) == original)
-                #expect(await fixture.service.botSoul(agent).hasPrefix("Your main language is japanese."))
+                #expect(await fixture.service.botSoul(agent) == original)
                 let newGuidance = "---\nlanguage: english\n---\n\nKeep this as guidance."
                 try await fixture.service.saveBotSoul(fixture.agentID, newGuidance)
                 #expect(try await fixture.service.agent(fixture.agentID).settings == agent.settings)
