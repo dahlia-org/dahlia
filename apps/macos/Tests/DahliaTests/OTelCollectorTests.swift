@@ -91,6 +91,46 @@ import Synchronization
             #expect(AppLogger.fields(error) == "domain=TestFailure code=42")
         }
 
+        @Test(arguments: [PiRuntimeService.LaunchOptions.Mode.chat, .summary], [false, true])
+        func interruptedTelemetryPreparationNeverLaunchesAndRevokesItsGrant(
+            mode: PiRuntimeService.LaunchOptions.Mode, shutdown: Bool
+        ) async throws {
+            let account = ProviderAccount.databricks(connectionID: UUID())
+            let (collector, session) = collector([account: destination()])
+            await collector.apply(account)
+            await collector.waitForPreparation()
+            let grant = try #require(await collector.piLaunch(mode: mode.rawValue, profile: "interactive", managedPi: false))
+            let preparing = AsyncStream<Void>.makeStream()
+            let resume = AsyncStream<Void>.makeStream()
+            let pi = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let launches = TestPiRuntime.LaunchLog()
+            let runtime = PiRuntimeService(
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
+                configurationReadiness: { true }, launcher: { options, _ in
+                    launches.append(options)
+                    return TestPiTransport()
+                }, collector: collector, prepareTelemetry: { _ in
+                    preparing.continuation.yield(())
+                    for await _ in resume.stream { break }
+                    return grant
+                }
+            )
+            let connecting = Task {
+                try await runtime.connect(.init(
+                    mode: mode, cwd: pi.rootURL, privateSystemPrompt: "Private summary", privateAppendedSystemPrompt: "Private profile"
+                ))
+            }
+            for await _ in preparing.stream { break }
+            if shutdown { await runtime.shutdown() } else { connecting.cancel() }
+            resume.continuation.yield(())
+            await #expect(throws: CancellationError.self) { _ = try await connecting.value }
+            #expect(launches.all.isEmpty)
+            #expect(await !collector.isCurrentChatLaunch(secret: grant.secret))
+            await runtime.shutdown()
+            await finish(session, collector)
+        }
+
         @Test
         func protobufMatchesTheOTLPSchema() {
             // Encoded from the same values with the Server's generated opentelemetry-proto v1.8.0 code (@bufbuild/protobuf).

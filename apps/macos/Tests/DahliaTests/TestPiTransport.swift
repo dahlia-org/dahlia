@@ -172,13 +172,27 @@ struct TestPiRuntime {
         // Guarded by `lock`; written by the service's launcher and read by tests after awaiting it.
         private let lock = NSLock()
         private var storage: [PiRuntimeService.LaunchOptions] = []
+        private var promptStorage: [String: String] = [:]
 
         var all: [PiRuntimeService.LaunchOptions] {
             lock.withLock { storage }
         }
 
         func append(_ options: PiRuntimeService.LaunchOptions) {
-            lock.withLock { storage.append(options) }
+            var prompts: [String: String] = [:]
+            for index in options.arguments.indices where ["--system-prompt", "--append-system-prompt"].contains(options.arguments[index]) {
+                let value = options.arguments[index + 1]
+                if value.hasPrefix("/"), let text = try? String(contentsOfFile: value, encoding: .utf8) { prompts[value] = text }
+            }
+            lock.withLock {
+                storage.append(options)
+                promptStorage.merge(prompts) { $1 }
+            }
+        }
+
+        /// Fake Pi reads prompt files at startup, before runtime cleanup removes them.
+        func promptText(for argument: String) -> String {
+            lock.withLock { promptStorage[argument] ?? argument }
         }
     }
 
@@ -318,6 +332,7 @@ extension TestPiRuntime {
     func argument(after flag: String, mode: PiRuntimeService.LaunchOptions.Mode = .summary) -> String? {
         guard let arguments = launches.all.last(where: { $0.mode == mode })?.arguments,
               let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
-        return arguments[index + 1]
+        let argument = arguments[index + 1]
+        return ["--system-prompt", "--append-system-prompt"].contains(flag) ? launches.promptText(for: argument) : argument
     }
 }

@@ -16,6 +16,16 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var skillsTabCuration: String { String(localized: "settings.skills.skillsTabCuration", bundle: bundle) }
     static var settingsSkillsIntro: String { String(localized: "settings.skills.settingsSkillsIntro", bundle: bundle) }
     static var settingsMemoryIntro: String { String(localized: "settings.memory.settingsMemoryIntro", bundle: bundle) }
+    static var userProfile: String { String(localized: "settings.profile", bundle: bundle) }
+    static var settingsProfileIntro: String { String(localized: "settings.profile.intro", bundle: bundle) }
+    static var userProfileSource: String { String(localized: "settings.profile.source", bundle: bundle) }
+    static var userProfileSourceDahlia: String { String(localized: "settings.profile.source.dahlia", bundle: bundle) }
+    static var userProfileSourceFile: String { String(localized: "settings.profile.source.file", bundle: bundle) }
+    static var userProfileFile: String { String(localized: "settings.profile.file", bundle: bundle) }
+    static var userProfileChooseFile: String { String(localized: "settings.profile.chooseFile", bundle: bundle) }
+    static var userProfileHelp: String { String(localized: "settings.profile.help", bundle: bundle) }
+    static var userProfileFileHelp: String { String(localized: "settings.profile.fileHelp", bundle: bundle) }
+    static var userProfileFileEmpty: String { String(localized: "settings.profile.fileEmpty", bundle: bundle) }
     static var agentSkillOptimizer: String { String(localized: "settings.agents.optimization.agentSkillOptimizer", bundle: bundle) }
     static var agentSkillReviewSection: String { String(localized: "settings.agents.optimization.agentSkillReviewSection", bundle: bundle) }
     static var agentCuratorEnabled: String { String(localized: "settings.agents.optimization.agentCuratorEnabled", bundle: bundle) }

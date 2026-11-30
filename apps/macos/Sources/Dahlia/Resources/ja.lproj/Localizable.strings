@@ -2027,6 +2027,16 @@
 "settings.skills.skillsTabCuration" = "自動最適化";
 "settings.skills.settingsSkillsIntro" = "開いているアカウントのスキルと、その自動整理・最適化の設定です。アカウントごとに、このMacに保存します。";
 "settings.memory.settingsMemoryIntro" = "開いているアカウントの AI のメモリーと、会話のあとのふり返りの設定です。アカウントごとに、このMacに保存します。";
+"settings.profile" = "プロフィール";
+"settings.profile.intro" = "AI に伝えるあなたのプロフィールです。AI チャット、エージェント、この Mac での要約生成に、書いたまま渡します。";
+"settings.profile.source" = "保存先";
+"settings.profile.source.dahlia" = "Dahlia";
+"settings.profile.source.file" = "ファイルを指定";
+"settings.profile.file" = "ファイル";
+"settings.profile.chooseFile" = "選択…";
+"settings.profile.help" = "名前の表記、所属、仕事の内容、よく一緒に働く人など、AI に知っておいてほしいことを自由な形式で書きます。選択中の AI モデルへ送信されます。新しいチャットや閉じて開き直したチャット、以降に開始する要約生成に適用されます。";
+"settings.profile.fileHelp" = "ほかのツールが作るプロフィールなど、この Mac のファイルをそのまま使います。チャットや要約生成を始めるたびに読み込み、Dahlia からは書き換えません。";
+"settings.profile.fileEmpty" = "ファイルが空か、読み込めません。";
 "settings.agents.optimization.agentSkillOptimizer" = "スキルの最適化";
 "settings.agents.optimization.agentSkillReviewSection" = "会話からのスキル更新";
 "settings.agents.optimization.agentCuratorEnabled" = "自動で整理する";

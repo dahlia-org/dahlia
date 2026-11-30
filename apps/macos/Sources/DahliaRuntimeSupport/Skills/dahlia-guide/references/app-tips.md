@@ -128,6 +128,12 @@ network.
 - The output language is set per Workspace (Settings > Workspace).
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
+- Profile / プロフィール (Settings > Agent) tells AI who you are, in any format: your name and how it is written, your work,
+  the people you work with. Chat, agents, and summaries on this Mac get it as written. Edit it there and click Save (saved as
+  `~/.dahlia/profile.md`), or choose a file another tool keeps, such as `~/.vibe/profile`; Dahlia only reads a chosen file.
+  Click Save to keep managed edits; cancelling the external file chooser leaves drafts unsaved. A change reaches new
+  chats, chats you close and reopen, and summaries started afterwards. The profile input itself is not added to memory
+  or skill review jobs.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
   Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.

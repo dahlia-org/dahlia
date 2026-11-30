@@ -103,6 +103,8 @@ struct SettingsDetailView: View {
             ProviderAccountsSettingsView()
         case .skills:
             SkillSettingsView()
+        case .profile:
+            UserProfileSettingsView()
         case .memory:
             MemorySettingsView()
         case .permissions:
@@ -147,6 +149,7 @@ struct SettingsDetailView: View {
         case .modelProvider: L10n.settingsModelsIntro
         case .mcp: L10n.settingsConnectorsIntro
         case .skills: L10n.settingsSkillsIntro
+        case .profile: L10n.settingsProfileIntro
         case .memory: L10n.settingsMemoryIntro
         case .meetings: L10n.settingsMeetingsIntro
         case .meetingLinks: L10n.settingsMeetingLinksIntro
