@@ -55,11 +55,10 @@ extension ChatMarkdownTextDocument {
                 }
             }
         }
-        appendTableSpacer(to: document)
     }
 
     /// AppKit ignores table and cell margins, so a fixed-height paragraph supplies the gap before the next block.
-    private static func appendTableSpacer(to document: NSMutableAttributedString) {
+    static func appendTableSpacer(to document: NSMutableAttributedString) {
         let style = NSMutableParagraphStyle()
         style.minimumLineHeight = paragraphSpacing
         style.maximumLineHeight = paragraphSpacing
