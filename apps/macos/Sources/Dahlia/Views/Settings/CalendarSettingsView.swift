@@ -423,16 +423,3 @@ private struct CalendarSourceSelectionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-
-private extension CalendarSource {
-    var choiceCardImage: Image {
-        guard self == .google,
-              let url = Bundle.appModule.url(forResource: "GoogleCalendar", withExtension: "png"),
-              let image = NSImage(contentsOf: url) else {
-            return Image(systemName: "calendar")
-        }
-
-        image.isTemplate = false
-        return Image(nsImage: image)
-    }
-}
