@@ -8392,7 +8392,11 @@ var OtelAdapter = class {
     try {
       native = this.options.tracer.startSpan(
         options.name,
-        { attributes: copy(options.attributes), links },
+        {
+          attributes: copy(options.attributes),
+          links,
+          kind: options.attributes?.["gen_ai.operation.name"] === "chat" ? SpanKind.CLIENT : SpanKind.INTERNAL
+        },
         parent
       );
     } catch {
@@ -8507,13 +8511,10 @@ var CONTENT = [
   "gen_ai.tool.call.result"
 ];
 var coding = [
-  "tool.name",
-  "tool.call_id",
   "outcome",
   "duration_ms",
   "executed",
   "aborted",
-  "stop",
   "session.id",
   "agent.harness.name",
   "agent.harness.source",
@@ -8580,6 +8581,7 @@ function safeSpan(span) {
     attributes: {
       ...pick(span.attributes, allowed ?? []),
       ...allowed ? Object.fromEntries(CONTENT.flatMap((key) => typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])) : {},
+      ...spanKind(span.name, span.attributes) === "chat" && Array.isArray(span.attributes["gen_ai.response.finish_reasons"]) ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"].slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) } : {},
       ...category ? { "error.type": category } : {}
     },
     status: { code: span.status.code },
@@ -8763,7 +8765,7 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
   const settle = (aborted) => {
     for (const tool of tools.values()) tool.end({ outcome: "aborted" });
     tools.clear();
-    model?.end({ stop: "aborted" });
+    model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
     model = void 0;
     endCompaction("aborted");
     const outcome = aborted ? "aborted" : finalOutcome;
@@ -8797,7 +8799,7 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
         if (event.type === "agent_start") {
           runStarted ??= performance.now();
           if (!run && !agent()) {
-            inferenceParent = extract(parent());
+            inferenceParent ??= extract(parent());
             return;
           }
           run ??= active(
@@ -8839,16 +8841,19 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
           return;
         }
         if (event.type === "message_start" && event.message?.role === "assistant") {
-          model?.end({ stop: "aborted" });
+          model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
           first = false;
-          const input = modelInput;
+          const input = run ? modelInput : runInput;
           modelInput = [];
           model = active(
             run?.span ?? inferenceParent ?? telemetry,
             valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat",
             { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) }
           );
-          if (!run) model.span.setAttributes(harness);
+          if (!run) {
+            model.span.setAttributes(harness);
+            inferenceParent ??= extract(telemetry.propagation.inject(model.span)?.traceparent);
+          }
           if (input.length) model.span.setAttributes({ "gen_ai.input.messages": messageJSON(input) });
           return;
         }
@@ -8887,9 +8892,11 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
             ]) {
               if (Number.isFinite(usage[key]) && usage[key] >= 0) {
                 tokens.add(usage[key], { ...labels, kind });
-                usageAttributes[attribute] = usage[key];
+                if (kind !== "input") usageAttributes[attribute] = usage[key];
               }
             }
+            const inputTokens = [usage.input, usage.cacheRead, usage.cacheWrite].filter((value) => Number.isFinite(value) && value >= 0).reduce((total, value) => total + value, 0);
+            if (Number.isFinite(inputTokens)) usageAttributes["gen_ai.usage.input_tokens"] = inputTokens;
             if (Number.isFinite(usage.cost?.total) && usage.cost.total >= 0)
               cost.add(usage.cost.total, labels);
           }
@@ -8903,7 +8910,7 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
                 status: "error",
                 error: { name: "provider_error", message: "" }
               });
-            model.end({ ...modelAttributes(message), ...usageAttributes, stop });
+            model.end({ ...modelAttributes(message), ...usageAttributes, "gen_ai.response.finish_reasons": [stop] });
             model = void 0;
           }
           return;
@@ -8916,15 +8923,11 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
             valueSafe(event.toolName) ? `execute_tool ${event.toolName}` : "execute_tool",
             pick(
               {
-                "tool.name": event.toolName,
-                "tool.call_id": event.toolCallId,
                 "gen_ai.operation.name": "execute_tool",
                 "gen_ai.tool.name": event.toolName,
                 "gen_ai.tool.call.id": event.toolCallId
               },
               [
-                "tool.name",
-                "tool.call_id",
                 "gen_ai.operation.name",
                 "gen_ai.tool.name",
                 "gen_ai.tool.call.id"

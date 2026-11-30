@@ -266,7 +266,7 @@ export function codingObserver(
   const settle = (aborted: boolean) => {
     for (const tool of tools.values()) tool.end({ outcome: "aborted" });
     tools.clear();
-    model?.end({ stop: "aborted" });
+    model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
     model = undefined;
     endCompaction("aborted");
     const outcome = aborted ? "aborted" : finalOutcome;
@@ -305,7 +305,7 @@ export function codingObserver(
         if (event.type === "agent_start") {
           runStarted ??= performance.now();
           if (!run && !agent()) {
-            inferenceParent = extract(parent());
+            inferenceParent ??= extract(parent());
             return;
           }
           run ??= active(
@@ -359,16 +359,20 @@ export function codingObserver(
           event.type === "message_start" &&
           event.message?.role === "assistant"
         ) {
-          model?.end({ stop: "aborted" });
+          model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
           first = false;
-          const input = modelInput;
+          const input = run ? modelInput : runInput;
           modelInput = [];
           model = active(
             run?.span ?? inferenceParent ?? telemetry,
             valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat",
             { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) },
           );
-          if (!run) model.span.setAttributes(harness);
+          if (!run) {
+            model.span.setAttributes(harness);
+            // Keep retries in the first attempt's trace even after that attempt ends.
+            inferenceParent ??= extract(telemetry.propagation.inject(model.span)?.traceparent);
+          }
           if (input.length) model.span.setAttributes({ "gen_ai.input.messages": messageJSON(input) });
           return;
         }
@@ -412,9 +416,13 @@ export function codingObserver(
             ] as const) {
               if (Number.isFinite(usage[key]) && usage[key] >= 0) {
                 tokens.add(usage[key], { ...labels, kind });
-                usageAttributes[attribute] = usage[key];
+                if (kind !== "input") usageAttributes[attribute] = usage[key];
               }
             }
+            const inputTokens = [usage.input, usage.cacheRead, usage.cacheWrite]
+              .filter((value) => Number.isFinite(value) && value >= 0)
+              .reduce((total, value) => total + value, 0);
+            if (Number.isFinite(inputTokens)) usageAttributes["gen_ai.usage.input_tokens"] = inputTokens;
             // Events come from the Pi runtime, not from the type: a provider may omit cost.
             if (Number.isFinite(usage.cost?.total) && usage.cost.total >= 0)
               cost.add(usage.cost.total, labels);
@@ -429,7 +437,7 @@ export function codingObserver(
                 status: "error",
                 error: { name: "provider_error", message: "" },
               });
-            model.end({ ...modelAttributes(message), ...usageAttributes, stop });
+            model.end({ ...modelAttributes(message), ...usageAttributes, "gen_ai.response.finish_reasons": [stop] });
             model = undefined;
           }
           return;
@@ -444,15 +452,11 @@ export function codingObserver(
             valueSafe(event.toolName) ? `execute_tool ${event.toolName}` : "execute_tool",
             pick(
               {
-                "tool.name": event.toolName,
-                "tool.call_id": event.toolCallId,
                 "gen_ai.operation.name": "execute_tool",
                 "gen_ai.tool.name": event.toolName,
                 "gen_ai.tool.call.id": event.toolCallId,
               },
               [
-                "tool.name",
-                "tool.call_id",
                 "gen_ai.operation.name",
                 "gen_ai.tool.name",
                 "gen_ai.tool.call.id",

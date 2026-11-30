@@ -3,6 +3,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { SpanKind } from "@opentelemetry/api";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs";
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics";
@@ -86,10 +87,18 @@ test("a run nests model and tool spans, with GenAI attributes and the conversati
   assert.equal(first.attributes["gen_ai.request.model"], "claude-test");
   assert.equal(first.attributes["gen_ai.provider.name"], "anthropic");
   for (const span of finished) {
-    for (const key of ["model", "provider", "gen_ai.request.model_provider"]) assert.ok(!(key in span.attributes), key);
+    for (const key of ["model", "provider", "gen_ai.request.model_provider", "tool.name", "tool.call_id"]) assert.ok(!(key in span.attributes), key);
   }
-  assert.equal(first.attributes["gen_ai.usage.input_tokens"], 10);
+  assert.equal(first.attributes["gen_ai.usage.input_tokens"], 12);
   assert.equal(first.attributes["gen_ai.usage.output_tokens"], 5);
+  assert.equal(first.kind, SpanKind.CLIENT);
+  assert.equal(second.kind, SpanKind.CLIENT);
+  assert.equal(run.kind, SpanKind.INTERNAL);
+  assert.equal(tool.kind, SpanKind.INTERNAL);
+  assert.deepEqual(first.attributes["gen_ai.response.finish_reasons"], ["toolUse"]);
+  assert.deepEqual(second.attributes["gen_ai.response.finish_reasons"], ["stop"]);
+  assert.ok(!("stop" in first.attributes));
+  assert.equal(tool.attributes["gen_ai.tool.call.id"], "call-1");
   assert.equal(tool.attributes["gen_ai.tool.name"], "bash");
   assert.equal(tool.attributes["gen_ai.tool.call.arguments"], '{"command":"ls"}');
   assert.equal(tool.attributes["gen_ai.tool.call.result"], "a.txt");
@@ -98,6 +107,84 @@ test("a run nests model and tool spans, with GenAI attributes and the conversati
   await otel.forceFlush();
   const logged = JSON.stringify(logs.getFinishedLogRecords().map((record) => record.attributes));
   assert.ok(!logged.includes("list files") && !logged.includes("a.txt"));
+  await otel.shutdown();
+});
+
+
+test("input token totals include cache reads and writes while metrics retain their categories", async () => {
+  const { observer, spans, otel, metrics } = harness();
+  observer.handle({ type: "agent_start" });
+  observer.handle(assistant("message_start"));
+  observer.handle(assistant("message_end", {
+    stopReason: "length",
+    usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 3, cost: { total: 0 } },
+  }));
+  observer.handle({ type: "agent_settled" });
+  const chat = (await spans()).find((span) => span.name.startsWith("chat"))!;
+  assert.equal(chat.attributes["gen_ai.usage.input_tokens"], 15);
+  assert.equal(chat.attributes["gen_ai.usage.cache_read.input_tokens"], 2);
+  assert.equal(chat.attributes["gen_ai.usage.cache_write.input_tokens"], 3);
+  assert.deepEqual(chat.attributes["gen_ai.response.finish_reasons"], ["length"]);
+  const tokens = metrics.getMetrics().at(-1)!.scopeMetrics.flatMap((scope) => scope.metrics)
+    .find((metric) => metric.descriptor.name === "pi.ai.tokens")!;
+  assert.deepEqual(Object.fromEntries(tokens.dataPoints.map((point) => [point.attributes.kind, point.value])),
+    { input: 10, output: 5, cache_read: 2, cache_write: 3 });
+  await otel.shutdown();
+});
+
+test("no-tool retries keep the prompt and final answer in one trace until the turn settles", async () => {
+  for (const parent of [undefined, "00-11111111111111111111111111111111-2222222222222222-01"]) {
+    for (const content of [everything, NO_CONTENT, { ...NO_CONTENT, prompts: true }, { ...NO_CONTENT, responses: true }]) {
+      const { observer, spans, otel, setParent } = harness(content);
+      setParent(parent);
+      const start = () => observer.handle({ type: "agent_start" }, undefined, () => false);
+      start();
+      observer.handle({ type: "message_end", message: { role: "user", content: "RETRY-PROMPT" } });
+      observer.handle(assistant("message_start"));
+      observer.handle(assistant("message_end", { stopReason: "error", content: [] }));
+      start();
+      observer.handle(assistant("message_start"));
+      observer.handle(assistant("message_end", { stopReason: "stop", content: "RETRY-ANSWER" }));
+      observer.handle({ type: "agent_settled" });
+      setParent(undefined);
+      start();
+      observer.handle({ type: "message_end", message: { role: "user", content: "NEXT-PROMPT" } });
+      observer.handle(assistant("message_start"));
+      observer.handle(assistant("message_end", { stopReason: "stop", content: "NEXT-ANSWER" }));
+      observer.handle({ type: "agent_settled" });
+      const finished = await spans();
+      assert.equal(finished.length, 3);
+      const [failed, success, next] = finished;
+      assert.equal(failed.parentSpanContext?.spanId, parent ? "2222222222222222" : undefined);
+      assert.equal(failed.spanContext().traceId, success.spanContext().traceId);
+      assert.notEqual(next.spanContext().traceId, success.spanContext().traceId);
+      assert.equal(next.parentSpanContext, undefined);
+      assert.deepEqual(failed.attributes["gen_ai.response.finish_reasons"], ["error"]);
+      const input = String(success.attributes["gen_ai.input.messages"]);
+      const output = String(success.attributes["gen_ai.output.messages"]);
+      assert.equal(input.includes("RETRY-PROMPT"), content.prompts);
+      assert.equal(output.includes("RETRY-ANSWER"), content.responses);
+      assert.ok(!input.includes("NEXT-PROMPT"));
+      await otel.shutdown();
+    }
+  }
+});
+
+test("chat finish reasons stay bounded identifiers and cover interrupted inference", async () => {
+  const { observer, spans, otel } = harness();
+  await otel.telemetry.startSpan({
+    name: "chat",
+    attributes: { "gen_ai.operation.name": "chat",
+      "gen_ai.response.finish_reasons": ["stop", "private text", "sk-secret", ...Array(20).fill("length")] },
+  }, () => {});
+  observer.handle({ type: "agent_start" }, undefined, () => false);
+  observer.handle(assistant("message_start"));
+  observer.close();
+  const finished = await spans();
+  const reasons = finished[0].attributes["gen_ai.response.finish_reasons"];
+  assert.ok(Array.isArray(reasons) && reasons.length <= 16);
+  assert.ok(!JSON.stringify(reasons).includes("private text") && !JSON.stringify(reasons).includes("sk-secret"));
+  assert.deepEqual(finished[1].attributes["gen_ai.response.finish_reasons"], ["aborted"]);
   await otel.shutdown();
 });
 

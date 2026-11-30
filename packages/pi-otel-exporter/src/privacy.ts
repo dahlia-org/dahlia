@@ -22,13 +22,10 @@ export const CONTENT = [
   "gen_ai.tool.call.result",
 ];
 const coding = [
-  "tool.name",
-  "tool.call_id",
   "outcome",
   "duration_ms",
   "executed",
   "aborted",
-  "stop",
   "session.id",
   "agent.harness.name",
   "agent.harness.source",
@@ -119,6 +116,10 @@ export function safeSpan(span: ReadableSpan): ReadableSpan {
       ...pick(span.attributes, allowed ?? []),
       ...(allowed
         ? Object.fromEntries(CONTENT.flatMap((key) => (typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])))
+        : {}),
+      ...(spanKind(span.name, span.attributes) === "chat" && Array.isArray(span.attributes["gen_ai.response.finish_reasons"])
+        ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"]
+            .slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) }
         : {}),
       ...(category ? { "error.type": category } : {}),
     },

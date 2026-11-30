@@ -1,6 +1,7 @@
 import {
   ROOT_CONTEXT,
   SpanStatusCode,
+  SpanKind,
   trace,
   isSpanContextValid,
   defaultTextMapGetter,
@@ -243,7 +244,11 @@ export class OtelAdapter implements TelemetryContext {
     try {
       native = this.options.tracer.startSpan(
         options.name,
-        { attributes: copy(options.attributes), links },
+        {
+          attributes: copy(options.attributes),
+          links,
+          kind: options.attributes?.["gen_ai.operation.name"] === "chat" ? SpanKind.CLIENT : SpanKind.INTERNAL,
+        },
         parent,
       );
     } catch {

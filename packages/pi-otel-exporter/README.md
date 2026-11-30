@@ -14,7 +14,11 @@ switches above, and `TRACEPARENT` for the parent of the next run. Without an end
 
 Span names are the OpenTelemetry GenAI ones, the same for any agent harness. Each run carries Pi's session ID
 (`session.id`), `agent.harness.name` (`pi`) and any `agent.harness.*` pair of `OTEL_RESOURCE_ATTRIBUTES`.
-Model spans record the model and provider as `gen_ai.request.model` and `gen_ai.provider.name`.
+Model spans are `CLIENT` spans and record the model and provider as `gen_ai.request.model` and `gen_ai.provider.name`.
+`gen_ai.usage.input_tokens` includes uncached input, cache reads and cache writes; the token metrics retain those
+separate categories. Finish reasons use `gen_ai.response.finish_reasons` (a string array), and tool identity uses only
+`gen_ai.tool.name` / `gen_ai.tool.call.id`. A single inference's retries share its trace and repeat its filtered input;
+without an external parent, retry spans are children of the first attempt. Settling the turn clears that context.
 
 | Span | From | To |
 | --- | --- | --- |
