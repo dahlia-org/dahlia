@@ -10,6 +10,9 @@ separate items.
 Each setting's ID, values, default, and whether AI chat may change it are in `settings.md`. AI chat changes only
 display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
 leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
+Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
+and active replies, and selects Settings in its right panel. A queued Workspace language change is skipped if
+you switch or close the Workspace before its write executes.
 
 ## Screenshots
 

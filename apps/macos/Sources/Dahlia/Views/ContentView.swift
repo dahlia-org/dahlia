@@ -474,8 +474,19 @@ private extension ContentView {
             // Its thread may be new, and the panel follows the thread the main area shows.
             await agents.refresh()
             guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.currentLocation == origin else { return }
-            botPanel.open(agentID: agent.id, tab: tab)
-            openFullScreenChatThread(ChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
+            if tab == nil, let detachedID = chatCoordinator.detachedSessionID(showingThread: id) {
+                openDetachedChat(detachedID)
+                return
+            }
+            let destination = MainWindowLocation.chatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: id)
+            mainWindowNavigation.recordNavigation(to: destination)
+            restoreFullScreenChatPresentation()
+            chatCoordinator.showsHistory = false
+            await botPanel.open(
+                agentID: agent.id, thread: ChatThreadSummary(id: id, title: agent.name, updatedAt: .now),
+                tab: tab, using: chatCoordinator,
+                isCurrent: { agentNavigationID == request && mainWindowNavigation.currentLocation == destination }
+            )
         }
     }
 

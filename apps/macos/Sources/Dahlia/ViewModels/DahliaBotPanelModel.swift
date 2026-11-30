@@ -37,6 +37,19 @@ final class DahliaBotPanelModel {
         if let tab { self.tab = tab }
     }
 
+    /// Settings live in the main window. Adopt its chat before publishing the panel's target.
+    func open(
+        agentID: String,
+        thread: ChatThreadSummary,
+        tab: Tab?,
+        using coordinator: ChatCoordinator,
+        isCurrent: @MainActor () -> Bool
+    ) async {
+        _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: tab != nil)
+        guard !Task.isCancelled, isCurrent(), coordinator.dockedSession.backendThreadID == thread.id else { return }
+        open(agentID: agentID, tab: tab)
+    }
+
     typealias TaskPage = (active: [AgentTaskRecord], finished: [AgentTaskRecord])
     struct Draft: Equatable {
         var id: String?

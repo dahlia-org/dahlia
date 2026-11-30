@@ -2,6 +2,7 @@
     import DahliaRuntimeSupport
     import Foundation
     import GRDB
+    import os
     import Testing
     @testable import Dahlia
 
@@ -119,6 +120,60 @@
             #expect(try await !fixture.model.setOutputLanguage(.en, workspaceID: id, expected: .fr))
             #expect(try await fixture.storedLanguage() == .fr)
             #expect(fixture.model.generationSettings.outputLanguage == .ja)
+        }
+
+        @Test(arguments: ["switch", "clear", "reactivate", "cancel", "stay"])
+        func activationIsCheckedWhenTheQueuedTransactionRuns(action: String) async throws {
+            let fixture = try await Fixture()
+            defer { fixture.close() }
+            let other = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: .now, lastOpenedAt: .now)
+            try await fixture.database.dbQueue.write { try other.insert($0) }
+            let tool = fixture.tool()
+            let request = try await fixture.prepare(tool)
+            let gate = TransactionGate()
+            // Stop the writer at BEGIN, before the repository's transaction closure executes.
+            try await fixture.database.dbQueue.writeWithoutTransaction { db in
+                db.trace { event in
+                    if case let .statement(statement) = event, statement.sql.hasPrefix("BEGIN IMMEDIATE") { gate.blockOnce() }
+                }
+            }
+            let commit = Task { await tool.commit(.object(["request_id": request, "approved": .bool(true)]), threadID: "turn") }
+            defer { gate.release.signal() }
+            let started = await pollUntil { gate.started.withLock { $0 } }
+            #expect(started)
+            if started {
+                switch action {
+                case "clear": fixture.model.clear()
+                case "reactivate":
+                    fixture.model.activate(workspace: other)
+                    fixture.model.activate(workspace: fixture.workspace)
+                case "switch": fixture.model.activate(workspace: other)
+                case "cancel": commit.cancel()
+                default: break
+                }
+            }
+            gate.release.signal()
+            let result = await commit.value
+            let status = result.objectValue?["results"]?.arrayValue?.first?.objectValue?["status"]
+            #expect(status == .string(action == "stay" ? "applied" : action == "cancel" ? "failed" : "changed"))
+            #expect(try await fixture.storedLanguage() == (action == "stay" ? .en : .ja))
+            let otherID = other.id
+            let storedOther = try await fixture.database.dbQueue.read { try WorkspaceRecord.fetchOne($0, key: otherID) }
+            #expect(storedOther?.generationSettings.outputLanguage == .ja)
+        }
+    }
+
+    private final class TransactionGate: Sendable {
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+
+        func blockOnce() {
+            let first = started.withLock { started in
+                guard !started else { return false }
+                started = true
+                return true
+            }
+            if first { release.wait() } // Only GRDB's writer thread waits; MainActor remains available.
         }
     }
 #endif

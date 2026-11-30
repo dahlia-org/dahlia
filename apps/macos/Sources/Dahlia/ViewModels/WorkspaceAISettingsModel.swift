@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Observation
+import os
 
 @MainActor
 @Observable
@@ -60,6 +61,7 @@ final class WorkspaceAISettingsModel {
     @ObservationIgnored private var workspaceObservation: AnyDatabaseCancellable?
     @ObservationIgnored private var isApplying = false
     @ObservationIgnored private var activationGeneration = 0
+    @ObservationIgnored private var activationIsCurrent = OSAllocatedUnfairLock(initialState: false)
     @ObservationIgnored private var persistenceGeneration = 0
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var runtimeTask: Task<Bool, Never>?
@@ -214,6 +216,8 @@ final class WorkspaceAISettingsModel {
     }
 
     func activate(workspace: WorkspaceRecord) {
+        activationIsCurrent.withLock { $0 = false }
+        activationIsCurrent = OSAllocatedUnfairLock(initialState: true)
         activationGeneration += 1
         errorMessage = nil
         apply(WorkspaceAISettingsSnapshot(workspace: workspace, localAccountSettings: localAccountSettings, defaults: setupDefaults))
@@ -223,6 +227,7 @@ final class WorkspaceAISettingsModel {
     }
 
     func clear() {
+        activationIsCurrent.withLock { $0 = false }
         activationGeneration += 1
         workspaceID = nil
         workspaceObservation?.cancel()
@@ -245,10 +250,12 @@ final class WorkspaceAISettingsModel {
         try Task.checkCancellation()
         guard workspaceID == target, generationSettings.outputLanguage == expected else { return false }
         let activation = activationGeneration
+        let activationIsCurrent = activationIsCurrent
         persistenceGeneration += 1
         let persistence = persistenceGeneration
         let saved = try await MeetingRepository(dbQueue: dbQueue).updateWorkspaceOutputLanguage(
-            id: target, language: language, expected: expected
+            id: target, language: language, expected: expected,
+            isCurrent: { activationIsCurrent.withLock { $0 } }
         )
         let workspace: WorkspaceRecord? = if let saved {
             saved
