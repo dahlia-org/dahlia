@@ -14,10 +14,11 @@ struct CanvasWebSurface: NSViewRepresentable {
 
     /// The page's fixed width: a 16:9 slide's 13.333 in at 1 px = 1 pt, so the Canvas can later be printed and exported.
     static let pageWidth: CGFloat = 960
+    static let maximumZoom: CGFloat = 1.5
 
     /// Fits the page even in a narrow meeting column; above 1.5 the page stays centered.
     static func zoom(forWidth width: CGFloat) -> CGFloat {
-        min(width / pageWidth, 1.5)
+        min(width / pageWidth, maximumZoom)
     }
 
     /// Zooms the whole page to its width. Page zoom lays the page out again at the new scale, so text stays sharp and

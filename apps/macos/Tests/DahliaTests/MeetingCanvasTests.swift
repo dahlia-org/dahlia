@@ -913,10 +913,26 @@ import WebKit
             }
             #expect(await pollUntil {
                 hosting.layoutSubtreeIfNeeded()
-                return webView(in: hosting)?.frame.size == NSSize(width: 960, height: 540)
+                return webView(in: hosting)?.frame.size == NSSize(width: 1440, height: 810)
             })
             let web = try #require(webView(in: hosting))
-            #expect(web.pageZoom == 1)
+            #expect(web.pageZoom == 1.5)
+        }
+
+        @Test
+        func standaloneWindowFitsSmallScreensWithoutChangingTheViewportRatio() {
+            #expect(MeetingCanvasWindowView.initialSize(in: CGSize(width: 1728, height: 1084)) == MeetingCanvasWindowView.defaultSize)
+            #expect(MeetingCanvasWindowView.defaultSize.width == 1440)
+            for visible in [CGSize(width: 1280, height: 800), CGSize(width: 1440, height: 800)] {
+                let size = MeetingCanvasWindowView.initialSize(in: visible)
+                let viewportHeight = size.height - DahliaDesign.windowHeaderHeight - 1
+                #expect(size.width <= visible.width)
+                #expect(size.height <= visible.height)
+                #expect(abs(size.width / viewportHeight - 16 / 9) < 0.000001)
+                #expect(CanvasWebSurface.zoom(forWidth: size.width) < CanvasWebSurface.maximumZoom)
+            }
+            #expect(MeetingCanvasWindowView.initialSize(in: CGSize(width: 1280, height: 800)).width == 1280)
+            #expect(MeetingCanvasWindowView.initialSize(in: CGSize(width: 1440, height: 800)).height == 800)
         }
 
         @Test

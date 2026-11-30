@@ -3,11 +3,17 @@ import GRDB
 import SwiftUI
 
 struct MeetingCanvasWindowView: View {
-    /// The Canvas viewport is a native-size 16:9 slide; the header is additional window content.
-    static let defaultSize = CGSize(
-        width: CanvasWebSurface.pageWidth,
-        height: CanvasWebSurface.pageWidth * 9 / 16 + DahliaDesign.windowHeaderHeight + 1
-    )
+    /// The Canvas opens at its maximum zoom; the header is additional window content.
+    static let defaultSize: CGSize = {
+        let width = CanvasWebSurface.pageWidth * CanvasWebSurface.maximumZoom
+        return CGSize(width: width, height: width * 9 / 16 + DahliaDesign.windowHeaderHeight + 1)
+    }()
+
+    static func initialSize(in visibleSize: CGSize) -> CGSize {
+        let header = DahliaDesign.windowHeaderHeight + 1
+        let width = min(defaultSize.width, visibleSize.width, (visibleSize.height - header) * 16 / 9)
+        return CGSize(width: width, height: width * 9 / 16 + header)
+    }
 
     let meetingID: UUID
     let dbQueue: (any DatabaseWriter)?
