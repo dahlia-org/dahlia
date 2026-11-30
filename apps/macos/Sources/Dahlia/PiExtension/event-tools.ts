@@ -177,7 +177,7 @@ export const botTools: Record<string, { name: string; description: string; param
       recommended: { type: "integer", description: "The index of the option you recommend." },
       thread_id: string("The task's thread this Item is about."),
     }, ["kind", "title"]) },
-    { name: "task_finish", description: "End a task when nothing more is needed: done, or dismissed when it was not worth doing. A thread that stopped is not a finished task. Sending to its thread again opens it again.", parameters: object({
+    { name: "task_finish", description: "End a task when nothing more is needed: done, or dismissed when it was not worth doing. Its thread moves to Settled in the user's chat list. A thread that stopped is not a finished task. Sending to its thread again opens it again.", parameters: object({
       thread_id: string("The task's thread."), status: { type: "string", enum: ["done", "dismissed"] },
     }, ["thread_id", "status"]) },
     { name: "soul_write", description: "Replace SOUL.md, the user's standing guidance, when the user asks you to change it. Dahlia shows them the new text to approve.", parameters: object({

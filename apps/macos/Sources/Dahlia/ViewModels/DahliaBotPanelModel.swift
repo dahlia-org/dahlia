@@ -332,7 +332,7 @@ final class DahliaBotPanelModel {
         answers[item.id] = nil
     }
 
-    /// The user ends a Task; its thread stays as it is.
+    /// The user ends a Task; its thread moves to Settled, at once or when its running work ends.
     func finish(_ task: AgentTaskRecord) async {
         await perform { inbox in try inbox.finishTask(taskID: task.id, status: "done") }
     }

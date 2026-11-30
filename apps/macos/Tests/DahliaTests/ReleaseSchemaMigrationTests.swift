@@ -466,6 +466,7 @@
                 "v69_chatThreadSettled",
                 "v70_schemaScaling",
                 "v71_meetingCanvases",
+                "v72_agentTaskSettlement",
             ])
             try database.dbQueue.read { db throws in
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
@@ -573,6 +574,37 @@
                 let agent = try #require(try AgentRecord.fetchOne(db, key: "agent"))
                 #expect(!agent.smartRouting && agent.workerApprovalMethod == .autoReview && agent.threadID == id)
                 #expect(agent.workerDeniedTools.isEmpty)
+                #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
+                #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
+            }
+        }
+
+        @Test func taskSettlementMigrationPreservesHistoricalFinishedTasks() throws {
+            let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
+            try AppDatabaseManager.migrator.migrate(queue, upTo: "v71_meetingCanvases")
+            let threadID = UUID.v7().uuidString
+            let taskID = UUID.v7().uuidString
+            let runID = UUID.v7()
+            try queue.write { db in
+                let agent = try AgentRecord.insertForTest(in: db)
+                try ChatThreadRecord(id: threadID, accountID: "local", title: "Kept", createdAt: .now, updatedAt: .now).insert(db)
+                try db.execute(sql: """
+                INSERT INTO agent_tasks (id, agentID, title, instructions, threadID, status, createdAt, updatedAt)
+                VALUES (?, ?, 'Finished', 'Keep instructions', ?, 'done', ?, ?)
+                """, arguments: [taskID, agent.id, threadID, Date.now, Date.now])
+                try db.execute(sql: """
+                INSERT INTO chat_runs (id, threadID, rootRunID, status, input, effort, approvalMethod, createdAt)
+                VALUES (?, ?, ?, 'queued', 'Pending', 'medium', 'ask', ?)
+                """, arguments: [runID, threadID, runID, Date.now])
+            }
+            try AppDatabaseManager.migrator.migrate(queue)
+            try ChatThreadStore(dbQueue: queue).interruptQueuedRun(runID)
+            try queue.read { db in
+                let task = try #require(try AgentTaskRecord.fetchOne(db, key: taskID))
+                #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil && task.settleRequestID == nil)
+                #expect(try ChatThreadRecord.fetchOne(db, key: threadID)?.settledAt == nil)
+                #expect(try Int64.fetchOne(db, sql: "SELECT revision FROM chat_settled_state WHERE id=1") == 0)
+                #expect(try ChatRunRecord.fetchOne(db, key: runID)?.recoverySteerFinishID == nil)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }

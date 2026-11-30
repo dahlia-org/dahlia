@@ -26,6 +26,7 @@ import Synchronization
             delaysCommands: Bool = false,
             promptNotifications: [JSONValue] = [],
             promptDisposition: String = "started",
+            steerReply: TestPiTransport.Reply? = nil,
             onPrompt: @escaping @Sendable (TestPiTransport) async -> Void
         ) throws -> Fixture {
             let chatTransport = TestPiTransport { command in
@@ -34,6 +35,7 @@ import Synchronization
                 if command["type"]?.stringValue == "get_commands", let commands {
                     return [TestPiTransport.response(id: id, data: .object(["commands": commands]))]
                 }
+                if command["type"]?.stringValue == "steer", let steerReply { return steerReply(command) }
                 let notifications = command["type"]?.stringValue == "prompt" ? promptNotifications : []
                 return notifications + [TestPiTransport.response(id: id, data: .object(["disposition": .string(promptDisposition)]))]
             }
@@ -584,6 +586,50 @@ import Synchronization
             }
             #expect(try await fixture.chat.loadThread(id: thread.id).messages.last?.text == "Saved")
             #expect(fixture.pi.launches.all.count(where: { $0.mode == .chat }) == 1)
+        }
+
+        @Test(arguments: [("accepted", false), ("accepted", true), ("rejected", false), ("rejected", true), ("delivered", true)])
+        func taskFinishWaitsForConfirmedSteerAcceptance(_ scenario: (String, Bool)) async throws {
+            let (outcome, terminalBeforeAcknowledgement) = scenario
+            let fixture = try Self.fixture(steerReply: { _ in [] }) { _ in }
+            defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
+            let agentID = try await fixture.store.dbQueue.write { db in try AgentRecord.insertForTest(in: db).id }
+            let inbox = AgentInboxService(dbQueue: fixture.store.dbQueue, agentID: agentID)
+            _ = try inbox.openTask(threadID: thread.id, title: "Worker", instructions: "", eventIDs: [])
+            let handle = try await fixture.chat.beginTurn(
+                threadID: thread.id, inputs: [.text("Question")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            try inbox.finishTask(threadID: thread.id, status: "done")
+            let steering = Task { try await fixture.chat.steer(threadID: thread.id, turnID: "x", inputs: [.text("More")]) }
+            let command = await fixture.chatTransport.command("steer")
+            let response: JSONValue = outcome == "accepted" ? TestPiTransport.response(id: try #require(command["id"])) : .object([
+                "type": .string("response"), "id": try #require(command["id"]), "success": .bool(false), "error": .string("Steer rejected"),
+            ])
+            if outcome == "delivered" {
+                for text in ["Question", "More"] {
+                    await fixture.chatTransport.emit(.object([
+                        "type": .string("message_end"), "message": .object(["role": .string("user"), "content": .string(text)]),
+                    ]))
+                }
+            }
+            if terminalBeforeAcknowledgement {
+                await fixture.chatTransport.emit(TestPiTransport.settled())
+                for try await _ in handle.events {}
+                #expect(try (fixture.store.thread(id: thread.id, accountID: "local").settledAt == nil) == (outcome == "delivered"))
+            }
+            await fixture.chatTransport.emit(response)
+            if outcome == "accepted" {
+                try await steering.value
+            } else {
+                await #expect(throws: (any Error).self) { try await steering.value }
+            }
+            if !terminalBeforeAcknowledgement {
+                await fixture.chatTransport.emit(TestPiTransport.settled())
+                for try await _ in handle.events {}
+            }
+            #expect(try (fixture.store.thread(id: thread.id, accountID: "local").settledAt == nil) == (outcome != "rejected"))
+            await fixture.chat.closeSession(thread.id)
         }
 
         @Test

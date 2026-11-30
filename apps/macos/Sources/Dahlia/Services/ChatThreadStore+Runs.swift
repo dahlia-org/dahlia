@@ -93,20 +93,39 @@ extension ChatThreadStore {
         }
     }
 
-    func appendRecoveryInputs(_ inputs: [AgentInput], runID: UUID) throws {
+    @discardableResult
+    func appendRecoveryInputs(_ inputs: [AgentInput], runID: UUID) throws -> String? {
         try dbQueue.write { db in
-            guard let run = try ChatRunRecord.fetchOne(db, key: runID), ["running", "waitingForUser"].contains(run.status),
-                  !run.input.isEmpty else { return }
-            let previous = try ChatHistoryCodec.decodeInputs(run.input)
-            let saved = try ChatHistoryCodec.encodeInputs(previous + [.text("Additional instruction during this turn:")] + inputs)
-            try db.execute(sql: "UPDATE chat_runs SET input=? WHERE id=?", arguments: [saved, runID])
+            guard let run = try ChatRunRecord.fetchOne(db, key: runID), ["running", "waitingForUser"].contains(run.status) else { return nil }
+            let finishID = try String.fetchOne(db, sql: "SELECT settleRequestID FROM agent_tasks WHERE threadID=?", arguments: [run.threadID])
+            if !run.input.isEmpty {
+                let previous = try ChatHistoryCodec.decodeInputs(run.input)
+                let saved = try ChatHistoryCodec.encodeInputs(previous + [.text("Additional instruction during this turn:")] + inputs)
+                try db.execute(sql: "UPDATE chat_runs SET input=?, recoverySteerFinishID=? WHERE id=?", arguments: [saved, finishID, runID])
+            }
+            return finishID
+        }
+    }
+
+    /// Acknowledgement and delivery can arrive after the run ends; supersede only the finish this input was sent against.
+    func confirmSteer(runID: UUID, finishID: String?) throws {
+        guard let finishID else { return }
+        try dbQueue.write { db in
+            guard let task = try AgentTaskRecord.fetchOne(db, sql: """
+            SELECT * FROM agent_tasks WHERE settleRequestID=? AND threadID=(SELECT threadID FROM chat_runs WHERE id=?)
+            """, arguments: [finishID, runID]) else { return }
+            try db.execute(sql: "UPDATE agent_tasks SET settleRequestedAt=NULL, settleRequestID=NULL WHERE id=?", arguments: [task.id])
+            try db.execute(
+                sql: "UPDATE chat_threads SET settledAt=NULL, updatedAt=? WHERE id=? AND settledAt IS NOT NULL",
+                arguments: [Date(), task.threadID]
+            )
         }
     }
 
     /// A failed steer may or may not have reached Pi; the agreed input can no longer be reconstructed safely.
     func invalidateRecoveryInput(_ runID: UUID) throws {
         try dbQueue.write { db in
-            try db.execute(sql: "UPDATE chat_runs SET input='' WHERE id=?", arguments: [runID])
+            try db.execute(sql: "UPDATE chat_runs SET input='', recoverySteerFinishID=NULL WHERE id=?", arguments: [runID])
         }
     }
 

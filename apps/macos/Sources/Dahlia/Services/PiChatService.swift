@@ -140,7 +140,7 @@ actor PiChatService: ChatServicing {
     /// Ends the turn a removed session still held, if any; without one only the published state changes.
     private func endTurn(of session: Session, threadID: String, status: String) {
         guard let turn = session.turn else { return publishStates() }
-        endRun(turn.id, threadID: threadID, accountID: AppAccount.key, status: status, undelivered: turn.pendingSteers)
+        endRun(turn.id, threadID: threadID, accountID: AppAccount.key, status: status, undelivered: turn.pendingSteers.map(\.item))
     }
 
     nonisolated static let systemPrompt = """
@@ -238,6 +238,11 @@ actor PiChatService: ChatServicing {
         var mcpServersNeedingSignIn: [String] = []
     }
 
+    struct PendingSteer {
+        var item: JSONValue
+        var finishID: String?
+    }
+
     struct Turn {
         let id: UUID
         let wireID: String
@@ -250,7 +255,7 @@ actor PiChatService: ChatServicing {
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
         /// Steers Pi has queued. Each is stored when Pi delivers it, so history keeps it after the reply it interrupted.
-        var pendingSteers: [JSONValue] = []
+        var pendingSteers: [PendingSteer] = []
         /// Pi reports the turn's own prompt first; it is already stored when the turn begins.
         var sawPrompt = false
         /// A `/compact` turn, which ends with Pi's manual compaction instead of an agent run.
@@ -719,6 +724,7 @@ actor PiChatService: ChatServicing {
             Task {
                 do {
                     _ = try await connection.request("compact", fields)
+                    try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
                 } catch {
                     await self.setCompactionError(error.localizedDescription, threadID: threadID, runID: turn.id)
                 }
@@ -730,6 +736,7 @@ actor PiChatService: ChatServicing {
             // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
             let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
             let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + inputs)))
+            try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
             recordSoulDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[threadID]?.turn?.id == turn.id {
@@ -874,13 +881,14 @@ actor PiChatService: ChatServicing {
             throw PiRuntimeError.rpcError(code: nil, message: "no active turn to steer")
         }
         let item = ChatHistoryCodec.user(inputs, isSteer: true)
-        try history().appendRecoveryInputs(inputs, runID: turn.id)
+        let finishID = try history().appendRecoveryInputs(inputs, runID: turn.id)
         // Queued before the request, since Pi can deliver the steer before its response is handled here.
-        sessions[threadID]?.turn?.pendingSteers.append(item)
+        sessions[threadID]?.turn?.pendingSteers.append(PendingSteer(item: item, finishID: finishID))
         do {
             _ = try await session.connection.request("steer", PiRuntimeService.prompt(Self.textJoined(inputs)))
+            try history().confirmSteer(runID: turn.id, finishID: finishID)
         } catch {
-            if let index = sessions[threadID]?.turn?.pendingSteers.firstIndex(of: item) {
+            if let index = sessions[threadID]?.turn?.pendingSteers.firstIndex(where: { $0.item == item }) {
                 sessions[threadID]?.turn?.pendingSteers.remove(at: index)
             }
             try history().invalidateRecoveryInput(turn.id)
@@ -1292,7 +1300,7 @@ actor PiChatService: ChatServicing {
         case "agent_settled", "dahlia_prompt_handled", "compaction_end":
             let status = object["aborted"]?.boolValue == true ? "interrupted" : turn.lastError != nil || bridgeError != nil ? "failed" : "idle"
             // A steer the turn ended without delivering stays in history as the last message.
-            try history().appendItems(threadID: threadID, items: turn.pendingSteers, runID: turn.id)
+            try history().appendItems(threadID: threadID, items: turn.pendingSteers.map(\.item), runID: turn.id)
             try history().updateThread(id: threadID, status: status)
             turn.pendingApprovals.values.forEach { $0.resume(returning: .cancel) }
             sessions[threadID]?.turn = nil
@@ -1348,6 +1356,7 @@ actor PiChatService: ChatServicing {
             }
             turn.broadcast.yield(.compactionEnded(compaction))
             guard turn.compacts, object["reason"]?.stringValue == "manual" else { return false }
+            try history().confirmSteer(runID: turn.id, finishID: turn.run.recoverySteerFinishID)
             let error = object["errorMessage"]?.stringValue
             // Pi has nothing new to summarize; the request succeeded without a compaction, so it is not a failure.
             if let error, error.hasSuffix("Nothing to compact (session too small)") || error.hasSuffix("Already compacted") {
@@ -1387,8 +1396,11 @@ actor PiChatService: ChatServicing {
         guard message["role"]?.stringValue == "user" else { return }
         if !turn.sawPrompt {
             turn.sawPrompt = true
+            try history().confirmSteer(runID: turn.id, finishID: turn.run.recoverySteerFinishID)
         } else if !turn.pendingSteers.isEmpty {
-            try history().appendItems(threadID: threadID, items: [turn.pendingSteers.removeFirst()], runID: turn.id)
+            let steer = turn.pendingSteers.removeFirst()
+            try history().confirmSteer(runID: turn.id, finishID: steer.finishID)
+            try history().appendItems(threadID: threadID, items: [steer.item], runID: turn.id)
             if turn.run.origin == "user" {
                 try learningCount(thread: threadID, column: "memoryTurns")
             }

@@ -424,7 +424,10 @@ struct AgentInboxService: Sendable {
             try process(eventIDs, agentID: agentID, taskID: nil, now: now, in: db)
             return
         }
-        try db.execute(sql: "UPDATE agent_tasks SET status='active', updatedAt=? WHERE id=?", arguments: [now, task.id])
+        try db.execute(
+            sql: "UPDATE agent_tasks SET status='active', updatedAt=?, settleRequestedAt=NULL, settleRequestID=NULL WHERE id=?",
+            arguments: [now, task.id]
+        )
         try Self.process(eventIDs, agentID: agentID, taskID: task.id, now: now, in: db)
     }
 
@@ -432,7 +435,10 @@ struct AgentInboxService: Sendable {
     func finishTask(taskID: String, status: String, now: Date = .now) throws {
         guard ["done", "dismissed"].contains(status) else { throw Failure(message: "Finish a task as done or dismissed.") }
         try dbQueue.write { db in
-            try db.execute(sql: "UPDATE agent_tasks SET status=?, updatedAt=? WHERE id=?", arguments: [status, now, taskID])
+            try db.execute(
+                sql: "UPDATE agent_tasks SET status=?, updatedAt=?, settleRequestedAt=?, settleRequestID=? WHERE id=?",
+                arguments: [status, now, now, UUID.v7().uuidString, taskID]
+            )
             guard db.changesCount > 0 else { throw Failure(message: "Task not found.") }
         }
     }
