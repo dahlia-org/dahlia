@@ -5,6 +5,22 @@
     @testable import Dahlia
 
     struct AlwaysOnAgentMigrationTests {
+        @Test func agentsStorePreferencesInAJSONObject() throws {
+            let queue = try AppDatabaseManager(path: ":memory:").dbQueue
+            try queue.write { db in
+                let columns = try db.columns(in: "agents").map(\.name)
+                #expect(columns.contains("settingsJSON"))
+                #expect(!columns.contains("intakeModel") && !columns.contains("smartRouting") && !columns.contains("workerDeniedTools"))
+                let agent = try AgentRecord.insertForTest(in: db)
+                #expect(try AgentRecord.fetchOne(db, key: agent.id)?.settings == AgentSettings())
+                for invalid in ["not JSON", "[]", "null", "true"] {
+                    #expect(throws: DatabaseError.self) {
+                        try db.execute(sql: "UPDATE agents SET settingsJSON=? WHERE id=?", arguments: [invalid, agent.id])
+                    }
+                }
+            }
+        }
+
         @Test func upgradingProviderAccountsPreservesExistingRows() throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v67_providerAccounts")

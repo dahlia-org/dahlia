@@ -1101,7 +1101,7 @@ actor PiChatService: ChatServicing {
         if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
         arguments += try botArguments(profile, threadID: threadID, memoryEnabled: memorySetting, isChild: isChild)
         // Only the agent's own thread launches threads; a changed toggle reaches it when its Pi next starts.
-        if profile == .bot, agent(currentThread: threadID)?.smartRouting == true,
+        if profile == .bot, agent(currentThread: threadID)?.settings.smartRouting == true,
            let routing = await Self.smartRoutingPrompt(models: (try? runtime.models()) ?? []) {
             arguments += ["--append-system-prompt", routing]
         }

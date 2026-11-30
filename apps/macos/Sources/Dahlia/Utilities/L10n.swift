@@ -312,6 +312,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     }
 
     static var agentBotSoulHelp: String { String(localized: "bots.soulHelp", bundle: bundle) }
+    static var agentBotLanguageHelp: String { String(localized: "bots.languageHelp", bundle: bundle) }
     static var agentBotSoulEmpty: String { String(localized: "bots.soulEmpty", bundle: bundle) }
     static var agentBotShowInFinder: String { String(localized: "bots.showInFinder", bundle: bundle) }
     static var agentBotInboxTab: String { String(localized: "bots.inboxTab", bundle: bundle) }

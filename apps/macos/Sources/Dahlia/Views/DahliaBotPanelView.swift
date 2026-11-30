@@ -126,12 +126,13 @@ struct DahliaBotPanelView: View {
         if let agent {
             Section {
                 AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id(agent.id)
+                languagePicker.disabled(!model.areSettingsLoaded)
                 modelPicker(
                     L10n.agentBotUnattendedModel, help: L10n.agentBotUnattendedModelHelp, fallback: L10n.agentBotModelConversation,
                     selection: Binding(get: { model.unattendedModel }, set: { model.setUnattendedModel($0) }),
                     effort: Binding(get: { model.unattendedEffort }, set: { model.setUnattendedEffort($0) })
                 )
-                .disabled(!model.areModelSettingsLoaded)
+                .disabled(!model.areSettingsLoaded)
             }
         }
         // One group, with a row per source.
@@ -144,7 +145,7 @@ struct DahliaBotPanelView: View {
                 selection: Binding(get: { model.intakeModel }, set: { model.setIntakeModel($0) }),
                 effort: Binding(get: { model.intakeEffort }, set: { model.setIntakeEffort($0) })
             )
-            .disabled(!model.areModelSettingsLoaded)
+            .disabled(!model.areSettingsLoaded)
         } header: {
             HStack {
                 Text(L10n.agentAlwaysOnSources).font(.dahliaSectionHeader)
@@ -188,7 +189,7 @@ struct DahliaBotPanelView: View {
         } header: {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
-        .disabled(!model.areModelSettingsLoaded)
+        .disabled(!model.areSettingsLoaded)
         .onChange(of: model.agentID) {
             if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
         }
@@ -227,7 +228,7 @@ struct DahliaBotPanelView: View {
             })
         )
         .id(toolSettingsAgentID)
-        .disabled(!model.areModelSettingsLoaded)
+        .disabled(!model.areSettingsLoaded)
     }
 
     /// `SOUL.md`, then what the agent learned; the last footer holds deleting the agent, outside a group as Orca's.
@@ -279,6 +280,27 @@ struct DahliaBotPanelView: View {
             HStack {
                 Text(title)
                 SettingsInfoButton(help: help)
+            }
+        }
+    }
+
+    /// The agent's main language. A saved value outside the preset list stays selectable.
+    private var languagePicker: some View {
+        let names = SummaryLanguage.allCases.map { ($0.displayName, $0.englishName) }
+        return LabeledContent {
+            Picker(L10n.language, selection: Binding(get: { model.language }, set: { model.setLanguage($0) })) {
+                Text(L10n.auto).font(.dahliaBody).tag("")
+                if !model.language.isEmpty, !names.contains(where: { $0.1 == model.language }) {
+                    Text(model.language).font(.dahliaBody).tag(model.language)
+                }
+                ForEach(names, id: \.1) { Text($0.0).font(.dahliaBody).tag($0.1) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        } label: {
+            HStack {
+                Text(L10n.language)
+                SettingsInfoButton(help: L10n.agentBotLanguageHelp)
             }
         }
     }

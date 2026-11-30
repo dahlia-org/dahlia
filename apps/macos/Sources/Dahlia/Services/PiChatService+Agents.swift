@@ -27,7 +27,7 @@ extension PiChatService {
         let taken = try await store.dbQueue.read { try Set(String.fetchAll($0, sql: "SELECT directory FROM agents")).union(folders) }
         let agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
-            avatar: avatar, color: color, workerDeniedTools: workerDeniedTools, createdAt: now, updatedAt: now
+            avatar: avatar, color: color, settings: AgentSettings(workerDeniedTools: workerDeniedTools), createdAt: now, updatedAt: now
         )
         let home = agentsURL.appending(path: agent.directory, directoryHint: .isDirectory)
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
@@ -62,35 +62,42 @@ extension PiChatService {
     }
 
     /// Empty follows the default: Pi's model for intake, the conversation's for unattended turns.
-    func setAgentModel(_ id: String, use: AgentRecord.ModelUse, model: String, effort: String) throws {
-        let (modelColumn, effortColumn) = switch use {
-        case .intake: ("intakeModel", "intakeEffort")
-        case .unattended: ("unattendedModel", "unattendedEffort")
+    func setAgentModel(_ id: String, use: AgentSettings.ModelUse, model: String, effort: String) throws {
+        try updateAgentSettings(id) { settings in
+            switch use {
+            case .intake: (settings.intakeModel, settings.intakeEffort) = (model.nilIfBlank, effort.nilIfBlank)
+            case .unattended: (settings.unattendedModel, settings.unattendedEffort) = (model.nilIfBlank, effort.nilIfBlank)
+            }
         }
-        try history().dbQueue.write { db in
-            try db.execute(
-                sql: "UPDATE agents SET \(modelColumn)=?, \(effortColumn)=? WHERE id=?",
-                arguments: [model.nilIfBlank, effort.nilIfBlank, id]
-            )
-        }
+    }
+
+    /// Delivered with the standing guidance at the next turn, including to delegated helpers.
+    func setAgentLanguage(_ id: String, _ language: String?) throws {
+        try updateAgentSettings(id) { $0.language = language?.nilIfBlank }
     }
 
     /// Takes effect the next time the agent's Pi starts.
     func setAgentSmartRouting(_ id: String, _ enabled: Bool) throws {
-        try history().dbQueue.write { try $0.execute(sql: "UPDATE agents SET smartRouting=? WHERE id=?", arguments: [enabled, id]) }
+        try updateAgentSettings(id) { $0.smartRouting = enabled }
     }
 
     /// Applies to new Task runs and caps each tool call of a running Task.
     func setAgentWorkerApprovalMethod(_ id: String, _ method: ChatApprovalMethod) throws {
-        try history().dbQueue.write {
-            try $0.execute(sql: "UPDATE agents SET workerApprovalMethod=? WHERE id=?", arguments: [method.rawValue, id])
-        }
+        try updateAgentSettings(id) { $0.workerApprovalMethod = method }
     }
 
     /// Takes effect the next time one of its workers' Pi starts; a running worker keeps the tools it started with.
     func setAgentWorkerDeniedTools(_ id: String, _ denied: [String]) throws {
-        try history().dbQueue.write {
-            try $0.execute(sql: "UPDATE agents SET workerDeniedTools=? WHERE id=?", arguments: [HermesLearning.json(denied), id])
+        try updateAgentSettings(id) { $0.workerDeniedTools = denied }
+    }
+
+    /// Read and replace settings in one transaction so independent settings edits preserve one another.
+    private func updateAgentSettings(_ id: String, _ update: (inout AgentSettings) -> Void) throws {
+        try history().dbQueue.write { db in
+            guard var agent = try AgentRecord.fetchOne(db, key: id) else { throw AgentInboxService.Failure(message: "Agent not found.") }
+            update(&agent.settings)
+            agent.updatedAt = .now
+            try agent.update(db, columns: ["settingsJSON", "updatedAt"])
         }
     }
 

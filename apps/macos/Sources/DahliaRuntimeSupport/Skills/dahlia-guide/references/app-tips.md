@@ -299,6 +299,7 @@ A rejected follow-up leaves the earlier completion effective; a follow-up Pi acc
 Dahlia replays a saved follow-up after restarting. A later completion or manual restore still takes precedence.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
+If the agent's saved worker policy cannot be read, the task requires approval; unreadable tool restrictions prevent launch.
 While handling handed-off work, a worker's thread tools only read: it cannot create
 children or manage other threads. A subagent made by a chat with `delegate_task` has the same thread-tool limits,
 and its approval mode is never looser than its parent's.
@@ -321,6 +322,9 @@ Agents can also read upcoming calendar events and invitation status.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
+Language / 言語 at the top of the agent's right-panel settings sets the language the agent mainly uses; Auto / 自動
+follows the conversation. Dahlia keeps language with the agent's other settings, separately from SOUL.md guidance,
+and the agent learns of a change at its next turn. Editing SOUL.md does not change its language setting.
 
 | | Chat and workers | Agent | Intake | Scheduled run |
 | --- | --- | --- | --- | --- |

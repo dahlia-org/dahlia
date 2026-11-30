@@ -75,7 +75,9 @@
                         case "extension_ui_response":
                             if command["id"] == .string("context") {
                                 replies?.append(.object(["context": command["value"] ?? .null]))
-                                let id = pendingPrompt.withLock { id in defer { id = nil }; return id }
+                                let id = pendingPrompt.withLock { id in defer { id = nil }
+                                    return id
+                                }
                                 return [TestPiTransport.response(id: id ?? .null)]
                                     + (script.isEmpty ? ending : [Self.bridge(id: "r1", script[0])])
                             }
@@ -427,12 +429,12 @@
             /// A model and its effort are one choice: an effort saved without a model follows the default with it.
             @Test func intakeTakesTheChosenModelAndItsEffortTogether() throws {
                 var agent = AgentRecord(
-                    id: "a", name: "A", directory: "a", avatar: "mascot:E1", color: "#b3dbf4", intakeEffort: "high",
+                    id: "a", name: "A", directory: "a", avatar: "mascot:E1", color: "#b3dbf4", settings: AgentSettings(intakeEffort: "high"),
                     createdAt: .now, updatedAt: .now
                 )
-                #expect(agent.intakeChoice == nil)
-                agent.intakeModel = "openai/gpt-test"
-                let choice = try #require(agent.intakeChoice)
+                #expect(agent.settings.intakeChoice == nil)
+                agent.settings.intakeModel = "openai/gpt-test"
+                let choice = try #require(agent.settings.intakeChoice)
                 #expect(PiChatService.intakeModelArguments(choice) == ["--model", "openai/gpt-test", "--thinking", "high"])
                 #expect(PiChatService.intakeModelArguments(nil).isEmpty)
             }
@@ -573,7 +575,12 @@
                 let provider = AppAccount.key
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let replies = CommandLog()
-                let fixture = try fixture(db: db, provider: provider, calls: [.bot: [memory("agent", add: "Reports go to the team channel")]], replies: replies)
+                let fixture = try fixture(
+                    db: db,
+                    provider: provider,
+                    calls: [.bot: [memory("agent", add: "Reports go to the team channel")]],
+                    replies: replies
+                )
                 defer { cleanUp(fixture) }
                 let memory = AgentMemoryService(dbQueue: db)
                 let threadID = try await fixture.service.botThread(fixture.agentID)
@@ -689,6 +696,44 @@
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
 
+            @Test(arguments: [ChatApprovalDecision.accept, .decline])
+            func aLanguageChangedDuringSoulApprovalReachesTheNextTurn(decision: ChatApprovalDecision) async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [
+                    .bot: [call("soul_write", ["text": .string("Be brief.")])],
+                ], replies: replies)
+                defer { cleanUp(fixture) }
+                try AgentHome.saveSoul("Be careful.", home: fixture.home)
+                let threadID = try await fixture.service.botThread(fixture.agentID)
+                let lease = await fixture.service.acquireThreadLease(threadID: threadID)
+                let first = try await fixture.service.beginTurn(
+                    threadID: threadID, inputs: [.text("Update your guidance")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await event in first.events {
+                    if case let .approvalRequested(request) = event {
+                        try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
+                        try await fixture.service.decideApproval(turnID: first.id, id: request.id, decision: decision)
+                    }
+                }
+                #expect(try await fixture.service.agent(fixture.agentID).settings.language == "japanese")
+                #expect(AgentHome.soulFile(fixture.home) == (decision == .accept ? "Be brief." : "Be careful."))
+
+                let next = try await fixture.service.beginTurn(
+                    threadID: threadID, inputs: [.text("Continue")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await event in next.events {
+                    if case let .approvalRequested(request) = event {
+                        try await fixture.service.decideApproval(turnID: next.id, id: request.id, decision: .decline)
+                    }
+                }
+                #expect(replies.all.contains {
+                    let context = $0.objectValue?["context"]?.stringValue ?? ""
+                    return context.contains("SOUL.md was updated") && context.contains("Your main language is japanese.")
+                })
+                await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
+            }
+
             /// A thread Super Agent launches is a Task in the history; the task it delegates is a helper in its home, in no
             /// sidebar, with only its reading tools.
             @Test(arguments: [false, true])
@@ -716,6 +761,7 @@
                 ]])
                 defer { cleanUp(fixture) }
                 try await fixture.service.setAgentSmartRouting(fixture.agentID, smartRouting)
+                try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
                 let threadID = try await fixture.service.botThread(fixture.agentID)
                 let handle = try await fixture.service.beginTurn(
                     threadID: threadID,
@@ -748,9 +794,12 @@
                     .first { $0.arguments.contains(PiChatService.botSystemPrompt(name: "Super Agent")) })
                 #expect(agentLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") } == smartRouting)
                 #expect(!helper.arguments.contains { $0.hasPrefix("Smart routing is on:") })
+                let language = PiChatService.guidancePrompt("Your main language is japanese. Write to the user in it unless they ask for another.")
+                #expect(agentLaunch.arguments.contains(language) && helper.arguments.contains(language))
                 #expect(await pollUntil { fixture.pi.launches.all.contains { $0.profile == .interactive } })
                 let taskLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .interactive })
                 #expect(!taskLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") })
+                #expect(!taskLaunch.arguments.contains(language))
                 let tools = try #require(helper.arguments.firstIndex(of: "--tools").map { helper.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + ["read", "ls", "write", "edit", "mcp__dahlia__*"]))
                 #expect(try await !fixture.service.loadThread(id: delegated.id).isReadOnly)
@@ -767,7 +816,7 @@
                 defer { cleanUp(fixture) }
                 let denied = AgentWorkerTools.commands + AgentWorkerTools.fileChanges + AgentWorkerTools.dahlia + ["mcp__slack__post_*"]
                 try await fixture.service.setAgentWorkerDeniedTools(fixture.agentID, denied)
-                #expect(try await fixture.service.agent(fixture.agentID).workerDeniedTools == denied)
+                #expect(try await fixture.service.agent(fixture.agentID).settings.workerDeniedTools == denied)
                 let threadID = try await fixture.service.botThread(fixture.agentID)
                 let handle = try await fixture.service.beginTurn(
                     threadID: threadID, inputs: [.text("調べて")], model: nil, effort: "medium", approvalMethod: .ask
@@ -1218,12 +1267,59 @@
                 try await fixture.service.setAgentModel(fixture.agentID, use: .unattended, model: "notice", effort: "high")
                 try await fixture.service.setAgentModel(fixture.agentID, use: .intake, model: "intake", effort: "low")
                 var agent = try await fixture.service.agent(fixture.agentID)
-                #expect(agent.intakeModel == "intake" && agent.intakeEffort == "low")
-                #expect(agent.unattendedModel == "notice" && agent.unattendedEffort == "high")
+                #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
+                #expect(agent.settings.unattendedModel == "notice" && agent.settings.unattendedEffort == "high")
                 try await fixture.service.setAgentModel(fixture.agentID, use: .unattended, model: "", effort: "")
                 agent = try await fixture.service.agent(fixture.agentID)
-                #expect(agent.unattendedModel == nil && agent.unattendedEffort == nil)
-                #expect(agent.intakeModel == "intake" && agent.intakeEffort == "low")
+                #expect(agent.settings.unattendedModel == nil && agent.settings.unattendedEffort == nil)
+                #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
+            }
+
+            @Test func agentSettingsPersistIndependentlyOfUserGuidance() async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
+                defer { cleanUp(fixture) }
+                let original = "---\nlanguage: french\n---\n\nUser-authored text."
+                try AgentHome.saveSoul(original, home: fixture.home)
+                try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
+                try await fixture.service.setAgentModel(fixture.agentID, use: .intake, model: "intake", effort: "low")
+                try await fixture.service.setAgentSmartRouting(fixture.agentID, false)
+                try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .ask)
+                try await fixture.service.setAgentWorkerDeniedTools(fixture.agentID, ["bash"])
+                let agent = try await fixture.service.agent(fixture.agentID)
+                #expect(agent.settings == AgentSettings(
+                    language: "japanese", intakeModel: "intake", intakeEffort: "low", smartRouting: false,
+                    workerApprovalMethod: .ask, workerDeniedTools: ["bash"]
+                ))
+                #expect(AgentHome.soulFile(fixture.home) == original)
+                #expect(await fixture.service.botSoul(agent).hasPrefix("Your main language is japanese."))
+                let newGuidance = "---\nlanguage: english\n---\n\nKeep this as guidance."
+                try await fixture.service.saveBotSoul(fixture.agentID, newGuidance)
+                #expect(try await fixture.service.agent(fixture.agentID).settings == agent.settings)
+                #expect(AgentHome.soulFile(fixture.home) == newGuidance)
+                try await fixture.service.setAgentLanguage(fixture.agentID, "")
+                let cleared = try await fixture.service.agent(fixture.agentID)
+                #expect(cleared.settings.language == nil && cleared.settings.workerDeniedTools == ["bash"])
+                #expect(await fixture.service.botSoul(cleared) == newGuidance)
+                let raw = try await db.read { db in
+                    try #require(try String.fetchOne(db, sql: "SELECT settingsJSON FROM agents WHERE id=?", arguments: [agent.id]))
+                }
+                #expect(try JSONDecoder().decode(AgentSettings.self, from: Data(raw.utf8)) == cleared.settings)
+            }
+
+            @Test(arguments: [String.Encoding.utf8, .utf16])
+            func changingLanguageNeverReadsOrRewritesGuidance(encoding: String.Encoding) async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
+                defer { cleanUp(fixture) }
+                try AgentHome.saveSoul("", home: fixture.home)
+                let file = fixture.home.appending(path: "SOUL.md")
+                let bytes = try #require("\n\n# Guidance\n".data(using: encoding))
+                try bytes.write(to: file)
+                try await fixture.service.setAgentLanguage(fixture.agentID, "japanese")
+                #expect(try Data(contentsOf: file) == bytes)
+                try await fixture.service.setAgentLanguage(fixture.agentID, nil)
+                #expect(try Data(contentsOf: file) == bytes)
             }
 
             /// Smart routing is on until the user turns it off, and its prompt lists only the models a launch may name.
@@ -1231,9 +1327,9 @@
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
                 defer { cleanUp(fixture) }
-                #expect(try await fixture.service.agent(fixture.agentID).smartRouting)
+                #expect(try await fixture.service.agent(fixture.agentID).settings.smartRouting)
                 try await fixture.service.setAgentSmartRouting(fixture.agentID, false)
-                #expect(try await !fixture.service.agent(fixture.agentID).smartRouting)
+                #expect(try await !fixture.service.agent(fixture.agentID).settings.smartRouting)
 
                 func model(_ id: String, efforts: [String], hidden: Bool = false) -> AIModel {
                     AIModel(
@@ -1339,7 +1435,7 @@
                     ]),
                 ]])
                 defer { cleanUp(fixture) }
-                #expect(try await fixture.service.agent(fixture.agentID).workerApprovalMethod == .autoReview)
+                #expect(try await fixture.service.agent(fixture.agentID).settings.workerApprovalMethod == .autoReview)
                 _ = try recordMail(fixture, excerpt: "Hello")
                 try await notify(fixture)
                 #expect(try await botRuns(fixture).last?.approvalMethod == "ask")
@@ -1349,7 +1445,26 @@
 
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .ask)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
-                #expect(try await fixture.service.agent(fixture.agentID).workerApprovalMethod == .ask)
+                #expect(try await fixture.service.agent(fixture.agentID).settings.workerApprovalMethod == .ask)
+                let requester = try #require(try fixture.currentThread())
+                _ = try await fixture.service.updateApprovalMethod(threadID: requester, approvalMethod: .fullAccess)
+                for json in [
+                    #"{"workerApprovalMethod":"ask","smartRouting":"invalid"}"#,
+                    #"{"workerApprovalMethod":null}"#,
+                    #"{"workerDeniedTools":null}"#,
+                ] {
+                    try await db.write {
+                        try $0.execute(sql: "UPDATE agents SET settingsJSON=? WHERE id=?", arguments: [json, fixture.agentID])
+                    }
+                    #expect(await fixture.service.requesterApprovalCeiling(requester, thread: launched) == .ask)
+                    #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
+                    await #expect(throws: (any Error).self) { try await fixture.service.workerDeniedTools(launched) }
+                }
+                // A successful lookup without a task policy still uses the requester's choice.
+                #expect(await fixture.service.requesterApprovalCeiling(requester, thread: UUID.v7().uuidString) == .fullAccess)
+                try await db.write {
+                    try $0.execute(sql: "UPDATE agents SET settingsJSON='{}' WHERE id=?", arguments: [fixture.agentID])
+                }
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .fullAccess)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .autoReview)
             }
