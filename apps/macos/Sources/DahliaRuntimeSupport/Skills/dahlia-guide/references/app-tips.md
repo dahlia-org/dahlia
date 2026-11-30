@@ -56,6 +56,7 @@ See `summary-generation.md` for how screenshots reach a summary.
   finish the current recording or enable an audio source, then retry. Open-only actions can resume while recording continues.
   If several recording actions are rejected, acknowledge each notice in order. Closing a notice dismisses only that Meeting's notice;
   later notices remain available, including ones received while a notice is already open.
+  Escape closes the front notice. Help stays open behind it and becomes available again after all notices are closed.
   Join / 参加 and conference-link menu actions remain available without starting another recording.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo

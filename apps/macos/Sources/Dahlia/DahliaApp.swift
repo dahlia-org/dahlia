@@ -130,10 +130,8 @@ struct DahliaApp: App {
                         .environment(chatCoordinator)
                     }
                 }
-                .disabled(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp || recordingNotificationFeedback
-                    .current != nil)
-                .accessibilityHidden(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp || recordingNotificationFeedback
-                    .current != nil)
+                .disabled(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp)
+                .accessibilityHidden(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp)
 
                 if let settingsModal = mainWindowNavigation.settingsModal {
                     settingsModal
@@ -146,14 +144,7 @@ struct DahliaApp: App {
                     )
                 }
             }
-            .dahliaModal {
-                if let meeting = recordingNotificationFeedback.current {
-                    MeetingNotificationRecordingFailureView(
-                        meeting: meeting,
-                        onClose: { recordingNotificationFeedback.acknowledge(meeting.id) }
-                    )
-                }
-            }
+            .modifier(MeetingNotificationFeedbackPresentation(feedback: recordingNotificationFeedback))
             .dahliaModalHost()
             .modifier(DatabricksSignOutPresentation())
             .dahliaAppearance()
