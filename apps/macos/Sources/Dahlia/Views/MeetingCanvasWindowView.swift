@@ -3,11 +3,15 @@ import GRDB
 import SwiftUI
 
 struct MeetingCanvasWindowView: View {
+    /// The Canvas viewport is a native-size 16:9 slide; the header is additional window content.
+    static let defaultSize = CGSize(
+        width: CanvasWebSurface.pageWidth,
+        height: CanvasWebSurface.pageWidth * 9 / 16 + DahliaDesign.windowHeaderHeight + 1
+    )
+
     let meetingID: UUID
     let dbQueue: (any DatabaseWriter)?
     @StateObject private var model = MeetingCanvasModel()
-    @AppStorage(ContentWidth.mainUserDefaultsKey) private var contentWidth = ContentWidth.mainDefault
-    @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,13 +31,11 @@ struct MeetingCanvasWindowView: View {
                 .help(L10n.copyCanvasLink)
             }
             Divider()
+                .frame(height: 1)
             if let canvas = model.canvas {
                 CanvasWebSurface(
                     contentID: meetingID,
-                    canvas: canvas,
-                    baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
-                        ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
-                    maxWidth: contentWidth.maxWidth
+                    canvas: canvas
                 )
             } else if model.isLoaded {
                 ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")

@@ -11,8 +11,24 @@ struct CanvasWebSurface: NSViewRepresentable {
     /// A new meeting sends every block again.
     let contentID: UUID
     let canvas: MeetingCanvas
-    var baseSize: CGFloat = DahliaTypography.defaultBaseSize
-    var maxWidth = ContentWidth.mainDefault.maxWidth
+
+    /// The page's fixed width: a 16:9 slide's 13.333 in at 1 px = 1 pt, so the Canvas can later be printed and exported.
+    static let pageWidth: CGFloat = 960
+
+    /// Fits the page even in a narrow meeting column; above 1.5 the page stays centered.
+    static func zoom(forWidth width: CGFloat) -> CGFloat {
+        min(width / pageWidth, 1.5)
+    }
+
+    /// Zooms the whole page to its width. Page zoom lays the page out again at the new scale, so text stays sharp and
+    /// links stay clickable; the page itself always sees a 960 px wide document.
+    final class WebView: WKWebView {
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            guard newSize.width > 0 else { return }
+            pageZoom = CanvasWebSurface.zoom(forWidth: newSize.width)
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -20,10 +36,7 @@ struct CanvasWebSurface: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(context.coordinator, name: "canvas")
-        configuration.userContentController.addUserScript(WKUserScript(source: """
-        document.documentElement.style.setProperty('--inset', '\(DahliaDesign.tabContentInset)px');
-        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view = WebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.setValue(false, forKey: "drawsBackground")
         context.coordinator.view = view
@@ -67,7 +80,6 @@ struct CanvasWebSurface: NSViewRepresentable {
         private var sentOrder: [String] = []
         private var sentTitle: String?
         private var sentContentID: UUID?
-        private var sentStyle: (baseSize: CGFloat, maxWidth: CGFloat)?
 
         init(parent: CanvasWebSurface) {
             self.parent = parent
@@ -90,23 +102,18 @@ struct CanvasWebSurface: NSViewRepresentable {
             }
             let order = canvas.blockIDs
             let changed = zip(order, canvas.blocks).filter { sentBlocks[$0.0] != $0.1 }
-            let style = (parent.baseSize, parent.maxWidth)
-            guard reset || !changed.isEmpty || order != sentOrder || sentTitle != canvas.title || sentStyle.map({ $0 != style }) ?? true
-            else { return }
+            guard reset || !changed.isEmpty || order != sentOrder || sentTitle != canvas.title else { return }
             let blocks = changed.compactMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0.1)) }
             let update: [String: Any] = [
                 "reset": reset,
                 "title": canvas.title,
                 "order": order,
                 "blocks": blocks,
-                "baseSize": parent.baseSize,
-                "maxWidth": parent.maxWidth.isFinite ? "\(parent.maxWidth)px" : "none",
             ]
             sentBlocks = Dictionary(zip(order, canvas.blocks)) { first, _ in first }
             sentOrder = order
             sentTitle = canvas.title
             sentContentID = parent.contentID
-            sentStyle = style
             view.callAsyncJavaScript("window.dahliaCanvas.apply(update)", arguments: ["update": update], in: nil, in: .page) { [weak self] result in
                 if case .failure = result { self?.reload() }
             }

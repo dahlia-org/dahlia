@@ -85,13 +85,13 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, C
 ## Canvas
 
 The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
-numbers. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
+numbers, schedules, charts, and diagrams of architectures and data flows. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
 `update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
 chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
 creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
 If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
 The Canvas updates
-while you watch, including during recording.
+while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a native 960 × 540 pt Canvas viewport (16:9, excluding the header) and scales the page when resized; longer content scrolls vertically.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
 is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`

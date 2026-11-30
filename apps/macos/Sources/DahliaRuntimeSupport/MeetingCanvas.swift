@@ -11,21 +11,6 @@ public struct MeetingCanvas: Equatable, Sendable {
     public static let maximumOperations = 50
     public static let maximumTitleLength = 200
     public static let tones = ["accent", "positive", "caution", "critical", "muted"]
-    public static var types: [String] { components.keys.sorted() }
-
-    /// Keys each component accepts besides `type` (and `id` at the top level).
-    static let components: [String: (required: Set<String>, optional: Set<String>)] = [
-        "text": (["text"], ["tone"]),
-        "label": (["text"], ["tone"]),
-        "card": ([], ["head", "text", "tone"]),
-        "list": (["items"], ["head", "ordered", "tone"]),
-        "stat": (["value"], ["unit", "label", "tone"]),
-        "table": (["rows"], ["header"]),
-        "code": (["text"], ["title"]),
-        "row": (["items"], []),
-        "grid": (["items"], ["cols"]),
-        "html": (["html"], ["height"]),
-    ]
 
     public var title: String
     /// Top-level blocks in display order. Each is an object with a unique `id`.
@@ -51,16 +36,38 @@ public struct MeetingCanvas: Equatable, Sendable {
         guard object["apiVersion"]?.stringValue == Self.apiVersion else {
             throw MeetingCanvasError("apiVersion must be \(Self.apiVersion)")
         }
-        guard let title = object["title"]?.stringValue, let blocks = object["blocks"]?.arrayValue else {
+        guard let title = object["title"]?.stringValue, let storedBlocks = object["blocks"]?.arrayValue else {
             throw MeetingCanvasError("title must be a string and blocks an array")
         }
+        let blocks = storedBlocks.map(Self.normalizeStoredBlock)
         for (index, block) in blocks.enumerated() {
-            try Self.validate(block, at: "blocks[\(index)]", topLevel: true)
+            try Self.validate(block, at: "blocks[\(index)]")
         }
         guard Set(blocks.compactMap { $0.objectValue?["id"]?.stringValue }).count == blocks.count else {
             throw MeetingCanvasError("Block ids must be unique")
         }
         self.init(title: title, blocks: blocks)
+    }
+
+    /// Retired list keys remain readable in saved canvases; new operations use only the current notation.
+    private static func normalizeStoredBlock(_ block: JSONValue) -> JSONValue {
+        guard var object = block.objectValue else { return block }
+        if ["row", "grid"].contains(object["type"]?.stringValue ?? ""), let items = object["items"]?.arrayValue {
+            object["items"] = .array(items.map(normalizeStoredBlock))
+        }
+        if object["type"]?.stringValue == "list", object["head"] != nil || object["ordered"] != nil,
+           Set(object.keys).isSubset(of: ["type", "id", "head", "ordered", "items", "tone"]),
+           object["head"].map({ $0.stringValue != nil }) ?? true,
+           object["ordered"].map({ $0.boolValue != nil }) ?? true,
+           let items = object["items"]?.arrayValue, !items.isEmpty, items.allSatisfy({ $0.stringValue != nil }) {
+            let ordered = object.removeValue(forKey: "ordered")?.boolValue == true
+            object["type"] = .string("card")
+            object["text"] = .string(items.enumerated().map { index, item in
+                "\(ordered ? "\(index + 1)." : "-") \(item.stringValue ?? "")"
+            }.joined(separator: "\n"))
+            object.removeValue(forKey: "items")
+        }
+        return .object(object)
     }
 
     public func data() throws -> Data {
@@ -98,7 +105,7 @@ public struct MeetingCanvas: Equatable, Sendable {
             guard !(keys.contains("after") && keys.contains("before")) else {
                 throw MeetingCanvasError("\(path): use either after or before")
             }
-            try Self.validate(block, at: "\(path).upsert", topLevel: true)
+            try Self.validate(block, at: "\(path).upsert")
             let id = block.objectValue?["id"]?.stringValue ?? ""
             let anchorKey = keys.contains("after") ? "after" : keys.contains("before") ? "before" : nil
             let anchor = try anchorKey.map { key in
@@ -127,66 +134,6 @@ public struct MeetingCanvas: Equatable, Sendable {
             self.title = title
         } else {
             throw MeetingCanvasError("\(path): each operation needs upsert, delete, or title")
-        }
-    }
-
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
-    static func validate(_ block: JSONValue, at path: String, topLevel: Bool) throws {
-        guard let object = block.objectValue else { throw MeetingCanvasError("\(path): must be an object") }
-        guard let type = object["type"]?.stringValue, let spec = components[type] else {
-            throw MeetingCanvasError("\(path): type must be one of \(types.joined(separator: ", "))")
-        }
-        let location = "\(path) (\(type))"
-        func fail(_ message: String) -> MeetingCanvasError { MeetingCanvasError("\(location): \(message)") }
-        let allowed = spec.required.union(spec.optional).union(topLevel ? ["type", "id"] : ["type"])
-        if let key = Set(object.keys).subtracting(allowed).min() {
-            throw fail(key == "id" ? "only top-level blocks have an id" : "unknown key \"\(key)\"")
-        }
-        if let key = spec.required.sorted().first(where: { object[$0] == nil }) { throw fail("missing \"\(key)\"") }
-        if topLevel {
-            guard let id = object["id"]?.stringValue, (1 ... 64).contains(id.count),
-                  id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else {
-                throw fail("id must be 1 to 64 letters, digits, - or _")
-            }
-        } else if ["row", "grid", "html"].contains(type) {
-            throw fail("row, grid, and html are top-level blocks only")
-        }
-        if type == "card", object["head"] == nil, object["text"] == nil { throw fail("needs head or text") }
-        for (key, value) in object.sorted(by: { $0.key < $1.key }) where key != "type" && key != "id" {
-            switch key {
-            case "tone":
-                guard let tone = value.stringValue, tones.contains(tone) else {
-                    throw fail("tone must be one of \(tones.joined(separator: ", "))")
-                }
-            case "ordered", "header":
-                guard value.boolValue != nil else { throw fail("\(key) must be a boolean") }
-            case "cols":
-                guard let cols = value.intValue, (1 ... 4).contains(cols) else { throw fail("cols must be an integer from 1 to 4") }
-            case "height":
-                guard let height = value.intValue, (40 ... 1200).contains(height) else {
-                    throw fail("height must be an integer from 40 to 1200")
-                }
-            case "rows":
-                let rows = value.arrayValue?.map { $0.arrayValue ?? [] } ?? []
-                let width = rows.first?.count ?? 0
-                guard width > 0, rows.allSatisfy({ $0.count == width && $0.allSatisfy { $0.stringValue != nil } }) else {
-                    throw fail("rows must be a non-empty array of rows of strings, each with the same number of cells")
-                }
-            case "items" where type == "list":
-                guard let items = value.arrayValue, !items.isEmpty, items.allSatisfy({ $0.stringValue != nil }) else {
-                    throw fail("items must be a non-empty array of strings")
-                }
-            case "items":
-                let maximum = type == "row" ? 6 : 24
-                guard let items = value.arrayValue, (1 ... maximum).contains(items.count) else {
-                    throw fail("items must be an array of 1 to \(maximum) components")
-                }
-                for (index, item) in items.enumerated() {
-                    try validate(item, at: "\(path).items[\(index)]", topLevel: false)
-                }
-            default:
-                guard value.stringValue != nil else { throw fail("\(key) must be a string") }
-            }
         }
     }
 }
