@@ -122,6 +122,7 @@ jobs:
 
       # Checkout gives every source a new mtime. Content hashes let the restored build skip unchanged files.
       - name: Build package and tests
+        id: build
         run: |
           set -o pipefail
           swift build --build-tests -Xswiftc -enable-incremental-file-hashing 2>&1 | tee build-output.log
@@ -153,10 +154,11 @@ jobs:
       - name: Verify tests executed
         run: grep -Eq "Test run with [1-9][0-9]* tests" test-output.log
 
-      # Each entry is ~1 GB against a 10 GB repository limit. Pull requests restore the latest
-      # main cache but do not create short-lived entries that evict it.
+      # Each entry is ~2 GB against a 10 GB repository limit. Pull requests restore the latest
+      # main cache but do not create short-lived entries that evict it. A failing test must not
+      # block the save: every later run would rebuild from an ever older cache.
       - name: Save SwiftPM build cache
-        if: success() && github.ref == 'refs/heads/main'
+        if: "!cancelled() && steps.build.outcome == 'success' && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@v5
         with:
           path: ${{ env.SPM_CACHE_PATHS }}
