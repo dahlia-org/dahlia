@@ -660,6 +660,71 @@
 
     @MainActor
     struct RecordingStartWarningTests {
+        @Test
+        func recordingStartPersistsDraftRenameCommittedDuringPreflight() async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            try await database.dbQueue.write { try workspace.insert($0) }
+            let probe = RecordingRuntimeProbe()
+            let controller = RecordingSessionController(
+                captureFactory: FakeAudioCaptureFactory(probe: probe),
+                recognitionFactory: FakeRecognitionFactory(probe: probe),
+                batchRecordingFactory: FakeBatchFactory(probe: probe)
+            )
+            let queryingSnapshot = OSAllocatedUnfairLock(initialState: false)
+            let preflightStarted = AsyncStream<Void>.makeStream()
+            let releasePreflight = DispatchSemaphore(value: 0)
+            defer { releasePreflight.signal() }
+            let viewModel = CaptionViewModel(
+                recordingSessionController: controller,
+                audioHardwareQueryService: AudioHardwareQueryService(
+                    availableInputDevicesProvider: {
+                        queryingSnapshot.withLock { $0 = true }
+                        return []
+                    },
+                    defaultInputDeviceIDProvider: {
+                        // Initialization's snapshot must pass; pause only the standalone preflight query.
+                        let isSnapshot = queryingSnapshot.withLock { value in
+                            let previous = value
+                            value = false
+                            return previous
+                        }
+                        if !isSnapshot {
+                            preflightStarted.continuation.yield()
+                            releasePreflight.wait()
+                        }
+                        return nil
+                    },
+                    inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
+                ),
+                usageTelemetryReporter: { _ in }
+            )
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+            viewModel.updateDraftMeetingTitle("Before preflight")
+            let startTask = Task {
+                await viewModel.startListening(
+                    dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                    projectId: nil, workspaceURL: nil
+                )
+            }
+            var preflightIterator = preflightStarted.stream.makeAsyncIterator()
+            _ = await preflightIterator.next()
+            #expect(viewModel.isRecordingStartPending)
+            viewModel.updateDraftMeetingTitle("Renamed during preflight")
+            #expect(viewModel.materializeDraftMeeting() == nil)
+            releasePreflight.signal()
+            await startTask.value
+
+            #expect(viewModel.isListening)
+            let meetingID = try #require(viewModel.currentMeetingId)
+            let meeting = try await database.dbQueue.read { try MeetingRecord.fetchOne($0, key: meetingID) }
+            #expect(meeting?.name == "Renamed during preflight")
+            viewModel.stopListening()
+            #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+        }
+
         @Test(arguments: [true, false], [true, false])
         func recordingStartFailureRemainsVisibleAfterRollback(usesDraft: Bool, hasDraft: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")

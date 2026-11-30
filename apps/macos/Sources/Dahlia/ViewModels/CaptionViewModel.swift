@@ -3283,14 +3283,15 @@ final class CaptionViewModel: ObservableObject {
             startReservation = reservation
         }
         defer { releaseRecordingStart(startReservation) }
-        let activeDraftMeeting = usesDraftMeeting ? draftMeeting : nil
-        let errorMeetingId = existingMeetingId ?? activeDraftMeeting?.id
+        let requestedDraftMeetingId = usesDraftMeeting ? draftMeeting?.id : nil
+        let errorMeetingId = existingMeetingId ?? requestedDraftMeetingId
         guard await retryFailedPersistenceIfNeeded() else { return }
         await refreshDefaultInputDevice()
         guard recordingLifecycle == .idle,
               !isFinalizingRecording,
               !isTerminationRequested,
               canStartRecording(errorMeetingId: errorMeetingId) else { return }
+        let activeDraftMeeting = draftMeeting.flatMap { $0.id == requestedDraftMeetingId ? $0 : nil }
         let previousBatchTranscriptionState = batchTranscriptionState
         let preservedDraftContext: PreservedDraftContext? = if !usesDraftMeeting, let draftMeeting {
             PreservedDraftContext(
