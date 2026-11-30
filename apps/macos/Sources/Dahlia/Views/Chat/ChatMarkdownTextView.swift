@@ -278,8 +278,8 @@ final class ChatSelectableTextView: NSTextView {
 
 @MainActor
 enum ChatMarkdownTextDocument {
-    private static let dividerCharacter = "\u{200B}"
-    private static let dividerAttribute = NSAttributedString.Key(
+    static let dividerCharacter = "\u{200B}"
+    static let dividerAttribute = NSAttributedString.Key(
         "com.kazukimasuda.Dahlia.markdownDivider"
     )
     static let copyReplacementAttribute = NSAttributedString.Key(
@@ -559,7 +559,7 @@ enum ChatMarkdownTextDocument {
         }
     }
 
-    private static let paragraphSpacing: CGFloat = 10
+    static let paragraphSpacing: CGFloat = 10
 
     struct Fragment {
         let attributedString: NSAttributedString

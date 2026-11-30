@@ -159,12 +159,13 @@
                     ],
                     alignments: [.left, .right]
                 )),
+                .paragraph(AttributedString("After")),
             ])
 
             #expect(ChatMarkdownTextDocument.plainText(
                 from: document,
                 range: NSRange(location: 0, length: document.length)
-            ) == "Item\tValue\nMarkdown\t100")
+            ) == "Item\tValue\nMarkdown\t100\nAfter")
 
             let source = document.string as NSString
             let tableCellRange = source.range(of: "Markdown")
@@ -176,6 +177,20 @@
             #expect(tableCellStyle?.textBlocks.first is NSTextTableBlock)
             let tableCellFont = document.attribute(.font, at: tableCellRange.location, effectiveRange: nil) as? NSFont
             #expect(tableCellFont?.pointSize == 14)
+
+            let lastCellStyle = document.attribute(
+                .paragraphStyle,
+                at: source.range(of: "100").location,
+                effectiveRange: nil
+            ) as? NSParagraphStyle
+            #expect(lastCellStyle?.textBlocks.first is NSTextTableBlock)
+            let afterStyle = document.attribute(
+                .paragraphStyle,
+                at: source.range(of: "After").location - 2,
+                effectiveRange: nil
+            ) as? NSParagraphStyle
+            #expect(afterStyle?.textBlocks.isEmpty == true)
+            #expect(afterStyle?.minimumLineHeight == 10)
 
             let headerRange = source.range(of: "Item")
             let headerFont = document.attribute(.font, at: headerRange.location, effectiveRange: nil) as? NSFont

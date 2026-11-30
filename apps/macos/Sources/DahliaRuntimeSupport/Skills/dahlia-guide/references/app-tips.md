@@ -189,6 +189,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Dahlia account, Google).
+- Chat replies leave space after Markdown tables before the following text. Copying the text omits this visual spacer
+  and separates table cells with tabs and rows with newlines.
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
