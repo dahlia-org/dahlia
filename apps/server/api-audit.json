@@ -665,7 +665,7 @@
       "previous": "/api/v1/meetings/{meetingId}/recordings/{recordingId}/audio/{source}",
       "reason": "Stream recording audio",
       "consumers": [
-        "public API; no bundled caller"
+        "packages/ui/src/screens/Meeting.tsx"
       ]
     },
     {
