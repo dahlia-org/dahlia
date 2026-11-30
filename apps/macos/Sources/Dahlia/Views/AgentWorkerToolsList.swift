@@ -83,6 +83,7 @@ struct AgentWorkerToolsCard<Content: View>: View {
     let onClose: () -> Void
     let onDone: () -> Void
     @ViewBuilder let content: Content
+    @FocusState private var isDoneFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -94,7 +95,7 @@ struct AgentWorkerToolsCard<Content: View>: View {
                         .buttonStyle(.plain)
                         .help(L10n.back)
                 }
-                ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: isDisabled, onClose: onClose)
+                ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: isDisabled, onClose: onClose, closeShortcut: .cancelAction)
             }
             Form { content }
                 .formStyle(.grouped)
@@ -106,11 +107,15 @@ struct AgentWorkerToolsCard<Content: View>: View {
                     Text(L10n.done).frame(minWidth: 64).padding(.vertical, 3)
                 }
                 .buttonStyle(.dahlia(.primary))
+                .focusable()
+                .focused($isDoneFocused)
                 .keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
         .frame(width: 520)
         .dahliaModalSurface()
+        .defaultFocus($isDoneFocused, true)
+        .onExitCommand(perform: onClose)
     }
 }
