@@ -207,6 +207,7 @@
             await agents.set(nil)
             let result = await tool.commit(.object(["request_id": stale, "approved": .bool(true)]), threadID: "t")
             #expect(result.objectValue?["results"]?.arrayValue?.first?.objectValue?["status"] == .string("changed"))
+            #expect(result.objectValue?["results"]?.arrayValue?.first?.objectValue?["current"] == .string(""))
             #expect(await agents.settings.language == nil)
         }
 
@@ -232,18 +233,21 @@
                 kind: setting.kind, defaultValue: nil, rule: nil, applies: "", title: setting.title, access: setting.access
             )
             let tool = SettingsToolService(catalog: [setting], agents: { [] }, workspaceID: { target }, show: { _, _ in })
+            let original = try #require(target)
             let id = try #require(await tool.prepare(changes([
-                ["id": .string(setting.id), "value": .string("dark"), "workspace": .string(target!.uuidString)],
+                ["id": .string(setting.id), "value": .string("dark"), "workspace": .string(original.uuidString)],
             ]), threadID: "t").objectValue?["request_id"])
-            let original = target!
             target = UUID()
             let result = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
             #expect(result.objectValue?["results"]?.arrayValue?.first?.objectValue?["status"] == .string("changed"))
             #expect(values.values[setting.id] == nil)
+            #expect(result.objectValue?["results"]?.arrayValue?.first?.objectValue?["workspace"] == .string(original.uuidString))
+            #expect(result.objectValue?["results"]?.arrayValue?.first?.objectValue?["current"] == nil)
             let staleUndo = await tool.prepare(changes([
-                ["id": .string(setting.id), "value": .string("light"), "workspace": .string(original.uuidString)],
+                ["id": .string(setting.id), "value": .string("light"), "workspace": .string(original.uuidString), "expected": .string("other")],
             ]), threadID: "t")
             #expect(staleUndo.objectValue?["error"] != nil)
+            #expect(staleUndo.objectValue?["current"] == nil)
         }
 
         @Test func cancelledCommitAndRetiredTurnCannotWrite() async throws {

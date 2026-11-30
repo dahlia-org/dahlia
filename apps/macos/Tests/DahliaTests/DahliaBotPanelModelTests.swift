@@ -7,6 +7,23 @@
 
     @MainActor
     struct DahliaBotPanelModelTests {
+        @Test func openingSettingsSelectsTheTargetAndTabWithoutAView() {
+            let panel = DahliaBotPanelModel()
+            // The root owns this model before the panel's view exists, and across its recreation.
+            panel.open(agentID: "first", tab: .settings)
+            #expect(panel.agentID == "first" && panel.tab == .settings)
+            for previous in DahliaBotPanelModel.Tab.allCases {
+                panel.tab = previous
+                panel.open(agentID: "first", tab: .settings)
+                #expect(panel.tab == .settings)
+                panel.open(agentID: "other", tab: .settings)
+                #expect(panel.agentID == "other" && panel.tab == .settings)
+            }
+            panel.tab = .events
+            panel.open(agentID: "first", tab: nil)
+            #expect(panel.tab == .events) // Generic agent navigation does not force Settings.
+        }
+
         private func task(_ id: String) -> AgentTaskRecord {
             AgentTaskRecord(id: id, agentID: "agent", title: id, instructions: "", threadID: nil, status: "done", createdAt: .now, updatedAt: .now)
         }

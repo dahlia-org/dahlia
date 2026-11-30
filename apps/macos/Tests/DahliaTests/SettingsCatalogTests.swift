@@ -118,6 +118,7 @@
                 switch entry.access {
                 case let .main(_, write): #expect((write == nil) == (entry.rule != nil), "\(entry.id)")
                 case let .agent(_, write): #expect((write == nil) == (entry.rule != nil), "\(entry.id)")
+                case .workspace: #expect(entry.rule == nil, "\(entry.id)")
                 case .loaded: #expect(entry.rule != nil, "\(entry.id)")
                 }
             }
@@ -127,6 +128,21 @@
             #expect(rules["meetings.transcriptionLanguage"] == .recording)
             #expect(rules["workspace.processingLocation"] == .dataFlow)
             #expect(rules["agents.webSearch"] == .permission)
+        }
+
+        @Test func credentialBearingSourcesAreOnlyReportedAsPresenceAndCount() {
+            let sources = [
+                "https://user:secret@example.com/private-token/pkg?token=secret#secret",
+                "git:ssh://user:secret@example.com/repo.git?token=secret",
+                "git@private-token.example.com:repo/secret.git",
+                "npm:@scope/package@1.0.0",
+            ]
+            for source in sources {
+                #expect(SettingsCatalog.registrySummary(source) == .object(["customConfigured": .bool(true)]))
+            }
+            #expect(SettingsCatalog.registrySummary(nil) == .object(["customConfigured": .bool(false)]))
+            #expect(SettingsCatalog.packageSummary(sources) == .object(["count": .number(4)]))
+            #expect(SettingsCatalog.packageSummary([]) == .object(["count": .number(0)]))
         }
 
         @Test func appSettingsStorageHasAnExplicitCatalogOrStateDisposition() throws {

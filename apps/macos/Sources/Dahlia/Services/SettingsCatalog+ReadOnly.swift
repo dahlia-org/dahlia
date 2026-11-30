@@ -3,6 +3,16 @@ import Foundation
 import GRDB
 
 extension SettingsCatalog {
+    /// Source strings can embed credentials in user info, query parameters, paths or non-URL Git syntax.
+    /// Presence/count summaries never need to parse or echo any part of those strings.
+    static func registrySummary(_ registry: String?) -> JSONValue {
+        .object(["customConfigured": .bool(registry?.isEmpty == false)])
+    }
+
+    static func packageSummary(_ sources: [String]) -> JSONValue {
+        .object(["count": .number(Double(sources.count))])
+    }
+
     static let remainingReadOnly: [SettingsCatalogEntry] = [
         readMain(
             "appearance.sidebarStyle",
@@ -86,13 +96,13 @@ extension SettingsCatalog {
         readMain(
             "agents.registry",
             "Pi npm registry",
-            "Pi npm registry.",
+            "Whether a custom Pi npm registry is configured; its address can contain credentials and is not returned.",
             "Settings → Runtime Environment",
             .agents,
             .summary,
             .sideEffect,
             title: { L10n.piRegistrySettings }
-        ) { .string(UserDefaults.standard.string(forKey: PiInstaller.registryDefaultsKey()) ?? "") },
+        ) { registrySummary(UserDefaults.standard.string(forKey: PiInstaller.registryDefaultsKey())) },
         readMain(
             "agents.profilePath",
             "User profile file",
@@ -306,10 +316,11 @@ extension SettingsCatalog {
             }
         ),
         SettingsCatalogEntry(
-            id: "agents.packages", scope: .app, name: "Pi packages", detail: "Configured Pi package sources.",
+            id: "agents.packages", scope: .app, name: "Pi packages",
+            detail: "Number of configured Pi packages; sources can contain credentials and are not returned.",
             location: "Settings → Runtime Environment → Plugins", page: .agents, agentTab: .packages,
             kind: .summary, defaultValue: nil, rule: .permission, applies: now, title: { L10n.agentPackages },
-            access: .loaded { try await .array(PiPackageService.shared.packages().map(JSONValue.string)) }
+            access: .loaded { try await packageSummary(PiPackageService.shared.packages()) }
         ),
     ]
     static let additionalReadOnly: [SettingsCatalogEntry] = [

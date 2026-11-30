@@ -148,9 +148,13 @@ final class MeetingRepository {
         }
     }
 
-    nonisolated func updateWorkspaceOutputLanguage(id: UUID, language: SummaryLanguage) async throws -> WorkspaceRecord? {
+    nonisolated func updateWorkspaceOutputLanguage(
+        id: UUID, language: SummaryLanguage, expected: SummaryLanguage? = nil
+    ) async throws -> WorkspaceRecord? {
         try await dbQueue.write { db in
+            try Task.checkCancellation()
             guard var workspace = try WorkspaceRecord.fetchOne(db, key: id) else { return nil }
+            if let expected, workspace.generationSettings.outputLanguage != expected { return nil }
             guard workspace.generationSettings.outputLanguage != language else { return workspace }
             workspace.generationSettings.outputLanguage = language
             try workspace.update(db)

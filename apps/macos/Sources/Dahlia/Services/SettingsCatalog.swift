@@ -42,6 +42,11 @@ struct SettingsCatalogEntry: Sendable {
         case main(read: @MainActor @Sendable () -> JSONValue, write: (@MainActor @Sendable (JSONValue) throws -> Void)?)
         /// A field of `agents.settingsJSON`, checked and written in one transaction.
         case agent(read: @Sendable (AgentSettings) -> JSONValue, write: (@Sendable (inout AgentSettings, JSONValue) -> Void)?)
+        /// A Workspace value whose owner confirms durable compare-and-set before reporting success.
+        case workspace(
+            read: @MainActor @Sendable () -> JSONValue,
+            write: @MainActor @Sendable (UUID, JSONValue, JSONValue) async throws -> Bool
+        )
         /// Read-only state another service loads.
         case loaded(@Sendable () async throws -> JSONValue)
     }
@@ -81,6 +86,7 @@ struct SettingsCatalogEntry: Sendable {
         return switch access {
         case let .main(_, write): write != nil
         case let .agent(_, write): write != nil
+        case .workspace: true
         case .loaded: false
         }
     }
@@ -270,20 +276,28 @@ enum SettingsCatalog {
             read: { .string($0.generationSettings.imageAnalysis.model ?? "") },
             write: { $0.generationSettings.imageAnalysis.model = try string($1).nilIfBlank }
         ),
+        workspaceOutputLanguage(),
+    ]
+
+    static func workspaceOutputLanguage(
+        model: @escaping @MainActor @Sendable () -> WorkspaceAISettingsModel = { .shared }
+    ) -> SettingsCatalogEntry {
         SettingsCatalogEntry(
             id: "workspace.outputLanguage", scope: .workspace, name: "Summary output language",
             detail: "The language summaries of the open Workspace are written in.", location: "Settings → Workspace",
             page: .workspace, kind: .choice(SummaryLanguage.allCases.map(\.rawValue)), defaultValue: SummaryLanguage.ja.rawValue,
             rule: nil, applies: nextSummary, title: { L10n.summaryOutputLanguage },
-            access: .main(
-                read: { .string(WorkspaceAISettingsModel.shared.generationSettings.outputLanguage.rawValue) },
-                write: { value in
-                    let model = try openWorkspaceModel()
-                    model.generationSettings.outputLanguage = try SummaryLanguage(rawValue: string(value))!
+            access: .workspace(
+                read: { .string(model().generationSettings.outputLanguage.rawValue) },
+                write: { id, before, value in
+                    let model = model()
+                    return try await model.setOutputLanguage(
+                        SummaryLanguage(rawValue: string(value))!, workspaceID: id, expected: SummaryLanguage(rawValue: string(before))!
+                    )
                 }
             )
-        ),
-    ]
+        )
+    }
 
     private static let agent: [SettingsCatalogEntry] = [
         agentSetting(

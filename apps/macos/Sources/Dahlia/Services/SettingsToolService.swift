@@ -42,7 +42,7 @@ final class SettingsToolService {
             if entry.page != nil {
                 entry.openSettings(in: MainWindowNavigation.shared)
             } else if let agent {
-                NotificationCenter.default.post(name: AgentLearningSettings.openAgent, object: agent)
+                NotificationCenter.default.post(name: AgentLearningSettings.openAgent, object: agent, userInfo: ["settings": true])
             }
         }
     ) {
@@ -127,6 +127,7 @@ final class SettingsToolService {
                     }
                     agent = named
                 }
+                try Self.checkWorkspace(object, entry: entry, target: targetWorkspace)
                 let value = object["value"] ?? .null
                 try await validate(value, for: entry, agent: agent, changes: requests, agents: allAgents, models: available)
                 let before = try await read(entry, agent: agent)
@@ -137,7 +138,6 @@ final class SettingsToolService {
                         "current": before,
                     ])
                 }
-                try Self.checkWorkspace(object, entry: entry, target: targetWorkspace)
                 guard !changes.contains(where: { $0.entry.id == id && $0.agent?.id == agent?.id }) else {
                     throw SettingsToolError("Name each setting and target only once.")
                 }
@@ -235,7 +235,7 @@ final class SettingsToolService {
                 result["status"] = .string(status)
                 if status == "applied" { result["applies"] = .string(change.entry.applies) }
                 if status == "changed" {
-                    result["current"] = await (try? read(change.entry, agent: change.agent)) ?? .null
+                    result["current"] = await currentValue(for: change)
                     result["note"] = .string("The target or a related setting changed; this group was not written.")
                 }
                 if let failure { result["error"] = .string(failure) }
@@ -278,11 +278,21 @@ final class SettingsToolService {
     private static func read(_ entry: SettingsCatalogEntry, agent: AgentRecord?) throws -> JSONValue {
         switch entry.access {
         case let .main(read, _): return read()
+        case let .workspace(read, _): return read()
         case let .agent(read, _):
             guard let agent else { throw SettingsToolError("\(entry.id) needs the agent's name or ID.") }
             return read(agent.settings)
         case .loaded: throw SettingsToolError("\(entry.id) is read elsewhere.")
         }
+    }
+
+    private func currentValue(for change: Change) async -> JSONValue? {
+        if let target = change.workspaceID, workspaceID() != target { return nil }
+        if let agent = change.agent {
+            guard let current = try? await agents().first(where: { $0.id == agent.id }) else { return nil }
+            return try? Self.read(change.entry, agent: current)
+        }
+        return try? await read(change.entry, agent: nil)
     }
 
     func discard(threadID: String) {
@@ -317,6 +327,9 @@ final class SettingsToolService {
                     write(&settings, change.after)
                 }
             }
+        } else if case let .workspace(_, write) = first.entry.access {
+            guard group.count == 1, let target = first.workspaceID,
+                  try await write(target, first.before, first.after) else { throw Conflict() }
         } else {
             // Check the entire dependent group before any synchronous main-actor writes.
             for change in group {

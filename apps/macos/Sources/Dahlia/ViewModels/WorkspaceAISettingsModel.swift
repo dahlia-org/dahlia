@@ -238,6 +238,33 @@ final class WorkspaceAISettingsModel {
         return await runtimeTask.value
     }
 
+    /// The tool waits for the same owner's queued UI saves, then compares the persisted value in the write transaction.
+    func setOutputLanguage(_ language: SummaryLanguage, workspaceID target: UUID, expected: SummaryLanguage) async throws -> Bool {
+        guard let dbQueue else { return false }
+        await saveTask?.value
+        try Task.checkCancellation()
+        guard workspaceID == target, generationSettings.outputLanguage == expected else { return false }
+        let activation = activationGeneration
+        persistenceGeneration += 1
+        let persistence = persistenceGeneration
+        let saved = try await MeetingRepository(dbQueue: dbQueue).updateWorkspaceOutputLanguage(
+            id: target, language: language, expected: expected
+        )
+        let workspace: WorkspaceRecord? = if let saved {
+            saved
+        } else {
+            try await dbQueue.read { try WorkspaceRecord.fetchOne($0, key: target) }
+        }
+        // A later UI edit or Workspace switch owns the display. Never restore an older snapshot over it.
+        if let workspace, workspaceID == target, activationGeneration == activation, persistenceGeneration == persistence {
+            isApplying = true
+            generationSettings.outputLanguage = workspace.generationSettings.outputLanguage
+            isApplying = false
+            if AppSettings.shared.currentWorkspace?.id == target { AppSettings.shared.currentWorkspace = workspace }
+        }
+        return saved != nil
+    }
+
     private func observeWorkspace() {
         workspaceObservation?.cancel()
         guard let dbQueue, let workspaceID else { return }

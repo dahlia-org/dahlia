@@ -9,6 +9,34 @@ import Observation
 @MainActor
 @Observable
 final class DahliaBotPanelModel {
+    enum Tab: CaseIterable {
+        case inbox, events, settings
+
+        var title: String {
+            switch self {
+            case .inbox: L10n.agentBotInboxTab
+            case .events: L10n.agentAlwaysOnEvents
+            case .settings: L10n.agentBotSettings
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .inbox: "tray"
+            case .events: "clock"
+            case .settings: "gearshape"
+            }
+        }
+    }
+
+    var tab = Tab.inbox
+
+    /// Set the target before its tab, so resetting the previous agent cannot consume the destination.
+    func open(agentID: String, tab: Tab?) {
+        self.agentID = agentID
+        if let tab { self.tab = tab }
+    }
+
     typealias TaskPage = (active: [AgentTaskRecord], finished: [AgentTaskRecord])
     struct Draft: Equatable {
         var id: String?
