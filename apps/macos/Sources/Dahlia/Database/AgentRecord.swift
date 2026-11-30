@@ -27,6 +27,8 @@ struct AgentRecord: Codable, FetchableRecord, PersistableRecord, Identifiable, S
     var smartRouting = true
     /// The approval method of the threads it launches; also the ceiling of what it sends to them later.
     var workerApprovalMethod = ChatApprovalMethod.autoReview
+    /// The `AgentWorkerTools` patterns its workers go without, as a JSON array.
+    var workerDeniedTools: [String] = []
     var createdAt: Date
     var updatedAt: Date
 

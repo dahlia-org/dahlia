@@ -1,0 +1,68 @@
+import Foundation
+
+/// The tools an agent's workers (its Tasks and the helpers they delegate) go without, as Pi tool-name patterns in which `*`
+/// matches anything (`bash`, `mcp__slack__*`, `mcp__slack__post_*`). The agent row keeps the patterns; the settings'
+/// switches only add or remove fixed ones. A tool no pattern matches, such as one of a server added later, stays allowed.
+enum AgentWorkerTools {
+    /// One switch: on while not all of its patterns are denied.
+    struct Option: Identifiable, Equatable {
+        var title: String
+        var systemImage: String
+        var patterns: [String]
+        var id: String { patterns.joined(separator: ",") }
+    }
+
+    static let fileChanges = ["write", "edit"]
+    static let commands = ["bash"]
+    static let web = [serverPattern(AgentWebAccessSettings.serverName)]
+    static let dahlia = [serverPattern("dahlia")]
+
+    /// Every tool of a server: the name `--tools` gives Pi, and the pattern a switch denies.
+    static func serverPattern(_ name: String) -> String { "mcp__\(name)__*" }
+
+    /// Thread tools that reach threads outside the worker, whose own tools would not be limited, and scheduled jobs, which
+    /// run later with their own grants. A limited worker does not get them.
+    static let escapeTools = ["thread_launch", "thread_send", "thread_interrupt", "thread_update", "omni_create_session", "cronjob"]
+
+    /// The servers a worker could reach now, as the settings list them; web search has its own switch.
+    static func listedServers(_ settings: AgentMCPSettings) -> [AgentMCPServer] {
+        let registered = settings.piServers
+        return settings.servers.filter { registered[$0.name] != nil }
+    }
+
+    static func options(servers: [AgentMCPServer]) -> [Option] {
+        [
+            Option(title: L10n.agentWorkerToolFiles, systemImage: "pencil.line", patterns: fileChanges),
+            Option(title: L10n.agentWorkerToolCommands, systemImage: "terminal", patterns: commands),
+            Option(title: L10n.agentWorkerToolWeb, systemImage: "globe", patterns: web),
+            Option(title: L10n.agentWorkerToolDahlia, systemImage: "waveform", patterns: dahlia),
+        ] + servers.map { Option(title: $0.name, systemImage: "puzzlepiece.extension", patterns: [serverPattern($0.name)]) }
+    }
+
+    /// The patterns written by hand, separated by commas or white space, without blanks or repeats.
+    static func patterns(_ text: String) -> [String] {
+        var seen = Set<String>()
+        return text.split { $0 == "," || $0.isWhitespace }.map(String.init).filter { seen.insert($0).inserted }
+    }
+
+    /// Whether a pattern matches `name` whole. The same rule as `worker-tools.ts`, which blocks what `--tools` cannot drop.
+    static func isDenied(_ name: String, by patterns: [String]) -> Bool {
+        patterns.contains { pattern in
+            let parts = pattern.split(separator: "*", omittingEmptySubsequences: false)
+            let source = parts.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: ".*")
+            return (try? Regex(source)).map { name.wholeMatch(of: $0) != nil } ?? false
+        }
+    }
+
+    /// The `--tools` names a worker keeps. A server's whole-server name goes with `servers`; a narrower pattern on its
+    /// tools is blocked by the extension.
+    static func tools(_ tools: [String], denied: [String]) -> [String] {
+        guard !denied.isEmpty else { return tools }
+        return tools.filter { !escapeTools.contains($0) && !isDenied($0, by: denied) }
+    }
+
+    /// The server names, out of `names`, a worker may start: those whose every tool is not denied.
+    static func servers(_ names: [String], denied: [String]) -> [String] {
+        names.filter { !isDenied(serverPattern($0), by: denied) }
+    }
+}

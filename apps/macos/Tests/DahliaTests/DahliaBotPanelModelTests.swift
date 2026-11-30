@@ -228,7 +228,8 @@
                 loadAgent: { try await choices.load($0) },
                 saveAgentModel: { try await choices.save($0, use: $1, model: $2, effort: $3) },
                 saveSmartRouting: { try await choices.save($0, smartRouting: $1) },
-                saveWorkerApprovalMethod: { try await choices.save($0, workerApprovalMethod: $1) }
+                saveWorkerApprovalMethod: { try await choices.save($0, workerApprovalMethod: $1) },
+                saveWorkerDeniedTools: { try await choices.save($0, workerDeniedTools: $1) }
             )
             model.agentID = "A"
             try await model.refreshModelSettings()
@@ -243,6 +244,8 @@
             model.setUnattendedEffort("high")
             model.setSmartRouting(false)
             model.setWorkerApprovalMethod(.fullAccess)
+            model.setWorkerDeniedTools(AgentWorkerTools.commands)
+            #expect(model.workerDeniedTools.isEmpty)
             #expect(!model.areModelSettingsLoaded && model.intakeModel.isEmpty && model.unattendedModel.isEmpty)
             #expect(model.smartRouting && model.workerApprovalMethod == .autoReview)
             #expect(await choices.writeCount == 0)
@@ -265,12 +268,16 @@
             try #require(await pollUntil { await choices.writeCount == 4 })
             #expect(try await choices.record("B").workerApprovalMethod == .ask)
             #expect(try await choices.record("A").workerApprovalMethod == .autoReview)
+            model.setWorkerDeniedTools(AgentWorkerTools.commands + ["mcp__slack__post_*"])
+            try #require(await pollUntil { await choices.writeCount == 5 })
+            #expect(try await choices.record("B").workerDeniedTools == ["bash", "mcp__slack__post_*"])
+            #expect(try await choices.record("A").workerDeniedTools.isEmpty)
 
             await choices.holdNextLoad()
             let refreshing = Task { try await model.refreshModelSettings() }
             try #require(await pollUntil { await choices.isPending })
             model.setIntakeEffort("high")
-            try #require(await pollUntil { await choices.writeCount == 5 })
+            try #require(await pollUntil { await choices.writeCount == 6 })
             await choices.release()
             try await refreshing.value
             #expect(model.intakeEffort == "high")
@@ -502,6 +509,13 @@
         func save(_ id: String, workerApprovalMethod: ChatApprovalMethod) throws {
             var agent = try record(id)
             agent.workerApprovalMethod = workerApprovalMethod
+            records[id] = agent
+            writeCount += 1
+        }
+
+        func save(_ id: String, workerDeniedTools: [String]) throws {
+            var agent = try record(id)
+            agent.workerDeniedTools = workerDeniedTools
             records[id] = agent
             writeCount += 1
         }

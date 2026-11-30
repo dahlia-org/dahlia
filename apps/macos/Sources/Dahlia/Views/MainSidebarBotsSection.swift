@@ -117,14 +117,9 @@ struct MainSidebarBotsSection: View {
                     }
                 }
                 .buttonStyle(.dahlia(.primary))
-                Menu(L10n.agentTemplates) {
-                    ForEach(AgentTemplate.all) { template in
-                        Button(template.name) { agents.newAgent(from: template) }
-                    }
-                }
-                .menuStyle(.button)
-                .buttonStyle(.dahlia(.secondary))
-                .fixedSize()
+                Button(L10n.agentTemplates) { agents.browseTemplates() }
+                    .buttonStyle(.dahlia(.secondary))
+                    .fixedSize()
             }
             // The base size less 2 pt, so the two fit the narrow sidebar as Orca's do.
             .font(.dahliaSecondary)

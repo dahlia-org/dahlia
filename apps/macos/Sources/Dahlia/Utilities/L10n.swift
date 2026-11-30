@@ -263,6 +263,26 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentName: String { String(localized: "bots.name", bundle: bundle) }
     static var agentSoulPlaceholder: String { String(localized: "bots.soulPlaceholder", bundle: bundle) }
     static var agentTemplates: String { String(localized: "bots.templates", bundle: bundle) }
+    static var agentTemplateGallery: String { String(localized: "bots.templateGallery", bundle: bundle) }
+    static var agentTemplateBlank: String { String(localized: "bots.templateBlank", bundle: bundle) }
+    static var agentTemplateUse: String { String(localized: "bots.templateUse", bundle: bundle) }
+    static var agentTemplateSupervisorSummary: String { String(localized: "bots.template.supervisor.summary", bundle: bundle) }
+    static var agentTemplateLiveMeetingAssistantSummary: String { String(localized: "bots.template.liveMeetingAssistant.summary", bundle: bundle) }
+    static var agentWorkerTools: String { String(localized: "bots.workerTools", bundle: bundle) }
+    static var agentWorkerToolsAllowed: String { String(localized: "bots.workerTools.allowed", bundle: bundle) }
+    static var agentWorkerToolsAllowedHelp: String { String(localized: "bots.workerTools.allowedHelp", bundle: bundle) }
+    static var agentWorkerToolsDeniedSettings: String { String(localized: "bots.workerTools.deniedSettings", bundle: bundle) }
+    static var agentWorkerToolsPatterns: String { String(localized: "bots.workerTools.patterns", bundle: bundle) }
+    static var agentWorkerToolsAllAllowed: String { String(localized: "bots.workerTools.allAllowed", bundle: bundle) }
+    static var agentWorkerToolsHelp: String { String(localized: "bots.workerTools.help", bundle: bundle) }
+    static var agentWorkerToolFiles: String { String(localized: "bots.workerTool.files", bundle: bundle) }
+    static var agentWorkerToolCommands: String { String(localized: "bots.workerTool.commands", bundle: bundle) }
+    static var agentWorkerToolWeb: String { String(localized: "bots.workerTool.web", bundle: bundle) }
+    static var agentWorkerToolDahlia: String { String(localized: "bots.workerTool.dahlia", bundle: bundle) }
+    static func agentWorkerToolsDenied(_ tools: String) -> String {
+        String(format: String(localized: "bots.workerTools.denied", bundle: bundle), locale: .current, tools)
+    }
+
     static var agentCreate: String { String(localized: "bots.create", bundle: bundle) }
     static var agentChangeAvatar: String { String(localized: "bots.changeAvatar", bundle: bundle) }
     static var agentAvatarPrevious: String { String(localized: "bots.avatarPrevious", bundle: bundle) }

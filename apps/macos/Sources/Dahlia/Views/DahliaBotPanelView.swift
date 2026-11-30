@@ -174,7 +174,21 @@ struct DahliaBotPanelView: View {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
         .disabled(!model.areModelSettingsLoaded)
+        workerToolsSettings
         soulSection(deleting: agent)
+    }
+
+    /// Its identity and save destination stay with the agent whose patterns the user started editing.
+    var workerToolsSettings: some View {
+        let toolSettingsAgentID = model.agentID
+        return AgentWorkerToolsList(
+            servers: model.workerToolServers,
+            denied: Binding(get: { model.workerDeniedTools }, set: {
+                if let toolSettingsAgentID { model.setWorkerDeniedTools($0, for: toolSettingsAgentID) }
+            })
+        )
+        .id(toolSettingsAgentID)
+        .disabled(!model.areModelSettingsLoaded)
     }
 
     /// `SOUL.md`, then what the agent learned; the last footer holds deleting the agent, outside a group as Orca's.

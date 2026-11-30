@@ -200,8 +200,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Dahlia's own chat can subscribe too, with the built-in plugin pi-mcp-events (Agents, Advanced, Plugins; always on):
   the AI subscribes with `subscribe_mcp_events` and reads with `read_mcp_events`, naming a registered `server`. It
   follows only while its turn runs; nothing wakes an idle chat when an event arrives. Agents get the same tools for
-  the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート when creating an
-  agent) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
+  the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート in the New agent card or the
+  empty Agents card opens Agent templates / エージェントのテンプレート: the templates on the left, the chosen one's
+  description, worker tools, and `SOUL.md` on the right, with Use template / テンプレートを使う) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
   in the same series or project, reports what is new with a running summary, keeps the meeting's Canvas (current
   point, decisions, action items, open questions, terms) up to date, and hands research on terms outside
   Dahlia to worker tasks. Between bounded reads it checks the subscribed meeting by its exact ID with `get_meetings`.
@@ -244,12 +245,28 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 Help > Chat and agent differences / チャットとエージェントの違い shows this in the app.
 
+The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
+and sends follow-up instructions, routing work from mail, Slack, and calendar.
+
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
 While handling handed-off work, a worker's thread tools only read: it cannot create
 children or manage other threads. A subagent made by a chat with `delegate_task` has the same thread-tool limits,
 and its approval mode is never looser than its parent's.
+
+Worker tools / ワーカーのツール denies tools to an agent's workers and the subagents they delegate to. It separates
+Allowed tools / 許可するツール (common permission switches) from Detailed deny settings / 詳細な禁止設定 (free-form patterns).
+Click outside the patterns field or leave the settings page to finish editing and save it.
+Switching agents saves pending patterns to the agent you were editing. Matching deny patterns take priority even when a switch is on. Denied tools /
+禁止するツール holds comma-separated Pi tool-name patterns, where `*` matches anything (`mcp__slack__*` for a whole
+connector, `mcp__slack__post_*` for some of its tools). The switches (Change files / ファイルの変更, Run commands /
+コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove
+their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
+matches stay available. With any tool denied, workers also cannot launch or message other threads, start Omnigent
+sessions, or create scheduled jobs. Set it on the second page of the New agent card (the Worker
+tools / ワーカーのツール row) or later in the agent's right-panel settings; it applies to workers that start afterwards.
+The agent's own tools are fixed and are not configured here.
 
 Agents can also read upcoming calendar events and invitation status.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
@@ -259,7 +276,7 @@ Existing agents keep their saved choice; a change takes effect the next time the
 | | Chat and workers | Agent | Intake | Scheduled run |
 | --- | --- | --- | --- | --- |
 | Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open | At the scheduled time, while the app is open |
-| Commands and files | Working folder, read, write, run commands | Only its home, no commands | None | Read only |
+| Commands and files | Working folder, read, write, run commands (workers: unless denied in Worker tools) | Only its home, no commands | None | Read only |
 | Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None | Approved tools, read only |
 | Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only | Approved tools, read only |
 | MCP resources | Registered servers | None | None | None |

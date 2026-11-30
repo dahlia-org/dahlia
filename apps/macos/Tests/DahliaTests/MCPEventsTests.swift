@@ -8,7 +8,6 @@ import Synchronization
 #if canImport(Testing)
     import Testing
 
-    @MainActor
     struct MCPEventsTests {
         private static let name = "transcript.segment.finalized"
 
@@ -561,7 +560,6 @@ import Synchronization
             lines.withLock { $0 }.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
         }
 
-        @MainActor
         func wait(until condition: ([[String: Any]]) -> Bool) async throws -> [[String: Any]] {
             let deadline = ContinuousClock.now.advanced(by: .seconds(5))
             while ContinuousClock.now < deadline {

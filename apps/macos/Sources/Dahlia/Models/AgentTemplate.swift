@@ -6,10 +6,21 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
     var name: String
     var avatar: String
     var color: String
+    /// The `AgentWorkerTools` patterns its workers start without.
+    var workerDeniedTools: [String] = []
     /// The agent's first `SOUL.md`, which decides what it does.
     var soul: String
 
     static let all = [Self.supervisor, Self.liveMeetingAssistant]
+
+    /// One line on what it does, in the display language, for the template gallery.
+    var summary: String {
+        switch id {
+        case Self.supervisor.id: L10n.agentTemplateSupervisorSummary
+        case Self.liveMeetingAssistant.id: L10n.agentTemplateLiveMeetingAssistantSummary
+        default: ""
+        }
+    }
 
     /// The secretary: it routes what arrives from the user's mail, Slack, and calendar to threads, and manages them.
     static let supervisor = Self(
@@ -18,6 +29,8 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         You are my AI secretary. See that everything arriving from my mail, Slack, calendar, and other sources gets what \
         it needs, as I would myself.
 
+        - Manage workers' chat threads on my behalf: start work, follow its progress, and send follow-up instructions \
+        until it is done.
         - Take work on when I would clearly want it done, asked or not. When you cannot tell, suggest it to me instead.
         - Keep one task per matter: events about the same matter go to the same task.
         - Be quiet by default: bring me only what I must decide or answer, or would want to know. That includes \
@@ -30,6 +43,7 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
     /// running summary itself; only research outside Dahlia, which it has no tools for, goes to Tasks.
     static let liveMeetingAssistant = Self(
         id: "live-meeting-assistant", name: "Live Meeting Assistant", avatar: AgentAvatar.mascot("M1"), color: "#c5dfb5",
+        workerDeniedTools: AgentWorkerTools.fileChanges + AgentWorkerTools.commands,
         soul: """
         You are my live meeting assistant. When I ask you to follow a meeting, keep track of what it is about and what \
         has been said, give me running summaries, and look into the terms and topics I need to know about.

@@ -81,6 +81,10 @@ final class DahliaBotPanelModel {
     private(set) var smartRouting = true
     /// The approval method of the threads the agent launches. Saved on the agent.
     private(set) var workerApprovalMethod = ChatApprovalMethod.autoReview
+    /// The `AgentWorkerTools` patterns the agent's workers go without. Saved on the agent.
+    private(set) var workerDeniedTools: [String] = []
+    /// The servers the workers' tool switches name.
+    private(set) var workerToolServers: [AgentMCPServer] = []
 
     /// The text being edited, while the user edits `SOUL.md`.
     var soulDraft: String?
@@ -106,6 +110,9 @@ final class DahliaBotPanelModel {
         saveWorkerApprovalMethod: @escaping @Sendable (String, ChatApprovalMethod) async throws -> Void = {
             try await PiChatService.shared.setAgentWorkerApprovalMethod($0, $1)
         },
+        saveWorkerDeniedTools: @escaping @Sendable (String, [String]) async throws -> Void = {
+            try await PiChatService.shared.setAgentWorkerDeniedTools($0, $1)
+        },
         saveSoulFile: @escaping @Sendable (String, String) async throws -> Void = {
             try await PiChatService.shared.saveBotSoul($0, $1)
         },
@@ -120,6 +127,7 @@ final class DahliaBotPanelModel {
         self.saveAgentModel = saveAgentModel
         self.saveSmartRouting = saveSmartRouting
         self.saveWorkerApprovalMethod = saveWorkerApprovalMethod
+        self.saveWorkerDeniedTools = saveWorkerDeniedTools
         self.saveSoulFile = saveSoulFile
         self.loadTasks = loadTasks
         self.loadConnectorSettings = loadConnectorSettings
@@ -129,6 +137,7 @@ final class DahliaBotPanelModel {
     private let saveAgentModel: @Sendable (String, AgentRecord.ModelUse, String, String) async throws -> Void
     private let saveSmartRouting: @Sendable (String, Bool) async throws -> Void
     private let saveWorkerApprovalMethod: @Sendable (String, ChatApprovalMethod) async throws -> Void
+    private let saveWorkerDeniedTools: @Sendable (String, [String]) async throws -> Void
     private var modelSettingsRevision = 0
     private var pendingModelSaves = 0
     private var taskGeneration = 0
@@ -156,6 +165,7 @@ final class DahliaBotPanelModel {
         (intakeModel, intakeEffort, unattendedModel, unattendedEffort) = ("", "", "", "")
         smartRouting = true
         workerApprovalMethod = .autoReview
+        workerDeniedTools = []
     }
 
     /// A model and its effort are one choice: following the default clears the effort, and a model takes its own default
@@ -189,13 +199,24 @@ final class DahliaBotPanelModel {
     func setSmartRouting(_ enabled: Bool) {
         guard areModelSettingsLoaded, let agentID else { return }
         smartRouting = enabled
-        saveModelSetting { [saveSmartRouting] in try await saveSmartRouting(agentID, enabled) }
+        saveModelSetting(for: agentID) { [saveSmartRouting] in try await saveSmartRouting(agentID, enabled) }
     }
 
     func setWorkerApprovalMethod(_ method: ChatApprovalMethod) {
         guard areModelSettingsLoaded, let agentID else { return }
         workerApprovalMethod = method
-        saveModelSetting { [saveWorkerApprovalMethod] in try await saveWorkerApprovalMethod(agentID, method) }
+        saveModelSetting(for: agentID) { [saveWorkerApprovalMethod] in try await saveWorkerApprovalMethod(agentID, method) }
+    }
+
+    func setWorkerDeniedTools(_ denied: [String]) {
+        guard areModelSettingsLoaded, let agentID else { return }
+        setWorkerDeniedTools(denied, for: agentID)
+    }
+
+    /// A departing editor still saves to its original agent after navigation changes the selection.
+    func setWorkerDeniedTools(_ denied: [String], for agentID: String) {
+        if self.agentID == agentID { workerDeniedTools = denied }
+        saveModelSetting(for: agentID) { [saveWorkerDeniedTools] in try await saveWorkerDeniedTools(agentID, denied) }
     }
 
     private func saveModel(_ use: AgentRecord.ModelUse) {
@@ -204,13 +225,16 @@ final class DahliaBotPanelModel {
         case .intake: (intakeModel, intakeEffort)
         case .unattended: (unattendedModel, unattendedEffort)
         }
-        saveModelSetting { [saveAgentModel] in try await saveAgentModel(agentID, use, model, effort) }
+        saveModelSetting(for: agentID) { [saveAgentModel] in try await saveAgentModel(agentID, use, model, effort) }
     }
 
-    private func saveModelSetting(_ save: @escaping @Sendable () async throws -> Void) {
-        modelSettingsRevision += 1
-        pendingModelSaves += 1
-        let generation = agentGeneration
+    private func saveModelSetting(for agentID: String, _ save: @escaping @Sendable () async throws -> Void) {
+        // Persistence outlives the editor; its pending state and errors belong only to the matching selection.
+        let generation = self.agentID == agentID ? agentGeneration : nil
+        if generation != nil {
+            modelSettingsRevision += 1
+            pendingModelSaves += 1
+        }
         Task {
             defer { if generation == agentGeneration { pendingModelSaves -= 1 } }
             do {
@@ -233,6 +257,7 @@ final class DahliaBotPanelModel {
         (unattendedModel, unattendedEffort) = (agent.unattendedModel ?? "", agent.unattendedEffort ?? "")
         smartRouting = agent.smartRouting
         workerApprovalMethod = agent.workerApprovalMethod
+        workerDeniedTools = agent.workerDeniedTools
         areModelSettingsLoaded = true
     }
 
@@ -400,6 +425,7 @@ final class DahliaBotPanelModel {
 
     func loadConnectors(_ settings: AgentMCPSettings, providers: [AgentMCPProvider]) {
         servers = Self.sourceServers(in: settings, providers: providers)
+        workerToolServers = AgentWorkerTools.listedServers(settings)
         services = Dictionary(settings.servers.map { ($0.name, $0.service) }) { first, _ in first }
         self.providers = Dictionary(settings.servers.map { server in
             (server.name, server.direct != nil ? L10n.mcpDirectSection : server.providerID.flatMap(settings.provider(id:))?.host ?? "")
