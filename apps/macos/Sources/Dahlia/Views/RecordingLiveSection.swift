@@ -23,7 +23,7 @@ struct RecordingLiveSection<LanguageMenu: View>: View {
                 value: subtitlesEnabled ? L10n.liveSubtitlesOnStatus : L10n.liveSubtitlesOffStatus
             )
             RecordingToggleRow(
-                title: L10n.liveCanvas, systemImage: "rectangle.3.group", isOn: Binding(get: { canvasEnabled }, set: setCanvasEnabled),
+                title: L10n.liveCanvas, systemImage: "rectangle.3.group", isOn: Binding(get: { canvasEnabled }, set: { setCanvasEnabled($0) }),
                 help: L10n.liveCanvasHelp, note: canvasNote
             )
         }
