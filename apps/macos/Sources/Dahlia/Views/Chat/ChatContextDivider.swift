@@ -5,20 +5,15 @@ struct ChatContextDivider: View {
     var meetingHoverCard: ((UUID) async -> MeetingSidebarHoverCard?)?
 
     @State private var hoverController = DahliaWindowHeaderHelpController()
-    @State private var hoverCard: MeetingSidebarHoverCard?
-    @State private var showsDetails = false
+    @State private var details = ChatMeetingDetailsPresentation()
     @State private var isHovered = false
-
-    private var visibleMeetingID: UUID? {
-        showsDetails ? meetingID : hoverController.visibleHelpID
-    }
 
     var body: some View {
         ChatTimelineDivider(title: title, systemImage: systemImage, accessibilityLabel: accessibilityLabel) { label in
             Group {
                 if meetingID != nil, meetingHoverCard != nil {
                     Button {
-                        showsDetails = true
+                        if let meetingID { details.present(meetingID, mode: .explicit) }
                         hoverController.dismissAll()
                     } label: {
                         label
@@ -37,14 +32,27 @@ struct ChatContextDivider: View {
             .onHover(perform: updateHover)
             .popover(
                 isPresented: Binding(
-                    get: { hoverCard != nil && visibleMeetingID != nil },
+                    get: { details.isPresented },
                     set: { if !$0 { dismissDetails() } }
                 ),
                 arrowEdge: .bottom
             ) {
                 VStack(spacing: 8) {
-                    hoverCard
-                    if showsDetails {
+                    switch details.state {
+                    case .closed:
+                        EmptyView()
+                    case .loading:
+                        ProgressView()
+                            .accessibilityLabel(L10n.loadingMeetings)
+                            .padding(16)
+                    case let .loaded(card):
+                        card
+                    case .unavailable:
+                        Text(L10n.meetingUnavailable)
+                            .font(.dahliaBody)
+                            .padding(16)
+                    }
+                    if details.isExplicit {
                         Button(L10n.close, action: dismissDetails)
                             .keyboardShortcut(.cancelAction)
                             .padding(.bottom, 8)
@@ -52,15 +60,13 @@ struct ChatContextDivider: View {
                 }
             }
         }
-        .task(id: visibleMeetingID) {
-            guard let meetingID = visibleMeetingID, let meetingHoverCard else { return }
-            let card = await meetingHoverCard(meetingID)
-            guard !Task.isCancelled else { return }
-            guard let card else {
-                dismissDetails()
-                return
-            }
-            hoverCard = card
+        .task(id: details.request) {
+            guard let request = details.request, let meetingHoverCard else { return }
+            await details.load(request, using: meetingHoverCard)
+        }
+        .onChange(of: hoverController.visibleHelpID) { syncHoverDetails() }
+        .onChange(of: details.isPresented) {
+            if !details.isPresented { hoverController.dismissAll() }
         }
         .onDisappear(perform: dismissDetails)
     }
@@ -92,17 +98,26 @@ struct ChatContextDivider: View {
 
     private func updateHover(_ isHovering: Bool) {
         isHovered = isHovering
-        guard let meetingID, meetingHoverCard != nil, !showsDetails else { return }
+        guard let meetingID, meetingHoverCard != nil, !details.isExplicit else { return }
         if isHovering {
-            hoverCard = nil
             hoverController.hoverBegan(for: meetingID)
         } else {
             hoverController.hoverEnded(for: meetingID)
         }
+        syncHoverDetails()
+    }
+
+    private func syncHoverDetails() {
+        guard !details.isExplicit else { return }
+        if let id = hoverController.visibleHelpID {
+            if details.request?.meetingID != id { details.present(id, mode: .hover) }
+        } else {
+            details.dismiss()
+        }
     }
 
     private func dismissDetails() {
-        showsDetails = false
+        details.dismiss()
         hoverController.dismissAll()
     }
 }

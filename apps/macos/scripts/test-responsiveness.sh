@@ -31,6 +31,7 @@ suites=(
     ChatSubscriptionTests           # dropped readers reattach or reload completed history
     ChatHistoryPagingTests           # bounded initial chat history and stale page cancellation
     ChatThinkingPresentationTests    # immediate submission acknowledgement before Pi startup
+    ChatMeetingDetailsPresentationTests # fresh details per presentation and stale-result rejection
     ChatStreamingUpdateLimiterTests  # coalesced streaming updates
     ChatMarkdownProjectionModelTests # latest-wins Markdown projection
     ChatMarkdownCacheTests           # completed-cache count and byte limits

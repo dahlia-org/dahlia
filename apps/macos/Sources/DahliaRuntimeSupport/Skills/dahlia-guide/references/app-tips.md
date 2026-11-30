@@ -178,7 +178,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   icon or title to see the sidebar's Meeting information card above or below it, including for a Meeting in
   another Workspace, with its Project icon and color. You can also activate the divider as a button with the
   keyboard or VoiceOver; the details remain open until dismissed with Close or Escape, and VoiceOver can read
-  the metadata. Project dividers and unsaved Meeting drafts do not show this card.
+  the metadata. Each activation loads fresh details and shows progress. If a Meeting has been deleted or cannot
+  be loaded, explicit activation shows “Meeting unavailable” with the same Close and Escape actions.
+  Project dividers and unsaved Meeting drafts do not show a Meeting information card.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
