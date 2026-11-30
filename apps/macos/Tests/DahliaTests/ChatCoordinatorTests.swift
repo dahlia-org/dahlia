@@ -7,6 +7,21 @@ import GRDB
 
     @MainActor
     struct ChatCoordinatorTests {
+        @Test func restoringAndReusingLiveChatPreservesTheOtherDraft() {
+            let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: AppSettings())
+            let previous = coordinator.dockedSession
+            previous.draft = "unsent work"
+            let live = coordinator.restoreLiveSession(threadID: "live-thread")
+            #expect(live.previous == previous.id)
+            #expect(live.session.backendThreadID == "live-thread")
+            #expect(coordinator.dockedSession === live.session)
+            live.session.draft = "live question"
+            #expect(coordinator.showLiveSession(previous.id) == live.session.id)
+            #expect(coordinator.dockedSession === previous)
+            #expect(previous.draft == "unsent work")
+            #expect(coordinator.session(for: live.session.id)?.draft == "live question")
+        }
+
         @Test func committedShelfChangesRefreshHistoryWithoutRuntimeChanges() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let service = CoordinatorTestChatService()
@@ -93,7 +108,9 @@ import GRDB
         @Test(arguments: [["b"], ["a", "b", "c"], []])
         func allBusySettlesReportTheRejectionAfterRefreshing(ids: [String]) async {
             let service = CoordinatorTestChatService()
-            for id in ids { await service.rejectSettle(on: id, busy: true) }
+            for id in ids {
+                await service.rejectSettle(on: id, busy: true)
+            }
             let coordinator = ChatCoordinator(service: service, settings: AppSettings())
 
             await coordinator.setSettled(ids.map { Self.threadSummary(id: $0) }, true)
@@ -767,8 +784,14 @@ import GRDB
             panel.open(agentID: "a", tab: .events)
 
             var displaced: [ChatSessionID] = []
-            await panel.open(agentID: "b", thread: thread, tab: settings ? .settings : nil, using: coordinator,
-                             onDisplacedSession: { displaced.append($0) }, isCurrent: { true })
+            await panel.open(
+                agentID: "b",
+                thread: thread,
+                tab: settings ? .settings : nil,
+                using: coordinator,
+                onDisplacedSession: { displaced.append($0) },
+                isCurrent: { true }
+            )
 
             if settings {
                 #expect(coordinator.dockedSession === session)
@@ -847,8 +870,14 @@ import GRDB
             current.draft = "Keep here"
             let panel = DahliaBotPanelModel()
             var exposed: [ChatSessionID] = []
-            await panel.open(agentID: "current", thread: thread, tab: .settings, using: coordinator,
-                             onDisplacedSession: { exposed.append($0) }, isCurrent: { true })
+            await panel.open(
+                agentID: "current",
+                thread: thread,
+                tab: .settings,
+                using: coordinator,
+                onDisplacedSession: { exposed.append($0) },
+                isCurrent: { true }
+            )
             #expect(coordinator.dockedSession === current && current.draft == "Keep here")
             #expect(exposed.isEmpty && coordinator.detachedSessionIDs.isEmpty)
         }
@@ -861,8 +890,14 @@ import GRDB
             panel.open(agentID: "a", tab: .events)
             var current = true
             let open = Task {
-                await panel.open(agentID: "b", thread: Self.threadSummary(id: "agent-b"), tab: .settings,
-                                 using: coordinator, onDisplacedSession: { _ in }, isCurrent: { current })
+                await panel.open(
+                    agentID: "b",
+                    thread: Self.threadSummary(id: "agent-b"),
+                    tab: .settings,
+                    using: coordinator,
+                    onDisplacedSession: { _ in },
+                    isCurrent: { current }
+                )
             }
             try #require(await pollUntil { await service.isLoadWaiting })
             switch action {
@@ -1456,7 +1491,7 @@ import GRDB
         }
     }
 
-    private actor CoordinatorTestChatService: ChatServicing {
+    actor CoordinatorTestChatService: ChatServicing {
         private var failsSettledHistory = false
         private var pagesHistory = false
         func enablePagedHistory() { pagesHistory = true }
@@ -1466,8 +1501,10 @@ import GRDB
         func listSettledThreads(cursor: String?) async throws -> ChatThreadPage {
             if failsSettledHistory { throw PiRuntimeError.processExited(nil) }
             if pagesHistory {
-                return ChatThreadPage(threads: [.init(id: cursor == nil ? "settled-first" : "settled-next", title: "Settled", updatedAt: .now)],
-                                      nextCursor: cursor == nil ? "more-settled" : "last-settled")
+                return ChatThreadPage(
+                    threads: [.init(id: cursor == nil ? "settled-first" : "settled-next", title: "Settled", updatedAt: .now)],
+                    nextCursor: cursor == nil ? "more-settled" : "last-settled"
+                )
             }
             return ChatThreadPage(threads: [], nextCursor: nil)
         }
@@ -1560,6 +1597,10 @@ import GRDB
             }
         }
 
+        private(set) var threadStartCount = 0
+        private var failsNextThreadStart = false
+        func failNextThreadStart() { failsNextThreadStart = true }
+
         private var didStartThread = false
         private var startedThreadName: String?
         private(set) var unsubscribedThreadIDs: [String] = []
@@ -1627,6 +1668,11 @@ import GRDB
         }
 
         func startThread(model _: String?, effort: String) async throws -> ChatThread {
+            threadStartCount += 1
+            if failsNextThreadStart {
+                failsNextThreadStart = false
+                throw PiRuntimeError.invalidProtocolResponse
+            }
             if delaysThreadStart || delaysAndFailsThreadStart {
                 await withCheckedContinuation { delayedThreadStartContinuation = $0 }
             }

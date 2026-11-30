@@ -39,6 +39,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `agent.intakeEffort` | Agent intake reasoning effort | The agent's panel → Settings | an effort of the selected model | (default) | yes | From the agent's next turn. |
 | `agent.unattendedModel` | Agent unattended model | The agent's panel → Settings | a model this Mac can use | (default) | yes | From the agent's next turn. |
 | `agent.unattendedEffort` | Agent unattended reasoning effort | The agent's panel → Settings | an effort of the selected model | (default) | yes | From the agent's next turn. |
+| `meetings.liveCanvas` | Update Canvas | Recording panel → Live | true, false | false | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `general.audioRetention` | Recording audio retention | Settings → General | 0, 1, 3, 7, 14 | — | no: A change can lose data that writing the old value back does not restore. | Now. |
 | `meetings.transcriptionLanguage` | Transcription language | Settings → Recording & Transcription → Transcription | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.automaticLanguageDetection` | Detect the transcription language | Settings → Recording & Transcription → Transcription | true, false | — | no: It changes how recordings are captured or transcribed. | Now. |

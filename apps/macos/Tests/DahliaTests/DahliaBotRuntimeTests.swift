@@ -1671,8 +1671,8 @@
                 #expect(try await botRuns(fixture).last?.approvalMethod == "ask")
                 let launched = try #require(try tasks(fixture).first?.threadID)
                 #expect(try await firstRun(fixture, thread: launched).approvalMethod == "autoReview")
-                #expect(await pollUntil { await fixture.service.effectiveApprovalMethod(launched) == .autoReview })
-
+                try #require(await pollUntil { await fixture.service.sessions[launched]?.turn != nil })
+                #expect(await fixture.service.effectiveApprovalMethod(launched) == .autoReview)
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .ask)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
                 #expect(try await fixture.service.agent(fixture.agentID).settings.workerApprovalMethod == .ask)

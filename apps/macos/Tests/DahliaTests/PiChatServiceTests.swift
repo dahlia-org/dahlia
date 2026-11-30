@@ -27,6 +27,7 @@ import Synchronization
             promptNotifications: [JSONValue] = [],
             promptDisposition: String = "started",
             steerReply: TestPiTransport.Reply? = nil,
+            prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { $0 },
             onPrompt: @escaping @Sendable (TestPiTransport) async -> Void
         ) throws -> Fixture {
             let chatTransport = TestPiTransport { command in
@@ -55,7 +56,8 @@ import Synchronization
                 reviewModel: { "reviewer/test-model" },
                 customInstructions: customInstructions,
                 mcpSettings: { AgentMCPSettings() },
-                fileAccessSettings: { PiFileAccessSettings() }
+                fileAccessSettings: { PiFileAccessSettings() },
+                prepareTranscriptInputs: prepareTranscriptInputs
             )
             Task {
                 // A user prompt starts the scripted turn; extension commands start with "/".
@@ -475,8 +477,8 @@ import Synchronization
             try inbox.finishTask(threadID: thread.id, status: "done")
             let steering = Task { try await fixture.chat.steer(threadID: thread.id, turnID: "x", inputs: [.text("More")]) }
             let command = await fixture.chatTransport.command("steer")
-            let response: JSONValue = outcome == "accepted" ? TestPiTransport.response(id: try #require(command["id"])) : .object([
-                "type": .string("response"), "id": try #require(command["id"]), "success": .bool(false), "error": .string("Steer rejected"),
+            let response: JSONValue = try outcome == "accepted" ? TestPiTransport.response(id: #require(command["id"])) : .object([
+                "type": .string("response"), "id": #require(command["id"]), "success": .bool(false), "error": .string("Steer rejected"),
             ])
             if outcome == "delivered" {
                 for text in ["Question", "More"] {
@@ -1313,6 +1315,94 @@ import Synchronization
             }
         }
 
+        private actor TranscriptPreparation {
+            private var continuation: CheckedContinuation<Void, Never>?
+            var isWaiting: Bool { continuation != nil }
+
+            func wait(_ inputs: [AgentInput]) async -> [AgentInput] {
+                await withCheckedContinuation { continuation = $0 }
+                return inputs
+            }
+
+            func resume() {
+                continuation?.resume()
+                continuation = nil
+            }
+        }
+
+        @Test(arguments: [false, true])
+        func stoppingDuringScreenshotPreparationDoesNotSendThePrompt(stopReceiving: Bool) async throws {
+            let preparation = TranscriptPreparation()
+            let fixture = try Self.fixture(prepareTranscriptInputs: { await preparation.wait($0) }) { transport in
+                await transport.emit(TestPiTransport.settled())
+            }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let delivery = LiveCanvasTranscript.Delivery()
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "<screenshot id=\"att_test\"/>", delivery: delivery)
+            try #require(await pollUntil { await preparation.isWaiting })
+            #expect(try !fixture.store.listItems(threadID: thread.id).contains { $0.runID == run })
+            if stopReceiving {
+                delivery.cancel()
+                await fixture.chat.withdrawTranscriptRuns(delivery)
+            } else {
+                await fixture.chat.abort(threadID: thread.id)
+            }
+            await preparation.resume()
+            try #require(await pollUntil {
+                let status = try? await fixture.chat.history().run(id: run)?.status
+                return status == "failed" || status == "completed"
+            })
+            #expect(await fixture.chat.runStatus(run) == (stopReceiving ? "failed" : "interrupted"))
+            #expect(try !fixture.store.listItems(threadID: thread.id).contains { $0.runID == run })
+            #expect(await fixture.chatTransport.commands.allSatisfy { $0["type"] != .string("prompt") })
+            await fixture.chat.closeSession(thread.id)
+        }
+
+        @Test func submittedTranscriptNoticePrecedesImmediateModelOutput() async throws {
+            let fixture = try Self.fixture { transport in
+                await transport.emit(TestPiTransport.assistantEnd("drawn"))
+                await transport.emit(TestPiTransport.settled())
+            }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let input = LiveCanvasTranscript.message([.init(position: 1, text: "decision")], meetingID: .v7(), stopped: false)
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: input)
+            try #require(await pollUntil { await fixture.chat.runStatus(run) == "completed" })
+            let rows = try fixture.store.listItems(threadID: thread.id).filter { $0.runID == run }
+            let values = try rows.map { try JSONDecoder().decode(JSONValue.self, from: Data($0.data.utf8)) }
+            #expect(values.first?.objectValue?["type"] == .string("thread_notification"))
+            #expect(values.first?.objectValue?["content"] == .string(LiveCanvasTranscript.notice(input)))
+            #expect(values.dropFirst().contains { $0.objectValue?["role"] == .string("assistant") })
+            await fixture.chat.closeSession(thread.id)
+        }
+
+        @Test func withdrawingQueuedSpeechPreservesTheOpeningReply() async throws {
+            let fixture = try Self.fixture { _ in }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let opening = try await fixture.chat.beginTurn(
+                threadID: thread.id, inputs: [.text("draw live")], model: nil, effort: "low", approvalMethod: .autoReview
+            )
+            let delivery = LiveCanvasTranscript.Delivery()
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "speech", delivery: delivery)
+            delivery.cancel()
+            await fixture.chat.withdrawTranscriptRuns(delivery)
+            #expect(await fixture.chat.runStatus(run) == "interrupted")
+            #expect(await fixture.chat.runStatus(opening.id) == "running")
+            let resumed = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "new recording")
+            #expect(await fixture.chatTransport.commands.filter { $0["type"] == .string("prompt") }.count == 1)
+            await fixture.chatTransport.emit(TestPiTransport.settled())
+            try #require(await pollUntil {
+                await fixture.chatTransport.commands.contains { $0["message"] == .string("new recording") }
+            })
+            await fixture.chatTransport.emit(TestPiTransport.settled())
+            try #require(await pollUntil { await fixture.chat.runStatus(resumed) == "completed" })
+            let prompts = await fixture.chatTransport.commands.filter { $0["type"] == .string("prompt") }
+            #expect(prompts.compactMap { $0["message"]?.stringValue } == ["draw live", "new recording"])
+            await fixture.chat.closeSession(thread.id)
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func stoppingBeforeThePromptIsAcknowledgedClosesItsPiProcess() async throws {
             let log = TestPiTransportLog()
@@ -1476,7 +1566,10 @@ import Synchronization
             try await turn("omnigent on, new process")
             let withOmnigent = try #require(pi.launches.all.last { $0.mode == .chat })
             #expect(withOmnigent.arguments.contains {
-                $0.contains("thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,settings_search,settings_set,settings_open,mcp__dahlia__*")
+                $0
+                    .contains(
+                        "thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,settings_search,settings_set,settings_open,mcp__dahlia__*"
+                    )
             })
         }
 

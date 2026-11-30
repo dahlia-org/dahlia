@@ -185,6 +185,34 @@ final class ChatCoordinator {
     }
 
     /// Returns a prior chat with unfinished work for the caller to show in a separate window.
+    func restoreLiveSession(threadID: String) -> (session: ChatSessionModel, previous: ChatSessionID?) {
+        if let session = sessions.values.first(where: { $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID }) {
+            return (session, showLiveSession(session.id))
+        }
+        let session = makeSession(backendThreadID: threadID)
+        sessions[session.id] = session
+        let previous = showLiveSession(session.id)
+        Task { await restoreSession(session) }
+        return (session, previous)
+    }
+
+    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
+    func showLiveSession(_ id: ChatSessionID) -> ChatSessionID? {
+        guard let session = sessions[id] else { return nil }
+        guard id != dockedSessionID else {
+            showDocked()
+            return nil
+        }
+        let previous = dockedSession
+        let preserve = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
+            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
+        if preserve { detachedSessionIDs.insert(previous.id) }
+        if detachedSessionIDs.remove(id) != nil { reattachedSessionIDs.insert(id) }
+        replaceDockedSession(with: session, isVisible: true)
+        return preserve ? previous.id : nil
+    }
+
+    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
     func sendInNewDockedChat(
         _ prompt: String,
         meetingTarget: ChatMeetingTarget? = nil,

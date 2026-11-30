@@ -78,16 +78,17 @@ struct RecordingStatusBar: View {
             VStack(spacing: 6) {
                 microphoneMenu
                 systemAudioMenu
-                RecordingLiveSubtitleToggle(
-                    isEnabled: $liveSubtitleOverlayEnabled,
-                    selectedLanguageIdentifier: displayedLiveSubtitleLocale,
-                    locales: liveSubtitleLocales,
-                    onSelectLanguage: { identifier in
-                        viewModel.selectLiveSubtitleLocale(identifier)
-                    }
-                )
                 screenSourceMenu
             }
+
+            Divider()
+
+            RecordingLiveSection(
+                viewModel: viewModel,
+                sidebarViewModel: sidebarViewModel,
+                subtitlesEnabled: $liveSubtitleOverlayEnabled,
+                languageMenu: languageMenu
+            )
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -265,6 +266,24 @@ struct RecordingStatusBar: View {
         case let .device(id):
             viewModel.availableMicrophones.first(where: { $0.id == id })?.name ?? viewModel.systemDefaultMicrophoneTitle
         }
+    }
+
+    private var languageMenu: some View {
+        RecordingSourceMenu(
+            title: L10n.language,
+            displayValue: languageName(displayedLiveSubtitleLocale),
+            systemImage: "globe",
+            selection: Binding(
+                get: { displayedLiveSubtitleLocale },
+                set: { viewModel.selectLiveSubtitleLocale($0) }
+            ),
+            items: liveSubtitleLocales.map { .option(title: languageName($0.identifier), value: $0.identifier) }
+        )
+        .help(L10n.liveTranscriptionLanguage)
+    }
+
+    private func languageName(_ identifier: String) -> String {
+        Locale(identifier: identifier).localizedString(forIdentifier: identifier) ?? identifier
     }
 
     private var displayedLiveSubtitleLocale: String {

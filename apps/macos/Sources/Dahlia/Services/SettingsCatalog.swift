@@ -331,6 +331,14 @@ enum SettingsCatalog {
     // MARK: Read-only
 
     private static let readOnly: [SettingsCatalogEntry] = [
+        SettingsCatalogEntry(
+            id: "meetings.liveCanvas", scope: .app, name: "Update Canvas",
+            detail: "Sends live speech and screenshots to the meeting chat to update Canvas while recording.",
+            location: "Recording panel → Live", page: nil,
+            manualInstructions: "Open the recording panel's Live section and toggle Update Canvas.",
+            kind: .toggle, defaultValue: "false", rule: .sideEffect, applies: now, title: { L10n.liveCanvas },
+            access: .main(read: { .bool(AppSettings.shared.liveCanvasEnabled) }, write: nil)
+        ),
         readMain(
             "general.audioRetention", "Recording audio retention", "Days a recording's audio is kept; 0 keeps it forever.",
             "Settings → General", .general, .number(BatchAudioRetentionPeriod.allCases.map(\.rawValue)), .irreversible,

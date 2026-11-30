@@ -40,7 +40,7 @@
                 (.search, ["search.ranking"]),
                 (.providers, ["providers.accounts"]),
             ]
-            let manualIDs: Set<String> = ["summary.afterTranscription", "workspace.processingLocation", "agents.chatModel", "agents.chatEffort", "agents.approvalMethod"]
+            let manualIDs: Set<String> = ["meetings.liveCanvas", "summary.afterTranscription", "workspace.processingLocation", "agents.chatModel", "agents.chatEffort", "agents.approvalMethod"]
             let panelIDs: Set<String> = ["agent.language", "agent.intakeModel", "agent.intakeEffort", "agent.unattendedModel", "agent.unattendedEffort",
                                          "agent.smartRouting", "agent.workerApproval", "agent.workerDeniedTools"]
             let expectedIDs = Set(pages.flatMap(\.1)).union(manualIDs).union(panelIDs)
@@ -125,6 +125,7 @@
             let rules = Dictionary(uniqueKeysWithValues: SettingsCatalog.entries.map { ($0.id, $0.rule) })
             #expect(rules["general.audioRetention"] == .irreversible)
             #expect(rules["meetings.liveSubtitles"] == .recording)
+            #expect(rules["meetings.liveCanvas"] == .sideEffect)
             #expect(rules["meetings.transcriptionLanguage"] == .recording)
             #expect(rules["workspace.processingLocation"] == .dataFlow)
             #expect(rules["agents.webSearch"] == .permission)

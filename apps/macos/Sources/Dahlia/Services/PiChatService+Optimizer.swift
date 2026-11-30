@@ -104,6 +104,7 @@ extension PiChatService {
             SELECT id FROM chat_threads
             WHERE accountID=? AND id<>? AND scheduleID IS NULL AND agentID IS NULL
                 AND id NOT IN (SELECT threadID FROM agent_tasks WHERE threadID IS NOT NULL)
+                AND NOT EXISTS (SELECT 1 FROM chat_runs r WHERE r.threadID=chat_threads.id AND r.origin='transcript')
             ORDER BY updatedAt DESC, id DESC LIMIT \(Self.optimizerThreadLimit)
             """, arguments: [account, threadID])
             // Select ordering keys before payloads. Without statistics, SQLite may prefer the narrower thread/seq index

@@ -35,6 +35,7 @@ extension SettingsCatalog {
         "meetingSettingsAccountUserDefaultsKey": "state:migration ownership marker",
         "forceEchoCancellationForExternalMicrophone": "meetings.echoCancellation",
         "liveSubtitleOverlayEnabled": "meetings.liveSubtitles",
+        "liveCanvasEnabled": "meetings.liveCanvas",
         "liveSubtitleOverlaySegmentCount": "meetings.subtitleSegments",
         "liveSubtitleSourceMode": "meetings.subtitleSource",
         "meetingDetectionEnabled": "meetings.meetingDetection",
