@@ -3600,7 +3600,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var autoReviewTriageHelp: String { String(localized: "settings.agents.autoReview.triage.help", bundle: bundle) }
     static var autoReviewTriageUnavailable: String { String(localized: "settings.agents.autoReview.triage.unavailable", bundle: bundle) }
     static var autoReviewSettingsDescription: String { String(
-        localized: "Used when AI reviews MCP actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review.",
+        localized: "Used when AI reviews tool actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review.",
         bundle: bundle
     ) }
 
@@ -3613,7 +3613,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     ) }
     static var chatApprovalAutoReview: String { String(localized: "Ask with AI", bundle: bundle) }
     static var chatApprovalAutoReviewDescription: String { String(
-        localized: "Ask only about potentially unsafe actions.",
+        localized: "AI stops potentially unsafe actions.",
         bundle: bundle
     ) }
 

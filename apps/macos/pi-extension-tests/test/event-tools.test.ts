@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { botTools, listedItemIDs, listedSourceURLs, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
+import { botTools, listedItemIDs, listedSourceURLs, registerBotTools, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
 
 // korotovsky/slack-mcp-server Message columns; Text contains CSV quoting and an unrelated Slack URL.
 const slackCSVHeader = 'MsgID,UserID,UserName,RealName,Channel,ThreadTs,Text,Time,Permalink,Reactions,BotName,FileCount,AttachmentIDs,HasMedia,Cursor';
@@ -143,4 +143,90 @@ test('calendar and reminder schemas expose only bot-owned operations', async () 
   const reminder = botTools.bot.find(tool => tool.name === 'remind');
   assert.deepEqual(calendar.parameters.required, []);
   assert.deepEqual(reminder.parameters.required, ['at', 'note']);
+});
+
+test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'dahlia-bot-review-'));
+  const reviewer = join(dir, 'reviewer.mjs');
+  writeFileSync(reviewer, 'export const configured = () => true; export async function review(_ctx, _tool, input) { return input.note === "risky" ? { outcome: "deny", risk: "high", reason: "no" } : input.note === "fail" ? { outcome: "deny", risk: "unknown", reason: "down" } : { outcome: "allow", risk: "low", reason: "ok" }; }');
+  const previous = process.env.DAHLIA_PI_AUTO_REVIEW;
+  process.env.DAHLIA_PI_AUTO_REVIEW = reviewer;
+  try {
+    const tools = [];
+    const calls = [];
+    let mode = 'autoReview';
+    registerBotTools({ registerTool(tool) { tools.push(tool); } }, async (_ctx, name, args) => {
+      calls.push({ name, args });
+      if (name === 'botTool' && args.reviewOnly) return {
+        success: true, reviewInput: args.args.action === 'resume' ? { ...args.args, note: 'risky' } : args.args,
+      };
+      return name === 'approvalMode' ? mode : name === 'reviewModel' ? '' : { success: true };
+    }, 'bot');
+    const schedule = tools.find(tool => tool.name === 'schedule');
+    const ctx = { sessionManager: { getBranch: () => [] } };
+    const sent = () => calls.filter(call => call.name === 'botTool' && !call.args.reviewOnly).map(call => call.args.reviewed);
+
+    await schedule.execute('', { action: 'create', note: 'n' }, undefined, undefined, ctx);
+    // A denial goes back to the model; a failed review reaches Dahlia unreviewed, which then asks the user.
+    const blocked = await schedule.execute('', { action: 'create', note: 'risky' }, undefined, undefined, ctx);
+    assert.match(JSON.parse(blocked.content[0].text).error, /did not allow.*approval method/);
+    assert.doesNotMatch(JSON.parse(blocked.content[0].text).error, /do it themselves/);
+    await schedule.execute('', { action: 'create', note: 'fail' }, undefined, undefined, ctx);
+    const resumed = await schedule.execute('', { action: 'resume', schedule_id: 's1', note: 'n' }, undefined, undefined, ctx);
+    assert.match(JSON.parse(resumed.content[0].text).error, /did not allow/);
+    mode = 'ask';
+    await schedule.execute('', { action: 'update', note: 'n' }, undefined, undefined, ctx);
+    assert.deepEqual(sent(), [true, false, false]);
+    calls.length = 0;
+    await schedule.execute('', { action: 'list' }, undefined, undefined, ctx);
+    assert.deepEqual(calls.map(call => call.name), ['botTool']);
+    assert.deepEqual(sent(), [false]);
+  } finally {
+    if (previous) process.env.DAHLIA_PI_AUTO_REVIEW = previous; else delete process.env.DAHLIA_PI_AUTO_REVIEW;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('schedule review uses native effective values and returns the same snapshot for saving', async () => {
+  const tools = [];
+  const calls = [];
+  const effective = { action: 'resume', schedule_id: 's1', name: 'Saved', schedule: '30m', note: 'Saved instruction' };
+  registerBotTools({ registerTool(tool) { tools.push(tool); } }, async (_ctx, name, args) => {
+    calls.push({ name, args });
+    if (name === 'approvalMode') return 'autoReview';
+    if (name === 'reviewModel') return '';
+    return args.reviewOnly ? { success: true, reviewInput: effective } : { success: true };
+  }, 'bot');
+  const schedule = tools.find(tool => tool.name === 'schedule');
+  // With no reviewer configured the review fails; even the fallback preserves the resolved snapshot.
+  await schedule.execute('', { action: 'resume', schedule_id: 's1', note: 'Ignored instruction' }, undefined, undefined,
+    { sessionManager: { getBranch: () => [] } });
+  const writes = calls.filter(call => call.name === 'botTool');
+  assert.equal(writes[0].args.reviewOnly, true);
+  assert.deepEqual(writes[1].args.reviewInput, effective);
+});
+
+
+test('bot standing writes stop before review when native preflight rejects their origin', async () => {
+  const tools = [];
+  const calls = [];
+  registerBotTools({ registerTool(tool) { tools.push(tool); } }, async (_ctx, name, args) => {
+    calls.push({ name, args });
+    if (name === 'approvalMode') return 'autoReview';
+    assert.equal(name, 'botTool', 'Rejected writes must not request a review model');
+    assert.equal(args.reviewOnly, true, 'Rejected writes must not reach the save call');
+    return { success: false, error: "Only the user's own message can change standing instructions." };
+  }, 'bot');
+  for (const [name, args] of [['soul_write', { text: 'Unattended proposal' }], ['schedule', { action: 'create', note: 'Unattended schedule' }]]) {
+    calls.length = 0;
+    const result = await tools.find(tool => tool.name === name).execute('', args, undefined, undefined, {
+      sessionManager: { getBranch() { assert.fail('Rejected writes must not read conversation context for review'); } },
+    });
+    assert.equal(JSON.parse(result.content[0].text).success, false);
+    assert.deepEqual(calls.map(call => call.name), ['approvalMode', 'botTool']);
+  }
 });

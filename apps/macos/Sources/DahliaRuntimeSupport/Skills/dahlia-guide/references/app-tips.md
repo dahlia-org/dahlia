@@ -343,8 +343,11 @@ dates are not available;
 times follow your current time zone, and a day never runs twice after you change time zones. Changing the macOS
 display calendar does not shift schedules. They run only while the
 app is open and not recording; times missed in between become one event. Only your own messages can create, change,
-or resume a schedule, and each conversational change asks you to approve its name, cadence, and request before it
-is saved, even with Full access. The agent can pause or remove one on its own. A single follow-up is a reminder,
+or resume a schedule. A conversational change follows the thread's approval method: Always ask shows its name,
+cadence, and request for you to approve, Ask with AI saves it when the AI review allows it,
+refuses it when the review does not (the agent tells you why, and you can switch to Always ask and submit a new
+request), and asks only when the review fails, and Skip all
+approvals saves it without asking. Changes to SOUL.md the agent writes follow the same method. The agent can pause or remove one on its own. A single follow-up is a reminder,
 not a schedule.
 Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,
 or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
