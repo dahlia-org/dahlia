@@ -30,8 +30,9 @@ permissions:
 jobs:
   pi-extension-tests:
     name: Pi Extension Tests
-    # Pi runs these packages only on the Mac, and some tests depend on macOS paths such as /tmp -> /private/tmp.
-    runs-on: macos-26
+    # Pi runs these packages only on the Mac. The jobs run on Linux so they do not take the macOS runners
+    # Desktop CI waits for; a test that needs macOS behavior must skip itself elsewhere.
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -48,8 +49,7 @@ jobs:
 
   pi-otel-exporter:
     name: pi-otel-exporter
-    # The bundle runs in Pi on the Mac, like the packages above.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
@@ -71,7 +71,7 @@ jobs:
 
   pi-session-slim:
     name: pi-session-slim
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:

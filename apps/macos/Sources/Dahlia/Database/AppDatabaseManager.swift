@@ -118,6 +118,16 @@ final class AppDatabaseManager: Sendable {
         return database
     }
 
+    /// Creates a database file by copying the migrated schema instead of replaying every migration.
+    ///
+    /// The copy replaces the whole file, so the path must be one the caller creates and nothing else opens,
+    /// such as a temporary file. Every other file goes through `init(path:)`.
+    static func migratedFile(path: String, usesDatabasePool: Bool = false) throws -> AppDatabaseManager {
+        guard !FileManager.default.fileExists(atPath: path) else { throw CocoaError(.fileWriteFileExists) }
+        try migratedInMemoryDatabase.get().backup(to: DatabaseQueue(path: path))
+        return try AppDatabaseManager(path: path, usesDatabasePool: usesDatabasePool)
+    }
+
     func close() throws {
         try dbQueue.close()
     }
