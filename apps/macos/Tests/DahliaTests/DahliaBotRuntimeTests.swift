@@ -211,7 +211,7 @@
                 let tools = try #require(launch.arguments.firstIndex(of: "--tools").map { launch.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(
                     PiExecutionProfile.botTools + PiChatService.readThreadTools + PiChatService.manageThreadTools
-                        + ["read", "ls", "write", "edit", "memory", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
+                        + ["read", "ls", "write", "edit", "memory", "settings_search", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
                 ))
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
@@ -930,7 +930,7 @@
                 let taskLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .interactive })
                 #expect(!taskLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") })
                 let tools = try #require(helper.arguments.firstIndex(of: "--tools").map { helper.arguments[$0 + 1] }).split(separator: ",")
-                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + ["read", "ls", "write", "edit", "mcp__dahlia__*"]))
+                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + ["read", "ls", "write", "edit", "settings_search", "mcp__dahlia__*"]))
                 #expect(try await !fixture.service.loadThread(id: delegated.id).isReadOnly)
             }
 
@@ -1402,6 +1402,25 @@
                 agent = try await fixture.service.agent(fixture.agentID)
                 #expect(agent.settings.unattendedModel == nil && agent.settings.unattendedEffort == nil)
                 #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
+            }
+
+            @Test(arguments: [AgentSettings.ModelUse.intake, .unattended])
+            func staleModelPairIsRejectedInsideTheAgentTransaction(use: AgentSettings.ModelUse) async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
+                defer { cleanUp(fixture) }
+                try await fixture.service.setAgentModel(fixture.agentID, use: use, model: "old", effort: "low")
+                let expected = try await fixture.service.agent(fixture.agentID).settings.modelChoice(for: use)
+                try await fixture.service.changeAgentSettings(fixture.agentID) { settings in
+                    settings.setModelChoice(.init(model: "new", effort: "high"), for: use)
+                    settings.language = "japanese"
+                }
+                await #expect(throws: AgentSettingsConflict.self) {
+                    try await fixture.service.setAgentModel(fixture.agentID, use: use, model: "old", effort: "max", expected: expected)
+                }
+                let agent = try await fixture.service.agent(fixture.agentID)
+                #expect(agent.settings.modelChoice(for: use) == .init(model: "new", effort: "high"))
+                #expect(agent.settings.language == "japanese")
             }
 
             @Test func agentSettingsPersistIndependentlyOfUserGuidance() async throws {

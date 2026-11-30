@@ -16,6 +16,7 @@ import {
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, registerBotTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
+import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
 import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
@@ -279,6 +280,7 @@ export default async function (pi: any) {
       return;
     };
     registerLearningTools(pi, bridge);
+    registerSettingsTools(pi, bridge, approve);
     if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
@@ -412,6 +414,8 @@ export default async function (pi: any) {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
       }
+      // Dahlia offers each process only the settings tools its profile may use and checks each call again.
+      if (settingsTools.includes(name)) return;
       const fileTool = ["read", "ls", "write", "edit"].includes(name);
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.
       if (profile === "bot") {

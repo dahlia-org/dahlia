@@ -226,7 +226,7 @@
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
                 loadAgent: { try await choices.load($0) },
-                saveAgentModel: { try await choices.save($0, use: $1, model: $2, effort: $3) },
+                saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) },
                 saveSmartRouting: { try await choices.save($0, smartRouting: $1) },
                 saveWorkerApprovalMethod: { try await choices.save($0, workerApprovalMethod: $1) },
                 saveWorkerDeniedTools: { try await choices.save($0, workerDeniedTools: $1) }
@@ -283,11 +283,36 @@
             #expect(model.intakeEffort == "high")
         }
 
+        @Test(arguments: [AgentSettings.ModelUse.intake, .unattended])
+        func stalePanelEffortEditPreservesAnExternalModelAndRefreshes(use: AgentSettings.ModelUse) async throws {
+            let choices = ModelChoiceFixture()
+            let model = DahliaBotPanelModel(
+                loadAgent: { try await choices.load($0) },
+                saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) }
+            )
+            model.agentID = "A"
+            try await model.refreshSettings()
+            try await choices.save("A", use: use, model: "external", effort: "low")
+            switch use {
+            case .intake: model.setIntakeEffort("high")
+            case .unattended: model.setUnattendedEffort("high")
+            }
+            try #require(await pollUntil { model.error != nil && (use == .intake ? model.intakeModel : model.unattendedModel) == "external" })
+            let saved = try await choices.record("A")
+            #expect(saved.settings.modelChoice(for: use) == .init(model: "external", effort: "low"))
+            switch use {
+            case .intake: model.setIntakeEffort("high")
+            case .unattended: model.setUnattendedEffort("high")
+            }
+            try #require(await pollUntil { await choices.writeCount == 2 })
+            #expect(try await choices.record("A").settings.modelChoice(for: use) == .init(model: "external", effort: "high"))
+        }
+
         @Test func modelRefreshCannotRevertAChoiceWhoseSaveIsPending() async throws {
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
                 loadAgent: { try await choices.load($0) },
-                saveAgentModel: { try await choices.save($0, use: $1, model: $2, effort: $3) }
+                saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) }
             )
             model.agentID = "A"
             try await model.refreshSettings()
@@ -520,12 +545,13 @@
             snapshot = nil
         }
 
-        func save(_ id: String, use: AgentSettings.ModelUse, model: String, effort: String) async throws {
+        func save(_ id: String, use: AgentSettings.ModelUse, model: String, effort: String, expected: AgentSettings.ModelChoice? = nil) async throws {
             if holdSave {
                 holdSave = false
                 await withCheckedContinuation { pendingSave = $0 }
             }
             var agent = try record(id)
+            if let expected, agent.settings.modelChoice(for: use) != expected { throw AgentSettingsConflict() }
             switch use {
             case .intake: (agent.settings.intakeModel, agent.settings.intakeEffort) = (model, effort)
             case .unattended: (agent.settings.unattendedModel, agent.settings.unattendedEffort) = (model, effort)

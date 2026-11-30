@@ -3641,6 +3641,8 @@ enum L10n { // swiftlint:disable:this type_body_length
 
     static var openAISettings: String { String(localized: "Open Accounts and Workspaces Settings", bundle: bundle) }
     static var openAgentSettings: String { String(localized: "chat.openAgentSettings", bundle: bundle) }
+    static var agentSettingsChanged: String { String(localized: "Agent settings changed. Please try again.", bundle: bundle) }
+    static var settingsChangeApprovalTitle: String { String(localized: "chat.settingsChange.title", bundle: bundle) }
     static var chatModelLoading: String { String(localized: "Loading models…", bundle: bundle) }
     static var chatThreadRunning: String { String(localized: "Chat is running", bundle: bundle) }
     static var chatThreadRunningShort: String { String(localized: "chat.thread.runningShort", bundle: bundle) }

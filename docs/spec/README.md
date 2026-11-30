@@ -22,6 +22,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 - [Desktop Pi のメモリーと自己学習](desktop/pi-self-learning.md)
 - [チャットのスレッド管理と画面に依存しない実行](desktop/chat-thread-orchestration.md)
 - [チャットの書き込みと承認](desktop/chat-approval.md)
+- [AI チャットによる設定の確認と変更](desktop/settings.md)
 - [エージェントによる MCP 経由の外部サービス操作](desktop/agent-mcp-operations.md)
 - [匿名 telemetry](desktop/telemetry.md)
 - [トレーシング（OpenTelemetry）](desktop/tracing.md)

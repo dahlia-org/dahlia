@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import DahliaRuntimeSupport
 import Foundation
 @testable import Dahlia
 
@@ -8,6 +9,32 @@ import Foundation
 
     @MainActor
     struct GoogleCalendarStoreTests {
+        @Test func settingsCatalogReportsSelectionsPerProviderIncludingDisabledProviders() async throws {
+            let defaults = isolatedUserDefaults()
+            let first = CalendarProviderConnection(provider: .google(connectionID: .v7()), service: .googleCalendar, displayName: "First")
+            let second = CalendarProviderConnection(provider: .databricks(connectionID: .v7()), service: .googleCalendar, displayName: "Second")
+            defaults.set("[\"one\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).google.\(first.provider.connectionID.uuidString)")
+            defaults.set("[\"two\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).databricks.\(second.provider.connectionID.uuidString)")
+            defaults.set([first.id], forKey: CalendarProviderCollection.enabledConnectionsKey)
+            let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [first, second] }) {
+                GoogleCalendarStore(
+                    signInProvider: MockGoogleCalendarSignInProvider(isConfigured: false), provider: $0.googleRoute,
+                    initiallyActive: false, apiClient: MockGoogleCalendarAPIClient(), userDefaults: defaults
+                )
+            }
+            await providers.activateAfterAccountMigration()
+            let result = SettingsCatalog.calendarSelection(providers: providers, macIDs: ["mac"], macEnabled: true)
+            let rows = try #require(result.objectValue?["providers"]?.arrayValue)
+            #expect(rows.compactMap { $0.objectValue?["selectedCalendarIDs"] } == [.array([.string("one")]), .array([.string("two")])])
+            #expect(rows.compactMap { $0.objectValue?["enabled"] } == [.bool(true), .bool(false)])
+            #expect(result.objectValue?["macOS"]?.objectValue?["selectedCalendarIDs"] == .array([.string("mac")]))
+            defaults.set("[\"new\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).google.\(first.provider.connectionID.uuidString)")
+            let store = try #require(providers.stores[first.id] as? GoogleCalendarStore)
+            store.reloadSelectedCalendarsAfterMigration()
+            let refreshed = SettingsCatalog.calendarSelection(providers: providers, macIDs: [], macEnabled: false)
+            #expect(refreshed.objectValue?["providers"]?.arrayValue?.first?.objectValue?["selectedCalendarIDs"] == .array([.string("new")]))
+        }
+
         @Test
         func unconfiguredStoreStartsInUnconfiguredState() {
             let store = GoogleCalendarStore(

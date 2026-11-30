@@ -243,6 +243,7 @@ actor PiChatService: ChatServicing {
         var pendingApprovals: [String: CheckedContinuation<ChatApprovalDecision, Never>] = [:]
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
+        var settingsTasks: [UUID: Task<JSONValue, Never>] = [:]
         /// Steers Pi has queued. Each is stored when Pi delivers it, so history keeps it after the reply it interrupted.
         var pendingSteers: [PendingSteer] = []
         /// Pi reports the turn's own prompt first; it is already stored when the turn begins.
@@ -740,6 +741,7 @@ actor PiChatService: ChatServicing {
                 failed = current
                 sessions[threadID]?.turn = nil
             }
+            cancelSettingsTasks(failed)
             failed.broadcast.finish(throwing: error)
             endRun(run.id, threadID: threadID, accountID: AppAccount.key, status: "failed")
             // Stopped before Pi acknowledged the prompt, which it may already be running with no turn left to stop it.
@@ -910,6 +912,7 @@ actor PiChatService: ChatServicing {
             waiter.resume(returning: .cancel)
         }
         turn.pendingApprovals.removeAll()
+        cancelSettingsTasks(turn)
         turn.stopRequested = true
         sessions[threadID]?.turn = turn
         _ = try? await sessions[threadID]?.connection.request("abort")
@@ -1055,6 +1058,7 @@ actor PiChatService: ChatServicing {
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? AgentMCPElicitationSettings.entryURL().path) ?? "builtin:mcp"
         let profileTools = profile.fileTools + learningTools + (profile == .interactive ? threadTools : [])
+            + Self.settingsTools(profile: profile, isChild: isChild)
             // Super Agent's delegated task is a helper: it only reads threads, like any child.
             + (profile == .bot ? (isChild ? Self.readThreadTools : PiExecutionProfile.botTools + Self.readThreadTools + Self.manageThreadTools) : [])
             + (webAccess ? AgentWebAccessSettings.toolNames : []) + serverNames.map { "mcp__\($0)__*" }
@@ -1280,6 +1284,7 @@ actor PiChatService: ChatServicing {
             try history().appendItems(threadID: threadID, items: turn.pendingSteers.map(\.item), runID: turn.id)
             try history().updateThread(id: threadID, status: status)
             turn.pendingApprovals.values.forEach { $0.resume(returning: .cancel) }
+            cancelSettingsTasks(turn)
             sessions[threadID]?.turn = nil
             newThreads[threadID] = nil
             endSettledRun(turn.id, threadID: threadID, threadStatus: status)
@@ -1404,6 +1409,9 @@ actor PiChatService: ChatServicing {
     }
 
     private func answer(_ method: String, payload: JSONValue, threadID: String, processID: UUID) async -> JSONValue {
+        if Self.settingsToolMethods.contains(method) {
+            return await settingsTool(method, payload: payload, threadID: threadID, processID: processID)
+        }
         let isLive = sessions[threadID]?.processID == processID
         if method == "approvalCheck" {
             // An agent's thread checks only its Canvas updates here; its other writes never reach approval.
@@ -1467,6 +1475,7 @@ actor PiChatService: ChatServicing {
 
     private func finish(_ turn: Turn?, error: any Error) {
         guard let turn else { return }
+        cancelSettingsTasks(turn)
         for waiter in turn.pendingApprovals.values {
             waiter.resume(returning: .cancel)
         }
@@ -1587,7 +1596,9 @@ actor PiChatService: ChatServicing {
             )
         case "confirmation":
             // An extension's question (title and message) can carry a server's text; a page URL stays whole up to the bound.
-            let text = [object["title"]?.stringValue, object["message"]?.stringValue].compactMap { $0?.nilIfBlank }.joined(separator: "\n\n")
+            // `reason` carries Auto review's verdict when it leaves a settings change to the user.
+            let text = [object["title"]?.stringValue, object["message"]?.stringValue, object["reason"]?.stringValue]
+                .compactMap { $0?.nilIfBlank }.joined(separator: "\n\n")
             return ChatApprovalRequest(
                 id: id, kind: .confirmation, reason: String(text.prefix(4096)).nilIfBlank,
                 reviewability: text.count > 4096 ? .tooLarge : .ready
