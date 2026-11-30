@@ -1698,10 +1698,10 @@
 "Ask with AI" = "Ask with AI";
 "Skip all approvals" = "Skip all approvals";
 "Confirm before making changes or sending content." = "Confirm before making changes or sending content.";
-"Ask only about potentially unsafe actions." = "Ask only about potentially unsafe actions.";
+"AI stops potentially unsafe actions." = "AI stops potentially unsafe actions.";
 "Run without asking. Use with caution." = "Run without asking. Use with caution.";
 "File operations run in a sandbox and cannot access files outside the allowed scope." = "File operations run in a sandbox and cannot access files outside the allowed scope.";
-"Approval method" = "How should MCP actions be approved?";
+"Approval method" = "How should tool actions be approved?";
 
 "Auto review" = "AI approval (pi-auto-review)";
 "Reviewer model" = "Reviewer model";
@@ -1710,7 +1710,7 @@
 "settings.agents.autoReview.triage" = "Enable triage";
 "settings.agents.autoReview.triage.help" = "Triage actions with a specialized decide model (OpenJev), like Jev, before calling the reviewer. The threshold is fixed at 85%. Actions classified as routine skip the reviewer; other actions and classification failures go to the reviewer. Your messages and the planned action are sent to OpenJev. Changes apply to the next review.";
 "settings.agents.autoReview.triage.unavailable" = "OpenJev could not be retrieved, so triage was not enabled. Try switching it on again to recheck.";
-"Used when AI reviews MCP actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review." = "Used when AI reviews MCP actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review.";
+"Used when AI reviews tool actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review." = "Used when AI reviews tool actions. Reviews send chat history and the planned action to this model and incur additional usage. Changes apply to the next review.";
 
 "No connectors registered." = "No connectors registered.";
 "Connector settings" = "Connector settings";
@@ -1735,7 +1735,7 @@
 "settings.agents.packageNoVersions" = "The configured npm registry has no available versions of this plugin. Check the package name, publication status, and registry restrictions.";
 "settings.agents.packageErrorDetails" = "Error details";
 "settings.agents.packageBuiltIn" = "pi-auto-review is built into Dahlia and does not need to be installed.";
-"settings.agents.autoReview.package" = "AI reviews MCP actions that change data and asks only about potentially unsafe ones. Built into Dahlia and used by Ask with AI in chat.";
+"settings.agents.autoReview.package" = "AI reviews MCP actions that change data and an agent's schedule and SOUL.md changes, stopping potentially unsafe ones and asking only when a review fails. Built into Dahlia and used by Ask with AI in chat.";
 "settings.agents.webAccess.package" = "Lets chat read web pages, PDFs, and GitHub. Turn on web search in its settings.";
 "settings.agents.piRegistry" = "npm registry";
 "settings.agents.piRegistry.help" = "The npm registry Dahlia-managed Pi installs and updates (pi update) from. Enter one only to use another, such as a company proxy. When empty, the default registry is used.";

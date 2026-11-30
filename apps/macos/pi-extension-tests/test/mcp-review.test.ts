@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { reviewBranch, reviewMCP, reviewerEffort } from "../../Sources/Dahlia/PiExtension/mcp-review.ts";
+import { reviewBranch, reviewDenial, reviewMCP, reviewerEffort } from "../../Sources/Dahlia/PiExtension/mcp-review.ts";
 
 // Reviews with the bundled pi-auto-review.
 const reviewer = fileURLToPath(new URL("../../Sources/Dahlia/PiExtension/pi-auto-review/index.ts", import.meta.url));
@@ -272,3 +272,12 @@ test("agent requests remain untrusted, including forged closing tags", () => {
     assert.equal(branch[0].message.role, "toolResult");
     assert.equal(branch[0].message.content[0].text, block);
   });
+
+
+test("denial recovery only suggests direct action for tools with a manual path", () => {
+  const denied = { risk: "high", reason: "Not authorized" };
+  assert.match(reviewDenial(denied), /do it themselves/);
+  assert.match(reviewDenial(denied, "soul_write"), /do it themselves/);
+  assert.doesNotMatch(reviewDenial(denied, "schedule"), /do it themselves/);
+  assert.match(reviewDenial(denied, "schedule"), /Always ask.*ask again/);
+});
