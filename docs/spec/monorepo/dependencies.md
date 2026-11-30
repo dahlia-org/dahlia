@@ -14,7 +14,7 @@ TypeScript は root の pnpm workspace（`apps/server`、`apps/desktop`、`packa
 
 ## 契約と生成物
 
-Server の wire 契約は引き続き `apps/server/src/api/contracts.ts`（`@hono/zod-openapi`）が所有する。`pnpm openapi:generate`（`apps/server`）は OpenAPI と監査台帳を生成し、Web 用の `openapi-typescript` 型と `openapi-fetch` 呼び出しを `packages/ui/src/api` へ書き出す。Desktop（Swift）は `swift-openapi-generator` を使う。UI は生成型を使い、Server の内部型や手書き DTO を正本にしない。OpenAPI 外の委譲プロトコル（`/api/v1/models`）の wire 型だけを `model` に置く。
+Server の wire 契約は引き続き `apps/server/src/api/contracts.ts`（`@hono/zod-openapi`）が所有する。`pnpm openapi:generate`（`apps/server`）は OpenAPI と監査台帳を生成し、Web 用の `openapi-typescript` 型と `openapi-fetch` 呼び出しを `packages/ui/src/api` へ書き出す。Desktop（Swift）は Server API を使わない。UI は生成型を使い、Server の内部型や手書き DTO を正本にしない。OpenAPI 外の委譲プロトコル（`/api/v1/models`）の wire 型だけを `model` に置く。
 
 Documents の Desktop 同梱資材は `packages/ui` の pinned Yjs / Tiptap / ProseMirror 依存から既存 tsup で生成する。`pnpm --filter @dahlia-ai/ui documents:build` で更新し、`documents:check`（UI の `check` に含む）で生成物と同梱ライセンスの再現性を検査する。
 
