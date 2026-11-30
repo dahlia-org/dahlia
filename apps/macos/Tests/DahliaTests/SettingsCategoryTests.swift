@@ -54,14 +54,11 @@ import Foundation
             #expect(SettingsGroup.allCases.first?.categories == [.providers, .storage])
             #expect(SettingsGroup.meetings.categories == [.meetings, .calendar, .meetingLinks])
             #expect(SettingsGroup.data.categories == [.workspace, .backups, .search, .tracing])
-            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .profile, .memory, .schedules, .agents])
+            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .profile, .memory, .agents])
             #expect(SettingsGroup.developer.categories == [.dahliaMCP, .audioDiagnostics])
             // The page is named for what it sets, and is still found by the group's word.
             #expect(SettingsCategory.meetings.label != SettingsGroup.meetings.label)
             #expect(SettingsCategory.meetings.matches(L10n.meetings))
-            // Schedules left the Runtime Environment tabs for their own page.
-            #expect(SettingsCategory.schedules.matches(L10n.agentSchedules))
-            #expect(!SettingsCategory.agents.matches(L10n.agentSchedules))
             #expect(SettingsCategory.mcp.matches("Gmail"))
             #expect(!SettingsCategory.agents.matches(L10n.unityGatewayMCPs))
             // Provider accounts have their own page, found by the services they sign in to.

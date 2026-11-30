@@ -86,9 +86,9 @@ extension PiChatService {
         return (settings, accountProviders + settings.providers.filter { !accountIDs.contains($0.id) })
     }
 
-    func loadAlwaysOnSettings(_ agentID: String) throws -> ([AgentSourceRecord], [AgentEventRecord], Bool) {
+    func loadAlwaysOnSettings(_ agentID: String) throws -> ([AgentSourceRecord], [AgentEventRecord], [AgentTimerRecord], Bool) {
         let inbox = try inboxService(agentID)
-        return try (inbox.sources(), inbox.recentEvents(), inbox.isPaused())
+        return try (inbox.sources(), inbox.recentEvents(), inbox.timers(), inbox.isPaused())
     }
 
     func updateAlwaysOnSettings(_ agentID: String, change: @Sendable (AgentInboxService) throws -> Void) throws {
@@ -138,6 +138,7 @@ extension PiChatService {
                 try validateBotActivity()
                 try inbox.reconcileCalendar(snapshot, now: now)
             }
+            try inbox.fireTimers(now: now)
             try startBotRuns(now: now)
             guard intakeTask == nil else { return }
             let due = try inbox.dueSources(now: now).first { source in

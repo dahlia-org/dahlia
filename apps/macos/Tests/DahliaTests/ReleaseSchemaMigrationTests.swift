@@ -467,6 +467,7 @@
                 "v70_schemaScaling",
                 "v71_meetingCanvases",
                 "v72_agentTaskSettlement",
+                "v73_agentTimers",
             ])
             try database.dbQueue.read { db throws in
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)

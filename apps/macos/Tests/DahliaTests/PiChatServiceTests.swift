@@ -185,134 +185,6 @@ import Synchronization
             await fixture.pi.service.shutdown()
         }
 
-        @Test(arguments: [ChatApprovalMethod.ask, .autoReview, .fullAccess])
-        func scheduleApprovalCommitsOnlyTheFrozenRequestOnce(method: ChatApprovalMethod) async throws {
-            let fixture = try Self.fixture { _ in }
-            defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-            let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
-            _ = try await fixture.chat.beginTurn(
-                threadID: thread.id, inputs: [.text("Create a reminder")], model: nil, effort: "medium",
-                approvalMethod: method
-            )
-            let process = try #require(await fixture.chat.sessions[thread.id]?.processID)
-            let schedules = AgentScheduleService(dbQueue: fixture.store.dbQueue)
-            let prepared = try await fixture.chat.learningTool("cronjob", payload: .object([
-                "action": .string("create"), "prompt": .string("Read the meeting"), "schedule": .string("30m"),
-                "_readOnlyTools": .array([.string("mcp__dahlia__get_meetings")]),
-            ]), threadID: thread.id, processID: process)
-            let id = try #require(prepared.objectValue?["request_id"]?.stringValue)
-            let arguments = prepared.objectValue?["approval"]?.objectValue?["arguments"]?.objectValue
-            #expect(arguments?["prompt"] == .string("Read the meeting"))
-            #expect(arguments?["approved_read_only_tools"] == .array([.string("mcp__dahlia__get_meetings")]))
-            #expect(arguments?["_readOnlyTools"] == nil)
-            #expect(try schedules.list(account: "local").isEmpty)
-            #expect(await fixture.chat.sessions[thread.id]?.turn?.pendingApprovals.isEmpty == true)
-            let commit: JSONValue = .object([
-                "request_id": .string(id), "approved": .bool(true), "prompt": .string("Do something else"),
-                "_readOnlyTools": .array([.string("mcp__dahlia__update_meeting")]),
-            ])
-            _ = try await fixture.chat.learningTool("cronjobCommit", payload: commit, threadID: thread.id, processID: process)
-            let saved = try #require(try schedules.list(account: "local").first)
-            #expect(saved.prompt == "Read the meeting")
-            #expect(saved.allowedTools == "[\"mcp__dahlia__get_meetings\"]")
-            await #expect(throws: (any Error).self) {
-                try await fixture.chat.learningTool("cronjobCommit", payload: commit, threadID: thread.id, processID: process)
-            }
-            await fixture.chat.closeSession(thread.id)
-            await fixture.pi.service.shutdown()
-        }
-
-        @Test(arguments: ["update", "resume"], [false, true])
-        func scheduleReviewIncludesOmittedFieldsAndChecksRevisions(action: String, changed: Bool) async throws {
-            let fixture = try Self.fixture { _ in }
-            defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-            let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
-            _ = try await fixture.chat.beginTurn(
-                threadID: thread.id, inputs: [.text("Change the reminder")], model: nil, effort: "medium",
-                approvalMethod: .autoReview
-            )
-            let process = try #require(await fixture.chat.sessions[thread.id]?.processID)
-            let schedules = AgentScheduleService(dbQueue: fixture.store.dbQueue)
-            _ = try schedules.execute(.object([
-                "action": .string("create"), "prompt": .string("Original prompt"), "schedule": .string("30m"),
-                "skills": .array([.string("meeting-reviewer")]),
-            ]), account: "local", approved: true, tools: [])
-            let saved = try #require(try schedules.list(account: "local").first)
-            if action == "resume" {
-                _ = try schedules.execute(
-                    .object(["action": .string("pause"), "job_id": .string(saved.id)]),
-                    account: "local",
-                    approved: false,
-                    tools: []
-                )
-            }
-            var payload: [String: JSONValue] = ["action": .string(action), "job_id": .string(saved.id)]
-            if action == "resume" {
-                // Resume ignores update-only fields: review the saved task that will actually run.
-                payload["prompt"] = .string("Ignored prompt")
-                payload["schedule"] = .string("every day at 9am")
-                payload["skills"] = .array([])
-                payload["name"] = .string("Ignored name")
-            }
-            let prepared = try await fixture.chat.learningTool("cronjob", payload: .object(payload), threadID: thread.id, processID: process)
-            let arguments = prepared.objectValue?["approval"]?.objectValue?["arguments"]?.objectValue
-            #expect(arguments?["prompt"] == .string(saved.prompt))
-            #expect(arguments?["schedule"] == .string(saved.schedule))
-            #expect(arguments?["skills"] == .array([.string("meeting-reviewer")]))
-            if action == "resume" { #expect(arguments?["name"] == .string(saved.name)) }
-            let id = try #require(prepared.objectValue?["request_id"]?.stringValue)
-            let commit: JSONValue = .object(["request_id": .string(id), "approved": .bool(true)])
-            if changed {
-                _ = try schedules.execute(
-                    .object(["action": .string("pause"), "job_id": .string(saved.id)]),
-                    account: "local",
-                    approved: false,
-                    tools: []
-                )
-                await #expect(throws: (any Error).self) {
-                    try await fixture.chat.learningTool("cronjobCommit", payload: commit, threadID: thread.id, processID: process)
-                }
-                #expect(try schedules.record(id: saved.id, account: "local").enabled == false)
-            } else {
-                _ = try await fixture.chat.learningTool("cronjobCommit", payload: commit, threadID: thread.id, processID: process)
-                let activated = try schedules.record(id: saved.id, account: "local")
-                #expect(activated.enabled == true)
-                #expect(activated.prompt == saved.prompt)
-                #expect(activated.schedule == saved.schedule)
-                #expect(activated.skills == saved.skills)
-                #expect(activated.name == saved.name)
-            }
-            await fixture.chat.closeSession(thread.id)
-            await fixture.pi.service.shutdown()
-        }
-
-        @Test(arguments: ["declined", "stopped", "wrongProcess"])
-        func scheduleCommitRejectsDeclinedOrObsoleteApprovals(state: String) async throws {
-            let fixture = try Self.fixture { _ in }
-            defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-            let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
-            _ = try await fixture.chat.beginTurn(
-                threadID: thread.id, inputs: [.text("Set a reminder")], model: nil, effort: "medium",
-                approvalMethod: .autoReview
-            )
-            let process = try #require(await fixture.chat.sessions[thread.id]?.processID)
-            let prepared = try await fixture.chat.learningTool("cronjob", payload: .object([
-                "action": .string("create"), "prompt": .string("Read only"), "schedule": .string("30m"),
-            ]), threadID: thread.id, processID: process)
-            let id = try #require(prepared.objectValue?["request_id"]?.stringValue)
-            if state == "stopped" { await fixture.chat.abort(threadID: thread.id) }
-            for approved in [false, true] {
-                await #expect(throws: (any Error).self) {
-                    try await fixture.chat.learningTool("cronjobCommit", payload: .object([
-                        "request_id": .string(id), "approved": .bool(approved),
-                    ]), threadID: thread.id, processID: state == "wrongProcess" ? .v7() : process)
-                }
-            }
-            #expect(try AgentScheduleService(dbQueue: fixture.store.dbQueue).list(account: "local").isEmpty)
-            await fixture.chat.closeSession(thread.id)
-            await fixture.pi.service.shutdown()
-        }
-
         @Test
         func lateSubscriberGetsSavedHistoryPartialTextAndFutureEvents() async throws {
             let fixture = try Self.fixture { transport in
@@ -1161,7 +1033,7 @@ import Synchronization
             #expect(launch.arguments.contains("--session-id"))
             #expect(launch.arguments
                 .contains(
-                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,cronjob,skill_optimize,memory,thread_list,thread_search,thread_read,"
+                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
                         + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,list_mcp_resources,read_mcp_resource,"
                         + "list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))
@@ -1576,7 +1448,7 @@ import Synchronization
             let withGmail = try #require(pi.launches.all.last { $0.mode == .chat })
             #expect(withGmail.arguments
                 .contains(
-                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,cronjob,skill_optimize,memory,thread_list,thread_search,thread_read,"
+                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
                         + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,mcp__gmail__*,mcp__notion__*,"
                         + "list_mcp_resources,read_mcp_resource,list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))

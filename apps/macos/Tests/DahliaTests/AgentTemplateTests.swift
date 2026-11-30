@@ -19,7 +19,7 @@
         /// A limited worker loses the tools a pattern matches whole and the tools that reach unlimited threads; with no
         /// pattern it keeps every tool. A server is left out only when its every tool is denied.
         @Test func workerToolsDropWhatAPatternMatches() {
-            let all = ["read", "ls", "write", "edit", "bash", "thread_launch", "delegate_task", "cronjob", "mcp__slack__*"]
+            let all = ["read", "ls", "write", "edit", "bash", "thread_launch", "delegate_task", "mcp__slack__*"]
             #expect(AgentWorkerTools.tools(all, denied: []) == all)
             #expect(AgentWorkerTools.tools(all, denied: ["mcp__github__*"]) == ["read", "ls", "write", "edit", "bash", "delegate_task", "mcp__slack__*"])
             #expect(AgentWorkerTools.tools(all, denied: AgentWorkerTools.commands + ["*it*"]) == ["read", "ls", "delegate_task", "mcp__slack__*"])

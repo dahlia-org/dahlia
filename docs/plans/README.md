@@ -6,7 +6,7 @@
 
 | 計画 | 状態 |
 | --- | --- |
-| [Pi の自己学習（メモリー・スキル改善・定期実行）](2026-11-15-pi-self-learning.md) | 実装・自動検証済み。現在の契約は[自己学習](../spec/desktop/pi-self-learning.md)・[定期実行](../spec/desktop/scheduled-agent-scope.md)。実モデルの30会話評価・費用計測と実アプリの手動操作確認が残る |
+| [Pi の自己学習（メモリー・スキル改善・定期実行）](2026-11-15-pi-self-learning.md) | 実装・自動検証済み。現在の契約は[自己学習](../spec/desktop/pi-self-learning.md)。定期実行はエージェントのタイマーに置き換えた。実モデルの30会話評価・費用計測と実アプリの手動操作確認が残る |
 | [Desktop v2（Electron、独立実装）](2026-11-20-desktop-v2.md) | 推奨案で実装・自動検証済み。実 Workspace での要約と実機でのシステム音声録音は未確認。Tenet の例外はユーザー確認待ち |
 | [ドキュメント管理方針の見直し](2026-11-20-documentation-management.md) | 試行と一括移行を実施。ユーザーのレビュー待ち |
 | [macOS アプリの応答性：構成の作り直し](2026-11-20-macos-responsiveness-rearchitecture.md) | 実装と自動検証は完了。ライブ字幕とライブ文字起こしの実機計測（録音が必要）が残る |
@@ -22,6 +22,7 @@
 | [デスクトップアプリの設定ページの構成見直し](2026-11-29-desktop-settings-structure.md) | 段階 1（サイドバーの再編）と段階 2（表示名の変更）を実装・自動検証済み。実アプリでの画面と用事の確認が残る。段階 3・4 はユーザーの判断待ち |
 | [ミーティング Canvas](2026-11-29-meeting-canvas.md) | 段階 1〜3 を実装・自動検証済み。現在の契約は[ミーティング Canvas](../spec/desktop/meeting-canvas.md)。実アプリでの確認が残る |
 | [メモリーの再設計：エージェントごとの記憶](2026-11-30-agent-memory.md) | 実装・自動検証済み。現在の契約は[自己学習](../spec/desktop/pi-self-learning.md#エージェントのメモリー)。実モデルでの使い分けと実アプリの画面の確認が残る |
+| [定期実行をエージェントのタイマーに統合する](2026-11-30-agent-timers.md) | 段階1・2を実装・自動検証済み。現在の契約は[always-on エージェント](../spec/desktop/always-on-agent.md)。実アプリでの確認が残る。段階3は未定 |
 
 ## 計画の扱い
 

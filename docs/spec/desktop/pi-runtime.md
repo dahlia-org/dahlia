@@ -354,7 +354,7 @@ Codex の web search、`request_user_input` は Pi にないため提供しな�
 ### Unity AI Gateway の MCP
 
 採否は[エージェントによる MCP 経由の外部サービス操作](agent-mcp-operations.md)に従う。
-設定のサイドバーは「エージェント」グループに「モデル」「コネクタ」「スキル」「メモリー」「定期実行」「実行環境」をこの順で並べる。「モデル」「コネクタ」「定期実行」は独立したページで、「実行環境」は「Pi とチャット」「プラグイン」「セキュリティ」のタブを持つ。「プロバイダー」は最上部の「アカウント」グループに置く（[アカウント](accounts.md)）。設定検索は改名前の「詳細設定」／Advanced Settings と「カレンダーソース」／Calendar Sources でも対応するページを返し、「Pi とチャット」の現在のタブ名でも実行環境を検索できる。
+設定のサイドバーは「エージェント」グループに「モデル」「コネクタ」「スキル」「メモリー」「実行環境」をこの順で並べる。「モデル」「コネクタ」は独立したページで、「実行環境」は「Pi とチャット」「プラグイン」「セキュリティ」のタブを持つ。「プロバイダー」は最上部の「アカウント」グループに置く（[アカウント](accounts.md)）。設定検索は改名前の「詳細設定」／Advanced Settings と「カレンダーソース」／Calendar Sources でも対応するページを返し、「Pi とチャット」の現在のタブ名でも実行環境を検索できる。
 アプリのアカウントに、「アカウント」>「プロバイダー」で Databricks の workspace（sign-in）を追加し、「エージェント」>「コネクタ」で
 その workspace の MCP server を登録する（2026-11-09 ユーザー承認）。「プロバイダー」には、アカウント自身のモデルのサインインも並べる。モデルの
 workspace と MCP の workspace が異なることが多いため、MCP 用の workspace はモデルとは別にサインインできる。
@@ -419,9 +419,8 @@ OpenAI Responses の function tool は、`strict` の指定がない場合に `f
 チャットの process を起動するたびに、Dahlia は許可する MCP の接続設定をその process の環境変数 `DAHLIA_PI_MCP_CONFIG` に固定し、extension が Pi の `registerMcpServer` で登録する。
 Gateway は `<workspace>/ai-gateway/mcp-services/<service>` の `url`・`exposure: "direct"`・`auth: { provider: "<sign-in の provider>" }`、直接設定は[その設定](#直接設定の-mcp)を渡す。
 共有の `mcp.json`（0600）は空に保ち、別の thread の起動が接続範囲を広げない。`--no-approve` で作業フォルダの Pi 設定も読み込まない。
-通常のチャットには有効な接続、エージェントの会話には Dahlia MCP だけ、取り込みには Source の接続だけ、定期実行には承認済みの接続だけを渡す。
+通常のチャットには有効な接続、エージェントの会話には Dahlia MCP だけ、取り込みには Source の接続だけを渡す。
 `--tools`・`DAHLIA_PI_MCP_SERVERS` も同じ時点の設定から作る。接続設定の変更はその後に起動する process から効き、開いている thread は閉じるまで前の設定のまま動く（遅れはユーザーが許容。2026-11-07）。
-外部 MCP を使う定期実行の許可は、直接設定・Gateway のどちらも登録と接続先の ID に結び付け、承認中の変更、実行中の変更、削除と同名での再登録を許可の引き継ぎに使えない。接続変更後はチャットから予定を更新して再承認する。
 
 履歴の正本は app の GRDB の `chat_threads` と追記専用 `chat_items`。Dahlia では永続的な会話を Thread、
 その時系列ログを Item と呼ぶ。session は Pi／Databricks のアダプタ内と録音の用語に留める。台帳は常に GRDB に置き、

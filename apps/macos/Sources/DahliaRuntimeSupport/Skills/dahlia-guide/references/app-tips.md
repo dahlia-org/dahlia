@@ -4,7 +4,7 @@ UI names are given as English / Japanese. Settings opens with Cmd+, or from the 
 Accounts / アカウント (Providers / プロバイダー: every sign-in that models, connectors, calendars, cloud storage, and backups
 choose among; Cloud Storage / クラウドストレージ: the Drive folder and volume each provider keeps), This Mac / このMac (General, Appearance, Permissions), Meetings / ミーティング (Recording & Transcription /
 録音と文字起こし, Calendar, Meeting Links), Data / データ (Workspace, Backups, Search), Agent / エージェント
-(Models, Connectors, Skills, Memory, Schedules / 定期実行, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
+(Models, Connectors, Skills, Memory, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
 
@@ -318,13 +318,28 @@ Switching agents saves pending patterns to the agent you were editing. Matching 
 connector, `mcp__slack__post_*` for some of its tools). The switches (Change files / ファイルの変更, Run commands /
 コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove
 their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
-matches stay available. With any tool denied, workers also cannot launch or message other threads, start Omnigent
-sessions, or create scheduled jobs. Set it on the second page of the New agent card (the Worker
+matches stay available. With any tool denied, workers also cannot launch or message other threads,
+or start Omnigent sessions. Set it on the second page of the New agent card (the Worker
 tools / ワーカーのツール row) or later in the agent's right-panel settings, where Workers / ワーカー shows a summary and Edit / 編集 opens the same
 card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents can also read upcoming calendar events and invitation status.
+For something to happen again and again, ask the agent in its conversation (for example, "every weekday at 9, sum up
+my unread mail"). It makes a schedule: at each time Dahlia puts the schedule's note in the agent's inbox as an event,
+and the agent acts on it as your standing request, usually by handing it to a worker. Schedules repeat every 15
+minutes or more, or at a time every day, every weekday, or on one weekday (`30m`, `every 2h`, `daily at 8:30`,
+`weekdays at 9am`, `every monday 9am`); for several weekdays the agent makes one schedule each, and weekends and monthly
+dates are not available;
+times follow your current time zone, and a day never runs twice after you change time zones. Changing the macOS
+display calendar does not shift schedules. They run only while the
+app is open and not recording; times missed in between become one event. Only your own messages can create, change,
+or resume a schedule, and each conversational change asks you to approve its name, cadence, and request before it
+is saved, even with Full access. The agent can pause or remove one on its own. A single follow-up is a reminder,
+not a schedule.
+Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,
+or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
+their result threads stay as read-only history.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
@@ -332,18 +347,18 @@ Language / 言語 at the top of the agent's right-panel settings sets the langua
 follows the conversation. Dahlia keeps language with the agent's other settings, separately from SOUL.md guidance,
 and the agent learns of a change at its next turn. Editing SOUL.md does not change its language setting.
 
-| | Chat and workers | Agent | Intake | Scheduled run |
-| --- | --- | --- | --- | --- |
-| Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open | At the scheduled time, while the app is open |
-| Commands and files | Working folder, read, write, run commands (workers: unless denied in Worker tools) | Only its home, no commands | None | Read only |
-| Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None | Approved tools, read only |
-| Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only | Approved tools, read only |
-| MCP resources | Registered servers | None | None | None |
-| Web search | When Web Access is installed | None | None | None |
-| Skills | Use, create, edit | None | Only the intake procedure | Read only |
-| Memory | Shared memory: read; write in your own messages (when on) | Its own memory: read and write. Shared memory: read; write in your own messages | None | Read only |
-| Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None | None |
-| Writes to other services | Follow the approval mode | Never | Never | Never |
+| | Chat and workers | Agent | Intake |
+| --- | --- | --- | --- |
+| Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open |
+| Commands and files | Working folder, read, write, run commands (workers: unless denied in Worker tools) | Only its home, no commands | None |
+| Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None |
+| Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only |
+| MCP resources | Registered servers | None | None |
+| Web search | When Web Access is installed | None | None |
+| Skills | Use, create, edit | None | Only the intake procedure |
+| Memory | Shared memory: read; write in your own messages (when on) | Its own memory: read and write. Shared memory: read; write in your own messages | None |
+| Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None |
+| Writes to other services | Follow the approval mode | Never | Never |
 
 Each event source's intake runs in one read-only thread, `intake-<source name>`; open it with the history icon button
 to the left of the source's toggle in the agent's settings. The borderless icon highlights its background on hover and
@@ -356,7 +371,7 @@ that there are no messages and that sending is unavailable. The ordinary chat we
 until the selected thread's permissions have been restored, and remain hidden for read-only threads. The intake thread's
 read-only notice names its source; to discuss its contents, start a new chat and reference the thread.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and
-scheduled runs do not start. Chat, user messages to an agent, the workers an agent hands work to, and manually
+agent schedules do not start. Chat, user messages to an agent, the workers an agent hands work to, and manually
 requested summaries remain available.
 
 ## Shortcuts

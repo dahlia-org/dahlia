@@ -10,7 +10,7 @@ Hermes Agent と hermes-agent-self-evolution の固定コミット、プロン�
 
 ## Pi package（pi-hermes-skills）
 
-- スキルの機能（索引・使用の記録・`skills_list`／`skill_view`／`skill_manage`・スキルのふり返り・Curator・最適化・`/learn`）は、同梱の Pi package `PiExtension/pi-hermes-skills` に置き、Dahlia の拡張から `registerHermesSkills` で登録する。メモリー・定期実行・認証・sandbox は Dahlia に置く。
+- スキルの機能（索引・使用の記録・`skills_list`／`skill_view`／`skill_manage`・スキルのふり返り・Curator・最適化・`/learn`）は、同梱の Pi package `PiExtension/pi-hermes-skills` に置き、Dahlia の拡張から `registerHermesSkills` で登録する。メモリー・認証・sandbox は Dahlia に置く。
 - package は Dahlia のコード・名前・環境変数を参照せず、Pi だけで動く。Dahlia に依存しないことはテストで検査する。
 - Pi だけで動かす場合の契約は package の README にある。要点:
   - 記録は Pi の agent directory の `skills/.usage.json`（Hermes の `.usage.json` と同じ形式）、設定は Pi の `settings.json` の `hermesSkills` に置く。
@@ -25,7 +25,7 @@ Hermes Agent と hermes-agent-self-evolution の固定コミット、プロン�
   - ふり返り: 予約と実行を Dahlia の待ち行列で行う。package は応答数と入力量の上限だけを守らせる。
   - Curator: 後述。
   - 最適化: 入力と結果を bridge で渡す。
-  - `/learn`: 作者は `Dahlia`、道具の一覧は Dahlia の道具（`cronjob` と `memory` を含む）を渡す。
+  - `/learn`: 作者は `Dahlia`、道具の一覧は Dahlia の道具（`memory` を含む）を渡す。
 
 ## メモリー
 
@@ -93,13 +93,13 @@ Hermes Agent と hermes-agent-self-evolution の固定コミット、プロン�
 - 上流は CLI で手で動かすので、Dahlia でも利用者の会話の中でだけ動かす。設定のスキル → 自動最適化から、新しいチャットで依頼を送る。
 - チャットの中で進み具合を見て、止め、要件（`focus`）や結果への追加の指示を出せる。定期実行はしない。
 - モデルは上流の `optimizer_model` と `eval_model` を1つにして、そのチャットのモデルを使う。対象はロックしていないアカウントのスキル。
-- 評価の例は、このアカウントのほかの会話（定期実行のスレッドを除く、利用者の発言と直後の応答、新しい順に300件まで）から上流の関連度判定で作り、10件に満たなければ上流の合成で20件まで足す。更新の新しい50スレッドから、それぞれ最新1,200件のメッセージのキーだけを選び、全体で新しい1,200件に絞ってから本文を読む。秘密の文字列を含む発言は上流の検出で除き、モデルに送らない。
+- 評価の例は、このアカウントのほかの会話（旧来の定期実行が書いた結果のスレッドを除く、利用者の発言と直後の応答、新しい順に300件まで）から上流の関連度判定で作り、10件に満たなければ上流の合成で20件まで足す。更新の新しい50スレッドから、それぞれ最新1,200件のメッセージのキーだけを選び、全体で新しい1,200件に絞ってから本文を読む。秘密の文字列を含む発言は上流の検出で除き、モデルに送らない。
 - 上流は人のレビューを経ない反映を禁じる（PR のみ）。Dahlia では、元より holdout の点数が上がり制約を満たした案だけを、スキルの変更履歴に承認待ち（`source='optimizer'`）として置く。承認は、スキルが提案時のままの場合だけ反映し、その後は通常の取り消しができる。
 - 実行は `agent_system_runs`（`task='optimizer'`）に残す。
 
 ## `/learn`
 
-- Hermes の `/learn`（`agent/learn_prompt.py`）を、package の Pi プロンプトテンプレート `prompts/learn.md` として持つ。作者は `Dahlia`、道具の一覧は Dahlia の道具（`cronjob` と `memory` を含む）を Dahlia が渡す。チャットのコマンド一覧に出て、展開した指示を通常の1ターンとして送る。
+- Hermes の `/learn`（`agent/learn_prompt.py`）を、package の Pi プロンプトテンプレート `prompts/learn.md` として持つ。作者は `Dahlia`、道具の一覧は Dahlia の道具（`memory` を含む）を Dahlia が渡す。チャットのコマンド一覧に出て、展開した指示を通常の1ターンとして送る。
 - スキルは既存の `skill_manage` で作り、会話で作ったもの（`createdBy='learn'`）として Curator の対象外になる。
 - Pi の引数展開は語に分けて空白でつなぎ直すため、入力フックで依頼文を改行も含めてそのまま差し込む。
 - `/journey`（学習の時系列表示）は持たない。

@@ -20,7 +20,6 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 - [内蔵 Pi runtime](desktop/pi-runtime.md)
 - [内蔵 AI skill と context](desktop/ai-skills-and-context.md)
 - [Desktop Pi のメモリーと自己学習](desktop/pi-self-learning.md)
-- [アプリが開いている間の定期エージェント](desktop/scheduled-agent-scope.md)
 - [チャットのスレッド管理と画面に依存しない実行](desktop/chat-thread-orchestration.md)
 - [チャットの書き込みと承認](desktop/chat-approval.md)
 - [エージェントによる MCP 経由の外部サービス操作](desktop/agent-mcp-operations.md)

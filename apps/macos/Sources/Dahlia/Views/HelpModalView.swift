@@ -490,13 +490,6 @@ enum HelpModesMatrix {
                 tint: .orange,
                 access: [.none, .none, .partial, .none, .partial, .none, .none, .none]
             ),
-            Row(
-                title: L10n.howItWorksModesColumnScheduled,
-                caption: L10n.howItWorksModesRowScheduledCaption,
-                systemImage: "clock",
-                tint: .indigo,
-                access: [.partial, .partial, .partial, .none, .partial, .partial, .none, .none]
-            ),
         ]
     }
 }
@@ -606,8 +599,6 @@ private struct ModesMap: View {
             )
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
-                    ExplainerLink(towardTop: false, label: L10n.howItWorksModesMapRead)
-                    empty
                     ExplainerLink(towardTop: false, label: L10n.howItWorksModesMapReadOne)
                     empty
                     empty
@@ -615,8 +606,6 @@ private struct ModesMap: View {
                     ExplainerLink(towardTop: true, towardBottom: true, label: L10n.howItWorksModesMapReadWrite)
                 }
                 GridRow {
-                    node("clock", L10n.howItWorksModesColumnScheduled, L10n.howItWorksModesMapScheduledCaption, .indigo)
-                    Color.clear.frame(width: 8, height: 1)
                     node("tray.and.arrow.down", L10n.howItWorksModesColumnIntake, L10n.howItWorksModesMapIntakeCaption, .orange)
                     ExplainerFlow(forward: L10n.howItWorksModesMapEvent)
                     node(
@@ -633,8 +622,6 @@ private struct ModesMap: View {
                     }
                 }
                 GridRow {
-                    ExplainerLink(towardTop: true, label: L10n.howItWorksModesMapRead)
-                    empty
                     empty
                     empty
                     ExplainerLink(towardTop: true, label: L10n.howItWorksModesMapRead)

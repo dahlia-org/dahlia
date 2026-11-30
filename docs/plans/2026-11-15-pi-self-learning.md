@@ -1,7 +1,7 @@
 # デスクトップの Pi に自己学習（メモリー・スキル改善・定期実行）を足す計画
 
 対象: Desktop（macOS アプリの内蔵チャット。Pi を子プロセスとして使う部分）。
-状態: 第 3 版。[1 回目のレビュー](https://github.com/dahlia-org/dahlia/blob/8617515e0afdc5c264a77e97d490e020881b020f/docs/plans/2026-11-15-pi-self-learning-review.md)と [2 回目のレビュー](https://github.com/dahlia-org/dahlia/blob/8617515e0afdc5c264a77e97d490e020881b020f/docs/plans/2026-11-15-pi-self-learning-review-v2.md)を反映した。実装・自動検証済み。モデル品質30会話の実測、実モデルの費用計測、実アプリの手動操作確認は未実施。現在の契約は [自己学習 ADR](../spec/desktop/pi-self-learning.md) と [定期実行 ADR](../spec/desktop/scheduled-agent-scope.md) を参照。
+状態: 第 3 版。[1 回目のレビュー](https://github.com/dahlia-org/dahlia/blob/8617515e0afdc5c264a77e97d490e020881b020f/docs/plans/2026-11-15-pi-self-learning-review.md)と [2 回目のレビュー](https://github.com/dahlia-org/dahlia/blob/8617515e0afdc5c264a77e97d490e020881b020f/docs/plans/2026-11-15-pi-self-learning-review-v2.md)を反映した。実装・自動検証済み。モデル品質30会話の実測、実モデルの費用計測、実アプリの手動操作確認は未実施。現在の契約は [自己学習 ADR](../spec/desktop/pi-self-learning.md) と 定期実行 ADR（エージェントのタイマーに置き換えて削除済み） を参照。
 作成日: 2026-11-15。
 
 Nous Research の Hermes Agent が持つ自己学習の仕組みを、Dahlia の内蔵チャットへ移す計画である。

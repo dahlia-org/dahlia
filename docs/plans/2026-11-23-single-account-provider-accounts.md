@@ -273,7 +273,7 @@ T4 が禁じるのは、Salesforce のように企業ごとに使い方が異な
 ## 9. 書き換える仕様（段階 4）
 
 [Desktop の認証と account 分離](../spec/desktop/accounts.md)、[アカウント別の Desktop 推論](../spec/shared/account-scoped-desktop-inference.md)、
-[定期エージェント](../spec/desktop/scheduled-agent-scope.md)、[自己学習](../spec/desktop/pi-self-learning.md)、
+定期エージェントの仕様（削除済み）、[自己学習](../spec/desktop/pi-self-learning.md)、
 [Local MCP と Project](../spec/desktop/local-mcp-and-projects.md)、[内蔵 Pi runtime](../spec/desktop/pi-runtime.md)、
 常時実行の仕様（PR #840 で追加）、`AGENTS.md` の用語集。
 [同期契約](../spec/shared/sync.md) と [Organization と個人 Workspace](../spec/shared/organization-personal-workspaces.md) は、Desktop の同期のコードを削除する段階 4 で、Desktop に関する記述を現状に合わせる。

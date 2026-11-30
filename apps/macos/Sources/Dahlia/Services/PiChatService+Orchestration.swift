@@ -61,9 +61,6 @@ extension PiChatService {
             for id in candidates {
                 guard let run = try history().run(id: id), run.status == "queued" else { continue }
                 guard unattendedRunEligible(run, account: accountID) else { continue }
-                if run.origin == "schedule" {
-                    guard try scheduleService().validateStart(run, account: accountID) else { continue }
-                }
                 let active = sessions.filter { _, session in
                     AppAccount.key == accountID && session.turn?.run.origin != "user"
                         && session.turn != nil
@@ -99,7 +96,7 @@ extension PiChatService {
     func unattendedRunEligible(_ run: ChatRunRecord, account _: String) -> Bool {
         // An agent's own automatic turns are always-on work and none starts while recording. The workers it hands work to
         // run while recording, like the user's chats, so it can work during a meeting.
-        if ["schedule", "intake"].contains(run.origin) || isBotNotice(run), AgentBackgroundActivity.isRecording { return false }
+        if run.origin == "intake" || isBotNotice(run), AgentBackgroundActivity.isRecording { return false }
         if isBotNotice(run) { return (try? inboxService().isPaused()) == false }
         return true
     }

@@ -9,7 +9,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case skills
     case profile
     case memory
-    case schedules
     case workspacePreferences
     case macInference
     case general
@@ -53,7 +52,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .skills: L10n.agentSkills
         case .profile: L10n.userProfile
         case .memory: L10n.agentMemory
-        case .schedules: L10n.agentSchedules
         case .workspacePreferences: L10n.workspaceSettings
         case .macInference: L10n.macInferencePreferences
         case .general: L10n.general
@@ -92,7 +90,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .skills: "book.closed"
         case .profile: "person.text.rectangle"
         case .memory: "brain.head.profile"
-        case .schedules: "clock.arrow.2.circlepath"
         case .workspacePreferences: "globe"
         case .macInference: "sparkles"
         case .general: "gearshape"
