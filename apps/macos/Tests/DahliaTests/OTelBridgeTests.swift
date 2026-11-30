@@ -48,7 +48,7 @@ import Foundation
                 .object(["traceparent": .string(parent)])
             })
             if switched {
-                await collector.apply(.dahlia(connectionID: UUID()))
+                await collector.apply(.databricks(connectionID: UUID()))
                 await collector.waitForPreparation()
             }
             await transport.emit(TestPiTransport.bridgeRequest(id: "otel-context", method: "otel_context", payload: .object([:])))

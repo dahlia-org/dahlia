@@ -384,10 +384,12 @@ import os
 
         @Test
         func aLiveProcessCannotResolveAReplacementGatewaysToken() async throws {
+            let workspaceURL = try #require(URL(string: "https://replaced.cloud.databricks.com"))
+            let providerID = AgentMCPProvider.id(for: workspaceURL)
             let oldID = UUID.v7()
             let newID = UUID.v7()
             let resolved = ResolvedAccounts()
-            try await ProviderAccountDirectory.$dahliaConnections.withValue([oldID]) {
+            try await ProviderAccountDirectory.$connections.withValue([.init(id: oldID, workspaceURL: workspaceURL)]) {
                 let transports = TestPiTransportLog()
                 let pi = TestPiRuntime(tokenResolver: { account in
                     resolved.append(account)
@@ -399,12 +401,12 @@ import os
                 }
                 let connection = try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL))
                 let transport = await transports.transport(at: 0)
-                pi.contextStore.apply(providers: [.dahlia(connectionID: newID)])
-                try await ProviderAccountDirectory.$dahliaConnections.withValue([newID]) {
+                try await ProviderAccountDirectory.$connections.withValue([.init(id: newID, workspaceURL: workspaceURL)]) {
+                    pi.contextStore.apply(providers: [.databricks(connectionID: newID)])
                     await transport.emit(TestPiTransport.bridgeRequest(
                         id: "retired",
                         method: "token",
-                        payload: .object(["provider": .string("dahlia")])
+                        payload: .object(["provider": .string(providerID)])
                     ))
                     let answer = await transport.command("extension_ui_response")
                     #expect(answer["cancelled"] == .bool(true))
@@ -412,50 +414,11 @@ import os
                     await pi.service.close(connection)
                     let replacement = try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL))
                     let fresh = await transports.transport(at: 1)
-                    await fresh.emit(TestPiTransport.bridgeRequest(id: "current", method: "token", payload: .object(["provider": .string("dahlia")])))
+                    await fresh.emit(TestPiTransport.bridgeRequest(id: "current", method: "token", payload: .object(["provider": .string(providerID)])))
                     _ = await fresh.command("extension_ui_response")
-                    #expect(resolved.all == [.dahlia(connectionID: newID)])
+                    #expect(resolved.all == [.databricks(connectionID: newID)])
                     await pi.service.close(replacement)
                 }
-            }
-        }
-
-        @Test
-        func supersededGatewayCatalogCannotOverwriteTheNewConfiguration() async throws {
-            let oldID = UUID.v7()
-            let newID = UUID.v7()
-            let oldURL = try #require(URL(string: "https://old.example/api/v1"))
-            let newURL = try #require(URL(string: "https://new.example/api/v1"))
-            let (started, didStart) = AsyncStream<Void>.makeStream()
-            let (release, proceed) = AsyncStream<Void>.makeStream()
-            try await ProviderAccountDirectory.$dahliaConnections.withValue([oldID]) {
-                let pi = TestPiRuntime(dahliaCatalog: { url, token in
-                    #expect(token == "test-token")
-                    if url == oldURL {
-                        didStart.yield()
-                        var iterator = release.makeAsyncIterator()
-                        _ = await iterator.next()
-                    }
-                    return .object(["data": .array([.object(["id": .string("stale-catalog")])])])
-                }) { _ in
-                    TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
-                }
-                let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
-                pi.contextStore.apply(providers: [.dahlia(connectionID: oldID)], dahliaBaseURL: oldURL)
-                let load = Task { try await pi.service.models() }
-                var iterator = started.makeAsyncIterator()
-                _ = await iterator.next()
-                await pi.service.currentGatewayRefresh()?.value
-                pi.contextStore.apply(providers: [.dahlia(connectionID: newID)], dahliaBaseURL: newURL)
-                try PiProviderConfiguration.write(
-                    PiProviderConfiguration.dahliaProvider(baseURL: newURL, catalog: .object(["data": .array([])])), agentURL: agentURL
-                )
-                try await pi.service.reloadConfiguration()
-                proceed.yield()
-                _ = try await load.value
-                let written = try String(contentsOf: agentURL.appending(path: "models.json"), encoding: .utf8)
-                #expect(!written.contains("stale-catalog"))
-                #expect(PiProviderConfiguration.dahliaBaseURL(agentURL: agentURL) == newURL)
             }
         }
 

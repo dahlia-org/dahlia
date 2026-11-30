@@ -7,11 +7,6 @@ on:
       - "apps/macos/**"
       - "Package.swift"
       - "Package.resolved"
-      - "apps/server/**"
-      - "packages/ui/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
   push:
     branches:
       - main
@@ -20,11 +15,6 @@ on:
       - "apps/macos/**"
       - "Package.swift"
       - "Package.resolved"
-      - "apps/server/**"
-      - "packages/ui/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
 
 concurrency:
   group: desktop-ci-${{ github.ref }}
@@ -105,52 +95,20 @@ jobs:
           restore-keys: |
             spm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}-
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: package.json
-          run_install: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
       # Checkout gives every source a new mtime. Content hashes let the restored build skip unchanged files.
-      # Server dependencies install meanwhile; only the steps after the build need them.
       - name: Build package and tests
         id: build
         run: |
           set -o pipefail
-          pnpm install --frozen-lockfile --filter @dahlia-ai/server... > pnpm-install.log 2>&1 &
-          pnpm_pid=$!
           swift build --build-tests $SWIFT_FLAGS -Xswiftc -enable-incremental-file-hashing 2>&1 | tee build-output.log
           if grep -Ei 'warning:.*(unsupported|not supported|skipping)' build-output.log; then
             exit 1
           fi
-          wait "$pnpm_pid" || { cat pnpm-install.log; exit 1; }
 
-      - name: Verify generated API contract
-        run: pnpm --filter @dahlia-ai/server openapi:check
-
-      # The Server fixture runs for the whole test run, so the integration test needs no second `swift test`.
-      - name: Run unit tests and Swift and Server integration test
+      - name: Run unit tests
         run: |
-          endpoint_file="$(mktemp)"
-          (cd apps/server && exec node --import tsx tests/openapi-fixture.ts "$endpoint_file") > /tmp/openapi-fixture.log 2>&1 &
-          fixture_pid=$!
-          trap 'kill "$fixture_pid"; rm -f "$endpoint_file"' EXIT
-          for attempt in {1..100}; do
-            test -s "$endpoint_file" && break
-            kill -0 "$fixture_pid" || { cat /tmp/openapi-fixture.log; exit 1; }
-            sleep 0.1
-          done
-          test -s "$endpoint_file"
           set -o pipefail
-          DAHLIA_OPENAPI_TEST_URL="$(cat "$endpoint_file")" swift test --skip-build $SWIFT_FLAGS --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
-          grep -Fq "Test generatedClientPreservesNullsDatesReceiptsAndStreamedBytes() passed" test-output.log
+          swift test --skip-build $SWIFT_FLAGS --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
 
       - name: Verify tests executed
         run: grep -Eq "Test run with [1-9][0-9]* tests" test-output.log

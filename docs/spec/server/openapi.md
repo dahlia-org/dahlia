@@ -14,7 +14,7 @@ File は JSON 予約、octet-stream の PUT、Transaction による公開の順�
 
 文字起こし chunk の staging は共有書き込み処理内で親 Meeting の所属と所有権を再確認する。同期取得後の親削除は、欠落した親を含む `409 revision_conflict` とする。Desktop は明示的な再適用で復旧する。
 
-`pnpm openapi:generate` は DB・認証情報なしで OpenAPI 3.1、Web の型と呼び出し関数、監査台帳を再生成する。同じ JSON を `/openapi.json` と npm package の `./openapi.json` で公開する。Web は openapi-typescript/openapi-fetch、Desktop は Apple swift-openapi-generator/runtime/urlsession を使う。Swift の生成先は独立した DahliaServerAPI target である。
+`pnpm openapi:generate` は DB・認証情報なしで OpenAPI 3.1、Web の型と呼び出し関数、監査台帳を再生成する。同じ JSON を `/openapi.json` と npm package の `./openapi.json` で公開する。Web は openapi-typescript/openapi-fetch を使う。Desktop は Server API を使わない。
 
 生成物の nullable / date 再エンコードで hash や明示 null を変えないため、既存同期層では生成型による検証後も元の JSON bytes を保持する。
 

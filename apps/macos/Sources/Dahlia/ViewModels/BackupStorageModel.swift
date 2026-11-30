@@ -38,8 +38,6 @@ extension ProviderAccount {
                     throw CancellationError()
                 }
             }
-        case .dahlia:
-            return nil
         }
     }
 }
@@ -63,8 +61,6 @@ extension ProviderAccount {
             let fallback = L10n.storageDatabricksVolumePath(location.catalog, location.schema)
             guard let storage = try? await storage() as? DatabricksVolumeStorage else { return fallback }
             return await (try? storage.volumePath()) ?? fallback
-        case .dahlia:
-            return nil
         }
     }
 }

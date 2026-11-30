@@ -140,7 +140,7 @@ Desktopはemailと表示名だけを保存し、Serverは旧Desktopがattendees�
 macOS アプリのアカウントは 1 つで、Workspace はアカウントに属さない。外部への接続はプロバイダーアカウントとして `provider_accounts` に登録し、OAuth credential と remote identity は
 接続 UUID ごとに Keychain が所有し、token 利用側は接続を指定する。サインアウトは選択した接続の credential を削除し、アカウントの履歴と設定は残す。Pi の agent directory は
 `~/.dahlia/pi` の 1 つで、Pi のプロセスはアカウントに 1 組だけ持つ。モデルは
-OpenAI (ChatGPT subscription) と Anthropic (Claude Pro/Max) のサブスクリプション、Databricks の各接続の AI Gateway、Dahlia account の Server の Gateway から選ぶ。この境界は
+OpenAI (ChatGPT subscription) と Anthropic (Claude Pro/Max) のサブスクリプション、Databricks の各接続の AI Gateway から選ぶ。この境界は
 [内蔵 Pi runtime](docs/spec/desktop/pi-runtime.md#provider)を正本とする。
 Better Auth、Gateway 管理 metadata、meeting sync は単一の Drizzle application database を共有する。PostgreSQL は生成済み認証 table を
 `auth`、Dahlia 所有の全テーブルを `app` schema に置き、参照は `app → auth` の方向とする。

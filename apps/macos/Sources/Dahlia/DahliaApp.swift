@@ -30,7 +30,6 @@ struct DahliaApp: App {
     @State private var menuBarCalendarViewModel: MenuBarCalendarViewModel
     @State private var chatCoordinator: ChatCoordinator
     @State private var workspaceManagementModel: WorkspaceManagementModel
-    @State private var dahliaAccountController = DahliaCloudAccountController.shared
     @State private var imageBroker: DahliaImageBrokerServer?
     private let recordingActivityObservation: AnyCancellable
     private let mainWindowNavigation: MainWindowNavigation
@@ -209,9 +208,6 @@ struct DahliaApp: App {
                     mainWindowNavigation.presentInitialSetupTour()
                 }
             }
-            .onChange(of: dahliaAccountController.connections) {
-                Task { await reconcileWorkspacesAfterAccountChange() }
-            }
             .modifier(MainWindowOpenWindowRegistrationModifier())
             .environment(mainWindowNavigation)
         }
@@ -338,8 +334,7 @@ struct DahliaApp: App {
     private func finishLaunching() {
         guard let appDatabase else { return }
         configureMeetingDetection(in: appDatabase)
-        let accountScopes = [AppAccountScope.local] + dahliaAccountController.connections.map { .dahlia($0.id) }
-        Task.detached { GoogleSignInAdapter.deleteRetiredCredentials(scopes: accountScopes) }
+        Task.detached { GoogleSignInAdapter.deleteRetiredCredentials() }
         Task {
             await CalendarSourceCoordinator.shared.refreshEnabledSources(AppSettings.shared.enabledCalendarSources)
         }
@@ -389,8 +384,6 @@ struct DahliaApp: App {
         } catch {
             ErrorReportingService.capture(error, context: ["source": "workspaceAISettingsBackfill"])
         }
-        await DahliaCloudCredentialStorage.deleteLegacyCredential()
-        await dahliaAccountController.configure(appDatabase: db)
         do {
             let imageBroker = DahliaImageBrokerServer(dbQueue: db.dbQueue)
             try imageBroker.start()
@@ -459,25 +452,10 @@ struct DahliaApp: App {
         return true
     }
 
-    private func reconcileWorkspacesAfterAccountChange() async {
-        await workspaceManagementModel.loadWorkspaces()
-        guard let current = AppSettings.shared.currentWorkspace else { return }
-        guard let updated = workspaceManagementModel.workspaces.first(where: { $0.id == current.id }) else {
-            AppSettings.shared.currentWorkspace = nil
-            sidebarViewModel.clearMeetingSelection()
-            viewModel.clearCurrentMeeting()
-            showWorkspacePicker = true
-            return
-        }
-        AppSettings.shared.currentWorkspace = updated
-        WorkspaceAISettingsModel.shared.activate(workspace: updated)
-    }
-
     private func completeSetupTour(_ workspace: WorkspaceRecord) async -> Bool {
         guard openWorkspace(workspace, recordsLastOpened: false),
               await workspaceManagementModel.markWorkspaceOpened(workspace)
         else { return false }
-        await dahliaAccountController.reload()
         SetupTourPresentationPolicy.markCompleted()
         mainWindowNavigation.completeSetupTour()
         return true

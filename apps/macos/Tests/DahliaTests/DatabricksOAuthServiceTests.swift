@@ -27,7 +27,7 @@
                 loadCredential: { id in self.state.withLock { $0.credentials[id] } },
                 saveCredential: { id, token in
                     try self.state.withLock {
-                        if $0.failSave { throw DahliaCloudError.credentialStorageFailed }
+                        if $0.failSave { throw OAuthError.credentialStorageFailed }
                         $0.credentials[id] = token
                     }
                 },
@@ -217,7 +217,7 @@
             let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { _ in
                 URL(string: "http://127.0.0.1/?code=code&state=wrong")!
             })
-            await #expect(throws: DahliaCloudError.stateMismatch) {
+            await #expect(throws: OAuthError.stateMismatch) {
                 try await service.signIn(workspaceURL: Self.host)
             }
             #expect(try await service.currentConnection() == nil)
@@ -337,7 +337,7 @@
             #expect(loads.withLock { $0 } == 2)
 
             try await service.remove(connectionID: connection.id)
-            await #expect(throws: DahliaCloudError.self) { try await service.accessToken(connectionID: connection.id) }
+            await #expect(throws: OAuthError.self) { try await service.accessToken(connectionID: connection.id) }
         }
 
         @Test(arguments: [true, false])
@@ -500,7 +500,7 @@
                 Issue.record("Storage failures must not trigger a browser login")
                 throw CancellationError()
             })
-            await #expect(throws: DahliaCloudError.credentialStorageFailed) {
+            await #expect(throws: OAuthError.credentialStorageFailed) {
                 try await service.accessToken(connectionID: connection.id, forceRefresh: true)
             }
             #expect(memory.state.withLock { $0.credentials[connection.id]?.accessToken } == "old-access")
@@ -584,7 +584,7 @@
             let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
                 URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
             })
-            await #expect(throws: DahliaCloudError.invalidTokenResponse) {
+            await #expect(throws: OAuthError.invalidTokenResponse) {
                 try await service.signIn(workspaceURL: Self.host)
             }
             #expect(memory.state.withLock { $0.credentials.isEmpty && $0.connection == nil })
@@ -777,7 +777,7 @@
             try await service.remove(connectionID: first.id)
             #expect(try await service.connections() == [second])
             #expect(try await service.currentConnection() == second)
-            await #expect(throws: DahliaCloudError.noCredential) {
+            await #expect(throws: OAuthError.noCredential) {
                 try await service.accessToken(connectionID: first.id)
             }
             #expect(memory.state.withLock { $0.credentials.count } == 1)

@@ -188,7 +188,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 ## AI and connections
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
-  Databricks, Unity Gateway, Dahlia account, Google).
+  Databricks, Unity Gateway, Google).
 - Chat replies leave space after Markdown tables before the following text. Copying the text omits this visual spacer
   and separates table cells with tabs and rows with newlines. Fenced code blocks use the same gap without an extra
   trailing table spacer.
@@ -270,10 +270,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   Backup creation is a Settings operation, not an AI chat or MCP tool.
 - Tracing / トレーシング: Settings > Data > Tracing / データ > トレーシング sends OpenTelemetry traces, metrics, and logs of
   Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
-  counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
+  counts to a Databricks connection. Off (Don't Send / 送信しない) by
   default. It always sends model names, token counts, durations, tool names, and outcomes. Four switches there, all
-  off by default and named as in Claude Code, add trace content for a Databricks destination (a Dahlia account receives
-  trace metadata only): User prompts / ユーザープロンプト
+  off by default and named as in Claude Code, add trace content: User prompts / ユーザープロンプト
   (`OTEL_LOG_USER_PROMPTS`), Agent answers / エージェントの回答 (`OTEL_LOG_ASSISTANT_RESPONSES`), Tool call details /
   ツール実行の詳細 (tool arguments, `OTEL_LOG_TOOL_DETAILS`), and Tool output / ツールの出力内容 (tool results,
   `OTEL_LOG_TOOL_CONTENT`). Prompt and response switches also apply to summaries and screenshot analysis. Text that is off shows as `<REDACTED>`.

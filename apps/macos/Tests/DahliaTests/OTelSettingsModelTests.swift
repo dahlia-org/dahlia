@@ -26,7 +26,7 @@ import Synchronization
             let suite = "OTelSettings-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let account = ProviderAccount.dahlia(connectionID: UUID())
+            let account = ProviderAccount.databricks(connectionID: UUID())
             let gate = LocationGate()
             let collector = OTelCollector(prepare: { _ in
                 _ = await gate.load()
@@ -34,7 +34,7 @@ import Synchronization
                 return OTLPDestination(account: account, endpoints: [:], accessToken: { _ in "test" }, resource: [:], summary: nil)
             }, exportInterval: .seconds(3600))
             let model = OTelSettingsModel(defaults: defaults, collector: collector, loadOptions: {
-                [.init(account: account, name: "Dahlia")]
+                [.init(account: account, name: "Databricks")]
             })
             let view = Task {
                 await model.select(account)
@@ -106,14 +106,14 @@ import Synchronization
             let suite = "OTelSettings-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let account = ProviderAccount.dahlia(connectionID: UUID())
+            let account = ProviderAccount.databricks(connectionID: UUID())
             let prepared = Mutex<[ProviderAccount]>([])
             let collector = OTelCollector(prepare: { account in
                 prepared.withLock { $0.append(account) }
                 return nil
             })
             let model = OTelSettingsModel(defaults: defaults, collector: collector, loadOptions: {
-                [.init(account: account, name: "Dahlia")]
+                [.init(account: account, name: "Databricks")]
             })
             await model.select(account)
             await collector.waitForPreparation()
@@ -125,12 +125,12 @@ import Synchronization
         }
 
         @Test
-        func everyDisplayedDahliaAccountCanBeSelected() async throws {
+        func everyDisplayedAccountCanBeSelected() async throws {
             let suite = "OTelSettings-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let first = ProviderAccount.dahlia(connectionID: UUID())
-            let second = ProviderAccount.dahlia(connectionID: UUID())
+            let first = ProviderAccount.databricks(connectionID: UUID())
+            let second = ProviderAccount.databricks(connectionID: UUID())
             let collector = OTelCollector(prepare: { _ in nil })
             let model = OTelSettingsModel(defaults: defaults, collector: collector, loadOptions: {
                 [.init(account: first, name: "First"), .init(account: second, name: "Second")]

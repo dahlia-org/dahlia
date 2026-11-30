@@ -1968,38 +1968,16 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var noWorkspaceSelected: String { String(localized: "No workspace selected", bundle: bundle) }
     static var dahliaAccount: String { String(localized: "Dahlia Account", bundle: bundle) }
 
-    static var continueWithLocalAccount: String { String(localized: "Continue with Local Account", bundle: bundle) }
-    static var orContinueWithoutSigningIn: String { String(localized: "Or continue without signing in", bundle: bundle) }
-    static var dahliaServerNotConfigured: String { String(localized: "Dahlia Server is not configured.", bundle: bundle) }
     static var dahliaNotSignedIn: String { String(localized: "Not signed in", bundle: bundle) }
     static var dahliaWaitingForBrowser: String { String(localized: "Waiting for browser sign-in…", bundle: bundle) }
     static var dahliaSignIn: String { String(localized: "Sign In", bundle: bundle) }
-    static var dahliaSignInDescription: String { String(
-        localized: "Connect to Dahlia Cloud or an existing Dahlia Server.",
-        bundle: bundle
-    ) }
-    static var signInToDahliaCloud: String { String(localized: "Sign In to Dahlia Cloud", bundle: bundle) }
-    static var dahliaCloudComingSoon: String { String(localized: "Dahlia Cloud (Coming Soon)", bundle: bundle) }
-    static var orConnectToServer: String { String(localized: "Or connect to a server", bundle: bundle) }
-    static var serverURL: String { String(localized: "Server URL", bundle: bundle) }
-    static var connect: String { String(localized: "Connect", bundle: bundle) }
-    static var dahliaUnknownAccount: String { String(localized: "Dahlia account", bundle: bundle) }
     static var dahliaCloudBrowserCouldNotOpen: String { String(localized: "The sign-in page could not be opened.", bundle: bundle) }
     static var dahliaAuthorizationTimedOut: String { String(localized: "Dahlia sign-in timed out.", bundle: bundle) }
     static var dahliaUnexpectedResponse: String { String(localized: "Dahlia returned an unexpected response.", bundle: bundle) }
     static var dahliaCloudInvalidTokenResponse: String { String(localized: "Dahlia OAuth returned an invalid token response.", bundle: bundle) }
-    static var dahliaCloudInvalidSessionResponse: String { String(localized: "Dahlia Server returned an invalid session response.", bundle: bundle) }
     static var dahliaAuthorizationDenied: String { String(localized: "Dahlia sign-in was not authorized.", bundle: bundle) }
     static var dahliaCredentialStorageFailed: String { String(
         localized: "Dahlia credentials could not be saved securely.",
-        bundle: bundle
-    ) }
-    static var dahliaConnectionAlreadyExists: String { String(
-        localized: "A Dahlia connection already exists for this server.",
-        bundle: bundle
-    ) }
-    static var dahliaCloudAccountChanged: String { String(
-        localized: "Sign in with the same Dahlia account, or add a new connection.",
         bundle: bundle
     ) }
 
@@ -3228,8 +3206,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var howItWorksProvidersCalendarUsage: String { String(localized: "help.howItWorks.providers.calendarUsage", bundle: bundle) }
     static var howItWorksProvidersStorageUsage: String { String(localized: "help.howItWorks.providers.storageUsage", bundle: bundle) }
     static var howItWorksProvidersDatabricksCaption: String { String(localized: "help.howItWorks.providers.databricksCaption", bundle: bundle) }
-    static var howItWorksProvidersDahlia: String { String(localized: "help.howItWorks.providers.dahlia", bundle: bundle) }
-    static var howItWorksProvidersDahliaCaption: String { String(localized: "help.howItWorks.providers.dahliaCaption", bundle: bundle) }
     static var howItWorksProvidersGoogleCaption: String { String(localized: "help.howItWorks.providers.googleCaption", bundle: bundle) }
     static var howItWorksProvidersSubscriptionCaption: String { String(localized: "help.howItWorks.providers.subscriptionCaption", bundle: bundle) }
     static var howItWorksProvidersUsageTitle: String { String(localized: "help.howItWorks.providers.usageTitle", bundle: bundle) }

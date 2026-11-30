@@ -187,7 +187,7 @@ struct BackupSettingsView: View {
             switch storage.destination {
             case .google: Text(L10n.backupStorageGoogleDescription)
             case .databricks: Text(L10n.backupStorageDatabricksDescription)
-            case .dahlia, nil: Text(L10n.backupStorageThisMacOnlyDescription)
+            case nil: Text(L10n.backupStorageThisMacOnlyDescription)
             }
         }
     }

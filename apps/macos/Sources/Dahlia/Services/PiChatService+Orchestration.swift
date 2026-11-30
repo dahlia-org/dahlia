@@ -160,7 +160,7 @@ extension PiChatService {
                 let text = try notificationText(runs, accountID: accountID)
                 let parent = try history().thread(id: requester, accountID: accountID)
                 let id = UUID.v7()
-                var run = try ChatRunRecord(
+                var run = ChatRunRecord(
                     id: id,
                     threadID: requester,
                     rootRunID: first.rootRunID,

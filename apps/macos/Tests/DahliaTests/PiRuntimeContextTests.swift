@@ -124,16 +124,10 @@ struct PiRuntimeContextTests {
     }
 
     @Test
-    func dahliaGatewayActivatesWithoutReachingItsServer() async throws {
+    func activationRemovesTheRetiredDahliaServerProvider() async throws {
         let pi = TestPiRuntime { _ in TestPiTransport() }
         defer { try? FileManager.default.removeItem(at: pi.rootURL) }
         let database = try AppDatabaseManager(path: ":memory:")
-        let connectionID = UUID.v7()
-        try await database.dbQueue.write { db in
-            try DahliaAccountConnectionRecord(
-                id: connectionID, origin: "https://offline.dahlia.test", clientID: "test", createdAt: .now
-            ).insert(db)
-        }
         let locator = PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL)
         let coordinator = PiRuntimeContextCoordinator(
             agentLocator: locator,
@@ -143,32 +137,14 @@ struct PiRuntimeContextTests {
         )
         await coordinator.configure(dbQueue: database.dbQueue)
         let modelsURL = try locator.agentURL().appending(path: "models.json")
-
-        // Activation records the Server URL without any network request; models are fetched when listed.
-        try await ProviderAccountDirectory.$connections.withValue([]) {
-            try await ProviderAccountDirectory.$dahliaConnections.withValue([connectionID]) {
-                try await coordinator.activate()
-            }
-        }
-
-        let written = try String(contentsOf: modelsURL, encoding: .utf8)
-        #expect(written.contains(#""models":[]"#))
-        #expect(PiProviderConfiguration.dahliaBaseURL(agentURL: modelsURL.deletingLastPathComponent())?.absoluteString
-            == "https://offline.dahlia.test/api/v1")
+        try FileManager.default.createDirectory(at: modelsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"{"providers":{"dahlia":{"baseUrl":"https://offline.dahlia.test/api/v1","models":[{"id":"kept"}]}}}"#.utf8)
             .write(to: modelsURL)
+
         try await ProviderAccountDirectory.$connections.withValue([]) {
-            try await ProviderAccountDirectory.$dahliaConnections.withValue([connectionID]) {
-                try await coordinator.providerAccountsDidChange()
-            }
+            try await coordinator.activate()
         }
-        #expect(try String(contentsOf: modelsURL, encoding: .utf8).contains("kept"))
-        // Signing out removes the Gateway's models.
-        try await ProviderAccountDirectory.$connections.withValue([]) {
-            try await ProviderAccountDirectory.$dahliaConnections.withValue([]) {
-                try await coordinator.providerAccountsDidChange()
-            }
-        }
+
         #expect(try !String(contentsOf: modelsURL, encoding: .utf8).contains("offline.dahlia.test"))
     }
 }

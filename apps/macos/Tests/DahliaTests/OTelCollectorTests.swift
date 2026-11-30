@@ -247,22 +247,6 @@ import Synchronization
         }
 
         @Test
-        func dahliaServerLaunchNeverIncludesOptedInContent() async throws {
-            let account = ProviderAccount.dahlia(connectionID: UUID())
-            let (collector, session) = collector([account: destination(account: account)], content: Set(OTelContent.allCases))
-            await collector.apply(account)
-            await collector.waitForPreparation()
-            for mode in ["chat", "summary"] {
-                let launch = try #require(await collector.piLaunch(mode: mode, profile: "interactive", managedPi: false))
-                #expect(OTelContent.allCases.allSatisfy { launch.environment[$0.environmentKey] == "0" })
-                if mode == "chat" {
-                    #expect(await collector.isCurrentChatLaunch(secret: launch.secret))
-                }
-            }
-            await finish(session, collector)
-        }
-
-        @Test
         func revocationAfterTaskCreationRemovesThePrivatePacketBeforeResume() async throws {
             let account = ProviderAccount.databricks(connectionID: UUID())
             let current = Mutex<OTelCollector?>(nil)
@@ -332,7 +316,7 @@ import Synchronization
         @Test
         func switchingDestinationsDropsEverythingMadeForThePreviousOne() async throws {
             let first = ProviderAccount.databricks(connectionID: UUID())
-            let second = ProviderAccount.dahlia(connectionID: UUID())
+            let second = ProviderAccount.databricks(connectionID: UUID())
             let otherHost = "otel-other-\(UUID().uuidString.lowercased()).example"
             let (collector, session) = collector([first: destination(on: otherHost), second: destination()])
             await collector.apply(first)

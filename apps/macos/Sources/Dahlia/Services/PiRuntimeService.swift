@@ -52,7 +52,6 @@ actor PiRuntimeService {
     private let collector: OTelCollector
     private let prepareTelemetry: @Sendable (LaunchOptions) async -> OTelCollector.PiLaunch?
     private let tokenResolver: TokenResolver
-    private let dahliaCatalog: @Sendable (URL, String) async throws -> JSONValue
     private let modelChoices: @Sendable () -> [String: Bool]
     private let gatewayWorkspaces: @Sendable () -> [AgentMCPProvider]
     private var connections: [ObjectIdentifier: (connection: PiRPCConnection, mode: LaunchOptions.Mode, prompts: PiPromptFiles)] = [:]
@@ -79,9 +78,6 @@ actor PiRuntimeService {
         collector: OTelCollector = .shared,
         prepareTelemetry: (@Sendable (LaunchOptions) async -> OTelCollector.PiLaunch?)? = nil,
         tokenResolver: @escaping TokenResolver = PiRuntimeService.resolveToken,
-        dahliaCatalog: @escaping @Sendable (URL, String) async throws -> JSONValue = {
-            try await PiProviderConfiguration.fetchDahliaCatalog(baseURL: $0, token: $1)
-        },
         modelChoices: @escaping @Sendable () -> [String: Bool] = { AgentModelSettings.choices() },
         gatewayWorkspaces: @escaping @Sendable () -> [AgentMCPProvider] = {
             AgentMCPSettings.load().providers.filter { !$0.isAccount }
@@ -98,7 +94,6 @@ actor PiRuntimeService {
             )
         }
         self.tokenResolver = tokenResolver
-        self.dahliaCatalog = dahliaCatalog
         self.modelChoices = modelChoices
         self.gatewayWorkspaces = gatewayWorkspaces
     }
@@ -347,13 +342,12 @@ actor PiRuntimeService {
     /// One Pi listing per account at a time, joined by every caller and cancelled when every caller is. A listing
     /// that started before an invalidation (a sign-in, a model switch in Agents settings) is neither cached nor
     /// returned: its callers list again, so a slower old listing cannot replace a newer one. An empty list (nothing
-    /// signed in, Server unreachable) is listed again next time.
+    /// signed in, gateway unreachable) is listed again next time.
     private func listedModels(forceRefresh: Bool) async throws -> [AIModel] {
         if !forceRefresh, let cachedModels { return cachedModels }
         let generation = modelGeneration
         let load = modelLoad?.task ?? Task {
-            await self.refreshDahliaCatalog()
-            return try await self.availableModels()
+            try await self.availableModels()
         }
         if gatewayRefresh == nil {
             gatewayRefresh = Task { await self.refreshGateways() }
@@ -394,25 +388,6 @@ actor PiRuntimeService {
     private func notifyModelsDidChange() {
         Self.modelsGeneration.withLock { $0 += 1 }
         NotificationCenter.default.post(name: Self.modelsDidChange, object: nil)
-    }
-
-    /// Fetches the Dahlia Server's model list into `models.json`. Failure keeps the last list.
-    private func refreshDahliaCatalog() async {
-        let generation = modelGeneration
-        let configuration = contextStore.configuration
-        guard configuration.isConfigured, let account = configuration.providers["dahlia"],
-              let baseURL = configuration.dahliaBaseURL,
-              let agentURL = try? agentLocator.agentURL(),
-              let token = try? await tokenResolver(account),
-              contextStore.isConfigured, contextStore.configuration.providers["dahlia"] == account,
-              let catalog = try? await dahliaCatalog(baseURL, token),
-              let providers = try? PiProviderConfiguration.dahliaProvider(baseURL: baseURL, catalog: catalog)
-        else { return }
-        let current = contextStore.configuration
-        guard generation == modelGeneration, current.isConfigured,
-              current.providers["dahlia"] == account, current.dahliaBaseURL == baseURL,
-              ProviderAccountDirectory.accounts.contains(account) else { return }
-        try? PiProviderConfiguration.write(providers, agentURL: agentURL)
     }
 
     // MARK: Unity AI Gateway models
@@ -1093,8 +1068,6 @@ actor PiRuntimeService {
     nonisolated static func resolveToken(_ account: ProviderAccount) async throws -> String {
         switch account {
         case .google: throw AIConfigurationError.accountNotReady
-        case let .dahlia(connectionID):
-            try await DahliaCloudTokenServiceRegistry.shared.validAccessToken(connectionID: connectionID)
         case let .databricks(connectionID):
             try await DatabricksOAuthService.shared.accessToken(connectionID: connectionID)
         }

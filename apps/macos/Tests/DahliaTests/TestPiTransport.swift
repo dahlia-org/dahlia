@@ -198,7 +198,6 @@ struct TestPiRuntime {
 
     init(
         tokenResolver: @escaping PiRuntimeService.TokenResolver = { _ in "test-token" },
-        dahliaCatalog: @escaping @Sendable (URL, String) async throws -> JSONValue = { _, _ in .object(["data": .array([])]) },
         modelChoices: @escaping @Sendable () -> [String: Bool] = {
             // Runtime fixtures explicitly enable their synthetic and legacy models, like a user's saved choices.
             Dictionary(uniqueKeysWithValues: [
@@ -216,9 +215,7 @@ struct TestPiRuntime {
         let rootURL = FileManager.default.temporaryDirectory
             .appending(path: "dahlia-pi-test-\(UUID().uuidString)", directoryHint: .isDirectory)
         let contextStore = contextStore ?? PiRuntimeContextStore()
-        contextStore.apply(providers:
-            (ProviderAccountDirectory.connections ?? []).map { .databricks(connectionID: $0.id) }
-                + (ProviderAccountDirectory.dahliaConnections?.first.map { [.dahlia(connectionID: $0)] } ?? []))
+        contextStore.apply(providers: (ProviderAccountDirectory.connections ?? []).map { .databricks(connectionID: $0.id) })
         let launches = LaunchLog()
         self.rootURL = rootURL
         self.launches = launches
@@ -241,7 +238,6 @@ struct TestPiRuntime {
             },
             collector: collector,
             tokenResolver: tokenResolver,
-            dahliaCatalog: dahliaCatalog,
             modelChoices: modelChoices,
             gatewayWorkspaces: gatewayWorkspaces
         )
