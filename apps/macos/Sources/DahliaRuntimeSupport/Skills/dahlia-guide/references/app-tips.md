@@ -174,6 +174,16 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
+- Back / 戻る and Forward / 進む track the main area's locations, including chats opened from Tasks, notifications,
+  and learning Settings. They do not track side-panel changes or change whether the panel is open. Full-screen Chat
+  temporarily hides the panel; leaving it restores the previous open or closed state. Switching Workspaces keeps chat
+  history entries and removes the previous Workspace's Meeting, Project, and Omnigent locations.
+- If Back or Forward returns to a chat open in a separate window, it moves that same chat back into the main area
+  and closes the separate window, keeping its draft and any reply in progress. Selecting it from the sidebar still
+  brings its existing window forward.
+- Selecting a saved chat inside a separate window switches to it immediately while its history loads. Closing the
+  window during loading closes that selected chat's window as well. Moving it to the main area with Back or Forward
+  keeps loading its history there.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /

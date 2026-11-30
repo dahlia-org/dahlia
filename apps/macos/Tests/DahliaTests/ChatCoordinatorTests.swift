@@ -340,28 +340,31 @@ import Foundation
             #expect(!coordinator.isDockedVisible)
         }
 
-        @Test
-        func fullScreenNewChatKeepsDockedSidebarHidden() {
+        /// The full-screen chat hides the side panel in the view; leaving it shows the panel as the user left it.
+        @Test(arguments: [false, true])
+        func fullScreenNewChatKeepsTheSidePanelChoice(wasVisible: Bool) {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())
-            coordinator.showDocked()
+            if wasVisible { coordinator.showDocked() }
 
+            coordinator.enterFullScreen(workspaceID: nil)
             coordinator.newDockedChat(showDockedSidebar: false)
 
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible == wasVisible)
         }
 
-        @Test
-        func fullScreenHistorySelectionKeepsDockedSidebarHidden() async {
+        @Test(arguments: [false, true])
+        func fullScreenHistorySelectionKeepsTheSidePanelChoice(wasVisible: Bool) async {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())
-            coordinator.showDocked()
+            if wasVisible { coordinator.showDocked() }
 
+            coordinator.enterFullScreen(workspaceID: nil)
             let selectedID = await coordinator.openHistoryThread(
                 Self.threadSummary(id: "full-screen-history"),
                 showDockedSidebar: false
             )
 
             #expect(coordinator.session(for: selectedID)?.backendThreadID == "full-screen-history")
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible == wasVisible)
         }
 
         @Test
@@ -600,6 +603,69 @@ import Foundation
             #expect(!coordinator.isDockedVisible)
         }
 
+        @Test(arguments: [false, true])
+        func historyReattachesTheLearningPromptsOriginWithoutLosingItsDraft(hasActiveReply: Bool) async throws {
+            let service = CoordinatorTestChatService(blocksTurn: hasActiveReply)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = Self.workspace(name: "Learning origin")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            #expect(coordinator.dockedLocation == .chat)
+            let thread = Self.threadSummary(id: "learning-origin")
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
+            let previous = coordinator.dockedSession
+            let location = coordinator.dockedLocation
+            if hasActiveReply {
+                previous.draft = "Original prompt"
+                previous.sendDraft()
+                try #require(await pollUntil { previous.activeTurnID != nil })
+            }
+            let originalTurnID = previous.activeTurnID
+            previous.draft = "Unsent work"
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.resetNavigationHistory(to: location)
+            navigation.recordNavigation(to: .chat)
+
+            #expect(coordinator.sendInNewDockedChat("Learning prompt", showDockedSidebar: false) == previous.id)
+            let learningSession = coordinator.dockedSession
+            coordinator.dockedSession.stop()
+            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            await navigation.goBack(validatingWith: { destination in
+                guard case let .chatThread(accountID, threadID) = destination else { return false }
+                return await coordinator.canRestoreThread(id: threadID, accountID: accountID)
+            }, restoringWith: { _ in })
+            #expect(navigation.currentLocation == location)
+
+            let restoredID = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
+            coordinator.detachedWindowClosed(sessionID: restoredID)
+
+            #expect(restoredID == previous.id)
+            #expect(coordinator.dockedSession === previous)
+            #expect(coordinator.dockedLocation == location)
+            #expect(!coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(previous.draft == "Unsent work")
+            #expect(!previous.isReleased)
+            #expect(navigation.canGoForward)
+            if hasActiveReply {
+                #expect(previous.activeTurnID == originalTurnID)
+                #expect(previous.hasPendingGenerationWork)
+                await service.yieldBlockedEvent(.delta(itemID: "reply", text: "Still streaming"))
+                try #require(await pollUntil { previous.messages.contains { $0.text.contains("Still streaming") } })
+                await service.completeBlockedTurn()
+                try #require(await pollUntil { !previous.hasPendingGenerationWork })
+                #expect(previous.draft == "Unsent work")
+            }
+
+            // Going Forward must not discard the draft, and the closing window may report after navigation has moved on.
+            _ = await coordinator.openHistoryThread(Self.threadSummary(id: "another-thread"), showDockedSidebar: false)
+            coordinator.detachedWindowClosed(sessionID: previous.id)
+            #expect(coordinator.session(for: previous.id) === previous)
+            #expect(!previous.isReleased)
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
+            #expect(coordinator.dockedSession === previous)
+            #expect(previous.draft == "Unsent work")
+            try #require(await pollUntil { !learningSession.hasPendingGenerationWork })
+        }
+
         @Test
         func detachedHistorySelectionStaysDetached() async {
             let service = CoordinatorTestChatService()
@@ -618,6 +684,99 @@ import Foundation
             // The sidebar checks this before switching the main area, so a detached thread leaves it alone.
             #expect(coordinator.detachedSessionID(showingThread: thread.id) == selectedID)
             #expect(coordinator.detachedSessionID(showingThread: "other-thread") == nil)
+        }
+
+        @Test(arguments: ["backToOrigin", "reattachSelection", "close", "replace"])
+        func detachedHistorySelectionOwnsItsWindowBeforeLoading(action: String) async throws {
+            let service = CoordinatorTestChatService()
+            await service.saveInitialHistory()
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let origin = Self.threadSummary(id: "origin")
+            let originID = await coordinator.openHistoryThread(origin)
+            #expect(coordinator.popOutDocked() == originID)
+
+            // The window switches to B synchronously, before ChatView's task can suspend in restoration.
+            let selected = Self.threadSummary(id: "selected")
+            var windowSessionID = coordinator.selectHistoryThreadInDetachedWindow(selected)
+            coordinator.detachedWindowClosed(sessionID: originID)
+            let selectedID = windowSessionID
+            let session = try #require(coordinator.session(for: selectedID))
+            await service.blockNextHistoryRead()
+            let loading = Task { await coordinator.restoreSession(session) }
+            try #require(await pollUntil { await service.isHistoryReadWaiting })
+
+            switch action {
+            case "backToOrigin":
+                _ = await coordinator.openHistoryThread(origin, showDockedSidebar: false, reattachDetachedSession: true)
+                #expect(coordinator.dockedSession.backendThreadID == origin.id)
+                #expect(coordinator.detachedSessionIDs.contains(windowSessionID))
+            case "reattachSelection":
+                _ = await coordinator.openHistoryThread(selected, showDockedSidebar: false, reattachDetachedSession: true)
+                coordinator.detachedWindowClosed(sessionID: windowSessionID)
+                #expect(coordinator.dockedSessionID == selectedID)
+            case "replace":
+                windowSessionID = coordinator.newDetachedChat(replacing: windowSessionID)
+                loading.cancel()
+            default:
+                coordinator.detachedWindowClosed(sessionID: windowSessionID)
+                loading.cancel()
+            }
+            await service.releaseHistoryRead()
+            await loading.value
+
+            if action == "backToOrigin" {
+                #expect(windowSessionID == selectedID)
+                #expect(coordinator.detachedSessionID(showingThread: selected.id) == selectedID)
+            } else {
+                #expect(coordinator.detachedSessionID(showingThread: selected.id) == nil)
+            }
+            if action == "reattachSelection" {
+                #expect(coordinator.dockedSession === session)
+                #expect(!session.isReleased)
+            } else if action != "backToOrigin" {
+                #expect(coordinator.session(for: selectedID) == nil)
+                #expect(session.isReleased)
+            }
+            if action == "replace" {
+                #expect(windowSessionID != selectedID)
+                #expect(coordinator.detachedSessionIDs.contains(windowSessionID))
+            }
+        }
+
+        @Test
+        func reattachedHistoryFinishesLoadingAfterItsDetachedViewIsCancelled() async throws {
+            let service = TestChatService(mode: .complete, delaysLoad: true, respectsLoadCancellation: true)
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let thread = Self.threadSummary(id: "selected")
+            let sessionID = coordinator.selectHistoryThreadInDetachedWindow(thread)
+            let session = try #require(coordinator.session(for: sessionID))
+            let detachedView = Task { await coordinator.restoreSession(session) }
+            try #require(await pollUntil { await service.isLoadWaiting })
+
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
+            coordinator.detachedWindowClosed(sessionID: sessionID)
+            var mainViewStarted = false
+            var mainViewFinished = false
+            let mainView = Task {
+                mainViewStarted = true
+                await coordinator.restoreSession(coordinator.dockedSession)
+                mainViewFinished = true
+            }
+            try #require(await pollUntil { mainViewStarted })
+            #expect(!mainViewFinished)
+            detachedView.cancel()
+            await service.resumeDelayedLoad()
+            await detachedView.value
+            await mainView.value
+
+            #expect(coordinator.dockedSession === session)
+            #expect(!session.isReleased)
+            #expect(!session.needsRestore)
+            #expect(!session.isRestoring)
+            #expect(session.messages.map(\.text) == ["Question", "Final answer"])
+            #expect(session.errorMessage == nil)
+            #expect(await service.resumedThreadIDs == [thread.id])
+            #expect(await service.acquiredThreadLeaseCount == 1)
         }
 
         @Test
@@ -979,7 +1138,7 @@ import Foundation
             let prompts = await service.sentTextBlocks
             let contextNames = prompts.map { ChatPromptCodec.decodeTextBlocks($0).context?.meetingName }
             #expect(contextNames == ["Previous meeting", nil])
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible)
         }
 
         private static func threadSummary(id: String) -> ChatThreadSummary {

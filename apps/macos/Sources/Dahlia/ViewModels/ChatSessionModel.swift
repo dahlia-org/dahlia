@@ -148,6 +148,7 @@ final class ChatSessionModel: Identifiable {
     @ObservationIgnored private var approvalMethodUpdateErrorMessage: String?
     @ObservationIgnored private var approvalMethodSelectionGeneration: UInt = 0
     @ObservationIgnored private var restoreSelectionGeneration: UInt?
+    @ObservationIgnored private var restoreTask: Task<Void, Never>?
     @ObservationIgnored private let workspaceSettings: WorkspaceAISettingsModel
     @ObservationIgnored private var preparedModelsGeneration: Int?
 
@@ -254,11 +255,27 @@ final class ChatSessionModel: Identifiable {
     }
 
     func restore() async {
-        guard !isRestoring else { return }
+        guard !isReleased else { return }
+        if let restoreTask {
+            await restoreTask.value
+            return
+        }
         guard let backendThreadID, messages.isEmpty, !hasPendingGenerationWork else {
             await prepare()
             return
         }
+        // A conversation can move between windows while loading. Its session owns the load,
+        // so cancelling a disappearing view only cancels that caller, not the shared restore.
+        let task = Task {
+            defer { restoreTask = nil }
+            await restoreThread(id: backendThreadID)
+        }
+        restoreTask = task
+        await task.value
+    }
+
+    private func restoreThread(id backendThreadID: String) async {
+        guard !isReleased, !Task.isCancelled else { return }
         if restoreSelectionGeneration == nil {
             restoreSelectionGeneration = approvalMethodSelectionGeneration
         }
@@ -279,8 +296,10 @@ final class ChatSessionModel: Identifiable {
             async let availableModels = service.models(forceRefresh: false)
             async let restoredThread = service.resumeThread(id: backendThreadID)
             let (models, thread) = try await (availableModels, restoredThread)
+            try Task.checkCancellation()
             try await ensureThreadLease(thread.id)
-            guard !hasPendingGenerationWork, messages.isEmpty else { return }
+            try Task.checkCancellation()
+            guard !isReleased, !hasPendingGenerationWork, messages.isEmpty else { return }
             self.models = models
             apply(thread)
             restoreApprovalMethod(
@@ -293,8 +312,9 @@ final class ChatSessionModel: Identifiable {
             didRestoreThread = true
             Task { await self.synchronizeThread() }
         } catch is CancellationError {
-            // The view went away while Pi was still starting; the thread is restored when it is shown again.
+            // Releasing the session cancels its display projection.
         } catch {
+            guard !isReleased else { return }
             errorMessage = error.localizedDescription
         }
     }
@@ -625,6 +645,7 @@ final class ChatSessionModel: Identifiable {
     func release(stoppingRun: Bool = false) {
         guard !isReleased else { return }
         isReleased = true
+        restoreTask?.cancel()
         steerTask?.cancel()
         steerTask = nil
         pendingManualInputs.removeAll()
