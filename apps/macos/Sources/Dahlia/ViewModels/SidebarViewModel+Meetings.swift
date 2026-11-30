@@ -14,6 +14,30 @@ extension SidebarViewModel {
         })
     }
 
+    func meetingHoverCardContent(id meetingId: UUID) async -> (
+        item: MeetingSidebarItem, description: String, projectAppearance: ProjectAppearance?
+    )? {
+        guard let dbQueue else { return nil }
+        return await (try? dbQueue.read { db in
+            guard let workspaceId = try MeetingRecord.fetchOne(db, key: meetingId)?.workspaceId,
+                  let item = try MeetingRepository.fetchMeetingSidebarItems(
+                      ids: [meetingId],
+                      workspaceId: workspaceId,
+                      in: db
+                  ).first else { return nil }
+            let description = try MeetingRepository.fetchMeetingDescription(
+                id: meetingId,
+                workspaceId: workspaceId,
+                in: db
+            )
+            var project = try item.projectId.flatMap { try ProjectRecord.fetchOne(db, key: $0) }
+            if let parentID = project?.parentProjectId {
+                project = try ProjectRecord.fetchOne(db, key: parentID)
+            }
+            return (item: item, description: description ?? "", projectAppearance: project?.appearance)
+        })
+    }
+
     func containsMeeting(id meetingId: UUID) async -> Bool {
         guard let dbQueue,
               let workspaceId = currentWorkspace?.id else { return false }

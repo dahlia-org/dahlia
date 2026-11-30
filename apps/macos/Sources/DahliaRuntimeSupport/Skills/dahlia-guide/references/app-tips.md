@@ -174,6 +174,13 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
+- Meeting context dividers in chat use the same document icon as the Meeting header. Hover over the divider's
+  icon or title to see the sidebar's Meeting information card above or below it, including for a Meeting in
+  another Workspace, with its Project icon and color. You can also activate the divider as a button with the
+  keyboard or VoiceOver; the details remain open until dismissed with Close or Escape, and VoiceOver can read
+  the metadata. Each activation loads fresh details and shows progress. If a Meeting has been deleted or cannot
+  be loaded, explicit activation shows “Meeting unavailable” with the same Close and Escape actions.
+  Project dividers and unsaved Meeting drafts do not show a Meeting information card.
 - Back / 戻る and Forward / 進む track the main area's locations, including chats opened from Tasks, notifications,
   and learning Settings. They do not track side-panel changes or change whether the panel is open. Full-screen Chat
   temporarily hides the panel; leaving it restores the previous open or closed state. Switching Workspaces keeps chat

@@ -26,6 +26,7 @@ struct MeetingSidebarHoverOverlay: View {
                     isActiveRecording: controller.visibleIsActiveRecording,
                     projectAppearance: controller.visibleMeetingProjectAppearance
                 )
+                .accessibilityHidden(true)
                 .onGeometryChange(for: CGSize.self) { geometry in
                     geometry.size
                 } action: { size in

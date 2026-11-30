@@ -41,7 +41,7 @@ struct MeetingSidebarHoverCard: View {
                 .lineLimit(Self.descriptionLineLimit)
         }
         .dahliaSidebarHoverCard()
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .combine)
     }
 
     var durationText: String {
