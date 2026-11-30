@@ -42,6 +42,7 @@ struct MeetingListSidebarView: View {
         Binding(
             get: { renderedMeetingSelection },
             set: { selection in
+                guard viewModel.canChangeDisplayedMeeting else { return }
                 renderedMeetingSelection = selection
                 sidebarViewModel.selectedMeetingIds = selection
                 recordMeetingActivationFromChat(selection)
@@ -146,6 +147,7 @@ struct MeetingListSidebarView: View {
     private var upcomingEventsSection: some View {
         MainSidebarUpcomingEventsSection(
             isShowingSchedule: isShowingUpcomingSchedule,
+            canChangeDisplayedMeeting: viewModel.canChangeDisplayedMeeting,
             openDraftEventID: viewModel.draftMeeting?.linkedCalendarEvent?.displayID,
             onSelectEvent: recordingCoordinator.openCalendarEvent,
             onShowSchedule: onShowUpcomingSchedule,
@@ -287,7 +289,7 @@ struct MeetingListSidebarView: View {
             }
         }
         .contextMenu(forSelectionType: UUID.self) { selection in
-            if canEdit { contextMenu(for: selection) }
+            if canEdit, viewModel.canChangeDisplayedMeeting { contextMenu(for: selection) }
         }
         .environment(\.meetingSidebarRowStyle, MeetingSidebarRowStyle.resolved(rawValue: rowStyleRawValue))
     }
@@ -403,6 +405,7 @@ struct MeetingListSidebarView: View {
             onCancelRename: cancelRename
         )
         .tag(item.meetingId)
+        .disabled(!viewModel.canChangeDisplayedMeeting)
         .accessibilityAction(named: Text(L10n.open)) {
             selectMeeting(item.meetingId)
         }
@@ -424,6 +427,7 @@ struct MeetingListSidebarView: View {
             isExpanded: isExpanded ?? projectGroupIsExpanded(group.key),
             canEditProject: canEdit,
             canCreateMeeting: canEdit && !viewModel.isRecordingStartPending && !viewModel.isFinalizingRecording,
+            canSelectMeeting: viewModel.canChangeDisplayedMeeting,
             showsMeetingDate: mainWindowNavigation.meetingSidebarDisplayMode == .byProject,
             selectedMeetingIDs: renderedMeetingSelection,
             activeRecordingID: viewModel.recordingMeetingId,
@@ -471,7 +475,7 @@ struct MeetingListSidebarView: View {
     }
 
     private func selectMeeting(_ meetingID: UUID) {
-        guard editingMeetingId != meetingID else { return }
+        guard viewModel.canChangeDisplayedMeeting, editingMeetingId != meetingID else { return }
         sidebarViewModel.selectMeeting(meetingID)
         recordMeetingActivationFromChat([meetingID])
     }

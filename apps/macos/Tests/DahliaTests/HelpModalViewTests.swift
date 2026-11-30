@@ -53,6 +53,69 @@
             ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap { scrollViews(in: $0) }
         }
 
+        @Test
+        func recordingNoticesOwnEscapeUntilHelpIsRestored() async throws {
+            let feedback = MeetingNotificationFeedback()
+            let meetings = ["B", "C"].map {
+                DetectedMeeting(title: $0, appName: "Example", bundleIdentifier: "example", calendarEvent: nil)
+            }
+            var closeCount = 0
+            var renderedMeetingIDs: [UUID?] = []
+            let host = NSHostingView(rootView: RecordingNoticeHelpHost(
+                feedback: feedback,
+                onCloseHelp: { closeCount += 1 },
+                onRender: { renderedMeetingIDs.append($0) }
+            ))
+            host.frame = CGRect(x: 0, y: 0, width: 1100, height: 850)
+            let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.close() }
+            window.makeKeyAndOrderFront(nil)
+            host.layoutSubtreeIfNeeded()
+
+            try #require(await pollUntil { !renderedMeetingIDs.isEmpty })
+            feedback.enqueue(meetings[0])
+            feedback.enqueue(meetings[1])
+            for meeting in meetings {
+                try #require(await pollUntil { renderedMeetingIDs.last == meeting.id })
+                host.layoutSubtreeIfNeeded()
+                let escape = try #require(NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                    isARepeat: false, keyCode: 53
+                ))
+                #expect(window.performKeyEquivalent(with: escape))
+                try #require(
+                    await pollUntil { feedback.current?.id != meeting.id },
+                    "Notice: \(meeting.title), Help closes: \(closeCount)"
+                )
+                #expect(closeCount == 0)
+            }
+            try #require(await pollUntil { renderedMeetingIDs.last == .some(nil) })
+            host.layoutSubtreeIfNeeded()
+            let escape = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                isARepeat: false, keyCode: 53
+            ))
+            #expect(window.performKeyEquivalent(with: escape))
+            #expect(await pollUntil { closeCount == 1 })
+        }
+
+        private struct RecordingNoticeHelpHost: View {
+            let feedback: MeetingNotificationFeedback
+            let onCloseHelp: () -> Void
+            let onRender: (UUID?) -> Void
+
+            var body: some View {
+                HelpModalView(onClose: onCloseHelp, onOpenSettings: { _ in })
+                    .modifier(MeetingNotificationFeedbackPresentation(feedback: feedback))
+                    .dahliaModalHost()
+                    .onChange(of: feedback.current?.id, initial: true) { _, id in onRender(id) }
+            }
+        }
+
         @Test(arguments: ["outside", "close", "escape"])
         func dismissesThroughEveryExit(exit: String) async throws {
             var closeCount = 0

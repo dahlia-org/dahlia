@@ -99,7 +99,7 @@ import GRDB
 
             let failureMessage = await viewModel.prepareForTermination()
             #expect(failureMessage != nil)
-            #expect(failureMessage == viewModel.errorMessage)
+            #expect(failureMessage == viewModel.errorMessages[service.meetingId])
 
             try await fixture.database.dbQueue.write { db in
                 try db.execute(sql: "DROP TRIGGER fail_termination_persistence")

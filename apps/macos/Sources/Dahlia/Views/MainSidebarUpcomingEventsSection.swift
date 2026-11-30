@@ -8,6 +8,7 @@ struct MainSidebarUpcomingEventsSection: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var calendarSourceCoordinator = CalendarSourceCoordinator.shared
     let isShowingSchedule: Bool
+    let canChangeDisplayedMeeting: Bool
     /// The event whose unsaved draft meeting is open in the main area.
     let openDraftEventID: String?
     let onSelectEvent: (CalendarEvent) -> Void
@@ -56,6 +57,7 @@ struct MainSidebarUpcomingEventsSection: View {
                     event: event,
                     now: now,
                     isSelected: event.displayID == openDraftEventID,
+                    canSelectEvent: canChangeDisplayedMeeting,
                     canStartRecording: canStartRecording,
                     isAutoRecordingEnabled: calendarAutoRecordingStore.isEnabled(for: event),
                     onSelect: { onSelectEvent(event) },
@@ -76,6 +78,7 @@ struct MainSidebarUpcomingEventsSection: View {
                 .font(.dahliaBody)
             }
             .buttonStyle(.plain)
+            .disabled(!canChangeDisplayedMeeting)
             .listRowInsets(.vertical, 1.5)
             .listRowSeparator(.hidden)
             .help(L10n.calendarScheduleTitle)

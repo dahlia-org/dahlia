@@ -8,6 +8,7 @@ struct MeetingSidebarProjectSection: View {
     let isExpanded: Bool
     let canEditProject: Bool
     let canCreateMeeting: Bool
+    let canSelectMeeting: Bool
     let showsMeetingDate: Bool
     let selectedMeetingIDs: Set<UUID>
     let activeRecordingID: UUID?
@@ -80,6 +81,7 @@ struct MeetingSidebarProjectSection: View {
         } else {
             ForEach(group.meetings) { item in
                 meetingRow(item)
+                    .disabled(!canSelectMeeting)
             }
         }
 

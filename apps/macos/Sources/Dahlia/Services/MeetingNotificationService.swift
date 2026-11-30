@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 @preconcurrency import UserNotifications
 
@@ -19,7 +20,7 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
     /// システムの保留通知数には上限があるため、直近の予定を優先して余裕を残す。
     private static let maximumScheduledCalendarNotifications = 50
 
-    private let notificationCenter: UNUserNotificationCenter
+    private lazy var notificationCenter = UNUserNotificationCenter.current()
     private let popupPresenter = MeetingNotificationPopupPresenter()
     private let calendarPopupScheduler = MeetingCalendarPopupScheduler()
     private var onOpenMeeting: (DetectedMeeting) -> Void = { _ in }
@@ -28,15 +29,14 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
     private var onJoinAndStartRecording: (DetectedMeeting) -> Void = { _ in }
     private var pendingResponses: [(actionIdentifier: String, meeting: DetectedMeeting)] = []
     private var callbacksAreConfigured = false
+    private var canHandleResponse: () -> Bool = { false }
+    private var canStartRecording: () -> Bool = { false }
+    private var onRecordingUnavailable: (DetectedMeeting) -> Void = { _ in }
+    private var responseAvailabilitySubscription: AnyCancellable?
     private var calendarOperationTask: Task<Void, Never>?
     private var notificationAuthorizationTask: Task<Bool, Never>?
     private var activePresentation: MeetingNotificationPresentation?
     private var deliveredCalendarIdentifiers = Set<String>()
-
-    private init(notificationCenter: UNUserNotificationCenter = .current()) {
-        self.notificationCenter = notificationCenter
-        super.init()
-    }
 
     /// Apple の要件に従い、AppDelegate の起動完了コールバック内で呼び出す。
     func install() {
@@ -49,6 +49,10 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
     }
 
     func configure(
+        canHandleResponse: @escaping () -> Bool,
+        canStartRecording: @escaping () -> Bool,
+        responseAvailability: AnyPublisher<Bool, Never>,
+        onRecordingUnavailable: @escaping (DetectedMeeting) -> Void,
         onOpenMeeting: @escaping (DetectedMeeting) -> Void,
         onStartRecording: @escaping (DetectedMeeting) -> Void,
         onJoinMeeting: @escaping (DetectedMeeting) -> Void,
@@ -58,11 +62,30 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
         self.onStartRecording = onStartRecording
         self.onJoinMeeting = onJoinMeeting
         self.onJoinAndStartRecording = onJoinAndStartRecording
+        self.canHandleResponse = canHandleResponse
+        self.canStartRecording = canStartRecording
+        self.onRecordingUnavailable = onRecordingUnavailable
         callbacksAreConfigured = true
+        responseAvailabilitySubscription = responseAvailability
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] isAvailable in
+                if isAvailable { self?.resumePendingResponses() }
+            }
+        resumePendingResponses()
+    }
 
-        let responses = pendingResponses
-        pendingResponses.removeAll()
-        for response in responses {
+    private func resumePendingResponses() {
+        while callbacksAreConfigured, canHandleResponse(), !pendingResponses.isEmpty {
+            let pending = pendingResponses[0]
+            let requiresRecording = pending.actionIdentifier == Self.startRecordingActionIdentifier
+                || pending.actionIdentifier == Self.joinAndStartRecordingActionIdentifier
+            guard !requiresRecording || canStartRecording() else {
+                pendingResponses.removeFirst()
+                onRecordingUnavailable(pending.meeting)
+                continue
+            }
+            let response = pendingResponses.removeFirst()
             perform(actionIdentifier: response.actionIdentifier, meeting: response.meeting)
         }
     }
@@ -505,18 +528,18 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
         try await notificationCenter.add(request)
     }
 
-    private func handleResponse(actionIdentifier: String, payload: String?) {
+    func handleResponse(actionIdentifier: String, payload: String?) {
         guard actionIdentifier != UNNotificationDismissActionIdentifier,
               let payload,
               let meeting = Self.meeting(from: payload)
         else { return }
 
-        guard callbacksAreConfigured else {
-            pendingResponses.append((actionIdentifier, meeting))
-            return
-        }
+        enqueueResponse(actionIdentifier: actionIdentifier, meeting: meeting)
+    }
 
-        perform(actionIdentifier: actionIdentifier, meeting: meeting)
+    private func enqueueResponse(actionIdentifier: String, meeting: DetectedMeeting) {
+        pendingResponses.append((actionIdentifier, meeting))
+        resumePendingResponses()
     }
 
     private func perform(actionIdentifier: String, meeting: DetectedMeeting) {
@@ -532,15 +555,15 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
         }
     }
 
-    private func performPopupAction(
+    func performPopupAction(
         _ popup: MeetingNotificationPopup,
         _ action: MeetingNotificationPopup.Action
     ) {
         action.perform(
             for: popup.meeting,
-            onStartRecording: onStartRecording,
+            onStartRecording: { enqueueResponse(actionIdentifier: Self.startRecordingActionIdentifier, meeting: $0) },
             onJoinMeeting: onJoinMeeting,
-            onJoinAndStartRecording: onJoinAndStartRecording
+            onJoinAndStartRecording: { enqueueResponse(actionIdentifier: Self.joinAndStartRecordingActionIdentifier, meeting: $0) }
         )
     }
 

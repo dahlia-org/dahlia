@@ -1,12 +1,11 @@
 import SwiftUI
 
-struct TranscriptTabView<Header: View, Footer: View>: View {
+struct TranscriptTabView<Header: View>: View {
     @AppStorage(ContentWidth.mainUserDefaultsKey) private var mainContentWidth = ContentWidth.mainDefault
     @ObservedObject var store: TranscriptStore
     let showsTranslatedText: Bool
     let retryInitialMeetingLoad: () -> Void
     @ViewBuilder let header: Header
-    @ViewBuilder let footer: Footer
 
     @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
     @State private var pageLoadTask: Task<Void, Never>?
@@ -52,9 +51,6 @@ struct TranscriptTabView<Header: View, Footer: View>: View {
                     onFollowChange: { store.setFollowingLatest($0) }
                 )
             }
-            footer
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
         }
         .onChange(of: showsTranscriptContent, initial: true) { _, shows in
             if shows { showStart() }

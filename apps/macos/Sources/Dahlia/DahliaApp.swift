@@ -37,6 +37,7 @@ struct DahliaApp: App {
     @State private var appDatabase: AppDatabaseManager?
     @State private var startup: AppStartupModel
     @State private var showWorkspacePicker = true
+    @State private var recordingNotificationFeedback = MeetingNotificationFeedback()
 
     @MainActor
     init() {
@@ -143,6 +144,7 @@ struct DahliaApp: App {
                     )
                 }
             }
+            .modifier(MeetingNotificationFeedbackPresentation(feedback: recordingNotificationFeedback))
             .dahliaModalHost()
             .modifier(DatabricksSignOutPresentation())
             .dahliaAppearance()
@@ -495,6 +497,16 @@ struct DahliaApp: App {
             recordingCoordinator?.stopRecording()
         }
         MeetingNotificationService.shared.configure(
+            canHandleResponse: { [weak viewModel] in viewModel?.canChangeDisplayedMeeting ?? false },
+            canStartRecording: { [weak viewModel] in viewModel?.canBeginRecording ?? false },
+            responseAvailability: viewModel.$isRecordingStartPending
+                .combineLatest(viewModel.$isFinalizingRecording)
+                .map { !$0 && !$1 }
+                .eraseToAnyPublisher(),
+            onRecordingUnavailable: { meeting in
+                recordingNotificationFeedback.enqueue(meeting)
+                mainWindowNavigation.openMeetings()
+            },
             onOpenMeeting: { meeting in
                 handleDetectedMeeting(meeting, in: db, startTranscription: false)
             },
@@ -527,7 +539,8 @@ struct DahliaApp: App {
         in db: AppDatabaseManager,
         startTranscription: Bool
     ) {
-        guard startup.isReady, !startup.isTerminating,
+        guard viewModel.canChangeDisplayedMeeting,
+              startup.isReady, !startup.isTerminating,
               let workspace = AppSettings.shared.currentWorkspace else { return }
         mainWindowNavigation.openMeetings()
 
@@ -549,7 +562,7 @@ struct DahliaApp: App {
                     return
                 }
             } catch {
-                viewModel.errorMessage = error.localizedDescription
+                viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
                 ErrorReportingService.capture(error, context: ["source": "calendarMeetingResolution"])
                 return
             }
@@ -596,7 +609,7 @@ struct DahliaApp: App {
         do {
             ctx = try meetingContext(for: meetingId, in: db, workspace: workspace)
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: meetingId)
             ErrorReportingService.capture(error, context: ["source": "meetingContext"])
             return
         }

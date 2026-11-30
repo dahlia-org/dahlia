@@ -96,6 +96,10 @@ import Synchronization
                 throw CancellationError()
             })
             try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
+            #expect(viewModel.errorMessage == nil)
+            viewModel.currentMeetingId = fixture.second.id
+            #expect(viewModel.errorMessage == nil)
+            viewModel.currentMeetingId = fixture.first.id
             #expect(viewModel.errorMessage == L10n.processingDataUnreadable)
             #expect(viewModel.summaryGenerationJobs.count == 2)
             #expect(!viewModel.summaryGenerationJobs.contains { !$0.hasFailure })
@@ -282,7 +286,10 @@ import Synchronization
                 }
             }
             viewModel.dismissSummaryGenerationJob(processing.id)
-            try #require(await waitUntil { viewModel.errorMessage != nil })
+            try #require(await waitUntil { viewModel.errorMessages[fixture.first.id] != nil })
+            viewModel.currentMeetingId = fixture.second.id
+            #expect(viewModel.errorMessage == nil)
+            viewModel.currentMeetingId = fixture.first.id
             #expect(viewModel.errorMessage == L10n.processingFailureDismissalFailed)
             #expect(viewModel.summaryGenerationJobs.count == 1)
             #expect(viewModel.summaryGenerationJobs.first?.hasFailure == (stage == .failed))

@@ -58,8 +58,7 @@ final class RecordingCoordinator {
         mainWindowNavigation.showMeetings()
         guard canStartNewMeeting,
               let dbQueue = sidebarViewModel.dbQueue,
-              let workspace = sidebarViewModel.currentWorkspace,
-              let reservation = viewModel.reserveRecordingStart() else {
+              let workspace = sidebarViewModel.currentWorkspace else {
             openMainWindowOnFailure(if: opensMainWindowOnFailure)
             return
         }
@@ -72,6 +71,11 @@ final class RecordingCoordinator {
 
         if !shouldUseDraftMeeting, !preservesDraftUntilStart {
             viewModel.clearCurrentMeeting()
+            sidebarViewModel.clearMeetingSelection()
+        }
+        guard let reservation = viewModel.reserveRecordingStart() else {
+            openMainWindowOnFailure(if: opensMainWindowOnFailure)
+            return
         }
 
         Task {
@@ -148,6 +152,7 @@ final class RecordingCoordinator {
     }
 
     func openCalendarEvent(_ event: CalendarEvent) {
+        guard viewModel.canChangeDisplayedMeeting else { return }
         mainWindowNavigation.openMeetings()
         guard isAppReady(), let dbQueue = sidebarViewModel.dbQueue,
               let workspace = sidebarViewModel.currentWorkspace else { return }
@@ -162,7 +167,7 @@ final class RecordingCoordinator {
                 return
             }
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
             ErrorReportingService.capture(error, context: ["source": "calendarEventSelection"])
             return
         }
@@ -250,7 +255,7 @@ final class RecordingCoordinator {
             }
             item = fetchedItem
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: meetingId)
             ErrorReportingService.capture(error, context: ["source": "recordingAppendTarget"])
             openMainWindowOnFailure(if: opensMainWindowOnFailure)
             return false
@@ -314,7 +319,7 @@ final class RecordingCoordinator {
                 )
             }
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
             ErrorReportingService.capture(error, context: ["source": "calendarEventRecording"])
             return false
         }

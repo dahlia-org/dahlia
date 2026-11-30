@@ -15,6 +15,30 @@ import os
     struct CaptionViewModelTests {
         private let testWorkspaceURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
 
+        @Test
+        func errorMessageShowsOnlyOnTheMeetingItConcernsUntilDismissed() {
+            let viewModel = CaptionViewModel(
+                availableInputDevicesProvider: { [] },
+                defaultInputDeviceIDProvider: { nil }
+            )
+            let failedMeetingId = UUID.v7()
+            viewModel.currentMeetingId = failedMeetingId
+            viewModel.setErrorMessage("capture failed", meetingId: failedMeetingId)
+            #expect(viewModel.errorMessage == "capture failed")
+
+            viewModel.currentMeetingId = UUID.v7()
+            #expect(viewModel.errorMessage == nil)
+            viewModel.setErrorMessage("speech unavailable", meetingId: nil)
+            #expect(viewModel.errorMessage == "speech unavailable")
+
+            viewModel.currentMeetingId = failedMeetingId
+            #expect(viewModel.errorMessage == "capture failed")
+            viewModel.dismissErrorMessage()
+            #expect(viewModel.errorMessage == "speech unavailable")
+            viewModel.dismissErrorMessage()
+            #expect(viewModel.errorMessage == nil)
+        }
+
         @Test(arguments: [ScreenshotCaptureSource.none, .window(42), .entireDesktop], [false, true])
         func manualScreenshotSelectionCancelsAutomaticSelection(
             source: ScreenshotCaptureSource,
@@ -675,8 +699,8 @@ import os
             )
             viewModel.updateDraftMeetingTitle("Edited design review")
             let reportedStartFailure = OSAllocatedUnfairLock(initialState: false)
-            let errorObservation = viewModel.$errorMessage.sink { errorMessage in
-                if errorMessage != nil {
+            let errorObservation = viewModel.$recordingStartFailures.sink { failures in
+                if !failures.isEmpty {
                     reportedStartFailure.withLock { $0 = true }
                 }
             }

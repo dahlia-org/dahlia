@@ -48,6 +48,16 @@ See `summary-generation.md` for how screenshots reach a summary.
 
 - Start or stop with the Record button or Cmd+Shift+R. With a Meeting selected, recording appends to it; otherwise a
   new Meeting starts. Cmd+N creates a new Meeting.
+- During recording startup and finalization, Meeting selection and Show All / すべて表示 are unavailable. The current Meeting or draft
+  is preserved, including when startup fails. You can still edit the draft title; committed changes are saved with
+  the Meeting. Projects and Chat remain available without discarding the recording target.
+- Meeting notification actions that change the displayed Meeting wait until startup or finalization finishes.
+  A recording action that cannot start afterward shows a notice without opening its Meeting or conference link;
+  finish the current recording or enable an audio source, then retry. Open-only actions can resume while recording continues.
+  If several recording actions are rejected, acknowledge each notice in order. Closing a notice dismisses only that Meeting's notice;
+  later notices remain available, including ones received while a notice is already open.
+  Escape closes the front notice. Help stays open behind it and becomes available again after all notices are closed.
+  Join / 参加 and conference-link menu actions remain available without starting another recording.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
@@ -325,6 +335,15 @@ Cmd+, Settings · Cmd+N new Meeting · Cmd+Shift+R record · Cmd+F search · Cmd
 forward · Cmd+1–5 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 
 ## Troubleshooting
+
+Meeting error banners stay at the bottom of the detail pane across tabs. A Meeting-specific error appears only
+while that Meeting is open, including errors from a recording continuing in the background. Use its Close / 閉じる
+button to dismiss the message; dismissing does not retry or repair the failed operation. Errors without a Meeting
+remain visible when switching Meetings until dismissed.
+Recording-start failures have their own dismissible banners. A failed append or draft start stays with that Meeting
+or draft; opening or starting another Meeting does not clear it. A successful retry clears only the failure for its
+start target. A failed new or quick recording has no surviving Meeting target, so its banner appears at the bottom
+of the main pane, including the schedule or a preserved draft, and is hidden while a saved Meeting is open.
 
 | Symptom | Check |
 | --- | --- |

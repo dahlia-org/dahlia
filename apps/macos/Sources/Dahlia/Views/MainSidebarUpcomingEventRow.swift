@@ -4,6 +4,7 @@ struct MainSidebarUpcomingEventRow: View {
     let event: CalendarEvent
     let now: Date
     let isSelected: Bool
+    let canSelectEvent: Bool
     let canStartRecording: Bool
     let isAutoRecordingEnabled: Bool
     let onSelect: () -> Void
@@ -39,6 +40,7 @@ struct MainSidebarUpcomingEventRow: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .disabled(!canSelectEvent)
             .focused($focusedControl, equals: .event)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(isSelected ? .isSelected : [])

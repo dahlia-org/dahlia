@@ -58,8 +58,10 @@ struct MultipleMeetingSelectionView: View {
                 .disabled(!sidebarViewModel.canEditCurrentWorkspace)
 
                 Button(L10n.clear) {
+                    guard viewModel.canChangeDisplayedMeeting else { return }
                     sidebarViewModel.clearMeetingSelection()
                 }
+                .disabled(!viewModel.canChangeDisplayedMeeting)
             }
             .buttonStyle(.dahlia())
         }

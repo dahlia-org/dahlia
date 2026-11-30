@@ -6,8 +6,8 @@
 
     @MainActor
     struct MainSidebarUpcomingEventRowTests {
-        @Test(arguments: [false, true])
-        func highlightedSpaceSelectsEvent(hasConferenceLink: Bool) async throws {
+        @Test(arguments: [false, true], [false, true])
+        func eventClicksRespectNavigationAvailability(hasConferenceLink: Bool, canSelectEvent: Bool) async throws {
             var selections = 0
             var joins = 0
             let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -18,7 +18,7 @@
                 conferenceURI: hasConferenceLink ? URL(string: "https://meet.google.com/abc") : nil
             )
             let host = NSHostingView(rootView: MainSidebarUpcomingEventRow(
-                event: event, now: start, isSelected: false, canStartRecording: true,
+                event: event, now: start, isSelected: false, canSelectEvent: canSelectEvent, canStartRecording: true,
                 isAutoRecordingEnabled: false, onSelect: { selections += 1 }, onJoin: { joins += 1 },
                 onOpenMeetingLink: {}, onSetAutoRecording: { _ in }
             )
@@ -37,6 +37,12 @@
 
             // The reserved time area selects the event while the hover actions are hidden.
             try click(x: 250, in: window)
+            if !canSelectEvent {
+                try click(x: 50, in: window)
+                #expect(selections == 0)
+                #expect(joins == 0)
+                return
+            }
             #expect(await pollUntil(timeout: .seconds(2)) { selections == 1 })
             #expect(joins == 0)
 

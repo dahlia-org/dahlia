@@ -71,8 +71,6 @@ struct ControlPanelView: View {
                     retryInitialMeetingLoad: viewModel.retryInitialMeetingLoad
                 ) {
                     pageHeader
-                } footer: {
-                    pageFooter
                 }
             case .screenshots:
                 screenshotsTabContent
@@ -83,7 +81,6 @@ struct ControlPanelView: View {
                     VStack(spacing: 0) {
                         pageHeader
                         tabContent
-                        pageFooter
                     }
                     .frame(maxWidth: mainContentWidth.maxWidth)
                     .frame(maxWidth: .infinity)
@@ -93,12 +90,18 @@ struct ControlPanelView: View {
         .frame(minWidth: MainSidebarLayout.minimumDetailWidth, minHeight: 500)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onPreferenceChange(DocumentEditorErrorPreferenceKey.self) { notesEditorError = $0 }
+        // Pinned below every tab so a banner stays visible however far the tab's content scrolls.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selectedTab == .notes, !notesEditorError.isEmpty {
-                detailErrorBanner(message: notesEditorError, tint: .orange)
-                    .textSelection(.enabled)
-                    .background(Color(nsColor: .windowBackgroundColor))
+            VStack(spacing: 0) {
+                pageFooter
+                if selectedTab == .notes, !notesEditorError.isEmpty {
+                    DetailErrorBanner(message: notesEditorError, tint: .orange)
+                        .textSelection(.enabled)
+                }
             }
+            .frame(maxWidth: mainContentWidth.maxWidth)
+            .frame(maxWidth: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
         }
         .simultaneousGesture(
             TapGesture().onEnded {
@@ -157,25 +160,6 @@ struct ControlPanelView: View {
 
     // MARK: - Tab Contents
 
-    private func detailErrorBanner(message: String, tint: Color) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .dahliaFixedSymbol()
-                .foregroundStyle(.orange)
-            Text(message)
-                .font(.dahliaBody)
-                .foregroundStyle(tint)
-            Spacer()
-        }
-        .padding(8)
-        .background(
-            Color.orange.opacity(0.08),
-            in: RoundedRectangle(cornerRadius: DahliaDesign.Feedback.cornerRadius)
-        )
-        .padding(.horizontal, DahliaDesign.detailHorizontalPadding)
-        .padding(.vertical, 4)
-    }
-
     private var pageHeader: some View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
@@ -226,6 +210,7 @@ struct ControlPanelView: View {
 
     private var pageFooter: some View {
         VStack(spacing: 0) {
+            RecordingStartFailureBanner(message: viewModel.recordingStartFailure, onDismiss: viewModel.dismissRecordingStartFailure)
             if let batchTranscriptionState = viewModel.batchTranscriptionState {
                 BatchTranscriptionStatusBanner(
                     state: batchTranscriptionState,
@@ -239,11 +224,11 @@ struct ControlPanelView: View {
 
             // エラー表示
             if let error = viewModel.errorMessage {
-                detailErrorBanner(message: error, tint: .red)
+                DetailErrorBanner(message: error, tint: .red, onDismiss: viewModel.dismissErrorMessage)
             }
 
             if let summaryError = viewModel.summaryError {
-                detailErrorBanner(message: summaryError, tint: .red)
+                DetailErrorBanner(message: summaryError, tint: .red)
             }
         }
     }
@@ -323,9 +308,6 @@ struct ControlPanelView: View {
             } else {
                 Spacer()
             }
-            pageFooter
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
         }
     }
 
@@ -401,7 +383,6 @@ struct ControlPanelView: View {
             screenshotStore: viewModel.screenshotStore,
             // The collection hosts these in AppKit, which does not inherit the SwiftUI environment.
             pageHeader: AnyView(pageHeader.environment(mainWindowNavigation).environment(chatCoordinator).environment(\.locale, locale)),
-            pageFooter: AnyView(pageFooter.environment(mainWindowNavigation).environment(chatCoordinator).environment(\.locale, locale)),
             meetingID: viewModel.currentMeetingId,
             recordingSessions: viewModel.store.recordingSessions,
             fallbackTimeBase: screenshotTimeBase,
