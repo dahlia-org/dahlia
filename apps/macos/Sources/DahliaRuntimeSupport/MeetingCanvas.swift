@@ -16,6 +16,11 @@ public struct MeetingCanvas: Equatable, Sendable {
     /// Top-level blocks in display order. Each is an object with a unique `id`.
     public var blocks: [JSONValue]
 
+    /// Display-only conversion keeps legacy lists from expanding the stored or MCP payload past its size limit.
+    public var displayBlocks: [JSONValue] {
+        blocks.map(Self.normalizeStoredBlock)
+    }
+
     public init(title: String = "", blocks: [JSONValue] = []) {
         self.title = title
         self.blocks = blocks
@@ -46,7 +51,7 @@ public struct MeetingCanvas: Equatable, Sendable {
         guard Set(blocks.compactMap { $0.objectValue?["id"]?.stringValue }).count == blocks.count else {
             throw MeetingCanvasError("Block ids must be unique")
         }
-        self.init(title: title, blocks: blocks)
+        self.init(title: title, blocks: storedBlocks)
     }
 
     /// Retired list keys remain readable in saved canvases; new operations use only the current notation.

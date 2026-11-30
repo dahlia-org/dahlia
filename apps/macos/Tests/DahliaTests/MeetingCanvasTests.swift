@@ -157,10 +157,10 @@ import WebKit
                 ],
             ]
             var canvas = try MeetingCanvas(data: JSONSerialization.data(withJSONObject: old))
-            let decisions = try #require(canvas.blocks.first?.objectValue)
+            let decisions = try #require(canvas.displayBlocks.first?.objectValue)
             #expect(decisions["head"]?.stringValue == "Decisions")
             #expect(decisions["text"]?.stringValue == "1. **A**\n2. B")
-            let notes = try #require(canvas.blocks[1].objectValue?["items"]?.arrayValue?.first?.objectValue)
+            let notes = try #require(canvas.displayBlocks[1].objectValue?["items"]?.arrayValue?.first?.objectValue)
             #expect(notes["text"]?.stringValue == "- C")
             #expect(notes["tone"]?.stringValue == "muted")
             try canvas.apply(Self.values([["title": "Updated"]]))
@@ -438,6 +438,44 @@ import WebKit
             let response = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
             let tools = (response?["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []
             return Set(tools.compactMap { $0["name"] as? String })
+        }
+
+        @Test
+        func legacyListsAtTheStorageLimitRemainAccessibleThroughMCP() throws {
+            let fixture = try Fixture()
+            func encoded(_ padding: Int) throws -> Data {
+                try JSONSerialization.data(withJSONObject: [
+                    "apiVersion": "canvas/v1", "title": "Saved", "blocks": [
+                        ["id": "list", "type": "list", "ordered": true, "items": Array(repeating: "Item", count: 100)],
+                        ["id": "padding", "type": "text", "text": String(repeating: "x", count: padding)],
+                    ],
+                ], options: [.sortedKeys, .withoutEscapingSlashes])
+            }
+            let body = try encoded(MeetingCanvas.maximumBytes - encoded(0).count)
+            #expect(body.count == MeetingCanvas.maximumBytes)
+            let now = Date.now
+            try fixture.manager.dbQueue.write { db in
+                try MeetingCanvasRecord(
+                    meetingId: fixture.meetingA, body: String(decoding: body, as: UTF8.self), revision: 1,
+                    createdAt: now, updatedAt: now
+                ).insert(db)
+            }
+            let server = try fixture.server()
+            let arguments = ["meeting_id": TypeID.encode(fixture.meetingA, as: .meeting)]
+            let fetched = try #require(Self.call(server, "get_meeting_canvas", arguments)["structuredContent"] as? [String: Any])
+            #expect((fetched["canvas"] as? [String: Any])?["title"] as? String == "Saved")
+            let updated = try Self.update(server, fixture.meetingA, [["title": "Other"]])
+            #expect(updated["isError"] as? Bool != true)
+            let saved = try #require(fixture.manager.dbQueue.read { db in try MeetingCanvasRecord.fetchOne(db, key: fixture.meetingA) })
+            #expect(saved.body.utf8.count == MeetingCanvas.maximumBytes)
+            let canvas = try MeetingCanvas(data: Data(saved.body.utf8))
+            #expect(canvas.title == "Other")
+            #expect(canvas.blocks[0].objectValue?["ordered"]?.boolValue == true)
+            #expect(canvas.displayBlocks[0].objectValue?["text"]?.stringValue?.hasSuffix("100. Item") == true)
+            let tooLarge = try Self.update(server, fixture.meetingA, [["title": "Longer"]])
+            #expect(tooLarge["isError"] as? Bool == true)
+            let shortened = try Self.update(server, fixture.meetingA, [["delete": "padding"]])
+            #expect(shortened["isError"] as? Bool != true)
         }
 
         @Test
@@ -765,6 +803,87 @@ import WebKit
             #expect(await harness.waitFor("document.querySelector('iframe').contentDocument?.getElementById('p') != null"))
             #expect(try await harness.evaluate("document.querySelector('iframe').contentDocument.body.dataset.ran ?? 'no'") as? String == "no")
             #expect(harness.probe.requests.isEmpty)
+        }
+
+        @Test
+        func savedListsRenderAsCardsWithoutChangingTheirStoredForm() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let canvas = try MeetingCanvas(data: JSONSerialization.data(withJSONObject: [
+                "apiVersion": "canvas/v1", "title": "Saved", "blocks": [
+                    ["id": "legacy", "type": "list", "head": "Decisions", "ordered": true, "items": ["First", "Second"]],
+                ],
+            ]))
+            harness.show(canvas)
+            #expect(await harness.waitFor("document.querySelector('[data-block-id=legacy].card')?.textContent.includes('2. Second') === true"))
+            #expect(canvas.blocks[0].objectValue?["ordered"]?.boolValue == true)
+        }
+
+        @Test
+        func twentyFourMonthSchedulesFitTheContentWidth() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            var canvas = MeetingCanvas()
+            let months = (1 ... 24).map { "Month\($0)" }
+            let row: [String: Any] = [
+                "head": String(repeating: "Workstream", count: 8),
+                "bars": [["from": 1, "to": 24, "text": "Delivery"]],
+            ]
+            try canvas.apply(MeetingCanvasTests.values([
+                ["upsert": ["id": "plain", "type": "gantt", "cols": months, "rows": [row]]],
+                ["upsert": [
+                    "id": "notes",
+                    "type": "gantt",
+                    "cols": months,
+                    "rows": [row.merging(["note": String(repeating: "Supplement", count: 10)]) { $1 }],
+                ]],
+            ]))
+            harness.show(canvas)
+            #expect(await harness.waitFor("document.querySelectorAll('.g-col').length === 48"))
+            #expect(try await harness.evaluate("""
+            [...document.querySelectorAll('.gantt')].every(block => {
+              const bounds = block.getBoundingClientRect();
+              return block.scrollWidth <= block.clientWidth && [...block.querySelectorAll('.g-col, .g-head, .g-note, .g-track')]
+                .every(cell => cell.getBoundingClientRect().right <= bounds.right + 1 && cell.scrollWidth <= cell.clientWidth + 1);
+            }) && document.documentElement.scrollWidth <= 960
+            """) as? Bool == true)
+        }
+
+        @Test
+        func numberBadgesUseAccentByDefaultAndPreserveExplicitTones() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            var canvas = MeetingCanvas()
+            try canvas.apply(MeetingCanvasTests.values([
+                ["upsert": ["id": "list", "type": "list", "items": ["Automatic", ["num": "A", "text": "Explicit"]]]],
+                ["upsert": ["id": "num", "type": "num", "n": 1]],
+                ["upsert": ["id": "card", "type": "card", "num": 1, "head": "Default"]],
+                ["upsert": ["id": "toned-list", "type": "list", "tone": "positive", "items": ["Toned"]]],
+                ["upsert": ["id": "toned-num", "type": "num", "tone": "positive", "n": 2]],
+                ["upsert": ["id": "toned-card", "type": "card", "tone": "positive", "num": 2, "head": "Toned"]],
+            ]))
+            harness.show(canvas)
+            #expect(await harness.waitFor("document.querySelectorAll('.mark.num').length === 7"))
+            for scheme in ["light", "dark"] {
+                let correct = try await harness.evaluate("""
+                (() => {
+                  document.documentElement.style.colorScheme = '\(scheme)';
+                  const probe = document.createElement('span');
+                  document.body.append(probe);
+                  probe.style.backgroundColor = '-apple-system-control-accent';
+                  const accent = getComputedStyle(probe).backgroundColor;
+                  probe.style.backgroundColor = '-apple-system-green';
+                  const positive = getComputedStyle(probe).backgroundColor;
+                  probe.remove();
+                  return [...document.querySelectorAll('.mark.num')].every(mark => {
+                    const style = getComputedStyle(mark);
+                    const expected = mark.closest('.tone-positive') ? positive : accent;
+                    return style.backgroundColor === expected && style.color === 'rgb(255, 255, 255)';
+                  });
+                })()
+                """)
+                #expect(correct as? Bool == true, "Numeric badge colors in \(scheme) appearance")
+            }
         }
 
         @Test

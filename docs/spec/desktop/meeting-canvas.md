@@ -19,7 +19,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
   - アイコンの描画データ（`canvas-icons.global.js`）は Canvas のページだけが読む。検証に使う名前の一覧（`DahliaRuntimeSupport/Resources/CanvasIcons.json`）と同じ Lucide の版から、`pnpm --filter @dahlia-ai/ui documents:build` で作る。
   - `text` の `fill`・`line`（塗りや枠の付いた文字）と `shape`、`row` の `valign`、`grid` の `gap` は持たない。`grid` の `cols` は省略でき、既定は 2。
 - `list` の項目は文字か `{head, text, num, image}`。自分の印のない項目は、項目の順に `start`（既定 1）から番号を振る。`head` のある項目は `text` を灰色の補足として下に置く。
-- 旧記法の `head`・`ordered` 付き `list` を保存済みの場合は、見出しと項目の順番・箇条書きを保った `card` として読み込める。新しい書き込みには旧キーを受け付けない。
+- 旧記法の `head`・`ordered` 付き `list` を保存済みの場合は、見出しと項目の順番・箇条書きを保った `card` として表示する。保存・取得時は旧ブロックを保持し、新しい書き込みには旧キーを受け付けない。
 - `table` のセルは文字か `{text, colspan, rowspan, tone, align, valign}` で、HTML の表と同じく上の `rowspan` が覆う列を飛ばして書く。どの行も 1 行目と同じ列の数でなければ、行の場所を付けて拒否する。`header` は真偽値か見出しの行の数。`widths`・`align` は列の数と同じ長さ。
 - `gantt` は列 n を位置 n から n + 1 として数える。バーの `from`・`to` は列（両端を含む）、`today` と節目の `at` は位置。重なるバーは同じ行の下の段に回す。`status`（`plan`・`tbd`・`done`・`hot`）が色を決める。
 - `bars` は slides/v1 と同じく、`max`・`ticks`・`hot`（1 本だけ）・`tentative`・`threshold`・`line`（縦の棒だけ）・`series`（2〜4 系列、`stack` で積み上げ）を持つ。`series` には `hot`・`line`・`horizontal` を書けない。値・積み上げの合計・`threshold` が `max` を超えれば拒否する。数字は小数の桁がいちばん多い値に揃える。

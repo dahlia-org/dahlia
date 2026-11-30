@@ -44,6 +44,7 @@ says.
 1. Read the current state with `get_meeting_canvas` before your first update in a conversation.
 2. Send only the blocks that changed, as `upsert`. A block keeps its place unless you add `after` or `before`.
    Group related changes in one call (up to 50 operations); do not resend the whole Canvas.
+   Saved lists may still return retired `head`/`ordered` keys; leave unchanged blocks as returned and use the current notation when replacing them.
 3. Remove what no longer applies with `delete`. Set `title` once, for example to the meeting's purpose.
 4. Read `block_ids` in each response. If blocks you drew are missing, the user deleted the Canvas: say so, and ask
    before drawing it again, unless the user already asked you to keep it up to date.

@@ -10,6 +10,7 @@ A schedule by month or week, one row per workstream. Use it when the dates are t
 what when, what slipped.
 
 - `cols` names the columns (`["10 月", "11 月", …]`). Column n runs from position n to n + 1.
+  Up to 24 columns share the content width with the row headings and notes; use short column names and split dense schedules.
 - Each row has `head`, and optionally `bars`, `marks`, and `note`. A bar runs from column `from` to column `to`, both
   included (`"from": 1, "to": 2` is all of the first two columns), so a bar is in whole columns. Overlapping bars in one
   row move to a lower lane.

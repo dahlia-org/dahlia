@@ -189,11 +189,13 @@ const transposed: Record<Side, Side> = { top: "left", left: "top", bottom: "righ
 /**
  * An orthogonal line from p1 leaving side s1 to p2 entering side s2. Facing sides join straight or bend twice
  * (`run` is the length of the first leg, for a label); perpendicular sides bend once; sides facing the same way
- * draw a U, `run` further out than the farther end; anything else leaves and enters through short stubs.
+ * draw a U, `run` further out than the farther end. Outward-facing sides detour above/left of both endpoints'
+ * `topLeft` bounds, leaving and entering through short stubs.
  */
-export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0): Point[] {
+export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, topLeft?: Point): Point[] {
   const { lead } = frameMetrics;
-  if (!horizontal(s1) && !horizontal(s2)) return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run).map(transpose);
+  const transposedBounds = topLeft && transpose(topLeft);
+  if (!horizontal(s1) && !horizontal(s2)) return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run, transposedBounds).map(transpose);
   const d1 = normal[s1], d2 = normal[s2];
   if (horizontal(s1) && horizontal(s2)) {
     const distance = d1.x * (p2.x - p1.x);
@@ -206,7 +208,8 @@ export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0): Point[
       const x = d1.x > 0 ? Math.max(p1.x, p2.x) + lead + run : Math.min(p1.x, p2.x) - lead - run;
       return [p1, { x, y: p1.y }, { x, y: p2.y }, p2];
     }
-    const a = { x: p1.x + d1.x * lead, y: p1.y }, b = { x: p2.x + d2.x * lead, y: p2.y }, y = (p1.y + p2.y) / 2;
+    const a = { x: p1.x + d1.x * lead, y: p1.y }, b = { x: p2.x + d2.x * lead, y: p2.y };
+    const y = (topLeft?.y ?? Math.min(p1.y, p2.y)) - lead - run;
     return [p1, a, { x: a.x, y }, { x: b.x, y }, b, p2];
   }
   if (horizontal(s1)) {
@@ -214,7 +217,7 @@ export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0): Point[
     const a = { x: p1.x + d1.x * lead, y: p1.y }, b = { x: p2.x, y: p2.y + d2.y * lead };
     return [p1, a, { x: a.x, y: b.y }, b, p2];
   }
-  return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run).map(transpose);
+  return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run, transposedBounds).map(transpose);
 }
 
 /** Above the longest horizontal segment, or beside the longest vertical one when the line has none. */
@@ -382,7 +385,9 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const run = s1 === s2
       ? Math.max(outside(from, a, s1), outside(to, b, s1)) - Math.max(beyond({ ...p1, w: 0, h: 0 }, s1), beyond({ ...p2, w: 0, h: 0 }, s1))
       : size ? size.w + lead : 0;
-    const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run);
+    const start = rects.get(from)!, end = rects.get(to)!;
+    const topLeft = { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) };
+    const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, topLeft);
     return { points: line, label: size && labelRect(line, size) };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.
@@ -638,7 +643,7 @@ function renderGantt(node: HTMLElement, block: CanvasBlock): void {
   const cols = block.cols as string[], rows = block.rows as GanttRow[], count = cols.length;
   const notes = rows.some((row) => row.note !== undefined);
   const grid = element("div", "gantt-grid");
-  grid.style.gridTemplateColumns = `minmax(5em, max-content) repeat(${count}, minmax(3.5em, 1fr))${notes ? " minmax(8em, max-content)" : ""}`;
+  grid.style.gridTemplateColumns = `minmax(0, max-content) repeat(${count}, minmax(0, 1fr))${notes ? " minmax(0, max-content)" : ""}`;
   grid.style.setProperty("--months", String(count));
   const at = (position: number) => `${((position - 1) / count) * 100}%`;
   // Every cell is placed explicitly: the today line overlaps the month columns, and auto placement would move cells around it.

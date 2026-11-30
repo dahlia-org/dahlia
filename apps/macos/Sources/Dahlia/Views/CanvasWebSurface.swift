@@ -101,7 +101,8 @@ struct CanvasWebSurface: NSViewRepresentable {
                 sentTitle = nil
             }
             let order = canvas.blockIDs
-            let changed = zip(order, canvas.blocks).filter { sentBlocks[$0.0] != $0.1 }
+            let displayBlocks = canvas.displayBlocks
+            let changed = zip(order, displayBlocks).filter { sentBlocks[$0.0] != $0.1 }
             guard reset || !changed.isEmpty || order != sentOrder || sentTitle != canvas.title else { return }
             let blocks = changed.compactMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0.1)) }
             let update: [String: Any] = [
@@ -110,7 +111,7 @@ struct CanvasWebSurface: NSViewRepresentable {
                 "order": order,
                 "blocks": blocks,
             ]
-            sentBlocks = Dictionary(zip(order, canvas.blocks)) { first, _ in first }
+            sentBlocks = Dictionary(zip(order, displayBlocks)) { first, _ in first }
             sentOrder = order
             sentTitle = canvas.title
             sentContentID = parent.contentID
