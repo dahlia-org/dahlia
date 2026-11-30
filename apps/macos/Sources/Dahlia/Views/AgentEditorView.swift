@@ -129,33 +129,12 @@ struct AgentEditorView: View {
 
     /// The second page: a switch per tool group, back to the first page when done.
     private func workerToolsPage(_ denied: Binding<[String]>) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Button(L10n.back, systemImage: "chevron.left") { isEditingWorkerTools = false }
-                    .labelStyle(.iconOnly)
-                    .dahliaFixedSymbol()
-                    .buttonStyle(.plain)
-                    .help(L10n.back)
-                ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: model.isBusy, onClose: cancel)
-            }
-            Form {
-                AgentWorkerToolsList(servers: servers, denied: denied)
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .frame(height: 320)
-            HStack {
-                Spacer()
-                Button { isEditingWorkerTools = false } label: {
-                    Text(L10n.done).frame(minWidth: 64).padding(.vertical, 3)
-                }
-                .buttonStyle(.dahlia(.primary))
-                .keyboardShortcut(.defaultAction)
-            }
+        AgentWorkerToolsCard(
+            onBack: { isEditingWorkerTools = false }, isDisabled: model.isBusy, onClose: cancel,
+            onDone: { isEditingWorkerTools = false }
+        ) {
+            AgentWorkerToolsList(servers: servers, denied: denied)
         }
-        .padding(24)
-        .frame(width: 520)
-        .dahliaModalSurface()
     }
 
     private func save() {
