@@ -306,10 +306,10 @@ Pi に渡す tool は `read`・`ls`・`write`・`edit`・`bash`・`mcp__dahlia__
 5つの tool の範囲は上の Seatbelt の表のとおりで、範囲内は確認なしで動く。system prompt には SQLite と画像の保存先の path を含め、`sqlite3 -readonly` で参照できる。
 実行中のターンでは、直近の tool 名と実行中・完了・失敗・アクセス不可の状態を入力欄の上に表示し、終了結果の受信後はモデルの応答待ちと明示する。引数と出力本文はこの状態表示に含めず、回答本文の受信またはターン終了時に消す。アクセス制限を受けた同じ path の再試行や sandbox の回避をせず、制約を説明して参照可能な情報から続けるよう system prompt で指示する。
 
-| 選択 | read / ls / write / edit / bash | 登録済み MCP の変更操作 |
+| 選択 | read / ls / write / edit / bash | 登録済み MCP の変更操作とエージェントの `schedule`・`soul_write` |
 | --- | --- | --- |
 | 常に確認する（Supervised） | Seatbelt の範囲内は確認なし | 毎回ユーザーに確認 |
-| AIにより確認する（Auto review） | 同上 | `pi-auto-review` が審査し、許可できない操作・審査失敗はユーザーに確認。critical 判定は実行を拒否 |
+| AIにより確認する（Auto review） | 同上 | `pi-auto-review` が審査し、許可しない操作は実行せず理由をモデルに返す（モデルがユーザーに、自分で行うか承認方式を変えて頼み直すよう伝える）。審査の失敗だけユーザーに確認（2026-12-01 ユーザー決定） |
 | すべての承認をスキップ（Full access） | 同上 | 確認なし |
 
 MCP の承認は上の3段階とする（2026-11-12 決定）。Full access でも Seatbelt を解除せず、ファイルやコマンドのアクセス範囲は広がらない。

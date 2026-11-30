@@ -1423,11 +1423,12 @@ actor PiChatService: ChatServicing {
             guard isLive else { return .string("") }
             return .string(reviewModel())
         }
-        if sessions[threadID]?.profile != .interactive { return .string("decline") }
         if method == "approvalMode" {
-            // Fail closed when the process no longer owns the thread.
-            return .string(isLive ? effectiveApprovalMethod(threadID).rawValue : "ask")
+            // Fail closed when the process no longer owns the thread. An agent's thread asks only for its own writes.
+            let profile = sessions[threadID]?.profile
+            return .string(isLive && (profile == .interactive || profile == .bot) ? effectiveApprovalMethod(threadID).rawValue : "ask")
         }
+        if sessions[threadID]?.profile != .interactive { return .string("decline") }
         guard isLive else { return .string("cancel") }
         return await .string(Self.wireDecision(requestApproval(threadID: threadID, payload: payload)))
     }

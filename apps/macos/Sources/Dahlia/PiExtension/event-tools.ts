@@ -1,3 +1,5 @@
+import { reviewDenial, reviewMCP } from "./mcp-review.ts";
+
 // The always-on agent's intake tool. Dahlia validates and stores every field; the model only fills them in.
 const item = {
   type: "object",
@@ -165,7 +167,7 @@ export const botTools: Record<string, { name: string; description: string; param
     { name: "remind", description: "Add a future inbox signal. Keep the returned event_id; event_close can cancel it before it is due.", parameters: object({
       at: string("Future ISO 8601 time including timezone."), note: string("What to follow up on, at most 500 characters."),
     }, ["at", "note"]) },
-    { name: "schedule", description: "Keep work the user asked you to repeat, such as every day, every week, or every two hours. At each time Dahlia puts the schedule's note in your inbox as an event from that schedule, and you act on it then. Only the user's own message can create, update, or resume a schedule, and Dahlia asks them to approve the effective name, schedule, and note before saving, even with Full access. List, pause, and remove work any time. For one follow-up at a single time, use remind instead. After create or update, tell the user the returned next time.", parameters: object({
+    { name: "schedule", description: "Keep work the user asked you to repeat, such as every day, every week, or every two hours. At each time Dahlia puts the schedule's note in your inbox as an event from that schedule, and you act on it then. Only the user's own message can create, update, or resume a schedule, and the thread's approval method decides whether Dahlia asks them to approve the effective name, schedule, and note before saving. List, pause, and remove work any time. For one follow-up at a single time, use remind instead. After create or update, tell the user the returned next time.", parameters: object({
       action: { type: "string", enum: ["list", "create", "update", "pause", "resume", "remove"] },
       schedule_id: string("The schedule, for every action but list and create."),
       name: string("A short name the user sees, at most 80 characters."),
@@ -187,7 +189,7 @@ export const botTools: Record<string, { name: string; description: string; param
     { name: "task_finish", description: "End a task when nothing more is needed: done, or dismissed when it was not worth doing. Its thread moves to Settled in the user's chat list. A thread that stopped is not a finished task. Sending to its thread again opens it again.", parameters: object({
       thread_id: string("The task's thread."), status: { type: "string", enum: ["done", "dismissed"] },
     }, ["thread_id", "status"]) },
-    { name: "soul_write", description: "Replace SOUL.md, the user's standing guidance, when the user asks you to change it. Dahlia shows them the new text to approve.", parameters: object({
+    { name: "soul_write", description: "Replace SOUL.md, the user's standing guidance, when the user asks you to change it. The thread's approval method decides whether Dahlia shows them the new text to approve.", parameters: object({
       text: string("The whole new SOUL.md."),
     }, ["text"]) },
   ],
@@ -198,9 +200,26 @@ export function registerBotTools(pi: any, bridge: any, profile: string) {
     pi.registerTool({
       ...tool,
       label: tool.name,
-      execute: async (_id: string, args: unknown, _signal: AbortSignal, _update: unknown, ctx: any) => ({
-        content: [{ type: "text", text: JSON.stringify(await bridge(ctx, "botTool", { name: tool.name, args })) }],
-      }),
+      execute: async (_id: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
+        const reply = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+        let reviewed = false;
+        let reviewInput = args;
+        // These writes follow the thread's approval method like an MCP write; Dahlia shows the card for the rest.
+        const asks = tool.name === "soul_write" || (tool.name === "schedule" && ["create", "update", "resume"].includes(args?.action));
+        if (asks && await bridge(ctx, "approvalMode", {}) === "autoReview") {
+          if (tool.name === "schedule") {
+            const preview = await bridge(ctx, "botTool", { name: tool.name, args, reviewOnly: true });
+            if (!preview.success) return reply(preview);
+            reviewInput = preview.reviewInput;
+          }
+          const verdict = await reviewMCP(ctx, tool.name, reviewInput, await bridge(ctx, "reviewModel", {}));
+          if (signal?.aborted) return reply({ success: false, error: "AI review was cancelled." });
+          // A failed review leaves reviewed false, so Dahlia asks the user in a card.
+          if (verdict.risk !== "unknown" && verdict.outcome !== "allow") return reply({ success: false, error: reviewDenial(verdict) });
+          reviewed = verdict.risk !== "unknown";
+        }
+        return reply(await bridge(ctx, "botTool", { name: tool.name, args, reviewed, reviewInput }));
+      },
     });
   }
 }

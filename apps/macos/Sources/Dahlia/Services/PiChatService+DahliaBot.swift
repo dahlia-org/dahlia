@@ -545,6 +545,8 @@ extension PiChatService {
         let args = payload.objectValue?["args"]?.objectValue ?? [:]
         func text(_ key: String) -> String { args[key]?.stringValue ?? "" }
         func list(_ key: String) -> [String] { args[key]?.arrayValue?.compactMap(\.stringValue) ?? [] }
+        // Dahlia's extension sets this only after its AI review allowed the call in an Auto review thread.
+        let reviewed = payload.objectValue?["reviewed"]?.boolValue == true
         // An unattended turn stops with a recording and a pause; the user's own turn goes on.
         if turn.run.origin != "user" { try validateBotActivity() }
         let inbox = try inboxService(agent.id)
@@ -561,12 +563,15 @@ extension PiChatService {
                 let id = try inbox.remind(at: at, note: text("note"))
                 return .object(["success": .bool(true), "event_id": .string(id)])
             case "schedule":
-                return try await scheduleTool(args, inbox: inbox, threadID: threadID, processID: processID)
+                return try await scheduleTool(
+                    args, inbox: inbox, threadID: threadID, processID: processID, reviewed: reviewed,
+                    reviewOnly: payload.objectValue?["reviewOnly"]?.boolValue == true, reviewInput: payload.objectValue?["reviewInput"]
+                )
             case "soul_write":
                 guard turn.run.origin == "user" else {
                     throw AgentInboxService.Failure(message: "Only the user's own message can change SOUL.md.")
                 }
-                return await writeSoul(text("text"), threadID: threadID, agent: agent)
+                return await writeSoul(text("text"), threadID: threadID, agent: agent, reviewed: reviewed)
             case "event_close":
                 try inbox.close(eventIDs: list("event_ids"))
             case "task_finish":
@@ -586,9 +591,25 @@ extension PiChatService {
         }
     }
 
-    /// The user's turn may still read third-party text. Confirm the effective standing request before saving it.
+    /// Whether the user approves a bot write in a card, as the thread's approval method decides for MCP writes.
+    private func asksUser(threadID: String, reviewed: Bool) -> Bool {
+        switch effectiveApprovalMethod(threadID) {
+        case .ask: true
+        case .autoReview: !reviewed
+        case .fullAccess: false
+        }
+    }
+
+    /// The user's turn may still read third-party text. Unless the approval method skips it, confirm the effective
+    /// standing request before saving it.
     private func scheduleTool(
-        _ args: [String: JSONValue], inbox: AgentInboxService, threadID: String, processID: UUID
+        _ args: [String: JSONValue],
+        inbox: AgentInboxService,
+        threadID: String,
+        processID: UUID,
+        reviewed: Bool,
+        reviewOnly: Bool,
+        reviewInput: JSONValue?
     ) async throws -> JSONValue {
         let action = args["action"]?.stringValue ?? ""
         func text(_ key: String) -> String? { args[key]?.stringValue }
@@ -604,10 +625,18 @@ extension PiChatService {
             let proposedName = (resuming ? previous?.name : text("name") ?? previous?.name) ?? note
             let name = try AgentInboxService.timerName(action == "create" ? proposedName.nilIfBlank ?? note : proposedName)
             let cadence = try AgentInboxService.timerSchedule((resuming ? previous?.schedule : text("schedule") ?? previous?.schedule) ?? "")
-            let decision = await requestApproval(threadID: threadID, payload: .object([
+            let effectiveInput: JSONValue = .object([
+                "action": .string(action), "schedule_id": .string(id), "name": .string(name),
+                "schedule": .string(cadence), "note": .string(note),
+            ])
+            if reviewOnly { return .object(["success": .bool(true), "reviewInput": effectiveInput]) }
+            if reviewed, reviewInput != effectiveInput {
+                throw AgentInboxService.Failure(message: "The schedule changed after AI review. List it and ask again.")
+            }
+            let decision = asksUser(threadID: threadID, reviewed: reviewed) ? await requestApproval(threadID: threadID, payload: .object([
                 "kind": .string("confirmation"), "title": .string(L10n.agentTimerApprovalTitle),
                 "message": .string(L10n.agentTimerApprovalDetails(name: name, schedule: cadence, note: note)),
-            ]))
+            ])) : .accept
             guard decision == .accept, !Task.isCancelled,
                   let session = sessions[threadID], session.processID == processID,
                   session.turn?.id == turn.id, session.turn?.stopRequested == false,
@@ -682,16 +711,16 @@ extension PiChatService {
         ])
     }
 
-    /// Replaces `SOUL.md` once the user approved the new text in the thread, whatever the thread's approval method.
-    private func writeSoul(_ text: String, threadID: String, agent: AgentRecord) async -> JSONValue {
+    /// Replaces `SOUL.md` once the thread's approval method, or the user in the thread, approved the new text.
+    private func writeSoul(_ text: String, threadID: String, agent: AgentRecord, reviewed: Bool) async -> JSONValue {
         let home = agentLocator.agentHomeURL(agent.directory)
         let old = AgentHome.soulFile(home)
         let diff = (["--- SOUL.md", "+++ SOUL.md"] + old.split(separator: "\n", omittingEmptySubsequences: false).map { "-" + $0 }
             + text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }).joined(separator: "\n")
-        let decision = await requestApproval(threadID: threadID, payload: .object([
+        let decision = asksUser(threadID: threadID, reviewed: reviewed) ? await requestApproval(threadID: threadID, payload: .object([
             "kind": .string("fileChange"), "path": .string(home.appending(path: "SOUL.md").path), "diff": .string(diff),
             "change": .string(old.isEmpty ? "add" : "update"),
-        ]))
+        ])) : .accept
         guard [.accept, .acceptForSession].contains(decision) else {
             return .object(["success": .bool(false), "error": .string("The user did not approve the change. SOUL.md is unchanged.")])
         }
