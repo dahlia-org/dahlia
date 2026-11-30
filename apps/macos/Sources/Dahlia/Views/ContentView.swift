@@ -129,6 +129,9 @@ struct ContentView: View {
                         )
                     }
                     .mainDetailPane()
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        RecordingStartFailureBanner(viewModel: viewModel)
+                    }
                     .overlay(alignment: .top) {
                         if !isShowingSettings, !isShowingFullScreenChat {
                             mainDetailHeader

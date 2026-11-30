@@ -96,7 +96,7 @@ struct ControlPanelView: View {
             VStack(spacing: 0) {
                 pageFooter
                 if selectedTab == .notes, !notesEditorError.isEmpty {
-                    detailErrorBanner(message: notesEditorError, tint: .orange)
+                    DetailErrorBanner(message: notesEditorError, tint: .orange)
                         .textSelection(.enabled)
                 }
             }
@@ -161,29 +161,6 @@ struct ControlPanelView: View {
 
     // MARK: - Tab Contents
 
-    private func detailErrorBanner(message: String, tint: Color, onDismiss: (() -> Void)? = nil) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .dahliaFixedSymbol()
-                .foregroundStyle(.orange)
-            Text(message)
-                .font(.dahliaBody)
-                .foregroundStyle(tint)
-            Spacer()
-            if let onDismiss {
-                ChatIconButton(label: L10n.close, systemImage: "xmark", size: 22, action: onDismiss)
-                    .foregroundStyle(DahliaDesign.secondaryTextColor)
-            }
-        }
-        .padding(8)
-        .background(
-            Color.orange.opacity(0.08),
-            in: RoundedRectangle(cornerRadius: DahliaDesign.Feedback.cornerRadius)
-        )
-        .padding(.horizontal, DahliaDesign.detailHorizontalPadding)
-        .padding(.vertical, 4)
-    }
-
     private var pageHeader: some View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
@@ -247,11 +224,11 @@ struct ControlPanelView: View {
 
             // エラー表示
             if let error = viewModel.errorMessage {
-                detailErrorBanner(message: error, tint: .red, onDismiss: viewModel.dismissErrorMessage)
+                DetailErrorBanner(message: error, tint: .red, onDismiss: viewModel.dismissErrorMessage)
             }
 
             if let summaryError = viewModel.summaryError {
-                detailErrorBanner(message: summaryError, tint: .red)
+                DetailErrorBanner(message: summaryError, tint: .red)
             }
         }
     }

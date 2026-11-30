@@ -324,6 +324,8 @@ Meeting error banners stay at the bottom of the detail pane across tabs. A Meeti
 while that Meeting is open, including errors from a recording continuing in the background. Use its Close / 閉じる
 button to dismiss the message; dismissing does not retry or repair the failed operation. Errors without a Meeting
 remain visible when switching Meetings until dismissed.
+Recording-start failures use a separate dismissible banner at the bottom of the main pane, including the schedule
+when no Meeting or draft is open. A successful recording start clears that failure without clearing other warnings.
 
 | Symptom | Check |
 | --- | --- |

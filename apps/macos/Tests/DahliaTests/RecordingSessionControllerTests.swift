@@ -1,10 +1,12 @@
 #if canImport(Testing)
+    import AppKit
     @preconcurrency import AVFoundation
     import Combine
     import DahliaMeetingAccess
     import Foundation
     import GRDB
     import os
+    import SwiftUI
     import Testing
     @testable import Dahlia
     @testable import DahliaRuntimeSupport
@@ -693,9 +695,57 @@
             #expect(viewModel.currentMeetingId == nil)
             #expect(viewModel.draftMeeting?.id == draftID)
             #expect(try await database.dbQueue.read { try MeetingRecord.fetchCount($0) } == 0)
-            #expect(viewModel.errorMessage == FakeRuntimeError.captureStart.localizedDescription)
-            viewModel.dismissErrorMessage()
+            #expect(viewModel.recordingStartFailure == FakeRuntimeError.captureStart.localizedDescription)
             #expect(viewModel.errorMessage == nil)
+            // This same root-pane banner is mounted on the schedule, without a Meeting detail view.
+            let host = NSHostingView(rootView: RecordingStartFailureBanner(viewModel: viewModel))
+            host.frame = NSRect(x: 0, y: 0, width: 720, height: 100)
+            #expect(await pollUntil { host.fittingSize.height > 0 })
+            viewModel.dismissRecordingStartFailure()
+            #expect(viewModel.recordingStartFailure == nil)
+            #expect(await pollUntil { host.fittingSize.height == 0 })
+        }
+
+        @Test(arguments: [true, false])
+        func successfulRetryRetiresStartFailureWithoutClearingOtherWarnings(failsDuringCapture: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            try await database.dbQueue.write { try workspace.insert($0) }
+            let probe = RecordingRuntimeProbe()
+            let controller = RecordingSessionController(
+                captureFactory: FakeAudioCaptureFactory(probe: probe, failingDeviceID: 42),
+                recognitionFactory: FakeRecognitionFactory(probe: probe),
+                batchRecordingFactory: FakeBatchFactory(probe: probe)
+            )
+            let viewModel = CaptionViewModel(
+                recordingSessionController: controller,
+                audioHardwareQueryService: AudioHardwareQueryService(
+                    availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
+                    inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
+                ),
+                usageTelemetryReporter: { _ in }
+            )
+            viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
+            viewModel.isSystemAudioEnabled = false
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil
+            )
+            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.recordingStartFailure != nil)
+
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            viewModel.setErrorMessage("unrelated warning", meetingId: nil)
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil
+            )
+            #expect(viewModel.isListening)
+            #expect(viewModel.recordingStartFailure == nil)
+            #expect(viewModel.errorMessage == "unrelated warning")
+            viewModel.stopListening()
+            #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
         }
 
         @Test(arguments: ["manual", "fatal", "start-failure"])

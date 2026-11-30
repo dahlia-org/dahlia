@@ -176,6 +176,7 @@ final class CaptionViewModel: ObservableObject {
     @Published var pendingBatchTranscriptionConfirmation: BatchTranscriptionConfirmation?
     /// Error banners keyed by the Meeting they concern, so each shows only on that Meeting; the `nil` key holds errors that concern no Meeting.
     @Published private(set) var errorMessages: [UUID?: String] = [:]
+    @Published private(set) var recordingStartFailure: String?
     @Published var availableMicrophones: [MicrophoneDevice] = []
     @Published private(set) var defaultInputDeviceID: AudioDeviceID? {
         didSet { updateCanBeginRecording() }
@@ -260,6 +261,10 @@ final class CaptionViewModel: ObservableObject {
         } else {
             errorMessages[nil] = nil
         }
+    }
+
+    func dismissRecordingStartFailure() {
+        recordingStartFailure = nil
     }
 
     @Published var lastSummaryURL: URL?
@@ -887,7 +892,7 @@ final class CaptionViewModel: ObservableObject {
         for session in sessions {
             guard let json = session.processingJSON else { continue }
             guard var processing = try? JSONDecoder().decode(RecordingProcessing.self, from: Data(json.utf8)) else {
-                setErrorMessage(L10n.processingDataUnreadable, meetingId: nil)
+                setErrorMessage(L10n.processingDataUnreadable, meetingId: session.meetingId)
                 continue
             }
             if processing.usesServerSummary == true, processing.stage != .succeeded, processing.stage != .cancelled {
@@ -2989,7 +2994,7 @@ final class CaptionViewModel: ObservableObject {
 
     private func canStartRecording() -> Bool {
         guard hasEnabledAudioSource else {
-            setErrorMessage(L10n.noAudioSourceSelected, meetingId: recordingErrorMeetingId)
+            recordingStartFailure = L10n.noAudioSourceSelected
             return false
         }
         return true
@@ -2997,6 +3002,7 @@ final class CaptionViewModel: ObservableObject {
 
     private func markRecordingStarted(recordingSessionId: UUID) {
         guard recordingLifecycle == .starting(recordingSessionId) else { return }
+        recordingStartFailure = nil
         recordingLifecycle = .recording(recordingSessionId)
         startingMicrophoneSelection = nil
         startingSystemAudioEnabled = nil
@@ -3201,7 +3207,7 @@ final class CaptionViewModel: ObservableObject {
             currentDbQueue = preservedDraftContext.dbQueue
             setupNoteAutoSave()
         }
-        setErrorMessage(error.localizedDescription, meetingId: existingMeetingId ?? draftMeeting?.id)
+        recordingStartFailure = error.localizedDescription
     }
 
     // MARK: - Recording Control
@@ -4178,7 +4184,7 @@ final class CaptionViewModel: ObservableObject {
                     await job.task?.value
                     try await persistFailureDismissal()
                     removeDismissedSummaryGenerationJob(job)
-                } catch { setErrorMessage(L10n.processingFailureDismissalFailed, meetingId: nil) }
+                } catch { setErrorMessage(L10n.processingFailureDismissalFailed, meetingId: job.meetingId) }
             }
         } else {
             removeDismissedSummaryGenerationJob(job)
@@ -4580,7 +4586,7 @@ final class CaptionViewModel: ObservableObject {
                     job.progress.summaryGeneration = .skipped
                     job.progress.workspaceExport = .skipped
                     self.removePendingBatchSummaryFlow(for: sessionID, removesJobFromDisplay: false)
-                } catch { self.setErrorMessage(error.localizedDescription, meetingId: nil) }
+                } catch { self.setErrorMessage(error.localizedDescription, meetingId: job.meetingId) }
             }
         }
         job.retry = { [weak self, weak job] in
@@ -4635,7 +4641,7 @@ final class CaptionViewModel: ObservableObject {
                     }
                     self.summaryGenerationJobs.removeAll { $0.id == job.id }
                     try await self.restoreRecordingProcessing(dbQueue: dbQueue)
-                } catch { self.setErrorMessage(error.localizedDescription, meetingId: nil) }
+                } catch { self.setErrorMessage(error.localizedDescription, meetingId: job.meetingId) }
             }
         }
     }
