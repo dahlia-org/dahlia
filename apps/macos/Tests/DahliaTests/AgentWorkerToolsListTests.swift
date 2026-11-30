@@ -1,5 +1,6 @@
 #if canImport(Testing)
     import AppKit
+    import GRDB
     import SwiftUI
     import Testing
     @testable import Dahlia
@@ -7,6 +8,87 @@
     @MainActor
     @Suite(.serialized)
     struct AgentWorkerToolsListTests {
+        @Test(arguments: [false, true])
+        func pendingPatternsStayWithTheDepartingAgent(detach: Bool) async throws {
+            let (store, first, second) = try await Task.detached {
+                let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
+                let agents = try store.dbQueue.write { db in
+                    (try AgentRecord.insertForTest(name: "A", in: db), try AgentRecord.insertForTest(name: "B", in: db))
+                }
+                return (store, agents.0, agents.1)
+            }.value
+            let pi = TestPiRuntime { _ in TestPiTransport { _ in [] } }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let service = PiChatService(runtime: pi.service, historyStore: store)
+            let saveGate = SaveGate()
+            defer { Task { await saveGate.release() } }
+            let model = DahliaBotPanelModel(
+                loadAgent: { try await service.agent($0) },
+                saveWorkerDeniedTools: {
+                    await saveGate.wait()
+                    try await service.setAgentWorkerDeniedTools($0, $1)
+                }
+            )
+            model.agentID = first.id
+            try await model.refreshModelSettings()
+            let host = NSHostingView(rootView: WorkerSettings(model: model, agents: AgentsModel()))
+            host.frame = CGRect(x: 0, y: 0, width: 520, height: 640)
+            let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.close() }
+            window.makeKeyAndOrderFront(nil)
+            host.layoutSubtreeIfNeeded()
+            let input = try #require(descendants(of: host).compactMap { $0 as? NSTextField }.first { $0.isEditable })
+            window.makeFirstResponder(input)
+            try #require(await pollUntil { window.firstResponder is NSTextView })
+            let editor = try #require(window.firstResponder as? NSTextView)
+            editor.insertText("mcp__slack__*, bash", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+            #expect(model.workerDeniedTools.isEmpty)
+
+            // ContentView applies keyboard/back navigation by updating this selection before the old field disappears.
+            model.agentID = detach ? nil : second.id
+            host.layoutSubtreeIfNeeded()
+            try #require(await pollUntil { await saveGate.isWaiting })
+            if !detach {
+                try await model.refreshModelSettings()
+                // Saving A must neither block loading B nor publish A's policy into B.
+                #expect(model.areModelSettingsLoaded)
+                #expect(model.workerDeniedTools.isEmpty)
+            }
+            await saveGate.release()
+            try #require(await pollUntil { (try? await service.agent(first.id).workerDeniedTools) == ["mcp__slack__*", "bash"] })
+            #expect(try await service.agent(second.id).workerDeniedTools.isEmpty)
+            #expect(model.workerDeniedTools.isEmpty)
+            #expect(model.error == nil)
+        }
+
+        private actor SaveGate {
+            private var continuation: CheckedContinuation<Void, Never>?
+            private var released = false
+            var isWaiting: Bool { continuation != nil }
+
+            func wait() async {
+                if !released { await withCheckedContinuation { continuation = $0 } }
+            }
+
+            func release() {
+                released = true
+                continuation?.resume()
+                continuation = nil
+            }
+        }
+
+        private struct WorkerSettings: View {
+            let model: DahliaBotPanelModel
+            let agents: AgentsModel
+
+            var body: some View {
+                Form { DahliaBotPanelView(model: model, agents: agents).workerToolsSettings }
+                    .formStyle(.grouped)
+            }
+        }
+
         @Test(arguments: [false, true])
         func leavingTheInputCommitsPatterns(leavePage: Bool) async throws {
             var denied: [String] = []

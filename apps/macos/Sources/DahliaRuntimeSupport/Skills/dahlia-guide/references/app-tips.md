@@ -238,7 +238,8 @@ and its approval mode is never looser than its parent's.
 
 Worker tools / ワーカーのツール denies tools to an agent's workers and the subagents they delegate to. It separates
 Allowed tools / 許可するツール (common permission switches) from Detailed deny settings / 詳細な禁止設定 (free-form patterns).
-Click outside the patterns field to finish editing and save it. Matching deny patterns take priority even when a switch is on. Denied tools /
+Click outside the patterns field or leave the settings page to finish editing and save it.
+Switching agents saves pending patterns to the agent you were editing. Matching deny patterns take priority even when a switch is on. Denied tools /
 禁止するツール holds comma-separated Pi tool-name patterns, where `*` matches anything (`mcp__slack__*` for a whole
 connector, `mcp__slack__post_*` for some of its tools). The switches (Change files / ファイルの変更, Run commands /
 コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove

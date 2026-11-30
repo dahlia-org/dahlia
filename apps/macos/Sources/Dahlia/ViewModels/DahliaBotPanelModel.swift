@@ -199,19 +199,24 @@ final class DahliaBotPanelModel {
     func setSmartRouting(_ enabled: Bool) {
         guard areModelSettingsLoaded, let agentID else { return }
         smartRouting = enabled
-        saveModelSetting { [saveSmartRouting] in try await saveSmartRouting(agentID, enabled) }
+        saveModelSetting(for: agentID) { [saveSmartRouting] in try await saveSmartRouting(agentID, enabled) }
     }
 
     func setWorkerApprovalMethod(_ method: ChatApprovalMethod) {
         guard areModelSettingsLoaded, let agentID else { return }
         workerApprovalMethod = method
-        saveModelSetting { [saveWorkerApprovalMethod] in try await saveWorkerApprovalMethod(agentID, method) }
+        saveModelSetting(for: agentID) { [saveWorkerApprovalMethod] in try await saveWorkerApprovalMethod(agentID, method) }
     }
 
     func setWorkerDeniedTools(_ denied: [String]) {
         guard areModelSettingsLoaded, let agentID else { return }
-        workerDeniedTools = denied
-        saveModelSetting { [saveWorkerDeniedTools] in try await saveWorkerDeniedTools(agentID, denied) }
+        setWorkerDeniedTools(denied, for: agentID)
+    }
+
+    /// A departing editor still saves to its original agent after navigation changes the selection.
+    func setWorkerDeniedTools(_ denied: [String], for agentID: String) {
+        if self.agentID == agentID { workerDeniedTools = denied }
+        saveModelSetting(for: agentID) { [saveWorkerDeniedTools] in try await saveWorkerDeniedTools(agentID, denied) }
     }
 
     private func saveModel(_ use: AgentRecord.ModelUse) {
@@ -220,13 +225,16 @@ final class DahliaBotPanelModel {
         case .intake: (intakeModel, intakeEffort)
         case .unattended: (unattendedModel, unattendedEffort)
         }
-        saveModelSetting { [saveAgentModel] in try await saveAgentModel(agentID, use, model, effort) }
+        saveModelSetting(for: agentID) { [saveAgentModel] in try await saveAgentModel(agentID, use, model, effort) }
     }
 
-    private func saveModelSetting(_ save: @escaping @Sendable () async throws -> Void) {
-        modelSettingsRevision += 1
-        pendingModelSaves += 1
-        let generation = agentGeneration
+    private func saveModelSetting(for agentID: String, _ save: @escaping @Sendable () async throws -> Void) {
+        // Persistence outlives the editor; its pending state and errors belong only to the matching selection.
+        let generation = self.agentID == agentID ? agentGeneration : nil
+        if generation != nil {
+            modelSettingsRevision += 1
+            pendingModelSaves += 1
+        }
         Task {
             defer { if generation == agentGeneration { pendingModelSaves -= 1 } }
             do {
