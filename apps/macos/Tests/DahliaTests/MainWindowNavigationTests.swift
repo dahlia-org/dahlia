@@ -105,16 +105,42 @@
         }
 
         @Test
-        func changingWorkspaceKeepsChatVisible() {
+        func changingWorkspaceKeepsTheShownConversationAndChatHistory() async {
             let navigation = MainWindowNavigation(openMainWindow: {})
-            navigation.recordNavigation(to: .chat)
+            let first = MainWindowLocation.chatThread(accountID: "local", threadID: "first")
+            let second = MainWindowLocation.chatThread(accountID: "local", threadID: "second")
+            let meeting = MainWindowLocation.meeting(.v7())
+            navigation.resetNavigationHistory(to: first)
+            navigation.recordNavigation(to: meeting)
+            navigation.recordNavigation(to: first)
+            navigation.recordNavigation(to: .projects)
+            navigation.recordNavigation(to: second)
 
             navigation.changeWorkspace(to: .v7())
 
-            #expect(navigation.currentLocation == .chat)
+            // The meeting and projects of the previous Workspace leave; the repeats they separated collapse into one.
+            #expect(navigation.currentLocation == second)
             #expect(navigation.section == .chat)
+            await navigateBack(navigation)
+            #expect(navigation.currentLocation == first)
             #expect(!navigation.canGoBack)
-            #expect(!navigation.canGoForward)
+            #expect(navigation.canGoForward)
+        }
+
+        @Test
+        func changingWorkspaceFromAnotherSectionKeepsOnlyChatHistory() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let thread = MainWindowLocation.chatThread(accountID: "local", threadID: "thread")
+            navigation.resetNavigationHistory(to: .projects)
+            navigation.recordNavigation(to: thread)
+            navigation.recordNavigation(to: .meeting(.v7()))
+
+            navigation.changeWorkspace(to: .v7())
+
+            #expect(navigation.currentLocation == .upcomingSchedule)
+            await navigateBack(navigation)
+            #expect(navigation.currentLocation == thread)
+            #expect(!navigation.canGoBack)
         }
 
         @Test

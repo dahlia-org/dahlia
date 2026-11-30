@@ -340,28 +340,31 @@ import Foundation
             #expect(!coordinator.isDockedVisible)
         }
 
-        @Test
-        func fullScreenNewChatKeepsDockedSidebarHidden() {
+        /// The full-screen chat hides the side panel in the view; leaving it shows the panel as the user left it.
+        @Test(arguments: [false, true])
+        func fullScreenNewChatKeepsTheSidePanelChoice(wasVisible: Bool) {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())
-            coordinator.showDocked()
+            if wasVisible { coordinator.showDocked() }
 
+            coordinator.enterFullScreen(workspaceID: nil)
             coordinator.newDockedChat(showDockedSidebar: false)
 
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible == wasVisible)
         }
 
-        @Test
-        func fullScreenHistorySelectionKeepsDockedSidebarHidden() async {
+        @Test(arguments: [false, true])
+        func fullScreenHistorySelectionKeepsTheSidePanelChoice(wasVisible: Bool) async {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())
-            coordinator.showDocked()
+            if wasVisible { coordinator.showDocked() }
 
+            coordinator.enterFullScreen(workspaceID: nil)
             let selectedID = await coordinator.openHistoryThread(
                 Self.threadSummary(id: "full-screen-history"),
                 showDockedSidebar: false
             )
 
             #expect(coordinator.session(for: selectedID)?.backendThreadID == "full-screen-history")
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible == wasVisible)
         }
 
         @Test
@@ -979,7 +982,7 @@ import Foundation
             let prompts = await service.sentTextBlocks
             let contextNames = prompts.map { ChatPromptCodec.decodeTextBlocks($0).context?.meetingName }
             #expect(contextNames == ["Previous meeting", nil])
-            #expect(!coordinator.isDockedVisible)
+            #expect(coordinator.isDockedVisible)
         }
 
         private static func threadSummary(id: String) -> ChatThreadSummary {

@@ -298,6 +298,25 @@ struct ContentView: View {
                 MainWindowOpener.shared.openMainWindow()
                 openBotThread(agent)
             }
+            .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openThread)) { notification in
+                guard let id = notification.object as? String else { return }
+                Task {
+                    guard let thread = try? await PiChatService.shared.loadThread(id: id) else { return }
+                    mainWindowNavigation.dismissSettingsModal()
+                    mainWindowNavigation.dismissSettings()
+                    openFullScreenChatThread(ChatThreadSummary(id: thread.id, title: thread.title, updatedAt: .now))
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.sendChat)) { notification in
+                guard let prompt = notification.object as? String else { return }
+                mainWindowNavigation.dismissSettingsModal()
+                mainWindowNavigation.dismissSettings()
+                mainWindowNavigation.recordNavigation(to: .chat)
+                restoreFullScreenChatPresentation()
+                if let previousID = chatCoordinator.sendInNewDockedChat(prompt, showDockedSidebar: false) {
+                    MainWindowOpener.shared.openChatWindow(sessionID: previousID)
+                }
+            }
             .onChange(of: mainWindowNavigation.isShowingSettings ? nil : shownAgent?.id, initial: true) { _, agentID in
                 botPanel.agentID = agentID
             }
@@ -396,6 +415,7 @@ struct ContentView: View {
                 case .projects:
                     prepareSectionWithoutMeeting()
                 case .meetings:
+                    recordShownMeetingsLocation()
                     syncChatContext()
                 case .chat:
                     break
@@ -458,6 +478,22 @@ private extension ContentView {
         dismissChatConfiguration()
         isSidebarVisible = true
         sidebarViewModel.clearMeetingSelection()
+    }
+
+    /// Recording and calendar entry points switch to the meetings section without naming a location; the history records
+    /// what the section shows, so going back returns to the screen that was shown before.
+    private func recordShownMeetingsLocation() {
+        guard mainWindowNavigation.currentLocation.section != .meetings else { return }
+        let location: MainWindowLocation = if let draftMeeting = viewModel.draftMeeting {
+            .meetingDraft(draftMeeting, noteText: viewModel.noteText)
+        } else if isShowingUnprocessedRecordings {
+            .unprocessedRecordings
+        } else if let meetingID = sidebarViewModel.selectedMeetingId ?? viewModel.currentMeetingId {
+            .meeting(meetingID)
+        } else {
+            .upcomingSchedule
+        }
+        mainWindowNavigation.recordNavigation(to: location)
     }
 
     private func syncDraftNavigation() {

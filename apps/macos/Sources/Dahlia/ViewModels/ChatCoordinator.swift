@@ -26,6 +26,8 @@ final class ChatCoordinator {
     private(set) var isHistoryStale = false
     private(set) var detachedSessionIDs: Set<ChatSessionID> = []
     private(set) var dockedSessionID: ChatSessionID
+    /// Whether the user keeps the side panel open. The full-screen chat hides the panel without changing this, so leaving it
+    /// shows the panel as it was.
     var isDockedVisible = false
     /// Whether the docked chat shows its history list. A docked chat that replaces the shown one closes it.
     var showsHistory = false
@@ -156,7 +158,6 @@ final class ChatCoordinator {
     }
 
     func enterFullScreen(workspaceID: UUID?) {
-        isDockedVisible = false
         contextProvider.update(
             workspaceID: workspaceID,
             meetingID: nil,
@@ -166,20 +167,25 @@ final class ChatCoordinator {
         )
     }
 
+    /// `showDockedSidebar` opens the side panel; without it, the panel stays as it is.
     func newDockedChat(showDockedSidebar: Bool = true) {
         let session = makeSession()
-        replaceDockedSession(with: session, isVisible: showDockedSidebar)
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
         Task { await session.prepare() }
         Task { await refreshHistory() }
     }
 
     /// Returns a prior chat with unfinished work for the caller to show in a separate window.
-    func sendInNewDockedChat(_ prompt: String, meetingTarget: ChatMeetingTarget? = nil) -> ChatSessionID? {
+    func sendInNewDockedChat(
+        _ prompt: String,
+        meetingTarget: ChatMeetingTarget? = nil,
+        showDockedSidebar: Bool = true
+    ) -> ChatSessionID? {
         let previous = dockedSession
         let preservesPreviousSession = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
             || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
         if preservesPreviousSession { detachedSessionIDs.insert(previous.id) }
-        newDockedChat()
+        newDockedChat(showDockedSidebar: showDockedSidebar)
         let session = dockedSession
         // Submit now, before models load (the composer also allows this), so the context is the meeting selected at the click.
         session.submit(prompt, meetingTarget: meetingTarget)
@@ -242,7 +248,7 @@ final class ChatCoordinator {
             $0.backendThreadID == thread.id && $0.accountID == accountID
         }) {
             if !detachedSessionIDs.contains(existing.id) {
-                replaceDockedSession(with: existing, isVisible: showDockedSidebar)
+                replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible)
             }
             await existing.synchronizeThread()
             await markThreadSeen(in: existing)
@@ -253,7 +259,7 @@ final class ChatCoordinator {
             backendThreadID: thread.id,
             title: thread.title
         )
-        replaceDockedSession(with: session, isVisible: showDockedSidebar)
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
         await restoreSession(session)
         return session.id
     }

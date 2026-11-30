@@ -127,29 +127,6 @@ struct DahliaApp: App {
                             onSelectWorkspace: { workspace in openWorkspace(workspace) }
                         )
                         .environment(chatCoordinator)
-                        .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.sendChat)) { notification in
-                            guard let prompt = notification.object as? String else { return }
-                            mainWindowNavigation.dismissSettingsModal()
-                            mainWindowNavigation.dismissSettings()
-                            mainWindowNavigation.resetNavigationHistory(to: .chat)
-                            if let previousID = chatCoordinator.sendInNewDockedChat(prompt) {
-                                MainWindowOpener.shared.openChatWindow(sessionID: previousID)
-                            }
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openThread)) { notification in
-                            guard let id = notification.object as? String else { return }
-                            Task {
-                                guard let thread = try? await PiChatService.shared.loadThread(id: id) else { return }
-                                mainWindowNavigation.dismissSettingsModal()
-                                mainWindowNavigation.dismissSettings()
-                                mainWindowNavigation.resetNavigationHistory(to: .chat)
-                                _ = await chatCoordinator.openHistoryThread(ChatThreadSummary(
-                                    id: thread.id,
-                                    title: thread.title,
-                                    updatedAt: .now
-                                ))
-                            }
-                        }
                     }
                 }
                 .disabled(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp)
