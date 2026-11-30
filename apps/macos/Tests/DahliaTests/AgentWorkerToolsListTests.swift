@@ -8,8 +8,8 @@
     extension AgentSettingsInteractionTests {
         @MainActor
         struct AgentWorkerToolsListTests {
-            @Test(arguments: [false, true])
-            func pendingPatternsStayWithTheDepartingAgent(detach: Bool) async throws {
+            @Test(arguments: [false, true], [false, true])
+            func pendingPatternsStayWithTheDepartingAgent(detach: Bool, clear: Bool) async throws {
                 let (store, first, second) = try await Task.detached {
                     let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
                     let agents = try store.dbQueue.write { db in
@@ -20,6 +20,8 @@
                 let pi = TestPiRuntime { _ in TestPiTransport { _ in [] } }
                 defer { try? FileManager.default.removeItem(at: pi.rootURL) }
                 let service = PiChatService(runtime: pi.service, historyStore: store)
+                let patterns = ["mcp__slack__*", "bash"]
+                if clear { try await service.setAgentWorkerDeniedTools(first.id, patterns) }
                 let saveGate = SaveGate()
                 defer { Task { await saveGate.release() } }
                 let model = DahliaBotPanelModel(
@@ -43,8 +45,8 @@
                 window.makeFirstResponder(input)
                 try #require(await pollUntil { window.firstResponder is NSTextView })
                 let editor = try #require(window.firstResponder as? NSTextView)
-                editor.insertText("mcp__slack__*, bash", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-                #expect(model.workerDeniedTools.isEmpty)
+                editor.insertText(clear ? "" : "mcp__slack__*, bash", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+                #expect(model.workerDeniedTools == (clear ? patterns : []))
 
                 // ContentView applies keyboard/back navigation by updating this selection before the old field disappears.
                 model.agentID = detach ? nil : second.id
@@ -57,7 +59,7 @@
                     #expect(model.workerDeniedTools.isEmpty)
                 }
                 await saveGate.release()
-                try #require(await pollUntil { (try? await service.agent(first.id).workerDeniedTools) == ["mcp__slack__*", "bash"] })
+                try #require(await pollUntil { (try? await service.agent(first.id).workerDeniedTools) == (clear ? [] : patterns) })
                 #expect(try await service.agent(second.id).workerDeniedTools.isEmpty)
                 #expect(model.workerDeniedTools.isEmpty)
                 #expect(model.error == nil)

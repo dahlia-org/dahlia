@@ -61,7 +61,8 @@ struct AgentWorkerToolsList: View {
         guard hasPendingText else { return }
         hasPendingText = false
         let patterns = AgentWorkerTools.patterns(text)
-        if patterns != denied { denied = patterns }
+        // Navigation may already have changed what the binding reads; forward the dirty snapshot to its owner.
+        denied = patterns
         text = patterns.joined(separator: ", ")
     }
 
