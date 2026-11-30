@@ -162,7 +162,22 @@ struct ContentView: View {
                 }
             )
             .mainSidebarHelpOverlay(isVisible: !isShowingSettings)
-
+            // Anchored to the main area so it never covers the right side panel's composer.
+            .overlay(alignment: .bottomTrailing) {
+                if !viewModel.summaryGenerationJobs.isEmpty {
+                    SummaryProgressToastView(
+                        jobs: viewModel.summaryGenerationJobs,
+                        onDismiss: viewModel.dismissSummaryGenerationJob
+                    )
+                    .padding(16)
+                    .opacity(isShowingSettings ? 0 : 1)
+                    .allowsHitTesting(!isShowingSettings)
+                    .disabled(isShowingSettings)
+                    .accessibilityHidden(isShowingSettings)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .animation(.easeInOut(duration: 0.3), value: viewModel.summaryGenerationJobs.map(\.id))
+                }
+            }
         } sidebar: {
             if shownAgent != nil {
                 DahliaBotPanelView(model: botPanel, agents: agents)
@@ -196,21 +211,6 @@ struct ContentView: View {
                     .accessibilityValue(isShown ? L10n.shown : L10n.hidden)
                 }
                 .frame(width: DahliaDesign.windowHeaderControlSize + 2 * DahliaDesign.windowHeaderHorizontalPadding)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if !viewModel.summaryGenerationJobs.isEmpty {
-                SummaryProgressToastView(
-                    jobs: viewModel.summaryGenerationJobs,
-                    onDismiss: viewModel.dismissSummaryGenerationJob
-                )
-                .padding(16)
-                .opacity(isShowingSettings ? 0 : 1)
-                .allowsHitTesting(!isShowingSettings)
-                .disabled(isShowingSettings)
-                .accessibilityHidden(isShowingSettings)
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                .animation(.easeInOut(duration: 0.3), value: viewModel.summaryGenerationJobs.map(\.id))
             }
         }
         .overlay(alignment: .bottomTrailing) {

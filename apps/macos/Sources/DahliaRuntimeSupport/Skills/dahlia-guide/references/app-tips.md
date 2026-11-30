@@ -109,6 +109,7 @@ network.
   Image Recognition / 画像認識 for the image analysis switch and model. The choices list the models turned on in Agent > Models. These app-account settings apply to every Desktop Workspace on this Mac.
 - Generate Summary / 要約を生成 opens a dialog where you choose the detail level / 詳細度 for that run. Select several
   Meetings to regenerate their summaries together.
+- Running Tasks / 実行中のタスク appears at the bottom right of the main area, clear of the right-side chat or agent panel.
 - The output language is set per Workspace (Settings > Workspace).
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
