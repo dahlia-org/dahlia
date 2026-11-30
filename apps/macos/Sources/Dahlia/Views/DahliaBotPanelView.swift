@@ -29,6 +29,9 @@ struct DahliaBotPanelView: View {
     @State private var tab = Tab.inbox
     /// Only one event shows its whole note at a time.
     @State private var expandedEventID: String?
+    /// Whether the workers' tools show as a card over the window.
+    @State private var isEditingWorkerTools = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(spacing: 0) {
@@ -170,11 +173,29 @@ struct DahliaBotPanelView: View {
                     SettingsInfoButton(help: L10n.agentBotWorkerApprovalHelp)
                 }
             }
+            // Only a summary here: the switches and patterns are too long for the panel, so they open as a card.
+            LabeledContent {
+                Button(L10n.edit) { isEditingWorkerTools = true }
+            } label: {
+                Text(L10n.agentWorkerTools)
+                Text(AgentWorkerToolsList.summary(model.workerDeniedTools, servers: model.workerToolServers, locale: locale))
+                    .lineLimit(2)
+            }
         } header: {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
         .disabled(!model.areModelSettingsLoaded)
-        workerToolsSettings
+        .onChange(of: model.agentID) { isEditingWorkerTools = false }
+        .dahliaModal {
+            if isEditingWorkerTools {
+                let close = { isEditingWorkerTools = false }
+                ZStack {
+                    DahliaModalBackdrop(action: close)
+                    AgentWorkerToolsCard(isDisabled: false, onClose: close, onDone: close) { workerToolsSettings }
+                }
+                .onExitCommand(perform: close)
+            }
+        }
         soulSection(deleting: agent)
     }
 

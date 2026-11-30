@@ -75,3 +75,42 @@ struct AgentWorkerToolsList: View {
         return names.isEmpty ? L10n.agentWorkerToolsAllAllowed : L10n.agentWorkerToolsDenied(names.formatted(.list(type: .and).locale(locale)))
     }
 }
+
+/// The workers' tools as a card over the window: the New agent card's second page, and the side panel's editor.
+struct AgentWorkerToolsCard<Content: View>: View {
+    var onBack: (() -> Void)?
+    let isDisabled: Bool
+    let onClose: () -> Void
+    let onDone: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                if let onBack {
+                    Button(L10n.back, systemImage: "chevron.left", action: onBack)
+                        .labelStyle(.iconOnly)
+                        .dahliaFixedSymbol()
+                        .buttonStyle(.plain)
+                        .help(L10n.back)
+                }
+                ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: isDisabled, onClose: onClose)
+            }
+            Form { content }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .frame(height: 320)
+            HStack {
+                Spacer()
+                Button(action: onDone) {
+                    Text(L10n.done).frame(minWidth: 64).padding(.vertical, 3)
+                }
+                .buttonStyle(.dahlia(.primary))
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+        .dahliaModalSurface()
+    }
+}

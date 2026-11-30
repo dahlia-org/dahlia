@@ -298,7 +298,8 @@ connector, `mcp__slack__post_*` for some of its tools). The switches (Change fil
 their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
 matches stay available. With any tool denied, workers also cannot launch or message other threads, start Omnigent
 sessions, or create scheduled jobs. Set it on the second page of the New agent card (the Worker
-tools / ワーカーのツール row) or later in the agent's right-panel settings; it applies to workers that start afterwards.
+tools / ワーカーのツール row) or later in the agent's right-panel settings, where Workers / ワーカー shows a summary and Edit / 編集 opens the same
+card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents can also read upcoming calendar events and invitation status.
