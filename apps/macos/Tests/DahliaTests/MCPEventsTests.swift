@@ -586,7 +586,7 @@ import Synchronization
 
         init() throws {
             databaseURL = URL.temporaryDirectory.appending(path: "dahlia-mcp-events-\(UUID.v7().uuidString).sqlite")
-            manager = try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true)
+            manager = try AppDatabaseManager.migratedFile(path: databaseURL.path, usesDatabasePool: true)
             try manager.dbQueue.write { [self] db in
                 for (workspace, meetings) in [(workspaceA, [meetingA1, meetingA2]), (workspaceB, [meetingB1])] {
                     let path = URL.temporaryDirectory.appending(path: workspace.uuidString).path
