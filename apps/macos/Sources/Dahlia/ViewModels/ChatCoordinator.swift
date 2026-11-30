@@ -279,6 +279,19 @@ final class ChatCoordinator {
     }
 
     func openHistoryThreadInDetachedWindow(_ thread: ChatThreadSummary) async -> ChatSessionID {
+        let id = selectHistoryThreadInDetachedWindow(thread)
+        guard let session = sessions[id] else { return id }
+        if session.needsRestore {
+            await restoreSession(session)
+        } else {
+            await session.synchronizeThread()
+            await markThreadSeen(in: session)
+        }
+        return id
+    }
+
+    /// The window adopts the selected session before its ChatView starts loading it.
+    func selectHistoryThreadInDetachedWindow(_ thread: ChatThreadSummary) -> ChatSessionID {
         let accountID = dockedSession.accountID
         if let existing = sessions.values.first(where: {
             $0.backendThreadID == thread.id && $0.accountID == accountID
@@ -290,8 +303,6 @@ final class ChatCoordinator {
             } else {
                 detachedSessionIDs.insert(existing.id)
             }
-            await existing.synchronizeThread()
-            await markThreadSeen(in: existing)
             return existing.id
         }
 
@@ -301,7 +312,6 @@ final class ChatCoordinator {
         )
         sessions[session.id] = session
         detachedSessionIDs.insert(session.id)
-        await restoreSession(session)
         return session.id
     }
 

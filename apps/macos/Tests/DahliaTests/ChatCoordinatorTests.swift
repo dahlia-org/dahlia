@@ -686,6 +686,63 @@ import Foundation
             #expect(coordinator.detachedSessionID(showingThread: "other-thread") == nil)
         }
 
+        @Test(arguments: ["backToOrigin", "reattachSelection", "close", "replace"])
+        func detachedHistorySelectionOwnsItsWindowBeforeLoading(action: String) async throws {
+            let service = CoordinatorTestChatService()
+            await service.saveInitialHistory()
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let origin = Self.threadSummary(id: "origin")
+            let originID = await coordinator.openHistoryThread(origin)
+            #expect(coordinator.popOutDocked() == originID)
+
+            // The window switches to B synchronously, before ChatView's task can suspend in restoration.
+            let selected = Self.threadSummary(id: "selected")
+            var windowSessionID = coordinator.selectHistoryThreadInDetachedWindow(selected)
+            coordinator.detachedWindowClosed(sessionID: originID)
+            let selectedID = windowSessionID
+            let session = try #require(coordinator.session(for: selectedID))
+            await service.blockNextHistoryRead()
+            let loading = Task { await coordinator.restoreSession(session) }
+            try #require(await pollUntil { await service.isHistoryReadWaiting })
+
+            switch action {
+            case "backToOrigin":
+                _ = await coordinator.openHistoryThread(origin, showDockedSidebar: false, reattachDetachedSession: true)
+                #expect(coordinator.dockedSession.backendThreadID == origin.id)
+                #expect(coordinator.detachedSessionIDs.contains(windowSessionID))
+            case "reattachSelection":
+                _ = await coordinator.openHistoryThread(selected, showDockedSidebar: false, reattachDetachedSession: true)
+                coordinator.detachedWindowClosed(sessionID: windowSessionID)
+                #expect(coordinator.dockedSessionID == selectedID)
+            case "replace":
+                windowSessionID = coordinator.newDetachedChat(replacing: windowSessionID)
+                loading.cancel()
+            default:
+                coordinator.detachedWindowClosed(sessionID: windowSessionID)
+                loading.cancel()
+            }
+            await service.releaseHistoryRead()
+            await loading.value
+
+            if action == "backToOrigin" {
+                #expect(windowSessionID == selectedID)
+                #expect(coordinator.detachedSessionID(showingThread: selected.id) == selectedID)
+            } else {
+                #expect(coordinator.detachedSessionID(showingThread: selected.id) == nil)
+            }
+            if action == "reattachSelection" {
+                #expect(coordinator.dockedSession === session)
+                #expect(!session.isReleased)
+            } else if action != "backToOrigin" {
+                #expect(coordinator.session(for: selectedID) == nil)
+                #expect(session.isReleased)
+            }
+            if action == "replace" {
+                #expect(windowSessionID != selectedID)
+                #expect(coordinator.detachedSessionIDs.contains(windowSessionID))
+            }
+        }
+
         @Test
         func replacingDetachedChatReusesWindowSessionSlot() {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())

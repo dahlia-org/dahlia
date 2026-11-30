@@ -66,11 +66,9 @@ struct ChatWindowView: View {
     }
 
     private func openHistory(_ thread: ChatThreadSummary) {
-        Task {
-            let id = await coordinator.openHistoryThreadInDetachedWindow(thread)
-            guard id != sessionID else { return }
-            coordinator.detachedWindowClosed(sessionID: sessionID)
-            sessionID = id
-        }
+        let id = coordinator.selectHistoryThreadInDetachedWindow(thread)
+        guard id != sessionID else { return }
+        coordinator.detachedWindowClosed(sessionID: sessionID)
+        sessionID = id
     }
 }
