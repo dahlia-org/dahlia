@@ -34,7 +34,13 @@
             return (service, source.id)
         }
 
-        private func event(_ id: String = "event", provider: String = "provider-a", start: Date? = nil, accepted: Bool = false) -> CalendarEvent {
+        private func event(
+            _ id: String = "event",
+            provider: String = "provider-a",
+            start: Date? = nil,
+            accepted: Bool = false,
+            isFree: Bool = false
+        ) -> CalendarEvent {
             let start = start ?? now.addingTimeInterval(3600)
             return CalendarEvent(
                 id: id,
@@ -48,6 +54,7 @@
                 startDate: start,
                 endDate: start.addingTimeInterval(1800),
                 isAllDay: false,
+                isFree: isFree,
                 isAttending: accepted,
                 responseStatus: accepted ? .accepted : .tentative,
                 conferenceURI: nil,
@@ -628,6 +635,41 @@
                 .allows("schedule"))
         }
 
+        @Test func freeEventsStayListedWithoutBlockingTime() async throws {
+            let snapshot = AgentCalendarSnapshot(events: [
+                event("free", start: now.addingTimeInterval(900), isFree: true),
+                event("overlap", start: now.addingTimeInterval(4500), isFree: true), event(),
+            ], successfulProviders: ["provider-a"])
+            let chat = PiChatService(calendarSnapshot: { snapshot })
+            let list = try await chat.calendarTool("calendar_event_list", args: [:], now: now)
+            #expect(list.objectValue?["events"]?.arrayValue?.count == 3)
+            let busy = try await chat.calendarTool("calendar_freebusy_query", args: [:], now: now)
+            #expect(busy.objectValue?["busy"]?.arrayValue == [.object([
+                "start": .string(now.addingTimeInterval(3600).ISO8601Format()), "end": .string(now.addingTimeInterval(5400).ISO8601Format()),
+            ])])
+        }
+
+        @MainActor
+        struct ProviderAvailabilityTests {
+            @Test(arguments: ["transparent", "opaque"])
+            func googleAvailabilitySurvivesTheCache(transparency: String) throws {
+                let data = try JSONSerialization.data(withJSONObject: [
+                    "id": "event", "transparency": transparency,
+                    "start": ["dateTime": "2030-01-01T12:00:00Z"], "end": ["dateTime": "2030-01-01T13:00:00Z"],
+                ])
+                let item = try JSONDecoder().decode(GoogleCalendarAPIClient.EventItem.self, from: data)
+                let converted = try #require(try GoogleCalendarAPIClient.makeEvent(
+                    from: item, calendarItem: .init(id: "home", title: "Home", colorHex: nil, isPrimary: true)
+                ))
+                #expect(converted.isFree == (transparency == "transparent"))
+                let cached = try JSONDecoder().decode(CalendarEvent.self, from: JSONEncoder().encode(converted))
+                #expect(cached.isFree == converted.isFree)
+                var legacy = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(converted)) as? [String: Any])
+                legacy.removeValue(forKey: "isFree")
+                #expect(try !JSONDecoder().decode(CalendarEvent.self, from: JSONSerialization.data(withJSONObject: legacy)).isFree)
+            }
+        }
+
         @Test(arguments: Array(0 ..< 8))
         func anyEnabledCalendarWriteKeepsItsApprovalServer(deniedMask: Int) {
             let writes = PiChatService.calendarWriteTools
@@ -713,7 +755,7 @@
                 try await writer.event(id, start: movedStart, in: ["home"])
             }
             await #expect(throws: AgentInboxService.Failure.self) {
-                try await writer.delete(id, start: movedStart, in: ["home"])
+                try await writer.delete(id, start: movedStart, in: ["home"], validate: {})
             }
             #expect(store.queryStarts.withLock { $0 } == [movedStart.addingTimeInterval(-1), movedStart.addingTimeInterval(-1)])
         }
@@ -771,13 +813,16 @@
             eventID: String?,
             start _: Date?,
             calendarID _: String?,
-            in calendarIDs: Set<String>
-        ) -> CalendarEvent {
+            in calendarIDs: Set<String>,
+            validate: @Sendable () throws -> Void
+        ) throws -> CalendarEvent {
+            try validate()
             calls.append("save \(eventID ?? "nil") \(change.title ?? "") \(calendarIDs.sorted())")
             return event
         }
 
-        func delete(_ eventID: String, start _: Date?, in calendarIDs: Set<String>) {
+        func delete(_ eventID: String, start _: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
+            try validate()
             calls.append("delete \(eventID) \(calendarIDs.sorted())")
         }
     }

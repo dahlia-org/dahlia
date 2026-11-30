@@ -35,6 +35,7 @@ struct CalendarEvent: Identifiable, Equatable, Codable, Sendable {
     let startDate: Date
     let endDate: Date
     let isAllDay: Bool
+    let isFree: Bool
     let hasOtherAttendees: Bool
     let isDeclined: Bool
     let isAttending: Bool
@@ -59,6 +60,7 @@ struct CalendarEvent: Identifiable, Equatable, Codable, Sendable {
         startDate: Date,
         endDate: Date,
         isAllDay: Bool,
+        isFree: Bool = false,
         hasOtherAttendees: Bool = false,
         isDeclined: Bool = false,
         isAttending: Bool = false,
@@ -82,6 +84,7 @@ struct CalendarEvent: Identifiable, Equatable, Codable, Sendable {
         self.startDate = startDate
         self.endDate = endDate
         self.isAllDay = isAllDay
+        self.isFree = isFree
         self.hasOtherAttendees = hasOtherAttendees
         self.isDeclined = isDeclined
         self.isAttending = isAttending && !isDeclined
@@ -182,6 +185,7 @@ private extension CalendarEvent {
             startDate: startDate,
             endDate: endDate,
             isAllDay: isAllDay,
+            isFree: isFree,
             hasOtherAttendees: hasOtherAttendees || fallback.hasOtherAttendees,
             isDeclined: differentRegistrations ? isDeclined && fallback.isDeclined : isDeclined || fallback.isDeclined,
             isAttending: isAttending || fallback.isAttending,
@@ -232,6 +236,7 @@ extension CalendarEvent {
         case startDate
         case endDate
         case isAllDay
+        case isFree
         case hasOtherAttendees
         case isDeclined
         case isAttending
@@ -265,6 +270,7 @@ extension CalendarEvent {
         startDate = try container.decode(Date.self, forKey: .startDate)
         endDate = try container.decode(Date.self, forKey: .endDate)
         isAllDay = try container.decode(Bool.self, forKey: .isAllDay)
+        isFree = try container.decodeIfPresent(Bool.self, forKey: .isFree) ?? false
         hasOtherAttendees = try container.decodeIfPresent(Bool.self, forKey: .hasOtherAttendees) ?? false
         isDeclined = try container.decodeIfPresent(Bool.self, forKey: .isDeclined) ?? false
         let decodedIsAttending = try container.decodeIfPresent(Bool.self, forKey: .isAttending) ?? false

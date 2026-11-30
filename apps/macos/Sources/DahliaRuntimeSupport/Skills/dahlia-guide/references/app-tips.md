@@ -359,7 +359,7 @@ card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents and chats can also read upcoming calendar events, invitation status, and when the user is busy, from the
-calendars turned on in Settings. They can create, change, and delete events in Apple Calendar only, under the thread's
+calendars turned on in Settings. Busy-time queries exclude all-day, declined, and explicitly free events. They can create, change, and delete events in Apple Calendar only, under the thread's
 approval method; Google calendars are read-only. To let Dahlia change a Google calendar's events, add that Google
 account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar settings.
 For something to happen again and again, ask the agent in its conversation (for example, "every weekday at 9, sum up

@@ -202,6 +202,7 @@ final class GoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
             startDate: start,
             endDate: max(end, start),
             isAllDay: item.start.date != nil,
+            isFree: item.transparency == "transparent",
             hasOtherAttendees: item.hasOtherAttendees,
             isDeclined: item.isDeclinedByCurrentUser,
             isAttending: item.isCurrentUserAttending,
@@ -520,6 +521,7 @@ extension GoogleCalendarAPIClient {
         let recurringEventId: String?
         let conferenceData: ConferenceData?
         let eventType: String?
+        let transparency: String?
         let attendees: [GoogleCalendarAttendee]?
         let organizer: GoogleCalendarAttendee?
 
@@ -537,6 +539,7 @@ extension GoogleCalendarAPIClient {
             recurringEventId: String? = nil,
             conferenceData: ConferenceData?,
             eventType: String?,
+            transparency: String? = nil,
             attendees: [GoogleCalendarAttendee]? = nil,
             organizer: GoogleCalendarAttendee? = nil
         ) {
@@ -553,6 +556,7 @@ extension GoogleCalendarAPIClient {
             self.recurringEventId = recurringEventId
             self.conferenceData = conferenceData
             self.eventType = eventType
+            self.transparency = transparency
             self.attendees = attendees
             self.organizer = organizer
         }

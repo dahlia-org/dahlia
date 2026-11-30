@@ -165,6 +165,45 @@ test('calendar tools carry the agreed names and bridge every call to Dahlia', as
   assert.equal(refused.isError, true);
 });
 
+test('calendar creation uses the approved destination after the default changes', async () => {
+  const registered: any[] = [], commits: any[] = [], approvals: any[] = [];
+  let defaultID = 'personal';
+  registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
+    if (payload.checkOnly) return { success: true, calendar_id: defaultID, calendar_name: 'Personal' };
+    commits.push(payload);
+    return { success: true };
+  }, async (_ctx, _name, payload) => {
+    approvals.push(payload);
+    defaultID = 'shared';
+  });
+  const create = registered.find(tool => tool.name === 'calendar_event_create');
+  const input = { title: 'Lunch', start: '2030-01-01T12:00:00Z', end: '2030-01-01T13:00:00Z' };
+  await create.execute('call', input, new AbortController().signal, undefined, {});
+  assert.equal(approvals[0].arguments.calendar_id, 'personal');
+  assert.equal(approvals[0].arguments.calendar_name, 'Personal');
+  assert.equal(commits[0].args.calendar_id, 'personal');
+  assert.equal((input as any).calendar_id, undefined);
+});
+
+test('calendar approval rejection and cancellation never commit', async () => {
+  for (const cancel of [false, true]) {
+    const registered: any[] = [], commits: any[] = [];
+    const controller = new AbortController();
+    registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
+      if (payload.checkOnly) return { success: true, event: { title: 'Before' } };
+      commits.push(payload);
+      return { success: true };
+    }, async () => {
+      if (cancel) controller.abort();
+      else return { block: true, reason: 'Declined' };
+    });
+    const remove = registered.find(tool => tool.name === 'calendar_event_delete');
+    const result = await remove.execute('call', { provider: 'apple', event_id: 'event' }, controller.signal, undefined, {});
+    assert.equal(result.isError, true);
+    assert.equal(commits.length, 0);
+  }
+});
+
 test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

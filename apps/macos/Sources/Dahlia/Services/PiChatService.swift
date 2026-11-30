@@ -250,7 +250,7 @@ actor PiChatService: ChatServicing {
         var pendingApprovals: [String: CheckedContinuation<ChatApprovalDecision, Never>] = [:]
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
-        var settingsTasks: [UUID: Task<JSONValue, Never>] = [:]
+        var nativeToolTasks: [UUID: Task<JSONValue, Never>] = [:]
         /// Steers Pi has queued. Each is stored when Pi delivers it, so history keeps it after the reply it interrupted.
         var pendingSteers: [PendingSteer] = []
         /// Pi reports the turn's own prompt first; it is already stored when the turn begins.
@@ -762,7 +762,7 @@ actor PiChatService: ChatServicing {
                 failed = current
                 sessions[threadID]?.turn = nil
             }
-            cancelSettingsTasks(failed)
+            cancelNativeToolTasks(failed)
             failed.broadcast.finish(throwing: error)
             endRun(run.id, threadID: threadID, accountID: AppAccount.key, status: "failed")
             // Stopped before Pi acknowledged the prompt, which it may already be running with no turn left to stop it.
@@ -955,7 +955,7 @@ actor PiChatService: ChatServicing {
             waiter.resume(returning: .cancel)
         }
         turn.pendingApprovals.removeAll()
-        cancelSettingsTasks(turn)
+        cancelNativeToolTasks(turn)
         turn.stopRequested = true
         sessions[threadID]?.turn = turn
         _ = try? await sessions[threadID]?.connection.request("abort")
@@ -1328,7 +1328,7 @@ actor PiChatService: ChatServicing {
             try history().appendItems(threadID: threadID, items: turn.pendingSteers.map(\.item), runID: turn.id)
             try history().updateThread(id: threadID, status: status)
             turn.pendingApprovals.values.forEach { $0.resume(returning: .cancel) }
-            cancelSettingsTasks(turn)
+            cancelNativeToolTasks(turn)
             sessions[threadID]?.turn = nil
             newThreads[threadID] = nil
             endSettledRun(turn.id, threadID: threadID, threadStatus: status)
@@ -1530,7 +1530,7 @@ actor PiChatService: ChatServicing {
 
     private func finish(_ turn: Turn?, error: any Error) {
         guard let turn else { return }
-        cancelSettingsTasks(turn)
+        cancelNativeToolTasks(turn)
         for waiter in turn.pendingApprovals.values {
             waiter.resume(returning: .cancel)
         }

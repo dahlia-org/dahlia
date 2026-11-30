@@ -38,9 +38,16 @@ struct AgentCalendarChange: Equatable, Sendable {
 protocol AgentCalendarWriting: Sendable {
     func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) async throws -> CalendarListItem
     func event(_ eventID: String, start: Date?, in calendarIDs: Set<String>) async throws -> CalendarEvent
-    func save(_ change: AgentCalendarChange, eventID: String?, start: Date?, calendarID: String?, in calendarIDs: Set<String>) async throws
+    func save(
+        _ change: AgentCalendarChange,
+        eventID: String?,
+        start: Date?,
+        calendarID: String?,
+        in calendarIDs: Set<String>,
+        validate: @Sendable () throws -> Void
+    ) async throws
         -> CalendarEvent
-    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>) async throws
+    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) async throws
 }
 
 @MainActor
@@ -486,7 +493,8 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
         eventID: String?,
         start: Date?,
         calendarID: String?,
-        in calendarIDs: Set<String>
+        in calendarIDs: Set<String>,
+        validate: @Sendable () throws -> Void
     ) throws -> CalendarEvent {
         let eventStore = resolvedEventStore()
         let event: EKEvent
@@ -504,13 +512,16 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
         if let location = change.location { event.location = location }
         if let notes = change.notes { event.notes = notes }
         guard event.endDate >= event.startDate else { throw AgentInboxService.Failure(message: "The event must end after it starts.") }
+        try validate()
         try eventStore.save(event, span: .thisEvent, commit: true)
         guard let saved = Self.makeEvent(from: event) else { throw AgentInboxService.Failure(message: "The saved event cannot be read.") }
         return saved
     }
 
-    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>) throws {
-        try resolvedEventStore().remove(existingEvent(eventID, start: start, in: calendarIDs), span: .thisEvent, commit: true)
+    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
+        let event = try existingEvent(eventID, start: start, in: calendarIDs)
+        try validate()
+        try resolvedEventStore().remove(event, span: .thisEvent, commit: true)
     }
 
     static func responseStatus(_ status: EKParticipantStatus?) -> CalendarEvent.ResponseStatus {
@@ -549,6 +560,7 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
             startDate: startDate,
             endDate: max(endDate, startDate),
             isAllDay: event.isAllDay,
+            isFree: event.availability == .free,
             hasOtherAttendees: event.attendees?.contains { !$0.isCurrentUser } == true,
             isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
             isAttending: event.attendees?.isEmpty != false

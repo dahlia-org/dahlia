@@ -34,15 +34,15 @@ extension PiChatService {
             default: await SettingsToolService.shared.open(payload)
             }
         }
-        sessions[threadID]?.turn?.settingsTasks[taskID] = task
+        sessions[threadID]?.turn?.nativeToolTasks[taskID] = task
         defer {
-            if sessions[threadID]?.turn?.id == turnID { sessions[threadID]?.turn?.settingsTasks[taskID] = nil }
+            if sessions[threadID]?.turn?.id == turnID { sessions[threadID]?.turn?.nativeToolTasks[taskID] = nil }
         }
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
-    func cancelSettingsTasks(_ turn: Turn) {
-        turn.settingsTasks.values.forEach { $0.cancel() }
+    func cancelNativeToolTasks(_ turn: Turn) {
+        turn.nativeToolTasks.values.forEach { $0.cancel() }
         Task { @MainActor in SettingsToolService.shared.discard(threadID: turn.id.uuidString) }
     }
 

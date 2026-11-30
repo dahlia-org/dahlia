@@ -14,7 +14,7 @@ import {
 } from "./databricks-provider.ts";
 
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
-import { botTools, calendarTools, calendarWriteTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
+import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
 import { reviewDenial, reviewMCP } from "./mcp-review.ts";
@@ -250,8 +250,6 @@ export default async function (pi: any) {
     registerThreadTools(pi, bridge, omnigentTools);
     if ((env.DAHLIA_PI_PROFILE ?? "interactive") === "intake") registerEventTools(pi, bridge, env.DAHLIA_PI_INTAKE_SERVICE ?? "");
     registerBotTools(pi, bridge, env.DAHLIA_PI_PROFILE ?? "interactive");
-    // `--tools` decides which of them a process gets.
-    registerCalendarTools(pi, bridge);
     let blockedThisRun = false;
     pi.on("agent_start", () => { blockedThisRun = false; });
     const block = (reason: string) => {
@@ -280,6 +278,7 @@ export default async function (pi: any) {
     };
     registerLearningTools(pi, bridge);
     registerSettingsTools(pi, bridge, approve);
+    registerCalendarTools(pi, bridge, approve);
     if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
@@ -413,14 +412,8 @@ export default async function (pi: any) {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
       }
-      if (calendarTools.some((tool) => tool.name === name)) {
-        if (!calendarWriteTools.includes(name)) return;
-        // Dahlia refuses a calendar these tools cannot write before anyone is asked to approve it, and names the event.
-        const check = await bridge(ctx, "calendarTool", { name, args: event.input, checkOnly: true });
-        if (check?.success !== true) return block(check?.error ?? "This calendar change is not possible.");
-        return approve(ctx, name, { kind: "mcpToolCall", server: "calendar", tool: name,
-          arguments: { ...event.input, ...(check.event ? { current_event: check.event } : {}) } });
-      }
+      // Calendar execution retains the resolved arguments through preflight, approval and commit.
+      if (calendarTools.some((tool) => tool.name === name)) return;
       // Dahlia offers each process only the settings tools its profile may use and checks each call again.
       if (settingsTools.includes(name)) return;
       const fileTool = ["read", "ls", "write", "edit"].includes(name);

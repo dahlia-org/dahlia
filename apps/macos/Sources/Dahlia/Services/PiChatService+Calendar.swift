@@ -21,6 +21,37 @@ extension PiChatService {
     func calendarTool(_ payload: JSONValue, threadID: String, processID: UUID) async throws -> JSONValue {
         guard let session = sessions[threadID], session.processID == processID, let turn = session.turn, !turn.stopRequested,
               session.profile == .interactive || session.profile == .bot else { throw CancellationError() }
+        let taskID = UUID()
+        let task = Task {
+            do {
+                return try await performCalendarTool(payload, threadID: threadID, processID: processID)
+            } catch is CancellationError {
+                return JSONValue.null
+            } catch {
+                return .object(["success": .bool(false), "error": .string(error.localizedDescription)])
+            }
+        }
+        sessions[threadID]?.turn?.nativeToolTasks[taskID] = task
+        defer {
+            if sessions[threadID]?.turn?.wireID == turn.wireID { sessions[threadID]?.turn?.nativeToolTasks[taskID] = nil }
+        }
+        let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        if result == .null { throw CancellationError() }
+        return result
+    }
+
+    private func performCalendarTool(_ payload: JSONValue, threadID: String, processID: UUID) async throws -> JSONValue {
+        guard let session = sessions[threadID], session.processID == processID, let turn = session.turn, !turn.stopRequested else {
+            throw CancellationError()
+        }
+        let inbox = session.profile == .bot && turn.run.origin != "user" ? try inboxService() : nil
+        let runtime = runtime
+        let validateWrite: @Sendable () throws -> Void = {
+            try Task.checkCancellation()
+            if let inbox {
+                guard runtime.isConfigured, !AgentBackgroundActivity.isRecording, try !inbox.isPaused() else { throw CancellationError() }
+            }
+        }
         // An agent's unattended turn stops with a recording and a pause, as its other tools do.
         if session.profile == .bot, turn.run.origin != "user" { try validateBotActivity() }
         func validateTurn() throws {
@@ -34,7 +65,8 @@ extension PiChatService {
             try validateTurn()
             return try await calendarTool(
                 payload.objectValue?["name"]?.stringValue ?? "", args: payload.objectValue?["args"]?.objectValue ?? [:],
-                checkOnly: payload.objectValue?["checkOnly"]?.boolValue == true, snapshot: snapshot, validateTurn: validateTurn
+                checkOnly: payload.objectValue?["checkOnly"]?.boolValue == true, snapshot: snapshot, validateTurn: validateTurn,
+                validateWrite: validateWrite
             )
         } catch is CancellationError {
             throw CancellationError()
@@ -50,7 +82,8 @@ extension PiChatService {
         checkOnly: Bool = false,
         now: Date = .now,
         snapshot preparedSnapshot: AgentCalendarSnapshot? = nil,
-        validateTurn: () throws -> Void = {}
+        validateTurn: () throws -> Void = {},
+        validateWrite: @Sendable () throws -> Void = { try Task.checkCancellation() }
     ) async throws -> JSONValue {
         let snapshot: AgentCalendarSnapshot = if let preparedSnapshot { preparedSnapshot } else { await calendarSnapshot() }
         func text(_ key: String) -> String? { args[key]?.stringValue }
@@ -132,7 +165,7 @@ extension PiChatService {
         case "calendar_freebusy_query":
             let (events, from, to) = try eventsInRange()
             var busy: [(start: Date, end: Date)] = []
-            for event in events where !event.isAllDay && !event.isDeclined {
+            for event in events where !event.isAllDay && !event.isDeclined && !event.isFree {
                 let start = max(event.startDate, from), end = min(event.endDate, to)
                 if let last = busy.last, start <= last.end {
                     busy[busy.count - 1].end = max(last.end, end)
@@ -157,7 +190,14 @@ extension PiChatService {
                 return .object(["success": .bool(true), "calendar_id": .string(destination.id), "calendar_name": .string(destination.title)])
             }
             try validateTurn()
-            let event = try await calendarWriter.save(change, eventID: nil, start: nil, calendarID: destination.id, in: calendars)
+            let event = try await calendarWriter.save(
+                change,
+                eventID: nil,
+                start: nil,
+                calendarID: destination.id,
+                in: calendars,
+                validate: validateWrite
+            )
             return .object(["success": .bool(true), "event": Self.calendarEventValue(event)])
         case "calendar_event_update", "calendar_event_delete":
             let calendars = try writableCalendars(provider: text("provider") ?? "")
@@ -172,10 +212,10 @@ extension PiChatService {
             }
             try validateTurn()
             if name == "calendar_event_delete" {
-                try await calendarWriter.delete(id, start: start, in: calendars)
+                try await calendarWriter.delete(id, start: start, in: calendars, validate: validateWrite)
                 return .object(["success": .bool(true)])
             }
-            let event = try await calendarWriter.save(change, eventID: id, start: start, calendarID: nil, in: calendars)
+            let event = try await calendarWriter.save(change, eventID: id, start: start, calendarID: nil, in: calendars, validate: validateWrite)
             return .object(["success": .bool(true), "event": Self.calendarEventValue(event)])
         default:
             throw AgentInboxService.Failure(message: "Unknown tool.")
