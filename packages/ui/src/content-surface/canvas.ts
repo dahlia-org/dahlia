@@ -246,7 +246,7 @@ export function labelRect(points: Point[], size: Size, obstacles: Rect[] = [], a
 }
 
 /** A leader may cross empty space, but never the opaque cards and labels painted over the SVG. */
-function leaderPath(start: Point, end: Point, obstacles: Rect[], available: number): Point[] | undefined {
+function leaderRouter(obstacles: Rect[], available: number, terminals: Point[]): (start: Point, end: Point) => Point[] | undefined {
   const crosses = (a: Point, b: Point, rect: Rect) => {
     let enter = 0, exit = 1;
     for (const axis of ["x", "y"] as const) {
@@ -262,37 +262,65 @@ function leaderPath(start: Point, end: Point, obstacles: Rect[], available: numb
     return enter < exit;
   };
   const clear = (a: Point, b: Point) => obstacles.every(rect => !crosses(a, b, rect));
-  if (clear(start, end)) return [start, end];
-  // Only blocked leaders need a visibility grid; tracks run just outside measured content.
   const tracks = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
-  const xs = tracks([start.x, end.x, ...obstacles.flatMap(rect => [rect.x - 2, rect.x + rect.w + 2])
+  const xs = tracks([...terminals.map(p => p.x), ...obstacles.flatMap(rect => [rect.x - 2, rect.x + rect.w + 2])
     .filter(x => x >= 0 && x <= available)]);
-  const ys = tracks([start.y, end.y, ...obstacles.flatMap(rect => [rect.y - 2, rect.y + rect.h + 2])]);
-  const point = (index: number): Point => ({ x: xs[index % xs.length]!, y: ys[Math.floor(index / xs.length)]! });
-  const source = ys.indexOf(start.y) * xs.length + xs.indexOf(start.x);
-  const target = ys.indexOf(end.y) * xs.length + xs.indexOf(end.x);
-  const previous = new Int32Array(xs.length * ys.length).fill(-1);
-  previous[source] = source;
-  const queue = [source];
-  for (let cursor = 0; cursor < queue.length && previous[target] === -1; cursor++) {
-    const current = queue[cursor]!, x = current % xs.length, y = Math.floor(current / xs.length);
-    for (const next of [x > 0 ? current - 1 : -1, x + 1 < xs.length ? current + 1 : -1,
-      y > 0 ? current - xs.length : -1, y + 1 < ys.length ? current + xs.length : -1]) {
-      if (next < 0 || previous[next] !== -1 || !clear(point(current), point(next))) continue;
-      previous[next] = current;
-      queue.push(next);
+  const ys = tracks([...terminals.map(p => p.y), ...obstacles.flatMap(rect => [rect.y - 2, rect.y + rect.h + 2])]);
+  const lower = (values: number[], value: number) => { const index = values.findIndex(v => v >= value); return index < 0 ? values.length : index; };
+  const upper = (values: number[], value: number) => { const index = values.findIndex(v => v > value); return index < 0 ? values.length : index; };
+  const count = xs.length * ys.length;
+  const blockedHorizontal = new Uint8Array(count), blockedVertical = new Uint8Array(count);
+  // Mark intersecting edge ranges once. Vertical edges are column-major so both ranges use fill.
+  for (const rect of obstacles) {
+    const xFirst = Math.max(0, upper(xs, rect.x) - 1), xLast = lower(xs, rect.x + rect.w);
+    const yFirst = Math.max(0, upper(ys, rect.y) - 1), yLast = lower(ys, rect.y + rect.h);
+    for (let y = upper(ys, rect.y); y < lower(ys, rect.y + rect.h); y++) {
+      blockedHorizontal.fill(1, y * xs.length + xFirst, y * xs.length + xLast);
+    }
+    for (let x = upper(xs, rect.x); x < lower(xs, rect.x + rect.w); x++) {
+      blockedVertical.fill(1, x * ys.length + yFirst, x * ys.length + yLast);
     }
   }
-  if (previous[target] === -1) return undefined;
-  const path = [point(target)];
-  for (let current = target; current !== source;) {
-    current = previous[current]!;
-    path.push(point(current));
+  const neighbors = new Int32Array(count * 4);
+  for (let current = 0; current < count; current++) {
+    const x = current % xs.length, y = Math.floor(current / xs.length);
+    neighbors.set([
+      x > 0 && !blockedHorizontal[current - 1] ? current - 1 : -1,
+      x + 1 < xs.length && !blockedHorizontal[current] ? current + 1 : -1,
+      y > 0 && !blockedVertical[x * ys.length + y - 1] ? current - xs.length : -1,
+      y + 1 < ys.length && !blockedVertical[x * ys.length + y] ? current + xs.length : -1,
+    ], current * 4);
   }
-  return path.reverse().filter((p, index, all) => {
-    const a = all[index - 1], b = all[index + 1];
-    return !a || !b || (a.x !== p.x || b.x !== p.x) && (a.y !== p.y || b.y !== p.y);
-  });
+  const point = (index: number): Point => ({ x: xs[index % xs.length]!, y: ys[Math.floor(index / xs.length)]! });
+  const previous = new Int32Array(count), queue = new Int32Array(count);
+  return (start, end) => {
+    if (clear(start, end)) return [start, end];
+    const source = ys.indexOf(start.y) * xs.length + xs.indexOf(start.x);
+    const target = ys.indexOf(end.y) * xs.length + xs.indexOf(end.x);
+    previous.fill(-1);
+    previous[source] = source;
+    queue[0] = source;
+    let length = 1;
+    for (let cursor = 0; cursor < length && previous[target] === -1; cursor++) {
+      const current = queue[cursor]!;
+      for (let direction = 0; direction < 4; direction++) {
+        const next = neighbors[current * 4 + direction]!;
+        if (next < 0 || previous[next] !== -1) continue;
+        previous[next] = current;
+        queue[length++] = next;
+      }
+    }
+    if (previous[target] === -1) return undefined;
+    const path = [point(target)];
+    for (let current = target; current !== source;) {
+      current = previous[current]!;
+      path.push(point(current));
+    }
+    return path.reverse().filter((p, index, all) => {
+      const a = all[index - 1], b = all[index + 1];
+      return !a || !b || (a.x !== p.x || b.x !== p.x) && (a.y !== p.y || b.y !== p.y);
+    });
+  };
 }
 
 const sidePoint = (rect: Rect, side: Side, t: number): Point => ({
@@ -479,18 +507,24 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     if (label) obstacles.push(label);
     return { points: line, label };
   });
-  const associated = routed.map(({ points: line, label }) => {
-    // Proximity alone cannot associate a displaced label with its owning connector.
-    const attachments = label && line.slice(1).map((end, index) => {
+  const attachments = routed.map(({ points: line, label }) => label && line.slice(1).map((end, index) => {
       const start = line[index]!;
       const anchor = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
       const attachment = { x: Math.max(label.x, Math.min(label.x + label.w, anchor.x)), y: Math.max(label.y, Math.min(label.y + label.h, anchor.y)) };
       return { anchor, attachment, distance: Math.hypot(anchor.x - attachment.x, anchor.y - attachment.y) };
-    }).sort((a, b) => a.distance - b.distance);
-    const nearest = attachments?.[0];
-    const leader = nearest && nearest.distance > 8
-      ? attachments?.map(({ attachment, anchor }) => leaderPath(attachment, anchor, obstacles, available)).find(path => path !== undefined)
-      : undefined;
+    }).sort((a, b) => a.distance - b.distance));
+  const needsLeader = (list: typeof attachments[number]) => list?.[0] !== undefined && list[0].distance > 8;
+  const routeLeader = attachments.some(needsLeader)
+    ? leaderRouter(obstacles, available, attachments.flatMap(list => list?.flatMap(({ attachment, anchor }) => [attachment, anchor]) ?? []))
+    : undefined;
+  const associated = routed.map(({ points: line, label }, index) => {
+    let leader: Point[] | undefined;
+    if (needsLeader(attachments[index])) {
+      for (const { attachment, anchor } of attachments[index]!) {
+        leader = routeLeader!(attachment, anchor);
+        if (leader) break;
+      }
+    }
     return { points: line, label, leader };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.

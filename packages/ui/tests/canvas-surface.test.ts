@@ -256,6 +256,30 @@ describe("canvas surface", () => {
     }
   });
 
+  it("routes dense measured labels within the frame layout budget", () => {
+    for (const count of [48, 96, 156]) {
+      const items: CanvasBlock[] = [1, 2, 4, 8].map((row, index) => ({ type: "card", id: `c${index}`, col: 1, row, head: "Card" }));
+      for (let index = 0; index < count; index++) {
+        items.push({ type: "arrow", from: index % 2 ? "c2" : "c1", to: index % 2 ? "c3" : "c2", label: "Tall" });
+      }
+      const before = performance.now();
+      const layout = layoutFrame(items, 888, () => [32, 32, 32, 32], () => Array.from({ length: count }, (_, index) => ({ w: 40 + index, h: 82 + index % 13 })));
+      expect(performance.now() - before).toBeLessThan(1000);
+      const obstacles = [...layout.rects.slice(0, 4), ...layout.arrows.map(arrow => arrow.label)].filter(rect => rect !== undefined);
+      expect(layout.arrows.some(arrow => arrow.leader)).toBe(true);
+      for (const arrow of layout.arrows) {
+        for (const [index, end] of (arrow.leader ?? []).slice(1).entries()) {
+          const start = arrow.leader![index]!;
+          for (const rect of obstacles) {
+            expect(Math.max(start.x, end.x) <= rect.x || Math.min(start.x, end.x) >= rect.x + rect.w
+              || Math.max(start.y, end.y) <= rect.y || Math.min(start.y, end.y) >= rect.y + rect.h).toBe(true);
+          }
+        }
+      }
+      expect(layout.width).toBeLessThanOrEqual(888);
+    }
+  });
+
   it("wraps long labels before six boxed columns run out of width", () => {
     const items: CanvasBlock[] = Array.from({ length: 6 }, (_, index) => [
       { type: "box" as const, col: index + 1, row: 1 },
