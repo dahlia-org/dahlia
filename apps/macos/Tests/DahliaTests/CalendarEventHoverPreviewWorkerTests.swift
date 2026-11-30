@@ -6,6 +6,33 @@
     struct CalendarEventHoverPreviewWorkerTests {
         private let worker = CalendarEventHoverPreviewWorker()
 
+        @Test(arguments: ["div", "li"])
+        func eightAdjacentBlocksFitInEightLines(tag: String) async {
+            let html = (1 ... 8).map { "<\(tag)>Item \($0)</\(tag)>" }.joined()
+            let expected = (1 ... 8).map { "Item \($0)" }.joined(separator: "\n")
+            #expect(await worker.description(from: html) == expected)
+        }
+
+        @Test(arguments: [
+            "<div>First</div><div>Second</div>",
+            "<div>First</div>   <div>Second</div>",
+            "<div>First<div>Second</div></div>",
+            "<ul><li><div>First</div></li><li><span>Second</span></li></ul>",
+        ])
+        func coalescesAdjacentAndNestedStructuralBreaks(html: String) async {
+            #expect(await worker.description(from: html) == "First\nSecond")
+        }
+
+        @Test(arguments: [
+            "<div><p>First</p></div><div>Second</div>",
+            "<div>First</div><div><p>Second</p></div>",
+            "<div>First</div><div><br></div><div>Second</div>",
+            "<div>First\n\nSecond</div>",
+        ])
+        func keepsParagraphAndExplicitGaps(html: String) async {
+            #expect(await worker.description(from: html) == "First\n\nSecond")
+        }
+
         @Test
         func extractsOnlyTextWithoutRenderingEmbeddedResources() async {
             let html = """

@@ -51,6 +51,7 @@ actor CalendarEventHoverPreviewWorker {
         ]
         private(set) var text = ""
         private var characterCount = 0
+        private var pendingLineBreaks = 0
 
         mutating func appendNodes(_ first: xmlNodePtr?) {
             var current = first
@@ -64,22 +65,35 @@ actor CalendarEventHoverPreviewWorker {
                     let tag = String(decodingCString: name, as: UTF8.self).lowercased()
                     guard !Self.hiddenTags.contains(tag) else { continue }
                     let boundary = if tag == "p" {
-                        "\n\n"
+                        2
                     } else if Self.blockTags.contains(tag) {
-                        "\n"
+                        1
                     } else {
-                        ""
+                        0
                     }
-                    append(boundary)
+                    pendingLineBreaks = max(pendingLineBreaks, boundary)
                     if tag == "br" { append("\n") }
                     appendNodes(node.pointee.children)
-                    append(boundary)
+                    pendingLineBreaks = max(pendingLineBreaks, boundary)
                     if tag == "td" || tag == "th" { append("\t") }
                 }
             }
         }
 
         private mutating func append(_ value: String) {
+            guard !value.isEmpty else { return }
+            if pendingLineBreaks > 0 {
+                guard !value.allSatisfy({ $0.isWhitespace && !$0.isNewline }) else { return }
+                // Adjacent and nested block boundaries express a minimum, rather than additive, break count.
+                if !text.isEmpty {
+                    appendLiteral(String(repeating: "\n", count: pendingLineBreaks))
+                }
+                pendingLineBreaks = 0
+            }
+            appendLiteral(value)
+        }
+
+        private mutating func appendLiteral(_ value: String) {
             let prefix = value.prefix(maximumOutputCharacters - characterCount)
             text += prefix
             characterCount += prefix.count
