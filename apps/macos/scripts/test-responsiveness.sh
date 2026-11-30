@@ -25,6 +25,7 @@ suites=(
     MeetingSidebarProjectionBudgetTests   # sidebar projection limit
     SummaryHistoryTests                   # paged summary history and stale version selection
     ChatCoordinatorTests              # stale sidebar refresh and settled pagination
+    ChatWindowViewTests               # represented window identity changes before old-session cleanup
     ChatMeetingActionTests            # moving a live chat to a window preserves its streaming projection
     ChatSessionModelRestoreTests      # shared history loading survives window handoff and rejects released results
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results

@@ -238,7 +238,7 @@ struct DahliaApp: App {
 
         WindowGroup(L10n.chat, id: WindowID.chat, for: ChatSessionID.self) { $sessionID in
             Group {
-                if let sessionID {
+                if let sessionID = Binding($sessionID) {
                     ChatWindowView(
                         coordinator: chatCoordinator,
                         sidebarViewModel: sidebarViewModel,
