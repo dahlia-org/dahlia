@@ -603,6 +603,69 @@ import Foundation
             #expect(!coordinator.isDockedVisible)
         }
 
+        @Test(arguments: [false, true])
+        func historyReattachesTheLearningPromptsOriginWithoutLosingItsDraft(hasActiveReply: Bool) async throws {
+            let service = CoordinatorTestChatService(blocksTurn: hasActiveReply)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = Self.workspace(name: "Learning origin")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            #expect(coordinator.dockedLocation == .chat)
+            let thread = Self.threadSummary(id: "learning-origin")
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
+            let previous = coordinator.dockedSession
+            let location = coordinator.dockedLocation
+            if hasActiveReply {
+                previous.draft = "Original prompt"
+                previous.sendDraft()
+                try #require(await pollUntil { previous.activeTurnID != nil })
+            }
+            let originalTurnID = previous.activeTurnID
+            previous.draft = "Unsent work"
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.resetNavigationHistory(to: location)
+            navigation.recordNavigation(to: .chat)
+
+            #expect(coordinator.sendInNewDockedChat("Learning prompt", showDockedSidebar: false) == previous.id)
+            let learningSession = coordinator.dockedSession
+            coordinator.dockedSession.stop()
+            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            await navigation.goBack(validatingWith: { destination in
+                guard case let .chatThread(accountID, threadID) = destination else { return false }
+                return await coordinator.canRestoreThread(id: threadID, accountID: accountID)
+            }, restoringWith: { _ in })
+            #expect(navigation.currentLocation == location)
+
+            let restoredID = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
+            coordinator.detachedWindowClosed(sessionID: restoredID)
+
+            #expect(restoredID == previous.id)
+            #expect(coordinator.dockedSession === previous)
+            #expect(coordinator.dockedLocation == location)
+            #expect(!coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(previous.draft == "Unsent work")
+            #expect(!previous.isReleased)
+            #expect(navigation.canGoForward)
+            if hasActiveReply {
+                #expect(previous.activeTurnID == originalTurnID)
+                #expect(previous.hasPendingGenerationWork)
+                await service.yieldBlockedEvent(.delta(itemID: "reply", text: "Still streaming"))
+                try #require(await pollUntil { previous.messages.contains { $0.text.contains("Still streaming") } })
+                await service.completeBlockedTurn()
+                try #require(await pollUntil { !previous.hasPendingGenerationWork })
+                #expect(previous.draft == "Unsent work")
+            }
+
+            // Going Forward must not discard the draft, and the closing window may report after navigation has moved on.
+            _ = await coordinator.openHistoryThread(Self.threadSummary(id: "another-thread"), showDockedSidebar: false)
+            coordinator.detachedWindowClosed(sessionID: previous.id)
+            #expect(coordinator.session(for: previous.id) === previous)
+            #expect(!previous.isReleased)
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
+            #expect(coordinator.dockedSession === previous)
+            #expect(previous.draft == "Unsent work")
+            try #require(await pollUntil { !learningSession.hasPendingGenerationWork })
+        }
+
         @Test
         func detachedHistorySelectionStaysDetached() async {
             let service = CoordinatorTestChatService()

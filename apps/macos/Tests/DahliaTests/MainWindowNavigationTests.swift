@@ -143,6 +143,26 @@
             #expect(!navigation.canGoBack)
         }
 
+        @Test(arguments: [false, true])
+        func leavingOmnigentRecordsTheRevealedChatBeforeCollapsingHistory(hasThread: Bool) async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let origin: MainWindowLocation = hasThread ? .chatThread(accountID: "local", threadID: "first") : .chat
+            let next = MainWindowLocation.chatThread(accountID: "local", threadID: "second")
+            navigation.resetNavigationHistory(to: origin)
+            navigation.recordNavigation(to: .omnigentSession(connectionID: .v7(), sessionID: "omnigent"))
+
+            navigation.changeWorkspace(to: .v7(), revealedChatLocation: origin)
+
+            #expect(navigation.currentLocation == origin)
+            #expect(!navigation.canGoBack)
+            navigation.recordNavigation(to: next)
+            await navigateBack(navigation)
+            #expect(navigation.currentLocation == origin)
+            #expect(!navigation.canGoBack)
+            await navigateForward(navigation)
+            #expect(navigation.currentLocation == next)
+        }
+
         @Test
         func persistsWorkspaceScopedPinOrder() throws {
             let suiteName = "MainWindowNavigationTests-\(UUID.v7())"

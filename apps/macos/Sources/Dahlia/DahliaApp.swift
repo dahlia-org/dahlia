@@ -441,7 +441,7 @@ struct DahliaApp: App {
 
         sidebarViewModel.clearMeetingSelection()
         viewModel.clearCurrentMeeting()
-        mainWindowNavigation.changeWorkspace(to: workspace.id)
+        mainWindowNavigation.changeWorkspace(to: workspace.id, revealedChatLocation: chatCoordinator.dockedLocation)
         AppSettings.shared.currentWorkspace = workspace
         WorkspaceAISettingsModel.shared.activate(workspace: workspace)
         chatCoordinator.activateWorkspace(workspace)

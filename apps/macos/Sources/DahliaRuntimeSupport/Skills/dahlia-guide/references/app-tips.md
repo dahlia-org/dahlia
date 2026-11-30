@@ -178,6 +178,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   and learning Settings. They do not track side-panel changes or change whether the panel is open. Full-screen Chat
   temporarily hides the panel; leaving it restores the previous open or closed state. Switching Workspaces keeps chat
   history entries and removes the previous Workspace's Meeting, Project, and Omnigent locations.
+- If Back or Forward returns to a chat open in a separate window, it moves that same chat back into the main area
+  and closes the separate window, keeping its draft and any reply in progress. Selecting it from the sidebar still
+  brings its existing window forward.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /

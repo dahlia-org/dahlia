@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ChatWindowView: View {
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(ContentWidth.chatUserDefaultsKey) private var chatContentWidth = ContentWidth.chatDefault
     @Bindable var coordinator: ChatCoordinator
     @Bindable var sidebarViewModel: SidebarViewModel
@@ -54,6 +55,9 @@ struct ChatWindowView: View {
         }
         .onDisappear {
             coordinator.detachedWindowClosed(sessionID: sessionID)
+        }
+        .onChange(of: coordinator.detachedSessionIDs.contains(sessionID)) { _, isDetached in
+            if !isDetached { dismiss() }
         }
     }
 

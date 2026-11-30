@@ -37,6 +37,8 @@ final class ChatCoordinator {
     @ObservationIgnored private let contextProvider: ChatContextProvider
     @ObservationIgnored private var historyGeneration = 0
     @ObservationIgnored private var contextWorkspaceID: UUID?
+    /// Chats returned from windows keep unfinished composer work reachable through history.
+    @ObservationIgnored private var reattachedSessionIDs: Set<ChatSessionID> = []
 
     init(
         service: any ChatServicing = PiChatService.shared,
@@ -95,6 +97,13 @@ final class ChatCoordinator {
 
     func session(for id: ChatSessionID) -> ChatSessionModel? {
         sessions[id]
+    }
+
+    var dockedLocation: MainWindowLocation {
+        if let threadID = dockedSession.backendThreadID {
+            return .chatThread(accountID: dockedSession.accountID, threadID: threadID)
+        }
+        return .chat
     }
 
     func relatedThreads(parentID: String) async throws -> [ChatThreadSummary] {
@@ -202,7 +211,8 @@ final class ChatCoordinator {
     }
 
     func detachedWindowClosed(sessionID: ChatSessionID) {
-        detachedSessionIDs.remove(sessionID)
+        guard detachedSessionIDs.remove(sessionID) != nil else { return }
+        reattachedSessionIDs.remove(sessionID)
         removeSessionIfUnused(sessionID)
     }
 
@@ -229,7 +239,7 @@ final class ChatCoordinator {
     }
 
     func canRestoreThread(id: String, accountID: String) async -> Bool {
-        guard dockedSession.accountID == accountID, detachedSessionID(showingThread: id) == nil else { return false }
+        guard dockedSession.accountID == accountID else { return false }
         do {
             _ = try await service.loadThread(id: id)
             return dockedSession.accountID == accountID
@@ -240,13 +250,17 @@ final class ChatCoordinator {
 
     func openHistoryThread(
         _ thread: ChatThreadSummary,
-        showDockedSidebar: Bool = true
+        showDockedSidebar: Bool = true,
+        reattachDetachedSession: Bool = false
     ) async -> ChatSessionID {
         let accountID = dockedSession.accountID
         // Select synchronously before awaiting I/O so an older open cannot replace a newer selection.
         if let existing = sessions.values.first(where: {
             $0.backendThreadID == thread.id && $0.accountID == accountID
         }) {
+            if reattachDetachedSession, detachedSessionIDs.remove(existing.id) != nil {
+                reattachedSessionIDs.insert(existing.id)
+            }
             if !detachedSessionIDs.contains(existing.id) {
                 replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible)
             }
@@ -426,9 +440,12 @@ final class ChatCoordinator {
         guard id != dockedSessionID,
               !detachedSessionIDs.contains(id),
               let session = sessions[id],
+              !reattachedSessionIDs.contains(id)
+              || (!session.hasComposerContent && session.pendingImagePreparationCount == 0),
               !preservesGeneratingSession || (!session.hasPendingGenerationWork && !session.hasRecoverablePendingInputs)
         else { return false }
         sessions.removeValue(forKey: id)
+        reattachedSessionIDs.remove(id)
         session.release()
 
         return true

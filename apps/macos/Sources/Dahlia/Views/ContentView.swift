@@ -527,10 +527,7 @@ private extension ContentView {
     }
 
     private var currentChatLocation: MainWindowLocation {
-        if let threadID = chatCoordinator.dockedSession.backendThreadID {
-            return .chatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: threadID)
-        }
-        return .chat
+        chatCoordinator.dockedLocation
     }
 
     private func showFullScreenChat() {
@@ -1093,7 +1090,7 @@ private extension ContentView {
                 guard mainWindowNavigation.currentLocation == location,
                       chatCoordinator.dockedSession.accountID == accountID else { return }
                 let thread = ChatThreadSummary(id: threadID, title: "", updatedAt: .now)
-                _ = await chatCoordinator.openHistoryThread(thread, showDockedSidebar: false)
+                _ = await chatCoordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
             }
         case .omnigentSession:
             restoreOmnigentPresentation()
