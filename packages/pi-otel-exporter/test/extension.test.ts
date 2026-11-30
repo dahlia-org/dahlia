@@ -3,7 +3,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { SpanKind } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs";
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics";
@@ -144,7 +144,10 @@ test("no-tool retries keep the prompt and final answer in one trace until the tu
       observer.handle(assistant("message_end", { stopReason: "error", content: [] }));
       start();
       observer.handle(assistant("message_start"));
-      observer.handle(assistant("message_end", { stopReason: "stop", content: "RETRY-ANSWER" }));
+      observer.handle(assistant("message_end", {
+        stopReason: "stop", content: "RETRY-ANSWER",
+        usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 0, cost: { total: 0 } },
+      }));
       observer.handle({ type: "agent_settled" });
       setParent(undefined);
       start();
@@ -153,20 +156,55 @@ test("no-tool retries keep the prompt and final answer in one trace until the tu
       observer.handle(assistant("message_end", { stopReason: "stop", content: "NEXT-ANSWER" }));
       observer.handle({ type: "agent_settled" });
       const finished = await spans();
-      assert.equal(finished.length, 3);
-      const [failed, success, next] = finished;
-      assert.equal(failed.parentSpanContext?.spanId, parent ? "2222222222222222" : undefined);
+      assert.equal(finished.length, 5);
+      const [failed, success, root, nextAttempt, next] = finished;
+      assert.equal(root.parentSpanContext?.spanId, parent ? "2222222222222222" : undefined);
+      assert.equal(root.status.code, SpanStatusCode.OK);
+      assert.equal(root.attributes.outcome, "done");
+      assert.equal(root.attributes["gen_ai.usage.input_tokens"], undefined);
+      assert.equal(success.attributes["gen_ai.usage.input_tokens"], 12);
+      assert.deepEqual(root.attributes["gen_ai.response.finish_reasons"], ["stop"]);
+      assert.equal(failed.status.code, SpanStatusCode.ERROR);
+      assert.equal(success.status.code, SpanStatusCode.OK);
+      assert.equal(failed.parentSpanContext?.spanId, root.spanContext().spanId);
+      assert.equal(success.parentSpanContext?.spanId, root.spanContext().spanId);
       assert.equal(failed.spanContext().traceId, success.spanContext().traceId);
-      assert.notEqual(next.spanContext().traceId, success.spanContext().traceId);
+      assert.notEqual(next.spanContext().traceId, root.spanContext().traceId);
       assert.equal(next.parentSpanContext, undefined);
+      assert.equal(nextAttempt.parentSpanContext?.spanId, next.spanContext().spanId);
       assert.deepEqual(failed.attributes["gen_ai.response.finish_reasons"], ["error"]);
-      const input = String(success.attributes["gen_ai.input.messages"]);
-      const output = String(success.attributes["gen_ai.output.messages"]);
-      assert.equal(input.includes("RETRY-PROMPT"), content.prompts);
-      assert.equal(output.includes("RETRY-ANSWER"), content.responses);
-      assert.ok(!input.includes("NEXT-PROMPT"));
+      for (const span of [success, root]) {
+        const input = String(span.attributes["gen_ai.input.messages"]);
+        const output = String(span.attributes["gen_ai.output.messages"]);
+        assert.equal(input.includes("RETRY-PROMPT"), content.prompts);
+        assert.equal(output.includes("RETRY-ANSWER"), content.responses);
+        assert.ok(!input.includes("NEXT-PROMPT"));
+      }
       await otel.shutdown();
     }
+  }
+});
+
+test("one-shot roots retain failed and cancelled outcomes and do not export before settlement", async () => {
+  for (const stops of [["error"], ["error", "error"], ["aborted"], ["close"]]) {
+    const { observer, spans, otel } = harness();
+    observer.handle({ type: "agent_start" }, undefined, () => false);
+    observer.handle({ type: "message_end", message: { role: "user", content: "FINAL-PROMPT" } });
+    for (const stop of stops) {
+      observer.handle(assistant("message_start"));
+      if (stop !== "close") observer.handle(assistant("message_end", { stopReason: stop, content: [] }));
+    }
+    const attempts = await spans();
+    assert.equal(attempts.length, stops.at(-1) === "close" ? 0 : stops.length);
+    if (stops.at(-1) === "close") observer.close();
+    else observer.handle({ type: "agent_settled", aborted: stops.at(-1) === "aborted" });
+    const finished = await spans();
+    const root = finished.find((span) => !span.parentSpanContext)!;
+    assert.equal(root.attributes.outcome, stops[0] === "error" ? "error" : "aborted");
+    assert.deepEqual(root.attributes["gen_ai.response.finish_reasons"], [stops[0] === "error" ? "error" : "aborted"]);
+    if (stops[0] === "error") assert.equal(root.status.code, SpanStatusCode.ERROR);
+    assert.ok(String(root.attributes["gen_ai.input.messages"]).includes("FINAL-PROMPT"));
+    await otel.shutdown();
   }
 });
 
@@ -260,8 +298,9 @@ test("no-tool chat spans apply the prompt and response switches independently an
     observer.handle(assistant("message_end", { stopReason: "stop", content: [{ type: "text", text: "Summary answer" }] }));
     observer.handle({ type: "agent_settled" });
     const finished = await spans();
-    assert.deepEqual(finished.map((span) => span.name), ["chat claude-test"]);
-    const [chat] = finished;
+    assert.deepEqual(finished.map((span) => span.name), ["chat claude-test", "chat claude-test"]);
+    const [attempt, chat] = finished;
+    assert.equal(attempt.parentSpanContext?.spanId, chat.spanContext().spanId);
     assert.equal(chat.parentSpanContext?.spanId, prompts ? "b7ad6b7169203331" : undefined);
     assert.equal(chat.attributes["agent.harness.name"], "pi");
     assert.equal(JSON.parse(String(chat.attributes["gen_ai.input.messages"]))[0].parts[0].content, prompts ? "Summarize" : "<REDACTED>");
@@ -290,7 +329,7 @@ test("a no-tool run records activity and duration without an invoke_agent span",
     // Repeated agent_start events can occur during retries in the same turn.
     start();
     observer.handle({ type: "agent_settled" });
-    assert.deepEqual((await spans()).map((span) => span.name), ["chat claude-test"]);
+    assert.deepEqual((await spans()).map((span) => span.name), ["chat claude-test", "chat claude-test"]);
     assert.deepEqual(points("pi.coding.run.duration").map(({ attributes, value }) => [attributes.outcome,
       typeof value === "object" && "count" in value ? value.count : undefined]), [["error", 1], ["done", 1]]);
   } finally {

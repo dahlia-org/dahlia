@@ -17,13 +17,16 @@ Span names are the OpenTelemetry GenAI ones, the same for any agent harness. Eac
 Model spans are `CLIENT` spans and record the model and provider as `gen_ai.request.model` and `gen_ai.provider.name`.
 `gen_ai.usage.input_tokens` includes uncached input, cache reads and cache writes; the token metrics retain those
 separate categories. Finish reasons use `gen_ai.response.finish_reasons` (a string array), and tool identity uses only
-`gen_ai.tool.name` / `gen_ai.tool.call.id`. A single inference's retries share its trace and repeat its filtered input;
-without an external parent, retry spans are children of the first attempt. Settling the turn clears that context.
+`gen_ai.tool.name` / `gen_ai.tool.call.id`. A single inference has a `chat <model>` root that stays open until the turn
+settles and carries the filtered input, final answer and final outcome. Each attempt is its child; failed attempts
+retain their errors. Only attempt spans carry token usage, so the root does not duplicate token counts.
+An external `TRACEPARENT` parents the inference root. Settling the turn clears that context.
 
 | Span | From | To |
 | --- | --- | --- |
 | `invoke_agent` | the first `agent_start` | `agent_settled`; none for a run without active tools, a single inference |
-| `chat <model>` | assistant `message_start` | its `message_end`; the root of a single inference, or a child of the supplied `TRACEPARENT` |
+| `chat <model>` (attempt) | assistant `message_start` | its `message_end` |
+| `chat <model>` (single-inference root) | the first assistant `message_start` | `agent_settled`; under any supplied `TRACEPARENT`, with each attempt as a child |
 | `execute_tool <tool>` | `tool_execution_start` | `tool_execution_end` |
 | `compaction` | `session_before_compact` | `session_compact` or `session_compact_failed` |
 

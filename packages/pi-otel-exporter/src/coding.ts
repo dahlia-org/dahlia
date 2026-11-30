@@ -224,6 +224,7 @@ export function codingObserver(
   let run: ReturnType<typeof active> | undefined;
   let runStarted: number | undefined;
   let inferenceParent: TelemetryContext | undefined;
+  let inference: ReturnType<typeof active> | undefined;
   let model: ReturnType<typeof active> | undefined;
   let compaction: ReturnType<typeof active> | undefined;
   let first = false;
@@ -274,16 +275,19 @@ export function codingObserver(
       runDuration.record(performance.now() - runStarted, { outcome });
       runStarted = undefined;
     }
-    if (run) {
-      if (outcome === "error") run.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
-      run.end({
+    const root = run ?? inference;
+    if (root) {
+      if (outcome === "error") root.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
+      if (inference && aborted) inference.span.setAttributes({ "gen_ai.response.finish_reasons": ["aborted"] });
+      root.end({
         outcome,
         aborted: outcome === "aborted",
         ...(runInput.length ? { "gen_ai.input.messages": messageJSON(runInput) } : {}),
         ...(runOutput ? { "gen_ai.output.messages": messageJSON([runOutput]) } : {}),
       });
-      run = undefined;
     }
+    run = undefined;
+    inference = undefined;
     finalOutcome = "done";
     runInput = [];
     runOutput = undefined;
@@ -335,7 +339,7 @@ export function codingObserver(
         if (event.type === "session_before_compact") {
           endCompaction("aborted");
           compaction = active(
-            run?.span ?? telemetry,
+            run?.span ?? inference?.span ?? telemetry,
             "compaction",
             pick({ reason: event.reason }, ["reason"]),
           );
@@ -363,16 +367,12 @@ export function codingObserver(
           first = false;
           const input = run ? modelInput : runInput;
           modelInput = [];
-          model = active(
-            run?.span ?? inferenceParent ?? telemetry,
-            valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat",
-            { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) },
-          );
-          if (!run) {
-            model.span.setAttributes(harness);
-            // Keep retries in the first attempt's trace even after that attempt ends.
-            inferenceParent ??= extract(telemetry.propagation.inject(model.span)?.traceparent);
-          }
+          const name = valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat";
+          const attributes = { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) };
+          // The logical inference outlives each attempt so its root reports the final answer and outcome.
+          if (!run) inference ??= active(inferenceParent ?? telemetry, name, { ...harness, ...attributes });
+          model = active(run?.span ?? inference!.span, name, attributes);
+          if (!run) model.span.setAttributes(harness);
           if (input.length) model.span.setAttributes({ "gen_ai.input.messages": messageJSON(input) });
           return;
         }
@@ -404,7 +404,8 @@ export function codingObserver(
             : "unknown";
           finalOutcome = stop === "error" ? "error" : stop === "aborted" ? "aborted" : "done";
           const output = genAIMessage(message, content);
-          if (output?.parts.some((part) => part.type === "text")) runOutput = output;
+          if (!run || output?.parts.some((part) => part.type === "text")) runOutput = output;
+          inference?.span.setAttributes({ ...modelAttributes(message), "gen_ai.response.finish_reasons": [stop] });
           const usage = message.usage;
           const usageAttributes: SpanAttributes = output ? { "gen_ai.output.messages": messageJSON([output]) } : {};
           if (usage) {
