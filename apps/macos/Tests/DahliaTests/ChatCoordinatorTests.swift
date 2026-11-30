@@ -784,8 +784,14 @@ import GRDB
             panel.open(agentID: "a", tab: .events)
 
             var displaced: [ChatSessionID] = []
-            await panel.open(agentID: "b", thread: thread, tab: settings ? .settings : nil, using: coordinator,
-                             onDisplacedSession: { displaced.append($0) }, isCurrent: { true })
+            await panel.open(
+                agentID: "b",
+                thread: thread,
+                tab: settings ? .settings : nil,
+                using: coordinator,
+                onDisplacedSession: { displaced.append($0) },
+                isCurrent: { true }
+            )
 
             if settings {
                 #expect(coordinator.dockedSession === session)
@@ -864,8 +870,14 @@ import GRDB
             current.draft = "Keep here"
             let panel = DahliaBotPanelModel()
             var exposed: [ChatSessionID] = []
-            await panel.open(agentID: "current", thread: thread, tab: .settings, using: coordinator,
-                             onDisplacedSession: { exposed.append($0) }, isCurrent: { true })
+            await panel.open(
+                agentID: "current",
+                thread: thread,
+                tab: .settings,
+                using: coordinator,
+                onDisplacedSession: { exposed.append($0) },
+                isCurrent: { true }
+            )
             #expect(coordinator.dockedSession === current && current.draft == "Keep here")
             #expect(exposed.isEmpty && coordinator.detachedSessionIDs.isEmpty)
         }
@@ -878,8 +890,14 @@ import GRDB
             panel.open(agentID: "a", tab: .events)
             var current = true
             let open = Task {
-                await panel.open(agentID: "b", thread: Self.threadSummary(id: "agent-b"), tab: .settings,
-                                 using: coordinator, onDisplacedSession: { _ in }, isCurrent: { current })
+                await panel.open(
+                    agentID: "b",
+                    thread: Self.threadSummary(id: "agent-b"),
+                    tab: .settings,
+                    using: coordinator,
+                    onDisplacedSession: { _ in },
+                    isCurrent: { current }
+                )
             }
             try #require(await pollUntil { await service.isLoadWaiting })
             switch action {
@@ -1473,7 +1491,7 @@ import GRDB
         }
     }
 
-    private actor CoordinatorTestChatService: ChatServicing {
+    actor CoordinatorTestChatService: ChatServicing {
         private var failsSettledHistory = false
         private var pagesHistory = false
         func enablePagedHistory() { pagesHistory = true }
@@ -1579,6 +1597,10 @@ import GRDB
             }
         }
 
+        private(set) var threadStartCount = 0
+        private var failsNextThreadStart = false
+        func failNextThreadStart() { failsNextThreadStart = true }
+
         private var didStartThread = false
         private var startedThreadName: String?
         private(set) var unsubscribedThreadIDs: [String] = []
@@ -1646,6 +1668,11 @@ import GRDB
         }
 
         func startThread(model _: String?, effort: String) async throws -> ChatThread {
+            threadStartCount += 1
+            if failsNextThreadStart {
+                failsNextThreadStart = false
+                throw PiRuntimeError.invalidProtocolResponse
+            }
             if delaysThreadStart || delaysAndFailsThreadStart {
                 await withCheckedContinuation { delayedThreadStartContinuation = $0 }
             }

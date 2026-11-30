@@ -702,9 +702,11 @@ actor PiChatService: ChatServicing {
         turn.broadcast.readers[readerID] = continuation
         continuation.onTermination = { [weak self] _ in Task { await self?.detachReader(threadID: threadID, runID: run.id, readerID: readerID) } }
         do {
-            try saveTurnOpening(
-                run, inputs: inputs, notice: notice, model: requestedModel, alreadySaved: queued == nil, startsFreshSession: startsFreshSession
-            )
+            if run.origin != LiveCanvasTranscript.origin {
+                try saveTurnOpening(
+                    run, inputs: inputs, notice: notice, model: requestedModel, alreadySaved: queued == nil, startsFreshSession: startsFreshSession
+                )
+            }
             try history().setRunStatus(run.id, status: "running")
         } catch {
             endRun(run.id, threadID: threadID, accountID: AppAccount.key, status: "failed", savingThread: false)
@@ -733,16 +735,14 @@ actor PiChatService: ChatServicing {
             return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
         }
         do {
-            // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
-            let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
-            // A shared meeting's screenshots are attached only here, so their bytes never enter the run's saved input.
-            let transcriptDelivery = transcriptDeliveries[run.id]
-            let promptInputs = run.origin == LiveCanvasTranscript.origin ? await prepareTranscriptInputs(inputs) : inputs
-            try Task.checkCancellation()
-            let preparedSession = try live(threadID, connection)
-            guard preparedSession.turn?.id == turn.id, preparedSession.turn?.stopRequested == false,
-                  transcriptDelivery?.isCancelled != true else { throw CancellationError() }
-            let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + promptInputs)))
+            let accepted = try await prepareAndSubmitPrompt(
+                inputs,
+                run: run,
+                turn: turn,
+                connection: connection,
+                notice: notice,
+                model: requestedModel
+            )
             try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
             recordSoulDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
@@ -766,6 +766,26 @@ actor PiChatService: ChatServicing {
             throw error
         }
         return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+    }
+
+    /// Prepare images, then check ownership and publish receipt immediately before submitting the prompt.
+    private func prepareAndSubmitPrompt(
+        _ inputs: [AgentInput], run: ChatRunRecord, turn: Turn, connection: PiRPCConnection, notice: JSONValue?, model: String?
+    ) async throws -> JSONValue {
+        // A shared meeting's screenshots are attached only here, so their bytes never enter the run's saved input.
+        let transcriptDelivery = transcriptDeliveries[run.id]
+        let promptInputs = run.origin == LiveCanvasTranscript.origin ? await prepareTranscriptInputs(inputs) : inputs
+        try Task.checkCancellation()
+        let preparedSession = try live(run.threadID, connection)
+        guard preparedSession.turn?.id == turn.id, preparedSession.turn?.stopRequested == false,
+              transcriptDelivery?.isCancelled != true else { throw CancellationError() }
+        if run.origin == LiveCanvasTranscript.origin {
+            try saveTurnOpening(run, inputs: inputs, notice: notice, model: model, alreadySaved: false, startsFreshSession: false)
+            publishStates()
+        }
+        // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
+        let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
+        return try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + promptInputs)))
     }
 
     /// A direct manual turn already committed its opening and choices with the run; queued starts append here.

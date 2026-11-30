@@ -20,6 +20,8 @@ final class LiveCanvasCoordinator {
     @ObservationIgnored private let withdrawRuns: @Sendable (LiveCanvasTranscript.Delivery) async -> Void
     @ObservationIgnored private var deliveries: [UUID: Recording] = [:]
     @ObservationIgnored private var liveSessions: [UUID: ChatSessionID] = [:]
+    @ObservationIgnored private var liveThreads: [UUID: String] = [:]
+    var hasPendingDeliveries: Bool { !deliveries.isEmpty }
 
     @MainActor
     private final class Recording {
@@ -73,10 +75,14 @@ final class LiveCanvasCoordinator {
             if let previousID = chatCoordinator.showLiveSession(sessionID) {
                 MainWindowOpener.shared.openChatWindow(sessionID: previousID)
             }
+            if session.backendThreadID == nil, !session.hasPendingGenerationWork {
+                let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
+                session.submit(L10n.liveCanvasPrompt, meetingTarget: target)
+            }
             startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
             return
         }
-        if let threadID = deliveries[meetingID]?.thread() {
+        if let threadID = liveThreads[meetingID] ?? deliveries[meetingID]?.thread() {
             let restored = chatCoordinator.restoreLiveSession(threadID: threadID)
             liveSessions[meetingID] = restored.session.id
             if let previous = restored.previous { MainWindowOpener.shared.openChatWindow(sessionID: previous) }
@@ -187,6 +193,7 @@ final class LiveCanvasCoordinator {
                 continue
             }
             destination = threadID
+            if deliveries[meetingID] === recording { liveThreads[meetingID] = threadID }
             if self.recording === recording { self.threadID = threadID }
             if let run = pending {
                 let status = await runStatus(run.run)

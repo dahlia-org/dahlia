@@ -186,6 +186,9 @@ final class ChatCoordinator {
 
     /// Returns a prior chat with unfinished work for the caller to show in a separate window.
     func restoreLiveSession(threadID: String) -> (session: ChatSessionModel, previous: ChatSessionID?) {
+        if let session = sessions.values.first(where: { $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID }) {
+            return (session, showLiveSession(session.id))
+        }
         let session = makeSession(backendThreadID: threadID)
         sessions[session.id] = session
         let previous = showLiveSession(session.id)

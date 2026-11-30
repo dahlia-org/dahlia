@@ -1341,6 +1341,7 @@ import Synchronization
             let delivery = LiveCanvasTranscript.Delivery()
             let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "<screenshot id=\"att_test\"/>", delivery: delivery)
             try #require(await pollUntil { await preparation.isWaiting })
+            #expect(try !fixture.store.listItems(threadID: thread.id).contains { $0.runID == run })
             if stopReceiving {
                 delivery.cancel()
                 await fixture.chat.withdrawTranscriptRuns(delivery)
@@ -1353,7 +1354,26 @@ import Synchronization
                 return status == "failed" || status == "completed"
             })
             #expect(await fixture.chat.runStatus(run) == (stopReceiving ? "failed" : "interrupted"))
+            #expect(try !fixture.store.listItems(threadID: thread.id).contains { $0.runID == run })
             #expect(await fixture.chatTransport.commands.allSatisfy { $0["type"] != .string("prompt") })
+            await fixture.chat.closeSession(thread.id)
+        }
+
+        @Test func submittedTranscriptNoticePrecedesImmediateModelOutput() async throws {
+            let fixture = try Self.fixture { transport in
+                await transport.emit(TestPiTransport.assistantEnd("drawn"))
+                await transport.emit(TestPiTransport.settled())
+            }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let input = LiveCanvasTranscript.message([.init(position: 1, text: "decision")], meetingID: .v7(), stopped: false)
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: input)
+            try #require(await pollUntil { await fixture.chat.runStatus(run) == "completed" })
+            let rows = try fixture.store.listItems(threadID: thread.id).filter { $0.runID == run }
+            let values = try rows.map { try JSONDecoder().decode(JSONValue.self, from: Data($0.data.utf8)) }
+            #expect(values.first?.objectValue?["type"] == .string("thread_notification"))
+            #expect(values.first?.objectValue?["content"] == .string(LiveCanvasTranscript.notice(input)))
+            #expect(values.dropFirst().contains { $0.objectValue?["role"] == .string("assistant") })
             await fixture.chat.closeSession(thread.id)
         }
 
@@ -1546,7 +1566,10 @@ import Synchronization
             try await turn("omnigent on, new process")
             let withOmnigent = try #require(pi.launches.all.last { $0.mode == .chat })
             #expect(withOmnigent.arguments.contains {
-                $0.contains("thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,settings_search,settings_set,settings_open,mcp__dahlia__*")
+                $0
+                    .contains(
+                        "thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,settings_search,settings_set,settings_open,mcp__dahlia__*"
+                    )
             })
         }
 
