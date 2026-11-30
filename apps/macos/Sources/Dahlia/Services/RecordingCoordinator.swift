@@ -58,8 +58,7 @@ final class RecordingCoordinator {
         mainWindowNavigation.showMeetings()
         guard canStartNewMeeting,
               let dbQueue = sidebarViewModel.dbQueue,
-              let workspace = sidebarViewModel.currentWorkspace,
-              let reservation = viewModel.reserveRecordingStart() else {
+              let workspace = sidebarViewModel.currentWorkspace else {
             openMainWindowOnFailure(if: opensMainWindowOnFailure)
             return
         }
@@ -72,6 +71,10 @@ final class RecordingCoordinator {
 
         if !shouldUseDraftMeeting, !preservesDraftUntilStart {
             viewModel.clearCurrentMeeting()
+        }
+        guard let reservation = viewModel.reserveRecordingStart() else {
+            openMainWindowOnFailure(if: opensMainWindowOnFailure)
+            return
         }
 
         Task {

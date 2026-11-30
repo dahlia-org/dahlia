@@ -660,8 +660,42 @@
 
     @MainActor
     struct RecordingStartWarningTests {
-        @Test
-        func recordingStartPersistsDraftRenameCommittedDuringPreflight() async throws {
+        @Test(arguments: [true, false])
+        func newRecordingClearsPreviousMeetingBeforeReservingStart(quick: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            try await database.dbQueue.write { try workspace.insert($0) }
+            let settings = AppSettings()
+            settings.currentWorkspace = workspace
+            let sidebar = SidebarViewModel(settings: settings)
+            sidebar.setAppDatabase(database)
+            defer { sidebar.setAppDatabase(nil) }
+            let viewModel = CaptionViewModel(
+                availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
+            )
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            viewModel.currentMeetingId = .v7()
+            let coordinator = RecordingCoordinator(
+                viewModel: viewModel, sidebarViewModel: sidebar,
+                mainWindowNavigation: MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {}),
+                onRecordingDidStart: {}, onRecordingDidStop: {}
+            )
+            if quick {
+                coordinator.startQuickRecording()
+            } else {
+                coordinator.startNewMeeting()
+            }
+            #expect(viewModel.isRecordingStartPending)
+            #expect(viewModel.currentMeetingId == nil)
+            // Stop at preflight rather than opening live capture in this coordinator setup test.
+            viewModel.isSystemAudioEnabled = false
+            #expect(await pollUntil { !viewModel.isRecordingStartPending })
+            #expect(viewModel.recordingStartFailures[nil] == L10n.noAudioSourceSelected)
+        }
+
+        @Test(arguments: ["rename", "schedule", "meeting", "draft-history"])
+        func recordingStartPersistsDraftRenameCommittedDuringPreflight(navigation: String) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { try workspace.insert($0) }
@@ -701,8 +735,17 @@
             )
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
-            viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+            let event = CalendarEvent(
+                id: "primary::event-1", calendarID: "primary", calendarName: "Primary",
+                calendarColorHex: "#4285F4", platformId: "event-1", title: "Scheduled review",
+                description: "", icalUid: "event-1@google.com",
+                startDate: Date(timeIntervalSince1970: 1_776_384_000),
+                endDate: Date(timeIntervalSince1970: 1_776_387_600),
+                isAllDay: false, conferenceURI: nil
+            )
+            viewModel.beginDraftMeeting(from: event, dbQueue: database.dbQueue, workspaceURL: nil)
             viewModel.updateDraftMeetingTitle("Before preflight")
+            let originalDraft = try #require(viewModel.draftMeeting)
             let startTask = Task {
                 await viewModel.startListening(
                     dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
@@ -714,6 +757,20 @@
             #expect(viewModel.isRecordingStartPending)
             viewModel.updateDraftMeetingTitle("Renamed during preflight")
             #expect(viewModel.materializeDraftMeeting() == nil)
+            switch navigation {
+            case "schedule":
+                viewModel.clearCurrentMeeting()
+            case "meeting":
+                viewModel.loadMeeting(
+                    .v7(), dbQueue: database.dbQueue, projectURL: nil, projectId: nil, workspaceURL: nil
+                )
+            case "draft-history":
+                viewModel.restoreDraftMeeting(originalDraft, noteText: "", dbQueue: database.dbQueue, workspaceURL: nil)
+            default:
+                break
+            }
+            #expect(viewModel.draftMeeting?.id == originalDraft.id)
+            #expect(viewModel.draftMeetingTitle == "Renamed during preflight")
             releasePreflight.signal()
             await startTask.value
 
@@ -721,6 +778,7 @@
             let meetingID = try #require(viewModel.currentMeetingId)
             let meeting = try await database.dbQueue.read { try MeetingRecord.fetchOne($0, key: meetingID) }
             #expect(meeting?.name == "Renamed during preflight")
+            #expect(meeting?.calendarEventIcalUid == event.icalUid)
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
         }
