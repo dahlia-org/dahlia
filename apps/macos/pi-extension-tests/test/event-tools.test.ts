@@ -173,6 +173,7 @@ test('agent writes follow the thread approval method: AI denials return to the m
     // A denial goes back to the model; a failed review reaches Dahlia unreviewed, which then asks the user.
     const blocked = await schedule.execute('', { action: 'create', note: 'risky' }, undefined, undefined, ctx);
     assert.match(JSON.parse(blocked.content[0].text).error, /did not allow.*approval method/);
+    assert.doesNotMatch(JSON.parse(blocked.content[0].text).error, /do it themselves/);
     await schedule.execute('', { action: 'create', note: 'fail' }, undefined, undefined, ctx);
     const resumed = await schedule.execute('', { action: 'resume', schedule_id: 's1', note: 'n' }, undefined, undefined, ctx);
     assert.match(JSON.parse(resumed.content[0].text).error, /did not allow/);
@@ -207,4 +208,25 @@ test('schedule review uses native effective values and returns the same snapshot
   const writes = calls.filter(call => call.name === 'botTool');
   assert.equal(writes[0].args.reviewOnly, true);
   assert.deepEqual(writes[1].args.reviewInput, effective);
+});
+
+
+test('bot standing writes stop before review when native preflight rejects their origin', async () => {
+  const tools = [];
+  const calls = [];
+  registerBotTools({ registerTool(tool) { tools.push(tool); } }, async (_ctx, name, args) => {
+    calls.push({ name, args });
+    if (name === 'approvalMode') return 'autoReview';
+    assert.equal(name, 'botTool', 'Rejected writes must not request a review model');
+    assert.equal(args.reviewOnly, true, 'Rejected writes must not reach the save call');
+    return { success: false, error: "Only the user's own message can change standing instructions." };
+  }, 'bot');
+  for (const [name, args] of [['soul_write', { text: 'Unattended proposal' }], ['schedule', { action: 'create', note: 'Unattended schedule' }]]) {
+    calls.length = 0;
+    const result = await tools.find(tool => tool.name === name).execute('', args, undefined, undefined, {
+      sessionManager: { getBranch() { assert.fail('Rejected writes must not read conversation context for review'); } },
+    });
+    assert.equal(JSON.parse(result.content[0].text).success, false);
+    assert.deepEqual(calls.map(call => call.name), ['approvalMode', 'botTool']);
+  }
 });

@@ -339,8 +339,8 @@ display calendar does not shift schedules. They run only while the
 app is open and not recording; times missed in between become one event. Only your own messages can create, change,
 or resume a schedule. A conversational change follows the thread's approval method: Always ask shows its name,
 cadence, and request for you to approve, Ask with AI saves it when the AI review allows it,
-refuses it when the review does not (the agent tells you why, and you can do it yourself or change the approval
-method and ask again), and asks only when the review fails, and Skip all
+refuses it when the review does not (the agent tells you why, and you can switch to Always ask and submit a new
+request), and asks only when the review fails, and Skip all
 approvals saves it without asking. Changes to SOUL.md the agent writes follow the same method. The agent can pause or remove one on its own. A single follow-up is a reminder,
 not a schedule.
 Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,

@@ -207,15 +207,13 @@ export function registerBotTools(pi: any, bridge: any, profile: string) {
         // These writes follow the thread's approval method like an MCP write; Dahlia shows the card for the rest.
         const asks = tool.name === "soul_write" || (tool.name === "schedule" && ["create", "update", "resume"].includes(args?.action));
         if (asks && await bridge(ctx, "approvalMode", {}) === "autoReview") {
-          if (tool.name === "schedule") {
-            const preview = await bridge(ctx, "botTool", { name: tool.name, args, reviewOnly: true });
-            if (!preview.success) return reply(preview);
-            reviewInput = preview.reviewInput;
-          }
+          const preview = await bridge(ctx, "botTool", { name: tool.name, args, reviewOnly: true });
+          if (!preview.success) return reply(preview);
+          reviewInput = preview.reviewInput;
           const verdict = await reviewMCP(ctx, tool.name, reviewInput, await bridge(ctx, "reviewModel", {}));
           if (signal?.aborted) return reply({ success: false, error: "AI review was cancelled." });
           // A failed review leaves reviewed false, so Dahlia asks the user in a card.
-          if (verdict.risk !== "unknown" && verdict.outcome !== "allow") return reply({ success: false, error: reviewDenial(verdict) });
+          if (verdict.risk !== "unknown" && verdict.outcome !== "allow") return reply({ success: false, error: reviewDenial(verdict, tool.name) });
           reviewed = verdict.risk !== "unknown";
         }
         return reply(await bridge(ctx, "botTool", { name: tool.name, args, reviewed, reviewInput }));
