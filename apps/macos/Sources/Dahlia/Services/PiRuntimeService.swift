@@ -50,6 +50,7 @@ actor PiRuntimeService {
     private let configurationReadiness: @Sendable () async -> Bool
     private let launcher: Launcher
     private let collector: OTelCollector
+    private let prepareTelemetry: @Sendable (LaunchOptions) async -> OTelCollector.PiLaunch?
     private let tokenResolver: TokenResolver
     private let dahliaCatalog: @Sendable (URL, String) async throws -> JSONValue
     private let modelChoices: @Sendable () -> [String: Bool]
@@ -76,6 +77,7 @@ actor PiRuntimeService {
         },
         launcher: @escaping Launcher = PiRuntimeService.launchPi,
         collector: OTelCollector = .shared,
+        prepareTelemetry: (@Sendable (LaunchOptions) async -> OTelCollector.PiLaunch?)? = nil,
         tokenResolver: @escaping TokenResolver = PiRuntimeService.resolveToken,
         dahliaCatalog: @escaping @Sendable (URL, String) async throws -> JSONValue = {
             try await PiProviderConfiguration.fetchDahliaCatalog(baseURL: $0, token: $1)
@@ -90,6 +92,11 @@ actor PiRuntimeService {
         self.configurationReadiness = configurationReadiness
         self.launcher = launcher
         self.collector = collector
+        self.prepareTelemetry = prepareTelemetry ?? { options in
+            await collector.piLaunch(
+                mode: options.mode.rawValue, profile: options.profile.rawValue, managedPi: PiBundle.usesManagedPi()
+            )
+        }
         self.tokenResolver = tokenResolver
         self.dahliaCatalog = dahliaCatalog
         self.modelChoices = modelChoices
@@ -115,31 +122,33 @@ actor PiRuntimeService {
         // Dahlia Bot's thread is not here: the user's own turn there goes on while recording, and its notice turns are not queued.
         if options.profile == .intake, AgentBackgroundActivity.isRecording { throw CancellationError() }
         try await contextStore.waitUntilActive()
-        guard !isShuttingDown else { throw CancellationError() }
         let configuration = contextStore.configuration
         let agentURL = try agentLocator.agentURL()
         let providers = configuration.providers
         let contextStore = contextStore
         // Chat and summary processes export their runs to the OTel collector, which forwards them to the destination.
-        let prompts = try PiPromptFiles(system: options.privateSystemPrompt, appending: options.privateAppendedSystemPrompt)
-        var pendingPrompts: PiPromptFiles? = prompts
-        defer { pendingPrompts?.remove() }
-        var launchOptions = options
-        launchOptions.arguments += prompts.arguments
-        launchOptions.privateSystemPrompt = nil
-        launchOptions.privateAppendedSystemPrompt = nil
         let telemetry = [.chat, .summary].contains(options.mode)
-            ? await collector.piLaunch(
-                mode: options.mode.rawValue, profile: options.profile.rawValue, managedPi: PiBundle.usesManagedPi()
-            ) : nil
-        if let telemetry {
-            launchOptions.environment.merge(telemetry.environment) { $1 }
-            launchOptions.arguments += try ["-e", PiBundle.resourceURL("pi-otel-exporter/index.js").path]
-        }
+            ? await prepareTelemetry(options) : nil
+        let prompts: PiPromptFiles
+        var pendingPrompts: PiPromptFiles?
         let transport: any AgentTransport
         do {
+            // No suspension from this check until the connection owns the files in the registry.
+            guard !isShuttingDown else { throw CancellationError() }
+            try Task.checkCancellation()
+            prompts = try PiPromptFiles(system: options.privateSystemPrompt, appending: options.privateAppendedSystemPrompt)
+            pendingPrompts = prompts
+            var launchOptions = options
+            launchOptions.arguments += prompts.arguments
+            launchOptions.privateSystemPrompt = nil
+            launchOptions.privateAppendedSystemPrompt = nil
+            if let telemetry {
+                launchOptions.environment.merge(telemetry.environment) { $1 }
+                launchOptions.arguments += try ["-e", PiBundle.resourceURL("pi-otel-exporter/index.js").path]
+            }
             transport = try launcher(launchOptions, agentURL)
         } catch {
+            pendingPrompts?.remove()
             if let telemetry { await collector.revoke(telemetry.secret) }
             throw error
         }
@@ -192,7 +201,6 @@ actor PiRuntimeService {
             }
         }
         connections[ObjectIdentifier(connection)] = (connection, options.mode, prompts)
-        pendingPrompts = nil
         telemetrySecrets[ObjectIdentifier(connection)] = telemetry?.secret
         await connection.start()
         do {
@@ -264,8 +272,9 @@ actor PiRuntimeService {
 
     func close(_ connection: PiRPCConnection) async {
         let entry = connections.removeValue(forKey: ObjectIdentifier(connection))
-        await connection.close()
+        // Drop private inputs before yielding: shutdown can no longer discover this removed entry.
         entry?.prompts.remove()
+        await connection.close()
         await revokeTelemetry(ObjectIdentifier(connection))
     }
 
@@ -293,8 +302,8 @@ actor PiRuntimeService {
         let closing = connections.filter { mode == nil || $0.value.mode == mode }
         for (key, entry) in closing {
             connections.removeValue(forKey: key)
-            await entry.connection.close()
             entry.prompts.remove()
+            await entry.connection.close()
             await revokeTelemetry(key)
         }
     }

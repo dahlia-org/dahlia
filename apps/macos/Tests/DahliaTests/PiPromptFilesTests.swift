@@ -61,6 +61,35 @@ import Foundation
         }
 
         @Test(arguments: [false, true])
+        func shutdownDuringAnEarlierCloseFindsNoUnownedFiles(bulk: Bool) async throws {
+            let closing = AsyncStream<Void>.makeStream()
+            let resume = AsyncStream<Void>.makeStream()
+            let pi = TestPiRuntime { _ in
+                TestPiTransport(onClose: {
+                    closing.continuation.yield(())
+                    for await _ in resume.stream { break }
+                }, reply: TestPiTransport.acknowledge)
+            }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let connection = try await pi.service.connect(.init(
+                mode: .control, cwd: pi.rootURL, privateSystemPrompt: "Private system", privateAppendedSystemPrompt: "Private profile"
+            ))
+            let launch = try #require(pi.launches.all.last)
+            let paths = ["--system-prompt", "--append-system-prompt"].compactMap { flag in
+                launch.arguments.firstIndex(of: flag).map { launch.arguments[$0 + 1] }
+            }
+            #expect(paths.count == 2)
+            let firstClose = Task {
+                if bulk { await pi.service.shutdown() } else { await pi.service.close(connection) }
+            }
+            for await _ in closing.stream { break }
+            await pi.service.shutdown()
+            #expect(paths.allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+            resume.continuation.yield(())
+            await firstClose.value
+        }
+
+        @Test(arguments: [false, true])
         func failedStartupRemovesPrivateFiles(afterLaunch: Bool) async throws {
             let pi = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
