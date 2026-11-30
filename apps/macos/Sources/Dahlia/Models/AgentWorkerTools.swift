@@ -20,9 +20,9 @@ enum AgentWorkerTools {
     /// Every tool of a server: the name `--tools` gives Pi, and the pattern a switch denies.
     static func serverPattern(_ name: String) -> String { "mcp__\(name)__*" }
 
-    /// Thread tools that reach threads outside the worker, whose own tools would not be limited, and scheduled jobs, which
-    /// run later with their own grants. A limited worker does not get them.
-    static let escapeTools = ["thread_launch", "thread_send", "thread_interrupt", "thread_update", "omni_create_session", "cronjob"]
+    /// Thread tools that reach threads outside the worker, whose own tools would not be limited. A limited worker does not
+    /// get them.
+    static let escapeTools = ["thread_launch", "thread_send", "thread_interrupt", "thread_update", "omni_create_session"]
 
     /// The servers a worker could reach now, as the settings list them; web search has its own switch.
     static func listedServers(_ settings: AgentMCPSettings) -> [AgentMCPServer] {

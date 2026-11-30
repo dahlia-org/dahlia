@@ -7,5 +7,4 @@ struct ChatRuntimeState: Sendable {
     let approvals: [ChatApprovalRequest]
     /// `running`, `queued`, or `settled`: the thread is idle and `turnID` is the last run it ended in this app session.
     var status = "running"
-    var isScheduled = false
 }

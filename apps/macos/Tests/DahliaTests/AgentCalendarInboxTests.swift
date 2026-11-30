@@ -604,8 +604,8 @@
             let result = try await chat.calendarRead([:], now: now)
             let rows = result.objectValue?["events"]?.arrayValue
             #expect(rows?.count == 1 && rows?.first?.objectValue?["response_status"] == .string("tentative"))
-            #expect(PiExecutionProfile.bot.allows("calendar_read") && PiExecutionProfile.bot.allows("remind"))
-            #expect(!PiExecutionProfile.intake.allows("calendar_read") && !PiExecutionProfile.scheduled.allows("remind"))
+            #expect(PiExecutionProfile.bot.allows("calendar_read") && PiExecutionProfile.bot.allows("remind") && PiExecutionProfile.bot.allows("schedule"))
+            #expect(!PiExecutionProfile.intake.allows("calendar_read") && !PiExecutionProfile.intake.allows("schedule"))
         }
 
         @Test @MainActor func nativeCalendarSelectionDoesNotReserveAnMCPServerName() {

@@ -165,6 +165,13 @@ export const botTools: Record<string, { name: string; description: string; param
     { name: "remind", description: "Add a future inbox signal. Keep the returned event_id; event_close can cancel it before it is due.", parameters: object({
       at: string("Future ISO 8601 time including timezone."), note: string("What to follow up on, at most 500 characters."),
     }, ["at", "note"]) },
+    { name: "schedule", description: "Keep work the user asked you to repeat, such as every day, every week, or every two hours. At each time Dahlia puts the schedule's note in your inbox as an event from that schedule, and you act on it then. Only the user's own message can create, update, or resume a schedule, and Dahlia asks them to approve the effective name, schedule, and note before saving, even with Full access. List, pause, and remove work any time. For one follow-up at a single time, use remind instead. After create or update, tell the user the returned next time.", parameters: object({
+      action: { type: "string", enum: ["list", "create", "update", "pause", "resume", "remove"] },
+      schedule_id: string("The schedule, for every action but list and create."),
+      name: string("A short name the user sees, at most 80 characters."),
+      schedule: string("When it repeats, in the user's current local time with no time zone: daily at 9am, every day at 18:30, every monday 9am, weekdays at 9am, or an interval of at least 15 minutes (30m, every 2h, every 1d) counted from the last time it ran. One weekday per schedule: for Monday and Thursday, create two. Weekends, monthly dates, and cron expressions are not accepted. On update, a new schedule starts counting again from now."),
+      note: string("What to do each time, at most 500 characters. It arrives later without this conversation, so write it for your future self: what to do, which sources to read, and what to report to the user. On update, omitted fields stay as they are."),
+    }, ["action"]) },
     { name: "inbox_read", description: "Read the events waiting for your decision, your open tasks (threads you launched), and the user's open Items.", parameters: object({}, []) },
     { name: "event_close", description: "Close events that need nothing: noise, or ones already handled. Events you hand to a thread with event_ids close by themselves.", parameters: object({
       event_ids: ids("The events to close."),

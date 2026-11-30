@@ -43,7 +43,6 @@ actor PiChatService: ChatServicing {
         learningSkills = AgentSkillService(dbQueue: dbQueue)
         try store.recoverInterruptedThreads(continuing: AppSettings.continuesChatsAfterRestart())
         try await dbQueue.write { db in
-            try db.execute(sql: "UPDATE chat_schedule_fires SET status='interrupted' WHERE status='running'")
             try db.execute(sql: "UPDATE agent_reviews SET status='interrupted' WHERE status='running'")
             try db.execute(sql: "UPDATE agent_system_runs SET status='interrupted',finishedAt=? WHERE status='running'", arguments: [Date()])
             try db
@@ -94,14 +93,7 @@ actor PiChatService: ChatServicing {
         }
         try? history().setRunStatus(runID, status: status)
         if let run = try? history().run(id: runID) {
-            if run.origin == "schedule" {
-                let outcome = try? scheduleService().settled(run, status: status)
-                if outcome == "delivered" { Task { await self.notifySchedule(run) } }
-                let processID = sessions[threadID]?.processID
-                Task {
-                    await self.closeIdleSession(threadID, processID: processID)
-                }
-            } else if run.origin == "intake" {
+            if run.origin == "intake" {
                 let processID = sessions[threadID]?.processID
                 Task { await self.closeIdleSession(threadID, processID: processID) }
             } else if run.origin == "bot" {
@@ -110,7 +102,7 @@ actor PiChatService: ChatServicing {
                 enqueueLearningReview(run, account: accountID)
             }
         }
-        settledRuns[threadID] = (accountID, runID, (try? history().run(id: runID)?.origin) == "schedule")
+        settledRuns[threadID] = (accountID, runID)
         publishStates()
         runDidSettle(threadID, accountID: accountID)
         if let session = sessions[threadID], session.providerGeneration != providerGeneration {
@@ -231,8 +223,6 @@ actor PiChatService: ChatServicing {
         var reviewEnvironment: [String: String] = [:]
         var profile: PiExecutionProfile = .interactive
         var memoryEnabled = true
-        var allowedTools: Set<String> = []
-        var mcpConnections: [String: String] = [:]
         var omnigentConnectionID: UUID?
         var mcpServers: Set<String> = []
         var mcpServersNeedingSignIn: [String] = []
@@ -251,7 +241,6 @@ actor PiChatService: ChatServicing {
         var messageIndex = 0
         var lastError: String?
         var pendingApprovals: [String: CheckedContinuation<ChatApprovalDecision, Never>] = [:]
-        var pendingSchedules: [String: ScheduleApproval] = [:]
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
         /// Steers Pi has queued. Each is stored when Pi delivers it, so history keeps it after the reply it interrupted.
@@ -305,7 +294,7 @@ actor PiChatService: ChatServicing {
     var traceParents: [UUID: TraceContext] = [:]
     var traceLinks: [String: [TraceContext]] = [:]
     /// The last run each thread ended in this app session. Views compare it with the run they displayed.
-    var settledRuns: [String: (accountID: String, runID: UUID, isScheduled: Bool)] = [:]
+    var settledRuns: [String: (accountID: String, runID: UUID)] = [:]
     var scheduledRuns: [String: ChatRunRecord] = [:]
     var schedulingAccounts: Set<String> = []
     var waitingParents: Set<String> = []
@@ -604,7 +593,8 @@ actor PiChatService: ChatServicing {
     ) async throws -> ChatTurnHandle {
         try await runtime.requireConfigured()
         let record = try history().thread(id: threadID, accountID: AppAccount.key)
-        guard record.scheduleID == nil || scheduledRuns[threadID]?.origin == "schedule" else {
+        // A thread a scheduled run wrote before agent timers replaced them stays as read-only history.
+        guard record.scheduleID == nil else {
             throw HermesLearning.failure(L10n.agentScheduleReadOnly)
         }
         // An intake thread is read-only like an earlier agent conversation; only its intake runs start in it.
@@ -657,7 +647,6 @@ actor PiChatService: ChatServicing {
             throw CancellationError()
         }
         try validateUnattendedStart(threadID: threadID, account: AppAccount.key)
-        try validateScheduledStart(threadID: threadID, account: AppAccount.key)
         let (events, continuation) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
         let runID = UUID.v7()
         var userRun = ChatRunRecord(
@@ -702,9 +691,6 @@ actor PiChatService: ChatServicing {
             try saveTurnOpening(
                 run, inputs: inputs, notice: notice, model: requestedModel, alreadySaved: queued == nil, startsFreshSession: startsFreshSession
             )
-            if run.origin == "schedule" {
-                try scheduleService().started(run)
-            }
             try history().setRunStatus(run.id, status: "running")
         } catch {
             endRun(run.id, threadID: threadID, accountID: AppAccount.key, status: "failed", savingThread: false)
@@ -939,7 +925,7 @@ actor PiChatService: ChatServicing {
                 guard sessions[threadID]?.connection === session.connection else { return try await connection(threadID: threadID) }
                 if sessions[threadID]?.turn != nil { return session.connection }
                 // The bot's process has no user file grants.
-                if tracingCurrent, session.providerGeneration == providerGeneration, session.profile != .scheduled,
+                if tracingCurrent, session.providerGeneration == providerGeneration,
                    session.profile == .bot || session.fileAccess == fileAccessSettings(), session.profile == launchProfile(threadID),
                    session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key),
                    session.omnigentConnectionID == omnigentConnection() { return session.connection }
@@ -956,9 +942,6 @@ actor PiChatService: ChatServicing {
             return try await connection(threadID: threadID)
         }
         if let task = opening[threadID] { return try await task.value }
-        if scheduledRuns[threadID]?.origin == "schedule" {
-            return try await open(threadID: threadID, sessionArguments: ["--no-session"])
-        }
         let existingFile = try? await sessionFile(id: threadID)
         if existingFile == nil {
             guard try freshSessions[threadID] != nil || !history().hasAssistantReply(threadID: threadID) else {
@@ -1040,18 +1023,7 @@ actor PiChatService: ChatServicing {
         // Native MCP starts configured servers before tool hooks. Keep the shared file empty and register only
         // this process's immutable snapshot through the extension, so simultaneous launches cannot broaden it.
         try PiProviderConfiguration.writeMCPServers([:], agentURL: agentLocator.agentURL())
-        let allowedTools = try scheduledRuns[threadID].map {
-            try scheduleService().allowedTools(runID: $0.id, account: AppAccount.key)
-        } ?? []
-        let grantedTools = Set(allowedTools)
-        let scopedServers = (scope.servers ?? mcpServers.keys.sorted()).filter { server in
-            profile != .scheduled || allowedTools.contains { tool in
-                AgentMCPSettings.scheduledServer(for: tool, servers: mcp.scheduledServers) == server && mcp.allowsScheduledTool(
-                    tool,
-                    grants: grantedTools
-                )
-            }
-        }
+        let scopedServers = scope.servers ?? mcpServers.keys.sorted()
         // An agent's worker goes without the tools the agent turned off for its workers.
         let workerDenied = try workerDeniedTools(threadID)
         let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: workerDenied)
@@ -1070,9 +1042,9 @@ actor PiChatService: ChatServicing {
         // An agent saves from its own thread, mostly to its own notes (`learningTool` decides per run); its helpers only read.
         let agentMemory = profile == .bot && !isChild && memorySetting
         let learningTools = profile == .bot ? (agentMemory ? ["memory"] : []) : ["skills_list", "skill_view"] +
-            (profile == .interactive ? ["skill_manage", "cronjob", "skill_optimize"] + (memoryEnabled ? ["memory"] : []) : [])
+            (profile == .interactive ? ["skill_manage", "skill_optimize"] + (memoryEnabled ? ["memory"] : []) : [])
         let agentURL = try agentLocator.agentURL()
-        // A scheduled run only reads approved sources. Pi reads a missing web search setting as on, Dahlia as off.
+        // Pi reads a missing web search setting as on, Dahlia as off.
         let webAccessURL = AgentWebAccessSettings.entryURL(agentURL: agentURL)
         let webAccess = profile == .interactive && !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied)
             && FileManager.default.fileExists(atPath: webAccessURL.path) && (try? AgentWebAccessSettings.writeDefault(agentURL: agentURL)) != nil
@@ -1128,7 +1100,6 @@ actor PiChatService: ChatServicing {
                 arguments: arguments,
                 environment: [
                     "DAHLIA_PI_MEMORY_ENABLED": memoryEnabled || agentMemory ? "1" : "0",
-                    "DAHLIA_PI_ALLOWED_TOOLS": HermesLearning.json(allowedTools),
                     // Patterns narrower than a whole tool or server, which `--tools` cannot drop; the extension blocks them.
                     "DAHLIA_PI_WORKER_DENIED_TOOLS": HermesLearning.json(workerDenied),
                     "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
@@ -1188,7 +1159,7 @@ actor PiChatService: ChatServicing {
                 "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": HermesLearning.json(serverNames),
             ],
-            profile: profile, memoryEnabled: memorySetting, allowedTools: Set(allowedTools), mcpConnections: mcp.mcpConnectionIDs,
+            profile: profile, memoryEnabled: memorySetting,
             omnigentConnectionID: omnigentConnectionID,
             // `omnigent` names the approvals of `omni_create_session`.
             mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []))

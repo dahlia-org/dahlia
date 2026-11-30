@@ -1,11 +1,11 @@
 import Foundation
 
+/// When an agent timer adds its event: an interval, or a time on some weekdays in the current time zone.
 enum AgentSchedule: Sendable, Equatable {
     case interval(TimeInterval)
     case calendar(weekdays: [Int], hour: Int, minute: Int)
-    case once(Date)
 
-    static func parse(_ value: String, now: Date = .now, calendar: Calendar = .current) throws -> Self {
+    static func parse(_ value: String) throws -> Self {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let match = text.wholeMatch(of: /(?:every\s+)?(\d+(?:\.\d+)?)\s*(m|h|d|minutes?|hours?|days?)/) {
             let unit = String(match.2)
@@ -15,7 +15,7 @@ enum AgentSchedule: Sendable, Equatable {
             return .interval(seconds)
         }
         let normalized = text.replacingOccurrences(of: "every hour", with: "every 1h")
-        if normalized != text { return try parse(normalized, now: now, calendar: calendar) }
+        if normalized != text { return try parse(normalized) }
         if let match = text
             .wholeMatch(
                 of: /(?:every\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekdays|day|daily)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/
@@ -31,27 +31,16 @@ enum AgentSchedule: Sendable, Equatable {
             let weekdays = match.1 == "weekdays" ? [2, 3, 4, 5, 6] : days.firstIndex(of: String(match.1)).map { [$0 + 1] } ?? Array(1 ... 7)
             return .calendar(weekdays: weekdays, hour: hour, minute: minute)
         }
-        let iso = ISO8601DateFormatter()
-        if let date = iso.date(from: value), date > now { return .once(date) }
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.calendar = calendar
-        local.timeZone = calendar.timeZone
-        local.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        local.isLenient = false
-        if let date = local.date(from: value), date > now { return .once(date) }
-        local.dateFormat = "yyyy-MM-dd'T'HH:mm"
-        if let date = local.date(from: value), date > now { return .once(date) }
-        throw HermesLearning
-            .failure(
-                "Unsupported schedule. Use 30m, every 2h, every monday 9am, weekdays at 9am, or a future ISO datetime. Five-field cron expressions require an unavailable cron parser."
-            )
+        throw HermesLearning.failure(
+            "Unsupported schedule. Use daily at 9am, every monday 9am, weekdays at 9am, or an interval of at least 15 minutes "
+                + "such as 30m or every 2h. One weekday per schedule: create one for each weekday. Weekends, monthly dates, "
+                + "time zones, and cron expressions are not supported. For a single time, use remind."
+        )
     }
 
     func next(after date: Date, calendar: Calendar = .current) -> Date? {
         switch self {
         case let .interval(seconds): date.addingTimeInterval(seconds)
-        case let .once(fire): fire > date ? fire : nil
         case let .calendar(weekdays, hour, minute):
             weekdays.compactMap { weekday in
                 calendar.nextDate(
@@ -61,14 +50,5 @@ enum AgentSchedule: Sendable, Equatable {
                 )
             }.min()
         }
-    }
-
-    static func result(_ text: String) -> String {
-        let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines)
-        if lines.first?.trimmingCharacters(in: .whitespacesAndNewlines) == "[CRON_FAILURE]" { return "failed" }
-        let silence = Set(["[SILENT]", "SILENT", "NO_REPLY", "NO REPLY"])
-        if [lines.first, lines.last].compactMap(\.self)
-            .contains(where: { silence.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }) { return "silent" }
-        return "delivered"
     }
 }

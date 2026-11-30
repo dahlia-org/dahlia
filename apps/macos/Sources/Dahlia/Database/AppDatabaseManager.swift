@@ -342,6 +342,9 @@ final class AppDatabaseManager: Sendable {
             try addColumnIfNeeded(in: db, table: "chat_runs", column: "recoverySteerFinishID", type: .text)
             try AgentTaskSettlementMigration.migrate(in: db)
         }
+        migrator.registerMigration("v73_agentTimers") { db in
+            try AgentTimerMigration.migrate(in: db)
+        }
         return migrator
     }()
 

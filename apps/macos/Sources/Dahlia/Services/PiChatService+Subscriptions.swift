@@ -66,8 +66,7 @@ extension PiChatService {
                 threadID: id,
                 accountID: AppAccount.key,
                 turnID: turn.id,
-                approvals: Array(turn.broadcast.approvals.values).sorted { $0.id < $1.id },
-                isScheduled: turn.run.origin == "schedule"
+                approvals: Array(turn.broadcast.approvals.values).sorted { $0.id < $1.id }
             )
         }
         let active = Set(states.map(\.threadID))
@@ -83,15 +82,14 @@ extension PiChatService {
                     accountID: record.accountID,
                     turnID: run.id,
                     approvals: [],
-                    status: "queued", isScheduled: run.origin == "schedule"
+                    status: "queued"
                 ))
                 included.insert(run.threadID)
             }
         }
         for (threadID, settled) in settledRuns where !included.contains(threadID) {
             states.append(ChatRuntimeState(
-                threadID: threadID, accountID: settled.accountID, turnID: settled.runID, approvals: [], status: "settled",
-                isScheduled: settled.isScheduled
+                threadID: threadID, accountID: settled.accountID, turnID: settled.runID, approvals: [], status: "settled"
             ))
         }
         return states

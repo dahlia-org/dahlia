@@ -93,30 +93,13 @@
             try managed("pinned", daysAgo: 90, pinned: true, db: db, root: root)
             try managed("locked", daysAgo: 90, locked: true, db: db, root: root)
             try managed("asked", daysAgo: 90, createdBy: "learn", db: db, root: root)
-            try managed("scheduled", daysAgo: 90, db: db, root: root)
             try managed("skill-creator", daysAgo: 90, db: db, root: root)
             try managed("legacy", daysAgo: 90, db: db, root: root)
-            try await db.write { db in
-                try db.execute(sql: "UPDATE agent_skill_states SET createdAt=NULL WHERE name='legacy'")
-                let thread = UUID().uuidString
-                try db.execute(
-                    sql: "INSERT INTO chat_threads(id,accountID,title,createdAt,updatedAt) VALUES(?,'a','t',?,?)",
-                    arguments: [thread, Date(), Date()]
-                )
-                try db.execute(
-                    sql: """
-                    INSERT INTO chat_schedules(id,accountID,threadID,name,schedule,prompt,skills,allowedTools,revision,enabled,createdAt,updatedAt)
-                    VALUES('s','a',?,'n','every 1d','p','["scheduled"]','[]',1,1,?,?)
-                    """,
-                    arguments: [thread, Date(), Date()]
-                )
-            }
+            try await db.write { try $0.execute(sql: "UPDATE agent_skill_states SET createdAt=NULL WHERE name='legacy'") }
 
             // pi-hermes-skills applies the transition rules (pi-extension-tests: hermes-skills.test.ts); Dahlia exports the records and guards each change.
             let records = try #require(try await service.curatorRecords(account: "a", root: root).objectValue)
-            #expect(Set(records.keys) == ["recent", "idle", "old", "fresh-unused", "back", "pinned", "locked", "scheduled", "legacy"])
-            #expect(records["scheduled"]?.objectValue?["scheduled"] == .bool(true))
-            #expect(records["idle"]?.objectValue?["scheduled"] == .bool(false))
+            #expect(Set(records.keys) == ["recent", "idle", "old", "fresh-unused", "back", "pinned", "locked", "legacy"])
             #expect(records["back"]?.objectValue?["state"] == .string("stale"))
             #expect(records["legacy"]?.objectValue?["created_at"] == .null)
             #expect(records["recent"]?.objectValue?["use_count"] == .number(1))
@@ -128,7 +111,7 @@
             try await service.setCuratorFields(name: "legacy", fields: ["created_at": .string("2030-01-01T00:00:00Z")], account: "a") { _ in }
             let seeded = try await db.read { try Date.fetchOne($0, sql: "SELECT createdAt FROM agent_skill_states WHERE name='legacy'") }
             #expect(try seeded == Date("2027-01-15T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
-            for name in ["pinned", "locked", "scheduled", "asked"] {
+            for name in ["pinned", "locked", "asked"] {
                 await #expect(throws: (any Error).self, "\(name)") {
                     try await service.setCuratorFields(name: name, fields: ["state": .string("stale")], account: "a") { _ in }
                 }
@@ -313,22 +296,10 @@
         @Test func curatorEditsEnforceEligibilityWithoutRestrictingInteractiveEdits() async throws {
             let (service, db, root) = try setup()
             defer { try? FileManager.default.removeItem(at: root) }
-            try await db.write { db in
-                let thread = UUID.v7().uuidString
-                try db.execute(
-                    sql: "INSERT INTO chat_threads(id,accountID,title,createdAt,updatedAt) VALUES(?,'a','t',?,?)",
-                    arguments: [thread, Date(), Date()]
-                )
-                try db.execute(sql: """
-                INSERT INTO chat_schedules(id,accountID,threadID,name,schedule,prompt,skills,allowedTools,revision,enabled,createdAt,updatedAt)
-                VALUES('s','a',?,'n','every 1d','p','["scheduled"]','[]',1,1,?,?)
-                """, arguments: [thread, Date(), Date()])
-            }
             for (name, owner, pinned) in [
                 ("manual", "user", false),
                 ("asked", "learn", false),
                 ("pinned", "agent", true),
-                ("scheduled", "agent", false),
             ] {
                 try managed(name, daysAgo: 1, createdBy: owner, pinned: pinned, db: db, root: root)
                 _ = try await service.execute(

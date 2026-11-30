@@ -64,18 +64,13 @@ struct ChatThreadStore: ChatItemStore, Sendable {
                     AND json_extract(data, '$.role') = 'assistant' ORDER BY seq DESC LIMIT 1
                 """, arguments: [thread.id])
                 let responseSeq: Int64 = response?["seq"] ?? -1
-                let scheduledUnread = try Bool.fetchOne(
-                    db,
-                    sql: "SELECT EXISTS(SELECT 1 FROM chat_schedule_fires WHERE scheduleID=? AND status='delivered' AND resultSeq>?)",
-                    arguments: [thread.scheduleID, thread.lastSeenSeq]
-                ) ?? false
                 return try ChatThreadSummary(
                     id: thread.id,
                     title: thread.title,
                     updatedAt: thread.updatedAt,
                     parentThreadID: thread.parentThreadID,
                     status: thread.status,
-                    isUnread: thread.scheduleID == nil ? responseSeq > thread.lastSeenSeq : scheduledUnread,
+                    isUnread: responseSeq > thread.lastSeenSeq,
                     lastResponseAt: response?["createdAt"],
                     lastItemSeq: Int64.fetchOne(db, sql: "SELECT MAX(seq) FROM chat_items WHERE threadID = ?", arguments: [thread.id]),
                     settledAt: thread.settledAt

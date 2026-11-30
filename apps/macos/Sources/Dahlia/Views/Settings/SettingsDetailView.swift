@@ -105,8 +105,6 @@ struct SettingsDetailView: View {
             SkillSettingsView()
         case .memory:
             MemorySettingsView()
-        case .schedules:
-            AgentScheduleSettingsView()
         case .permissions:
             PermissionSettingsView()
         case .storage:
@@ -145,7 +143,6 @@ struct SettingsDetailView: View {
         switch SettingsNavigation.visibleSelection(selection) {
         case .accountsAndWorkspaces: L10n.settingsAccountsIntro
         case .providers: L10n.providerAccountsDescription
-        case .schedules: L10n.agentScheduleHelp
         case .agents: L10n.settingsAgentsIntro
         case .modelProvider: L10n.settingsModelsIntro
         case .mcp: L10n.settingsConnectorsIntro

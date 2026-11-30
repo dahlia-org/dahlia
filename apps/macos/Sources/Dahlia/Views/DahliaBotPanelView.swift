@@ -31,6 +31,7 @@ struct DahliaBotPanelView: View {
     @State private var expandedEventID: String?
     /// Whether the workers' tools show as a card over the window.
     @State private var isEditingWorkerTools = false
+    @State private var deletingTimer: AgentTimerRecord?
     @FocusState private var isWorkerToolsEditFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(MainWindowNavigation.self) private var navigation
@@ -196,7 +197,54 @@ struct DahliaBotPanelView: View {
         .onDisappear {
             if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
         }
+        timersSection
         soulSection(deleting: agent)
+    }
+
+    /// The repeating schedules the user asked the agent for in its conversation; made and changed there, not here.
+    private var timersSection: some View {
+        Section {
+            if model.timers.isEmpty { Text(L10n.agentTimersEmpty).foregroundStyle(.secondary) }
+            ForEach(model.timers) { timer in timerRow(timer) }
+        } header: {
+            HStack {
+                Text(L10n.agentTimers).font(.dahliaSectionHeader)
+                SettingsInfoButton(help: L10n.agentTimersHelp)
+            }
+        }
+        .confirmationDialog(
+            L10n.agentTimerDeleteConfirmation(deletingTimer?.name ?? ""),
+            isPresented: Binding(get: { deletingTimer != nil }, set: { if !$0 { deletingTimer = nil } })
+        ) {
+            if let timer = deletingTimer {
+                Button(L10n.delete, role: .destructive) { Task { await model.delete(timer) } }
+            }
+        }
+    }
+
+    private func timerRow(_ timer: AgentTimerRecord) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "repeat").frame(width: 24, height: 24).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(timer.name).font(.dahliaHeadline)
+                    Text(timer.note).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                Toggle(timer.name, isOn: Binding(get: { timer.enabled }, set: { on in Task { await model.setEnabled(timer, enabled: on) } }))
+                    .labelsHidden()
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(([timer.schedule] + [AgentInboxService.nextFire(timer).map {
+                    L10n.agentTimerNext($0.formatted(date: .abbreviated, time: .shortened))
+                } ?? L10n.agentTimerPaused]).joined(separator: " · "))
+                    .font(.dahliaSecondary).foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.agentTimerRun) { Task { await model.run(timer) } }
+                Button(L10n.delete, role: .destructive) { deletingTimer = timer }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private func editWorkerTools() {
@@ -488,6 +536,7 @@ struct DahliaBotPanelView: View {
 
     /// The source's logo; an answer the user gave in this panel has no source.
     private func eventIcon(_ event: AgentEventRecord) -> Image {
+        if event.sourceID == nil, event.key?.hasPrefix("timer:") == true { return Image(systemName: "repeat") }
         guard let source = model.sources.first(where: { $0.id == event.sourceID }) else { return Image(systemName: "person.crop.circle") }
         if source.kind == "calendar" { return Image(systemName: "calendar") }
         return AgentMCPServiceLogo.image(for: model.services[source.server] ?? source.server)

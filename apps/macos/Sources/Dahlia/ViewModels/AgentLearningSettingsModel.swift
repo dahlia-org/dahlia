@@ -9,8 +9,6 @@ final class AgentLearningSettingsModel {
     var memories: [AgentMemoryRecord] = []
     var changes: [AgentLearningChangeRecord] = []
     var changePreviews: [UUID: (before: String?, after: String?)] = [:]
-    var schedules: [ChatScheduleRecord] = []
-    var scheduleStates: [String: String] = [:]
     var error: String?
     var isBusy = false
     /// The agent whose own notes this shows, in its panel; nil for Settings, the memory every chat shares.
@@ -28,24 +26,9 @@ final class AgentLearningSettingsModel {
     func refresh() async {
         do {
             let memory = try await PiChatService.shared.memoryService()
-            let schedule = try await PiChatService.shared.scheduleService()
             let key = AppAccount.key
             let agentID = agentID
             let loaded = try await Task.detached {
-                let rows = agentID == nil ? try schedule.list(account: key) : []
-                let states = try schedule.dbQueue.read { db in
-                    try Dictionary(uniqueKeysWithValues: rows.map { row in
-                        try (
-                            row.id,
-                            String
-                                .fetchOne(
-                                    db,
-                                    sql: "SELECT status FROM chat_schedule_fires WHERE scheduleID=? ORDER BY createdAt DESC LIMIT 1",
-                                    arguments: [row.id]
-                                ) ?? "idle"
-                        )
-                    })
-                }
                 let changes = try memory.changes(account: key, agent: agentID)
                 let previews = Dictionary(uniqueKeysWithValues: changes.map { change in
                     (change.id, (
@@ -53,13 +36,11 @@ final class AgentLearningSettingsModel {
                         after: change.after.map { Self.preview($0, kind: change.kind) }
                     ))
                 })
-                return try (memory.entries(account: key, agent: agentID), changes, rows, states, previews)
+                return try (memory.entries(account: key, agent: agentID), changes, previews)
             }.value
             memories = loaded.0
             changes = loaded.1
-            schedules = loaded.2
-            scheduleStates = loaded.3
-            changePreviews = loaded.4
+            changePreviews = loaded.2
         } catch { self.error = error.localizedDescription }
     }
 
@@ -162,38 +143,6 @@ final class AgentLearningSettingsModel {
                     try service.resolve(id: change.id, account: account, action: action)
                 }.value
             }
-        }
-    }
-
-    func schedule(_ row: ChatScheduleRecord, action: String, approved: Bool = false) async {
-        await perform {
-            let service = try await PiChatService.shared.scheduleService()
-            let account = AppAccount.key
-            let tools = try AgentMCPSettings.currentScheduledToolGrants(JSONDecoder().decode([String].self, from: Data(row.allowedTools.utf8)))
-            _ = try await Task.detached {
-                try service.execute(
-                    .object(["action": .string(action), "job_id": .string(row.id)]),
-                    account: account,
-                    approved: approved,
-                    tools: tools,
-                    expectedRevision: row.revision
-                )
-            }.value
-            await PiChatService.shared.drainLearningWork()
-        }
-    }
-
-    func notification(_ row: ChatScheduleRecord, enabled: Bool) async {
-        await perform {
-            let service = try await PiChatService.shared.scheduleService()
-            let account = AppAccount.key
-            try await Task.detached { try service.dbQueue.write {
-                try $0.execute(
-                    sql: "UPDATE chat_schedules SET notify=? WHERE id=? AND accountID=?",
-                    arguments: [enabled, row.id, account]
-                )
-            }
-            }.value
         }
     }
 

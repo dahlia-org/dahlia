@@ -167,7 +167,7 @@ actor PiRuntimeService {
                 return await Self.localSessionContext(
                     method, payload: payload, ready: resumeReady, bridge: chatBridge, collector: collector, generation: telemetry?.generation
                 )
-            case "context_update", "memory", "skills_list", "skill_view", "skill_manage", "cronjob", "cronjobCommit", "scheduledTool",
+            case "context_update", "memory", "skills_list", "skill_view", "skill_manage",
                  "reviewTriage", "approvalCheck", "thread_list", "thread_search", "thread_read",
                  "thread_launch", "delegate_task", "task_status", "task_cancel", "thread_send", "thread_wait", "thread_interrupt",
                  "thread_update",

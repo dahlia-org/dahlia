@@ -99,15 +99,6 @@ extension AgentSkillService {
         }
     }
 
-    /// Skills that a schedule loads. Dahlia does not rewrite approved schedules, so these are never archived.
-    func scheduleSkills(account: String) throws -> Set<String> {
-        try dbQueue.read { db in
-            try Set(String.fetchAll(db, sql: "SELECT skills FROM chat_schedules WHERE accountID=?", arguments: [account]).flatMap {
-                (try? JSONDecoder().decode([String].self, from: Data($0.utf8))) ?? []
-            })
-        }
-    }
-
     /// Curator may edit only its own unprotected skills. Interactive and ordinary review edits retain their permissions.
     static func authorizeCuration(_ db: Database, name: String, account: String, creating: Bool = false) throws {
         if creating { return }
@@ -118,21 +109,15 @@ extension AgentSkillService {
         ),
             row["createdBy"] == "agent", !(row["pinned"] as Bool), !(row["locked"] as Bool)
         else { throw HermesLearning.failure("Curator cannot change a user-created, pinned, or locked skill.") }
-        let schedules = try String.fetchAll(db, sql: "SELECT skills FROM chat_schedules WHERE accountID=?", arguments: [account])
-        guard !schedules.contains(where: { ((try? JSONDecoder().decode([String].self, from: Data($0.utf8))) ?? []).contains(name) })
-        else { throw HermesLearning.failure("Curator cannot change a skill used by a scheduled task.") }
     }
 
     /// Upstream `_background_review_delete_guard`, `_curator_consolidation_delete_guard` and the `absorbed_into`
-    /// existence check in `_delete_skill`, plus Dahlia's schedule references, which it does not rewrite.
+    /// existence check in `_delete_skill`.
     func backgroundDeleteGuard(name: String, absorbedInto: String?, account: String, catalog: [String: URL]) throws {
         let owner = try dbQueue.read {
             try String.fetchOne($0, sql: "SELECT createdBy FROM agent_skill_states WHERE accountID=? AND name=?", arguments: [account, name])
         }
         guard owner == "agent" else { throw HermesLearning.failure("Autonomous deletion is limited to agent-created skills.") }
-        guard try !scheduleSkills(account: account).contains(name) else {
-            throw HermesLearning.failure("Skill '\(name)' is used by a scheduled task. Autonomous maintenance cannot archive it; keep it active.")
-        }
         let target = absorbedInto?.trimmingCharacters(in: .whitespaces) ?? ""
         guard !target.isEmpty else {
             throw HermesLearning.failure(
@@ -244,17 +229,14 @@ extension AgentSkillService {
         }
     }
 
-    /// Curator-managed skills for pi-hermes-skills, in Hermes `.usage.json` fields. `scheduled` marks the skills a
-    /// schedule loads, which no background pass archives because Dahlia does not rewrite approved schedules.
+    /// Curator-managed skills for pi-hermes-skills, in Hermes `.usage.json` fields.
     func curatorRecords(account: String, root: URL) throws -> JSONValue {
-        let scheduled = try scheduleSkills(account: account)
-        return try .object(Dictionary(uniqueKeysWithValues: managedRows(account: account, root: root).map { row in
-            let name: String = row["name"]
-            return (name, Self.curatorRecord(row, scheduled: scheduled.contains(name)))
+        try .object(Dictionary(uniqueKeysWithValues: managedRows(account: account, root: root).map { row in
+            (row["name"] as String, Self.curatorRecord(row))
         }))
     }
 
-    private static func curatorRecord(_ row: Row, scheduled: Bool) -> JSONValue {
+    private static func curatorRecord(_ row: Row) -> JSONValue {
         let time = { (value: Date?) -> JSONValue in value.map { .string($0.ISO8601Format()) } ?? .null }
         return .object([
             "created_by": .string(row["createdBy"]), "state": .string(row["state"]),
@@ -263,7 +245,6 @@ extension AgentSkillService {
             "last_used_at": time(row["lastUsedAt"]), "last_viewed_at": time(row["lastViewedAt"]),
             "last_patched_at": time(row["lastPatchedAt"]), "created_at": time(row["createdAt"]),
             "archived_at": time(row["archivedAt"]), "pinned": .bool(row["pinned"]), "locked": .bool(row["locked"]),
-            "scheduled": .bool(scheduled),
         ])
     }
 
@@ -272,9 +253,7 @@ extension AgentSkillService {
         guard let expected else { return true }
         guard let row = try Row.fetchOne(db, sql: "SELECT * FROM agent_skill_states WHERE accountID=? AND name=?", arguments: [account, name])
         else { return false }
-        let schedules = try String.fetchAll(db, sql: "SELECT skills FROM chat_schedules WHERE accountID=?", arguments: [account])
-        let scheduled = schedules.contains { ((try? JSONDecoder().decode([String].self, from: Data($0.utf8))) ?? []).contains(name) }
-        return curatorRecord(row, scheduled: scheduled) == expected
+        return curatorRecord(row) == expected
     }
 
     /// The transitions pi-hermes-skills applies: `state` between active and stale, and the first `created_at`.

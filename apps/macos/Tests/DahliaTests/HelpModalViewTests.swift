@@ -35,10 +35,9 @@
             let keys = [
                 "topic", "lead", "map.external", "map.externalCaption", "map.dahliaCaption", "map.read", "map.readOne",
                 "map.readWrite", "map.event", "map.task", "map.result", "map.same", "map.differences",
-                "map.scheduledCaption", "map.intakeCaption", "map.agentCaption", "map.worker", "map.workerCaption",
+                "map.intakeCaption", "map.agentCaption", "map.worker", "map.workerCaption",
                 "map.chat", "map.chatCaption", "map.body", "matrix.title", "row.chat", "row.chatCaption", "row.agentCaption",
-                "row.intakeCaption", "row.scheduledCaption", "column.agent", "column.intake",
-                "column.scheduled", "row.files", "row.dahlia", "row.connectors", "row.web", "row.skills", "row.memory",
+                "row.intakeCaption", "column.agent", "column.intake", "row.files", "row.dahlia", "row.connectors", "row.web", "row.skills", "row.memory",
                 "row.threads", "row.approval", "access.full", "access.partial", "access.none", "other.title",
                 "other.body", "note",
             ]

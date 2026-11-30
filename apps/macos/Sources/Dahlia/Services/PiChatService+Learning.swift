@@ -4,20 +4,8 @@ import GRDB
 
 extension PiChatService {
     static let learningToolMethods = [
-        "context_update", "memory", "skills_list", "skill_view", "skill_manage", "cronjob", "cronjobCommit", "scheduledTool", "optimizerInput",
+        "context_update", "memory", "skills_list", "skill_view", "skill_manage", "optimizerInput",
     ]
-
-    struct ScheduleApproval {
-        let payload: JSONValue
-        let tools: [String]
-        let existing: ChatScheduleRecord?
-    }
-
-    func validateScheduledStart(threadID: String, account: String) throws {
-        guard let run = scheduledRuns[threadID], run.origin == "schedule" else { return }
-        guard !AgentBackgroundActivity.isRecording else { throw CancellationError() }
-        guard try scheduleService().validateStart(run, account: account) else { throw CancellationError() }
-    }
 
     func enqueueLearningReview(_ run: ChatRunRecord, account: String) {
         do {
@@ -40,10 +28,6 @@ extension PiChatService {
         try AgentMemoryService(dbQueue: history().dbQueue)
     }
 
-    func scheduleService() throws -> AgentScheduleService {
-        try AgentScheduleService(dbQueue: history().dbQueue)
-    }
-
     func skillService() throws -> AgentSkillService {
         if let learningSkills { return learningSkills }
         let service = try AgentSkillService(dbQueue: history().dbQueue)
@@ -61,11 +45,6 @@ extension PiChatService {
               sessions[threadID]?.processID == processID, sessions[threadID]?.turn?.id == turn.id,
               sessions[threadID]?.turn?.stopRequested == false else { throw CancellationError() }
         let account = AppAccount.key
-        if method == "scheduledTool" {
-            let name = payload.objectValue?["name"]?.stringValue ?? ""
-            return .bool(session.profile == .scheduled && name.hasPrefix("mcp__") && payload.objectValue?["readOnly"] == .bool(true)
-                && mcpSettings().allowsScheduledTool(name, grants: session.allowedTools))
-        }
         if method == "context_update" { return turnContextUpdate(threadID: threadID, processID: processID) }
         guard session.profile.allows(method) else { throw HermesLearning.failure("Tool unavailable for this execution profile.") }
         switch method {
@@ -81,66 +60,6 @@ extension PiChatService {
             return try await service.execute(method, payload: payload, account: account, root: skillsRoot(), thread: threadID)
         case "optimizerInput":
             return try await optimizerInput(payload, run: turn.run, account: account, root: skillsRoot())
-        case "cronjob", "cronjobCommit":
-            let record = try history().thread(id: threadID, accountID: account)
-            guard record.parentThreadID == nil,
-                  turn.run.origin == "user" else { throw HermesLearning.failure("Only a user conversation can manage schedules.") }
-            if method == "cronjobCommit" {
-                guard let id = payload.objectValue?["request_id"]?.stringValue,
-                      let approval = sessions[threadID]?.turn?.pendingSchedules.removeValue(forKey: id)
-                else { throw HermesLearning.failure("Schedule approval is no longer pending.") }
-                guard payload.objectValue?["approved"] == .bool(true) else { throw HermesLearning.failure("The schedule was not approved.") }
-                try mcpSettings().validateScheduledGrants(approval.tools)
-                if let existing = approval.existing {
-                    guard try scheduleService().record(id: existing.id, account: account).revision == existing.revision
-                    else { throw HermesLearning.failure("Schedule changed during approval. Review the new revision.") }
-                }
-                let result = try scheduleService().execute(
-                    approval.payload, account: account, approved: true, tools: approval.tools, expectedRevision: approval.existing?.revision
-                )
-                Task { await self.drainLearningWork() }
-                return result
-            }
-            let action = payload.objectValue?["action"]?.stringValue ?? ""
-            let existing = try payload.objectValue?["job_id"]?.stringValue.map {
-                try scheduleService().record(id: $0, account: account)
-            }
-            let needsApproval = action == "create" || action == "resume" || (action == "update" && existing?.enabled == true)
-            let toolNames = payload.objectValue?["_readOnlyTools"]?.arrayValue?.compactMap(\.stringValue) ?? []
-            let tools = AgentMCPSettings.scheduledToolGrants(toolNames, connections: session.mcpConnections, servers: session.mcpServers)
-            if needsApproval {
-                // The card displays the effective revision, including fields omitted from an update.
-                var effective = payload.objectValue ?? [:]
-                if action == "resume", let existing {
-                    // Resume activates the saved task; it does not apply create/update fields.
-                    effective = ["action": .string(action), "job_id": .string(existing.id), "name": .string(existing.name)]
-                }
-                effective.removeValue(forKey: "_readOnlyTools")
-                effective["approved_read_only_tools"] = .array(tools.filter { $0.hasPrefix("mcp__") }.sorted().map(JSONValue.string))
-                effective["prompt"] = effective["prompt"] ?? existing.map { .string($0.prompt) }
-                effective["schedule"] = effective["schedule"] ?? existing.map { .string($0.schedule) }
-                effective["skills"] = effective["skills"] ?? existing
-                    .flatMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.skills.utf8)) }
-                effective["revision"] = .number(Double((existing?.revision ?? 0) + 1))
-                let approval: JSONValue = .object([
-                    "kind": .string("mcpToolCall"), "server": .string("dahlia"), "tool": .string("cronjob"),
-                    "arguments": .object(effective), "reason": .string(L10n.agentScheduleApproval),
-                ])
-                let id = UUID.v7().uuidString
-                guard Self.approvalRequest(id: id, payload: approval, mcpServers: session.mcpServers)?.canApprove == true
-                else { throw HermesLearning.failure("The schedule is too large to approve.") }
-                sessions[threadID]?.turn?.pendingSchedules[id] = ScheduleApproval(payload: payload, tools: tools, existing: existing)
-                return .object(["request_id": .string(id), "approval": approval])
-            }
-            let result = try scheduleService().execute(
-                payload,
-                account: account,
-                approved: false,
-                tools: tools,
-                expectedRevision: existing?.revision
-            )
-            Task { await self.drainLearningWork() }
-            return result
         default: throw HermesLearning.failure("Unknown learning tool.")
         }
     }
@@ -372,7 +291,6 @@ extension PiChatService {
                 )
             }
             guard !AgentBackgroundActivity.isRecording else { return }
-            try scheduleService().tick(account: account)
             await scheduleRuns(accountID: account)
             // Results a restart left undelivered, which no settling run would send on.
             await deliverResults(accountID: account)
@@ -607,15 +525,8 @@ extension PiChatService {
             return hasChanges && !notified
         }
         if didNotify, let id = UUID(uuidString: job.id) {
-            settledRuns[job.threadID] = (job.accountID, id, false)
+            settledRuns[job.threadID] = (job.accountID, id)
             publishStates()
         }
-    }
-
-    func notifySchedule(_ run: ChatRunRecord) async {
-        guard await (try? runtime.requireConfigured()) != nil,
-              let row = try? scheduleService().list(account: AppAccount.key).first(where: { $0.threadID == run.threadID }),
-              row.notify else { return }
-        await MeetingNotificationService.shared.deliverAgentSchedule(name: row.name, threadID: row.threadID)
     }
 }
