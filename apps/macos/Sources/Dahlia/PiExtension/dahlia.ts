@@ -14,7 +14,7 @@ import {
 } from "./databricks-provider.ts";
 
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
-import { botTools, registerBotTools, registerEventTools } from "./event-tools.ts";
+import { botTools, calendarTools, calendarWriteTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { reviewDenial, reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
@@ -249,6 +249,8 @@ export default async function (pi: any) {
     registerThreadTools(pi, bridge, omnigentTools);
     if ((env.DAHLIA_PI_PROFILE ?? "interactive") === "intake") registerEventTools(pi, bridge, env.DAHLIA_PI_INTAKE_SERVICE ?? "");
     registerBotTools(pi, bridge, env.DAHLIA_PI_PROFILE ?? "interactive");
+    // `--tools` decides which of them a process gets.
+    registerCalendarTools(pi, bridge);
     let blockedThisRun = false;
     pi.on("agent_start", () => { blockedThisRun = false; });
     const block = (reason: string) => {
@@ -408,6 +410,14 @@ export default async function (pi: any) {
       if (profile === "intake") {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
+      }
+      if (calendarTools.some((tool) => tool.name === name)) {
+        if (!calendarWriteTools.includes(name)) return;
+        // Dahlia refuses a calendar these tools cannot write before anyone is asked to approve it, and names the event.
+        const check = await bridge(ctx, "calendarTool", { name, args: event.input, checkOnly: true });
+        if (check?.success !== true) return block(check?.error ?? "This calendar change is not possible.");
+        return approve(ctx, name, { kind: "mcpToolCall", server: "calendar", tool: name,
+          arguments: { ...event.input, ...(check.event ? { current_event: check.event } : {}) } });
       }
       const fileTool = ["read", "ls", "write", "edit"].includes(name);
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.

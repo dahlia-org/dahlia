@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { botTools, listedItemIDs, listedSourceURLs, registerBotTools, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
+import { botTools, calendarTools, calendarWriteTools, listedItemIDs, listedSourceURLs, registerBotTools, registerCalendarTools, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
 
 // korotovsky/slack-mcp-server Message columns; Text contains CSV quoting and an unrelated Slack URL.
 const slackCSVHeader = 'MsgID,UserID,UserName,RealName,Channel,ThreadTs,Text,Time,Permalink,Reactions,BotName,FileCount,AttachmentIDs,HasMedia,Cursor';
@@ -138,11 +138,31 @@ test('tool observations attach item links to intakeSeen and omit them on failure
   assert.deepEqual(calls[1], { name: 'intakeReadFailed', args: {} });
 });
 
-test('calendar and reminder schemas expose only bot-owned operations', async () => {
-  const calendar = botTools.bot.find(tool => tool.name === 'calendar_read');
+test('reminder schema exposes only bot-owned operations', async () => {
   const reminder = botTools.bot.find(tool => tool.name === 'remind');
-  assert.deepEqual(calendar.parameters.required, []);
   assert.deepEqual(reminder.parameters.required, ['at', 'note']);
+});
+
+test('calendar tools carry the agreed names and bridge every call to Dahlia', async () => {
+  assert.deepEqual(calendarTools.map(tool => tool.name), ['calendar_event_list', 'calendar_event_get', 'calendar_freebusy_query',
+    'calendar_event_create', 'calendar_event_update', 'calendar_event_delete']);
+  assert.deepEqual(calendarWriteTools, calendarTools.slice(3).map(tool => tool.name));
+  const required = Object.fromEntries(calendarTools.map(tool => [tool.name, (tool.parameters as any).required]));
+  assert.deepEqual(required.calendar_event_list, []);
+  assert.deepEqual(required.calendar_event_create, ['title', 'start', 'end']);
+  assert.deepEqual(required.calendar_event_delete, ['provider', 'event_id']);
+  const registered = [];
+  const calls = [];
+  registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, name, args) => {
+    calls.push({ name, args });
+    return args.name === 'calendar_event_delete' ? { success: false, error: 'read-only' } : { success: true };
+  });
+  assert.equal(registered.length, 6);
+  const listed = await registered[0].execute('', { from: 'now' }, undefined, undefined, {});
+  const refused = await registered[5].execute('', { provider: 'p', event_id: 'e' }, undefined, undefined, {});
+  assert.deepEqual(calls[0], { name: 'calendarTool', args: { name: 'calendar_event_list', args: { from: 'now' } } });
+  assert.equal(listed.isError, undefined);
+  assert.equal(refused.isError, true);
 });
 
 test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {

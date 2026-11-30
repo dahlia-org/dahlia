@@ -327,7 +327,10 @@ tools / ワーカーのツール row) or later in the agent's right-panel settin
 card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
-Agents can also read upcoming calendar events and invitation status.
+Agents and chats can also read upcoming calendar events, invitation status, and when the user is busy, from the
+calendars turned on in Settings. They can create, change, and delete events in Apple Calendar only, under the thread's
+approval method; Google calendars are read-only. To let Dahlia change a Google calendar's events, add that Google
+account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar settings.
 For something to happen again and again, ask the agent in its conversation (for example, "every weekday at 9, sum up
 my unread mail"). It makes a schedule: at each time Dahlia puts the schedule's note in the agent's inbox as an event,
 and the agent acts on it as your standing request, usually by handing it to a worker. Schedules repeat every 15

@@ -157,6 +157,8 @@ actor PiChatService: ChatServicing {
     Use the connected business MCP servers to work with email, files, and workplace conversations.
     Choose the relevant source: Dahlia for meeting records, the connected service for its messages and documents,
     and multiple sources when the request needs their relationship. Answer self-contained requests without unnecessary searches.
+    The calendar_event tools and calendar_freebusy_query read the calendars the user turned on in Dahlia, and write Apple
+    Calendar only; calendar_event_list says which providers are writable. Every other calendar is read-only.
     Discover MCP tools as needed and follow their schemas. Scope searches to relevant people, projects, and dates.
     Read beyond search snippets and follow pagination when needed for the requested coverage; disclose partial coverage.
     Ground factual answers in retrieved content and cite useful source links or identifiable records when available.
@@ -264,6 +266,7 @@ actor PiChatService: ChatServicing {
     private let customInstructions: @Sendable () -> String
     private let userProfile: @Sendable () async -> String
     let calendarSnapshot: @Sendable () async -> AgentCalendarSnapshot
+    let calendarWriter: any AgentCalendarWriting
     let mcpSettings: @Sendable () -> AgentMCPSettings
     /// The Databricks workspace whose Omnigent chat may call, or nil while the account has it off.
     let omnigentConnection: @Sendable () -> UUID?
@@ -317,6 +320,7 @@ actor PiChatService: ChatServicing {
         mcpSettings: @escaping @Sendable () -> AgentMCPSettings = { AgentMCPSettings.load() },
         waitForIntakeTimeout: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(600)) },
         calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { await AgentCalendarSnapshot.current() },
+        calendarWriter: any AgentCalendarWriting = EventKitMacCalendarEventStore(),
         fileAccessSettings: @escaping @Sendable () -> PiFileAccessSettings = { PiFileAccessSettings.load() },
         omnigentConnection: @escaping @Sendable () -> UUID? = { OmnigentService.connectionID() },
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void = { home, agent, soul in
@@ -333,6 +337,7 @@ actor PiChatService: ChatServicing {
         self.mcpSettings = mcpSettings
         self.waitForIntakeTimeout = waitForIntakeTimeout
         self.calendarSnapshot = calendarSnapshot
+        self.calendarWriter = calendarWriter
         self.fileAccessSettings = fileAccessSettings
         self.reviewModel = reviewModel
         self.reviewTriageEnabled = reviewTriageEnabled
@@ -1057,6 +1062,7 @@ actor PiChatService: ChatServicing {
         let profileTools = profile.fileTools + learningTools + (profile == .interactive ? threadTools : [])
             // Super Agent's delegated task is a helper: it only reads threads, like any child.
             + (profile == .bot ? (isChild ? Self.readThreadTools : PiExecutionProfile.botTools + Self.readThreadTools + Self.manageThreadTools) : [])
+            + Self.calendarTools(profile, isChild: isChild)
             + (webAccess ? AgentWebAccessSettings.toolNames : []) + serverNames.map { "mcp__\($0)__*" }
             // Pi's resource tools, such as reading Dahlia MCP's skill:// files; dahlia.ts limits them to these servers.
             + (profile == .interactive ? Self.mcpResourceToolNames : [])
@@ -1167,8 +1173,8 @@ actor PiChatService: ChatServicing {
             ],
             profile: profile, memoryEnabled: memorySetting,
             omnigentConnectionID: omnigentConnectionID,
-            // `omnigent` names the approvals of `omni_create_session`.
-            mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []))
+            // `omnigent` names the approvals of `omni_create_session`, `calendar` those of the calendar's writes.
+            mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []) + Self.calendarApprovalServers(tools))
         )
         Task { await self.pump(threadID: threadID, processID: processID, connection: connection) }
         if let name = pendingNames.removeValue(forKey: threadID) {
@@ -1405,11 +1411,17 @@ actor PiChatService: ChatServicing {
 
     private func answer(_ method: String, payload: JSONValue, threadID: String, processID: UUID) async -> JSONValue {
         let isLive = sessions[threadID]?.processID == processID
+        if method == "calendarTool" {
+            return await (try? calendarTool(payload, threadID: threadID, processID: processID))
+                ?? .object(["success": .bool(false), "error": .string("The turn stopped.")])
+        }
         if method == "approvalCheck" {
-            // An agent's thread checks only its Canvas updates here; its other writes never reach approval.
+            // An agent's thread checks only its Canvas updates and calendar writes here; its other writes never reach approval.
             let isCanvas = payload.objectValue?["server"]?.stringValue == "dahlia"
                 && payload.objectValue?["tool"]?.stringValue == "update_meeting_canvas"
-            guard isLive, let session = sessions[threadID], session.profile == .interactive || (session.profile == .bot && isCanvas),
+            let isCalendar = payload.objectValue?["server"]?.stringValue == "calendar"
+            guard isLive, let session = sessions[threadID],
+                  session.profile == .interactive || (session.profile == .bot && (isCanvas || isCalendar)),
                   session.turn?.stopRequested == false else { return .bool(false) }
             return .bool(Self.approvalRequest(id: UUID.v7().uuidString, payload: payload, mcpServers: session.mcpServers)?.canApprove == true)
         }
@@ -1428,7 +1440,11 @@ actor PiChatService: ChatServicing {
             let profile = sessions[threadID]?.profile
             return .string(isLive && (profile == .interactive || profile == .bot) ? effectiveApprovalMethod(threadID).rawValue : "ask")
         }
-        if sessions[threadID]?.profile != .interactive { return .string("decline") }
+        // An agent's thread asks the user only about its calendar writes here.
+        let profile = sessions[threadID]?.profile
+        guard profile == .interactive || (profile == .bot && payload.objectValue?["server"]?.stringValue == "calendar") else {
+            return .string("decline")
+        }
         guard isLive else { return .string("cancel") }
         return await .string(Self.wireDecision(requestApproval(threadID: threadID, payload: payload)))
     }

@@ -3,6 +3,7 @@
     import EventKit
     import Foundation
     import GRDB
+    import Synchronization
     import Testing
     @testable import Dahlia
 
@@ -87,7 +88,9 @@
                 )
             }
             try service.dbQueue.write { db in
-                for original in originals { try original.insert(db) }
+                for original in originals {
+                    try original.insert(db)
+                }
             }
             try service.reconcileCalendar(.init(selectedProviders: ["provider-a"]), now: now)
             let events = try service.recentEvents()
@@ -95,13 +98,12 @@
             for original in originals {
                 let refreshed = try #require(events.first { $0.id == original.id })
                 #expect(refreshed.occurredAt == original.occurredAt && refreshed.ref == original.ref && refreshed.handledAt == original.handledAt)
-                let expected: String
-                if original.handledAt != nil {
-                    expected = original.note
+                let expected: String = if original.handledAt != nil {
+                    original.note
                 } else if original.key?.hasPrefix("daily:") == true {
-                    expected = AgentSourcePrompt.dailyNote(source)
+                    AgentSourcePrompt.dailyNote(source)
                 } else {
-                    expected = AgentSourcePrompt.weeklyNote(source)
+                    AgentSourcePrompt.weeklyNote(source)
                 }
                 #expect(refreshed.note == expected)
                 if original.handledAt == nil { #expect(!refreshed.note.contains("calendar_read")) }
@@ -598,14 +600,122 @@
             #expect(throws: AgentInboxService.Failure.self) { try service.remind(at: now.addingTimeInterval(60), note: "", now: now) }
         }
 
-        @Test func calendarReadUsesTheInjectedSnapshotAndReportsResponseStatus() async throws {
-            let snapshot = AgentCalendarSnapshot(events: [event()], successfulProviders: ["provider-a"])
+        @Test func calendarToolsReadTheInjectedSnapshot() async throws {
+            let later = event("later", start: now.addingTimeInterval(4500))
+            let snapshot = AgentCalendarSnapshot(
+                events: [event(), later], successfulProviders: ["provider-a"], providers: [.init(id: "provider-a", name: "Work")]
+            )
             let chat = PiChatService(calendarSnapshot: { snapshot })
-            let result = try await chat.calendarRead([:], now: now)
-            let rows = result.objectValue?["events"]?.arrayValue
-            #expect(rows?.count == 1 && rows?.first?.objectValue?["response_status"] == .string("tentative"))
-            #expect(PiExecutionProfile.bot.allows("calendar_read") && PiExecutionProfile.bot.allows("remind") && PiExecutionProfile.bot.allows("schedule"))
-            #expect(!PiExecutionProfile.intake.allows("calendar_read") && !PiExecutionProfile.intake.allows("schedule"))
+            let list = try await chat.calendarTool("calendar_event_list", args: [:], now: now).objectValue
+            #expect(list?["events"]?.arrayValue?.first?.objectValue?["response_status"] == .string("tentative"))
+            let provider = list?["providers"]?.arrayValue?.first?.objectValue
+            #expect(provider?["writable"] == .bool(false) && provider?["loaded"] == .bool(true))
+            let got = try await chat.calendarTool(
+                "calendar_event_get",
+                args: ["provider": .string("provider-a"), "event_id": .string("event")],
+                now: now
+            )
+            #expect(got.objectValue?["event"]?.objectValue?["url"] == .string("https://www.google.com/calendar/event?eid=event"))
+            // Overlapping events merge into one busy period.
+            let busy = try await chat.calendarTool("calendar_freebusy_query", args: [:], now: now).objectValue?["busy"]?.arrayValue
+            #expect(busy == [.object([
+                "start": .string(now.addingTimeInterval(3600).ISO8601Format()), "end": .string(now.addingTimeInterval(6300).ISO8601Format()),
+            ])])
+            for tool in PiChatService.calendarReadTools + PiChatService.calendarWriteTools {
+                #expect(PiExecutionProfile.bot.allows(tool) && !PiExecutionProfile.intake.allows(tool))
+            }
+            #expect(PiExecutionProfile.bot.allows("remind") && PiExecutionProfile.bot.allows("schedule") && !PiExecutionProfile.intake
+                .allows("schedule"))
+        }
+
+        @Test(arguments: Array(0 ..< 8))
+        func anyEnabledCalendarWriteKeepsItsApprovalServer(deniedMask: Int) {
+            let writes = PiChatService.calendarWriteTools
+            let denied = writes.enumerated().compactMap { deniedMask & (1 << $0.offset) != 0 ? $0.element : nil }
+            let tools = AgentWorkerTools.tools(PiChatService.calendarReadTools + writes, denied: denied)
+            #expect(PiChatService.calendarApprovalServers(tools) == (deniedMask == 7 ? [] : ["calendar"]))
+        }
+
+        @Test func calendarWritesReachOnlySelectedAppleCalendars() async throws {
+            let apple = CalendarEventPlatform.macOSCalendar
+            let writer = CalendarWriterSpy(event: event())
+            let snapshot = AgentCalendarSnapshot(providers: [
+                .init(id: "provider-a", name: "Work"),
+                .init(
+                    id: apple,
+                    name: "Apple Calendar",
+                    calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
+                ),
+            ])
+            let chat = PiChatService(calendarSnapshot: { snapshot }, calendarWriter: writer)
+            // A Google provider, signed in directly or through Databricks, is read-only.
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool("calendar_event_delete", args: ["provider": .string("provider-a"), "event_id": .string("event")])
+            }
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool("calendar_event_create", args: ["title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z")])
+            }
+            let createArgs: [String: JSONValue] = [
+                "title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+            ]
+            let destination = try await chat.calendarTool("calendar_event_create", args: createArgs, checkOnly: true)
+            #expect(destination.objectValue?["calendar_id"] == .string("home"))
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool(
+                    "calendar_event_create",
+                    args: createArgs.merging(["calendar_id": .string("missing")]) { _, new in new },
+                    checkOnly: true
+                )
+            }
+            // The approval check names the event and changes nothing.
+            let check = try await chat.calendarTool(
+                "calendar_event_delete",
+                args: ["provider": .string(apple), "event_id": .string("event")],
+                checkOnly: true
+            )
+            #expect(check.objectValue?["event"]?.objectValue?["title"] == .string("Meeting"))
+            #expect(await writer.calls.isEmpty)
+            _ = try await chat.calendarTool(
+                "calendar_event_create", args: [
+                    "title": .string("Lunch"),
+                    "start": .string("2030-01-01T12:00:00Z"),
+                    "end": .string("2030-01-01T13:00:00Z"),
+                ]
+            )
+            _ = try await chat.calendarTool(
+                "calendar_event_update",
+                args: ["provider": .string(apple), "event_id": .string("event"), "title": .string("Moved")]
+            )
+            _ = try await chat.calendarTool("calendar_event_delete", args: ["provider": .string(apple), "event_id": .string("event")])
+            #expect(await writer.calls == ["save nil Lunch [\"home\"]", "save event Moved [\"home\"]", "delete event [\"home\"]"])
+            // Without a selected Apple calendar nothing is writable.
+            let readOnly = PiChatService(calendarSnapshot: { .init(providers: [.init(
+                id: apple, name: "Apple Calendar", calendars: [.init(id: "subscribed", title: "Holidays", colorHex: nil, isPrimary: false)]
+            )]) }, calendarWriter: writer)
+            let listed = try await readOnly.calendarTool("calendar_event_list", args: [:])
+            #expect(listed.objectValue?["providers"]?.arrayValue?.first?.objectValue?["writable"] == .bool(false))
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await readOnly.calendarTool("calendar_event_create", args: createArgs, checkOnly: true)
+            }
+            let none = PiChatService(calendarSnapshot: { .init(providers: [.init(id: apple, name: "Apple Calendar")]) }, calendarWriter: writer)
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await none.calendarTool("calendar_event_delete", args: ["provider": .string(apple), "event_id": .string("event")])
+            }
+        }
+
+        @Test(arguments: [-3.0, 3.0])
+        func movedOccurrenceLookupUsesTheListedStart(daysMoved: Double) async throws {
+            let store = CalendarLookupStore()
+            let writer = EventKitMacCalendarEventStore(eventStore: store)
+            let movedStart = now.addingTimeInterval(daysMoved * 86400)
+            let id = "series::\(Int(now.timeIntervalSince1970))"
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await writer.event(id, start: movedStart, in: ["home"])
+            }
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await writer.delete(id, start: movedStart, in: ["home"])
+            }
+            #expect(store.queryStarts.withLock { $0 } == [movedStart.addingTimeInterval(-1), movedStart.addingTimeInterval(-1)])
         }
 
         @Test @MainActor func nativeCalendarSelectionDoesNotReserveAnMCPServerName() {
@@ -629,6 +739,46 @@
             #expect(EventKitMacCalendarEventStore.responseStatus(nil) == .unknown)
             #expect(CalendarEvent.ResponseStatus(google: "needsAction") == .pending)
             #expect(CalendarEvent.ResponseStatus(google: "tentative") == .tentative)
+        }
+    }
+
+    private final class CalendarLookupStore: EKEventStore {
+        let queryStarts = Mutex<[Date]>([])
+        override func predicateForEvents(withStart startDate: Date, end _: Date, calendars _: [EKCalendar]?) -> NSPredicate {
+            queryStarts.withLock { $0.append(startDate) }
+            return NSPredicate(value: false)
+        }
+
+        override func events(matching _: NSPredicate) -> [EKEvent] { [] }
+        override func event(withIdentifier _: String) -> EKEvent? { nil }
+    }
+
+    private actor CalendarWriterSpy: AgentCalendarWriting {
+        let event: CalendarEvent
+        var calls: [String] = []
+
+        init(event: CalendarEvent) { self.event = event }
+
+        func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) throws -> CalendarListItem {
+            guard calendarIDs.contains(calendarID ?? "home") else { throw AgentInboxService.Failure(message: "Invalid calendar") }
+            return .init(id: calendarID ?? "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)
+        }
+
+        func event(_: String, start _: Date?, in _: Set<String>) -> CalendarEvent { event }
+
+        func save(
+            _ change: AgentCalendarChange,
+            eventID: String?,
+            start _: Date?,
+            calendarID _: String?,
+            in calendarIDs: Set<String>
+        ) -> CalendarEvent {
+            calls.append("save \(eventID ?? "nil") \(change.title ?? "") \(calendarIDs.sorted())")
+            return event
+        }
+
+        func delete(_ eventID: String, start _: Date?, in calendarIDs: Set<String>) {
+            calls.append("delete \(eventID) \(calendarIDs.sorted())")
         }
     }
 #endif

@@ -1,0 +1,91 @@
+#if canImport(Testing)
+    import DahliaRuntimeSupport
+    import Foundation
+    import Testing
+    @testable import Dahlia
+
+    extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
+        func cleanUp(_ fixture: Fixture) {
+            try? FileManager.default.removeItem(at: fixture.pi.rootURL)
+        }
+
+        private actor CalendarSnapshotGate {
+            var armed = false
+            var entered = false
+            var continuation: CheckedContinuation<Void, Never>?
+            func arm() { armed = true }
+            func wait() async {
+                guard armed else { return }
+                entered = true
+                await withCheckedContinuation { continuation = $0 }
+            }
+
+            func release() { continuation?.resume()
+                continuation = nil
+            }
+        }
+
+        private actor CalendarMutationSpy: AgentCalendarWriting {
+            var mutations = 0
+            func creationCalendar(_: String?, in _: Set<String>) -> CalendarListItem {
+                .init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)
+            }
+
+            func event(_: String, start _: Date?, in _: Set<String>) throws -> CalendarEvent { throw CancellationError() }
+            func save(
+                _: AgentCalendarChange,
+                eventID _: String?,
+                start _: Date?,
+                calendarID _: String?,
+                in _: Set<String>
+            ) throws -> CalendarEvent {
+                mutations += 1
+                throw CancellationError()
+            }
+
+            func delete(_: String, start _: Date?, in _: Set<String>) { mutations += 1 }
+        }
+
+        @Test(arguments: ["stop", "pause", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete"])
+        func calendarWritesRecheckActivityAfterSnapshot(interruption: String, tool: String) async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let gate = CalendarSnapshotGate()
+            let writer = CalendarMutationSpy()
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], ending: [], calendarSnapshot: {
+                await gate.wait()
+                return AgentCalendarSnapshot(providers: [.init(
+                    id: CalendarEventPlatform.macOSCalendar, name: "Apple Calendar",
+                    calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
+                )])
+            }, calendarWriter: writer)
+            defer { AgentBackgroundActivity.setRecording(false)
+                cleanUp(fixture)
+            }
+            _ = try recordMail(fixture, excerpt: "Hello")
+            let threadID = try await fixture.service.botThread(fixture.agentID)
+            await fixture.service.drainAlwaysOn()
+            #expect(await pollUntil { await fixture.service.sessions[threadID]?.turn != nil })
+            let processID = try #require(await fixture.service.sessions[threadID]?.processID)
+            await gate.arm()
+            let write = Task {
+                try await fixture.service.calendarTool(.object([
+                    "name": .string(tool), "args": .object([
+                        "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
+                        "title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                    ]),
+                ]), threadID: threadID, processID: processID)
+            }
+            #expect(await pollUntil { await gate.entered })
+            switch interruption {
+            case "stop": await fixture.service.abort(threadID: threadID)
+            case "pause": try fixture.inbox.setPaused(true)
+            default: AgentBackgroundActivity.setRecording(true)
+            }
+            await gate.release()
+            await #expect(throws: CancellationError.self) { try await write.value }
+            #expect(await writer.mutations == 0)
+            await fixture.service.closeSession(threadID)
+        }
+
+    }
+#endif
