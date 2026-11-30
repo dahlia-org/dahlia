@@ -52,8 +52,10 @@ See `summary-generation.md` for how screenshots reach a summary.
   is preserved, including when startup fails. You can still edit the draft title; committed changes are saved with
   the Meeting. Projects and Chat remain available without discarding the recording target.
 - Meeting notification actions that change the displayed Meeting wait until startup or finalization finishes.
-  A recording action that cannot start afterward shows an alert without opening its Meeting or conference link;
+  A recording action that cannot start afterward shows a notice without opening its Meeting or conference link;
   finish the current recording or enable an audio source, then retry. Open-only actions can resume while recording continues.
+  If several recording actions are rejected, acknowledge each notice in order. Closing a notice dismisses only that Meeting's notice;
+  later notices remain available, including ones received while a notice is already open.
   Join / 参加 and conference-link menu actions remain available without starting another recording.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo

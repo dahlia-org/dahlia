@@ -7,6 +7,34 @@
 
     @MainActor
     struct MeetingNotificationResponseTests {
+        @Test
+        func multipleRejectionsRetainFeedbackWhileOpenOnlyActionContinues() async throws {
+            let service = MeetingNotificationService()
+            let availability = Availability(isFinalizing: false)
+            let feedback = MeetingNotificationFeedback()
+            let rejected = [makeMeeting(), makeMeeting()]
+            var performed: [String] = []
+            configure(service, availability: availability, onUnavailable: feedback.enqueue) { performed.append($0) }
+            for meeting in rejected {
+                try service.handleResponse(
+                    actionIdentifier: "dahlia.meeting.start-recording",
+                    payload: JSONEncoder().encode(meeting).base64EncodedString()
+                )
+            }
+            try service.handleResponse(
+                actionIdentifier: UNNotificationDefaultActionIdentifier,
+                payload: JSONEncoder().encode(makeMeeting()).base64EncodedString()
+            )
+            availability.isRecording = true
+            availability.isStarting = false
+            #expect(await pollUntil(timeout: .seconds(2)) { performed == ["open"] })
+            #expect(feedback.current?.id == rejected[0].id)
+            feedback.acknowledge(rejected[0].id)
+            #expect(feedback.current?.id == rejected[1].id)
+            feedback.acknowledge(rejected[1].id)
+            #expect(feedback.current == nil)
+        }
+
         @Test(arguments: ["dahlia.meeting.start-recording", "dahlia.meeting.join-and-start-recording"], [false, true])
         func successfulStartupRejectsDeferredRecordingButResumesOpen(action: String, isPopup: Bool) async throws {
             let service = MeetingNotificationService()

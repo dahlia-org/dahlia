@@ -37,7 +37,7 @@ struct DahliaApp: App {
     @State private var appDatabase: AppDatabaseManager?
     @State private var startup: AppStartupModel
     @State private var showWorkspacePicker = true
-    @State private var rejectedRecordingNotification: DetectedMeeting?
+    @State private var recordingNotificationFeedback = MeetingNotificationFeedback()
 
     @MainActor
     init() {
@@ -130,8 +130,10 @@ struct DahliaApp: App {
                         .environment(chatCoordinator)
                     }
                 }
-                .disabled(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp)
-                .accessibilityHidden(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp)
+                .disabled(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp || recordingNotificationFeedback
+                    .current != nil)
+                .accessibilityHidden(mainWindowNavigation.settingsModal != nil || mainWindowNavigation.isShowingHelp || recordingNotificationFeedback
+                    .current != nil)
 
                 if let settingsModal = mainWindowNavigation.settingsModal {
                     settingsModal
@@ -141,6 +143,14 @@ struct DahliaApp: App {
                     HelpModalView(
                         onClose: mainWindowNavigation.dismissHelp,
                         onOpenSettings: { mainWindowNavigation.openSettings(category: $0) }
+                    )
+                }
+            }
+            .dahliaModal {
+                if let meeting = recordingNotificationFeedback.current {
+                    MeetingNotificationRecordingFailureView(
+                        meeting: meeting,
+                        onClose: { recordingNotificationFeedback.acknowledge(meeting.id) }
                     )
                 }
             }
@@ -160,19 +170,6 @@ struct DahliaApp: App {
                 )
             ) {} message: {
                 Text(workspaceManagementModel.errorMessage)
-            }
-            .alert(
-                L10n.startRecording,
-                isPresented: Binding(
-                    get: { rejectedRecordingNotification != nil },
-                    set: { if !$0 { rejectedRecordingNotification = nil } }
-                )
-            ) {
-                Button(L10n.close, role: .cancel) { rejectedRecordingNotification = nil }
-            } message: {
-                if let meeting = rejectedRecordingNotification {
-                    Text(L10n.notificationRecordingUnavailable(meeting.title))
-                }
             }
             .sheet(item: $viewModel.pendingBatchTranscriptionConfirmation) { confirmation in
                 BatchTranscriptionConfirmationView(
@@ -513,7 +510,7 @@ struct DahliaApp: App {
                 .map { !$0 && !$1 }
                 .eraseToAnyPublisher(),
             onRecordingUnavailable: { meeting in
-                rejectedRecordingNotification = meeting
+                recordingNotificationFeedback.enqueue(meeting)
                 mainWindowNavigation.openMeetings()
             },
             onOpenMeeting: { meeting in
