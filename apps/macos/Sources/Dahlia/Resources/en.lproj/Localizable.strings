@@ -609,6 +609,7 @@
 "OOO / OOTO events" = "OOO / OOTO events";
 "Include out-of-office events and events whose title includes OOO or OOTO." = "Include out-of-office events and events whose title includes OOO or OOTO.";
 "Upcoming schedule" = "Upcoming events";
+"Open %@" = "Open %@";
 "Auto-record" = "Auto-record";
 "Auto-record scheduled" = "Auto-record scheduled";
 "Automatically start recording when this event begins." = "Automatically start recording when this event begins.";

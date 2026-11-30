@@ -2239,6 +2239,11 @@ enum L10n { // swiftlint:disable:this type_body_length
         bundle: bundle
     ) }
     static var calendarScheduleTitle: String { String(localized: "Upcoming schedule", bundle: bundle) }
+
+    static func calendarOpenSource(_ name: String) -> String {
+        String(format: String(localized: "Open %@", bundle: bundle), name)
+    }
+
     static var calendarAutoRecording: String { String(localized: "Auto-record", bundle: bundle) }
     static var calendarAutoRecordingScheduled: String { String(localized: "Auto-record scheduled", bundle: bundle) }
     static var calendarAutoRecordingHelp: String { String(

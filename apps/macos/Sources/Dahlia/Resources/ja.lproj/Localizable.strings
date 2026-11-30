@@ -609,6 +609,7 @@
 "OOO / OOTO events" = "OOO / OOTO のイベント";
 "Include out-of-office events and events whose title includes OOO or OOTO." = "不在として設定されたイベントと、タイトルに OOO または OOTO を含むイベントを含めます。";
 "Upcoming schedule" = "今後の予定";
+"Open %@" = "%@ を開く";
 "Auto-record" = "自動録音";
 "Auto-record scheduled" = "自動録音予約済み";
 "Automatically start recording when this event begins." = "この予定の開始時刻になったら自動的に録音を開始します。";

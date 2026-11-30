@@ -17,10 +17,24 @@ struct CalendarScheduleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text(L10n.calendarScheduleTitle)
-                    .font(.dahliaTitle)
-                    .foregroundStyle(DahliaDesign.primaryTextColor)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 10) {
+                    Text(L10n.calendarScheduleTitle)
+                        .font(.dahliaTitle)
+                        .foregroundStyle(DahliaDesign.primaryTextColor)
+                        .accessibilityAddTraits(.isHeader)
+
+                    ForEach(CalendarSource.allCases.filter(settings.isCalendarSourceEnabled)) { source in
+                        Button(action: source.openCalendarApp) {
+                            source.choiceCardImage
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 20, height: 20)
+                        }
+                        .buttonStyle(.dahlia())
+                        .help(L10n.calendarOpenSource(source.displayName))
+                        .accessibilityLabel(L10n.calendarOpenSource(source.displayName))
+                    }
+                }
 
                 content
             }
@@ -304,6 +318,28 @@ struct CalendarScheduleView: View {
         .overlay {
             RoundedRectangle(cornerRadius: DahliaDesign.Card.compactCornerRadius)
                 .stroke(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 1)
+        }
+    }
+}
+
+extension CalendarSource {
+    var choiceCardImage: Image {
+        switch self {
+        case .google:
+            Image("GoogleCalendar", bundle: .appModule).renderingMode(.original)
+        case .macOS:
+            Image(systemName: "calendar")
+        }
+    }
+
+    /// Opens Google Calendar in the browser or Calendar.app.
+    func openCalendarApp() {
+        switch self {
+        case .google:
+            NSWorkspace.shared.open(URL(string: "https://calendar.google.com/")!)
+        case .macOS:
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") else { return }
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 }
