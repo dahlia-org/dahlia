@@ -3479,8 +3479,9 @@ enum L10n { // swiftlint:disable:this type_body_length
         String(format: String(localized: "chat.intakeEmptyDescription", bundle: bundle), locale: .current, source)
     }
 
-    static var chatScheduleEmptyTitle: String { String(localized: "chat.scheduleEmptyTitle", bundle: bundle) }
-    static var chatScheduleEmptyDescription: String { String(localized: "chat.scheduleEmptyDescription", bundle: bundle) }
+    static var chatReadOnly: String { String(localized: "chat.readOnly", bundle: bundle) }
+    static var chatReadOnlyEmptyTitle: String { String(localized: "chat.readOnlyEmptyTitle", bundle: bundle) }
+    static var chatReadOnlyEmptyDescription: String { String(localized: "chat.readOnlyEmptyDescription", bundle: bundle) }
 
     static var chatHistory: String { String(localized: "Chat history", bundle: bundle) }
     static var chatWelcomeTitle: String { String(localized: "How can I help?", bundle: bundle) }

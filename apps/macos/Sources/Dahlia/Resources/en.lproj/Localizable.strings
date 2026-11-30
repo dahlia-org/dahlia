@@ -2412,7 +2412,8 @@
 "chat.intakeReadOnly" = "This read-only thread shows events taken in from %@. Start a new chat and reference this thread to discuss them.";
 "chat.intakeEmptyTitle" = "No Events Yet";
 "chat.intakeEmptyDescription" = "New events from %@ will appear here.";
-"chat.scheduleEmptyTitle" = "No Results Yet";
-"chat.scheduleEmptyDescription" = "Results appear here after each scheduled run.";
+"chat.readOnly" = "This thread is read-only. Start a new chat and reference this thread to discuss its contents.";
+"chat.readOnlyEmptyTitle" = "No Messages";
+"chat.readOnlyEmptyDescription" = "You can view this thread, but cannot send messages here.";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.";

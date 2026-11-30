@@ -81,7 +81,7 @@ struct ChatView: View {
                         Spacer(minLength: 12)
                         if session.isReadOnly {
                             readOnlyEmptyState
-                        } else if agent == nil {
+                        } else if agent == nil, session.canShowEditableEmptyState {
                             emptyState
                                 .frame(maxHeight: geometry.size.height * 0.4)
                                 .padding(.bottom, 12)
@@ -241,7 +241,7 @@ struct ChatView: View {
 
         if session.isReadOnly {
             HStack {
-                Text(session.intakeContext.map { L10n.chatIntakeReadOnly($0.sourceName) } ?? L10n.agentScheduleReadOnly)
+                Text(session.intakeContext.map { L10n.chatIntakeReadOnly($0.sourceName) } ?? L10n.chatReadOnly)
                     .foregroundStyle(.secondary)
                 Spacer()
                 if session.isGenerating {
@@ -320,17 +320,17 @@ struct ChatView: View {
             if session.intakeContext != nil {
                 Label(L10n.chatIntakeEmptyTitle, systemImage: "tray.and.arrow.down")
             } else {
-                Label(L10n.chatScheduleEmptyTitle, systemImage: "clock.arrow.circlepath")
+                Label(L10n.chatReadOnlyEmptyTitle, systemImage: "bubble.left.and.bubble.right")
             }
         } description: {
-            Text(session.intakeContext.map { L10n.chatIntakeEmptyDescription($0.sourceName) } ?? L10n.chatScheduleEmptyDescription)
+            Text(session.intakeContext.map { L10n.chatIntakeEmptyDescription($0.sourceName) } ?? L10n.chatReadOnlyEmptyDescription)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var showsWelcome: Bool {
         // A read-only thread (scheduled results or event intake) never takes a first message, so it skips the welcome.
-        !isSidePanel && agent == nil && !session.isReadOnly && showsEmptyState && !showsHistory
+        !isSidePanel && agent == nil && session.canShowEditableEmptyState && showsEmptyState && !showsHistory
     }
 
     private func prepare() async {
