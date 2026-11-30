@@ -325,7 +325,8 @@ and the agent acts on it as your standing request, usually by handing it to a wo
 minutes or more, or at a time every day, every weekday, or on one weekday (`30m`, `every 2h`, `daily at 8:30`,
 `weekdays at 9am`, `every monday 9am`); for several weekdays the agent makes one schedule each, and weekends and monthly
 dates are not available;
-times follow your current time zone, and a day never runs twice after you change time zones. They run only while the
+times follow your current time zone, and a day never runs twice after you change time zones. Changing the macOS
+display calendar does not shift schedules. They run only while the
 app is open and not recording; times missed in between become one event. Only your own messages can create, change,
 or resume a schedule, and each conversational change asks you to approve its name, cadence, and request before it
 is saved, even with Full access. The agent can pause or remove one on its own. A single follow-up is a reminder,

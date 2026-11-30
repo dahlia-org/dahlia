@@ -80,7 +80,8 @@ extension AgentInboxService {
     /// latest missed time. Housekeeping calls it on an inbox without an agent.
     @discardableResult
     func fireTimers(now: Date = .now, calendar: Calendar = .current) throws -> Int {
-        try dbQueue.write { db in
+        let calendar = Self.schedulingCalendar(calendar)
+        return try dbQueue.write { db in
             var fired = 0
             for var timer in try AgentTimerRecord.fetchAll(db, sql: "SELECT * FROM agent_timers WHERE enabled=1") {
                 guard let schedule = try? AgentSchedule.parse(timer.schedule),
@@ -97,20 +98,19 @@ extension AgentInboxService {
 
     /// When it next adds its event in the current time zone, for the user to see; nil when paused or unreadable.
     static func nextFire(_ timer: AgentTimerRecord, now: Date = .now, calendar: Calendar = .current) -> Date? {
+        let calendar = schedulingCalendar(calendar)
         guard timer.enabled, let schedule = try? AgentSchedule.parse(timer.schedule) else { return nil }
         if dueOccurrence(timer, schedule: schedule, now: now, calendar: calendar) != nil { return now }
         guard case .calendar = schedule else { return max(schedule.next(after: timer.lastFiredAt, calendar: calendar) ?? now, now) }
-        var next = schedule.next(after: max(now, timer.lastFiredAt), calendar: calendar)
-        while let date = next, !isNewOccurrence(date, for: timer, calendar: calendar) {
-            next = schedule.next(after: date, calendar: calendar)
-        }
-        return next
+        guard let after = occurrenceBaseline(timer, calendar: calendar) else { return nil }
+        return schedule.next(after: max(now, after), calendar: calendar)
     }
 
     /// The time the timer is due for, or nil when it is not due. For a weekday and time, the latest occurrence at or before
     /// now in the current time zone, unless it came before the timer last fired or on a local date it already fired, as
     /// after flying west.
     static func dueOccurrence(_ timer: AgentTimerRecord, schedule: AgentSchedule, now: Date, calendar: Calendar) -> Date? {
+        let calendar = schedulingCalendar(calendar)
         switch schedule {
         case let .interval(seconds):
             return now >= timer.lastFiredAt.addingTimeInterval(seconds) ? now : nil
@@ -123,18 +123,38 @@ extension AgentInboxService {
                     direction: .backward
                 )
             }.max()
-            guard let latest, latest <= now, isNewOccurrence(latest, for: timer, calendar: calendar) else { return nil }
+            guard let latest, latest <= now,
+                  let after = occurrenceBaseline(timer, calendar: calendar), latest > after else { return nil }
             return latest
         }
     }
 
-    private static func isNewOccurrence(_ date: Date, for timer: AgentTimerRecord, calendar: Calendar) -> Bool {
-        date > timer.lastFiredAt && (timer.lastFireDate.map { localDate(date, calendar: calendar) > $0 } ?? true)
+    private static func occurrenceBaseline(_ timer: AgentTimerRecord, calendar: Calendar) -> Date? {
+        guard let day = timer.lastFireDate else { return timer.lastFiredAt }
+        guard let start = startOfFollowingDay(day, calendar: calendar) else { return nil }
+        // Matching times have whole seconds; include midnight at the start of the first eligible day.
+        return max(timer.lastFiredAt, start.addingTimeInterval(-1))
     }
 
     static func localDate(_ date: Date, calendar: Calendar) -> String {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
+        let day = schedulingCalendar(calendar).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    /// A civil day keeps its identity when the user changes their display calendar; only the time zone follows them.
+    private static func schedulingCalendar(_ calendar: Calendar) -> Calendar {
+        var stable = Calendar(identifier: .gregorian)
+        stable.timeZone = calendar.timeZone
+        return stable
+    }
+
+    private static func startOfFollowingDay(_ day: String, calendar: Calendar) -> Date? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        guard let date = try? Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day().parse(day),
+              let next = utc.date(byAdding: .day, value: 1, to: date) else { return nil }
+        // Advance the civil date before applying the new zone, which may have skipped that date (e.g. Apia).
+        return calendar.date(from: utc.dateComponents([.year, .month, .day], from: next))
     }
 
     /// The topic names the timer, so `inbox_read` hints at the task an earlier run of it still has open.

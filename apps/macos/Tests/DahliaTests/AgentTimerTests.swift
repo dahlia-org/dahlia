@@ -100,18 +100,54 @@
             #expect(try inbox.timer(timer.id).lastFireDate == "2026-03-03")
         }
 
-        @Test func crossingTheDateLineSkipsEveryIneligibleLocalDate() throws {
+        @Test(arguments: [false, true])
+        func crossingTheDateLineSkipsEveryIneligibleLocalDate(weekly: Bool) throws {
             let inbox = try inbox()
-            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 00:30", note: "Check", now: try date("2026-03-01T10:00:00Z"))
+            let timer = try inbox.createTimer(
+                name: "Check", schedule: weekly ? "every tuesday at 00:30" : "daily at 00:30", note: "Check", now: try date("2026-03-01T10:00:00Z")
+            )
             #expect(try inbox.fireTimers(now: try date("2026-03-02T10:31:00Z"), calendar: try calendar("Pacific/Kiritimati")) == 1)
             let fired = try inbox.timer(timer.id)
             let pagoPago = try calendar("Pacific/Pago_Pago")
             let previewAt = try date("2026-03-02T10:35:00Z")
-            let next = try date("2026-03-04T11:30:00Z")
+            let next = try date(weekly ? "2026-03-10T11:30:00Z" : "2026-03-04T11:30:00Z")
             #expect(AgentInboxService.nextFire(fired, now: previewAt, calendar: pagoPago) == next)
             #expect(try inbox.fireTimers(now: try date("2026-03-03T11:30:00Z"), calendar: pagoPago) == 0)
             #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 1)
             #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 0)
+        }
+
+        @Test(arguments: [Calendar.Identifier.buddhist, .japanese], [false, true])
+        func changingCalendarPreferencesKeepsTheSameLocalDays(identifier: Calendar.Identifier, reversed: Bool) throws {
+            let inbox = try inbox()
+            var before = Calendar(identifier: reversed ? .gregorian : identifier)
+            before.timeZone = try #require(TimeZone(identifier: "UTC"))
+            var after = Calendar(identifier: reversed ? identifier : .gregorian)
+            after.timeZone = before.timeZone
+            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 9am", note: "Check", now: try date("2026-03-01T08:00:00Z"))
+            #expect(try inbox.fireTimers(now: try date("2026-03-02T09:01:00Z"), calendar: before) == 1)
+            let fired = try inbox.timer(timer.id)
+            // Stop here on failure: the old representation would make the next call search centuries of days.
+            try #require(fired.lastFireDate == "2026-03-02")
+            let now = try date("2026-03-02T10:00:00Z")
+            try #require(AgentInboxService.localDate(now, calendar: after) == "2026-03-02")
+            let next = try date("2026-03-03T09:00:00Z")
+            #expect(AgentInboxService.nextFire(fired, now: now, calendar: after) == next)
+            #expect(try inbox.fireTimers(now: now, calendar: after) == 0)
+            #expect(try inbox.fireTimers(now: next, calendar: after) == 1)
+            #expect(try inbox.timer(timer.id).lastFireDate == "2026-03-03")
+        }
+
+        @Test func aMidnightTimerIncludesTheFirstDayAfterASkippedCivilDate() throws {
+            let inbox = try inbox()
+            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 00:00", note: "Check", now: try date("2011-12-28T23:00:00Z"))
+            #expect(try inbox.fireTimers(now: try date("2011-12-29T00:01:00Z"), calendar: try calendar("UTC")) == 1)
+            let apia = try calendar("Pacific/Apia")
+            let next = try date("2011-12-30T10:00:00Z") // 2011-12-31 00:00; Apia skipped December 30.
+            #expect(AgentInboxService.nextFire(try inbox.timer(timer.id), now: try date("2011-12-30T09:35:00Z"), calendar: apia) == next)
+            #expect(try inbox.fireTimers(now: next.addingTimeInterval(-0.5), calendar: apia) == 0)
+            #expect(try inbox.fireTimers(now: next, calendar: apia) == 1)
+            #expect(try inbox.fireTimers(now: next, calendar: apia) == 0)
         }
 
         @Test func creatingPausingAndResumingNeverAddPastTimes() throws {
