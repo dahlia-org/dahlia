@@ -25,10 +25,17 @@
             }
             coordinator.startFollowing(meetingID: second, dbQueue: db, fromStart: true) { "second" }
             defer { coordinator.stop() }
-            try #require(await pollUntil { await deliveries.runs.contains { $0.thread == "second" } })
+            try #require(await pollUntil { await deliveries.runs.count == 2 })
+            let next = try #require(await deliveries.runs.last)
+            #expect(next.thread == (sameMeeting ? "first" : "second"))
+            #expect(firstRun.delivery.isCancelled == sameMeeting)
             #expect(coordinator.meetingID == second)
 
             await deliveries.setStatus(firstRun.id, "completed")
+            if sameMeeting {
+                #expect(coordinator.threadID == "first")
+                return
+            }
             try #require(await pollUntil {
                 await deliveries.runs.contains { $0.thread == "first" && $0.input.contains("state=\"stopped\"") }
             })
@@ -131,10 +138,43 @@
             try #require(await pollUntil { await deliveries.wasRead(final.id) })
         }
 
+        @Test func stoppingDuringAdmissionWithdrawsOnlyThatDelivery() async throws {
+            let (db, meeting, _) = try await Task.detached { try Self.fixture() }.value
+            let deliveries = Deliveries()
+            await deliveries.holdNextQueue()
+            let coordinator = coordinator(deliveries)
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
+            try #require(await pollUntil { await deliveries.queueWaiting })
+            coordinator.stop()
+            await deliveries.resumeQueue()
+            try #require(await pollUntil { await deliveries.withdrawalFinished })
+            #expect(await deliveries.runs.isEmpty)
+        }
+
+        @Test func aStoppedReplyIsSkippedButNewSpeechStillArrives() async throws {
+            let (db, meeting, _) = try await Task.detached { try Self.fixture() }.value
+            let deliveries = Deliveries()
+            let coordinator = coordinator(deliveries)
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
+            defer { coordinator.stop() }
+            try #require(await pollUntil { await deliveries.runs.count == 1 })
+            let initial = try #require(await deliveries.runs.first)
+            try await db.write { db in
+                try TranscriptContent(id: .v7(), meetingId: meeting, startTime: .now, text: "new decision", isConfirmed: true).insert(db)
+            }
+            await deliveries.setStatus(initial.id, "interrupted")
+            try #require(await pollUntil { await deliveries.runs.count == 2 })
+            let next = try #require(await deliveries.runs.last)
+            #expect(next.input.contains("new decision"))
+            #expect(!next.input.contains("\nspeech\n"))
+            #expect(coordinator.failedMeetingID == nil)
+        }
+
         private func coordinator(_ deliveries: Deliveries) -> LiveCanvasCoordinator {
             let coordinator = LiveCanvasCoordinator(
-                queueRun: { await deliveries.queue(thread: $0, input: $1) },
-                runStatus: { await deliveries.status($0) }
+                queueRun: { try await deliveries.queue(thread: $0, input: $1, delivery: $2) },
+                runStatus: { await deliveries.status($0) },
+                withdrawRuns: { await deliveries.withdraw($0) }
             )
             coordinator.interval = .milliseconds(1)
             return coordinator
@@ -163,6 +203,7 @@
             let id: UUID
             let thread: String
             let input: String
+            let delivery: LiveCanvasTranscript.Delivery
         }
 
         private(set) var runs: [Run] = []
@@ -174,14 +215,26 @@
         private var queueContinuation: CheckedContinuation<Void, Never>?
         var statusWaiting: Bool { statusContinuation != nil }
         var queueWaiting: Bool { queueContinuation != nil }
+        private(set) var queueFinished = false
+        private(set) var withdrawals = 0
+        var withdrawalFinished: Bool { queueFinished && withdrawals == 1 }
 
-        func queue(thread: String, input: String) async -> UUID {
+        func withdraw(_ delivery: LiveCanvasTranscript.Delivery) {
+            withdrawals += 1
+            for run in runs where run.delivery === delivery {
+                statuses[run.id] = "interrupted"
+            }
+        }
+
+        func queue(thread: String, input: String, delivery: LiveCanvasTranscript.Delivery) async throws -> UUID {
             if holdsQueue {
                 holdsQueue = false
                 await withCheckedContinuation { queueContinuation = $0 }
             }
+            queueFinished = true
+            guard !delivery.isCancelled else { throw CancellationError() }
             let id = UUID.v7()
-            runs.append(Run(id: id, thread: thread, input: input))
+            runs.append(Run(id: id, thread: thread, input: input, delivery: delivery))
             statuses[id] = "running"
             return id
         }

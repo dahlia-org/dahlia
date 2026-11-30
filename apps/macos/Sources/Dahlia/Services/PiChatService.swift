@@ -87,6 +87,7 @@ actor PiChatService: ChatServicing {
         undelivered steers: [JSONValue] = [],
         savingThread: Bool = true
     ) {
+        transcriptDeliveries[runID] = nil
         finishOptimizers(turnID: runID)
         if savingThread {
             recordStatus(status == "completed" ? "idle" : status, threadID: threadID, source: "chatHistoryRunEnd", undelivered: steers)
@@ -267,6 +268,7 @@ actor PiChatService: ChatServicing {
     private let reviewTriageEnabled: @Sendable () -> Bool
     private let customInstructions: @Sendable () -> String
     private let prepareTranscriptInputs: @Sendable ([AgentInput]) async -> [AgentInput]
+    var transcriptDeliveries: [UUID: LiveCanvasTranscript.Delivery] = [:]
     private let userProfile: @Sendable () async -> String
     let calendarSnapshot: @Sendable () async -> AgentCalendarSnapshot
     let mcpSettings: @Sendable () -> AgentMCPSettings
@@ -733,10 +735,12 @@ actor PiChatService: ChatServicing {
             // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
             let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []
             // A shared meeting's screenshots are attached only here, so their bytes never enter the run's saved input.
+            let transcriptDelivery = transcriptDeliveries[run.id]
             let promptInputs = run.origin == LiveCanvasTranscript.origin ? await prepareTranscriptInputs(inputs) : inputs
             try Task.checkCancellation()
             let preparedSession = try live(threadID, connection)
-            guard preparedSession.turn?.id == turn.id, preparedSession.turn?.stopRequested == false else { throw CancellationError() }
+            guard preparedSession.turn?.id == turn.id, preparedSession.turn?.stopRequested == false,
+                  transcriptDelivery?.isCancelled != true else { throw CancellationError() }
             let accepted = try await connection.request("prompt", PiRuntimeService.prompt(Self.textJoined(preface + promptInputs)))
             try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
             recordSoulDelivery(threadID: threadID, runID: run.id, connection: connection, response: accepted)

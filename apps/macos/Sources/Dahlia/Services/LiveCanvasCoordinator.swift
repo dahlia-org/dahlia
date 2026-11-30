@@ -15,8 +15,11 @@ final class LiveCanvasCoordinator {
     @ObservationIgnored var interval: Duration = .seconds(1)
     @ObservationIgnored private var recording: Recording?
     @ObservationIgnored private var latestRecording: Recording?
-    @ObservationIgnored private let queueRun: @Sendable (String, String) async throws -> UUID
+    @ObservationIgnored private let queueRun: @Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID
     @ObservationIgnored private let runStatus: @Sendable (UUID) async -> String?
+    @ObservationIgnored private let withdrawRuns: @Sendable (LiveCanvasTranscript.Delivery) async -> Void
+    @ObservationIgnored private var deliveries: [UUID: Recording] = [:]
+    @ObservationIgnored private var liveSessions: [UUID: ChatSessionID] = [:]
 
     @MainActor
     private final class Recording {
@@ -27,9 +30,13 @@ final class LiveCanvasCoordinator {
         var screenshotPosition: Int64 = 0
         var sealing = false
         var frozen: LiveCanvasTranscript.Snapshot?
+        let delivery = LiveCanvasTranscript.Delivery()
+        let thread: @MainActor () -> String?
+        var task: Task<Void, Never>?
 
-        init(meetingID: UUID, dbQueue: any DatabaseWriter, fromStart: Bool) {
+        init(meetingID: UUID, dbQueue: any DatabaseWriter, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
             self.fromStart = fromStart
+            self.thread = thread
             initialPositions = Task { try await dbQueue.read { try LiveCanvasTranscript.lastPositions(meetingID: meetingID, in: $0) } }
         }
 
@@ -43,13 +50,15 @@ final class LiveCanvasCoordinator {
     }
 
     init(
-        queueRun: @escaping @Sendable (String, String) async throws -> UUID = { try await PiChatService.shared
-            .queueTranscriptRun(threadID: $0, input: $1)
+        queueRun: @escaping @Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID = { try await PiChatService.shared
+            .queueTranscriptRun(threadID: $0, input: $1, delivery: $2)
         },
-        runStatus: @escaping @Sendable (UUID) async -> String? = { await PiChatService.shared.runStatus($0) }
+        runStatus: @escaping @Sendable (UUID) async -> String? = { await PiChatService.shared.runStatus($0) },
+        withdrawRuns: @escaping @Sendable (LiveCanvasTranscript.Delivery) async -> Void = { await PiChatService.shared.withdrawTranscriptRuns($0) }
     ) {
         self.queueRun = queueRun
         self.runStatus = runStatus
+        self.withdrawRuns = withdrawRuns
     }
 
     func start(
@@ -60,12 +69,27 @@ final class LiveCanvasCoordinator {
         fromStart: Bool
     ) {
         guard task == nil else { return }
+        if let sessionID = liveSessions[meetingID], let session = chatCoordinator.session(for: sessionID) {
+            if let previousID = chatCoordinator.showLiveSession(sessionID) {
+                MainWindowOpener.shared.openChatWindow(sessionID: previousID)
+            }
+            startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
+            return
+        }
+        if let threadID = deliveries[meetingID]?.thread() {
+            let restored = chatCoordinator.restoreLiveSession(threadID: threadID)
+            liveSessions[meetingID] = restored.session.id
+            if let previous = restored.previous { MainWindowOpener.shared.openChatWindow(sessionID: previous) }
+            startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { restored.session.backendThreadID }
+            return
+        }
         let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
         // Preserve unfinished work in the same way as Create Canvas.
         if let previousID = chatCoordinator.sendInNewDockedChat(L10n.liveCanvasPrompt, meetingTarget: target) {
             MainWindowOpener.shared.openChatWindow(sessionID: previousID)
         }
         let session = chatCoordinator.dockedSession
+        liveSessions[meetingID] = session.id
         startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
     }
 
@@ -74,17 +98,29 @@ final class LiveCanvasCoordinator {
         self.meetingID = meetingID
         threadID = nil
         failedMeetingID = nil
-        let recording = Recording(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart)
+        let previous = deliveries[meetingID]
+        if let previous { cancel(previous) }
+        // A resumed meeting uses the same scheduler queue; older accepted turns finish before its new batches.
+        let destination = previous.flatMap { $0.thread() == nil ? nil : $0.thread } ?? thread
+        let recording = Recording(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart, thread: destination)
         self.recording = recording
         latestRecording = recording
         task = Task { [weak self] in
-            await self?.follow(meetingID: meetingID, dbQueue: dbQueue, recording: recording, thread: thread)
+            await self?.follow(meetingID: meetingID, dbQueue: dbQueue, recording: recording, thread: recording.thread)
         }
+        recording.task = task
+        deliveries[meetingID] = recording
     }
 
     func stop() {
-        task?.cancel()
+        if let recording { cancel(recording) }
         releaseRecording()
+    }
+
+    private func cancel(_ recording: Recording) {
+        recording.delivery.cancel()
+        recording.task?.cancel()
+        Task { await withdrawRuns(recording.delivery) }
     }
 
     private func releaseRecording() {
@@ -112,7 +148,7 @@ final class LiveCanvasCoordinator {
             // Its task drains the snapshot independently; the next recording can own the controls immediately.
             releaseRecording()
         } catch {
-            if latestRecording === recording { failedMeetingID = meetingID }
+            reportFailure(recording, meetingID: meetingID)
             if self.recording === recording { stop() }
         }
     }
@@ -121,13 +157,23 @@ final class LiveCanvasCoordinator {
         threadID != nil && self.threadID == threadID
     }
 
+    private func finish(_ recording: Recording, meetingID: UUID) {
+        if deliveries[meetingID] === recording { deliveries[meetingID] = nil }
+        recording.task = nil
+        if self.recording === recording { releaseRecording() }
+    }
+
+    private func reportFailure(_ recording: Recording, meetingID: UUID) {
+        if !recording.delivery.isCancelled, latestRecording === recording { failedMeetingID = meetingID }
+    }
+
     private func follow(
         meetingID: UUID,
         dbQueue: any DatabaseWriter,
         recording: Recording,
         thread: @MainActor () -> String?
     ) async {
-        defer { if self.recording === recording { stop() } }
+        defer { finish(recording, meetingID: meetingID) }
         guard await (try? recording.initialize()) != nil else { return }
         var destination: String?
         var pending: (run: UUID, input: String, last: Bool)?
@@ -149,8 +195,8 @@ final class LiveCanvasCoordinator {
                 case "queued", "running", "waitingForUser": continue
                 case "failed":
                     failures += 1
-                    guard failures < 2, let retry = try? await queueRun(threadID, run.input) else {
-                        if latestRecording === recording { failedMeetingID = meetingID }
+                    guard failures < 2, let retry = try? await queueRun(threadID, run.input, recording.delivery) else {
+                        reportFailure(recording, meetingID: meetingID)
                         return
                     }
                     pending = (retry, run.input, run.last)
@@ -167,7 +213,7 @@ final class LiveCanvasCoordinator {
                 && batch.screenshots.count < LiveCanvasTranscript.screenshotLimit
             guard !batch.lines.isEmpty || !batch.screenshots.isEmpty || last else { continue }
             let input = LiveCanvasTranscript.message(Array(batch.lines), screenshots: Array(batch.screenshots), meetingID: meetingID, stopped: last)
-            guard let run = try? await queueRun(threadID, input) else { continue }
+            guard let run = try? await queueRun(threadID, input, recording.delivery) else { continue }
             pending = (run, input, last)
             recording.position = batch.lines.last?.position ?? recording.position
             recording.screenshotPosition = batch.screenshots.last?.position ?? recording.screenshotPosition

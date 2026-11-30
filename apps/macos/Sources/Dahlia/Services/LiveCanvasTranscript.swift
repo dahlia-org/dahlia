@@ -1,6 +1,7 @@
 import DahliaRuntimeSupport
 import Foundation
 import GRDB
+import Synchronization
 
 /// The confirmed speech and screenshots a chat receives while a meeting records: rows in save order after a position,
 /// and the message they make.
@@ -8,6 +9,12 @@ enum LiveCanvasTranscript {
     static let origin = "transcript"
     static let batchLimit = 300
     static let screenshotLimit = 4
+
+    final class Delivery: Sendable {
+        private let cancelled = Mutex(false)
+        var isCancelled: Bool { cancelled.withLock { $0 } }
+        func cancel() { cancelled.withLock { $0 = true } }
+    }
 
     struct Line: Equatable, Sendable {
         /// The row's `rowid`, the save order.
@@ -121,7 +128,8 @@ enum LiveCanvasTranscript {
 extension PiChatService {
     /// Queues one run that hands a chat the new speech and screenshots of the meeting it follows. It waits behind a
     /// turn already in the thread and runs under Auto review, or the thread's stricter choice, at low effort for speed.
-    func queueTranscriptRun(threadID: String, input: String) throws -> UUID {
+    func queueTranscriptRun(threadID: String, input: String, delivery: LiveCanvasTranscript.Delivery = .init()) throws -> UUID {
+        guard !delivery.isCancelled else { throw CancellationError() }
         let thread = try history().thread(id: threadID, accountID: AppAccount.key)
         let id = UUID.v7()
         var run = ChatRunRecord(
@@ -130,11 +138,24 @@ extension PiChatService {
         )
         run.origin = LiveCanvasTranscript.origin
         try history().dbQueue.write { try run.insert($0) }
+        transcriptDeliveries[id] = delivery
         Task { await scheduleRuns(accountID: AppAccount.key) }
         return id
     }
 
     func runStatus(_ id: UUID) -> String? {
-        try? history().run(id: id)?.status
+        guard let run = try? history().run(id: id) else { return nil }
+        return run.stoppedByUser ? "interrupted" : run.status
+    }
+
+    func withdrawTranscriptRuns(_ delivery: LiveCanvasTranscript.Delivery) {
+        delivery.cancel()
+        for (id, source) in transcriptDeliveries where source === delivery {
+            if (try? history().run(id: id)?.status) == "queued" {
+                try? history().interruptQueuedRun(id)
+                transcriptDeliveries[id] = nil
+            }
+        }
+        publishStates()
     }
 }

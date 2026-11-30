@@ -7,6 +7,21 @@ import GRDB
 
     @MainActor
     struct ChatCoordinatorTests {
+        @Test func restoringAndReusingLiveChatPreservesTheOtherDraft() {
+            let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: AppSettings())
+            let previous = coordinator.dockedSession
+            previous.draft = "unsent work"
+            let live = coordinator.restoreLiveSession(threadID: "live-thread")
+            #expect(live.previous == previous.id)
+            #expect(live.session.backendThreadID == "live-thread")
+            #expect(coordinator.dockedSession === live.session)
+            live.session.draft = "live question"
+            #expect(coordinator.showLiveSession(previous.id) == live.session.id)
+            #expect(coordinator.dockedSession === previous)
+            #expect(previous.draft == "unsent work")
+            #expect(coordinator.session(for: live.session.id)?.draft == "live question")
+        }
+
         @Test func committedShelfChangesRefreshHistoryWithoutRuntimeChanges() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let service = CoordinatorTestChatService()
@@ -93,7 +108,9 @@ import GRDB
         @Test(arguments: [["b"], ["a", "b", "c"], []])
         func allBusySettlesReportTheRejectionAfterRefreshing(ids: [String]) async {
             let service = CoordinatorTestChatService()
-            for id in ids { await service.rejectSettle(on: id, busy: true) }
+            for id in ids {
+                await service.rejectSettle(on: id, busy: true)
+            }
             let coordinator = ChatCoordinator(service: service, settings: AppSettings())
 
             await coordinator.setSettled(ids.map { Self.threadSummary(id: $0) }, true)
@@ -1344,8 +1361,10 @@ import GRDB
         func listSettledThreads(cursor: String?) async throws -> ChatThreadPage {
             if failsSettledHistory { throw PiRuntimeError.processExited(nil) }
             if pagesHistory {
-                return ChatThreadPage(threads: [.init(id: cursor == nil ? "settled-first" : "settled-next", title: "Settled", updatedAt: .now)],
-                                      nextCursor: cursor == nil ? "more-settled" : "last-settled")
+                return ChatThreadPage(
+                    threads: [.init(id: cursor == nil ? "settled-first" : "settled-next", title: "Settled", updatedAt: .now)],
+                    nextCursor: cursor == nil ? "more-settled" : "last-settled"
+                )
             }
             return ChatThreadPage(threads: [], nextCursor: nil)
         }

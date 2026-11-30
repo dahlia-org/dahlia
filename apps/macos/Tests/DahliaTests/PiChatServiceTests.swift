@@ -1329,23 +1329,56 @@ import Synchronization
             }
         }
 
-        @Test func stoppingDuringScreenshotPreparationDoesNotSendThePrompt() async throws {
+        @Test(arguments: [false, true])
+        func stoppingDuringScreenshotPreparationDoesNotSendThePrompt(stopReceiving: Bool) async throws {
             let preparation = TranscriptPreparation()
             let fixture = try Self.fixture(prepareTranscriptInputs: { await preparation.wait($0) }) { transport in
                 await transport.emit(TestPiTransport.settled())
             }
             let thread = try await fixture.chat.startThread(model: nil, effort: "low")
             _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
-            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "<screenshot id=\"att_test\"/>")
+            let delivery = LiveCanvasTranscript.Delivery()
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "<screenshot id=\"att_test\"/>", delivery: delivery)
             try #require(await pollUntil { await preparation.isWaiting })
-            await fixture.chat.abort(threadID: thread.id)
+            if stopReceiving {
+                delivery.cancel()
+                await fixture.chat.withdrawTranscriptRuns(delivery)
+            } else {
+                await fixture.chat.abort(threadID: thread.id)
+            }
             await preparation.resume()
             try #require(await pollUntil {
-                let status = await fixture.chat.runStatus(run)
+                let status = try? await fixture.chat.history().run(id: run)?.status
                 return status == "failed" || status == "completed"
             })
-            #expect(await fixture.chat.runStatus(run) == "failed")
+            #expect(await fixture.chat.runStatus(run) == (stopReceiving ? "failed" : "interrupted"))
             #expect(await fixture.chatTransport.commands.allSatisfy { $0["type"] != .string("prompt") })
+            await fixture.chat.closeSession(thread.id)
+        }
+
+        @Test func withdrawingQueuedSpeechPreservesTheOpeningReply() async throws {
+            let fixture = try Self.fixture { _ in }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let opening = try await fixture.chat.beginTurn(
+                threadID: thread.id, inputs: [.text("draw live")], model: nil, effort: "low", approvalMethod: .autoReview
+            )
+            let delivery = LiveCanvasTranscript.Delivery()
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "speech", delivery: delivery)
+            delivery.cancel()
+            await fixture.chat.withdrawTranscriptRuns(delivery)
+            #expect(await fixture.chat.runStatus(run) == "interrupted")
+            #expect(await fixture.chat.runStatus(opening.id) == "running")
+            let resumed = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "new recording")
+            #expect(await fixture.chatTransport.commands.filter { $0["type"] == .string("prompt") }.count == 1)
+            await fixture.chatTransport.emit(TestPiTransport.settled())
+            try #require(await pollUntil {
+                await fixture.chatTransport.commands.contains { $0["message"] == .string("new recording") }
+            })
+            await fixture.chatTransport.emit(TestPiTransport.settled())
+            try #require(await pollUntil { await fixture.chat.runStatus(resumed) == "completed" })
+            let prompts = await fixture.chatTransport.commands.filter { $0["type"] == .string("prompt") }
+            #expect(prompts.compactMap { $0["message"]?.stringValue } == ["draw live", "new recording"])
             await fixture.chat.closeSession(thread.id)
         }
 

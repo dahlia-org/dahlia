@@ -109,7 +109,7 @@ The Canvas updates
 while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a 1440 × 810 pt Canvas viewport at the maximum 1.5× zoom (16:9, excluding the header); on smaller screens it opens proportionally smaller to fit the visible area, including the header and divider. Resizing scales the page; longer content scrolls vertically.
 Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
 the live language and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
-transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens a new chat for that Meeting that
+transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens or reuses a live chat for that Meeting that
 asks the AI to draw the Canvas, then sends it what was confirmed since its last reply: the speech as text in
 `<transcript>` blocks (no times or speakers), new screenshots as images, and a recording-stopped notice. The chat shows
 one line per delivery (Received N utterances / 発話 N 件を受け取りました), runs under Auto review at low effort, and the
@@ -117,11 +117,12 @@ AI updates the Canvas as that first request asks. It opens in the side panel, re
 Turned on during a recording that already saves its speech, or with Draw Live / ライブで描く in the Canvas tab's empty
 state, it starts at once from the speech saved so far (screenshots from then on); otherwise it says Available from the
 next recording / 次の録音から使えます. Stop it with Stop Receiving / 受け取りを止める above the chat's input, by turning the
-switch off, or by stopping the recording; the chat and Canvas stay. Stopping a reply alone does not stop delivery.
+switch off, or by stopping the recording; the chat and Canvas stay. Stop Receiving also withdraws batches not yet sent to the model, including ones preparing images; a reply already submitted continues. Stopping a reply alone skips retries of that batch and keeps delivery open for new speech.
 Such a chat is left out of memory and skill reviews and skill optimization examples.
 When recording stops, Dahlia freezes the undelivered live draft before final transcription can replace it. If the chat's
-thread already exists, it finishes from that draft even if another recording starts; its wrap-up is based on the live
-draft, not the final transcript. If the thread is still being created after recording ends, Dahlia may discard the undelivered speech,
+thread already exists, it finishes from that draft; its wrap-up is based on the live draft, not the final transcript.
+Resuming the same Meeting reuses its live chat and discards the previous recording’s unsent input. Already submitted
+replies finish before new batches in that same chat. Recordings of other Meetings proceed independently. If the thread is still being created after recording ends, Dahlia may discard the undelivered speech,
 images, and stopped notice without waiting for chat startup. The saved recording and transcript remain available.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Its header reads `Dahlia Canvas - {meeting title}`; the link icon has no border and highlights on hover. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
