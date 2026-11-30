@@ -296,8 +296,8 @@ export function codingObserver(
   };
   return {
     /**
-     * `session` gives Pi's session ID, which MLflow groups traces by. `agent` tells a run that may call tools from a
-     * single inference, such as a summary with no tools, whose model calls are root `chat` spans without `invoke_agent`.
+     * `session` gives Pi's session ID, which MLflow groups traces by. `agent` selects the root kind at the first
+     * agent_start: invoke_agent with active tools, otherwise a logical chat root. Retries retain that choice.
      */
     handle(
       event: CodingEvent,
@@ -307,9 +307,10 @@ export function codingObserver(
       try {
         // A run spans every low-level agent run until `agent_settled`: retries, compaction retries and queued messages.
         if (event.type === "agent_start") {
-          runStarted ??= performance.now();
-          if (!run && !agent()) {
-            inferenceParent ??= extract(parent());
+          if (runStarted !== undefined) return;
+          runStarted = performance.now();
+          if (!agent()) {
+            inferenceParent = extract(parent());
             return;
           }
           run ??= active(
@@ -365,7 +366,7 @@ export function codingObserver(
         ) {
           model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
           first = false;
-          const input = run ? modelInput : runInput;
+          const input = run ? modelInput : [...runInput, ...modelInput.filter((message) => message.role === "tool")];
           modelInput = [];
           const name = valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat";
           const attributes = { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) };
@@ -449,7 +450,7 @@ export function codingObserver(
             : undefined;
           tools.get(event.toolCallId)?.end({ outcome: "aborted" });
           const tool = active(
-            parent ?? run?.span ?? telemetry,
+            parent ?? run?.span ?? inference?.span ?? telemetry,
             valueSafe(event.toolName) ? `execute_tool ${event.toolName}` : "execute_tool",
             pick(
               {
@@ -510,7 +511,7 @@ export function codingObserver(
     /** Links the running run to work elsewhere that sent it more input, such as a steer from another agent. */
     link(traceparent: string): void {
       const context = extract(traceparent);
-      if (context && context !== telemetry) run?.span.addLink({ context });
+      if (context && context !== telemetry) (run ?? inference)?.span.addLink({ context });
     },
     close() {
       settle(true);

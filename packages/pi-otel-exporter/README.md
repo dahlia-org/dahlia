@@ -20,11 +20,13 @@ separate categories. Finish reasons use `gen_ai.response.finish_reasons` (a stri
 `gen_ai.tool.name` / `gen_ai.tool.call.id`. A single inference has a `chat <model>` root that stays open until the turn
 settles and carries the filtered input, final answer and final outcome. Each attempt is its child; failed attempts
 retain their errors. Only attempt spans carry token usage, so the root does not duplicate token counts.
+The first `agent_start` selects the turn's root kind. Retries retain it even if extensions add or remove active tools;
+tool spans, filtered results and incoming links stay on that root. The next turn selects its own kind.
 An external `TRACEPARENT` parents the inference root. Settling the turn clears that context.
 
 | Span | From | To |
 | --- | --- | --- |
-| `invoke_agent` | the first `agent_start` | `agent_settled`; none for a run without active tools, a single inference |
+| `invoke_agent` | the first `agent_start` | `agent_settled`; none when the first start has no active tools, a single inference |
 | `chat <model>` (attempt) | assistant `message_start` | its `message_end` |
 | `chat <model>` (single-inference root) | the first assistant `message_start` | `agent_settled`; under any supplied `TRACEPARENT`, with each attempt as a child |
 | `execute_tool <tool>` | `tool_execution_start` | `tool_execution_end` |

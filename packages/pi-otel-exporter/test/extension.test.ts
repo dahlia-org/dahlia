@@ -185,6 +185,72 @@ test("no-tool retries keep the prompt and final answer in one trace until the tu
   }
 });
 
+test("a turn retains its root when retries add or remove active tools", async () => {
+  for (const initiallyActive of [false, true]) {
+    for (const content of [everything, NO_CONTENT]) {
+      for (const parent of [undefined, "00-11111111111111111111111111111111-2222222222222222-01"]) {
+        const { observer, spans, otel, setParent } = harness(content);
+        setParent(parent);
+        let activeTools = initiallyActive;
+        let modeReads = 0;
+        const start = () => observer.handle({ type: "agent_start" }, undefined, () => { modeReads++; return activeTools; });
+        start();
+        // Even a repeated start before the first model message must preserve the initial choice.
+        activeTools = !initiallyActive;
+        start();
+        activeTools = initiallyActive;
+        observer.handle({ type: "message_end", message: { role: "user", content: "DYNAMIC-PROMPT" } });
+        observer.handle(assistant("message_start"));
+        observer.handle(assistant("message_end", { stopReason: "error", content: [] }));
+        activeTools = !initiallyActive;
+        start();
+        // A tool-enabled retry first requests a tool; after its result, the model gives the final answer.
+        if (activeTools) {
+          observer.handle(assistant("message_start"));
+          observer.handle(assistant("message_end", { stopReason: "toolUse", content: [] }));
+          observer.handle({ type: "tool_execution_start", toolName: "read", toolCallId: "dynamic", args: { path: "example" } });
+          assert.ok(observer.traceparent("dynamic"));
+          observer.handle({ type: "tool_execution_end", toolName: "read", toolCallId: "dynamic", result: { content: [{ type: "text", text: "DYNAMIC-RESULT" }] } });
+          observer.handle({ type: "message_end", message: { role: "toolResult", toolCallId: "dynamic", content: [{ type: "text", text: "DYNAMIC-RESULT" }] } });
+        }
+        observer.link("00-33333333333333333333333333333333-4444444444444444-01");
+        observer.handle(assistant("message_start"));
+        observer.handle(assistant("message_end", { stopReason: "stop", content: "DYNAMIC-ANSWER" }));
+        observer.handle({ type: "agent_settled" });
+        const firstTurn = await spans();
+        assert.equal(firstTurn.length, initiallyActive ? 3 : 5);
+        const root = firstTurn.find((span) => span.parentSpanContext?.spanId === (parent ? "2222222222222222" : undefined))!;
+        assert.ok(root);
+        assert.equal(root.name, initiallyActive ? "invoke_agent" : "chat claude-test");
+        assert.equal(root.attributes.outcome, "done");
+        assert.equal(root.status.code, SpanStatusCode.OK);
+        assert.equal(root.links[0]?.context.traceId, "33333333333333333333333333333333");
+        assert.equal(String(root.attributes["gen_ai.input.messages"]).includes("DYNAMIC-PROMPT"), content.prompts);
+        assert.equal(String(root.attributes["gen_ai.output.messages"]).includes("DYNAMIC-ANSWER"), content.responses);
+        for (const span of firstTurn) {
+          assert.equal(span.spanContext().traceId, root.spanContext().traceId);
+          if (span !== root) assert.equal(span.parentSpanContext?.spanId, root.spanContext().spanId);
+        }
+        if (activeTools) {
+          const finalAttempt = firstTurn.find((span) => span.attributes["gen_ai.response.finish_reasons"]?.[0] === "stop")!;
+          assert.equal(String(finalAttempt.attributes["gen_ai.input.messages"]).includes("DYNAMIC-RESULT"), content.toolResults);
+        }
+        assert.equal(modeReads, 1);
+        setParent(undefined);
+        start();
+        observer.handle(assistant("message_start"));
+        observer.handle(assistant("message_end", { stopReason: "stop", content: "NEXT" }));
+        observer.handle({ type: "agent_settled" });
+        const nextRoot = (await spans()).filter((span) => !span.parentSpanContext).at(-1)!;
+        assert.notEqual(nextRoot.spanContext().traceId, root.spanContext().traceId);
+        assert.equal(nextRoot.name, activeTools ? "invoke_agent" : "chat claude-test");
+        assert.equal(modeReads, 2);
+        await otel.shutdown();
+      }
+    }
+  }
+});
+
 test("one-shot roots retain failed and cancelled outcomes and do not export before settlement", async () => {
   for (const stops of [["error"], ["error", "error"], ["aborted"], ["close"]]) {
     const { observer, spans, otel } = harness();
