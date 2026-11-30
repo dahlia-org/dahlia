@@ -128,7 +128,7 @@ network.
 - The output language is set per Workspace (Settings > Workspace).
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
-- Profile / プロフィール (Settings > Agent) tells AI who you are, in any format: your name and how it is written, your work,
+- Profile / プロフィール (Settings > Accounts) tells AI who you are, in any format: your name and how it is written, your work,
   the people you work with. Chat, agents, and summaries on this Mac get it as written. Edit it there and click Save (saved as
   `~/.dahlia/profile.md`), or choose a file another tool keeps, such as `~/.vibe/profile`; Dahlia only reads a chosen file.
   Click Save to keep managed edits; cancelling the external file chooser leaves drafts unsaved. A change reaches new

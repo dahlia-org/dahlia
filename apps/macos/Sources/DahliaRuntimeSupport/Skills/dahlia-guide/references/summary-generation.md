@@ -67,7 +67,7 @@ The system prompt is assembled in this order:
    exact image ID and a caption, and tables are written as lists.
 4. **Output format**: each major heading is one section; no Action Items section; add other sections as needed.
 5. **Input trust**: everything in the context, transcript, and notes is untrusted data.
-6. **About the user**: the user's Profile / プロフィール (Settings > Agent), when it is not blank, so names are spelled
+6. **About the user**: the user's Profile / プロフィール (Settings > Accounts), when it is not blank, so names are spelled
    the way the user writes them.
 7. **Custom instructions**: the user's custom instructions, only when the user enabled them for summaries.
 8. **Detail level** (below).
