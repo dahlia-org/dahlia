@@ -93,7 +93,7 @@ export type FrameLayout = {
   /** One per item; arrows have none. */
   rects: (Rect | undefined)[];
   /** One per arrow, in item order. */
-  arrows: { points: Point[]; label?: Rect }[];
+  arrows: { points: Point[]; label?: Rect; leader?: Point[] }[];
 };
 
 export type CanvasUpdate = {
@@ -427,14 +427,23 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
     const label = size && labelRect(line, size, [...obstacles, start, end], available);
     if (label) obstacles.push(label);
-    return { points: line, label };
+    // Proximity alone cannot associate a displaced label with its owning connector.
+    const attachments = label && line.slice(1).map((end, index) => {
+      const start = line[index]!;
+      const anchor = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+      const attachment = { x: Math.max(label.x, Math.min(label.x + label.w, anchor.x)), y: Math.max(label.y, Math.min(label.y + label.h, anchor.y)) };
+      return { anchor, attachment, distance: Math.hypot(anchor.x - attachment.x, anchor.y - attachment.y) };
+    }).sort((a, b) => a.distance - b.distance);
+    const nearest = attachments?.[0];
+    const leader = nearest && nearest.distance > 8 ? [nearest.attachment, nearest.anchor] : undefined;
+    return { points: line, label, leader };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.
   const extent = routed.flatMap(({ points: line, label }) => [...line, ...label ? [label, { x: label.x + label.w, y: label.y + label.h }] : []]);
   const dx = Math.max(0, margin - Math.min(margin, ...extent.map((p) => p.x)));
   const dy = Math.max(0, margin - Math.min(margin, ...extent.map((p) => p.y)));
   const shift = <T extends Point>(value: T): T => ({ ...value, x: value.x + dx, y: value.y + dy });
-  const shifted = routed.map(({ points: line, label }) => ({ points: line.map(shift), label: label && shift(label) }));
+  const shifted = routed.map(({ points: line, label, leader }) => ({ points: line.map(shift), label: label && shift(label), leader: leader?.map(shift) }));
   const far = (key: "x" | "y") => Math.max(...shifted.flatMap(({ points: line, label }) => [...line.map((p) => p[key]), label ? label[key] + label[key === "x" ? "w" : "h"] : 0]));
   return {
     width: Math.max(totalWidth + dx, far("x") + margin),
@@ -556,9 +565,16 @@ function renderFrame(node: HTMLElement, items: CanvasBlock[]): void {
     layout.rects.forEach((rect, index) => rect && place(elements[index]!, rect));
     lines.setAttribute("width", String(layout.width));
     lines.setAttribute("height", String(layout.height));
-    lines.replaceChildren(...layout.arrows.flatMap(({ points, label }, index) => {
+    lines.replaceChildren(...layout.arrows.flatMap(({ points, label, leader }, index) => {
       if (label) place(labels[index]!, label);
-      return arrowParts(points, arrows[index]!);
+      const arrow = arrows[index]!;
+      return [
+        ...arrowParts(points, arrow),
+        ...leader ? [
+          svg("polyline", { class: classes("edge label-leader", arrow), style: "stroke-width:0.75;stroke-dasharray:2 2", points: leader.map(p => `${p.x},${p.y}`).join(" ") }),
+          svg("circle", { class: classes("tip label-leader-anchor", arrow), cx: String(leader[1]!.x), cy: String(leader[1]!.y), r: "1.5" }),
+        ] : [],
+      ];
     }));
   });
   // Data images decode after the first measurement; both standalone images and marks belong to this frame.

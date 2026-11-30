@@ -820,6 +820,34 @@ import WebKit
         }
 
         @Test
+        func displacedLabelsRenderALeaderToTheirOwningArrow() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let cards: [[String: Any]] = [1, 2, 4, 8].enumerated().map { index, row in
+                ["type": "card", "id": "c\(index)", "col": 1, "row": row, "head": "Card"]
+            }
+            var canvas = MeetingCanvas()
+            try canvas.apply(MeetingCanvasTests.values([["upsert": [
+                "id": "diagram", "type": "frame", "items": cards + [
+                    ["type": "arrow", "from": "c1", "to": "c2", "label": Array(repeating: "Tall", count: 8).joined(separator: "<br>")],
+                    ["type": "arrow", "from": "c2", "to": "c3"],
+                ],
+            ]]]))
+            harness.show(canvas)
+            #expect(await harness.waitFor("document.querySelectorAll('.label-leader-anchor').length === 1"))
+            #expect(try await harness.evaluate("""
+            (() => {
+              const leader = document.querySelector('.label-leader');
+              const dot = document.querySelector('.label-leader-anchor');
+              const own = document.querySelector('polyline.edge:not(.label-leader)').points;
+              return leader.style.strokeDasharray.length > 0 &&
+                Number(dot.getAttribute('cx')) === (own[0].x + own[1].x) / 2 &&
+                Number(dot.getAttribute('cy')) === (own[0].y + own[1].y) / 2;
+            })()
+            """) as? Bool == true)
+        }
+
+        @Test
         func twentyFourMonthSchedulesFitTheContentWidth() async throws {
             let harness = Harness()
             defer { harness.stop() }

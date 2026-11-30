@@ -215,6 +215,32 @@ describe("canvas surface", () => {
     }
   });
 
+  it("connects a displaced label to its own arrow rather than an unrelated arrow", () => {
+    for (const reverse of [false, true]) {
+      const layout = layoutFrame([
+        ...[1, 2, 4, 8].map((row, index) => ({ type: "card" as const, id: `c${index}`, col: 1, row, head: "Card" })),
+        { type: "arrow", from: reverse ? "c2" : "c1", to: reverse ? "c1" : "c2", label: "Tall label" },
+        { type: "arrow", from: "c2", to: "c3" },
+      ], 888, () => [32, 32, 32, 32], () => [{ w: 50, h: 82 }, undefined]);
+      const arrow = layout.arrows[0]!;
+      const label = arrow.label!;
+      const attachment = arrow.leader![0]!, anchor = arrow.leader![1]!;
+      expect(attachment.x).toBeGreaterThanOrEqual(label.x);
+      expect(attachment.x).toBeLessThanOrEqual(label.x + label.w);
+      expect(attachment.y).toBeGreaterThanOrEqual(label.y);
+      expect(attachment.y).toBeLessThanOrEqual(label.y + label.h);
+      expect(anchor).toEqual({ x: (arrow.points[0]!.x + arrow.points[1]!.x) / 2, y: (arrow.points[0]!.y + arrow.points[1]!.y) / 2 });
+      expect(anchor.y).toBeLessThan(layout.arrows[1]!.points[0]!.y);
+      expect(layout.arrows[1]!.leader).toBeUndefined();
+      for (const rect of layout.rects.slice(0, 4)) {
+        const card = rect!;
+        expect(label.x < card.x + card.w && label.x + label.w > card.x
+          && label.y < card.y + card.h && label.y + label.h > card.y).toBe(false);
+      }
+      expect(layout.width).toBeLessThanOrEqual(888);
+    }
+  });
+
   it("wraps long labels before six boxed columns run out of width", () => {
     const items: CanvasBlock[] = Array.from({ length: 6 }, (_, index) => [
       { type: "box" as const, col: index + 1, row: 1 },
