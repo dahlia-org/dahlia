@@ -37,6 +37,8 @@ suites=(
     ChatMarkdownProjectionModelTests # latest-wins Markdown projection
     ChatMarkdownCacheTests           # completed-cache count and byte limits
     ChatSlashCommandTests            # bounded slash command candidate projection
+    MeetingSidebarHoverControllerTests # stale calendar updates and cancelled hover presentations
+    CalendarEventHoverPreviewWorkerTests # bounded resource-free calendar hover extraction
     GoogleCalendarConnectionTests         # disabled connections reject late transport completions
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists

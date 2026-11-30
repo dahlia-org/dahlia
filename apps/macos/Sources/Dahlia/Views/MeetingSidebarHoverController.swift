@@ -31,6 +31,7 @@ final class MeetingSidebarHoverController {
     @ObservationIgnored private var hoveredMeetingRowID: UUID?
     @ObservationIgnored private var hoveredProjectID: UUID?
     @ObservationIgnored private var hoveredEventID: String?
+    @ObservationIgnored private var hoveredEvent: CalendarEvent?
     @ObservationIgnored private var hoveredRowFrame: CGRect = .zero
     @ObservationIgnored private var meetingHoverSources: Set<HoverSource> = []
     @ObservationIgnored private var projectHoverSources: Set<HoverSource> = []
@@ -79,6 +80,7 @@ final class MeetingSidebarHoverController {
 
         hoveredProjectID = nil
         hoveredEventID = nil
+        hoveredEvent = nil
         hoveredMeetingID = item.meetingId
         hoveredMeetingRowID = rowID
         hoveredRowFrame = rowFrame
@@ -151,6 +153,7 @@ final class MeetingSidebarHoverController {
         hoveredMeetingID = nil
         hoveredMeetingRowID = nil
         hoveredEventID = nil
+        hoveredEvent = nil
         hoveredProjectID = project.projectId
         hoveredRowFrame = rowFrame
         dismissalTask?.cancel()
@@ -186,6 +189,7 @@ final class MeetingSidebarHoverController {
     }
 
     func eventHoverBegan(event: CalendarEvent, rowFrame: CGRect) {
+        hoveredEvent = event
         meetingHoverSources.remove(.row)
         projectHoverSources.remove(.row)
         eventHoverSources.insert(.row)
@@ -217,6 +221,7 @@ final class MeetingSidebarHoverController {
 
         let displayDelay = displayDelay
         let sleep = sleep
+        let eventID = event.displayID
         presentationTask = Task { [weak self] in
             do {
                 try await sleep(displayDelay)
@@ -225,10 +230,20 @@ final class MeetingSidebarHoverController {
             }
             guard !Task.isCancelled,
                   let self,
-                  hoveredEventID == event.displayID else { return }
+                  hoveredEventID == eventID,
+                  let event = hoveredEvent,
+                  event.displayID == eventID else { return }
             visibleEvent = event
             visibleRowFrame = hoveredRowFrame
             presentationTask = nil
+        }
+    }
+
+    func updateEvent(_ event: CalendarEvent) {
+        guard hoveredEventID == event.displayID else { return }
+        hoveredEvent = event
+        if visibleEvent?.displayID == event.displayID {
+            visibleEvent = event
         }
     }
 
@@ -349,6 +364,7 @@ final class MeetingSidebarHoverController {
         hoveredMeetingRowID = nil
         hoveredProjectID = nil
         hoveredEventID = nil
+        hoveredEvent = nil
         meetingHoverSources.removeAll()
         projectHoverSources.removeAll()
         eventHoverSources.removeAll()

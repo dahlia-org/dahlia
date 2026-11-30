@@ -7,6 +7,7 @@ struct CalendarEventSidebarHoverCard: View {
 
     @State private var descriptionText = ""
     @State private var cardWidth = DahliaDesign.sidebarHoverCardWidth
+    @State private var previewWorker = CalendarEventHoverPreviewWorker()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -50,31 +51,14 @@ struct CalendarEventSidebarHoverCard: View {
         .lineLimit(1)
         .dahliaSidebarHoverCard(width: cardWidth)
         .accessibilityElement(children: .combine)
-        .onChange(of: event.description, initial: true) { _, description in
-            descriptionText = Self.plainDescription(from: description)
-            cardWidth = Self.cardWidth(for: descriptionText)
+        .task(id: event.description) {
+            descriptionText = ""
+            cardWidth = DahliaDesign.sidebarHoverCardWidth
+            let description = await previewWorker.description(from: event.description)
+            guard !Task.isCancelled else { return }
+            descriptionText = description
+            cardWidth = Self.cardWidth(for: description)
         }
-    }
-
-    /// Google descriptions are often HTML. Keep their line breaks and paragraph gaps, but collapse runs of blank lines into
-    /// one so they do not use up the line limit.
-    static func plainDescription(from description: String) -> String {
-        guard let description = description.nilIfBlank else { return "" }
-        // Plain text drops AppKit's paragraph margins, so make those gaps explicit before importing HTML.
-        let source = description.replacingOccurrences(
-            of: #"</p\s*>"#,
-            with: "</p><br>",
-            options: [.regularExpression, .caseInsensitive]
-        )
-        let lines = CalendarEventDescriptionFormatter.plainString(from: source)
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        return lines.indices
-            .filter { !lines[$0].isEmpty || ($0 > 0 && !lines[$0 - 1].isEmpty) }
-            .map { lines[$0] }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Widens the card for a long description, up to about 40 full-width characters per line.

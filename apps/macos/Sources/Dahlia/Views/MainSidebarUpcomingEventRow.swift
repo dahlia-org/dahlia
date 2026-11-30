@@ -150,6 +150,7 @@ struct MainSidebarUpcomingEventRow: View {
             }
         }
         .onHover(perform: updateHoverState)
+        .onChange(of: event) { _, event in hoverController.updateEvent(event) }
         .onDisappear { hoverController.eventDisappeared(for: event.displayID) }
         .accessibilityElement(children: .contain)
     }

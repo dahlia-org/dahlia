@@ -19,12 +19,6 @@ enum CalendarEventDescriptionFormatter {
         return AttributedString(attributedDescription)
     }
 
-    static func plainString(from description: String) -> String {
-        guard containsHTML(description) else { return description }
-        // Calendar descriptions can mix inline HTML with literal line breaks.
-        return source(from: "<style>body { white-space: pre-wrap; }</style>\(description)").string
-    }
-
     private static func source(from description: String) -> NSAttributedString {
         guard containsHTML(description),
               let data = styledHTML(description).data(using: .utf8),
