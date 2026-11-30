@@ -176,7 +176,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   searching with Project or tag filters leaves chats out of the results.
 - Meeting context dividers in chat use the same document icon as the Meeting header. Hover over the divider's
   icon or title to see the sidebar's Meeting information card above or below it, including for a Meeting in
-  another Workspace. Project dividers and unsaved Meeting drafts do not show this card.
+  another Workspace, with its Project icon and color. You can also activate the divider as a button with the
+  keyboard or VoiceOver; the details remain open until dismissed with Close or Escape, and VoiceOver can read
+  the metadata. Project dividers and unsaved Meeting drafts do not show this card.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /

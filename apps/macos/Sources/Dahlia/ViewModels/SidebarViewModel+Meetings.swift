@@ -14,7 +14,9 @@ extension SidebarViewModel {
         })
     }
 
-    func meetingHoverCardContent(id meetingId: UUID) async -> (item: MeetingSidebarItem, description: String)? {
+    func meetingHoverCardContent(id meetingId: UUID) async -> (
+        item: MeetingSidebarItem, description: String, projectAppearance: ProjectAppearance?
+    )? {
         guard let dbQueue else { return nil }
         return await (try? dbQueue.read { db in
             guard let workspaceId = try MeetingRecord.fetchOne(db, key: meetingId)?.workspaceId,
@@ -28,7 +30,11 @@ extension SidebarViewModel {
                 workspaceId: workspaceId,
                 in: db
             )
-            return (item: item, description: description ?? "")
+            var project = try item.projectId.flatMap { try ProjectRecord.fetchOne(db, key: $0) }
+            if let parentID = project?.parentProjectId {
+                project = try ProjectRecord.fetchOne(db, key: parentID)
+            }
+            return (item: item, description: description ?? "", projectAppearance: project?.appearance)
         })
     }
 

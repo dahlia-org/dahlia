@@ -289,13 +289,7 @@ struct ChatView: View {
             item: item,
             description: content.description,
             isActiveRecording: false,
-            projectAppearance: item.projectId.map {
-                navigation.projectAppearance(
-                    for: $0,
-                    in: sidebarViewModel.projectItemsByID,
-                    workspaceId: item.workspaceId
-                )
-            }
+            projectAppearance: content.projectAppearance
         )
     }
 
