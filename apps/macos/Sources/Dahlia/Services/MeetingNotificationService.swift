@@ -30,6 +30,8 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
     private var pendingResponses: [(actionIdentifier: String, meeting: DetectedMeeting)] = []
     private var callbacksAreConfigured = false
     private var canHandleResponse: () -> Bool = { false }
+    private var canStartRecording: () -> Bool = { false }
+    private var onRecordingUnavailable: (DetectedMeeting) -> Void = { _ in }
     private var responseAvailabilitySubscription: AnyCancellable?
     private var calendarOperationTask: Task<Void, Never>?
     private var notificationAuthorizationTask: Task<Bool, Never>?
@@ -48,7 +50,9 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
 
     func configure(
         canHandleResponse: @escaping () -> Bool,
+        canStartRecording: @escaping () -> Bool,
         responseAvailability: AnyPublisher<Bool, Never>,
+        onRecordingUnavailable: @escaping (DetectedMeeting) -> Void,
         onOpenMeeting: @escaping (DetectedMeeting) -> Void,
         onStartRecording: @escaping (DetectedMeeting) -> Void,
         onJoinMeeting: @escaping (DetectedMeeting) -> Void,
@@ -59,6 +63,8 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
         self.onJoinMeeting = onJoinMeeting
         self.onJoinAndStartRecording = onJoinAndStartRecording
         self.canHandleResponse = canHandleResponse
+        self.canStartRecording = canStartRecording
+        self.onRecordingUnavailable = onRecordingUnavailable
         callbacksAreConfigured = true
         responseAvailabilitySubscription = responseAvailability
             .removeDuplicates()
@@ -71,6 +77,14 @@ final class MeetingNotificationService: NSObject, UNUserNotificationCenterDelega
 
     private func resumePendingResponses() {
         while callbacksAreConfigured, canHandleResponse(), !pendingResponses.isEmpty {
+            let pending = pendingResponses[0]
+            let requiresRecording = pending.actionIdentifier == Self.startRecordingActionIdentifier
+                || pending.actionIdentifier == Self.joinAndStartRecordingActionIdentifier
+            guard !requiresRecording || canStartRecording() else {
+                pendingResponses.removeFirst()
+                onRecordingUnavailable(pending.meeting)
+                continue
+            }
             let response = pendingResponses.removeFirst()
             perform(actionIdentifier: response.actionIdentifier, meeting: response.meeting)
         }

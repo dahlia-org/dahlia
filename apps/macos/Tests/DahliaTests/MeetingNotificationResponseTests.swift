@@ -7,6 +7,63 @@
 
     @MainActor
     struct MeetingNotificationResponseTests {
+        @Test(arguments: ["dahlia.meeting.start-recording", "dahlia.meeting.join-and-start-recording"], [false, true])
+        func successfulStartupRejectsDeferredRecordingButResumesOpen(action: String, isPopup: Bool) async throws {
+            let service = MeetingNotificationService()
+            let availability = Availability(isFinalizing: false)
+            let requested = makeMeeting()
+            let opened = makeMeeting()
+            var performed: [String] = []
+            var rejected: [UUID] = []
+            configure(service, availability: availability, onUnavailable: {
+                rejected.append($0.id)
+                performed.append("unavailable")
+            }) { performed.append($0) }
+            if isPopup {
+                service.performPopupAction(
+                    makePopup(requested),
+                    action == "dahlia.meeting.start-recording" ? .startRecording : .joinAndStartRecording
+                )
+            } else {
+                try service.handleResponse(actionIdentifier: action, payload: JSONEncoder().encode(requested).base64EncodedString())
+            }
+            try service.handleResponse(
+                actionIdentifier: UNNotificationDefaultActionIdentifier,
+                payload: JSONEncoder().encode(opened).base64EncodedString()
+            )
+            #expect(performed.isEmpty)
+
+            // A succeeds before releasing its start reservation; B must not become an open/join-only action.
+            availability.isRecording = true
+            availability.isStarting = false
+            #expect(await pollUntil(timeout: .seconds(2)) { performed.count == 2 })
+            #expect(performed == ["unavailable", "open"])
+            #expect(rejected == [requested.id])
+            #expect(availability.isRecording)
+
+            // After stopping A, retrying B executes the originally requested operation once.
+            availability.isRecording = false
+            try service.handleResponse(actionIdentifier: action, payload: JSONEncoder().encode(requested).base64EncodedString())
+            #expect(performed == ["unavailable", "open", action == "dahlia.meeting.start-recording" ? "record" : "joinAndRecord"])
+            #expect(rejected == [requested.id])
+        }
+
+        @Test
+        func activeRecordingRejectsImmediateRecordingWithoutBlockingJoinOnly() {
+            let service = MeetingNotificationService()
+            let availability = Availability(isFinalizing: false)
+            availability.isStarting = false
+            availability.isRecording = true
+            var performed: [String] = []
+            configure(service, availability: availability, onUnavailable: { _ in performed.append("unavailable") }) {
+                performed.append($0)
+            }
+            let popup = makePopup(makeMeeting())
+            service.performPopupAction(popup, .joinAndStartRecording)
+            service.performPopupAction(popup, .join)
+            #expect(performed == ["unavailable", "join"])
+        }
+
         @Test(arguments: [false, true])
         func systemAndPopupActionsWaitForNavigation(isFinalizing: Bool) async throws {
             let service = MeetingNotificationService()
@@ -87,12 +144,15 @@
             _ service: MeetingNotificationService,
             availability: Availability,
             signals: AnyPublisher<Bool, Never>? = nil,
+            onUnavailable: @escaping (DetectedMeeting) -> Void = { _ in },
             perform: @escaping (String) -> Void
         ) {
             service.configure(
                 canHandleResponse: { availability.canNavigate },
+                canStartRecording: { availability.canNavigate && !availability.isRecording },
                 responseAvailability: signals ?? availability.$isStarting.combineLatest(availability.$isFinalizing)
                     .map { !$0 && !$1 }.eraseToAnyPublisher(),
+                onRecordingUnavailable: onUnavailable,
                 onOpenMeeting: { _ in perform("open") },
                 onStartRecording: { _ in perform("record") },
                 onJoinMeeting: { _ in perform("join") },
@@ -111,6 +171,7 @@
         private final class Availability {
             @Published var isStarting: Bool
             @Published var isFinalizing: Bool
+            var isRecording = false
             var canNavigate: Bool { !isStarting && !isFinalizing }
 
             init(isFinalizing: Bool) {

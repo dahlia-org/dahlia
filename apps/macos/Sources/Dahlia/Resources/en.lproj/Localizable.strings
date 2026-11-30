@@ -2407,3 +2407,5 @@
 "settings.tracing.lastSent" = "Sent at %@";
 "settings.tracing.dropped" = "%d dropped";
 "chat.intakeSource" = "Intake: %@";
+
+"Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.";

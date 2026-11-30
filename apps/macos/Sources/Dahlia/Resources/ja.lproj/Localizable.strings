@@ -2407,3 +2407,5 @@
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";
 "chat.intakeSource" = "取り込み: %@";
+
+"Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";

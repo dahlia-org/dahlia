@@ -37,6 +37,7 @@ struct DahliaApp: App {
     @State private var appDatabase: AppDatabaseManager?
     @State private var startup: AppStartupModel
     @State private var showWorkspacePicker = true
+    @State private var rejectedRecordingNotification: DetectedMeeting?
 
     @MainActor
     init() {
@@ -159,6 +160,19 @@ struct DahliaApp: App {
                 )
             ) {} message: {
                 Text(workspaceManagementModel.errorMessage)
+            }
+            .alert(
+                L10n.startRecording,
+                isPresented: Binding(
+                    get: { rejectedRecordingNotification != nil },
+                    set: { if !$0 { rejectedRecordingNotification = nil } }
+                )
+            ) {
+                Button(L10n.close, role: .cancel) { rejectedRecordingNotification = nil }
+            } message: {
+                if let meeting = rejectedRecordingNotification {
+                    Text(L10n.notificationRecordingUnavailable(meeting.title))
+                }
             }
             .sheet(item: $viewModel.pendingBatchTranscriptionConfirmation) { confirmation in
                 BatchTranscriptionConfirmationView(
@@ -493,10 +507,15 @@ struct DahliaApp: App {
         }
         MeetingNotificationService.shared.configure(
             canHandleResponse: { [weak viewModel] in viewModel?.canChangeDisplayedMeeting ?? false },
+            canStartRecording: { [weak viewModel] in viewModel?.canBeginRecording ?? false },
             responseAvailability: viewModel.$isRecordingStartPending
                 .combineLatest(viewModel.$isFinalizingRecording)
                 .map { !$0 && !$1 }
                 .eraseToAnyPublisher(),
+            onRecordingUnavailable: { meeting in
+                rejectedRecordingNotification = meeting
+                mainWindowNavigation.openMeetings()
+            },
             onOpenMeeting: { meeting in
                 handleDetectedMeeting(meeting, in: db, startTranscription: false)
             },

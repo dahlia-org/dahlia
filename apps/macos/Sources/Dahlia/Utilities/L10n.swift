@@ -1288,6 +1288,14 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var transcription: String { String(localized: "Transcription", bundle: bundle) }
     static var stop: String { String(localized: "Stop", bundle: bundle) }
     static var startRecording: String { String(localized: "Start Recording", bundle: bundle) }
+
+    static func notificationRecordingUnavailable(_ title: String) -> String {
+        String(format: String(
+            localized: "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.",
+            bundle: bundle
+        ), title)
+    }
+
     static var stopRecording: String { String(localized: "Stop Recording", bundle: bundle) }
     static var recordingSessionAlreadyActive: String { String(localized: "A recording session is already active.", bundle: bundle) }
     static var recordingSessionNotActive: String { String(localized: "No recording session is active.", bundle: bundle) }
