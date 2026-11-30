@@ -581,6 +581,7 @@ private extension ContentView {
     }
 
     private func openSearchMeeting(_ id: UUID) {
+        guard viewModel.canChangeDisplayedMeeting else { return }
         let wasShowingFullScreenChat = isShowingFullScreenChat
         mainWindowNavigation.showMeetings()
         isShowingUnprocessedRecordings = false
@@ -589,6 +590,7 @@ private extension ContentView {
     }
 
     private func openSearchScreenshot(_ result: ScreenshotSearchResult) {
+        guard viewModel.canChangeDisplayedMeeting else { return }
         viewModel.requestOpenScreenshotID = result.id
         openSearchMeeting(result.meetingID)
     }
@@ -673,8 +675,7 @@ private extension ContentView {
     }
 
     private var canNavigateHistory: Bool {
-        !viewModel.isRecordingStartPending
-            && !viewModel.isFinalizingRecording
+        viewModel.canChangeDisplayedMeeting
     }
 
     @ViewBuilder
@@ -780,16 +781,22 @@ private extension ContentView {
     }
 
     private func returnToCalendarSchedule() {
-        mainWindowNavigation.recordNavigation(to: .upcomingSchedule)
-        displayUpcomingSchedule()
+        guard Self.returnToCalendarSchedule(
+            viewModel: viewModel, sidebarViewModel: sidebarViewModel, navigation: mainWindowNavigation
+        ) else { return }
+        isShowingUnprocessedRecordings = false
     }
 
     private func showUnprocessedRecordings() {
-        mainWindowNavigation.openUnprocessedRecordings()
-        displayUnprocessedRecordings()
+        guard Self.showUnprocessedRecordings(
+            viewModel: viewModel, sidebarViewModel: sidebarViewModel, navigation: mainWindowNavigation
+        ) else { return }
+        isShowingUnprocessedRecordings = true
+        Task { await sidebarViewModel.refreshUnprocessedRecordings() }
     }
 
     private func openUnprocessedRecordingsFromSettings(workspaceID: UUID) {
+        guard viewModel.canChangeDisplayedMeeting else { return }
         if sidebarViewModel.currentWorkspace?.id != workspaceID {
             guard let workspace = workspaceManagementModel.workspaces.first(where: { $0.id == workspaceID }) else { return }
             onSelectWorkspace(workspace)
@@ -826,6 +833,7 @@ private extension ContentView {
     }
 
     private func openProjectMeeting(_ id: UUID) {
+        guard viewModel.canChangeDisplayedMeeting else { return }
         mainWindowNavigation.showMeetings()
         sidebarViewModel.selectMeeting(id)
     }
@@ -1148,6 +1156,33 @@ private extension ContentView {
 }
 
 extension ContentView {
+    @discardableResult
+    static func returnToCalendarSchedule(
+        viewModel: CaptionViewModel,
+        sidebarViewModel: SidebarViewModel,
+        navigation: MainWindowNavigation
+    ) -> Bool {
+        guard viewModel.canChangeDisplayedMeeting else { return false }
+        navigation.recordNavigation(to: .upcomingSchedule)
+        navigation.showMeetings()
+        viewModel.clearCurrentMeeting()
+        sidebarViewModel.clearMeetingSelection()
+        return true
+    }
+
+    @discardableResult
+    static func showUnprocessedRecordings(
+        viewModel: CaptionViewModel,
+        sidebarViewModel: SidebarViewModel,
+        navigation: MainWindowNavigation
+    ) -> Bool {
+        guard viewModel.canChangeDisplayedMeeting else { return false }
+        navigation.openUnprocessedRecordings()
+        viewModel.clearCurrentMeeting()
+        sidebarViewModel.clearMeetingSelection()
+        return true
+    }
+
     static func shouldRecordMeetingNavigation(
         isRecordingStartPending: Bool,
         hasDraftMeeting: Bool

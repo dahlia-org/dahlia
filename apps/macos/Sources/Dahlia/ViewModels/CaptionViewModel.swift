@@ -572,6 +572,10 @@ final class CaptionViewModel: ObservableObject {
             && !isFinalizingRecording
     }
 
+    var canChangeDisplayedMeeting: Bool {
+        !isRecordingStartPending && !isFinalizingRecording
+    }
+
     private var enabledRecordingAudioSources: Set<RecordingAudioSource> {
         var sources: Set<RecordingAudioSource> = []
         if isMicEnabled {
@@ -2143,7 +2147,7 @@ final class CaptionViewModel: ObservableObject {
         projectName: String? = nil,
         workspaceURL: URL?
     ) {
-        guard !isRecordingStartPending, !isFinalizingRecording else { return }
+        guard canChangeDisplayedMeeting else { return }
         if case .starting = recordingLifecycle { return }
 
         // 録音中に録音対象のトランスクリプトを選択した場合はライブ表示に復帰
@@ -2331,7 +2335,7 @@ final class CaptionViewModel: ObservableObject {
         dbQueue: any DatabaseWriter,
         workspaceURL: URL?
     ) {
-        guard !isRecordingStartPending, !isFinalizingRecording else { return }
+        guard canChangeDisplayedMeeting else { return }
         beginDraftMeeting(
             from: draftMeeting.linkedCalendarEvent,
             dbQueue: dbQueue,
@@ -2432,7 +2436,7 @@ final class CaptionViewModel: ObservableObject {
     /// 現在の文字起こし表示をクリアして初期状態に戻す。
     /// 録音中はバックグラウンド録音を維持したまま表示のみクリアする。
     func clearCurrentMeeting() {
-        guard !isRecordingStartPending, !isFinalizingRecording else { return }
+        guard canChangeDisplayedMeeting else { return }
         if case .starting = recordingLifecycle { return }
         meetingLoadTask?.cancel()
         meetingLoadGeneration &+= 1

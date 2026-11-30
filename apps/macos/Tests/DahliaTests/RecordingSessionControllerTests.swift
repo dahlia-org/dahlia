@@ -660,6 +660,112 @@
 
     @MainActor
     struct RecordingStartWarningTests {
+        @Test(arguments: [true, false], [true, false])
+        func meetingListNavigationIsAtomicAcrossFailedPreflight(hasDraft: Bool, showsSchedule: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            let savedID = UUID.v7()
+            let otherID = UUID.v7()
+            try await database.dbQueue.write { db in
+                try workspace.insert(db)
+                for id in [savedID, otherID] {
+                    try MeetingRecord(
+                        id: id, workspaceId: workspace.id, projectId: nil,
+                        name: "Existing", createdAt: .now, updatedAt: .now
+                    ).insert(db)
+                }
+            }
+            let probe = RecordingRuntimeProbe()
+            let preflight = RecordingPreflightGate()
+            defer { preflight.release.signal() }
+            let viewModel = CaptionViewModel(
+                recordingSessionController: RecordingSessionController(
+                    captureFactory: FakeAudioCaptureFactory(probe: probe, failingSource: .system),
+                    recognitionFactory: FakeRecognitionFactory(probe: probe),
+                    batchRecordingFactory: FakeBatchFactory(probe: probe)
+                ),
+                audioHardwareQueryService: preflight.service(),
+                usageTelemetryReporter: { _ in }
+            )
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            let settings = AppSettings()
+            settings.currentWorkspace = workspace
+            let sidebar = SidebarViewModel(settings: settings)
+            sidebar.setAppDatabase(database)
+            defer { sidebar.setAppDatabase(nil) }
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let origin: MainWindowLocation
+            if hasDraft {
+                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+                viewModel.updateDraftMeetingTitle("Keep this draft")
+                origin = .meetingDraft(try #require(viewModel.draftMeeting), noteText: "")
+            } else {
+                viewModel.currentMeetingId = savedID
+                sidebar.selectMeeting(savedID)
+                origin = .meeting(savedID)
+            }
+            navigation.resetNavigationHistory(to: .chat)
+            navigation.recordNavigation(to: origin)
+            let coordinator = RecordingCoordinator(
+                viewModel: viewModel, sidebarViewModel: sidebar, mainWindowNavigation: navigation,
+                onRecordingDidStart: {}, onRecordingDidStop: {}
+            )
+            let originalDraft = viewModel.draftMeeting
+            let originalSelection = sidebar.selectedMeetingIds
+            let showList = {
+                if showsSchedule {
+                    ContentView.returnToCalendarSchedule(viewModel: viewModel, sidebarViewModel: sidebar, navigation: navigation)
+                } else {
+                    ContentView.showUnprocessedRecordings(viewModel: viewModel, sidebarViewModel: sidebar, navigation: navigation)
+                }
+            }
+            let startTask = Task {
+                await viewModel.startListening(
+                    dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                    projectId: nil, workspaceURL: nil, appendingTo: hasDraft ? nil : savedID
+                )
+            }
+            var iterator = preflight.started.stream.makeAsyncIterator()
+            _ = await iterator.next()
+            #expect(viewModel.isRecordingStartPending)
+            coordinator.openCalendarEvent(CalendarEvent(
+                id: "primary::other", calendarID: "primary", calendarName: "Primary",
+                calendarColorHex: nil, platformId: "other", title: "Other event", description: "",
+                icalUid: "other@google.com", startDate: .now, endDate: .now.addingTimeInterval(3600),
+                isAllDay: false, conferenceURI: nil
+            ))
+            let item = BackupPreflightItem(
+                sessionId: .v7(), meetingId: otherID, workspaceId: workspace.id, meetingName: "Other",
+                startedAt: .now, state: .failed, failureMessage: "Retry", canTranscribe: true
+            )
+            UnprocessedRecordingsView(items: [item], captionViewModel: viewModel, sidebarViewModel: sidebar)
+                .beginTranscription(item)
+            #expect(!showList())
+            #expect(navigation.currentLocation == origin)
+            #expect(sidebar.selectedMeetingIds == originalSelection)
+            #expect(viewModel.draftMeeting == originalDraft)
+            #expect(viewModel.currentMeetingId == (hasDraft ? nil : savedID))
+            preflight.release.signal()
+            await startTask.value
+            #expect(!viewModel.isRecordingLifecycleBusy)
+            #expect(!viewModel.isListening)
+            #expect(viewModel.recordingStartFailures[originalDraft?.id ?? savedID] != nil)
+            #expect(navigation.currentLocation == origin)
+            #expect(sidebar.selectedMeetingIds == originalSelection)
+            #expect(viewModel.draftMeeting == originalDraft)
+            await navigation.goBack(validatingWith: { _ in true }, restoringWith: { _ in })
+            #expect(navigation.currentLocation == .chat)
+            #expect(!navigation.canGoBack)
+            await navigation.goForward(validatingWith: { _ in true }, restoringWith: { _ in })
+            #expect(navigation.currentLocation == origin)
+            #expect(showList())
+            #expect(navigation.currentLocation == (showsSchedule ? .upcomingSchedule : .unprocessedRecordings))
+            #expect(sidebar.selectedMeetingIds.isEmpty)
+            #expect(viewModel.currentMeetingId == nil)
+            #expect(!viewModel.hasDraftMeeting)
+        }
+
         @Test(arguments: [true, false])
         func newRecordingClearsPreviousMeetingBeforeReservingStart(quick: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
@@ -676,6 +782,7 @@
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
             viewModel.currentMeetingId = .v7()
+            sidebar.selectMeeting(try #require(viewModel.currentMeetingId))
             let coordinator = RecordingCoordinator(
                 viewModel: viewModel, sidebarViewModel: sidebar,
                 mainWindowNavigation: MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {}),
@@ -688,6 +795,7 @@
             }
             #expect(viewModel.isRecordingStartPending)
             #expect(viewModel.currentMeetingId == nil)
+            #expect(sidebar.selectedMeetingIds.isEmpty)
             // Stop at preflight rather than opening live capture in this coordinator setup test.
             viewModel.isSystemAudioEnabled = false
             #expect(await pollUntil { !viewModel.isRecordingStartPending })
@@ -705,32 +813,11 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let queryingSnapshot = OSAllocatedUnfairLock(initialState: false)
-            let preflightStarted = AsyncStream<Void>.makeStream()
-            let releasePreflight = DispatchSemaphore(value: 0)
-            defer { releasePreflight.signal() }
+            let preflight = RecordingPreflightGate()
+            defer { preflight.release.signal() }
             let viewModel = CaptionViewModel(
                 recordingSessionController: controller,
-                audioHardwareQueryService: AudioHardwareQueryService(
-                    availableInputDevicesProvider: {
-                        queryingSnapshot.withLock { $0 = true }
-                        return []
-                    },
-                    defaultInputDeviceIDProvider: {
-                        // Initialization's snapshot must pass; pause only the standalone preflight query.
-                        let isSnapshot = queryingSnapshot.withLock { value in
-                            let previous = value
-                            value = false
-                            return previous
-                        }
-                        if !isSnapshot {
-                            preflightStarted.continuation.yield()
-                            releasePreflight.wait()
-                        }
-                        return nil
-                    },
-                    inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
-                ),
+                audioHardwareQueryService: preflight.service(),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -752,7 +839,7 @@
                     projectId: nil, workspaceURL: nil
                 )
             }
-            var preflightIterator = preflightStarted.stream.makeAsyncIterator()
+            var preflightIterator = preflight.started.stream.makeAsyncIterator()
             _ = await preflightIterator.next()
             #expect(viewModel.isRecordingStartPending)
             viewModel.updateDraftMeetingTitle("Renamed during preflight")
@@ -771,7 +858,7 @@
             }
             #expect(viewModel.draftMeeting?.id == originalDraft.id)
             #expect(viewModel.draftMeetingTitle == "Renamed during preflight")
-            releasePreflight.signal()
+            preflight.release.signal()
             await startTask.value
 
             #expect(viewModel.isListening)
@@ -1047,6 +1134,35 @@
             ].joined(separator: "\n"))
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+        }
+    }
+
+    private struct RecordingPreflightGate: Sendable {
+        let started = AsyncStream<Void>.makeStream()
+        let release = DispatchSemaphore(value: 0)
+        private let queryingSnapshot = OSAllocatedUnfairLock(initialState: false)
+
+        func service() -> AudioHardwareQueryService {
+            AudioHardwareQueryService(
+                availableInputDevicesProvider: {
+                    queryingSnapshot.withLock { $0 = true }
+                    return []
+                },
+                defaultInputDeviceIDProvider: {
+                    // Initialization's snapshot must pass; pause only the standalone preflight query.
+                    let isSnapshot = queryingSnapshot.withLock { value in
+                        let previous = value
+                        value = false
+                        return previous
+                    }
+                    if !isSnapshot {
+                        started.continuation.yield()
+                        release.wait()
+                    }
+                    return nil
+                },
+                inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
+            )
         }
     }
 

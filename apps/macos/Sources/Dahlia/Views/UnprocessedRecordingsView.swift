@@ -103,6 +103,7 @@ struct UnprocessedRecordingsView: View {
                     beginTranscription(item)
                 }
                 .buttonStyle(.dahlia(.primary))
+                .disabled(!captionViewModel.canChangeDisplayedMeeting)
             } else if item.isWorkInProgress {
                 ProgressView()
                     .controlSize(.small)
@@ -114,8 +115,9 @@ struct UnprocessedRecordingsView: View {
         }
     }
 
-    private func beginTranscription(_ item: BackupPreflightItem) {
-        guard let dbQueue = sidebarViewModel.dbQueue else { return }
+    func beginTranscription(_ item: BackupPreflightItem) {
+        guard captionViewModel.canChangeDisplayedMeeting,
+              let dbQueue = sidebarViewModel.dbQueue else { return }
         sidebarViewModel.selectMeeting(item.meetingId)
         Task {
             await captionViewModel.presentManualBatchTranscription(

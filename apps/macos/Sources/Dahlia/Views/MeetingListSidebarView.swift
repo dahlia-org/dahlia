@@ -42,6 +42,7 @@ struct MeetingListSidebarView: View {
         Binding(
             get: { renderedMeetingSelection },
             set: { selection in
+                guard viewModel.canChangeDisplayedMeeting else { return }
                 renderedMeetingSelection = selection
                 sidebarViewModel.selectedMeetingIds = selection
                 recordMeetingActivationFromChat(selection)
@@ -96,6 +97,7 @@ struct MeetingListSidebarView: View {
                 }
             } else {
                 meetingList
+                    .disabled(!viewModel.canChangeDisplayedMeeting)
             }
 
             MainSidebarBottomArea(
@@ -471,7 +473,7 @@ struct MeetingListSidebarView: View {
     }
 
     private func selectMeeting(_ meetingID: UUID) {
-        guard editingMeetingId != meetingID else { return }
+        guard viewModel.canChangeDisplayedMeeting, editingMeetingId != meetingID else { return }
         sidebarViewModel.selectMeeting(meetingID)
         recordMeetingActivationFromChat([meetingID])
     }

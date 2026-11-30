@@ -524,7 +524,8 @@ struct DahliaApp: App {
         in db: AppDatabaseManager,
         startTranscription: Bool
     ) {
-        guard startup.isReady, !startup.isTerminating,
+        guard viewModel.canChangeDisplayedMeeting,
+              startup.isReady, !startup.isTerminating,
               let workspace = AppSettings.shared.currentWorkspace else { return }
         mainWindowNavigation.openMeetings()
 

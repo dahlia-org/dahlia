@@ -48,8 +48,9 @@ See `summary-generation.md` for how screenshots reach a summary.
 
 - Start or stop with the Record button or Cmd+Shift+R. With a Meeting selected, recording appends to it; otherwise a
   new Meeting starts. Cmd+N creates a new Meeting.
-- During recording startup, the current Meeting or draft cannot be replaced or cleared. You can still edit the
-  draft title; committed changes are saved with the Meeting.
+- During recording startup, Meeting selection and Show All / すべて表示 are unavailable. The current Meeting or draft
+  is preserved, including when startup fails. You can still edit the draft title; committed changes are saved with
+  the Meeting. Projects and Chat remain available without discarding the recording target.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
