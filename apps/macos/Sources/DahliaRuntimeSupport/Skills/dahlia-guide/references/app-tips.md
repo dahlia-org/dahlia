@@ -7,6 +7,16 @@ choose among; Cloud Storage / クラウドストレージ: the Drive folder and 
 (Models, Connectors, Skills, Memory, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
+Each setting's ID, values, default, and whether AI chat may change it are in `settings.md`. AI chat changes only
+display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
+leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
+Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
+and active replies, and selects Settings in its right panel. If the displaced main chat has unfinished composer
+work, preparing attachments, queued input, or an active reply, Dahlia keeps it in another window. Reopening a chat
+raises a window showing that chat, even if its original detached window has since switched to another thread or
+a new chat. Opening an already detached agent chat also refreshes it and marks its loaded items seen.
+A queued Workspace language change is skipped if
+you switch or close the Workspace before its write executes.
 
 ## Screenshots
 
@@ -145,7 +155,7 @@ network.
 - The output language is set per Workspace (Settings > Workspace).
 - Custom instructions / カスタム指示 in Agent > Runtime Environment > Pi & Chat / Pi とチャット apply to chat; turn on 要約生成にも適用する
   to apply them to summaries too.
-- Profile / プロフィール (Settings > Agent) tells AI who you are, in any format: your name and how it is written, your work,
+- Profile / プロフィール (Settings > Accounts) tells AI who you are, in any format: your name and how it is written, your work,
   the people you work with. Chat, agents, and summaries on this Mac get it as written. Edit it there and click Save (saved as
   `~/.dahlia/profile.md`), or choose a file another tool keeps, such as `~/.vibe/profile`; Dahlia only reads a chosen file.
   Click Save to keep managed edits; cancelling the external file chooser leaves drafts unsaved. A change reaches new
@@ -206,6 +216,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Dahlia account, Google).
+- Chat replies leave space after Markdown tables before the following text. Copying the text omits this visual spacer
+  and separates table cells with tabs and rows with newlines. Fenced code blocks use the same gap without an extra
+  trailing table spacer.
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
@@ -352,8 +365,11 @@ dates are not available;
 times follow your current time zone, and a day never runs twice after you change time zones. Changing the macOS
 display calendar does not shift schedules. They run only while the
 app is open and not recording; times missed in between become one event. Only your own messages can create, change,
-or resume a schedule, and each conversational change asks you to approve its name, cadence, and request before it
-is saved, even with Full access. The agent can pause or remove one on its own. A single follow-up is a reminder,
+or resume a schedule. A conversational change follows the thread's approval method: Always ask shows its name,
+cadence, and request for you to approve, Ask with AI saves it when the AI review allows it,
+refuses it when the review does not (the agent tells you why, and you can switch to Always ask and submit a new
+request), and asks only when the review fails, and Skip all
+approvals saves it without asking. Changes to SOUL.md the agent writes follow the same method. The agent can pause or remove one on its own. A single follow-up is a reminder,
 not a schedule.
 Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,
 or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
@@ -361,8 +377,9 @@ their result threads stay as read-only history.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
-Language / 言語 at the top of the agent's right-panel settings sets the language the agent mainly uses; Auto / 自動
-follows the conversation. Dahlia keeps language with the agent's other settings, separately from SOUL.md guidance,
+Language / 言語 at the top of the agent's right-panel settings sets the language the agent writes to you in, even
+when you write in another language; it switches only when you explicitly ask for another one. Auto / 自動 follows
+the conversation. Dahlia keeps language with the agent's other settings, separately from SOUL.md guidance,
 and the agent learns of a change at its next turn. Editing SOUL.md does not change its language setting.
 
 | | Chat and workers | Agent | Intake |
@@ -416,3 +433,5 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | Summaries or image analysis stay pending | Check Recording & Transcription > Summary Generation / Image Recognition and Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
+
+When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.

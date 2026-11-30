@@ -95,7 +95,7 @@ final class ChatSelectableTextView: NSTextView {
         }
         let fragment = ChatMarkdownTextDocument.fragment(
             for: Array(blocks.dropFirst(reusableBlockCount)),
-            startsAfterBlock: reusableBlockCount > 0
+            after: reusableBlockCount > 0 ? blocks[reusableBlockCount - 1] : nil
         )
         let replacementRange = NSRange(
             location: replacementLocation,
@@ -278,8 +278,8 @@ final class ChatSelectableTextView: NSTextView {
 
 @MainActor
 enum ChatMarkdownTextDocument {
-    private static let dividerCharacter = "\u{200B}"
-    private static let dividerAttribute = NSAttributedString.Key(
+    static let dividerCharacter = "\u{200B}"
+    static let dividerAttribute = NSAttributedString.Key(
         "com.kazukimasuda.Dahlia.markdownDivider"
     )
     static let copyReplacementAttribute = NSAttributedString.Key(
@@ -287,22 +287,27 @@ enum ChatMarkdownTextDocument {
     )
 
     static func attributedString(for blocks: [ChatMarkdownRenderedBlock]) -> NSAttributedString {
-        fragment(for: blocks, startsAfterBlock: false).attributedString
+        fragment(for: blocks, after: nil).attributedString
     }
 
     static func fragment(
         for blocks: [ChatMarkdownRenderedBlock],
-        startsAfterBlock: Bool
+        after previousBlock: ChatMarkdownRenderedBlock?
     ) -> Fragment {
         let document = NSMutableAttributedString()
         var blockOffsets: [Int] = []
+        var priorBlock = previousBlock
 
-        for (index, block) in blocks.enumerated() {
+        for block in blocks {
             blockOffsets.append(document.length)
-            if startsAfterBlock || index > 0 {
+            if case .table? = priorBlock {
+                appendTableSpacer(to: document)
+            }
+            if priorBlock != nil {
                 document.append(NSAttributedString(string: "\n"))
             }
             append(block, to: document)
+            priorBlock = block
         }
 
         document.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: document.length)) { color, range, _ in
@@ -559,7 +564,7 @@ enum ChatMarkdownTextDocument {
         }
     }
 
-    private static let paragraphSpacing: CGFloat = 10
+    static let paragraphSpacing: CGFloat = 10
 
     struct Fragment {
         let attributedString: NSAttributedString

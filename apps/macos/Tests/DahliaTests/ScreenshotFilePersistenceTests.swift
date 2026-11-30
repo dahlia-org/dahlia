@@ -257,7 +257,7 @@
                 directory = root.appending(path: "FileStore")
                 databaseURL = root.appending(path: "test.sqlite")
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-                database = try AppDatabaseManager(path: databaseURL.path)
+                database = try AppDatabaseManager.migratedFile(path: databaseURL.path)
                 files = try ScreenshotFileStore(directory: directory)
                 provider = ScreenshotContentProvider(cache: files)
                 let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Files", createdAt: .now, lastOpenedAt: .now)

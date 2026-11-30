@@ -397,7 +397,7 @@ import WebKit
             let meetingB = UUID.v7()
 
             init() throws {
-                manager = try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true)
+                manager = try AppDatabaseManager.migratedFile(path: databaseURL.path, usesDatabasePool: true)
                 let now = Date.now
                 try manager.dbQueue.write { [self] db in
                     for (workspace, meeting) in [(workspaceA, meetingA), (workspaceB, meetingB)] {
@@ -926,7 +926,11 @@ import WebKit
         func standaloneWindowHasASixteenByNineCanvasViewport() async throws {
             let fixture = try MeetingCanvasMCPTests.Fixture()
             _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
-            let window = NSWindow(
+            // AppKit shrinks a titled window to the screen, and a CI runner's display is narrower than the Canvas.
+            final class UnconstrainedWindow: NSWindow {
+                override func constrainFrameRect(_ frameRect: NSRect, to _: NSScreen?) -> NSRect { frameRect }
+            }
+            let window = UnconstrainedWindow(
                 contentRect: NSRect(origin: .zero, size: MeetingCanvasWindowView.defaultSize),
                 styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                 backing: .buffered,

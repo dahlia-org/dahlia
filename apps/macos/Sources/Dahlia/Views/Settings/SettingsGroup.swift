@@ -26,11 +26,11 @@ enum SettingsGroup: CaseIterable, Identifiable {
 
     var categories: [SettingsCategory] {
         switch self {
-        case .accounts: [.providers, .storage]
+        case .accounts: [.profile, .providers, .storage]
         case .app: [.general, .appearance, .permissions]
         case .meetings: [.meetings, .calendar, .meetingLinks]
         case .data: [.workspace, .backups, .search, .tracing]
-        case .agent: [.modelProvider, .mcp, .skills, .profile, .memory, .agents]
+        case .agent: [.modelProvider, .mcp, .skills, .memory, .agents]
         case .developer: [.dahliaMCP, .audioDiagnostics]
         }
     }

@@ -86,3 +86,27 @@ test("memory corrections are request-scoped and absent after disable and same-hi
   assert.doesNotMatch(JSON.stringify(resumed), /DISTINCTIVE_SETTINGS_FACT/);
   assert.match(JSON.stringify(resumed), /Use bullet points/);
 });
+
+test("agent language changes the system prompt without adding a SOUL message", async () => {
+  const handlers = new Map<string, any>();
+  let update: any;
+  registerContextUpdates({ on: (name: string, handler: any) => handlers.set(name, handler) }, async () => update);
+  const newTurn = () => ({ systemPromptOptions: { sections: { skills: "Existing skills" } } });
+  const start = handlers.get("before_agent_start");
+
+  update = { languageRule: "Write in English." };
+  const english = newTurn();
+  assert.equal(await start(english, {}), undefined);
+  assert.deepEqual(english.systemPromptOptions.sections, { skills: "Existing skills", dahlia_reply_language: "Write in English." });
+
+  update = { languageRule: "Reply in the user's language.", soul: "Use bullet points." };
+  const auto = newTurn();
+  const result = await start(auto, {});
+  assert.deepEqual(auto.systemPromptOptions.sections, { skills: "Existing skills", dahlia_reply_language: "Reply in the user's language." });
+  assert.equal(result.message.content, "Use bullet points.");
+
+  update = null;
+  const noLanguage = newTurn();
+  assert.equal(await start(noLanguage, {}), undefined);
+  assert.deepEqual(noLanguage.systemPromptOptions.sections, { skills: "Existing skills" });
+});

@@ -159,12 +159,13 @@
                     ],
                     alignments: [.left, .right]
                 )),
+                .paragraph(AttributedString("After")),
             ])
 
             #expect(ChatMarkdownTextDocument.plainText(
                 from: document,
                 range: NSRange(location: 0, length: document.length)
-            ) == "Item\tValue\nMarkdown\t100")
+            ) == "Item\tValue\nMarkdown\t100\nAfter")
 
             let source = document.string as NSString
             let tableCellRange = source.range(of: "Markdown")
@@ -177,9 +178,77 @@
             let tableCellFont = document.attribute(.font, at: tableCellRange.location, effectiveRange: nil) as? NSFont
             #expect(tableCellFont?.pointSize == 14)
 
+            let lastCellStyle = document.attribute(
+                .paragraphStyle,
+                at: source.range(of: "100").location,
+                effectiveRange: nil
+            ) as? NSParagraphStyle
+            #expect(lastCellStyle?.textBlocks.first is NSTextTableBlock)
+            let afterStyle = document.attribute(
+                .paragraphStyle,
+                at: source.range(of: "After").location - 2,
+                effectiveRange: nil
+            ) as? NSParagraphStyle
+            #expect(afterStyle?.textBlocks.isEmpty == true)
+            #expect(afterStyle?.minimumLineHeight == 10)
+
             let headerRange = source.range(of: "Item")
             let headerFont = document.attribute(.font, at: headerRange.location, effectiveRange: nil) as? NSFont
             #expect(headerFont.map { NSFontManager.shared.traits(of: $0).contains(.boldFontMask) } == true)
+        }
+
+        @Test func leavesSpacingBeforeCodeToTheEnclosingStack() throws {
+            let table = ChatMarkdownRenderedBlock.table(ChatMarkdownRenderedTable(
+                header: [AttributedString("Header")],
+                rows: [[AttributedString("Cell")]],
+                alignments: [.left]
+            ))
+            let groups = ChatMarkdownRenderedGroup.build(from: [table, .code(language: nil, text: "code")])
+            #expect(groups.count == 2)
+            guard case let .text(blocks) = try #require(groups.first) else {
+                Issue.record("Expected a selectable text group before code")
+                return
+            }
+            let document = ChatMarkdownTextDocument.attributedString(for: blocks)
+            #expect(!document.string.contains("\u{200B}"))
+            #expect(ChatMarkdownTextDocument.plainText(
+                from: document,
+                range: NSRange(location: 0, length: document.length)
+            ) == "Header\nCell")
+        }
+
+        @Test func updatesTableSpacingWhenFollowingBlocksStreamInAndOut() throws {
+            let table = ChatMarkdownRenderedBlock.table(ChatMarkdownRenderedTable(
+                header: [AttributedString("Header")],
+                rows: [[AttributedString("Cell")]],
+                alignments: [.left]
+            ))
+            let textView = ChatSelectableTextView()
+            textView.setBlocks([table])
+            #expect(!textView.string.contains("\u{200B}"))
+
+            for suffix in [ChatMarkdownRenderedBlock.paragraph(AttributedString("After")), table] {
+                textView.setBlocks([table, suffix])
+                #expect(textView.string.filter { $0 == "\u{200B}" }.count == 1)
+                let expected = ChatMarkdownTextDocument.attributedString(for: [table, suffix])
+                #expect(textView.string == expected.string)
+                let spacer = (textView.string as NSString).range(of: "\u{200B}")
+                try #require(spacer.location != NSNotFound)
+                let style = textView.attributedString().attribute(
+                    .paragraphStyle, at: spacer.location, effectiveRange: nil
+                ) as? NSParagraphStyle
+                #expect(style?.minimumLineHeight == 10)
+                #expect(style?.textBlocks.isEmpty == true)
+                #expect(ChatMarkdownTextDocument.plainText(
+                    from: textView.attributedString(),
+                    range: NSRange(location: 0, length: textView.attributedString().length)
+                ) == ChatMarkdownTextDocument.plainText(
+                    from: expected, range: NSRange(location: 0, length: expected.length)
+                ))
+
+                textView.setBlocks([table])
+                #expect(!textView.string.contains("\u{200B}"))
+            }
         }
 
         @Test func preservesAndClipsSelectionWhenStreamingDocumentChanges() {

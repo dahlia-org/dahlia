@@ -2,7 +2,26 @@ import Foundation
 
 /// App-owned preferences stored together in `agents.settingsJSON`. SOUL.md remains the user's guidance.
 struct AgentSettings: Codable, Equatable, Sendable {
-    enum ModelUse: Sendable { case intake, unattended }
+    enum ModelUse: Equatable, Sendable { case intake, unattended }
+
+    struct ModelChoice: Equatable, Sendable {
+        let model: String
+        let effort: String
+    }
+
+    func modelChoice(for use: ModelUse) -> ModelChoice {
+        switch use {
+        case .intake: ModelChoice(model: intakeModel ?? "", effort: intakeEffort ?? "")
+        case .unattended: ModelChoice(model: unattendedModel ?? "", effort: unattendedEffort ?? "")
+        }
+    }
+
+    mutating func setModelChoice(_ choice: ModelChoice, for use: ModelUse) {
+        switch use {
+        case .intake: (intakeModel, intakeEffort) = (choice.model.nilIfBlank, choice.effort.nilIfBlank)
+        case .unattended: (unattendedModel, unattendedEffort) = (choice.model.nilIfBlank, choice.effort.nilIfBlank)
+        }
+    }
 
     var language: String?
     var intakeModel: String?
@@ -35,4 +54,8 @@ extension AgentSettings {
             workerDeniedTools = try values.decode([String].self, forKey: .workerDeniedTools)
         }
     }
+}
+
+struct AgentSettingsConflict: LocalizedError {
+    var errorDescription: String? { L10n.agentSettingsChanged }
 }

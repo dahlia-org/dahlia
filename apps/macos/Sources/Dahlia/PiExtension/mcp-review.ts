@@ -17,6 +17,15 @@ export function reviewBranch(branch: any[]): any[] {
   });
 }
 
+// In Auto review a denied call goes back to the model, as in Codex; only a failed review (risk unknown) asks the user.
+export function reviewDenial(verdict: { risk: string; reason: string }, toolName = ""): string {
+  const recovery = toolName === "schedule"
+    ? "Tell the user why, and that they can change this chat's approval method to Always ask or Skip all approvals and ask again."
+    : "Tell the user why, and that they can do it themselves or change this chat's approval method to Always ask or Skip all approvals and ask again.";
+  return `AI review did not allow this action (${verdict.risk} risk): ${verdict.reason} Do not retry it or work around it. `
+    + recovery;
+}
+
 type TriageConfiguration = { model: string; endpoint: string; provider: string };
 
 export function reviewerEffort(model: any): "low" | "high" {

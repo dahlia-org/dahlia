@@ -16,7 +16,8 @@ import {
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, registerBotTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
-import { reviewMCP } from "./mcp-review.ts";
+import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
+import { reviewDenial, reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
@@ -268,17 +269,15 @@ export default async function (pi: any) {
         const triage = blockedThisRun ? null : await bridge(ctx, "reviewTriage", {});
         const verdict = await reviewMCP(ctx, name, payload.arguments, model, triage);
         if (ctx.signal?.aborted) return block("MCP AI review was cancelled.");
-        if (verdict.outcome === "allow" && verdict.risk !== "unknown") return;
-        if (verdict.risk === "critical") {
-          return block(`MCP AI review blocked a critical action: ${verdict.reason}`);
-        }
-        reason = `MCP AI review ${verdict.risk === "unknown" ? "failed" : "requires your approval"}: ${verdict.reason}`;
+        if (verdict.risk !== "unknown") return verdict.outcome === "allow" ? undefined : block(reviewDenial(verdict));
+        reason = `MCP AI review failed: ${verdict.reason}`;
       }
       const decision = await bridge(ctx, "approval", { ...payload, reason });
       if (decision !== "accept") return block("The user declined this tool call.");
       return;
     };
     registerLearningTools(pi, bridge);
+    registerSettingsTools(pi, bridge, approve);
     if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
@@ -412,6 +411,8 @@ export default async function (pi: any) {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
       }
+      // Dahlia offers each process only the settings tools its profile may use and checks each call again.
+      if (settingsTools.includes(name)) return;
       const fileTool = ["read", "ls", "write", "edit"].includes(name);
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.
       if (profile === "bot") {

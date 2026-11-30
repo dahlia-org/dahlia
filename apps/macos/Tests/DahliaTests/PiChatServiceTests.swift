@@ -1036,7 +1036,8 @@ import Synchronization
             #expect(launch.arguments
                 .contains(
                     "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
-                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,list_mcp_resources,read_mcp_resource,"
+                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,"
+                        + "settings_search,settings_set,settings_open,mcp__dahlia__*,list_mcp_resources,read_mcp_resource,"
                         + "list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))
             let work = fixture.pi.rootURL.appending(path: "work")
@@ -1519,7 +1520,8 @@ import Synchronization
             #expect(withGmail.arguments
                 .contains(
                     "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
-                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,mcp__dahlia__*,mcp__gmail__*,mcp__notion__*,"
+                        + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,"
+                        + "settings_search,settings_set,settings_open,mcp__dahlia__*,mcp__gmail__*,mcp__notion__*,"
                         + "list_mcp_resources,read_mcp_resource,list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
                 ))
             // Dahlia's extension registers the sign-ins mcp.json names in every process; none loads the provider file on its own.
@@ -1544,7 +1546,7 @@ import Synchronization
             try await turn("omnigent on, new process")
             let withOmnigent = try #require(pi.launches.all.last { $0.mode == .chat })
             #expect(withOmnigent.arguments.contains {
-                $0.contains("thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,mcp__dahlia__*")
+                $0.contains("thread_update,omni_list_agents,omni_list_sessions,omni_get_session,omni_create_session,settings_search,settings_set,settings_open,mcp__dahlia__*")
             })
         }
 

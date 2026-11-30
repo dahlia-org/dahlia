@@ -1,4 +1,5 @@
 import Combine
+import DahliaRuntimeSupport
 import Foundation
 @testable import Dahlia
 
@@ -7,6 +8,17 @@ import Foundation
 
     @MainActor
     struct MacCalendarStoreTests {
+        @Test func settingsCatalogReadsSavedMacSelectionWithoutRequestingAccess() {
+            let defaults = isolatedUserDefaults()
+            defaults.set("[\"mac-selected\"]", forKey: MacCalendarStore.selectedCalendarIDsKey)
+            let store = MacCalendarStore(eventStoreProvider: MockMacCalendarEventStore(authorizationStatus: .denied),
+                                         userDefaults: defaults, storeChangedNotification: nil)
+            let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [] })
+            let result = SettingsCatalog.calendarSelection(providers: providers, macIDs: store.selectedCalendarIDs, macEnabled: false)
+            #expect(result.objectValue?["macOS"]?.objectValue?["selectedCalendarIDs"] == .array([.string("mac-selected")]))
+            #expect(!store.isAuthorized)
+        }
+
         @Test
         func notDeterminedStoreStartsInNotDeterminedState() {
             let store = MacCalendarStore(

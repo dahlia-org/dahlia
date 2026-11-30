@@ -190,7 +190,7 @@ actor PiRuntimeService {
                  "thread_update",
                  "omni_list_agents", "omni_list_sessions", "omni_create_session", "omni_get_session",
                  "optimizerInput", "optimizerResult", "skillUsage", "skillStore", "curatorReport", "eventRecord", "intakeSeen", "intakeReadFailed",
-                 "botTool":
+                 "botTool", "settings_search", "settings_prepare", "settings_commit", "settings_open":
                 guard let chatBridge else { return .null }
                 return try await chatBridge(method, payload)
             case "approval", "approvalMode", "reviewModel":
