@@ -840,7 +840,15 @@ import WebKit
               const leader = document.querySelector('.label-leader');
               const dot = document.querySelector('.label-leader-anchor');
               const own = document.querySelector('polyline.edge:not(.label-leader)').points;
-              return leader.style.strokeDasharray.length > 0 &&
+              const cards = [...document.querySelectorAll('.stage > .card')];
+              const visible = [...Array(leader.points.numberOfItems - 1).keys()].every(index => {
+                const a = leader.points[index], b = leader.points[index + 1];
+                return cards.every(card => Math.max(a.x, b.x) <= card.offsetLeft ||
+                  Math.min(a.x, b.x) >= card.offsetLeft + card.offsetWidth ||
+                  Math.max(a.y, b.y) <= card.offsetTop ||
+                  Math.min(a.y, b.y) >= card.offsetTop + card.offsetHeight);
+              });
+              return visible && leader.style.strokeDasharray.length > 0 &&
                 Number(dot.getAttribute('cx')) === (own[0].x + own[1].x) / 2 &&
                 Number(dot.getAttribute('cy')) === (own[0].y + own[1].y) / 2;
             })()

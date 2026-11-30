@@ -59,7 +59,7 @@ enclosures, and `arrow`s.
 - Two straight arrows between the same boxes (a request and its response) run side by side. Arrows with sides that
   share a side spread along it in the order of where they go.
 - `label` names the line in small text above its longest horizontal part, or beside a vertical line. A labeled arrow
-  between neighboring columns or rows widens that gap so the label fits; long labels wrap to leave room for the columns. A label displaced away from its arrow has a dotted leader and a dot on its owning connector. `dash: true` for asynchronous, optional, or
+  between neighboring columns or rows widens that gap so the label fits; long labels wrap to leave room for the columns. A label displaced away from its arrow has a dotted leader that avoids cards and labels, and a dot on its owning connector. `dash: true` for asynchronous, optional, or
   planned paths; `tone` only for the line the page is about; `"head": false` drops the arrowhead.
 - Not in the Canvas: `[x, y]` ends, `offset`, `depth`, `num` on arrows, `label_side`, `weight`, and `color` (use `tone`).
   For numbered steps, put `num` on the cards instead.

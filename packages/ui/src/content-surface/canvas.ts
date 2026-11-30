@@ -245,6 +245,56 @@ export function labelRect(points: Point[], size: Size, obstacles: Rect[] = [], a
   ]).sort((a, b) => Math.abs(a.y - preferred.y) - Math.abs(b.y - preferred.y)).find(clear)!;
 }
 
+/** A leader may cross empty space, but never the opaque cards and labels painted over the SVG. */
+function leaderPath(start: Point, end: Point, obstacles: Rect[], available: number): Point[] | undefined {
+  const crosses = (a: Point, b: Point, rect: Rect) => {
+    let enter = 0, exit = 1;
+    for (const axis of ["x", "y"] as const) {
+      const low = rect[axis], high = low + rect[axis === "x" ? "w" : "h"], delta = b[axis] - a[axis];
+      if (delta === 0) {
+        if (a[axis] <= low || a[axis] >= high) return false;
+      } else {
+        const t1 = (low - a[axis]) / delta, t2 = (high - a[axis]) / delta;
+        enter = Math.max(enter, Math.min(t1, t2));
+        exit = Math.min(exit, Math.max(t1, t2));
+      }
+    }
+    return enter < exit;
+  };
+  const clear = (a: Point, b: Point) => obstacles.every(rect => !crosses(a, b, rect));
+  if (clear(start, end)) return [start, end];
+  // Only blocked leaders need a visibility grid; tracks run just outside measured content.
+  const tracks = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+  const xs = tracks([start.x, end.x, ...obstacles.flatMap(rect => [rect.x - 2, rect.x + rect.w + 2])
+    .filter(x => x >= 0 && x <= available)]);
+  const ys = tracks([start.y, end.y, ...obstacles.flatMap(rect => [rect.y - 2, rect.y + rect.h + 2])]);
+  const point = (index: number): Point => ({ x: xs[index % xs.length]!, y: ys[Math.floor(index / xs.length)]! });
+  const source = ys.indexOf(start.y) * xs.length + xs.indexOf(start.x);
+  const target = ys.indexOf(end.y) * xs.length + xs.indexOf(end.x);
+  const previous = new Int32Array(xs.length * ys.length).fill(-1);
+  previous[source] = source;
+  const queue = [source];
+  for (let cursor = 0; cursor < queue.length && previous[target] === -1; cursor++) {
+    const current = queue[cursor]!, x = current % xs.length, y = Math.floor(current / xs.length);
+    for (const next of [x > 0 ? current - 1 : -1, x + 1 < xs.length ? current + 1 : -1,
+      y > 0 ? current - xs.length : -1, y + 1 < ys.length ? current + xs.length : -1]) {
+      if (next < 0 || previous[next] !== -1 || !clear(point(current), point(next))) continue;
+      previous[next] = current;
+      queue.push(next);
+    }
+  }
+  if (previous[target] === -1) return undefined;
+  const path = [point(target)];
+  for (let current = target; current !== source;) {
+    current = previous[current]!;
+    path.push(point(current));
+  }
+  return path.reverse().filter((p, index, all) => {
+    const a = all[index - 1], b = all[index + 1];
+    return !a || !b || (a.x !== p.x || b.x !== p.x) && (a.y !== p.y || b.y !== p.y);
+  });
+}
+
 const sidePoint = (rect: Rect, side: Side, t: number): Point => ({
   left: { x: rect.x, y: rect.y + rect.h * t },
   right: { x: rect.x + rect.w, y: rect.y + rect.h * t },
@@ -427,6 +477,9 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
     const label = size && labelRect(line, size, [...obstacles, start, end], available);
     if (label) obstacles.push(label);
+    return { points: line, label };
+  });
+  const associated = routed.map(({ points: line, label }) => {
     // Proximity alone cannot associate a displaced label with its owning connector.
     const attachments = label && line.slice(1).map((end, index) => {
       const start = line[index]!;
@@ -435,15 +488,17 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
       return { anchor, attachment, distance: Math.hypot(anchor.x - attachment.x, anchor.y - attachment.y) };
     }).sort((a, b) => a.distance - b.distance);
     const nearest = attachments?.[0];
-    const leader = nearest && nearest.distance > 8 ? [nearest.attachment, nearest.anchor] : undefined;
+    const leader = nearest && nearest.distance > 8
+      ? attachments?.map(({ attachment, anchor }) => leaderPath(attachment, anchor, obstacles, available)).find(path => path !== undefined)
+      : undefined;
     return { points: line, label, leader };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.
-  const extent = routed.flatMap(({ points: line, label }) => [...line, ...label ? [label, { x: label.x + label.w, y: label.y + label.h }] : []]);
+  const extent = associated.flatMap(({ points: line, label }) => [...line, ...label ? [label, { x: label.x + label.w, y: label.y + label.h }] : []]);
   const dx = Math.max(0, margin - Math.min(margin, ...extent.map((p) => p.x)));
   const dy = Math.max(0, margin - Math.min(margin, ...extent.map((p) => p.y)));
   const shift = <T extends Point>(value: T): T => ({ ...value, x: value.x + dx, y: value.y + dy });
-  const shifted = routed.map(({ points: line, label, leader }) => ({ points: line.map(shift), label: label && shift(label), leader: leader?.map(shift) }));
+  const shifted = associated.map(({ points: line, label, leader }) => ({ points: line.map(shift), label: label && shift(label), leader: leader?.map(shift) }));
   const far = (key: "x" | "y") => Math.max(...shifted.flatMap(({ points: line, label }) => [...line.map((p) => p[key]), label ? label[key] + label[key === "x" ? "w" : "h"] : 0]));
   return {
     width: Math.max(totalWidth + dx, far("x") + margin),
@@ -572,7 +627,7 @@ function renderFrame(node: HTMLElement, items: CanvasBlock[]): void {
         ...arrowParts(points, arrow),
         ...leader ? [
           svg("polyline", { class: classes("edge label-leader", arrow), style: "stroke-width:0.75;stroke-dasharray:2 2", points: leader.map(p => `${p.x},${p.y}`).join(" ") }),
-          svg("circle", { class: classes("tip label-leader-anchor", arrow), cx: String(leader[1]!.x), cy: String(leader[1]!.y), r: "1.5" }),
+          svg("circle", { class: classes("tip label-leader-anchor", arrow), cx: String(leader.at(-1)!.x), cy: String(leader.at(-1)!.y), r: "1.5" }),
         ] : [],
       ];
     }));

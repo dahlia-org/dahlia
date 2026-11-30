@@ -206,6 +206,16 @@ describe("canvas surface", () => {
               && label.y < other.y + other.h && label.y + label.h > other.y).toBe(false);
           }
         }
+        for (const arrow of layout.arrows) {
+          for (const [index, end] of (arrow.leader ?? []).slice(1).entries()) {
+            const start = arrow.leader![index]!;
+            for (const rect of [...layout.rects.slice(0, 4), ...labels.filter(label => label !== arrow.label)]) {
+              const other = rect!;
+              expect(Math.max(start.x, end.x) <= other.x || Math.min(start.x, end.x) >= other.x + other.w
+                || Math.max(start.y, end.y) <= other.y || Math.min(start.y, end.y) >= other.y + other.h).toBe(true);
+            }
+          }
+        }
         if (!shared) {
           expect(labels[0]!.y + labels[0]!.h).toBeLessThanOrEqual(layout.rects[1]!.y);
           expect(labels[1]!.y).toBeGreaterThanOrEqual(layout.rects[1]!.y + layout.rects[1]!.h);
@@ -224,7 +234,7 @@ describe("canvas surface", () => {
       ], 888, () => [32, 32, 32, 32], () => [{ w: 50, h: 82 }, undefined]);
       const arrow = layout.arrows[0]!;
       const label = arrow.label!;
-      const attachment = arrow.leader![0]!, anchor = arrow.leader![1]!;
+      const attachment = arrow.leader![0]!, anchor = arrow.leader!.at(-1)!;
       expect(attachment.x).toBeGreaterThanOrEqual(label.x);
       expect(attachment.x).toBeLessThanOrEqual(label.x + label.w);
       expect(attachment.y).toBeGreaterThanOrEqual(label.y);
@@ -236,6 +246,11 @@ describe("canvas surface", () => {
         const card = rect!;
         expect(label.x < card.x + card.w && label.x + label.w > card.x
           && label.y < card.y + card.h && label.y + label.h > card.y).toBe(false);
+        for (const [index, end] of arrow.leader!.slice(1).entries()) {
+          const start = arrow.leader![index]!;
+          expect(Math.max(start.x, end.x) <= card.x || Math.min(start.x, end.x) >= card.x + card.w
+            || Math.max(start.y, end.y) <= card.y || Math.min(start.y, end.y) >= card.y + card.h).toBe(true);
+        }
       }
       expect(layout.width).toBeLessThanOrEqual(888);
     }
