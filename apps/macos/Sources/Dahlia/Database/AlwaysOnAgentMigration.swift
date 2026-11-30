@@ -17,9 +17,7 @@ enum AlwaysOnAgentMigration {
             id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, directory TEXT NOT NULL UNIQUE COLLATE NOCASE,
             avatar TEXT NOT NULL, color TEXT NOT NULL,
             threadID TEXT UNIQUE REFERENCES chat_threads(id) ON DELETE SET NULL,
-            intakeModel TEXT, intakeEffort TEXT, unattendedModel TEXT, unattendedEffort TEXT,
-            smartRouting BOOLEAN NOT NULL DEFAULT 0, workerApprovalMethod TEXT NOT NULL DEFAULT 'autoReview',
-            workerDeniedTools TEXT NOT NULL DEFAULT '[]',
+            settingsJSON TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(settingsJSON) AND json_type(settingsJSON) = 'object'),
             createdAt DATETIME NOT NULL, updatedAt DATETIME NOT NULL
         );
         -- Not a foreign key: a thread stays its agent's, read-only, after the agent is deleted.

@@ -549,7 +549,7 @@
         }
 
         @Test
-        func alwaysOnMigrationPreservesThreadsAndDefaultsSmartRoutingOff() throws {
+        func alwaysOnMigrationPreservesThreadsAndUsesAgentSettingsDefaults() throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v67_providerAccounts")
             let id = UUID.v7().uuidString
@@ -565,14 +565,14 @@
             try queue.write { db in
                 let thread = try #require(try ChatThreadRecord.fetchOne(db, key: id))
                 #expect(thread.title == "Kept" && thread.agentID == nil)
-                // Omit the column to exercise SQLite's default, independently of the Swift initializer.
+                // Omit settingsJSON to exercise the schema default and the typed settings defaults.
                 try db.execute(sql: """
                 INSERT INTO agents (id, name, directory, avatar, color, threadID, createdAt, updatedAt)
                 VALUES ('agent', 'Agent', 'agent', 'mascot:E1', '#000000', ?, ?, ?)
                 """, arguments: [id, Date.now, Date.now])
                 let agent = try #require(try AgentRecord.fetchOne(db, key: "agent"))
-                #expect(!agent.smartRouting && agent.workerApprovalMethod == .autoReview && agent.threadID == id)
-                #expect(agent.workerDeniedTools.isEmpty)
+                #expect(agent.settings.smartRouting && agent.settings.workerApprovalMethod == .autoReview && agent.threadID == id)
+                #expect(agent.settings.workerDeniedTools.isEmpty)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }

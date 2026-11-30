@@ -99,14 +99,9 @@ extension PiChatService {
         try inboxService(agentID).tasks(limit: limit)
     }
 
-    /// The guidance of `SOUL.md` and the language its frontmatter names, for the side panel to show and edit.
-    func loadBotSoul(_ agentID: String) throws -> (guidance: String, language: String?) {
-        let home = try botHome(agent(agentID))
-        return (AgentHome.soulFile(home), AgentHome.soulLanguage(home))
-    }
-
-    func saveBotLanguage(_ agentID: String, _ language: String?) throws {
-        try AgentHome.saveSoulLanguage(language, home: botHome(agent(agentID)))
+    /// The user's complete standing guidance, for the side panel to show and edit.
+    func loadBotSoul(_ agentID: String) throws -> String {
+        try AgentHome.soulFile(botHome(agent(agentID)))
     }
 
     func saveBotSoul(_ agentID: String, _ text: String) throws {
@@ -198,7 +193,7 @@ extension PiChatService {
             // The app fixes the range, pinned once Pi is ready to read; observed continuation pages must complete before
             // it advances.
             let since = source.cursor ?? AgentInboxService.intakeFloor(startedAt)
-            let effort = agent.intakeChoice?.effort ?? ""
+            let effort = agent.settings.intakeChoice?.effort ?? ""
             var intake = ChatRunRecord(
                 id: UUID.v7(), threadID: thread, rootRunID: UUID.v7(), status: "running", input: "", model: nil, effort: effort,
                 approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: startedAt
@@ -280,7 +275,7 @@ extension PiChatService {
                 arguments: sessionArguments + [
                     "-e", "builtin:mcp", "--tools", "event_record,mcp__\(source.server)__*",
                     "--system-prompt", Self.intakeSystemPrompt, "--skill", skill.path,
-                ] + Self.intakeModelArguments(agent.intakeChoice),
+                ] + Self.intakeModelArguments(agent.settings.intakeChoice),
                 // The only server intake may call; the extension blocks the rest and every tool that is not read-only.
                 environment: [
                     "DAHLIA_PI_MEMORY_ENABLED": "0", "DAHLIA_PI_MCP_SERVERS": HermesLearning.json([source.server]),
@@ -296,7 +291,7 @@ extension PiChatService {
         // The turn's effort is the one the arguments set, so it sends no other.
         sessions[threadID] = Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: PiFileAccessSettings(),
-            effort: agent.intakeChoice?.effort ?? "", profile: .intake, memoryEnabled: false
+            effort: agent.settings.intakeChoice?.effort ?? "", profile: .intake, memoryEnabled: false
         )
         Task { await self.pump(threadID: threadID, processID: processID, connection: connection) }
         return connection

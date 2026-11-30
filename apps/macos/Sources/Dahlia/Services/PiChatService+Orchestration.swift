@@ -185,7 +185,7 @@ extension PiChatService {
 
     /// An agent's model and effort for turns that start without the user; other threads keep their own.
     private func unattended(_ threadID: String, account _: String) -> (model: String, effort: String?)? {
-        agent(currentThread: threadID)?.unattendedChoice
+        agent(currentThread: threadID)?.settings.unattendedChoice
     }
 
     func notificationText(_ runs: [ChatRunRecord], accountID: String) throws -> String {

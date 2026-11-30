@@ -232,11 +232,11 @@
                 saveWorkerDeniedTools: { try await choices.save($0, workerDeniedTools: $1) }
             )
             model.agentID = "A"
-            try await model.refreshModelSettings()
-            #expect(model.areModelSettingsLoaded)
+            try await model.refreshSettings()
+            #expect(model.areSettingsLoaded)
             model.agentID = "B"
             await choices.holdNextLoad()
-            let loading = Task { try await model.refreshModelSettings() }
+            let loading = Task { try await model.refreshSettings() }
             try #require(await pollUntil { await choices.isPending })
             model.setIntakeModel("too early")
             model.setUnattendedModel("too early")
@@ -246,35 +246,35 @@
             model.setWorkerApprovalMethod(.fullAccess)
             model.setWorkerDeniedTools(AgentWorkerTools.commands)
             #expect(model.workerDeniedTools.isEmpty)
-            #expect(!model.areModelSettingsLoaded && model.intakeModel.isEmpty && model.unattendedModel.isEmpty)
+            #expect(!model.areSettingsLoaded && model.intakeModel.isEmpty && model.unattendedModel.isEmpty)
             #expect(model.smartRouting && model.workerApprovalMethod == .autoReview)
             #expect(await choices.writeCount == 0)
             await choices.release()
             try await loading.value
-            #expect(model.areModelSettingsLoaded)
+            #expect(model.areSettingsLoaded)
             #expect(model.intakeModel == "intake-B" && model.unattendedModel == "notice-B")
             model.setIntakeModel("edited")
             model.setUnattendedEffort("xhigh")
             try #require(await pollUntil { await choices.writeCount == 2 })
             let saved = try await choices.record("B")
-            #expect(saved.intakeModel == "edited" && saved.intakeEffort == "low")
-            #expect(saved.unattendedModel == "notice-B" && saved.unattendedEffort == "xhigh")
-            #expect(try await choices.record("A").intakeModel == "intake-A")
+            #expect(saved.settings.intakeModel == "edited" && saved.settings.intakeEffort == "low")
+            #expect(saved.settings.unattendedModel == "notice-B" && saved.settings.unattendedEffort == "xhigh")
+            #expect(try await choices.record("A").settings.intakeModel == "intake-A")
             model.setSmartRouting(false)
             try #require(await pollUntil { await choices.writeCount == 3 })
-            #expect(try await !choices.record("B").smartRouting)
-            #expect(try await choices.record("A").smartRouting)
+            #expect(try await !choices.record("B").settings.smartRouting)
+            #expect(try await choices.record("A").settings.smartRouting)
             model.setWorkerApprovalMethod(.ask)
             try #require(await pollUntil { await choices.writeCount == 4 })
-            #expect(try await choices.record("B").workerApprovalMethod == .ask)
-            #expect(try await choices.record("A").workerApprovalMethod == .autoReview)
+            #expect(try await choices.record("B").settings.workerApprovalMethod == .ask)
+            #expect(try await choices.record("A").settings.workerApprovalMethod == .autoReview)
             model.setWorkerDeniedTools(AgentWorkerTools.commands + ["mcp__slack__post_*"])
             try #require(await pollUntil { await choices.writeCount == 5 })
-            #expect(try await choices.record("B").workerDeniedTools == ["bash", "mcp__slack__post_*"])
-            #expect(try await choices.record("A").workerDeniedTools.isEmpty)
+            #expect(try await choices.record("B").settings.workerDeniedTools == ["bash", "mcp__slack__post_*"])
+            #expect(try await choices.record("A").settings.workerDeniedTools.isEmpty)
 
             await choices.holdNextLoad()
-            let refreshing = Task { try await model.refreshModelSettings() }
+            let refreshing = Task { try await model.refreshSettings() }
             try #require(await pollUntil { await choices.isPending })
             model.setIntakeEffort("high")
             try #require(await pollUntil { await choices.writeCount == 6 })
@@ -290,15 +290,46 @@
                 saveAgentModel: { try await choices.save($0, use: $1, model: $2, effort: $3) }
             )
             model.agentID = "A"
-            try await model.refreshModelSettings()
+            try await model.refreshSettings()
             await choices.holdNextSave()
             model.setIntakeModel("edited")
             try #require(await pollUntil { await choices.isSavePending })
-            try await model.refreshModelSettings()
+            try await model.refreshSettings()
             #expect(model.intakeModel == "edited")
             await choices.releaseSave()
             try #require(await pollUntil { await choices.writeCount == 1 })
-            #expect(try await choices.record("A").intakeModel == "edited")
+            #expect(try await choices.record("A").settings.intakeModel == "edited")
+        }
+
+        @Test func languageUsesSettingsLoadingAndRejectsAnOlderRefresh() async throws {
+            let choices = ModelChoiceFixture()
+            let model = DahliaBotPanelModel(
+                loadAgent: { try await choices.load($0) },
+                saveLanguage: { try await choices.save($0, language: $1) }
+            )
+            model.agentID = "A"
+            model.setLanguage("japanese")
+            #expect(model.language.isEmpty && !model.areSettingsLoaded)
+            try await model.refreshSettings()
+            await choices.holdNextLoad()
+            let refreshing = Task { try await model.refreshSettings() }
+            try #require(await pollUntil { await choices.isPending })
+            model.setLanguage("japanese")
+            try #require(await pollUntil { await choices.writeCount == 1 })
+            await choices.release()
+            try await refreshing.value
+            #expect(model.language == "japanese")
+            #expect(try await choices.record("A").settings.language == "japanese")
+            model.agentID = "B"
+            #expect(model.language.isEmpty)
+            try await model.refreshSettings()
+            #expect(model.language.isEmpty)
+            model.agentID = "A"
+            try await model.refreshSettings()
+            #expect(model.language == "japanese")
+            model.setLanguage("")
+            try #require(await pollUntil { await choices.writeCount == 2 })
+            #expect(try await choices.record("A").settings.language == nil)
         }
 
         @Test func failedModelSettingsLoadStaysDisabledAndCanRetry() async throws {
@@ -306,13 +337,13 @@
             let model = DahliaBotPanelModel(loadAgent: { try await choices.load($0) })
             model.agentID = "B"
             await choices.holdNextLoad()
-            let loading = Task { try await model.refreshModelSettings() }
+            let loading = Task { try await model.refreshSettings() }
             try #require(await pollUntil { await choices.isPending })
             await choices.release(fails: true)
             await #expect(throws: CancellationError.self) { try await loading.value }
-            #expect(!model.areModelSettingsLoaded)
-            try await model.refreshModelSettings()
-            #expect(model.areModelSettingsLoaded && model.unattendedEffort == "medium")
+            #expect(!model.areSettingsLoaded)
+            try await model.refreshSettings()
+            #expect(model.areSettingsLoaded && model.unattendedEffort == "medium")
         }
 
         @Test func overlappingMoreRequestsExpandTheRangeOnce() async throws {
@@ -451,8 +482,12 @@
         private var records: [String: AgentRecord] = Dictionary(uniqueKeysWithValues: ["A", "B"].map {
             ($0, AgentRecord(
                 id: $0, name: $0, directory: $0, avatar: "mascot:E1", color: "#b3dbf4",
-                intakeModel: "intake-" + $0, intakeEffort: "low", unattendedModel: "notice-" + $0,
-                unattendedEffort: "medium", createdAt: .now, updatedAt: .now
+                settings: AgentSettings(
+                    intakeModel: "intake-" + $0,
+                    intakeEffort: "low",
+                    unattendedModel: "notice-" + $0,
+                    unattendedEffort: "medium"
+                ), createdAt: .now, updatedAt: .now
             ))
         })
         private var holdSave = false
@@ -485,15 +520,15 @@
             snapshot = nil
         }
 
-        func save(_ id: String, use: AgentRecord.ModelUse, model: String, effort: String) async throws {
+        func save(_ id: String, use: AgentSettings.ModelUse, model: String, effort: String) async throws {
             if holdSave {
                 holdSave = false
                 await withCheckedContinuation { pendingSave = $0 }
             }
             var agent = try record(id)
             switch use {
-            case .intake: (agent.intakeModel, agent.intakeEffort) = (model, effort)
-            case .unattended: (agent.unattendedModel, agent.unattendedEffort) = (model, effort)
+            case .intake: (agent.settings.intakeModel, agent.settings.intakeEffort) = (model, effort)
+            case .unattended: (agent.settings.unattendedModel, agent.settings.unattendedEffort) = (model, effort)
             }
             records[id] = agent
             writeCount += 1
@@ -501,21 +536,28 @@
 
         func save(_ id: String, smartRouting: Bool) throws {
             var agent = try record(id)
-            agent.smartRouting = smartRouting
+            agent.settings.smartRouting = smartRouting
+            records[id] = agent
+            writeCount += 1
+        }
+
+        func save(_ id: String, language: String?) throws {
+            var agent = try record(id)
+            agent.settings.language = language
             records[id] = agent
             writeCount += 1
         }
 
         func save(_ id: String, workerApprovalMethod: ChatApprovalMethod) throws {
             var agent = try record(id)
-            agent.workerApprovalMethod = workerApprovalMethod
+            agent.settings.workerApprovalMethod = workerApprovalMethod
             records[id] = agent
             writeCount += 1
         }
 
         func save(_ id: String, workerDeniedTools: [String]) throws {
             var agent = try record(id)
-            agent.workerDeniedTools = workerDeniedTools
+            agent.settings.workerDeniedTools = workerDeniedTools
             records[id] = agent
             writeCount += 1
         }

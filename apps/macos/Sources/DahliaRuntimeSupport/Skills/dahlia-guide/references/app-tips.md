@@ -306,8 +306,8 @@ New agents have Model smart routing / モデルのスマートルーティング
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
 Language / 言語 at the top of the agent's right-panel settings sets the language the agent mainly uses; Auto / 自動
-follows the conversation. Dahlia saves it at the head of the agent's SOUL.md as frontmatter (`language: japanese`),
-apart from the guidance, and the agent learns of a change at its next turn.
+follows the conversation. Dahlia keeps language with the agent's other settings, separately from SOUL.md guidance,
+and the agent learns of a change at its next turn. Editing SOUL.md does not change its language setting.
 
 | | Chat and workers | Agent | Intake | Scheduled run |
 | --- | --- | --- | --- | --- |

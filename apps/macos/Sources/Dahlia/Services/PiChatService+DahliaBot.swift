@@ -183,25 +183,25 @@ extension PiChatService {
     }
 
     nonisolated static func workerApprovalMethod(requester: String, thread threadID: String, in db: Database) throws -> ChatApprovalMethod? {
-        let raw = try String.fetchOne(db, sql: """
-        SELECT a.workerApprovalMethod FROM agents a JOIN agent_tasks t ON t.agentID=a.id WHERE a.threadID=? AND t.threadID=?
+        let agent = try AgentRecord.fetchOne(db, sql: """
+        SELECT a.* FROM agents a JOIN agent_tasks t ON t.agentID=a.id WHERE a.threadID=? AND t.threadID=?
         """, arguments: [requester, threadID])
-        return raw.flatMap(ChatApprovalMethod.init(rawValue:))
+        return agent?.settings.workerApprovalMethod
     }
 
     /// The tool patterns the user denied the workers of the agent whose Task `threadID` is, or a thread delegated under
     /// that Task; empty for any other thread. A failed read fails the launch rather than lifting the limits.
     func workerDeniedTools(_ threadID: String) throws -> [String] {
-        let raw = try history().dbQueue.read {
-            try String.fetchOne($0, sql: """
+        let agent = try history().dbQueue.read {
+            try AgentRecord.fetchOne($0, sql: """
             WITH RECURSIVE up(id, parentThreadID) AS (
                 SELECT id, parentThreadID FROM chat_threads WHERE id=?
                 UNION ALL SELECT t.id, t.parentThreadID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
             )
-            SELECT a.workerDeniedTools FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
+            SELECT a.* FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
             """, arguments: [threadID])
         }
-        return try raw.map { try JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+        return agent?.settings.workerDeniedTools ?? []
     }
 
     /// The agent a thread belongs to: its current conversation, an earlier one, or a task it delegated.
@@ -222,24 +222,28 @@ extension PiChatService {
         return home
     }
 
-    /// `SOUL.md` as it is now, after the home is made what Dahlia expects.
+    /// The agent's app-owned language preference and user-owned guidance, composed for the runtime.
     func botSoul(_ agent: AgentRecord) -> String {
+        let guidance: String
         do {
-            return try AgentHome.soul(botHome(agent))
+            guidance = try AgentHome.soul(botHome(agent))
         } catch {
             ErrorReportingService.capture(error, context: ["source": "agentHome"])
-            return AgentHome.soul(agentLocator.agentHomeURL(agent.directory))
+            guidance = AgentHome.soul(agentLocator.agentHomeURL(agent.directory))
         }
+        guard let language = agent.settings.language else { return guidance }
+        return "Your main language is \(language). Write to the user in it unless they ask for another.\n\n\(guidance)"
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// What a turn starts with when `SOUL.md` changed since this thread's Pi last received it, as Orca tells a running bot.
+    /// What a turn starts with when the language or guidance changed since this thread's Pi last received it.
     func botSoulUpdate(threadID: String) -> AgentInput? {
         guard let given = botSoulGiven[threadID], let agent = agent(ofThread: threadID) else { return nil }
         let soul = botSoul(agent)
         guard soul != given else { return nil }
         sessions[threadID]?.turn?.soulDelivery = soul
         return .text(
-            "[Dahlia: the user's SOUL.md was updated; this replaces your earlier standing guidance. It ranks below the user's "
+            "[Dahlia: the user's agent settings or SOUL.md was updated; this replaces your earlier standing guidance. It ranks below the user's "
                 + "current request.]\n\n" + (soul.isEmpty ? "(empty)" : soul)
         )
     }
@@ -426,7 +430,7 @@ extension PiChatService {
             """, arguments: [threadID]) == false, let thread = try ChatThreadRecord.fetchOne(db, key: threadID),
             let agent = try AgentRecord.fetchOne(db, key: agentID) else { return false }
             let id = UUID.v7()
-            let choice = agent.unattendedChoice
+            let choice = agent.settings.unattendedChoice
             var run = ChatRunRecord(
                 id: id, threadID: threadID, rootRunID: id, status: "queued", input: "",
                 model: choice?.model ?? thread.model, effort: choice?.effort ?? thread.reasoningEffort ?? "medium",

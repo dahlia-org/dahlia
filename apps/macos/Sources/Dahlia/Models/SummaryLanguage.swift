@@ -12,7 +12,7 @@ enum SummaryLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var id: String { rawValue }
 
-    /// Its lowercase English name, as an agent's `SOUL.md` writes it (`language: japanese`).
+    /// Its lowercase English name for an agent's language preference.
     var englishName: String {
         Locale(identifier: "en").localizedString(forLanguageCode: rawValue)!.lowercased()
     }

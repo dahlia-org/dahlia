@@ -32,7 +32,7 @@
                     }
                 )
                 model.agentID = first.id
-                try await model.refreshModelSettings()
+                try await model.refreshSettings()
                 let host = NSHostingView(rootView: WorkerSettings(model: model, agents: AgentsModel()))
                 host.frame = CGRect(x: 0, y: 0, width: 520, height: 640)
                 let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
@@ -53,14 +53,14 @@
                 host.layoutSubtreeIfNeeded()
                 try #require(await pollUntil { await saveGate.isWaiting })
                 if !detach {
-                    try await model.refreshModelSettings()
+                    try await model.refreshSettings()
                     // Saving A must neither block loading B nor publish A's policy into B.
-                    #expect(model.areModelSettingsLoaded)
+                    #expect(model.areSettingsLoaded)
                     #expect(model.workerDeniedTools.isEmpty)
                 }
                 await saveGate.release()
-                try #require(await pollUntil { (try? await service.agent(first.id).workerDeniedTools) == (clear ? [] : patterns) })
-                #expect(try await service.agent(second.id).workerDeniedTools.isEmpty)
+                try #require(await pollUntil { (try? await service.agent(first.id).settings.workerDeniedTools) == (clear ? [] : patterns) })
+                #expect(try await service.agent(second.id).settings.workerDeniedTools.isEmpty)
                 #expect(model.workerDeniedTools.isEmpty)
                 #expect(model.error == nil)
             }
