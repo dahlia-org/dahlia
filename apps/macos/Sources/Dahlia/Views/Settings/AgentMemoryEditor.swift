@@ -9,7 +9,7 @@ struct AgentMemoryEditor: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let title = target == "user" ? L10n.agentMemoryUser : L10n.agentMemoryEnvironment
+        let title = model.agentID != nil ? L10n.agentNotes : target == "user" ? L10n.agentMemoryUser : L10n.agentMemoryEnvironment
         ZStack {
             DahliaModalBackdrop(action: onClose)
                 .disabled(model.isBusy)
@@ -19,7 +19,8 @@ struct AgentMemoryEditor: View {
                     Text(title)
                         .font(.dahliaTitle2)
                         .accessibilityAddTraits(.isHeader)
-                    Text(target == "user" ? L10n.agentMemoryUserExample : L10n.agentMemoryEnvironmentExample)
+                    Text(model.agentID != nil ? L10n.agentNotesExample
+                        : target == "user" ? L10n.agentMemoryUserExample : L10n.agentMemoryEnvironmentExample)
                         .font(.dahliaSecondary)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

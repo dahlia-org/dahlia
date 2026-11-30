@@ -11,4 +11,6 @@ struct AgentMemoryRecord: Codable, FetchableRecord, PersistableRecord, Identifia
     var createdAt: Date
     var updatedAt: Date
     var position = 0
+    /// The agent whose own notes these are; nil for the memory every chat shares.
+    var agentID: String?
 }

@@ -897,7 +897,7 @@
 "help.howItWorks.modes.matrix.title" = "What each can use";
 "help.howItWorks.modes.row.chat" = "Chat and workers";
 "help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed; memory must be on. Writes follow the approval mode. Workers only read threads";
-"help.howItWorks.modes.row.agentCaption" = "Reads meetings, calendar events, and memory without changing them, except that it can draw a meeting’s Canvas. Files only in its home, no commands. Hands work to workers as tasks";
+"help.howItWorks.modes.row.agentCaption" = "Reads meetings and calendar events; can draw a meeting’s Canvas. Keeps its own memory, and changes the shared memory only from your messages. Files only in its home, no commands. Hands work to workers as tasks";
 "help.howItWorks.modes.row.intakeCaption" = "Runs per source while the app is open. Reads its one source and uses only the intake procedure";
 "help.howItWorks.modes.row.scheduledCaption" = "Runs at the scheduled time while the app is open. Only reads, with the approved tools";
 "help.howItWorks.modes.column.agent" = "Agent";
@@ -2105,6 +2105,13 @@
 "settings.agents.learning.agentMemoryEnvironment" = "Environment facts";
 "settings.agents.learning.agentMemoryUserExample" = "Example: I prefer concise answers in Japanese, starting with the conclusion.";
 "settings.agents.learning.agentMemoryEnvironmentExample" = "Example: My development environment is macOS. I use pnpm for package management.";
+"settings.agents.learning.agentNotes" = "This agent's memory";
+"settings.agents.learning.agentNotesExample" = "Example: Keep weekly reports to three bullet points.";
+"settings.agents.learning.agentNotesEmpty" = "Nothing yet. What this agent learns while it works appears here.";
+"settings.agents.learning.agentNotesHelp" = "What this agent learned while it works. Other chats don't use it automatically. What you've shared about yourself is in Memory in Settings.";
+"settings.agents.learning.agentNotesOpenSharedMemory" = "Open Memory in Settings";
+"settings.agents.learning.agentNotesDisabled" = "Memory is off in Settings, so this agent neither uses nor updates it.";
+"settings.agents.learning.agentMemoryAgentNotesNote" = "What each agent learned while it works is in that agent's settings.";
 "settings.agents.learning.agentMemoryByUser" = "You";
 "settings.agents.learning.agentMemoryByAgent" = "Agent";
 "settings.agents.learning.agentMemoryClear" = "Delete all memory entries";
@@ -2271,7 +2278,7 @@
 "bots.edit" = "Edit Name and Picture";
 "bots.delete" = "Delete Agent";
 "bots.deleteConfirmation" = "Delete “%@”?";
-"bots.deleteMessage" = "Its event sources, inbox, and task records are removed, and its home folder moves to the Trash. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
+"bots.deleteMessage" = "Its event sources, inbox, task records, and what it learned are removed, and its home folder moves to the Trash. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
 "bots.emptyTitle" = "Your AI teammate";
 "bots.name" = "Name";
 "bots.soulPlaceholder" = "Who it is and what it does";

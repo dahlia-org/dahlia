@@ -15,7 +15,7 @@ import {
 
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, registerBotTools, registerEventTools } from "./event-tools.ts";
-import { registerLearningTools, learningTools } from "./learning-tools.ts";
+import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { reviewMCP } from "./mcp-review.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
@@ -276,6 +276,7 @@ export default async function (pi: any) {
       return;
     };
     registerLearningTools(pi, bridge, approve, mcpExtension);
+    if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
       pi.registerMcpServer("dahlia", { command, args, exposure: "direct", description: "Dahlia meetings, projects, and workspaces" });
@@ -415,6 +416,8 @@ export default async function (pi: any) {
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.
       if (profile === "bot") {
         if (botTools.bot.some((tool) => tool.name === name) || threadTools.some((tool) => tool.name === name)) return;
+        // Its own thread keeps memory; Dahlia decides per run which stores it may change.
+        if (name === "memory") return env.DAHLIA_PI_MEMORY_ENABLED === "1" ? undefined : block("Memory is disabled.");
         // Its event tools fall through to the check below, which keeps them to Dahlia, its only server.
         if (!fileTool && !name.startsWith("mcp__dahlia__") && !mcpEventTools.includes(name)) return block("Super Agent only reads Dahlia's meetings and its home, and works through its own tools.");
         // The files that steer the bot change only through Dahlia; Seatbelt refuses these writes too.
