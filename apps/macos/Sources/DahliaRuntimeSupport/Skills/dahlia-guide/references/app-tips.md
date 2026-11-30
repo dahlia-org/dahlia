@@ -288,6 +288,9 @@ Help > Chat and agent differences / チャットとエージェントの違い s
 The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
 
+In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
+an active task, or a finished task when that thread is available.
+
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
