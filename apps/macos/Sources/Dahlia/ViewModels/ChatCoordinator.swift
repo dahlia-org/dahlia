@@ -352,6 +352,19 @@ final class ChatCoordinator {
         )
     }
 
+    /// Observe only shelf changes; streamed text and title updates do not invalidate the loaded pages.
+    func observeSettledThreads(in dbQueue: any DatabaseWriter) async {
+        let observation = ValueObservation.tracking(region: ChatThreadRecord.select(Column("settledAt")), fetch: { _ in () })
+        do {
+            for try await _ in observation.values(in: dbQueue, bufferingPolicy: .bufferingNewest(1)) {
+                guard !Task.isCancelled else { return }
+                await refreshHistory()
+            }
+        } catch {
+            if !Task.isCancelled { historyError = error.localizedDescription }
+        }
+    }
+
     func refreshHistory() async {
         isHistoryStale = false
         historyGeneration += 1

@@ -282,6 +282,9 @@ The Supervisor template manages workers' chat threads on the user's behalf: it s
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
 
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
+When the agent finishes the task, or you choose Mark Done / 完了にする in its side panel, the worker's thread moves to
+Settled / 対応済み in the sidebar, once any work running in it ends. It stays unread until you open it. If the agent
+sends the task more work, it comes back to Chat; if you continue the conversation yourself, it stays in Chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
 While handling handed-off work, a worker's thread tools only read: it cannot create

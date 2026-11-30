@@ -327,6 +327,9 @@ struct ContentView: View {
             .onChange(of: mainWindowNavigation.isShowingSettings ? nil : shownAgent?.id, initial: true) { _, agentID in
                 botPanel.agentID = agentID
             }
+            .task(id: appDatabase.map(ObjectIdentifier.init)) {
+                if let dbQueue = appDatabase?.dbQueue { await chatCoordinator.observeSettledThreads(in: dbQueue) }
+            }
             .task(id: botPanel.inboxObservationID) {
                 if let dbQueue = appDatabase?.dbQueue { await botPanel.observeInbox(in: dbQueue) }
             }

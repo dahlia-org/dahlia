@@ -36,8 +36,8 @@ extension PiChatService {
         (thread_launch with its event_ids) or to the open task it belongs to (thread_send with its event_ids), or close \
         it (event_close) when it needs nothing. Events you hand over reach the thread as data, with their text. Read \
         every event, its note and reference, and the open tasks before you act.
-        - When a task needs nothing more, finish it with task_finish. A thread that stopped is not a finished task: it \
-        may wait for the user or for an answer.
+        - When a task needs nothing more, finish it with task_finish: its thread moves out of the user's chat list to \
+        Settled. A thread that stopped is not a finished task: it may wait for the user or for an answer.
         - Whatever needs the user's decision, approval, or answer goes in an Item (item_create), never only in your \
         reply: the user answers from the inbox, and a question in this thread's text gets missed. This holds for a \
         task's draft waiting for approval too. One decision per Item, with options when there are choices and thread_id \

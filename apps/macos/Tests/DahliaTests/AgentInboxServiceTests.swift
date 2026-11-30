@@ -165,6 +165,151 @@
             #expect(throws: AgentInboxService.Failure.self) { try service.finishTask(threadID: threadID, status: "later") }
         }
 
+        /// Finishing a Task settles its thread: an idle one at once, a working one when the work begun before the finish
+        /// has ended. A Task reopened meanwhile, or a run begun after the finish, keeps the thread in the Chat list.
+        @Test func finishingATaskSettlesItsThreadOnceTheWorkBeforeTheFinishEnds() throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            func settled(_ id: String) throws -> Bool { try store.thread(id: id, accountID: account).settledAt != nil }
+            func run(_ threadID: String, status: String = "running") throws -> UUID {
+                let id = UUID.v7()
+                let run = try store.enqueueRun(ChatRunRecord(
+                    id: id, threadID: threadID, rootRunID: id, status: "queued", input: "Do work", effort: "medium",
+                    approvalMethod: "ask", createdAt: .now
+                ))
+                if status != "queued" { try store.setRunStatus(run.id, status: status) }
+                return run.id
+            }
+            func task(_ title: String) throws -> String {
+                let id = try thread(service)
+                _ = try service.openTask(threadID: id, title: title, instructions: "", eventIDs: [])
+                return id
+            }
+            let afterRuns = Date.now.addingTimeInterval(1)
+
+            let idle = try task("Idle")
+            try service.finishTask(threadID: idle, status: "done", now: .now.addingTimeInterval(-1))
+            #expect(try settled(idle))
+            #expect(try store.thread(id: idle, accountID: account).lastSeenSeq == -1)
+            // The user continuing it afterwards brings it back, and that run's end does not put it away again.
+            let continued = try run(idle)
+            #expect(try !settled(idle))
+            try store.setRunStatus(continued, status: "completed")
+            #expect(try !settled(idle))
+
+            let busy = try task("Busy")
+            let first = try run(busy), waiting = try run(busy, status: "waitingForUser")
+            try service.finishTask(threadID: busy, status: "done", now: afterRuns)
+            #expect(try !settled(busy))
+            try store.setRunStatus(first, status: "completed")
+            #expect(try !settled(busy))
+            try store.setRunStatus(waiting, status: "completed")
+            #expect(try settled(busy))
+
+            let reopened = try task("Reopened")
+            let working = try run(reopened)
+            try service.finishTask(threadID: reopened, status: "done", now: afterRuns)
+            try service.continueTask(threadID: reopened, eventIDs: [], now: afterRuns.addingTimeInterval(1))
+            try store.setRunStatus(working, status: "completed")
+            #expect(try !settled(reopened))
+        }
+
+        @Test(arguments: ["cancel", "bulkCancel", "recovery", "failure", "dismissed"])
+        func aPendingFinishSettlesAcrossEveryTerminalPath(path: String) throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            let id = try thread(service)
+            _ = try service.openTask(threadID: id, title: "Queued", instructions: "", eventIDs: [])
+            let runID = UUID.v7()
+            let run = try store.enqueueRun(ChatRunRecord(
+                id: runID, threadID: id, rootRunID: runID, status: "queued", input: "Work", effort: "medium",
+                approvalMethod: "ask", createdAt: .now
+            ))
+            try service.finishTask(threadID: id, status: path == "dismissed" ? "dismissed" : "done")
+            #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+            switch path {
+            case "bulkCancel": try store.interruptQueuedRuns(accountID: account)
+            case "recovery": try store.recoverInterruptedThreads()
+            case "failure": _ = try store.failQueuedRun(run)
+            default: try store.interruptQueuedRun(runID)
+            }
+            #expect(try store.thread(id: id, accountID: account).settledAt != nil)
+            // A late duplicate terminal callback must not undo an explicit restore.
+            try store.setSettled(false, threadID: id, accountID: account)
+            try store.setRunStatus(runID, status: "interrupted")
+            #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+        }
+
+        @Test(arguments: [false, true], [false, true])
+        func steeringCancelsPendingSettlement(recoveryInputInvalidated: Bool, restarting: Bool) throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            let id = try thread(service)
+            _ = try service.openTask(threadID: id, title: "Steered", instructions: "", eventIDs: [])
+            let runID = UUID.v7()
+            _ = try store.enqueueRun(ChatRunRecord(
+                id: runID, threadID: id, rootRunID: runID, status: "queued",
+                input: ChatHistoryCodec.encodeInputs([.text("Work")]), effort: "medium", approvalMethod: "ask", createdAt: .now
+            ))
+            try store.setRunStatus(runID, status: "running")
+            try service.finishTask(threadID: id, status: "done")
+            if recoveryInputInvalidated { try store.invalidateRecoveryInput(runID) }
+            try store.appendRecoveryInputs([.text("Continue this conversation")], runID: runID)
+            if restarting {
+                try store.recoverInterruptedThreads(continuing: true)
+                for run in try store.queuedRuns(accountID: account) {
+                    try store.setRunStatus(run.id, status: "completed")
+                }
+            } else {
+                try store.setRunStatus(runID, status: "completed")
+            }
+            #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+        }
+
+        @Test func aRestartContinuationKeepsThePendingFinishUntilItsWorkEnds() throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            let id = try thread(service)
+            _ = try service.openTask(threadID: id, title: "Restarted", instructions: "", eventIDs: [])
+            let runID = UUID.v7()
+            _ = try store.enqueueRun(ChatRunRecord(
+                id: runID, threadID: id, rootRunID: runID, status: "queued",
+                input: ChatHistoryCodec.encodeInputs([.text("Work")]), effort: "medium", approvalMethod: "ask", createdAt: .now
+            ))
+            try store.setRunStatus(runID, status: "running")
+            try service.finishTask(threadID: id, status: "done")
+            try store.recoverInterruptedThreads(continuing: true)
+            let continuation = try #require(try store.queuedRuns(accountID: account).first)
+            #expect(continuation.origin == "restart")
+            #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+            try store.setRunStatus(continuation.id, status: "running")
+            try store.setRunStatus(continuation.id, status: "completed")
+            #expect(try store.thread(id: id, accountID: account).settledAt != nil)
+        }
+
+        @Test func newWorkCancelsPendingSettlementEvenIfItEndsBeforeOlderWork() throws {
+            let (service, _) = try inbox()
+            let store = ChatThreadStore(dbQueue: service.dbQueue)
+            let id = try thread(service)
+            _ = try service.openTask(threadID: id, title: "Reused", instructions: "", eventIDs: [])
+            func enqueue() throws -> UUID {
+                let runID = UUID.v7()
+                _ = try store.enqueueRun(ChatRunRecord(
+                    id: runID, threadID: id, rootRunID: runID, status: "queued", input: "Work", effort: "medium",
+                    approvalMethod: "ask", createdAt: .now
+                ))
+                return runID
+            }
+            let old = try enqueue()
+            try service.finishTask(threadID: id, status: "done")
+            let newer = try enqueue()
+            try store.setRunStatus(newer, status: "running")
+            try store.setRunStatus(newer, status: "completed")
+            try store.setRunStatus(old, status: "running")
+            try store.setRunStatus(old, status: "completed")
+            #expect(try store.thread(id: id, accountID: account).settledAt == nil)
+        }
+
         @Test(arguments: [false, true])
         func finishedTasksPageNewestFirst(tiedTimes: Bool) throws {
             let (service, _) = try inbox()

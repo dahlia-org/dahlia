@@ -95,8 +95,9 @@ extension ChatThreadStore {
 
     func appendRecoveryInputs(_ inputs: [AgentInput], runID: UUID) throws {
         try dbQueue.write { db in
-            guard let run = try ChatRunRecord.fetchOne(db, key: runID), ["running", "waitingForUser"].contains(run.status),
-                  !run.input.isEmpty else { return }
+            guard let run = try ChatRunRecord.fetchOne(db, key: runID), ["running", "waitingForUser"].contains(run.status) else { return }
+            try db.execute(sql: "UPDATE agent_tasks SET settleRequestedAt=NULL WHERE threadID=?", arguments: [run.threadID])
+            guard !run.input.isEmpty else { return }
             let previous = try ChatHistoryCodec.decodeInputs(run.input)
             let saved = try ChatHistoryCodec.encodeInputs(previous + [.text("Additional instruction during this turn:")] + inputs)
             try db.execute(sql: "UPDATE chat_runs SET input=? WHERE id=?", arguments: [saved, runID])

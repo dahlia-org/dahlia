@@ -336,6 +336,10 @@ final class AppDatabaseManager: Sendable {
         migrator.registerMigration("v71_meetingCanvases") { db in
             try MeetingCanvasRecord.createTable(in: db)
         }
+        migrator.registerMigration("v72_agentTaskSettlement") { db in
+            try addColumnIfNeeded(in: db, table: "agent_tasks", column: "settleRequestedAt", type: .datetime)
+            try AgentTaskSettlementMigration.migrate(in: db)
+        }
         return migrator
     }()
 

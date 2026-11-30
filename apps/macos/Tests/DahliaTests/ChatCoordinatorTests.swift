@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 @testable import Dahlia
 
 #if canImport(Testing)
@@ -6,6 +7,33 @@ import Foundation
 
     @MainActor
     struct ChatCoordinatorTests {
+        @Test func committedShelfChangesRefreshHistoryWithoutRuntimeChanges() async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let service = CoordinatorTestChatService()
+            let coordinator = ChatCoordinator(service: service, settings: AppSettings())
+            let thread = ChatThreadRecord(id: UUID.v7().uuidString, accountID: "local", title: "Worker", createdAt: .now, updatedAt: .now)
+            let taskID = UUID.v7().uuidString
+            let agentID = try await database.dbQueue.write { db in
+                let agent = try AgentRecord.insertForTest(in: db)
+                try thread.insert(db)
+                try AgentTaskRecord(
+                    id: taskID, agentID: agent.id, title: "Work", instructions: "", threadID: thread.id,
+                    status: "active", createdAt: .now, updatedAt: .now
+                ).insert(db)
+                return agent.id
+            }
+            let observation = Task { await coordinator.observeSettledThreads(in: database.dbQueue) }
+            defer { observation.cancel() }
+            await waitUntil { await service.historyRequests == 1 }
+            // Same service operation as task_finish, with no runtime state emission or panel callback.
+            try await Task.detached {
+                try AgentInboxService(dbQueue: database.dbQueue, agentID: agentID).finishTask(taskID: taskID, status: "done")
+            }.value
+            await waitUntil { await service.historyRequests == 2 }
+            #expect(await service.historyRequests == 2)
+            #expect(try await database.dbQueue.read { try ChatThreadRecord.fetchOne($0, key: thread.id)?.settledAt != nil })
+        }
+
         @Test(arguments: [false, true])
         func busyFallbackPreservesHistoryReloadErrors(settledHistoryFails: Bool) async {
             let service = CoordinatorTestChatService(failFirstHistoryRequest: !settledHistoryFails)

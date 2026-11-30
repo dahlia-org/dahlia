@@ -14,4 +14,6 @@ struct AgentTaskRecord: Codable, FetchableRecord, PersistableRecord, Identifiabl
     var status: String
     var createdAt: Date
     var updatedAt: Date
+    /// An explicit finish still waiting for the thread to become idle. New work cancels it.
+    var settleRequestedAt: Date?
 }
