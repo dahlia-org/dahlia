@@ -16,6 +16,7 @@
         @Test(arguments: [
             "<div>First</div><div>Second</div>",
             "<div>First</div>   <div>Second</div>",
+            "<div>First</div> \t <div>Second</div>",
             "<div>First<div>Second</div></div>",
             "<ul><li><div>First</div></li><li><span>Second</span></li></ul>",
         ])
@@ -30,6 +31,12 @@
             "<div>First\n\nSecond</div>",
         ])
         func keepsParagraphAndExplicitGaps(html: String) async {
+            #expect(await worker.description(from: html) == "First\n\nSecond")
+        }
+
+        @Test(arguments: ["&nbsp;", "&#160;", "&#xA0;", "\u{00A0}", "<span>&nbsp;</span>", " \t&nbsp; "])
+        func keepsNonbreakingSpaceSpacerBlocks(spacer: String) async {
+            let html = "<div>First</div><div>\(spacer)</div><div>Second</div>"
             #expect(await worker.description(from: html) == "First\n\nSecond")
         }
 

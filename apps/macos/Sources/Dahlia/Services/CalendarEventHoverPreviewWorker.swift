@@ -83,7 +83,7 @@ actor CalendarEventHoverPreviewWorker {
         private mutating func append(_ value: String) {
             guard !value.isEmpty else { return }
             if pendingLineBreaks > 0 {
-                guard !value.allSatisfy({ $0.isWhitespace && !$0.isNewline }) else { return }
+                guard !value.allSatisfy({ $0 == " " || $0 == "\t" }) else { return }
                 // Adjacent and nested block boundaries express a minimum, rather than additive, break count.
                 if !text.isEmpty {
                     appendLiteral(String(repeating: "\n", count: pendingLineBreaks))
