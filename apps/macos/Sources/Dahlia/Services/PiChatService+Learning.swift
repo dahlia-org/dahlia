@@ -115,6 +115,12 @@ extension PiChatService {
     func enqueueReview(_ run: ChatRunRecord, account: String) throws {
         guard AgentLearningSettings.reviewEnabled(account), run.origin == "user", !isBotThread(run.threadID) else { return }
         let store = try history()
+        // A live Canvas chat is mostly meeting speech, which is not the user's to learn from.
+        guard try store.dbQueue.read({ db in
+            try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM chat_runs WHERE threadID=? AND origin=?)", arguments: [
+                run.threadID, LiveCanvasTranscript.origin,
+            ])
+        }) == false else { return }
         let thread = try store.thread(id: run.threadID, accountID: account)
         let memory = AgentLearningSettings.memoryReviewEnabled(account) && thread.memoryTurns >= AgentLearningSettings.memoryInterval(account)
         let skills = AgentLearningSettings.skillReviewEnabled(account) && thread.skillIterations >= AgentLearningSettings.skillInterval(account)

@@ -21,6 +21,7 @@ struct ContentView: View {
     /// An agent's side panel beside its thread; the user's choice holds while the window is open.
     @State private var isBotPanelVisible = true
     @State private var botPanel = DahliaBotPanelModel()
+    @State private var agentNavigationID = UUID()
     @State private var agents = AgentsModel()
     @State private var selectedDetailTab: DetailTab = .summary
     @State private var searchModel = MainSearchModel()
@@ -66,7 +67,7 @@ struct ContentView: View {
                             onNewChat: startNewFullScreenChat,
                             onOpenChatThread: openFullScreenChatThread,
                             agents: agents,
-                            onOpenBot: openBotThread,
+                            onOpenBot: { openBotThread($0) },
                             omnigentSessionID: omnigentSessionID,
                             onOpenOmnigentSession: openOmnigentSession,
                             onShowUnprocessedRecordings: showUnprocessedRecordings,
@@ -257,7 +258,7 @@ struct ContentView: View {
             }
             .overlay {
                 if botPanel.draft != nil { DahliaBotSourceEditor(model: botPanel) }
-                if agents.draft != nil { AgentEditorView(model: agents, onCreated: openBotThread) }
+                if agents.draft != nil { AgentEditorView(model: agents, onCreated: { openBotThread($0) }) }
             }
             .confirmationDialog(
                 L10n.agentDeleteConfirmation(agents.pendingDeletion?.name ?? ""),
@@ -303,7 +304,7 @@ struct ContentView: View {
                 mainWindowNavigation.dismissSettings()
                 isBotPanelVisible = true
                 MainWindowOpener.shared.openMainWindow()
-                openBotThread(agent)
+                openBotThread(agent, tab: notification.userInfo?["settings"] as? Bool == true ? .settings : nil)
             }
             .onReceive(NotificationCenter.default.publisher(for: AgentLearningSettings.openThread)) { notification in
                 guard let id = notification.object as? String else { return }
@@ -464,12 +465,30 @@ private extension ContentView {
         isShowingDahliaChat ? agents.agent(currentThread: chatCoordinator.dockedSession.backendThreadID) : nil
     }
 
-    private func openBotThread(_ agent: AgentRecord) {
+    private func openBotThread(_ agent: AgentRecord, tab: DahliaBotPanelModel.Tab? = nil) {
+        let request = UUID()
+        agentNavigationID = request
+        let origin = mainWindowNavigation.currentLocation
         Task {
             guard let id = try? await PiChatService.shared.botThread(agent.id) else { return }
             // Its thread may be new, and the panel follows the thread the main area shows.
             await agents.refresh()
-            openFullScreenChatThread(ChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
+            guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.currentLocation == origin else { return }
+            if tab == nil, chatCoordinator.detachedSessionID(showingThread: id) != nil {
+                openFullScreenChatThread(ChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
+                return
+            }
+            let destination = MainWindowLocation.chatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: id)
+            mainWindowNavigation.recordNavigation(to: destination)
+            restoreFullScreenChatPresentation()
+            chatCoordinator.showsHistory = false
+            if await botPanel.open(
+                agentID: agent.id, thread: ChatThreadSummary(id: id, title: agent.name, updatedAt: .now),
+                tab: tab, using: chatCoordinator, onDisplacedSession: openDetachedChat,
+                isCurrent: { agentNavigationID == request && mainWindowNavigation.currentLocation == destination }
+            ) {
+                MainWindowOpener.shared.openMainWindow()
+            }
         }
     }
 

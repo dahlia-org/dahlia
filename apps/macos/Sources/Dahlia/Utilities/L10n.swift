@@ -1443,6 +1443,26 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var noCanvasDescription: String { String(localized: "canvas.empty.description", bundle: bundle) }
     static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
     static var createCanvasPrompt: String { String(localized: "canvas.createPrompt", bundle: bundle) }
+    static var liveCanvas: String { String(localized: "canvas.live", bundle: bundle) }
+    static var recordingLive: String { String(localized: "recording.live", bundle: bundle) }
+    static var liveCanvasHelp: String { String(localized: "canvas.live.help", bundle: bundle) }
+    static var liveCanvasNextRecording: String { String(localized: "canvas.live.nextRecording", bundle: bundle) }
+    static var liveCanvasFailed: String { String(localized: "canvas.live.failed", bundle: bundle) }
+    static var liveCanvasStart: String { String(localized: "canvas.live.start", bundle: bundle) }
+    static var liveCanvasPrompt: String { String(localized: "canvas.live.prompt", bundle: bundle) }
+    static var liveCanvasReceiving: String { String(localized: "canvas.live.receiving", bundle: bundle) }
+    static var liveCanvasStop: String { String(localized: "canvas.live.stop", bundle: bundle) }
+    static var liveCanvasRecordingStopped: String { String(localized: "canvas.live.recordingStopped", bundle: bundle) }
+    static var liveCanvasDraftNote: String { String(localized: "canvas.live.draftNote", bundle: bundle) }
+
+    static func liveCanvasReceivedSpeech(_ count: Int) -> String {
+        String(format: String(localized: "canvas.live.receivedSpeech", bundle: bundle), locale: .current, count)
+    }
+
+    static func liveCanvasReceivedScreenshots(_ count: Int) -> String {
+        String(format: String(localized: "canvas.live.receivedScreenshots", bundle: bundle), locale: .current, count)
+    }
+
     static var deleteCanvas: String { String(localized: "canvas.delete", bundle: bundle) }
     static var deleteCanvasConfirmation: String { String(localized: "canvas.delete.confirmation", bundle: bundle) }
     static var deleteCanvasWarning: String { String(localized: "canvas.delete.warning", bundle: bundle) }
@@ -3617,6 +3637,8 @@ enum L10n { // swiftlint:disable:this type_body_length
 
     static var openAISettings: String { String(localized: "Open Accounts and Workspaces Settings", bundle: bundle) }
     static var openAgentSettings: String { String(localized: "chat.openAgentSettings", bundle: bundle) }
+    static var agentSettingsChanged: String { String(localized: "Agent settings changed. Please try again.", bundle: bundle) }
+    static var settingsChangeApprovalTitle: String { String(localized: "chat.settingsChange.title", bundle: bundle) }
     static var chatModelLoading: String { String(localized: "Loading models…", bundle: bundle) }
     static var chatThreadRunning: String { String(localized: "Chat is running", bundle: bundle) }
     static var chatThreadRunningShort: String { String(localized: "chat.thread.runningShort", bundle: bundle) }

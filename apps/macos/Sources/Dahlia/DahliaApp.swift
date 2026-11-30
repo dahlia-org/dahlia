@@ -49,12 +49,21 @@ struct DahliaApp: App {
         let liveSubtitleOverlayService = LiveSubtitleOverlayService()
         let mainWindowNavigation = MainWindowNavigation.shared
         let meetingDetectionService = MeetingDetectionService()
+        let chatCoordinator = ChatCoordinator()
         let recordingCoordinator = RecordingCoordinator(
             viewModel: viewModel,
             sidebarViewModel: sidebarViewModel,
             mainWindowNavigation: mainWindowNavigation,
             onRecordingDidStart: {
                 meetingDetectionService.recordingDidStart()
+                if AppSettings.shared.liveCanvasEnabled, viewModel.savesSpeechWhileRecording,
+                   let meetingID = viewModel.recordingMeetingId, let dbQueue = viewModel.documentDatabaseQueue,
+                   let workspaceID = sidebarViewModel.currentWorkspace?.id {
+                    LiveCanvasCoordinator.shared.start(
+                        meetingID: meetingID, workspaceID: workspaceID, dbQueue: dbQueue,
+                        chatCoordinator: chatCoordinator, fromStart: false
+                    )
+                }
             },
             onRecordingDidStop: {
                 meetingDetectionService.recordingDidStop()
@@ -70,7 +79,6 @@ struct DahliaApp: App {
             viewModel: viewModel,
             liveSubtitleOverlayService: liveSubtitleOverlayService
         )
-        let chatCoordinator = ChatCoordinator()
         _viewModel = StateObject(wrappedValue: viewModel)
         _updateController = State(initialValue: updateController)
         _sidebarViewModel = State(initialValue: sidebarViewModel)
@@ -234,7 +242,7 @@ struct DahliaApp: App {
 
         WindowGroup(L10n.chat, id: WindowID.chat, for: ChatSessionID.self) { $sessionID in
             Group {
-                if let sessionID {
+                if let sessionID = Binding($sessionID) {
                     ChatWindowView(
                         coordinator: chatCoordinator,
                         sidebarViewModel: sidebarViewModel,

@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Observation
+import os
 
 @MainActor
 @Observable
@@ -60,6 +61,7 @@ final class WorkspaceAISettingsModel {
     @ObservationIgnored private var workspaceObservation: AnyDatabaseCancellable?
     @ObservationIgnored private var isApplying = false
     @ObservationIgnored private var activationGeneration = 0
+    @ObservationIgnored private var activationIsCurrent = OSAllocatedUnfairLock(initialState: false)
     @ObservationIgnored private var persistenceGeneration = 0
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var runtimeTask: Task<Bool, Never>?
@@ -214,6 +216,8 @@ final class WorkspaceAISettingsModel {
     }
 
     func activate(workspace: WorkspaceRecord) {
+        activationIsCurrent.withLock { $0 = false }
+        activationIsCurrent = OSAllocatedUnfairLock(initialState: true)
         activationGeneration += 1
         errorMessage = nil
         apply(WorkspaceAISettingsSnapshot(workspace: workspace, localAccountSettings: localAccountSettings, defaults: setupDefaults))
@@ -223,6 +227,7 @@ final class WorkspaceAISettingsModel {
     }
 
     func clear() {
+        activationIsCurrent.withLock { $0 = false }
         activationGeneration += 1
         workspaceID = nil
         workspaceObservation?.cancel()
@@ -236,6 +241,35 @@ final class WorkspaceAISettingsModel {
     func waitForRuntimeContext() async -> Bool {
         guard let runtimeTask else { return false }
         return await runtimeTask.value
+    }
+
+    /// The tool waits for the same owner's queued UI saves, then compares the persisted value in the write transaction.
+    func setOutputLanguage(_ language: SummaryLanguage, workspaceID target: UUID, expected: SummaryLanguage) async throws -> Bool {
+        guard let dbQueue else { return false }
+        await saveTask?.value
+        try Task.checkCancellation()
+        guard workspaceID == target, generationSettings.outputLanguage == expected else { return false }
+        let activation = activationGeneration
+        let activationIsCurrent = activationIsCurrent
+        persistenceGeneration += 1
+        let persistence = persistenceGeneration
+        let saved = try await MeetingRepository(dbQueue: dbQueue).updateWorkspaceOutputLanguage(
+            id: target, language: language, expected: expected,
+            isCurrent: { activationIsCurrent.withLock { $0 } }
+        )
+        let workspace: WorkspaceRecord? = if let saved {
+            saved
+        } else {
+            try await dbQueue.read { try WorkspaceRecord.fetchOne($0, key: target) }
+        }
+        // A later UI edit or Workspace switch owns the display. Never restore an older snapshot over it.
+        if let workspace, workspaceID == target, activationGeneration == activation, persistenceGeneration == persistence {
+            isApplying = true
+            generationSettings.outputLanguage = workspace.generationSettings.outputLanguage
+            isApplying = false
+            if AppSettings.shared.currentWorkspace?.id == target { AppSettings.shared.currentWorkspace = workspace }
+        }
+        return saved != nil
     }
 
     private func observeWorkspace() {

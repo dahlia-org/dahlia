@@ -17,6 +17,10 @@ struct LiveSubtitleSettingsView: View {
             } header: {
                 Text(L10n.liveTranscriptDraftSectionTitle)
                     .font(.dahliaSectionHeader)
+            } footer: {
+                Text(L10n.liveCanvasDraftNote)
+                    .font(.dahliaSecondary)
+                    .foregroundStyle(.secondary)
             }
         }
 

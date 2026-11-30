@@ -448,6 +448,19 @@
 "canvas.empty.description" = "AI lays out the meeting’s decisions, open points, action items, and more. It updates during recording.";
 "canvas.create" = "Create Canvas";
 "canvas.createPrompt" = "Organize this meeting and lay it out on the meeting’s canvas.";
+"canvas.live" = "Update Canvas";
+"recording.live" = "Live";
+"canvas.live.help" = "Sends the confirmed speech and screenshots of this recording to an AI chat that updates the meeting’s canvas. The chat opens in the side panel, where you can join in. Recordings started with this on create a first draft with live transcription";
+"canvas.live.nextRecording" = "Available from the next recording";
+"canvas.live.failed" = "Couldn’t keep updating the canvas";
+"canvas.live.start" = "Draw Live";
+"canvas.live.prompt" = "Follow this meeting live while it records, using the meeting-live-follow skill, and draw it on the meeting’s canvas. The speech arrives next in <transcript> blocks, and screenshots as images.";
+"canvas.live.receiving" = "Receiving this meeting’s speech and screenshots";
+"canvas.live.stop" = "Stop Receiving";
+"canvas.live.recordingStopped" = "Recording stopped";
+"canvas.live.receivedSpeech" = "Received %d utterances";
+"canvas.live.receivedScreenshots" = "Received %d screenshots";
+"canvas.live.draftNote" = "Recordings started with Update Canvas on in the recording panel create a first draft regardless of this setting.";
 "canvas.delete.confirmation" = "Delete this meeting’s canvas?";
 "canvas.delete.warning" = "What the AI drew is removed. The recording, transcript, and summary stay. If an AI is following the meeting, its next update starts a new canvas.";
 "Assign to me" = "Assign to me";
@@ -1220,6 +1233,7 @@
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "This request asks for permissions outside the allowed workspace and cannot be approved.";
 "Open Accounts and Workspaces Settings" = "Open Accounts and Workspaces Settings";
 "chat.openAgentSettings" = "Open Agent Runtime Environment";
+"chat.settingsChange.title" = "Change settings";
 "Loading models…" = "Loading models…";
 "Chat is running" = "Chat is running";
 "chat.thread.runningShort" = "Running";
@@ -2413,3 +2427,5 @@
 "chat.readOnlyEmptyDescription" = "You can view this thread, but cannot send messages here.";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.";
+
+"Agent settings changed. Please try again." = "Agent settings changed. Please try again.";

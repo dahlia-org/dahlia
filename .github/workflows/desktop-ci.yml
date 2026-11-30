@@ -110,6 +110,9 @@ jobs:
           set -o pipefail
           swift test --skip-build $SWIFT_FLAGS --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
 
+      - name: Test native chat windows
+        run: python3 apps/macos/scripts/test-chat-windows.py
+
       - name: Verify tests executed
         run: grep -Eq "Test run with [1-9][0-9]* tests" test-output.log
 

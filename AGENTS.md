@@ -134,6 +134,8 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
   - Reverse paths: each new way in has a way out and a visible state, such as cancel, undo, disable, or restore.
 - A change to macOS app behavior, settings, defaults, UI names, or summary inputs, screenshot selection, or prompts also updates the
   bundled skills that describe it: `apps/macos/Sources/DahliaRuntimeSupport/Skills/dahlia-guide/references/` for how Dahlia works and
-  how to use it, and the other skills in `Skills/` when a Local MCP tool or workflow they describe changes.
+  how to use it, and the other skills in `Skills/` when a Local MCP tool or workflow they describe changes. A new or
+  changed setting also updates `SettingsCatalog.swift` (AI may not change it unless it meets the
+  [settings contract](docs/spec/desktop/settings.md)) and regenerates `dahlia-guide/references/settings.md`.
 - Review the final diff against the applicable Code Review Rules for unintended changes and regressions.
 - If a check cannot run, report the exact command, reason, and next verification step. Do not describe an unverified check as passing.
