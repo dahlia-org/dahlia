@@ -45,7 +45,7 @@ import Foundation
             #expect(sandbox.contains("NODE=\(PiSandbox.realPath(node))"))
             #expect(sandbox.contains("NODE_RUNTIME=\(PiSandbox.installRoot(of: node))"))
             #expect(!sandbox.contains("NODE=\(pi.path)"))
-            for profile in [PiExecutionProfile.scheduled, .review] {
+            for profile in [PiExecutionProfile.review, .intake] {
                 options.profile = profile
                 let background = try PiRuntimeService.launchEnvironment(
                     options, agentURL: agent, executableURL: pi, launch: launch, secret: { _ in nil }

@@ -888,23 +888,20 @@
 "help.howItWorks.modes.map.result" = "結果";
 "help.howItWorks.modes.map.same" = "共通の作業機能";
 "help.howItWorks.modes.map.differences" = "承認方式・スレッド操作に違い";
-"help.howItWorks.modes.map.scheduledCaption" = "予定の時刻に調べて届ける";
 "help.howItWorks.modes.map.intakeCaption" = "新着を読んでイベントにする";
 "help.howItWorks.modes.map.agentCaption" = "イベントと依頼を振り分ける";
 "help.howItWorks.modes.map.worker" = "ワーカー";
 "help.howItWorks.modes.map.workerCaption" = "任された仕事をする";
 "help.howItWorks.modes.map.chat" = "チャット";
 "help.howItWorks.modes.map.chatCaption" = "あなたと話す";
-"help.howItWorks.modes.map.body" = "取り込みは新着を読んでイベントにするだけ、エージェントはそれを読んで振り分けるだけで、どちらも外部サービスには書き込みません。実際の作業は、ワーカーが通常のチャットと共通の機能で行います。チャットはそこで選んだ承認方式に従います。ワーカーはエージェントの「ワーカー」で許可した範囲内で動き、作業先のスレッドでさらに厳しい承認方式を選んだ場合はそちらに従います。ワーカーは依頼された作業中、スレッドを読むだけで、さらに子を起動したりほかのスレッドを操作したりできません。チャットが delegate_task で作るサブエージェントも、この制約に従い、承認方式は親より緩くできません。定期実行は、予定の時刻に承認したツールで読み取り、結果を閲覧専用のスレッドに届けます。";
+"help.howItWorks.modes.map.body" = "取り込みは新着を読んでイベントにするだけ、エージェントはそれを読んで振り分けるだけで、どちらも外部サービスには書き込みません。実際の作業は、ワーカーが通常のチャットと共通の機能で行います。チャットはそこで選んだ承認方式に従います。ワーカーはエージェントの「ワーカー」で許可した範囲内で動き、作業先のスレッドでさらに厳しい承認方式を選んだ場合はそちらに従います。ワーカーは依頼された作業中、スレッドを読むだけで、さらに子を起動したりほかのスレッドを操作したりできません。チャットが delegate_task で作るサブエージェントも、この制約に従い、承認方式は親より緩くできません。エージェントのスケジュールは、時刻になると受信箱にイベントを入れるだけで、外部サービスにも Dahlia のデータにも触れません。";
 "help.howItWorks.modes.matrix.title" = "使える機能";
 "help.howItWorks.modes.row.chat" = "チャット・ワーカー";
 "help.howItWorks.modes.row.chatCaption" = "作業機能は共通。Web 検索は Web アクセス導入時、メモリーはオンのとき。書き込みは承認方式に従う。ワーカーのスレッド操作は読み取りのみ";
 "help.howItWorks.modes.row.agentCaption" = "会議データ・予定は読み取りのみ（会議のキャンバスだけは描ける）。メモリーは自分の分を書き、全体はあなたの発言でだけ変える。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
 "help.howItWorks.modes.row.intakeCaption" = "アプリを開いている間、ソースごとに動く。そのソースの1つを読み取り、取り込みの手順だけ使う";
-"help.howItWorks.modes.row.scheduledCaption" = "予定の時刻に動く（アプリを開いている間）。承認したツールで読み取るだけ";
 "help.howItWorks.modes.column.agent" = "エージェント";
 "help.howItWorks.modes.column.intake" = "取り込み";
-"help.howItWorks.modes.column.scheduled" = "定期実行";
 "help.howItWorks.modes.row.files" = "コマンド・ファイル";
 "help.howItWorks.modes.row.dahlia" = "会議データ";
 "help.howItWorks.modes.row.connectors" = "コネクタ";
@@ -918,7 +915,7 @@
 "help.howItWorks.modes.access.none" = "なし";
 "help.howItWorks.modes.other.title" = "そのほかの AI 処理";
 "help.howItWorks.modes.other.body" = "要約と画像解析は、会議の文字起こし・ノート・スクリーンショットなど渡された材料だけで作り、ツール・MCP・スキルを使いません。会話のあとのふり返りは、メモリーとスキルの整理だけを行います。";
-"help.howItWorks.modes.note" = "エージェントが何をするかは、その SOUL.md が決めます。録音中は、エージェントの自動実行・取り込み・定期実行は開始しません。エージェントが任せたタスクは録音中も動きます。通常のチャットやエージェントへのメッセージ送信は利用できます。";
+"help.howItWorks.modes.note" = "エージェントが何をするかは、その SOUL.md が決めます。録音中は、エージェントの自動実行と取り込みは開始しません。エージェントが任せたタスクは録音中も動きます。通常のチャットやエージェントへのメッセージ送信は利用できます。";
 "help.howItWorks.mcp.setupTitle" = "接続のしかた";
 "help.howItWorks.mcp.setupBody" = "設定の Dahlia MCP で接続する AI アプリを選ぶと、登録用のコマンドや設定がそのまま表示されます。コピーして AI アプリ側に貼り付けてください。";
 "help.howItWorks.mcp.openSettings" = "Dahlia MCP の設定を開く";
@@ -2021,7 +2018,6 @@
 
 // Pi learning and scheduled tasks
 "settings.agents.learning.agentMemory" = "メモリー";
-"settings.agents.learning.agentSchedules" = "定期実行";
 "settings.agents.learning.agentMemoryEnabled" = "メモリーを使う";
 "settings.skills.skillsTabReadOnly" = "同梱・パッケージ";
 "settings.skills.agentSkillHistory" = "変更履歴";
@@ -2124,22 +2120,9 @@
 "settings.agents.learning.agentLearningApplied" = "反映済み";
 "settings.agents.learning.agentLearningClosed" = "取り消し・破棄済み";
 "settings.agents.learning.agentLearningUpdated" = "自動学習でメモリーまたはスキルの変更がありました。設定 → メモリーと設定 → スキルで確認できます。";
-"settings.agents.learning.agentScheduleApproval" = "無人で読み取る予定の内容を確認";
 "settings.agents.learning.agentScheduleReadOnly" = "定期実行の結果を表示する閲覧専用スレッドです。結果について話すときは、新しいチャットでこのスレッドを参照してください。";
-"settings.agents.learning.agentScheduleResultReady" = "定期実行の結果が届きました。";
-"settings.agents.learning.agentScheduleUnread" = "定期実行の未読結果";
-"settings.agents.learning.agentScheduleHelp" = "予定の作成はチャットで依頼してください。アプリが開き、録音していない間だけ、読み取り専用で動きます。実行できなかった分は1回にまとめます。";
-"settings.agents.learning.agentSchedulesEmpty" = "予定はありません";
-"settings.agents.learning.agentSchedulePause" = "停止";
-"settings.agents.learning.agentScheduleResume" = "再開";
-"settings.agents.learning.agentScheduleRun" = "今すぐ実行";
-"settings.agents.learning.agentScheduleOpen" = "結果を開く";
-"settings.agents.learning.agentScheduleNotify" = "結果が届いたら通知";
-"settings.agents.learning.agentScheduleWaitingRecording" = "録音の終了を待っています";
 "settings.agents.learning.agentSkillLock" = "スキルをロック";
 
-"settings.agents.learning.delivered" = "結果あり";
-"settings.agents.learning.silent" = "通知なし";
 
 "settings.agents.learning.previewLimit" = "表示は12,000文字までです。変更内容は全文を保存しています。";
 
@@ -2269,6 +2252,13 @@
 "bots.taskDismissed" = "取り下げ";
 "bots.taskActive" = "進行中";
 "bots.soulHelp" = "このエージェントへの常設の指示で、何をするかはここで決まります。会話で頼むと書き換えますが、書き換える前に必ず確認します。";
+"bots.timers" = "スケジュール";
+"bots.timers.help" = "繰り返しの予定は、このエージェントとの会話で頼むと作れます。時刻になると受信箱にイベントが届き、エージェントが対応します。アプリが開いている間だけ動き、閉じていた間の分は1回にまとめます。時刻は今いる場所の時刻で数えます。";
+"bots.timers.empty" = "スケジュールはありません。会話で「平日の9時に〜して」のように頼むと作れます。";
+"bots.timers.run" = "今すぐ実行";
+"bots.timers.paused" = "停止中";
+"bots.timers.next" = "次回: %@";
+"bots.timers.deleteConfirmation" = "スケジュール「%@」を削除しますか？";
 "bots.languageHelp" = "このエージェントが主に使う言語です。「自動」では会話の言語に合わせます。変更は次のターンから反映されます。";
 "bots.soulEmpty" = "まだ何も書かれていません。";
 "bots.showInFinder" = "Finder で表示";
@@ -2349,7 +2339,6 @@
 
 "Skip and continue" = "スキップして続行";
 
-"settings.agents.mcpDirectConnectionChanged" = "承認中にコネクタが変更されました。予定をもう一度確認してください。";
 
 "settings.agents.mcpDirectInputMode" = "入力形式";
 "settings.agents.mcpDirectForm" = "フォーム";

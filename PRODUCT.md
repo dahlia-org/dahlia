@@ -142,11 +142,11 @@ OS やストレージ自体の障害は現時点の保証対象外であり、�
 読み取りのように、失敗しても録音と文字起こしに影響しない一方向の境界を保つこと。内蔵 Pi の任意の model-provider
 transport は業務システム統合ではなく、既存の AI 付加機能の接続境界として扱う
 ([Gateway 境界](docs/spec/server/gateway.md#gateway-境界))。
-利用者が内容と接続先を確認した、アプリ起動中の読み取り専用の定期実行も認める（2026-11-24 ユーザー承認）。
-実行の範囲は [定期エージェントの仕様](docs/spec/desktop/scheduled-agent-scope.md) に従い、録音を待たせず、外部への書き込みや常駐処理は含めない。
-さらに、アプリ起動中に限り、登録済み MCP を読んで案件を提案し、ユーザーの承認かユーザーが作った Policy に一致した
+アプリ起動中に限り、登録済み MCP を読んで案件を提案し、ユーザーの承認かユーザーが作った Policy に一致した
 外部への書き込みを1回ずつ内蔵 Pi に行わせる always-on エージェントを認める
-（[always-on エージェントの仕様](docs/spec/desktop/always-on-agent.md)）。いずれも録音を待たせず、常駐 daemon やクラウドの時計は作らない。
+（[always-on エージェントの仕様](docs/spec/desktop/always-on-agent.md)）。利用者が会話で頼んだ繰り返しの予定も、このエージェントの
+受信箱に積むイベントとして認め、その作業はほかのタスクと同じ承認に従う（読み取り専用の定期実行を置き換える。2026-11-30 ユーザー承認）。
+いずれも録音を待たせず、常駐 daemon やクラウドの時計は作らない。
 
 **誤読しやすい点**: 「連携しない」は「閉じる」ではない。Dahlia 側の統合実装を増やさない代わりに、外部から
 使える読み取り口は意図的に整備する。外部エージェントが Dahlia の MCP と他サービスの MCP を併用することは
@@ -226,7 +226,7 @@ Dahlia の scope 外であり、妨げない。
 - revision競合を黙って上書きする共同編集
 - CRM や SFA との双方向同期
 - Desktopで開始した文字起こしのクラウド処理（Webから明示的に開始した保存済み録音の処理だけは[承認済みの例外](docs/spec/shared/account-scoped-desktop-inference.md)）
-- 汎用の統合ハブ、業務データを変更するワークフロー自動化（[確認した予定に従う読み取り専用の実行](docs/spec/desktop/scheduled-agent-scope.md)と、[承認または Policy に従う1回ずつの書き込み](docs/spec/desktop/always-on-agent.md)は認める）
+- 汎用の統合ハブ、業務データを変更するワークフロー自動化（[承認または Policy に従う1回ずつの書き込み](docs/spec/desktop/always-on-agent.md)は認める）
 - Workspace 横断または全社の人物 identity 解決
 
 これらは永久禁止ではない。採用が必要になった場合は、tenet の更新についてユーザーの承認を先に得て、この文書と

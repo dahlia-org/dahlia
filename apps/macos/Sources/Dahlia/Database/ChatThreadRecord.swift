@@ -16,6 +16,7 @@ struct ChatThreadRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var memoryTurns = 0
     var skillIterations = 0
     var lastSeenSeq: Int64 = -1
+    /// Set on a thread a scheduled run wrote before agent timers replaced them; it stays as read-only history.
     var scheduleID: String?
     /// When the user settled it, or its agent Task was finished: done for now, kept out of the active list until a run
     /// starts in it again.

@@ -7,7 +7,6 @@ import Foundation
 enum L10n { // swiftlint:disable:this type_body_length
     static var agentLearningPreviewLimit: String { String(localized: "settings.agents.learning.previewLimit", bundle: bundle) }
     static var agentMemory: String { String(localized: "settings.agents.learning.agentMemory", bundle: bundle) }
-    static var agentSchedules: String { String(localized: "settings.agents.learning.agentSchedules", bundle: bundle) }
     static var agentMemoryEnabled: String { String(localized: "settings.agents.learning.agentMemoryEnabled", bundle: bundle) }
     static var skillsTabReadOnly: String { String(localized: "settings.skills.skillsTabReadOnly", bundle: bundle) }
     static var agentSkillHistory: String { String(localized: "settings.skills.agentSkillHistory", bundle: bundle) }
@@ -312,6 +311,19 @@ enum L10n { // swiftlint:disable:this type_body_length
     }
 
     static var agentBotSoulHelp: String { String(localized: "bots.soulHelp", bundle: bundle) }
+    static var agentTimers: String { String(localized: "bots.timers", bundle: bundle) }
+    static var agentTimersHelp: String { String(localized: "bots.timers.help", bundle: bundle) }
+    static var agentTimersEmpty: String { String(localized: "bots.timers.empty", bundle: bundle) }
+    static var agentTimerRun: String { String(localized: "bots.timers.run", bundle: bundle) }
+    static var agentTimerPaused: String { String(localized: "bots.timers.paused", bundle: bundle) }
+    static func agentTimerNext(_ time: String) -> String {
+        String(format: String(localized: "bots.timers.next", bundle: bundle), locale: .current, time)
+    }
+
+    static func agentTimerDeleteConfirmation(_ name: String) -> String {
+        String(format: String(localized: "bots.timers.deleteConfirmation", bundle: bundle), locale: .current, name)
+    }
+
     static var agentBotLanguageHelp: String { String(localized: "bots.languageHelp", bundle: bundle) }
     static var agentBotSoulEmpty: String { String(localized: "bots.soulEmpty", bundle: bundle) }
     static var agentBotShowInFinder: String { String(localized: "bots.showInFinder", bundle: bundle) }
@@ -346,18 +358,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentLearningApplied: String { String(localized: "settings.agents.learning.agentLearningApplied", bundle: bundle) }
     static var agentLearningClosed: String { String(localized: "settings.agents.learning.agentLearningClosed", bundle: bundle) }
     static var agentLearningUpdated: String { String(localized: "settings.agents.learning.agentLearningUpdated", bundle: bundle) }
-    static var agentScheduleApproval: String { String(localized: "settings.agents.learning.agentScheduleApproval", bundle: bundle) }
     static var agentScheduleReadOnly: String { String(localized: "settings.agents.learning.agentScheduleReadOnly", bundle: bundle) }
-    static var agentScheduleResultReady: String { String(localized: "settings.agents.learning.agentScheduleResultReady", bundle: bundle) }
-    static var agentScheduleUnread: String { String(localized: "settings.agents.learning.agentScheduleUnread", bundle: bundle) }
-    static var agentScheduleHelp: String { String(localized: "settings.agents.learning.agentScheduleHelp", bundle: bundle) }
-    static var agentSchedulesEmpty: String { String(localized: "settings.agents.learning.agentSchedulesEmpty", bundle: bundle) }
-    static var agentSchedulePause: String { String(localized: "settings.agents.learning.agentSchedulePause", bundle: bundle) }
-    static var agentScheduleResume: String { String(localized: "settings.agents.learning.agentScheduleResume", bundle: bundle) }
-    static var agentScheduleRun: String { String(localized: "settings.agents.learning.agentScheduleRun", bundle: bundle) }
-    static var agentScheduleOpen: String { String(localized: "settings.agents.learning.agentScheduleOpen", bundle: bundle) }
-    static var agentScheduleNotify: String { String(localized: "settings.agents.learning.agentScheduleNotify", bundle: bundle) }
-    static var agentScheduleWaitingRecording: String { String(localized: "settings.agents.learning.agentScheduleWaitingRecording", bundle: bundle) }
     static var agentSkillLock: String { String(localized: "settings.agents.learning.agentSkillLock", bundle: bundle) }
     static var chatChildThread: String { String(localized: "chat.thread.child", bundle: bundle) }
     static func chatToolUseCount(_ count: Int) -> String {
@@ -388,13 +389,6 @@ enum L10n { // swiftlint:disable:this type_body_length
 
     static var chatRemoveThreadReference: String { String(localized: "chat.thread.removeReference", bundle: bundle) }
     static var chatAddThreadReference: String { String(localized: "chat.thread.addReference", bundle: bundle) }
-    static func agentScheduleStatus(_ status: String) -> String {
-        switch status {
-        case "delivered": String(localized: "settings.agents.learning.delivered", bundle: bundle)
-        case "silent": String(localized: "settings.agents.learning.silent", bundle: bundle)
-        default: chatRunStatus(status)
-        }
-    }
 
     static func chatRunStatus(_ status: String) -> String {
         switch status {
@@ -2712,7 +2706,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var mcpDirectPairValue: String { String(localized: "settings.agents.mcpDirectPairValue", bundle: bundle) }
     static var mcpDirectPairsInvalid: String { String(localized: "settings.agents.mcpDirectPairsInvalid", bundle: bundle) }
     static var mcpDirectCommandRequired: String { String(localized: "settings.agents.mcpDirectCommandRequired", bundle: bundle) }
-    static var mcpDirectConnectionChanged: String { String(localized: "settings.agents.mcpDirectConnectionChanged", bundle: bundle) }
     static var mcpDirectURLInvalid: String { String(localized: "settings.agents.mcpDirectURLInvalid", bundle: bundle) }
     static var mcpNoProviders: String { String(localized: "settings.agents.mcpNoProviders", bundle: bundle) }
     static var mcpProviderSignInRequired: String { String(localized: "settings.agents.mcpProviderSignInRequired", bundle: bundle) }
@@ -3161,7 +3154,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var howItWorksModesMapResult: String { String(localized: "help.howItWorks.modes.map.result", bundle: bundle) }
     static var howItWorksModesMapSame: String { String(localized: "help.howItWorks.modes.map.same", bundle: bundle) }
     static var howItWorksModesMapDifferences: String { String(localized: "help.howItWorks.modes.map.differences", bundle: bundle) }
-    static var howItWorksModesMapScheduledCaption: String { String(localized: "help.howItWorks.modes.map.scheduledCaption", bundle: bundle) }
     static var howItWorksModesMapIntakeCaption: String { String(localized: "help.howItWorks.modes.map.intakeCaption", bundle: bundle) }
     static var howItWorksModesMapAgentCaption: String { String(localized: "help.howItWorks.modes.map.agentCaption", bundle: bundle) }
     static var howItWorksModesMapWorker: String { String(localized: "help.howItWorks.modes.map.worker", bundle: bundle) }
@@ -3174,10 +3166,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var howItWorksModesRowChatCaption: String { String(localized: "help.howItWorks.modes.row.chatCaption", bundle: bundle) }
     static var howItWorksModesRowAgentCaption: String { String(localized: "help.howItWorks.modes.row.agentCaption", bundle: bundle) }
     static var howItWorksModesRowIntakeCaption: String { String(localized: "help.howItWorks.modes.row.intakeCaption", bundle: bundle) }
-    static var howItWorksModesRowScheduledCaption: String { String(localized: "help.howItWorks.modes.row.scheduledCaption", bundle: bundle) }
     static var howItWorksModesColumnAgent: String { String(localized: "help.howItWorks.modes.column.agent", bundle: bundle) }
     static var howItWorksModesColumnIntake: String { String(localized: "help.howItWorks.modes.column.intake", bundle: bundle) }
-    static var howItWorksModesColumnScheduled: String { String(localized: "help.howItWorks.modes.column.scheduled", bundle: bundle) }
     static var howItWorksModesRowFiles: String { String(localized: "help.howItWorks.modes.row.files", bundle: bundle) }
     static var howItWorksModesRowDahlia: String { String(localized: "help.howItWorks.modes.row.dahlia", bundle: bundle) }
     static var howItWorksModesRowConnectors: String { String(localized: "help.howItWorks.modes.row.connectors", bundle: bundle) }

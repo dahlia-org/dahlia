@@ -229,11 +229,10 @@ DB初期化失敗は起動を止める。復元の失敗・一部失敗は利用
 Desktop Pi は、会話の run に起点と権限を保存し、Item を run に関連付ける。
 メモリーとスキルの変更記録はアプリのアカウントの Mac 内 GRDB に置き、Workspace バックアップへ含めない。
 Hermes のふり返りと Curator の統合パスは utility の独立した1本を共有し、録音中・非選択アカウントでは開始しない。
-時計はアプリの `Housekeeping`（1分刻み）が持ち、予定・ふり返り・Curator は各自の回数間隔で判定する。
-予定の実行は thread 起点と合わせて3本までの既存 queue を通す。
+時計はアプリの `Housekeeping`（1分刻み）が持ち、ふり返り・Curator は各自の回数間隔で判定する。
 無人実行の履歴は `agent_system_runs` に置き、chat_threads・検索索引・バックアップに入れず、30日で消す。
-予定ごとの結果 Thread は閲覧専用で、発火ごとに新規 Pi process を使う。
-[自己学習](docs/spec/desktop/pi-self-learning.md)・[定期実行](docs/spec/desktop/scheduled-agent-scope.md)を参照。
+繰り返しの予定はエージェントのタイマーが同じ `Housekeeping` の毎分の処理で受信箱にイベントを積み、エージェントが振り分ける。
+[自己学習](docs/spec/desktop/pi-self-learning.md)・[always-on エージェント](docs/spec/desktop/always-on-agent.md)を参照。
 always-on エージェントの取り込みも同じ `Housekeeping` が毎分判定し、全エージェントの Source を1本ずつ、`intake` プロファイルの Pi（その Source の読み取り専用 MCP と記録ツールだけ）で読む。
 エージェントの正本は `agents` の行で、Source・イベント・タスク・Item は `agentID` でそのエージェントに属する。記録先は `agent_event_inbox` で、状態の遷移は `AgentInboxService` だけが行い、エージェントを指定して読み書きする。会話と振り分けは各エージェントの1本の現行のスレッドが `bot` プロファイルの Pi（`~/.dahlia/agents/<フォルダ名>` の home で動き、Dahlia の読み取りとスレッドの tool だけ）で行い、新しいイベントがあると件数だけの無人のターンがそのエージェントのスレッドの待ち行列に積まれる。仕事はエージェントが `thread_launch` で起動する通常のスレッドが行い、そのスレッドが `agent_tasks` のタスクになる。結果は既存のスレッド間の通知でそのエージェントに戻る（`PiChatService+DahliaBot`、作成・変更・削除は `PiChatService+Agents`）。取り込みは Source のエージェントの home で動く。録音中は通知のターンを開始せず、実行中の取り込みと通知のターンも閉じる。エージェントが依頼した run は録音中も動く。Server 同期・バックアップに含めない（[always-on](docs/spec/desktop/always-on-agent.md)）。
 

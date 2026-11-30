@@ -223,56 +223,9 @@ struct AgentMCPSettings: Codable, Equatable, Sendable {
         servers.first { self.connectionID(for: $0.name) == connectionID }?.name
     }
 
-    var mcpConnectionIDs: [String: String] {
-        servers.reduce(into: [:]) { result, server in
-            result[server.name] = connectionID(for: server.name)
-        }
-    }
-
-    var scheduledServers: Set<String> { Set(piServers.keys).union(["dahlia"]) }
-
-    /// Legacy names can overlap tool prefixes. Refuse ambiguity rather than start an unapproved server.
-    static func scheduledServer(for tool: String, servers: Set<String>) -> String? {
-        let matches = servers.filter { tool.hasPrefix("mcp__\($0)__") }
-        return matches.count == 1 ? matches.first : nil
-    }
-
-    /// Dahlia MCP tools renamed after schedules saved grants under the old name. Dahlia's tools carry no connection
-    /// token, so only the bare name is rewritten.
-    static let renamedScheduledTools = ["mcp__dahlia__get_meeting": "mcp__dahlia__get_meetings"]
-
-    /// Saved grants read under the current tool names.
-    static func currentScheduledToolGrants(_ grants: [String]) -> [String] {
-        Array(Set(grants.map { renamedScheduledTools[$0] ?? $0 })).sorted()
-    }
-
-    /// Identity tokens stay alongside tool names in the existing schedule grant array.
-    static func scheduledToolGrants(_ tools: [String], connections: [String: String], servers: Set<String>) -> [String] {
-        let tools = tools.filter { scheduledServer(for: $0, servers: servers) != nil }
-        return tools + tools.compactMap { tool in
-            guard let server = scheduledServer(for: tool, servers: servers), let identity = connections[server] else { return nil }
-            return "connection|\(tool)|\(identity)"
-        }
-    }
-
-    func allowsScheduledTool(_ tool: String, grants: Set<String>) -> Bool {
-        guard grants.contains(tool), Self.scheduledServer(for: tool, servers: scheduledServers) != nil else { return false }
-        let prefix = "connection|\(tool)|"
-        let approved = Set(grants.filter { $0.hasPrefix(prefix) })
-        let expected = Set(Self.scheduledToolGrants([tool], connections: mcpConnectionIDs, servers: scheduledServers)
-            .filter { $0.hasPrefix(prefix) })
-        return approved == expected
-    }
-
-    func validateScheduledGrants(_ tools: [String]) throws {
-        let grants = Set(tools)
-        guard tools.filter({ $0.hasPrefix("mcp__") }).allSatisfy({ allowsScheduledTool($0, grants: grants) })
-        else { throw HermesLearning.failure(L10n.mcpDirectConnectionChanged) }
-    }
-
     /// Why `name` cannot name a new server, or nil. Internal server names cannot be overridden by gateway services.
     func nameError(_ name: String) -> String? {
-        // `__` would make `mcp__a__b__c` match both servers `a` and `a__b`, so a scheduled run could start both.
+        // `__` would make `mcp__a__b__c` match both servers `a` and `a__b`.
         guard name.count <= 40, name.wholeMatch(of: /[a-z0-9_]+/) != nil, !name.contains("__") else { return L10n.mcpServerNameInvalid }
         guard name != "dahlia", name != AgentWebAccessSettings.serverName,
               !servers.contains(where: { $0.name == name }) else { return L10n.mcpServerNameTaken }

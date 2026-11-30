@@ -52,6 +52,7 @@ final class DahliaBotPanelModel {
 
     var sources: [AgentSourceRecord] = []
     var events: [AgentEventRecord] = []
+    var timers: [AgentTimerRecord] = []
     var servers: [String] = []
     var connections: [String: String] = [:]
     /// Each server's service, for its logo and name.
@@ -166,7 +167,7 @@ final class DahliaBotPanelModel {
         finishedTaskLimit = Self.taskPage
         itemLimit = Self.inboxPage
         hasMoreItems = false
-        (sources, events, items, taskThreads, answers) = ([], [], [], [:], [:])
+        (sources, events, timers, items, taskThreads, answers) = ([], [], [], [], [:], [:])
         (activeTasks, finishedTasks, hasMoreFinishedTasks) = ([], [], false)
         (soul, language, soulDraft, draft, error) = ("", "", nil, nil, nil)
         (intakeModel, intakeEffort, unattendedModel, unattendedEffort) = ("", "", "", "")
@@ -364,7 +365,7 @@ final class DahliaBotPanelModel {
             let loaded = try await PiChatService.shared.loadAlwaysOnSettings(agentID)
             // The window may have moved to another agent while this one loaded.
             guard generation == agentGeneration else { return }
-            (sources, events, paused) = loaded
+            (sources, events, timers, paused) = loaded
             try await refreshTasks()
             guard generation == agentGeneration else { return }
             if soulDraft == nil {
@@ -709,6 +710,18 @@ final class DahliaBotPanelModel {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    func setEnabled(_ timer: AgentTimerRecord, enabled: Bool) async {
+        await perform { inbox in try inbox.setTimerEnabled(id: timer.id, enabled: enabled) }
+    }
+
+    func run(_ timer: AgentTimerRecord) async {
+        await perform { inbox in try inbox.runTimer(id: timer.id) }
+    }
+
+    func delete(_ timer: AgentTimerRecord) async {
+        await perform { inbox in try inbox.removeTimer(id: timer.id) }
     }
 
     func deleteDraft() async {

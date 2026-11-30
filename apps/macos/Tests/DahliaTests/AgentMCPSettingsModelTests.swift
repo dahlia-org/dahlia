@@ -387,12 +387,7 @@ import os
             let second = AgentMCPProvider(workspaceURL: URL(string: "https://second.cloud.databricks.com")!)
             try model.setService("system.ai.github", enabled: true, of: first)
             let original = try #require(model.servers(of: first).first)
-            let tool = "mcp__github__search"
-            let oldGrants = Set(AgentMCPSettings.scheduledToolGrants(
-                [tool], connections: model.settings.mcpConnectionIDs, servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(tool, grants: oldGrants))
-            #expect(!model.settings.allowsScheduledTool(tool, grants: [tool]))
+            let oldConnection = try #require(model.settings.connectionID(for: "github"))
             #expect(model.conflictingServer(for: "system.ai.github", of: first) == nil)
             #expect(model.conflictingServer(for: "main.default.github", of: second) == original)
             #expect(model.conflictingServer(for: "system.ai.slack", of: second) == nil)
@@ -406,12 +401,9 @@ import os
             #expect(model.servers(of: first).isEmpty)
             let replacement = try #require(model.servers(of: second).first)
             #expect(replacement.name == "github")
-            #expect(replacement.id != original.id) // Durable grants bind the registration, so they do not carry over.
-            #expect(!model.settings.allowsScheduledTool(tool, grants: oldGrants))
-            let renewed = Set(AgentMCPSettings.scheduledToolGrants(
-                [tool], connections: model.settings.mcpConnectionIDs, servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(tool, grants: renewed))
+            #expect(replacement.id != original.id)
+            // Event sources bind the registration, so they do not carry over to the replacement.
+            #expect(model.settings.connectionID(for: "github").map { $0 != oldConnection } == true)
             #expect(AgentMCPSettings.load(defaults: defaults).servers.map(\.name) == ["github"])
         }
 
@@ -420,11 +412,7 @@ import os
             let (model, _) = try Self.model(Self.runtime(commands: OSAllocatedUnfairLock(initialState: [])))
             try model.saveDirectServer(name: "slack", .init(command: "slack-mcp"))
             let direct = try #require(model.directServers.first)
-            let tool = "mcp__slack__search"
-            let oldGrants = Set(AgentMCPSettings.scheduledToolGrants(
-                [tool], connections: model.settings.mcpConnectionIDs, servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(tool, grants: oldGrants))
+            let oldConnection = try #require(model.settings.connectionID(for: "slack"))
             #expect(model.conflictingServer(for: "system.ai.slack", of: Self.legacyWorkspace) == direct)
             try model.enableService("system.ai.slack", of: Self.legacyWorkspace, replacing: direct)
             let kept = try #require(model.directServers.first)
@@ -432,12 +420,7 @@ import os
             #expect(kept.direct?.isEnabled == false)
             #expect(kept.direct?.command == "slack-mcp")
             #expect(model.servers(of: Self.legacyWorkspace).map(\.name) == ["slack"])
-            #expect(!model.settings.allowsScheduledTool(tool, grants: oldGrants))
-            #expect(!model.settings.allowsScheduledTool(tool, grants: [tool]))
-            let renewed = Set(AgentMCPSettings.scheduledToolGrants(
-                [tool], connections: model.settings.mcpConnectionIDs, servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(tool, grants: renewed))
+            #expect(model.settings.connectionID(for: "slack").map { $0 != oldConnection } == true)
         }
 
         @Test
@@ -459,29 +442,6 @@ import os
             #expect(settings.defaultName(for: "main.default.foo__-bar") == "foo_bar")
             #expect(settings.defaultName(for: "main.default.foo-", taken: ["foo_"]) == "foo_2")
             #expect(settings.defaultName(for: "main.default.-", taken: ["_"]) == "_2")
-        }
-
-        @Test(arguments: ["mail__work", "mail_"], [false, true])
-        func scheduledToolsRejectOverlappingServerNames(other: String, gateway: Bool) throws {
-            let provider = try AgentMCPProvider(workspaceURL: #require(URL(string: "https://example.com")))
-            let settings = AgentMCPSettings(providers: [provider], servers: [
-                .init(id: .v7(), name: "mail", providerID: nil, service: "mail", direct: .init(command: "mail-mcp")),
-                .init(
-                    id: .v7(),
-                    name: other,
-                    providerID: gateway ? provider.id : nil,
-                    service: other,
-                    direct: gateway ? nil : .init(command: "work-mcp")
-                ),
-            ])
-            let tool = "mcp__\(other)__read"
-            let grants = AgentMCPSettings.scheduledToolGrants([tool], connections: settings.mcpConnectionIDs, servers: settings.scheduledServers)
-            #expect(grants.isEmpty)
-            #expect(AgentMCPSettings.scheduledServer(for: tool, servers: settings.scheduledServers) == nil)
-            let stale = Set([tool] + settings.mcpConnectionIDs.values.map { "connection|\(tool)|\($0)" })
-            #expect(!settings.allowsScheduledTool(tool, grants: stale))
-            #expect(AgentMCPSettings.scheduledServer(for: "mcp__mail__write", servers: settings.scheduledServers) == "mail")
-            #expect(settings.piServers.count == 2) // Legacy registration data is retained.
         }
 
         @Test
@@ -745,39 +705,6 @@ import os
         @Test(arguments: ["0", "443", "65535"])
         func directHTTPAcceptsValidPorts(_ port: String) {
             #expect(AgentMCPDirectConfiguration(transport: .http, url: "https://example.com:\(port)/mcp").error == nil)
-        }
-
-        @Test
-        func scheduledDirectToolsRequireTheirApprovedConnection() throws {
-            let (model, _) = try Self.model(Self.runtime(commands: OSAllocatedUnfairLock(initialState: [])))
-            try model.saveDirectServer(name: "mail", .init(command: "mcp", env: ["TENANT": "first"]))
-            let name = "mcp__mail__read"
-            let grants = Set(AgentMCPSettings.scheduledToolGrants(
-                [name, "mcp__dahlia__get_meetings"],
-                connections: model.settings.mcpConnectionIDs,
-                servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(name, grants: grants))
-            #expect(!model.settings.allowsScheduledTool(name, grants: [name]))
-            #expect(model.settings.allowsScheduledTool("mcp__dahlia__get_meetings", grants: grants))
-            let server = try #require(model.directServers.first)
-            model.setDirectServer(server, enabled: false)
-            #expect(!model.settings.allowsScheduledTool(name, grants: grants))
-            model.setDirectServer(server, enabled: true)
-            #expect(model.settings.allowsScheduledTool(name, grants: grants))
-            try model.saveDirectServer(name: "mail", .init(command: "mcp", env: ["TENANT": "second"]), replacing: server)
-            #expect(!model.settings.allowsScheduledTool(name, grants: grants))
-            let edited = try #require(model.directServers.first)
-            let renewed = Set(AgentMCPSettings.scheduledToolGrants(
-                [name],
-                connections: model.settings.mcpConnectionIDs,
-                servers: model.settings.scheduledServers
-            ))
-            #expect(model.settings.allowsScheduledTool(name, grants: renewed))
-            model.remove(edited)
-            #expect(!model.settings.allowsScheduledTool(name, grants: renewed))
-            try model.saveDirectServer(name: "mail", .init(command: "mcp", env: ["TENANT": "second"]))
-            #expect(!model.settings.allowsScheduledTool(name, grants: renewed))
         }
 
         @Test

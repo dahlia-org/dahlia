@@ -4,7 +4,7 @@
 状態: 段階0〜2を実装・自動検証済み（[仕様](../spec/desktop/always-on-agent.md) は 2026-11-19 にユーザー承認済み、[段階0の結果](#段階0の結果)）。実アプリでの設定画面の確認と、実際の Source での取り込みのトークン量の計測が残る。段階3以降は [Dahlia Bot（AI 秘書）](2026-11-23-dahlia-bot-secretary.md)に移した。
 前提: アプリ起動中だけ動く。常駐 daemon とクラウド実行は作らない。
 
-この計画は、[定期エージェントの仕様](../spec/desktop/scheduled-agent-scope.md) と PRODUCT.md の T4 が禁じていた
+この計画は、定期エージェントの仕様（現在はエージェントのタイマーに置き換え） と PRODUCT.md の T4 が禁じていた
 「外部への書き込み」を含む。それを認める [仕様](../spec/desktop/always-on-agent.md) は承認済みで、PRODUCT.md と定期エージェントの仕様 も更新した。
 
 ## 目的

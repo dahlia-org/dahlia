@@ -222,7 +222,7 @@ export default async function (pi: any) {
     },
     learn: mode !== "chat" ? false : {
       agent: "Dahlia",
-      tools: ["bash", "read", "ls", "write", "edit", "cronjob", "memory", "skill_view", "skill_manage"],
+      tools: ["bash", "read", "ls", "write", "edit", "memory", "skill_view", "skill_manage"],
     },
   });
 
@@ -255,12 +255,12 @@ export default async function (pi: any) {
       blockedThisRun = true;
       return { block: true, reason };
     };
-    const approve = async (ctx: any, name: string, payload: any, confirmFullAccess = false) => {
+    const approve = async (ctx: any, name: string, payload: any) => {
       // Use the same native bounds and registered-server checks for AI, manual and Full access decisions.
       if (await bridge(ctx, "approvalCheck", payload) !== true) return block("This tool call cannot be approved.");
       // Dahlia owns the approval mode; asking per call applies a change made during the turn to the next tool.
       const approvalMode = await bridge(ctx, "approvalMode", {});
-      if (approvalMode === "fullAccess" && !confirmFullAccess) return;
+      if (approvalMode === "fullAccess") return;
       let reason: string | undefined = payload.reason;
       if (approvalMode === "autoReview") {
         const model = await bridge(ctx, "reviewModel", {});
@@ -278,7 +278,7 @@ export default async function (pi: any) {
       if (decision !== "accept") return block("The user declined this tool call.");
       return;
     };
-    registerLearningTools(pi, bridge, approve, mcpExtension);
+    registerLearningTools(pi, bridge);
     if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
@@ -408,9 +408,6 @@ export default async function (pi: any) {
       if (profile === "review" && !["memory", "skills_list", "skill_view", "skill_manage"].includes(name)) {
         return block("This tool is unavailable during background review.");
       }
-      if (profile === "scheduled" && !["read", "ls", "skills_list", "skill_view"].includes(name) && !name.startsWith("mcp__")) {
-        return block("Scheduled tasks can only read approved sources.");
-      }
       if (profile === "intake") {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
@@ -482,13 +479,6 @@ export default async function (pi: any) {
         const isCanvas = server === "dahlia" && name === canvasTool;
         if (profile === "bot" && !isCanvas) {
           return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
-        }
-        if (profile === "scheduled") {
-          const allowed = new Set<string>(JSON.parse(env.DAHLIA_PI_ALLOWED_TOOLS ?? "[]"));
-          if (!readOnly || !allowed.has(name)) return block("This tool was not approved for this schedule.");
-          // Native validation binds each call to the still-running immutable profile and approval revision.
-          const permitted = await bridge(ctx, "scheduledTool", { name, readOnly });
-          return permitted === true ? undefined : block("This scheduled tool is no longer available.");
         }
         if (readOnly) return;
         const payload = { kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input };

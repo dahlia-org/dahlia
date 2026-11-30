@@ -135,11 +135,8 @@ extension ChatThreadStore {
             if !text.isEmpty {
                 try db.execute(
                     sql: "UPDATE chat_runs SET resultExcerpt = ? WHERE id = ?",
-                    arguments: [String(text.prefix(run.origin == "schedule" ? 8000 : Self.resultExcerptLimit)), run.id]
+                    arguments: [String(text.prefix(Self.resultExcerptLimit)), run.id]
                 )
-            }
-            if run.origin == "schedule", !text.isEmpty {
-                try db.execute(sql: "UPDATE chat_schedule_fires SET resultKind=? WHERE runID=?", arguments: [AgentSchedule.result(text), run.id])
             }
             try db.execute(sql: "UPDATE chat_threads SET updatedAt = ? WHERE id = ?", arguments: [Date(), run.threadID])
         }

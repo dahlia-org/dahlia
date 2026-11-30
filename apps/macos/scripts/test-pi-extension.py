@@ -531,7 +531,7 @@ def web_access_regression(pi, package=None):
                                 fetch(urls=["https://example.com", "file:///etc/hosts"]), fetch(url="https://example.com", auth=True),
                                 tool_names="mcp__dahlia_web_access__*", web_access=web.name)
         assert results[0] == "FETCHED" and all("only fetches" in result for result in results[1:]), results
-        for profile in ("scheduled", "review"):
+        for profile in ("review",):
             _, results, _, _ = chat(fetch(url="https://example.com"), profile=profile,
                                     tool_names="mcp__dahlia_web_access__*", web_access=web.name)
             assert "FETCHED" not in results[0], results
@@ -733,50 +733,6 @@ def omnigent_approval_regression(pi):
     print("PASS: Omnigent approval names the immutable workspace; declining never dispatches the task")
 
 
-def schedule_approval_regression(pi):
-    """Real Pi must review Dahlia's effective schedule before committing it."""
-    effective = {"action": "create", "prompt": "Read saved meetings", "schedule": "30m",
-                 "skills": ["meeting-reviewer"], "approved_read_only_tools": ["mcp__dahlia__get_meetings"], "revision": 2}
-    challenge = {"request_id": "frozen-schedule", "approval": {
-        "kind": "mcpToolCall", "server": "dahlia", "tool": "cronjob", "arguments": effective}}
-    for mode, risk, outcome, decision, allowed, asks in [
-        ("autoReview", "low", "allow", "decline", True, False),
-        ("autoReview", "high", "deny", "accept", True, True),
-        ("autoReview", "high", "deny", "decline", False, True),
-        ("autoReview", "critical", "deny", "accept", False, False),
-        ("autoReview", "unknown", "deny", "decline", False, True),
-        ("ask", None, None, "accept", True, True),
-        ("fullAccess", None, None, "decline", False, True),
-    ]:
-        steps = [{"tool": "cronjob", "args": {"action": "update", "job_id": "saved"}}]
-        if risk:
-            steps.append({"text": json.dumps({"risk_level": risk, "user_authorization": "high",
-                                             "outcome": outcome, "rationale": "SCHEDULE_REVIEW"})})
-            if risk == "unknown":
-                steps[-1] = {"error": "invalid API key"}
-        steps.append({"text": "done"})
-        requests, results, bridge, _ = run(
-            pi, "chat", steps, ["--no-session", "--tools", "cronjob"], {},
-            approval_mode=mode, approval=decision,
-            bridge_answers={"cronjob": challenge, "cronjobCommit": {"success": allowed}})
-        commits = [payload for method, payload in bridge if method == "cronjobCommit"]
-        assert commits == [{"request_id": "frozen-schedule", "approved": allowed}], (mode, risk, results, bridge)
-        approvals = [payload for method, payload in bridge if method == "approval"]
-        assert bool(approvals) == asks, (mode, risk, bridge)
-        if approvals:
-            assert approvals[0]["arguments"] == effective, approvals
-        if risk:
-            assert "Read saved meetings" in json.dumps(requests[1]["body"]), requests
-            assert "approved_read_only_tools" in json.dumps(requests[1]["body"]), requests
-        else:
-            assert not any(method == "reviewModel" for method, _ in bridge), bridge
-    # Listing never enters the gate.
-    _, _, bridge, _ = run(pi, "chat", [{"tool": "cronjob", "args": {"action": "list"}}, {"text": "done"}],
-                          ["--no-session", "--tools", "cronjob"], {}, bridge_answers={"cronjob": []})
-    assert not any(method in {"approvalMode", "approval", "cronjobCommit"} for method, _ in bridge), bridge
-    print("PASS: schedule approval modes, review fallback, critical denial, frozen revision and read-only listing")
-
-
 def scoped_mcp_startup(pi):
     with tempfile.TemporaryDirectory() as temporary:
         marker = Path(temporary) / "selected-started.txt"
@@ -958,7 +914,6 @@ def main():
     if args.only_web_access:
         web_access_regression(pi, web_access_package)
         return
-    schedule_approval_regression(pi)
     if args.only_schedules:
         return
     thread_tools(pi)
@@ -1020,28 +975,20 @@ def main():
         def chat(*steps, **options):
             profile = options.pop("profile", "interactive")
             names = options.pop("tool_names", CHAT_ARGUMENTS[-1])
-            isolated = dict(environment, DAHLIA_PI_PROFILE=profile, DAHLIA_PI_MEMORY_ENABLED="1",
-                            DAHLIA_PI_ALLOWED_TOOLS=json.dumps(["mcp__dahlia__get_meetings"]))
+            isolated = dict(environment, DAHLIA_PI_PROFILE=profile, DAHLIA_PI_MEMORY_ENABLED="1")
             web_access = options.pop("web_access", None)
             return run(pi, "chat", [*steps, {"text": "done"}], [*CHAT_ARGUMENTS[:-2], "--tools", names], isolated,
                        web_access=web_access, **options)
 
         # Immutable execution profiles remain ceilings even under fullAccess and when a forbidden schema is advertised.
-        for profile in ("scheduled", "review"):
+        for profile in ("review", "intake"):
             _, results, bridge_calls, _ = chat({"tool": "bash", "args": {"command": "echo FORBIDDEN"}},
                                               profile=profile, approval_mode="fullAccess")
-            assert "FORBIDDEN" not in results[0] and ("unavailable" in results[0] or "only read" in results[0]), results
+            assert "FORBIDDEN" not in results[0] and ("unavailable" in results[0] or "can only read" in results[0]), results
             assert not any(method == "approval" for method, _ in bridge_calls), bridge_calls
-        _, results, bridge_calls, _ = chat({"tool": "memory", "args": {"target": "user", "operations": [{"action": "add", "content": "User prefers Japanese"}]}},
-                                          profile="scheduled", tool_names="memory", approval_mode="fullAccess")
-        assert "only read" in results[0] and not any(method == "memory" for method, _ in bridge_calls), (results, bridge_calls)
         _, results, bridge_calls, _ = chat({"tool": "memory", "args": {"target": "user", "operations": [{"action": "add", "content": "User prefers Japanese"}]}},
                                           tool_names="memory", bridge_answers={"memory": {"success": True}})
         assert any(method == "memory" for method, _ in bridge_calls), (results, bridge_calls)
-        _, results, bridge_calls, _ = chat({"tool": "mcp__dahlia__update_meeting"}, profile="scheduled", approval_mode="fullAccess")
-        assert "not approved" in results[0] and "MCP_OK" not in results[0], results
-        _, results, bridge_calls, _ = chat({"tool": "mcp__dahlia__get_meetings"}, profile="scheduled", bridge_answers={"scheduledTool": True})
-        assert "MCP_OK" in results[0] and any(method == "scheduledTool" for method, _ in bridge_calls), (results, bridge_calls)
 
         # Budget exhaustion must abort Pi; throwing from a hook alone is logged and ignored by Pi.
         memory_call = {"tool": "memory", "args": {"target": "user", "operations": [{"action": "add", "content": "Synthetic fact"}]}}
@@ -1132,12 +1079,11 @@ def main():
                     == ["approvalCheck"], (profile, mode, bridge)
             _, results, _, _ = chat(canvas, profile=profile, bridge_answers={"approvalCheck": False})
             assert "cannot be approved" in results[0] and "MCP_OK" not in results, (profile, results)
-        # Agents still only read Dahlia's other tools, and intake and schedules cannot draw.
+        # Agents still only read Dahlia's other tools, and intake cannot draw.
         _, results, _, _ = chat({"tool": "mcp__dahlia__update_meeting"}, profile="bot", approval_mode="fullAccess")
         assert "only reads" in results[0] and "MCP_OK" not in results, results
-        for profile in ("intake", "scheduled"):
-            _, results, bridge, _ = chat(canvas, profile=profile, approval_mode="fullAccess")
-            assert "MCP_OK" not in results and not any(method == "approvalCheck" for method, _ in bridge), (profile, results)
+        _, results, bridge, _ = chat(canvas, profile="intake", approval_mode="fullAccess")
+        assert "MCP_OK" not in results and not any(method == "approvalCheck" for method, _ in bridge), results
 
         # Native preflight rejection stops every approval mode before review or execution.
         for mode in ("ask", "autoReview", "fullAccess"):
@@ -1302,14 +1248,6 @@ def main():
     assert authorizations and set(authorizations) == {"Bearer mcp-access-1"}, authorizations
     assert not foreign, foreign
     assert results == ["GATEWAY_OK"] and not any(method == "approval" for method, _ in bridge), (results, bridge)
-    # The native schedule service freezes these discovered tools into approved_read_only_tools after approval.
-    for action in ("create", "update", "resume"):
-        _, _, schedule_bridge, _ = gateway_chat(
-            {"tool": "cronjob", "args": {"action": action}},
-            arguments=["--no-session", *CHAT_EXTENSIONS, "--tools", "cronjob,mcp__gmail__*"],
-            bridge_answers={"cronjob": {}})
-        payloads = [payload for method, payload in schedule_bridge if method == "cronjob"]
-        assert len(payloads) == 1 and payloads[0]["_readOnlyTools"] == ["mcp__gmail__search_messages"], schedule_bridge
     _, results, bridge, _ = gateway_chat({"tool": "mcp__gmail__send_message"}, approval="decline")
     approvals = [payload for method, payload in bridge if method == "approval"]
     assert [(p["server"], p["tool"]) for p in approvals] == [("gmail", "send_message")], bridge

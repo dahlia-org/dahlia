@@ -888,23 +888,20 @@
 "help.howItWorks.modes.map.result" = "Results";
 "help.howItWorks.modes.map.same" = "Shared work capabilities";
 "help.howItWorks.modes.map.differences" = "Approvals and thread tools differ";
-"help.howItWorks.modes.map.scheduledCaption" = "Checks at set times";
 "help.howItWorks.modes.map.intakeCaption" = "Turns new items into events";
 "help.howItWorks.modes.map.agentCaption" = "Routes events and requests";
 "help.howItWorks.modes.map.worker" = "Worker";
 "help.howItWorks.modes.map.workerCaption" = "Does the handed-off work";
 "help.howItWorks.modes.map.chat" = "Chat";
 "help.howItWorks.modes.map.chatCaption" = "Talks with you";
-"help.howItWorks.modes.map.body" = "Intake only reads new items and turns them into events, and the agent reads them and routes the work; neither writes to other services. Workers do the actual work with the same core capabilities as chat. Chat uses its chosen approval mode. The agent's Workers setting limits how permissive a task can be; a stricter mode chosen in the task thread still applies. While handling handed-off work, a worker can only read threads; it cannot create children or manage other threads. A subagent that a chat creates with delegate_task has the same thread-tool limits, and its approval mode cannot be more permissive than its parent's. A scheduled run reads with its approved tools at the scheduled time and delivers the result to a view-only thread.";
+"help.howItWorks.modes.map.body" = "Intake only reads new items and turns them into events, and the agent reads them and routes the work; neither writes to other services. Workers do the actual work with the same core capabilities as chat. Chat uses its chosen approval mode. The agent's Workers setting limits how permissive a task can be; a stricter mode chosen in the task thread still applies. While handling handed-off work, a worker can only read threads; it cannot create children or manage other threads. A subagent that a chat creates with delegate_task has the same thread-tool limits, and its approval mode cannot be more permissive than its parent's. An agent's schedule only puts an event in its inbox at each time; it touches neither other services nor Dahlia's data.";
 "help.howItWorks.modes.matrix.title" = "What each can use";
 "help.howItWorks.modes.row.chat" = "Chat and workers";
 "help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed; memory must be on. Writes follow the approval mode. Workers only read threads";
 "help.howItWorks.modes.row.agentCaption" = "Reads meetings and calendar events; can draw a meeting’s Canvas. Keeps its own memory, and changes the shared memory only from your messages. Files only in its home, no commands. Hands work to workers as tasks";
 "help.howItWorks.modes.row.intakeCaption" = "Runs per source while the app is open. Reads its one source and uses only the intake procedure";
-"help.howItWorks.modes.row.scheduledCaption" = "Runs at the scheduled time while the app is open. Only reads, with the approved tools";
 "help.howItWorks.modes.column.agent" = "Agent";
 "help.howItWorks.modes.column.intake" = "Intake";
-"help.howItWorks.modes.column.scheduled" = "Scheduled run";
 "help.howItWorks.modes.row.files" = "Files";
 "help.howItWorks.modes.row.dahlia" = "Meetings";
 "help.howItWorks.modes.row.connectors" = "MCP";
@@ -918,7 +915,7 @@
 "help.howItWorks.modes.access.none" = "No";
 "help.howItWorks.modes.other.title" = "Other AI work";
 "help.howItWorks.modes.other.body" = "Summaries and image analysis use only the material they are given, such as the transcript, notes, and screenshots, with no tools, MCPs, or skills. The review after a conversation only tidies memory and skills.";
-"help.howItWorks.modes.note" = "An agent's SOUL.md decides what it does. While you record, automatic agent runs, intake, and scheduled runs do not start. Tasks an agent hands off still run. You can still send messages in chat or to an agent.";
+"help.howItWorks.modes.note" = "An agent's SOUL.md decides what it does. While you record, automatic agent runs and intake do not start. Tasks an agent hands off still run. You can still send messages in chat or to an agent.";
 "help.howItWorks.mcp.setupTitle" = "How to connect";
 "help.howItWorks.mcp.setupBody" = "Choose your AI app under Dahlia MCP in Settings to see the command or configuration to register. Copy it into the AI app.";
 "help.howItWorks.mcp.openSettings" = "Open Dahlia MCP Settings";
@@ -2021,7 +2018,6 @@
 
 // Pi learning and scheduled tasks
 "settings.agents.learning.agentMemory" = "Memory";
-"settings.agents.learning.agentSchedules" = "Schedules";
 "settings.agents.learning.agentMemoryEnabled" = "Use memory";
 "settings.skills.skillsTabReadOnly" = "Bundled & packages";
 "settings.skills.agentSkillHistory" = "Change history";
@@ -2124,22 +2120,9 @@
 "settings.agents.learning.agentLearningApplied" = "Applied";
 "settings.agents.learning.agentLearningClosed" = "Closed";
 "settings.agents.learning.agentLearningUpdated" = "Automatic learning updated memory or skills. Review the changes in Settings → Memory and Settings → Skills.";
-"settings.agents.learning.agentScheduleApproval" = "Confirm this autonomous read-only schedule";
 "settings.agents.learning.agentScheduleReadOnly" = "This thread contains scheduled results and is read-only. Start a new chat and reference this thread to discuss a result.";
-"settings.agents.learning.agentScheduleResultReady" = "A scheduled result is ready.";
-"settings.agents.learning.agentScheduleUnread" = "Unread scheduled result";
-"settings.agents.learning.agentScheduleHelp" = "Ask the chat to create a schedule. Tasks run read-only while this app is open and recording is stopped. Missed executions are combined into one.";
-"settings.agents.learning.agentSchedulesEmpty" = "No schedules";
-"settings.agents.learning.agentSchedulePause" = "Pause";
-"settings.agents.learning.agentScheduleResume" = "Resume";
-"settings.agents.learning.agentScheduleRun" = "Run now";
-"settings.agents.learning.agentScheduleOpen" = "Open results";
-"settings.agents.learning.agentScheduleNotify" = "Notify when a result arrives";
-"settings.agents.learning.agentScheduleWaitingRecording" = "Waiting for recording to finish";
 "settings.agents.learning.agentSkillLock" = "Lock skill";
 
-"settings.agents.learning.delivered" = "Result ready";
-"settings.agents.learning.silent" = "No notification";
 
 "settings.agents.learning.previewLimit" = "Preview limited to 12,000 characters. Full contents remain saved.";
 
@@ -2269,6 +2252,13 @@
 "bots.taskDismissed" = "Dismissed";
 "bots.taskActive" = "In progress";
 "bots.soulHelp" = "Standing instructions for this agent, which decide what it does. It rewrites them when you ask it to in the conversation, and always asks you to approve the change first.";
+"bots.timers" = "Schedules";
+"bots.timers.help" = "Ask this agent in its conversation to make a repeating schedule. At each time an event arrives in its inbox and the agent handles it. Schedules run only while the app is open; times missed while it was closed are combined into one. Times follow your current time zone.";
+"bots.timers.empty" = "No schedules. Ask in the conversation, for example: “every weekday at 9, …”.";
+"bots.timers.run" = "Run now";
+"bots.timers.paused" = "Paused";
+"bots.timers.next" = "Next: %@";
+"bots.timers.deleteConfirmation" = "Delete the schedule “%@”?";
 "bots.languageHelp" = "The language this agent mainly uses. Auto follows the conversation. Changes take effect on the next turn.";
 "bots.soulEmpty" = "Nothing written yet.";
 "bots.showInFinder" = "Show in Finder";
@@ -2349,7 +2339,6 @@
 
 "Skip and continue" = "Skip and continue";
 
-"settings.agents.mcpDirectConnectionChanged" = "A connector changed during approval. Review the schedule again.";
 
 "settings.agents.mcpDirectInputMode" = "Input mode";
 "settings.agents.mcpDirectForm" = "Form";

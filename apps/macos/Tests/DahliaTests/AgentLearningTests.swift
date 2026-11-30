@@ -235,80 +235,6 @@
             #expect(try service.changes(account: "a").count == 100)
         }
 
-        @Test(arguments: [false, true])
-        func oneShotRemovalDoesNotRevalidateItsFireDate(fired: Bool) throws {
-            let db = try database()
-            let service = AgentScheduleService(dbQueue: db)
-            let now = Date(timeIntervalSince1970: 1_800_000_000)
-            let fire = now.addingTimeInterval(60)
-            _ = try service.execute(.object([
-                "action": .string("create"), "schedule": .string(ISO8601DateFormatter().string(from: fire)),
-                "prompt": .string("Read items"),
-            ]), account: "a", approved: true, tools: [], now: now)
-            let saved = try #require(try service.list(account: "a").first)
-            let removalTime = fired ? fire.addingTimeInterval(1) : now
-            if fired {
-                try service.tick(account: "a", now: removalTime)
-                #expect(try service.record(id: saved.id, account: "a").nextFireAt == nil)
-            }
-            let removal: JSONValue = .object(["action": .string("remove"), "job_id": .string(saved.id)])
-            #expect(throws: (any Error).self) {
-                try service.execute(removal, account: "b", approved: false, tools: [], now: removalTime)
-            }
-            _ = try service.execute(removal, account: "a", approved: false, tools: [], now: removalTime)
-            #expect(try service.list(account: "a").isEmpty)
-            try db.read { db throws in
-                #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM chat_schedule_fires") == 0)
-                #expect(try ChatThreadRecord.fetchOne(db, key: saved.threadID) != nil)
-                if fired {
-                    #expect(try ChatRunRecord.fetchOne(db, sql: "SELECT * FROM chat_runs WHERE threadID=?", arguments: [saved.threadID])?
-                        .status == "interrupted")
-                }
-            }
-        }
-
-        @Test func scheduleActivationRejectsAnUnseenRevision() throws {
-            let service = try AgentScheduleService(dbQueue: database())
-            _ = try service.execute(
-                .object(["action": .string("create"), "schedule": .string("30m"), "prompt": .string("Original")]),
-                account: "a",
-                approved: true,
-                tools: []
-            )
-            let created = try #require(try service.list(account: "a").first)
-            _ = try service.execute(.object(["action": .string("pause"), "job_id": .string(created.id)]), account: "a", approved: false, tools: [])
-            let displayed = try service.record(id: created.id, account: "a")
-            _ = try service.execute(
-                .object(["action": .string("update"), "job_id": .string(created.id), "prompt": .string("Unseen")]),
-                account: "a",
-                approved: false,
-                tools: []
-            )
-            let resume: JSONValue = .object(["action": .string("resume"), "job_id": .string(created.id)])
-            #expect(throws: (any Error).self) {
-                try service.execute(
-                    resume,
-                    account: "a",
-                    approved: true,
-                    tools: [],
-                    expectedRevision: displayed.revision
-                )
-            }
-            let current = try service.record(id: created.id, account: "a")
-            #expect(!current.enabled)
-            _ = try service.execute(resume, account: "a", approved: true, tools: [], expectedRevision: current.revision)
-            #expect(throws: (any Error).self) {
-                try service.execute(
-                    .object(["action": .string("update"), "job_id": .string(created.id), "prompt": .string("Stale approval")]),
-                    account: "a",
-                    approved: true,
-                    tools: [],
-                    expectedRevision: current.revision
-                )
-            }
-            #expect(try service.record(id: created.id, account: "a").prompt == "Unseen")
-        }
-
         @Test func originalPromptsAndThreatPatternsLoad() throws {
             #expect(HermesLearning.count(HermesLearning.prompts["memory_review_prompt"] ?? "") == 1477)
             #expect(HermesLearning.count(HermesLearning.prompts["skill_review_prompt"] ?? "") == 9186)
@@ -325,127 +251,27 @@
             }
         }
 
-        @Test func advertisedScheduleExamplesAreAcceptedByTheNativeParser() throws {
-            let data = try Data(contentsOf: PiBundle.resourceURL("hermes/tools.json"))
-            let schemas = try JSONDecoder().decode([DahliaRuntimeSupport.JSONValue].self, from: data)
-            let schema = try #require(schemas.first { $0.objectValue?["name"]?.stringValue == "cronjob" }?.objectValue)
-            let description = try #require(schema["parameters"]?.objectValue?["properties"]?.objectValue?["schedule"]?.objectValue?["description"]?
-                .stringValue)
-            let examples = description.matches(of: /'([^']+)'/).map { String($0.1) }
-            #expect(!examples.isEmpty)
-            for example in examples {
-                _ = try AgentSchedule.parse(example)
-            }
-        }
-
-        @Test func scheduleParsesAndCoalescesDaylightSaving() throws {
+        @Test func scheduleParsesIntervalsAndWeekdayTimesOnly() throws {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
             let now = try #require(ISO8601DateFormatter().date(from: "2026-03-07T15:00:00Z"))
-            #expect(try AgentSchedule.parse("every 2h", now: now) == .interval(7200))
-            #expect(throws: (any Error).self) {
-                try AgentSchedule.parse("1m", now: now)
+            #expect(try AgentSchedule.parse("every 2h") == .interval(7200))
+            for rejected in ["1m", "0 9 * * *", "2026-03-09T09:00", "weekends at 9am", "monday and thursday 9am", "9am JST"] {
+                #expect(throws: (any Error).self) { try AgentSchedule.parse(rejected) }
             }
-            #expect(throws: (any Error).self) {
-                try AgentSchedule.parse("0 9 * * *", now: now)
+            for accepted in ["30m", "every 2h", "every 1d", "daily at 9am", "every day at 18:30", "every monday 9am", "weekdays at 9am", "daily at 8:30"] {
+                _ = try AgentSchedule.parse(accepted)
             }
-            let schedule = try AgentSchedule.parse("weekdays at 9am", now: now, calendar: calendar)
+            let schedule = try AgentSchedule.parse("weekdays at 9am")
             let next = try #require(schedule.next(after: now, calendar: calendar))
             #expect(calendar.component(.weekday, from: next) == 2)
             #expect(calendar.component(.hour, from: next) == 9)
-            #expect(try AgentSchedule.parse("2026-03-09T09:00", now: now, calendar: calendar).next(after: now) != nil)
-        }
-
-        @Test(arguments: ["[SILENT]", "no_reply", "report\nSILENT", "NO REPLY\nreport", " [silent] "])
-        func silenceMatchesHermes(_ response: String) { #expect(AgentSchedule.result(response) == "silent") }
-        @Test func embeddedSilenceAndFailures() {
-            #expect(AgentSchedule.result("The token [SILENT] is documented") == "delivered")
-            #expect(AgentSchedule.result("[CRON_FAILURE]\ndetails") == "failed")
-            #expect(AgentSchedule.result("details\n[CRON_FAILURE]") == "delivered")
-        }
-
-        @Test func everyQueuedInterruptionReleasesTheScheduleFire() throws {
-            for path in ["single", "bulk", "status"] {
-                let db = try database()
-                let service = AgentScheduleService(dbQueue: db)
-                let store = ChatThreadStore(dbQueue: db)
-                _ = try service.execute(
-                    .object(["action": .string("create"), "schedule": .string("30m"), "prompt": .string("Read items")]),
-                    account: "a",
-                    approved: true,
-                    tools: []
-                )
-                let row = try #require(try service.list(account: "a").first)
-                let runNow: JSONValue = .object(["action": .string("run"), "job_id": .string(row.id)])
-                _ = try service.execute(runNow, account: "a", approved: false, tools: [])
-                let run = try #require(try store.queuedRuns(accountID: "a").first)
-                switch path {
-                case "single": try store.interruptQueuedRun(run.id)
-                case "bulk": try store.interruptQueuedRuns(accountID: "a", threadID: row.threadID)
-                default: try store.setRunStatus(run.id, status: "interrupted")
-                }
-                #expect(try db
-                    .read { try String.fetchOne($0, sql: "SELECT status FROM chat_schedule_fires WHERE runID=?", arguments: [run.id]) } ==
-                    "interrupted")
-                _ = try service.execute(runNow, account: "a", approved: false, tools: [])
-                let next = try #require(try store.queuedRuns(accountID: "a").first)
-                #expect(next.id != run.id)
-                _ = try service.execute(.object(["action": .string("pause"), "job_id": .string(row.id)]), account: "a", approved: false, tools: [])
-                #expect(try db
-                    .read { try String.fetchOne($0, sql: "SELECT status FROM chat_schedule_fires WHERE runID=?", arguments: [next.id]) } == "skipped")
-            }
         }
 
         @Test func profileCeilingsIgnoreApprovalMode() {
-            for tool in ["bash", "write", "edit", "memory", "skill_manage", "cronjob", "thread_launch", "delegate_task"] {
-                #expect(!PiExecutionProfile.scheduled.allows(tool, readOnly: true))
-            }
-            #expect(PiExecutionProfile.scheduled.allows("mcp__mail__read", readOnly: true))
-            #expect(!PiExecutionProfile.scheduled.allows("mcp__mail__send"))
             #expect(!PiExecutionProfile.review.allows("read"))
             #expect(PiExecutionProfile.review.allows("skill_manage"))
         }
 
-        @Test func scheduleApprovalQueueRevisionAndRecovery() throws {
-            let db = try database()
-            let service = AgentScheduleService(dbQueue: db)
-            let now = Date()
-            let create: JSONValue = .object(["action": .string("create"), "schedule": .string("30m"), "prompt": .string("Read new items")])
-            #expect(throws: (any Error).self) {
-                try service.execute(create, account: "a", approved: false, tools: [])
-            }
-            _ = try service.execute(create, account: "a", approved: true, tools: ["mcp__mail__read"], now: now)
-            let row = try #require(try service.list(account: "a").first)
-            try service.tick(account: "a", now: now.addingTimeInterval(86400))
-            try service.tick(account: "a", now: now.addingTimeInterval(172_800))
-            let store = ChatThreadStore(dbQueue: db)
-            let queued = try #require(try store.queuedRuns(accountID: "a").first)
-            #expect(queued.origin == "schedule" && queued.profile == "scheduled")
-            #expect(try store.queuedRuns(accountID: "a").count == 1)
-            try store.recoverInterruptedThreads()
-            #expect(try store.queuedRuns(accountID: "a").count == 1)
-            #expect(try service.allowedTools(runID: queued.id, account: "a") == ["mcp__mail__read"])
-            // A grant saved before get_meeting became get_meetings still permits the renamed tool.
-            try db.write {
-                try $0.execute(sql: "UPDATE chat_schedules SET allowedTools=? WHERE id=?", arguments: [#"["mcp__dahlia__get_meeting"]"#, row.id])
-            }
-            let legacyGrants = try service.allowedTools(runID: queued.id, account: "a")
-            #expect(legacyGrants == ["mcp__dahlia__get_meetings"])
-            #expect(AgentMCPSettings().allowsScheduledTool("mcp__dahlia__get_meetings", grants: Set(legacyGrants)))
-            try db.write {
-                try $0.execute(sql: "UPDATE chat_schedules SET allowedTools=? WHERE id=?", arguments: [#"["mcp__mail__read"]"#, row.id])
-            }
-            _ = try service.execute(.object(["action": .string("pause"), "job_id": .string(row.id)]), account: "a", approved: false, tools: [])
-            #expect(try !service.validateStart(queued, account: "a"))
-            #expect(try store.queuedRuns(accountID: "a").isEmpty)
-            #expect(throws: (any Error).self) {
-                try service.execute(
-                    .object(["action": .string("resume"), "job_id": .string(row.id)]),
-                    account: "a",
-                    approved: false,
-                    tools: []
-                )
-            }
-        }
     }
 #endif
