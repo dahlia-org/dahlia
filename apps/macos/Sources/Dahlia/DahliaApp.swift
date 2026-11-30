@@ -492,6 +492,11 @@ struct DahliaApp: App {
             recordingCoordinator?.stopRecording()
         }
         MeetingNotificationService.shared.configure(
+            canHandleResponse: { [weak viewModel] in viewModel?.canChangeDisplayedMeeting ?? false },
+            responseAvailability: viewModel.$isRecordingStartPending
+                .combineLatest(viewModel.$isFinalizingRecording)
+                .map { !$0 && !$1 }
+                .eraseToAnyPublisher(),
             onOpenMeeting: { meeting in
                 handleDetectedMeeting(meeting, in: db, startTranscription: false)
             },
