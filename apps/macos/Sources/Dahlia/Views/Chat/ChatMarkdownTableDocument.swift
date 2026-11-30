@@ -19,13 +19,11 @@ extension ChatMarkdownTextDocument {
                 let location = document.length
                 document.append(NSAttributedString(row[columnIndex]))
                 let isLastCell = rowIndex == rows.count - 1 && isLastColumn
-                if !isLastCell {
-                    let separator = isLastColumn ? "\n" : "\t"
-                    document.append(NSAttributedString(
-                        string: "\n",
-                        attributes: [copyReplacementAttribute: separator]
-                    ))
-                }
+                let separator = isLastCell ? "" : isLastColumn ? "\n" : "\t"
+                document.append(NSAttributedString(
+                    string: "\n",
+                    attributes: [copyReplacementAttribute: separator]
+                ))
 
                 let range = NSRange(location: location, length: document.length - location)
                 let cell = NSTextTableBlock(
@@ -57,6 +55,17 @@ extension ChatMarkdownTextDocument {
                 }
             }
         }
+    }
+
+    /// AppKit ignores table and cell margins, so a fixed-height paragraph supplies the gap before the next block.
+    static func appendTableSpacer(to document: NSMutableAttributedString) {
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = paragraphSpacing
+        style.maximumLineHeight = paragraphSpacing
+        document.append(NSAttributedString(
+            string: dividerCharacter,
+            attributes: [.paragraphStyle: style, dividerAttribute: true]
+        ))
     }
 
     private static func textAlignment(
