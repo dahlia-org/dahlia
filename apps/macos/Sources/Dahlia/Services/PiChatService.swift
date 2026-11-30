@@ -781,7 +781,9 @@ actor PiChatService: ChatServicing {
               transcriptDelivery?.isCancelled != true else { throw CancellationError() }
         if run.origin == LiveCanvasTranscript.origin {
             try saveTurnOpening(run, inputs: inputs, notice: notice, model: model, alreadySaved: false, startsFreshSession: false)
-            publishStates()
+            if let message = notice?.objectValue?["content"]?.stringValue {
+                sessions[run.threadID]?.turn?.broadcast.yield(.notice(message: message))
+            }
         }
         // Runtime context is delivered by before_agent_start, after Pi parses commands and templates.
         let preface: [AgentInput] = run.origin == "restart" ? [.text(ChatThreadStore.continuePrompt)] : []

@@ -54,6 +54,32 @@ import GRDB
             #expect(await service.threadStartCount == 1)
         }
 
+        @Test(arguments: [false, true])
+        func liveThreadBindingSurvivesStoppingBeforeStartupAndEviction(recordingStops: Bool) async throws {
+            let (db, workspace, meeting) = try await Task.detached { try Self.liveMeeting() }.value
+            let service = CoordinatorTestChatService(delaysThreadStart: true)
+            let chats = ChatCoordinator(service: service, settings: AppSettings())
+            let live = Self.liveCoordinator()
+            live.start(meetingID: meeting, workspaceID: workspace, dbQueue: db, chatCoordinator: chats, fromStart: true)
+            defer { live.stop() }
+            let session = chats.dockedSession
+            try #require(await pollUntil { await service.isThreadStartWaiting })
+            if recordingStops {
+                await live.recordingDidStop(meetingID: meeting, dbQueue: db)
+            } else {
+                live.stop()
+            }
+            try #require(await pollUntil { !live.hasPendingDeliveries })
+            await service.resumeThreadStart()
+            try #require(await pollUntil { session.backendThreadID != nil && !session.hasPendingGenerationWork })
+            let thread = try #require(session.backendThreadID)
+            chats.newDockedChat()
+            #expect(chats.session(for: session.id) == nil)
+            live.start(meetingID: meeting, workspaceID: workspace, dbQueue: db, chatCoordinator: chats, fromStart: true)
+            #expect(chats.dockedSession.backendThreadID == thread)
+            #expect(await service.threadStartCount == 1)
+        }
+
         private static func liveCoordinator() -> LiveCanvasCoordinator {
             let live = LiveCanvasCoordinator(queueRun: { _, _, _ in .v7() }, runStatus: { _ in "completed" }, withdrawRuns: { _ in })
             live.interval = .milliseconds(1)

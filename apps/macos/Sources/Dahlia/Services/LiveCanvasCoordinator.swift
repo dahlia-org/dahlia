@@ -72,6 +72,7 @@ final class LiveCanvasCoordinator {
     ) {
         guard task == nil else { return }
         if let sessionID = liveSessions[meetingID], let session = chatCoordinator.session(for: sessionID) {
+            trackThread(of: session, meetingID: meetingID)
             if let previousID = chatCoordinator.showLiveSession(sessionID) {
                 MainWindowOpener.shared.openChatWindow(sessionID: previousID)
             }
@@ -82,9 +83,9 @@ final class LiveCanvasCoordinator {
             startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
             return
         }
-        if let threadID = liveThreads[meetingID] ?? deliveries[meetingID]?.thread() {
+        if let threadID = liveThreads[meetingID] {
             let restored = chatCoordinator.restoreLiveSession(threadID: threadID)
-            liveSessions[meetingID] = restored.session.id
+            trackThread(of: restored.session, meetingID: meetingID)
             if let previous = restored.previous { MainWindowOpener.shared.openChatWindow(sessionID: previous) }
             startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { restored.session.backendThreadID }
             return
@@ -95,8 +96,17 @@ final class LiveCanvasCoordinator {
             MainWindowOpener.shared.openChatWindow(sessionID: previousID)
         }
         let session = chatCoordinator.dockedSession
-        liveSessions[meetingID] = session.id
+        trackThread(of: session, meetingID: meetingID)
         startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
+    }
+
+    private func trackThread(of session: ChatSessionModel, meetingID: UUID) {
+        let sessionID = session.id
+        liveSessions[meetingID] = sessionID
+        session.setBackendThreadDidBindHandler { [weak self] threadID in
+            guard let self, liveSessions[meetingID] == sessionID else { return }
+            liveThreads[meetingID] = threadID
+        }
     }
 
     func startFollowing(meetingID: UUID, dbQueue: any DatabaseWriter, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
@@ -193,7 +203,6 @@ final class LiveCanvasCoordinator {
                 continue
             }
             destination = threadID
-            if deliveries[meetingID] === recording { liveThreads[meetingID] = threadID }
             if self.recording === recording { self.threadID = threadID }
             if let run = pending {
                 let status = await runStatus(run.run)

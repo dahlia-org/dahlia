@@ -124,7 +124,8 @@ asks the AI to draw the Canvas, then sends it what was confirmed since its last 
 `<transcript>` blocks (no times or speakers), new screenshots as images, and a recording-stopped notice. The chat shows
 one line per submitted delivery (Received N utterances / 発話 N 件を受け取りました), after image preparation and stop checks.
 It runs under Auto review at low effort, and the AI updates the Canvas as that first request asks. It opens in the side panel, replacing the docked chat, and you can type there to join in.
-Within the current app session, the live thread is reused even after its chat view is closed. If the opening request fails
+Within the current app session, the live thread is reused even after its chat view is closed, including when its opening
+finishes with receiving turned off. If the opening request fails
 before creating a thread, enabling updates again retries it; an opening already in progress is reused.
 Turned on during a recording that already saves its speech, or with Draw Live / ライブで描く in the Canvas tab's empty
 state, it starts at once from the speech saved so far (screenshots from then on); otherwise it says Available from the
