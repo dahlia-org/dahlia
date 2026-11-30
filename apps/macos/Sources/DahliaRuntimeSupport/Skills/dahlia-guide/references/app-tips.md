@@ -7,6 +7,16 @@ choose among; Cloud Storage / クラウドストレージ: the Drive folder and 
 (Models, Connectors, Skills, Memory, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
+Each setting's ID, values, default, and whether AI chat may change it are in `settings.md`. AI chat changes only
+display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
+leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
+Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
+and active replies, and selects Settings in its right panel. If the displaced main chat has unfinished composer
+work, preparing attachments, queued input, or an active reply, Dahlia keeps it in another window. Reopening a chat
+raises a window showing that chat, even if its original detached window has since switched to another thread or
+a new chat. Opening an already detached agent chat also refreshes it and marks its loaded items seen.
+A queued Workspace language change is skipped if
+you switch or close the Workspace before its write executes.
 
 ## Screenshots
 
@@ -107,6 +117,26 @@ creation request keeps that Meeting even if the selection or Workspace changes; 
 If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
 The Canvas updates
 while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a 1440 × 810 pt Canvas viewport at the maximum 1.5× zoom (16:9, excluding the header); on smaller screens it opens proportionally smaller to fit the visible area, including the header and divider. Resizing scales the page; longer content scrolls vertically.
+Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
+the live language and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
+transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens or reuses a live chat for that Meeting that
+asks the AI to draw the Canvas, then sends it what was confirmed since its last reply: the speech as text in
+`<transcript>` blocks (no times or speakers), new screenshots as images, and a recording-stopped notice. The chat shows
+one line per submitted delivery (Received N utterances / 発話 N 件を受け取りました), after image preparation and stop checks.
+It runs under Auto review at low effort, and the AI updates the Canvas as that first request asks. It opens in the side panel, replacing the docked chat, and you can type there to join in.
+Within the current app session, the live thread is reused even after its chat view is closed, including when its opening
+finishes with receiving turned off. If the opening request fails
+before creating a thread, enabling updates again retries it; an opening already in progress is reused.
+Turned on during a recording that already saves its speech, or with Draw Live / ライブで描く in the Canvas tab's empty
+state, it starts at once from the speech saved so far (screenshots from then on); otherwise it says Available from the
+next recording / 次の録音から使えます. Stop it with Stop Receiving / 受け取りを止める above the chat's input, by turning the
+switch off, or by stopping the recording; the chat and Canvas stay. Stop Receiving also withdraws batches not yet sent to the model, including ones preparing images; a reply already submitted continues. Stopping a reply alone skips retries of that batch and keeps delivery open for new speech.
+Such a chat is left out of memory and skill reviews and skill optimization examples.
+When recording stops, Dahlia freezes the undelivered live draft before final transcription can replace it. If the chat's
+thread already exists, it finishes from that draft; its wrap-up is based on the live draft, not the final transcript.
+Resuming the same Meeting reuses its live chat and discards the previous recording’s unsent input. Already submitted
+replies finish before new batches in that same chat. Recordings of other Meetings proceed independently. If the thread is still being created after recording ends, Dahlia may discard the undelivered speech,
+images, and stopped notice without waiting for chat startup. The saved recording and transcript remain available.
 Ask in chat or tell an agent to keep the Meeting's Canvas up to date. Each Meeting has one Canvas. In its Canvas tab, use the borderless icon at the top right of the content (Open in Window / 別ウィンドウで開く) to watch it in a separate
 window that stays on that Meeting even when the main window switches Meetings. Its header reads `Dahlia Canvas - {meeting title}`; the link icon has no border and highlights on hover. Hovering highlights the icon and shows a black help bubble. Copy Canvas Link / キャンバスのリンクをコピー
 is available in the Meeting actions menu and the separate window. Links use `dahlia://meetings/{meeting_id}/canvas`
@@ -234,7 +264,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - MCP clients that support MCP Events (protocol 2026-07-28) can open `events/stream` for
   `transcript.segment.finalized` with a `meeting_id`. It sends every confirmed segment saved so far, then each new one.
   While recording, segments arrive only when Create a first draft with live transcription / ライブ文字起こしで初版を作成
-  is on (Meetings, the Live subtitles step, Transcript First Draft / 文字起こしの初版; off by default). The final
+  is on (Meetings, the Live subtitles step, Transcript First Draft / 文字起こしの初版; off by default) or the recording
+  started with Update Canvas on. The final
   transcript saved after recording always arrives; when it replaces live segments already sent, a `truncated` notice
   comes first and the whole transcript is sent again. After an interruption, discard accumulated text and reconnect
   without a cursor to rebuild the current transcript: a surviving segment cursor cannot detect earlier edits made while
@@ -408,3 +439,5 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | Summaries or image analysis stay pending | Check Recording & Transcription > Summary Generation / Image Recognition and Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
+
+When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.

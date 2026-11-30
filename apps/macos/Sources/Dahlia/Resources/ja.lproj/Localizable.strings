@@ -448,6 +448,19 @@
 "canvas.empty.description" = "AI が会議の決定事項・論点・アクションアイテムなどを図解します。録音中も更新されます。";
 "canvas.create" = "キャンバスを作成";
 "canvas.createPrompt" = "この会議の内容を整理して、会議のキャンバスに図解してください。";
+"canvas.live" = "キャンバスの更新";
+"recording.live" = "ライブ";
+"canvas.live.help" = "録音中の確定した発話とスクリーンショットを AI チャットに送り、会議のキャンバスを更新させます。チャットはサイドパネルに開き、途中で話しかけられます。オンで始めた録音では、ライブ文字起こしの初版を作成します";
+"canvas.live.nextRecording" = "次の録音から使えます";
+"canvas.live.failed" = "キャンバスの更新を続けられませんでした";
+"canvas.live.start" = "ライブで描く";
+"canvas.live.prompt" = "録音中のこの会議を、meeting-live-follow スキルに従ってライブで追い、会議のキャンバスに描いてください。発話は <transcript> で、スクリーンショットは画像で、この後に届きます。";
+"canvas.live.receiving" = "この会議の発話とスクリーンショットを受け取っています";
+"canvas.live.stop" = "受け取りを止める";
+"canvas.live.recordingStopped" = "録音が停止しました";
+"canvas.live.receivedSpeech" = "発話 %d 件を受け取りました";
+"canvas.live.receivedScreenshots" = "スクリーンショット %d 枚を受け取りました";
+"canvas.live.draftNote" = "録音パネルの「キャンバスの更新」をオンにして始めた録音では、この設定によらず初版を作成します。";
 "canvas.delete.confirmation" = "このミーティングのキャンバスを削除しますか？";
 "canvas.delete.warning" = "AI が描いた内容が消えます。録音・文字起こし・要約は残ります。会議を追っている AI が次に描くと、新しいキャンバスが作られます。";
 "Assign to me" = "自分に割り当てる";
@@ -1232,6 +1245,7 @@
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "許可されたワークスペース外の権限を求めているため、この要求は許可できません。";
 "Open Accounts and Workspaces Settings" = "アカウントとワークスペースを開く";
 "chat.openAgentSettings" = "エージェントの実行環境を開く";
+"chat.settingsChange.title" = "設定を変更します";
 "Loading models…" = "モデルを読み込み中…";
 "Chat is running" = "チャットを実行中";
 "chat.thread.runningShort" = "実行中";
@@ -2427,3 +2441,5 @@
 "chat.readOnlyEmptyDescription" = "このスレッドは閲覧専用のため、メッセージを送信できません。";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";
+
+"Agent settings changed. Please try again." = "エージェントの設定が変更されました。もう一度お試しください。";

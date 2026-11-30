@@ -208,8 +208,8 @@
                 let tools = try #require(launch.arguments.firstIndex(of: "--tools").map { launch.arguments[$0 + 1] }).split(separator: ",")
                 #expect(Set(tools.map(String.init)) == Set(
                     PiExecutionProfile.botTools + PiChatService.readThreadTools + PiChatService.manageThreadTools
-                        + ["read", "ls", "write", "edit", "memory", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames + PiChatService
-                        .calendarReadTools + PiChatService.calendarWriteTools
+                        + ["read", "ls", "write", "edit", "memory", "settings_search", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
+                        + PiChatService.calendarReadTools + PiChatService.calendarWriteTools
                 ))
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
@@ -1029,7 +1029,8 @@
                 let taskLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .interactive })
                 #expect(!taskLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") })
                 let tools = try #require(helper.arguments.firstIndex(of: "--tools").map { helper.arguments[$0 + 1] }).split(separator: ",")
-                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + PiChatService.calendarReadTools + ["read", "ls", "write", "edit", "mcp__dahlia__*"]))
+                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + PiChatService.calendarReadTools
+                    + ["read", "ls", "write", "edit", "settings_search", "mcp__dahlia__*"]))
                 #expect(try await !fixture.service.loadThread(id: delegated.id).isReadOnly)
             }
 
@@ -1669,8 +1670,8 @@
                 #expect(try await botRuns(fixture).last?.approvalMethod == "ask")
                 let launched = try #require(try tasks(fixture).first?.threadID)
                 #expect(try await firstRun(fixture, thread: launched).approvalMethod == "autoReview")
-                #expect(await pollUntil { await fixture.service.effectiveApprovalMethod(launched) == .autoReview })
-
+                try #require(await pollUntil { await fixture.service.sessions[launched]?.turn != nil })
+                #expect(await fixture.service.effectiveApprovalMethod(launched) == .autoReview)
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .ask)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
                 #expect(try await fixture.service.agent(fixture.agentID).settings.workerApprovalMethod == .ask)

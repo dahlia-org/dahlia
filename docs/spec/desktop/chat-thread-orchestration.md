@@ -101,7 +101,8 @@ caller の自己申告 ID で認可しない。新しい子は1段だけとす�
 
 ## 実行の由来
 
-`chat_runs.origin` は user / thread / intake / bot などの由来、`profile` は interactive / review / intake / bot を保存する。
+`chat_runs.origin` は user / thread / intake / bot / transcript などの由来、`profile` は interactive / review / intake / bot を保存する。
+transcript は録音中の会議の確定文とスクリーンショットをチャットへ渡す無人の run で、スレッドごとに同時に1件だけ積む（[録音中のキャンバスの更新](meeting-canvas.md#録音中のキャンバスの更新)）。
 `chat_items.runID` が所属を示し、旧 Item は由来不明とする。人の role や文面から由来を推定しない。
 無人の3本の枠には thread などの無人の実行を含め、対話は数えない。ふり返りは別に1本とする。
 繰り返しの予定はエージェントのタイマーが受信箱にイベントを積む形で持つ（[always-on エージェント](always-on-agent.md)）。

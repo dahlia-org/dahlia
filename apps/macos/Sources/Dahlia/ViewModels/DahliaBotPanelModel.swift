@@ -9,6 +9,52 @@ import Observation
 @MainActor
 @Observable
 final class DahliaBotPanelModel {
+    enum Tab: CaseIterable {
+        case inbox, events, settings
+
+        var title: String {
+            switch self {
+            case .inbox: L10n.agentBotInboxTab
+            case .events: L10n.agentAlwaysOnEvents
+            case .settings: L10n.agentBotSettings
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .inbox: "tray"
+            case .events: "clock"
+            case .settings: "gearshape"
+            }
+        }
+    }
+
+    var tab = Tab.inbox
+
+    /// Set the target before its tab, so resetting the previous agent cannot consume the destination.
+    func open(agentID: String, tab: Tab?) {
+        self.agentID = agentID
+        if let tab { self.tab = tab }
+    }
+
+    /// Settings live in the main window. Adopt its chat before publishing the panel's target.
+    @discardableResult
+    func open(
+        agentID: String,
+        thread: ChatThreadSummary,
+        tab: Tab?,
+        using coordinator: ChatCoordinator,
+        onDisplacedSession: @escaping @MainActor (ChatSessionID) -> Void,
+        isCurrent: @MainActor () -> Bool
+    ) async -> Bool {
+        _ = await coordinator.openHistoryThread(
+            thread, showDockedSidebar: false, reattachDetachedSession: tab != nil, onDisplacedSession: onDisplacedSession
+        )
+        guard !Task.isCancelled, isCurrent(), coordinator.dockedSession.backendThreadID == thread.id else { return false }
+        open(agentID: agentID, tab: tab)
+        return true
+    }
+
     typealias TaskPage = (active: [AgentTaskRecord], finished: [AgentTaskRecord])
     struct Draft: Equatable {
         var id: String?
@@ -104,9 +150,10 @@ final class DahliaBotPanelModel {
 
     init(
         loadAgent: @escaping @Sendable (String) async throws -> AgentRecord = { try await PiChatService.shared.agent($0) },
-        saveAgentModel: @escaping @Sendable (String, AgentSettings.ModelUse, String, String) async throws -> Void = {
-            try await PiChatService.shared.setAgentModel($0, use: $1, model: $2, effort: $3)
-        },
+        saveAgentModel: @escaping @Sendable (String, AgentSettings.ModelUse, AgentSettings.ModelChoice, AgentSettings.ModelChoice) async throws
+            -> Void = {
+                try await PiChatService.shared.setAgentModel($0, use: $1, model: $2.model, effort: $2.effort, expected: $3)
+            },
         saveSmartRouting: @escaping @Sendable (String, Bool) async throws -> Void = {
             try await PiChatService.shared.setAgentSmartRouting($0, $1)
         },
@@ -141,13 +188,14 @@ final class DahliaBotPanelModel {
     }
 
     private let loadAgent: @Sendable (String) async throws -> AgentRecord
-    private let saveAgentModel: @Sendable (String, AgentSettings.ModelUse, String, String) async throws -> Void
+    private let saveAgentModel: @Sendable (String, AgentSettings.ModelUse, AgentSettings.ModelChoice, AgentSettings.ModelChoice) async throws -> Void
     private let saveSmartRouting: @Sendable (String, Bool) async throws -> Void
     private let saveLanguage: @Sendable (String, String?) async throws -> Void
     private let saveWorkerApprovalMethod: @Sendable (String, ChatApprovalMethod) async throws -> Void
     private let saveWorkerDeniedTools: @Sendable (String, [String]) async throws -> Void
     private var settingsRevision = 0
     private var pendingSettingsSaves = 0
+    private var modelSettings = AgentSettings()
     private var taskGeneration = 0
     /// Distinguishes selection lifetimes, including leaving an agent and returning before work completes.
     private var agentGeneration = 0
@@ -159,6 +207,7 @@ final class DahliaBotPanelModel {
     private func reset(for _: String?) {
         agentGeneration += 1
         areSettingsLoaded = false
+        modelSettings = AgentSettings()
         pendingSettingsSaves = 0
         settingsRevision += 1
         taskGeneration += 1
@@ -233,7 +282,10 @@ final class DahliaBotPanelModel {
         case .intake: (intakeModel, intakeEffort)
         case .unattended: (unattendedModel, unattendedEffort)
         }
-        saveSetting(for: agentID) { [saveAgentModel] in try await saveAgentModel(agentID, use, model, effort) }
+        let expected = modelSettings.modelChoice(for: use)
+        let choice = AgentSettings.ModelChoice(model: model, effort: effort)
+        modelSettings.setModelChoice(choice, for: use)
+        saveSetting(for: agentID) { [saveAgentModel] in try await saveAgentModel(agentID, use, choice, expected) }
     }
 
     private func saveSetting(for agentID: String, _ save: @escaping @Sendable () async throws -> Void) {
@@ -244,12 +296,13 @@ final class DahliaBotPanelModel {
             pendingSettingsSaves += 1
         }
         Task {
-            defer { if generation == agentGeneration { pendingSettingsSaves -= 1 } }
-            do {
-                try await save()
-            } catch {
-                guard generation == agentGeneration else { return }
-                self.error = error.localizedDescription
+            var failure: (any Error)?
+            do { try await save() } catch { failure = error }
+            guard generation == agentGeneration else { return }
+            pendingSettingsSaves -= 1
+            if let failure {
+                self.error = failure.localizedDescription
+                if failure is AgentSettingsConflict { try? await refreshSettings() }
             }
         }
     }
@@ -261,6 +314,7 @@ final class DahliaBotPanelModel {
         let revision = settingsRevision
         let agent = try await loadAgent(agentID)
         guard generation == agentGeneration, revision == settingsRevision else { return }
+        modelSettings = agent.settings
         (intakeModel, intakeEffort) = (agent.settings.intakeModel ?? "", agent.settings.intakeEffort ?? "")
         (unattendedModel, unattendedEffort) = (agent.settings.unattendedModel ?? "", agent.settings.unattendedEffort ?? "")
         smartRouting = agent.settings.smartRouting

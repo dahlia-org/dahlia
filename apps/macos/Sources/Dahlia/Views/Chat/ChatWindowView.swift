@@ -5,17 +5,17 @@ struct ChatWindowView: View {
     @AppStorage(ContentWidth.chatUserDefaultsKey) private var chatContentWidth = ContentWidth.chatDefault
     @Bindable var coordinator: ChatCoordinator
     @Bindable var sidebarViewModel: SidebarViewModel
-    @State private var sessionID: ChatSessionID
+    @Binding private var sessionID: ChatSessionID
     @State private var showsHistory = false
 
     init(
         coordinator: ChatCoordinator,
         sidebarViewModel: SidebarViewModel,
-        sessionID: ChatSessionID
+        sessionID: Binding<ChatSessionID>
     ) {
         self.coordinator = coordinator
         self.sidebarViewModel = sidebarViewModel
-        _sessionID = State(initialValue: sessionID)
+        _sessionID = sessionID
     }
 
     var body: some View {
@@ -56,19 +56,23 @@ struct ChatWindowView: View {
         .onDisappear {
             coordinator.detachedWindowClosed(sessionID: sessionID)
         }
-        .onChange(of: coordinator.detachedSessionIDs.contains(sessionID)) { _, isDetached in
-            if !isDetached { dismiss() }
+        .onChange(of: coordinator.detachedSessionIDs) { _, detachedIDs in
+            if !detachedIDs.contains(sessionID) { dismiss() }
         }
     }
 
-    private func startNewChat() {
-        sessionID = coordinator.newDetachedChat(replacing: sessionID)
+    func startNewChat() {
+        replaceSession(with: coordinator.newDetachedChat())
     }
 
-    private func openHistory(_ thread: ChatThreadSummary) {
-        let id = coordinator.selectHistoryThreadInDetachedWindow(thread)
+    func openHistory(_ thread: ChatThreadSummary) {
+        replaceSession(with: coordinator.selectHistoryThreadInDetachedWindow(thread))
+    }
+
+    private func replaceSession(with id: ChatSessionID) {
         guard id != sessionID else { return }
-        coordinator.detachedWindowClosed(sessionID: sessionID)
+        let previousID = sessionID
         sessionID = id
+        coordinator.detachedWindowClosed(sessionID: previousID)
     }
 }

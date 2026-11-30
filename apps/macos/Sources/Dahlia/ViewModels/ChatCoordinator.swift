@@ -185,21 +185,46 @@ final class ChatCoordinator {
     }
 
     /// Returns a prior chat with unfinished work for the caller to show in a separate window.
+    func restoreLiveSession(threadID: String) -> (session: ChatSessionModel, previous: ChatSessionID?) {
+        if let session = sessions.values.first(where: { $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID }) {
+            return (session, showLiveSession(session.id))
+        }
+        let session = makeSession(backendThreadID: threadID)
+        sessions[session.id] = session
+        let previous = showLiveSession(session.id)
+        Task { await restoreSession(session) }
+        return (session, previous)
+    }
+
+    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
+    func showLiveSession(_ id: ChatSessionID) -> ChatSessionID? {
+        guard let session = sessions[id] else { return nil }
+        guard id != dockedSessionID else {
+            showDocked()
+            return nil
+        }
+        let previous = dockedSession
+        let preserve = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
+            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
+        if preserve { detachedSessionIDs.insert(previous.id) }
+        if detachedSessionIDs.remove(id) != nil { reattachedSessionIDs.insert(id) }
+        replaceDockedSession(with: session, isVisible: true)
+        return preserve ? previous.id : nil
+    }
+
+    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
     func sendInNewDockedChat(
         _ prompt: String,
         meetingTarget: ChatMeetingTarget? = nil,
         showDockedSidebar: Bool = true
     ) -> ChatSessionID? {
-        let previous = dockedSession
-        let preservesPreviousSession = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
-            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
-        if preservesPreviousSession { detachedSessionIDs.insert(previous.id) }
+        let previousID = detachDockedSessionWithUnfinishedWork()
         newDockedChat(showDockedSidebar: showDockedSidebar)
         let session = dockedSession
         // Submit now, before models load (the composer also allows this), so the context is the meeting selected at the click.
         session.submit(prompt, meetingTarget: meetingTarget)
         if session.isGenerating { session.usageTelemetryReporter(.aiChatPromptSubmitted) }
-        return preservesPreviousSession ? previous.id : nil
+        return previousID
     }
 
     func popOutDocked() -> ChatSessionID {
@@ -251,7 +276,8 @@ final class ChatCoordinator {
     func openHistoryThread(
         _ thread: ChatThreadSummary,
         showDockedSidebar: Bool = true,
-        reattachDetachedSession: Bool = false
+        reattachDetachedSession: Bool = false,
+        onDisplacedSession: (@MainActor (ChatSessionID) -> Void)? = nil
     ) async -> ChatSessionID {
         let accountID = dockedSession.accountID
         // Select synchronously before awaiting I/O so an older open cannot replace a newer selection.
@@ -262,7 +288,7 @@ final class ChatCoordinator {
                 reattachedSessionIDs.insert(existing.id)
             }
             if !detachedSessionIDs.contains(existing.id) {
-                replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible)
+                replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible, onDisplacedSession: onDisplacedSession)
             }
             await existing.synchronizeThread()
             await markThreadSeen(in: existing)
@@ -273,7 +299,7 @@ final class ChatCoordinator {
             backendThreadID: thread.id,
             title: thread.title
         )
-        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible, onDisplacedSession: onDisplacedSession)
         await restoreSession(session)
         return session.id
     }
@@ -488,9 +514,11 @@ final class ChatCoordinator {
     private func replaceDockedSession(
         with session: ChatSessionModel,
         isVisible: Bool,
-        preservesGeneratingPreviousSession: Bool = true
+        preservesGeneratingPreviousSession: Bool = true,
+        onDisplacedSession: (@MainActor (ChatSessionID) -> Void)? = nil
     ) {
         let previousID = dockedSessionID
+        let displacedID = previousID != session.id && onDisplacedSession != nil ? detachDockedSessionWithUnfinishedWork() : nil
         sessions[session.id] = session
         dockedSessionID = session.id
         isDockedVisible = isVisible
@@ -499,6 +527,16 @@ final class ChatCoordinator {
             previousID,
             preservesGeneratingSession: preservesGeneratingPreviousSession
         )
+        if let displacedID { onDisplacedSession?(displacedID) }
+    }
+
+    /// Retain unfinished work only when the caller can expose its session in another window.
+    private func detachDockedSessionWithUnfinishedWork() -> ChatSessionID? {
+        let previous = dockedSession
+        guard previous.hasComposerContent || previous.pendingImagePreparationCount > 0
+            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork else { return nil }
+        detachedSessionIDs.insert(previous.id)
+        return previous.id
     }
 
     private func makeSession(

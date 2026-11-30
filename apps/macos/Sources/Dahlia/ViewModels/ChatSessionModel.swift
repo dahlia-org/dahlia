@@ -8,7 +8,13 @@ final class ChatSessionModel: Identifiable {
     let accountID: String
     var contextWorkspaceID: UUID? { settings.currentWorkspace?.id }
     private(set) var isReadOnly = false
-    private(set) var backendThreadID: String?
+    private(set) var backendThreadID: String? {
+        didSet {
+            guard let backendThreadID, backendThreadID != oldValue else { return }
+            backendThreadDidBindHandler?(backendThreadID)
+        }
+    }
+
     private(set) var parentThread: ChatThreadSummary?
     /// The source and agent shown in the intake breadcrumb.
     private(set) var intakeContext: ChatIntakeContext?
@@ -146,6 +152,7 @@ final class ChatSessionModel: Identifiable {
     }
 
     private var failedSubmission: SubmissionFailure?
+    @ObservationIgnored private var backendThreadDidBindHandler: (@MainActor (String) -> Void)?
     @ObservationIgnored private var threadDidStartHandler: (@MainActor () -> Void)?
     @ObservationIgnored private var generationCompletionHandler: (@MainActor () -> Void)?
     @ObservationIgnored private var syncedApprovalMethod: ChatApprovalMethod?
@@ -549,6 +556,12 @@ final class ChatSessionModel: Identifiable {
             notifyGenerationCompletionIfIdle()
         }
         finalizeActiveResponseForCancellation()
+    }
+
+    /// Binding is independent of model startup, title preparation, and live-intake lifetime.
+    func setBackendThreadDidBindHandler(_ handler: @escaping @MainActor (String) -> Void) {
+        backendThreadDidBindHandler = handler
+        if let backendThreadID { handler(backendThreadID) }
     }
 
     func setThreadDidStartHandler(_ handler: @escaping @MainActor () -> Void) {
