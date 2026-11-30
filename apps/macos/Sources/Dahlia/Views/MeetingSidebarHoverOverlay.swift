@@ -14,6 +14,7 @@ struct MeetingSidebarHoverOverlay: View {
 
     @State private var meetingCardSize: CGSize = .zero
     @State private var projectCardSize: CGSize = .zero
+    @State private var eventCardSize: CGSize = .zero
     @AppStorage(AppSettings.meetingSidebarRowStyleUserDefaultsKey)
     private var rowStyleRawValue = MeetingSidebarRowStyle.standard.rawValue
 
@@ -69,6 +70,21 @@ struct MeetingSidebarHoverOverlay: View {
                 .opacity(projectCardSize == .zero ? 0 : 1)
                 .onHover(perform: controller.projectCardHoverChanged)
             }
+
+            if let event = controller.visibleEvent {
+                CalendarEventSidebarHoverCard(event: event)
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGSize.self) { geometry in
+                        geometry.size
+                    } action: { size in
+                        eventCardSize = size
+                    }
+                    .padding(.leading, Self.spacing)
+                    .contentShape(.rect)
+                    .offset(x: eventCardOrigin.x - Self.spacing, y: eventCardOrigin.y)
+                    .opacity(eventCardSize == .zero ? 0 : 1)
+                    .onHover(perform: controller.eventCardHoverChanged)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -90,6 +106,16 @@ struct MeetingSidebarHoverOverlay: View {
             containerOrigin: containerOrigin,
             windowBounds: windowBounds,
             rowHighlightVerticalOutset: DahliaDesign.projectSidebarRowHighlightVerticalOutset
+        )
+    }
+
+    private var eventCardOrigin: CGPoint {
+        Self.origin(
+            rowFrame: controller.visibleRowFrame,
+            cardSize: eventCardSize,
+            containerOrigin: containerOrigin,
+            windowBounds: windowBounds,
+            rowHighlightVerticalOutset: 0
         )
     }
 

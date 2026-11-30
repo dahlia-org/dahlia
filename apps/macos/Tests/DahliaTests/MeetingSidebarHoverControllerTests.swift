@@ -191,6 +191,57 @@
         }
 
         @Test
+        func eventCardWaitsForDelayAndRemainsOpenWhileHovered() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let event = makeEvent()
+            let controller = MeetingSidebarHoverController(
+                dismissalDelay: .zero,
+                sleep: sleeper.sleep,
+                loadDescription: { _, _ in nil }
+            )
+
+            controller.eventHoverBegan(event: event, rowFrame: CGRect(x: 10, y: 20, width: 100, height: 30))
+
+            #expect(controller.visibleEvent == nil)
+            #expect(await pollUntil { sleeper.requestedDuration != nil })
+            #expect(sleeper.requestedDuration == .milliseconds(700))
+
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent?.displayID == event.displayID })
+            #expect(controller.visibleRowFrame == CGRect(x: 10, y: 20, width: 100, height: 30))
+
+            controller.eventCardHoverChanged(true)
+            controller.eventRowHoverEnded(for: event.displayID)
+            #expect(controller.visibleEvent?.displayID == event.displayID)
+
+            controller.eventCardHoverChanged(false)
+            #expect(await pollUntil { controller.visibleEvent == nil })
+        }
+
+        @Test
+        func hoveringAMeetingReplacesTheEventCardImmediately() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let event = makeEvent()
+            let item = makeItem()
+            let controller = MeetingSidebarHoverController(
+                sleep: sleeper.sleep,
+                loadDescription: { _, _ in nil }
+            )
+
+            controller.eventHoverBegan(event: event, rowFrame: .zero)
+            #expect(await pollUntil { sleeper.requestedDuration != nil })
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent != nil })
+
+            controller.hoverBegan(item: item, isActiveRecording: false, rowFrame: .zero, rowID: UUID())
+
+            #expect(controller.visibleEvent == nil)
+            #expect(controller.visibleItem?.meetingId == item.meetingId)
+            controller.eventRowHoverEnded(for: event.displayID)
+            #expect(controller.visibleItem?.meetingId == item.meetingId)
+        }
+
+        @Test
         func meetingCardRemainsOpenWhileHoveredAndKeepsProjectAppearance() async {
             let sleeper = MeetingHoverTestSleeper()
             let item = makeItem()
@@ -280,6 +331,23 @@
                 duration: 90,
                 createdAt: Date(timeIntervalSince1970: 1_800_000_000),
                 calendarEventTitle: nil
+            )
+        }
+
+        private func makeEvent() -> CalendarEvent {
+            CalendarEvent(
+                id: "event-1",
+                calendarID: "calendar",
+                calendarName: "Work",
+                calendarColorHex: nil,
+                platformId: "event-1",
+                title: "Weekly sync",
+                description: "",
+                icalUid: nil,
+                startDate: Date(timeIntervalSince1970: 1_800_000_000),
+                endDate: Date(timeIntervalSince1970: 1_800_001_800),
+                isAllDay: false,
+                conferenceURI: URL(string: "https://zoom.us/j/1")
             )
         }
 

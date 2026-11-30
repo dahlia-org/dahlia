@@ -23,6 +23,7 @@
                 onOpenMeetingLink: {}, onSetAutoRecording: { _ in }
             )
             .environment(DahliaWindowHeaderHelpController())
+            .environment(MeetingSidebarHoverController(loadDescription: { _, _ in nil }))
             .font(.dahliaBody))
             host.frame = NSRect(x: 0, y: 0, width: 300, height: 28)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
