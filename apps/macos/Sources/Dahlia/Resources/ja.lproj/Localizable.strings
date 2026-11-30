@@ -2252,7 +2252,7 @@
 "settings.agents.alwaysOn.botModelDefault" = "既定のモデル";
 "settings.agents.alwaysOn.botModelConversation" = "会話と同じ";
 "settings.agents.alwaysOn.botSoul" = "人格";
-"settings.agents.alwaysOn.openTask" = "タスクを開く";
+"settings.agents.alwaysOn.openThread" = "スレッドを開く";
 "settings.agents.alwaysOn.openIntakeThread" = "取り込みのスレッド";
 
 "bots.section" = "エージェント";
@@ -2389,8 +2389,16 @@
 "help.howItWorks.providers.tracingUsage" = "Pi の実行のトレースと、アプリのログ・メトリクスの送り先";
 "settings.tracing.destination" = "送信先";
 "settings.tracing.destinationNone" = "送信しない";
-"settings.tracing.description" = "Pi の実行（チャット、要約、エージェントのタスク）のトレース・メトリクス・ログと、アプリのログ・メトリクスを、選んだプロバイダーアカウントへ OpenTelemetry で送ります。送るのはモデル名、トークン数、所要時間、ツール名、成否などで、プロンプト、応答、ツールの引数と結果、ファイルパスは送りません。Databricks では、選んだカタログとスキーマのテーブル（dahlia_v0_otel_*）を同じスキーマの利用者と共有し、あなたの Databricks の利用者 ID を付けます。送信に失敗した分は再送しません。";
+"settings.tracing.description" = "Pi の実行（チャット、要約、エージェントのタスク）のトレース・メトリクス・ログと、アプリのログ・メトリクスを、選んだプロバイダーアカウントへ OpenTelemetry で送ります。常に送るのはモデル名、トークン数、所要時間、ツール名、成否などです。Databricks を送信先に選んだ場合、プロンプトと応答（要約の入出力を含む）、ツールの引数と結果は、オンにしたものだけ送ります。Dahlia アカウントへのトレースでは本文を送りません。Databricks では、選んだカタログとスキーマのテーブル（dahlia_v0_otel_*）を同じスキーマの利用者と共有し、あなたの Databricks の利用者 ID を付けます。オンにした内容もその利用者が読めます。オフにすると、オンのときに始まった Pi の未送信の記録は送りません。変更は次のターンから反映します。送信に失敗した分は再送しません。";
 "settings.tracing.status" = "状態";
+"settings.tracing.userPrompts" = "ユーザープロンプト";
+"settings.tracing.userPromptsDetail" = "チャットのプロンプトと、要約やスクリーンショットの解析に使う入力を含めます。オフのときは <REDACTED> に置き換えます。";
+"settings.tracing.assistantResponses" = "エージェントの回答";
+"settings.tracing.assistantResponsesDetail" = "エージェントの回答、要約、スクリーンショット解析の応答を含めます。オフのときは <REDACTED> に置き換えます。";
+"settings.tracing.toolDetails" = "ツール実行の詳細";
+"settings.tracing.toolDetailsDetail" = "ツールに渡した引数（コマンド、ファイルパス、検索語など）を含めます。ツール名はいつも送ります。";
+"settings.tracing.toolContent" = "ツールの出力内容";
+"settings.tracing.toolContentDetail" = "ツールが返した結果を含めます。";
 "settings.tracing.tables" = "テーブル";
 "settings.tracing.traces" = "トレース";
 "settings.tracing.logs" = "ログ";
@@ -2410,5 +2418,11 @@
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";
 "chat.intakeSource" = "取り込み: %@";
+"chat.intakeReadOnly" = "%@ から取り込んだイベントを表示する閲覧専用スレッドです。内容について話すときは、新しいチャットでこのスレッドを参照してください。";
+"chat.intakeEmptyTitle" = "まだ取り込んだイベントはありません";
+"chat.intakeEmptyDescription" = "%@ から新しいイベントが届くと、ここに表示されます。";
+"chat.readOnly" = "閲覧専用のスレッドです。内容について話すときは、新しいチャットでこのスレッドを参照してください。";
+"chat.readOnlyEmptyTitle" = "まだメッセージはありません";
+"chat.readOnlyEmptyDescription" = "このスレッドは閲覧専用のため、メッセージを送信できません。";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";

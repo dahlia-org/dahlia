@@ -22,6 +22,7 @@ import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
 import { deniedToolPattern } from "./worker-tools.ts";
 import { registerSessionSlim } from "./session-slim.ts";
+import { filterTraceUserText } from "./otel-input.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -229,6 +230,8 @@ export default async function (pi: any) {
     // pi-otel-exporter starts each run under TRACEPARENT. Dahlia gives the trace of the thread tool call that queued
     // this run, and links a running run to the call that steered it.
     pi.on("before_agent_start", async (_event: any, ctx: any) => {
+      const exporter = (globalThis as any)[Symbol.for("pi-otel-exporter")];
+      if (exporter) exporter.filterUserText = filterTraceUserText;
       const context = await bridge(ctx, "otel_context", { kind: "start" }).catch(() => null);
       if (typeof context?.traceparent === "string") process.env.TRACEPARENT = context.traceparent;
       else delete process.env.TRACEPARENT;

@@ -4,6 +4,7 @@ struct ProjectEditorSheetHeader: View {
     let title: String
     let isDisabled: Bool
     let onClose: () -> Void
+    var closeShortcut: KeyboardShortcut?
 
     var body: some View {
         HStack {
@@ -19,6 +20,7 @@ struct ProjectEditorSheetHeader: View {
                 .dahliaFixedSymbol()
                 .buttonStyle(.plain)
                 .disabled(isDisabled)
+                .keyboardShortcut(closeShortcut)
                 .help(L10n.close)
         }
     }

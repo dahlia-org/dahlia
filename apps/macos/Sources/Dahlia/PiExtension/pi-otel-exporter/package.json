@@ -1,7 +1,7 @@
 {
   "name": "pi-otel-exporter",
   "version": "0.1.0",
-  "description": "Pi package that exports metadata-only OpenTelemetry traces, metrics and logs of Pi runs over OTLP/HTTP protobuf.",
+  "description": "Pi package that exports OpenTelemetry traces, metrics and logs of Pi runs over OTLP/HTTP protobuf, with content behind Claude Code's OTEL_LOG_* switches.",
   "type": "module",
   "license": "MIT",
   "keywords": [

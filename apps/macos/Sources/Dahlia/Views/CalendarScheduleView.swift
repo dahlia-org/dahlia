@@ -30,7 +30,7 @@ struct CalendarScheduleView: View {
                                 .scaledToFit()
                                 .frame(width: 20, height: 20)
                         }
-                        .buttonStyle(.dahlia())
+                        .buttonStyle(.dahlia(.borderless))
                         .help(L10n.calendarOpenSource(source.displayName))
                         .accessibilityLabel(L10n.calendarOpenSource(source.displayName))
                     }
@@ -323,10 +323,14 @@ struct CalendarScheduleView: View {
 }
 
 extension CalendarSource {
-    var choiceCardImage: Image {
+    /// Cache the loose PNG using the bundle's AppKit resource lookup.
+    @MainActor private static let googleCalendarImage: Image = Bundle.appModule.image(forResource: "GoogleCalendar")
+        .map { Image(nsImage: $0).renderingMode(.original) } ?? Image(systemName: "calendar")
+
+    @MainActor var choiceCardImage: Image {
         switch self {
         case .google:
-            Image("GoogleCalendar", bundle: .appModule).renderingMode(.original)
+            Self.googleCalendarImage
         case .macOS:
             Image(systemName: "calendar")
         }

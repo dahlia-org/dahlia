@@ -29,6 +29,11 @@ struct DahliaBotPanelView: View {
     @State private var tab = Tab.inbox
     /// Only one event shows its whole note at a time.
     @State private var expandedEventID: String?
+    /// Whether the workers' tools show as a card over the window.
+    @State private var isEditingWorkerTools = false
+    @FocusState private var isWorkerToolsEditFocused: Bool
+    @Environment(\.locale) private var locale
+    @Environment(MainWindowNavigation.self) private var navigation
 
     var body: some View {
         VStack(spacing: 0) {
@@ -171,12 +176,46 @@ struct DahliaBotPanelView: View {
                     SettingsInfoButton(help: L10n.agentBotWorkerApprovalHelp)
                 }
             }
+            // Only a summary here: the switches and patterns are too long for the panel, so they open as a card.
+            LabeledContent {
+                Button(L10n.edit, action: editWorkerTools)
+                    .focusable()
+                    .focused($isWorkerToolsEditFocused)
+            } label: {
+                Text(L10n.agentWorkerTools)
+                Text(AgentWorkerToolsList.summary(model.workerDeniedTools, servers: model.workerToolServers, locale: locale))
+                    .lineLimit(2)
+            }
         } header: {
             AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
         }
         .disabled(!model.areSettingsLoaded)
-        workerToolsSettings
+        .onChange(of: model.agentID) {
+            if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
+        }
+        .onDisappear {
+            if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
+        }
         soulSection(deleting: agent)
+    }
+
+    private func editWorkerTools() {
+        isEditingWorkerTools = true
+        let close = { closeWorkerTools() }
+        // The window-owned modal excludes all background controls from keyboard and accessibility navigation.
+        navigation.presentSettingsModal(
+            ZStack {
+                DahliaModalBackdrop(action: close)
+                AgentWorkerToolsCard(isDisabled: false, onClose: close, onDone: close) { workerToolsSettings }
+            }
+            .onDisappear { isEditingWorkerTools = false }
+        )
+    }
+
+    private func closeWorkerTools(restoreFocus: Bool = true) {
+        isEditingWorkerTools = false
+        navigation.dismissSettingsModal()
+        if restoreFocus { isWorkerToolsEditFocused = true }
     }
 
     /// Its identity and save destination stay with the agent whose patterns the user started editing.
@@ -318,7 +357,7 @@ struct DahliaBotPanelView: View {
                 Button(L10n.agentBotFinishTask) { Task { await model.finish(task) } }
             }
             if let thread = task.threadID {
-                Button(L10n.agentBotOpenTask) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
+                Button(L10n.agentBotOpenThread) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
             }
         }
     }
@@ -370,7 +409,7 @@ struct DahliaBotPanelView: View {
                 HStack {
                     Spacer()
                     if let thread {
-                        Button(L10n.agentBotOpenTask) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
+                        Button(L10n.agentBotOpenThread) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
                     }
                     if item.kind == "suggestion" {
                         Button(L10n.agentBotAccept) { Task { await model.answer(item, with: L10n.agentBotAccepted) } }

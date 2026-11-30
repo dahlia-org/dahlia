@@ -19,11 +19,11 @@ import Synchronization
         private static let handlers = Mutex<[String: Handler]>([:])
         private static let logs = Mutex<[String: [URLRequest]]>([:])
 
-        static func session(host: String, handler: @escaping Handler) -> URLSession {
+        static func session(host: String, delegate: (any URLSessionDelegate)? = nil, handler: @escaping Handler) -> URLSession {
             handlers.withLock { $0[host] = handler }
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [Self.self]
-            return URLSession(configuration: configuration)
+            return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         }
 
         static func requests(host: String) -> [URLRequest] { logs.withLock { $0[host] ?? [] } }

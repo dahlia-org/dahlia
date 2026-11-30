@@ -50,7 +50,17 @@ actor OTelCollector {
         let attributes: [String: String]
     }
 
+    /// Turning a switch off discards its grant. Turning it back on cannot revive an older process or export.
+    private typealias ContentGrants = [OTelContent: UUID]
+
+    private struct Packet {
+        let signal: OTLPSignal
+        let data: Data
+        let grants: ContentGrants
+    }
+
     private nonisolated let appSignals = Mutex(AppSignals())
+    private nonisolated let contentGrants: Mutex<ContentGrants>
     private let session: URLSession
     private let prepare: @Sendable (ProviderAccount) async throws -> OTLPDestination?
     private let exportInterval: Duration
@@ -60,8 +70,9 @@ actor OTelCollector {
     private var destination: OTLPDestination?
     private var generation = 0
     private var traceGeneration = UUID()
-    private var secrets: [String: Int] = [:]
-    private var queue: [(signal: OTLPSignal, data: Data)] = []
+    /// The generation and the trace content each Pi process was launched with, by its secret.
+    private var secrets: [String: (generation: Int, grants: ContentGrants)] = [:]
+    private var queue: [Packet] = []
     private var queuedBytes = 0
     private var receiver: OTLPReceiver?
     private var loop: Task<Void, Never>?
@@ -73,13 +84,29 @@ actor OTelCollector {
     init(
         session: URLSession = URLSession(configuration: .ephemeral),
         prepare: @escaping @Sendable (ProviderAccount) async throws -> OTLPDestination? = { try await $0.otlpDestination() },
+        content: Set<OTelContent> = OTelContent.current(),
         exportInterval: Duration = .seconds(5),
         metricsInterval: Duration = .seconds(60)
     ) {
         self.session = session
         self.prepare = prepare
+        contentGrants = Mutex(Dictionary(uniqueKeysWithValues: content.map { ($0, UUID()) }))
         self.exportInterval = exportInterval
         self.metricsInterval = metricsInterval
+    }
+
+    nonisolated func setContent(_ item: OTelContent, isOn: Bool) {
+        contentGrants.withLock { grants in
+            if isOn {
+                if grants[item] == nil { grants[item] = UUID() }
+            } else {
+                grants[item] = nil
+            }
+        }
+    }
+
+    private static func permits(_ issued: ContentGrants, in current: ContentGrants) -> Bool {
+        issued.allSatisfy { current[$0.key] == $0.value }
     }
 
     // MARK: Destination
@@ -157,23 +184,48 @@ actor OTelCollector {
         }
     }
 
-    /// The `pi-otel-exporter` environment for a Pi process, or nil while there is no destination.
-    func piLaunch(mode: String, profile: String) -> PiLaunch? {
+    /// The `pi-otel-exporter` environment for a Pi process, or nil while there is no destination. `managedPi` tells
+    /// Dahlia's installation from the `pi` found on PATH, without sending the path, which names the user's home.
+    func piLaunch(mode: String, profile: String, managedPi: Bool) -> PiLaunch? {
         guard let destination, let port = receiver?.port else { return nil }
         let secret = (0 ..< 4).map { _ in String(UInt64.random(in: .min ... .max), radix: 16) }.joined()
-        secrets[secret] = generation
-        let resource = ["dahlia.pi.mode": mode, "dahlia.pi.profile": profile].merging(destination.resource) { $1 }
-        return PiLaunch(environment: [
+        var grants = grants(for: destination)
+        if mode == "summary" {
+            grants[.toolDetails] = nil
+            grants[.toolContent] = nil
+        }
+        secrets[secret] = (generation, grants)
+        let resource = [
+            "dahlia.pi.mode": mode, "dahlia.pi.profile": profile, "agent.harness.source": managedPi ? "managed" : "path",
+        ].merging(destination.resource) { $1 }
+        // Every switch is explicit: an unset OTEL_LOG_ASSISTANT_RESPONSES would follow OTEL_LOG_USER_PROMPTS.
+        let contentEnvironment = Dictionary(uniqueKeysWithValues: OTelContent.allCases.map {
+            ($0.environmentKey, grants[$0] != nil ? "1" : "0")
+        })
+        return PiLaunch(environment: contentEnvironment.merging([
             "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:\(port)",
             "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
             "OTEL_EXPORTER_OTLP_HEADERS": "authorization=Bearer \(secret)",
             "OTEL_SERVICE_NAME": "dahlia-desktop-pi",
             "OTEL_RESOURCE_ATTRIBUTES": resource.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ","),
-        ], secret: secret, generation: traceGeneration)
+        ]) { $1 }, secret: secret, generation: traceGeneration)
     }
 
     func isCurrentTraceGeneration(_ candidate: UUID) -> Bool {
         destination != nil && candidate == traceGeneration
+    }
+
+    /// Idle chat processes use a fresh launch when the destination or any content switch changed.
+    func isCurrentChatLaunch(secret: String?) -> Bool {
+        guard let secret else { return destination == nil }
+        guard let destination, let issued = secrets[secret], issued.generation == generation else { return false }
+        return issued.grants == grants(for: destination)
+    }
+
+    private func grants(for destination: OTLPDestination) -> ContentGrants {
+        // The Dahlia Server receiver forwards unchanged to its operator's upstream and accepts metadata only.
+        guard destination.account.databricksConnectionID != nil else { return [:] }
+        return contentGrants.withLock { $0 }
     }
 
     func revoke(_ secret: String) {
@@ -188,18 +240,20 @@ actor OTelCollector {
         guard let secret = authorization?.split(separator: " ", maxSplits: 1).last.map(String.init),
               authorization?.lowercased().hasPrefix("bearer ") == true,
               let issued = secrets[secret] else { return 401 }
-        guard issued == generation, destination?.endpoints[signal] != nil else { return 200 }
-        enqueue(signal, body)
+        // A process launched with content the user has since turned off sends nothing more, so turning it off acts at once.
+        guard issued.generation == generation, Self.permits(issued.grants, in: contentGrants.withLock { $0 }),
+              destination?.endpoints[signal] != nil else { return 200 }
+        enqueue(signal, body, grants: issued.grants)
         return 200
     }
 
-    private func enqueue(_ signal: OTLPSignal, _ data: Data) {
+    private func enqueue(_ signal: OTLPSignal, _ data: Data, grants: ContentGrants = [:]) {
         guard !data.isEmpty else { return }
-        guard queuedBytes + data.count <= Self.maximumQueuedBytes else {
+        guard data.count <= Self.maximumRequestBytes, queuedBytes + data.count <= Self.maximumQueuedBytes else {
             status.signals[signal, default: .init()].dropped += 1
             return
         }
-        queue.append((signal, data))
+        queue.append(Packet(signal: signal, data: data, grants: grants))
         queuedBytes += data.count
     }
 
@@ -283,32 +337,34 @@ actor OTelCollector {
         queue.removeAll()
         queuedBytes = 0
         for signal in OTLPSignal.allCases {
-            var batch = Data()
+            var batch: [Packet] = []
+            var bytes = 0
             for item in pending where item.signal == signal {
-                if !batch.isEmpty, batch.count + item.data.count > Self.maximumRequestBytes {
+                if !batch.isEmpty, bytes + item.data.count > Self.maximumRequestBytes {
                     await send(signal, batch, to: destination, generation: current)
-                    batch = Data()
+                    batch.removeAll()
+                    bytes = 0
                 }
-                batch.append(item.data)
+                batch.append(item)
+                bytes += item.data.count
             }
             if !batch.isEmpty { await send(signal, batch, to: destination, generation: current) }
         }
     }
 
-    private func send(_ signal: OTLPSignal, _ body: Data, to destination: OTLPDestination, generation current: Int) async {
+    private func send(_ signal: OTLPSignal, _ batch: [Packet], to destination: OTLPDestination, generation current: Int) async {
         guard current == generation, let endpoint = destination.endpoints[signal] else { return }
         var failure: String?
         do {
             for attempt in 0 ... 1 {
                 var request = URLRequest(url: endpoint.url, timeoutInterval: 30)
                 request.httpMethod = "POST"
-                request.httpBody = body
                 request.setValue("application/x-protobuf", forHTTPHeaderField: "Content-Type")
                 for (name, value) in endpoint.headers {
                     request.setValue(value, forHTTPHeaderField: name)
                 }
                 try await request.setValue("Bearer \(destination.accessToken(attempt == 1))", forHTTPHeaderField: "Authorization")
-                let (data, response) = try await responseData(for: request)
+                guard current == generation, let (data, response) = try await responseData(for: request, batch: batch) else { return }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401, attempt == 0 { continue }
                 failure = switch code {
@@ -335,22 +391,113 @@ actor OTelCollector {
         }
     }
 
-    private func responseData(for request: URLRequest) async throws -> (Data, URLResponse) {
-        let maximumBytes = 64 * 1024
-        let (bytes, response) = try await session.bytes(for: request)
-        defer { bytes.task.cancel() }
-        // Error bodies are irrelevant to HTTP recovery and may be arbitrarily large or unreadable.
-        guard let code = (response as? HTTPURLResponse)?.statusCode, (200 ..< 300).contains(code) else { return (Data(), response) }
-        guard response.expectedContentLength <= maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
-        var data = Data()
-        for try await byte in bytes {
-            guard data.count < maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
-            data.append(byte)
+    private func responseData(for request: URLRequest, batch: [Packet]) async throws -> (Data, URLResponse)? {
+        let active = Mutex<URLSessionDataTask?>(nil)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { completion in
+                var request = request
+                var eligible = batch
+                let reader = OTLPResponseReader(completion)
+                while !Task.isCancelled {
+                    let grants = contentGrants.withLock { $0 }
+                    eligible.removeAll { !Self.permits($0.grants, in: grants) }
+                    guard !eligible.isEmpty else {
+                        completion.resume(returning: nil)
+                        return
+                    }
+                    request.httpBody = eligible.reduce(into: Data()) { $0.append($1.data) }
+                    let task = session.dataTask(with: request)
+                    // The off switch and resume are ordered by the same lock. Task creation, body assembly and response
+                    // handling stay outside it. Each retry of the loop removes at least one revoked grant.
+                    let submitted = contentGrants.withLock { grants in
+                        guard eligible.allSatisfy({ Self.permits($0.grants, in: grants) }) else { return false }
+                        return active.withLock { active in
+                            guard !Task.isCancelled else { return false }
+                            task.delegate = reader
+                            active = task
+                            task.resume()
+                            return true
+                        }
+                    }
+                    if submitted { return }
+                    task.cancel()
+                }
+                completion.resume(throwing: CancellationError())
+            }
+        } onCancel: {
+            active.withLock { $0 }?.cancel()
         }
-        return (data, response)
     }
 
     private nonisolated static func now() -> UInt64 {
         UInt64(Date.now.timeIntervalSince1970 * 1_000_000_000)
+    }
+}
+
+/// Reads the same bounded OTLP reply as a byte stream while letting the collector authorize a suspended task at resume.
+private final class OTLPResponseReader: NSObject, URLSessionDataDelegate {
+    private static let maximumBytes = 64 * 1024
+    private typealias Completion = CheckedContinuation<(Data, URLResponse)?, Error>
+
+    private struct State {
+        var completion: Completion?
+        var data = Data()
+    }
+
+    private let state: Mutex<State>
+
+    fileprivate init(_ completion: CheckedContinuation<(Data, URLResponse)?, Error>) {
+        state = Mutex(State(completion: completion))
+    }
+
+    func urlSession(
+        _: URLSession,
+        dataTask _: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        // Error bodies are irrelevant to HTTP recovery and may be arbitrarily large or unreadable.
+        guard let code = (response as? HTTPURLResponse)?.statusCode, (200 ..< 300).contains(code) else {
+            finish(.success((Data(), response)))
+            completionHandler(.cancel)
+            return
+        }
+        guard response.expectedContentLength <= Self.maximumBytes else {
+            finish(.failure(URLError(.dataLengthExceedsMaximum)))
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let overflow = state.withLock { state in
+            guard state.completion != nil else { return false }
+            guard data.count <= Self.maximumBytes - state.data.count else { return true }
+            state.data.append(data)
+            return false
+        }
+        if overflow {
+            finish(.failure(URLError(.dataLengthExceedsMaximum)))
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error {
+            finish(.failure(error))
+        } else if let response = task.response {
+            finish(.success((state.withLock { $0.data }, response)))
+        } else {
+            finish(.failure(URLError(.badServerResponse)))
+        }
+    }
+
+    private func finish(_ result: Result<(Data, URLResponse)?, Error>) {
+        let completion = state.withLock { state in
+            defer { state.completion = nil }
+            return state.completion
+        }
+        completion?.resume(with: result)
     }
 }

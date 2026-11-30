@@ -61,8 +61,8 @@ See `summary-generation.md` for how screenshots reach a summary.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
-- The Upcoming events / 今後の予定 page shows a button beside its title for each enabled calendar source; it opens
-  Google Calendar in the browser or the Calendar app.
+- The Upcoming events / 今後の予定 page shows a borderless icon button beside its title for each enabled calendar source;
+  its background highlights on hover. It opens Google Calendar in the browser or the Calendar app.
 - Auto-record a calendar event: open the event's menu and turn on Auto-record / 自動録音. It applies once, to timed
   events, and Dahlia must be running.
 - Hover over an event in the sidebar's Upcoming events / 今後の予定 to scroll a long title and, after a moment, see a card
@@ -262,8 +262,15 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Tracing / トレーシング: Settings > Data > Tracing / データ > トレーシング sends OpenTelemetry traces, metrics, and logs of
   Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
   counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
-  default. It sends model names, token counts, durations, tool names, and outcomes, never prompts, answers, tool
-  arguments or results, or file paths. Databricks needs the account's catalog/schema; Dahlia shares the tables
+  default. It always sends model names, token counts, durations, tool names, and outcomes. Four switches there, all
+  off by default and named as in Claude Code, add trace content for a Databricks destination (a Dahlia account receives
+  trace metadata only): User prompts / ユーザープロンプト
+  (`OTEL_LOG_USER_PROMPTS`), Agent answers / エージェントの回答 (`OTEL_LOG_ASSISTANT_RESPONSES`), Tool call details /
+  ツール実行の詳細 (tool arguments, `OTEL_LOG_TOOL_DETAILS`), and Tool output / ツールの出力内容 (tool results,
+  `OTEL_LOG_TOOL_CONTENT`). Prompt and response switches also apply to summaries and screenshot analysis. Text that is off shows as `<REDACTED>`.
+  A one-shot run keeps its prompt and final answer on a root that waits for all retries and reports the final outcome; each attempt is a child span. Enabling or disabling tools mid-turn preserves that trace. Input token totals include cache reads and writes.
+  Turning a switch off discards unsent data from processes started with it on. Changes apply when the next chat turn starts.
+  Databricks needs the account's catalog/schema; Dahlia shares the tables
   `dahlia_v0_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
   ID, shares the MLflow experiment `/Shared/dahlia-traces-v0` (one catalog/schema per workspace), and needs a
   SQL warehouse the first time. A deleted shared experiment must be restored by a workspace administrator.
@@ -280,6 +287,9 @@ Help > Chat and agent differences / チャットとエージェントの違い s
 
 The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
+
+In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
+an active task, or a finished task when that thread is available.
 
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
@@ -298,7 +308,8 @@ connector, `mcp__slack__post_*` for some of its tools). The switches (Change fil
 their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
 matches stay available. With any tool denied, workers also cannot launch or message other threads, start Omnigent
 sessions, or create scheduled jobs. Set it on the second page of the New agent card (the Worker
-tools / ワーカーのツール row) or later in the agent's right-panel settings; it applies to workers that start afterwards.
+tools / ワーカーのツール row) or later in the agent's right-panel settings, where Workers / ワーカー shows a summary and Edit / 編集 opens the same
+card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents can also read upcoming calendar events and invitation status.
@@ -328,6 +339,10 @@ aligns vertically with the toggle. Its accessibility label is Intake thread / �
 using the same depth as a subagent thread. Click the agent avatar or name to open that agent’s current conversation and panel. Hover over it to open the agent list and switch to another agent, as with meeting breadcrumbs. The agent conversation’s header supports the same switcher. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
 Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
 that was not selected into the event inbox.
+An empty intake thread shows a waiting-for-events message naming its source; other empty read-only threads show
+that there are no messages and that sending is unavailable. The ordinary chat welcome and shortcuts stay hidden
+until the selected thread's permissions have been restored, and remain hidden for read-only threads. The intake thread's
+read-only notice names its source; to discuss its contents, start a new chat and reference the thread.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and
 scheduled runs do not start. Chat, user messages to an agent, the workers an agent hands work to, and manually
 requested summaries remain available.

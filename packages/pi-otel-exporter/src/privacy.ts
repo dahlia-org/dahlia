@@ -5,8 +5,8 @@ import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 // OpenTelemetry GenAI semantic conventions, which MLflow reads for span types, models and token counts.
 const genAI = [
   "gen_ai.operation.name",
-  "gen_ai.provider.name",
   "gen_ai.request.model",
+  "gen_ai.provider.name",
   "gen_ai.tool.name",
   "gen_ai.tool.call.id",
   "gen_ai.usage.input_tokens",
@@ -14,25 +14,34 @@ const genAI = [
   "gen_ai.usage.cache_read.input_tokens",
   "gen_ai.usage.cache_write.input_tokens",
 ];
+/** Prompts, answers, and tool arguments and results, as JSON text. Spans carry them; logs and metrics never do. */
+export const CONTENT = [
+  "gen_ai.input.messages",
+  "gen_ai.output.messages",
+  "gen_ai.tool.call.arguments",
+  "gen_ai.tool.call.result",
+];
 const coding = [
-  "tool.name",
-  "tool.call_id",
   "outcome",
   "duration_ms",
   "executed",
   "aborted",
-  "provider",
-  "model",
-  "stop",
+  "session.id",
+  "agent.harness.name",
+  "agent.harness.source",
   ...genAI,
 ];
+/** Allowlists by span kind: the GenAI operation, which also begins the span name, or the name of the others. */
 export const SPANS: Record<string, readonly string[]> = {
-  "pi.otel.lifecycle": ["event"],
-  "pi.coding.run": coding,
-  "pi.coding.model": coding,
-  "pi.coding.tool": coding,
-  "pi.coding.compaction": ["reason", "outcome"],
+  invoke_agent: coding,
+  chat: coding,
+  execute_tool: coding,
+  compaction: ["reason", "outcome"],
 };
+export function spanKind(name: string, attributes: Record<string, unknown>): string {
+  const operation = attributes["gen_ai.operation.name"];
+  return typeof operation === "string" && SPANS[operation] ? operation : name;
+}
 const EVENTS: Record<string, readonly string[]> = {
   "pi.coding.first_event": [],
 };
@@ -88,14 +97,14 @@ export function errorCategory(name?: string): string {
     : "operation_error";
 }
 export function safeSpan(span: ReadableSpan): ReadableSpan {
-  const allowed = SPANS[span.name];
+  const allowed = SPANS[spanKind(span.name, span.attributes)];
   const category =
     typeof span.attributes["error.type"] === "string"
       ? errorCategory(span.attributes["error.type"])
       : undefined;
   return {
     ...span,
-    name: allowed ? span.name : "pi.operation",
+    name: allowed ? span.name : "operation",
     spanContext: () => span.spanContext(),
     resource: span.resource,
     instrumentationScope: span.instrumentationScope,
@@ -105,6 +114,13 @@ export function safeSpan(span: ReadableSpan): ReadableSpan {
     kind: span.kind,
     attributes: {
       ...pick(span.attributes, allowed ?? []),
+      ...(allowed
+        ? Object.fromEntries(CONTENT.flatMap((key) => (typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])))
+        : {}),
+      ...(spanKind(span.name, span.attributes) === "chat" && Array.isArray(span.attributes["gen_ai.response.finish_reasons"])
+        ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"]
+            .slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) }
+        : {}),
       ...(category ? { "error.type": category } : {}),
     },
     status: { code: span.status.code }, // Never export the description, exception message or stack.

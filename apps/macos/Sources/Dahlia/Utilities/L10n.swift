@@ -247,7 +247,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentBotModelConversation: String { String(localized: "settings.agents.alwaysOn.botModelConversation", bundle: bundle) }
     static var agentBotSoul: String { String(localized: "settings.agents.alwaysOn.botSoul", bundle: bundle) }
 
-    static var agentBotOpenTask: String { String(localized: "settings.agents.alwaysOn.openTask", bundle: bundle) }
+    static var agentBotOpenThread: String { String(localized: "settings.agents.alwaysOn.openThread", bundle: bundle) }
     static var agentOpenIntakeThread: String { String(localized: "settings.agents.alwaysOn.openIntakeThread", bundle: bundle) }
     static var agentBotFinishTask: String { String(localized: "bots.finishTask", bundle: bundle) }
     static var agentBots: String { String(localized: "bots.section", bundle: bundle) }
@@ -3471,6 +3471,19 @@ enum L10n { // swiftlint:disable:this type_body_length
         String(format: String(localized: "chat.intakeSource", bundle: bundle), locale: .current, source)
     }
 
+    static func chatIntakeReadOnly(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeReadOnly", bundle: bundle), locale: .current, source)
+    }
+
+    static var chatIntakeEmptyTitle: String { String(localized: "chat.intakeEmptyTitle", bundle: bundle) }
+    static func chatIntakeEmptyDescription(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeEmptyDescription", bundle: bundle), locale: .current, source)
+    }
+
+    static var chatReadOnly: String { String(localized: "chat.readOnly", bundle: bundle) }
+    static var chatReadOnlyEmptyTitle: String { String(localized: "chat.readOnlyEmptyTitle", bundle: bundle) }
+    static var chatReadOnlyEmptyDescription: String { String(localized: "chat.readOnlyEmptyDescription", bundle: bundle) }
+
     static var chatHistory: String { String(localized: "Chat history", bundle: bundle) }
     static var chatWelcomeTitle: String { String(localized: "How can I help?", bundle: bundle) }
     static var chatConnectorSettings: String { String(localized: "Connector settings", bundle: bundle) }
@@ -3722,6 +3735,14 @@ extension L10n {
     static var tracingDestinationNone: String { String(localized: "settings.tracing.destinationNone", bundle: bundle) }
     static var tracingDescription: String { String(localized: "settings.tracing.description", bundle: bundle) }
     static var tracingStatus: String { String(localized: "settings.tracing.status", bundle: bundle) }
+    static var tracingUserPrompts: String { String(localized: "settings.tracing.userPrompts", bundle: bundle) }
+    static var tracingUserPromptsDetail: String { String(localized: "settings.tracing.userPromptsDetail", bundle: bundle) }
+    static var tracingAssistantResponses: String { String(localized: "settings.tracing.assistantResponses", bundle: bundle) }
+    static var tracingAssistantResponsesDetail: String { String(localized: "settings.tracing.assistantResponsesDetail", bundle: bundle) }
+    static var tracingToolDetails: String { String(localized: "settings.tracing.toolDetails", bundle: bundle) }
+    static var tracingToolDetailsDetail: String { String(localized: "settings.tracing.toolDetailsDetail", bundle: bundle) }
+    static var tracingToolContent: String { String(localized: "settings.tracing.toolContent", bundle: bundle) }
+    static var tracingToolContentDetail: String { String(localized: "settings.tracing.toolContentDetail", bundle: bundle) }
     static var tracingTables: String { String(localized: "settings.tracing.tables", bundle: bundle) }
     static var tracingTraces: String { String(localized: "settings.tracing.traces", bundle: bundle) }
     static var tracingLogs: String { String(localized: "settings.tracing.logs", bundle: bundle) }

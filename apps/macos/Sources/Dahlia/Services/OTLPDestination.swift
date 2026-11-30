@@ -32,6 +32,40 @@ enum OTelDestinationSetting {
     }
 }
 
+/// Content that Pi's traces carry besides metadata. Each is off until the user turns it on; saved on this Mac.
+enum OTelContent: String, CaseIterable, Sendable {
+    /// The user's prompts. Off, they are `<REDACTED>`.
+    case userPrompts
+    /// The agent's answers. Off, they are `<REDACTED>`.
+    case assistantResponses
+    /// The arguments of tool calls.
+    case toolDetails
+    /// The results of tool calls.
+    case toolContent
+
+    /// The `pi-otel-exporter` variable that turns it on, named as in Claude Code.
+    var environmentKey: String {
+        switch self {
+        case .userPrompts: "OTEL_LOG_USER_PROMPTS"
+        case .assistantResponses: "OTEL_LOG_ASSISTANT_RESPONSES"
+        case .toolDetails: "OTEL_LOG_TOOL_DETAILS"
+        case .toolContent: "OTEL_LOG_TOOL_CONTENT"
+        }
+    }
+
+    private var defaultsKey: String { "tracingContent.\(rawValue)" }
+
+    static func current(defaults: UserDefaults = .standard) -> Set<Self> {
+        Set(allCases.filter { defaults.bool(forKey: $0.defaultsKey) })
+    }
+
+    static func save(_ content: Set<Self>, defaults: UserDefaults = .standard) {
+        for item in allCases {
+            defaults.set(content.contains(item), forKey: item.defaultsKey)
+        }
+    }
+}
+
 enum OTelDestinationError: LocalizedError, Equatable {
     case schemaNotConfigured
     case warehouseRequired

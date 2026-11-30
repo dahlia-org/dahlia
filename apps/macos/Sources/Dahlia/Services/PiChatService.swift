@@ -926,13 +926,15 @@ actor PiChatService: ChatServicing {
         if let session = sessions[threadID] {
             if await session.connection.isOpen {
                 guard sessions[threadID]?.connection === session.connection else { return try await connection(threadID: threadID) }
-                if sessions[threadID]?
-                    .turn != nil ||
-                    // The bot's process has no user file grants, so only the profile decides whether it is current.
-                    (session.providerGeneration == providerGeneration && session.profile != .scheduled
-                        && (session.profile == .bot || session.fileAccess == fileAccessSettings()) && session.profile == launchProfile(threadID)
-                        && session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key)
-                        && session.omnigentConnectionID == omnigentConnection()) { return session.connection }
+                if sessions[threadID]?.turn != nil { return session.connection }
+                let tracingCurrent = await runtime.hasCurrentChatTracing(session.connection)
+                guard sessions[threadID]?.connection === session.connection else { return try await connection(threadID: threadID) }
+                if sessions[threadID]?.turn != nil { return session.connection }
+                // The bot's process has no user file grants.
+                if tracingCurrent, session.providerGeneration == providerGeneration, session.profile != .scheduled,
+                   session.profile == .bot || session.fileAccess == fileAccessSettings(), session.profile == launchProfile(threadID),
+                   session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key),
+                   session.omnigentConnectionID == omnigentConnection() { return session.connection }
                 // Process configuration is fixed at startup. Reopen idle threads before the next turn, including revocations.
                 await closeSession(threadID)
                 return try await connection(threadID: threadID)

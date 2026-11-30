@@ -8,6 +8,66 @@
     extension AgentSettingsInteractionTests {
         @MainActor
         struct AgentWorkerToolsListTests {
+            @Test
+            func keyboardOpenedCardOwnsEscape() async throws {
+                let state = CardPresentation()
+                let host = NSHostingView(rootView: KeyboardCardHost(state: state))
+                host.frame = CGRect(x: 0, y: 0, width: 720, height: 640)
+                let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                defer { window.close() }
+                window.makeKeyAndOrderFront(nil)
+                host.layoutSubtreeIfNeeded()
+                let backgroundInput = try #require(descendants(of: host).compactMap { $0 as? NSTextField }.first { $0.isEditable })
+                window.makeFirstResponder(backgroundInput)
+                try #require(await pollUntil { window.firstResponder is NSTextView })
+                let open = try #require(NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "e", charactersIgnoringModifiers: "e",
+                    isARepeat: false, keyCode: 14
+                ))
+                #expect(window.performKeyEquivalent(with: open))
+                try #require(await pollUntil { state.cardAppeared })
+                let escape = try #require(NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                    isARepeat: false, keyCode: 53
+                ))
+                // AppKit dispatches key equivalents before forwarding a key to its current responder.
+                if !window.performKeyEquivalent(with: escape) { window.sendEvent(escape) }
+                #expect(await pollUntil { !state.isPresented })
+            }
+
+            @Observable
+            final class CardPresentation {
+                var isPresented = false
+                var cardAppeared = false
+            }
+
+            private struct KeyboardCardHost: View {
+                let state: CardPresentation
+                var body: some View {
+                    VStack {
+                        TextField("Background", text: .constant(""))
+                        Button("Edit") { state.isPresented = true }
+                            .keyboardShortcut("e", modifiers: .command)
+                    }
+                    .dahliaModal {
+                        if state.isPresented {
+                            AgentWorkerToolsCard(isDisabled: false, onClose: close, onDone: close) {
+                                AgentWorkerToolsList(servers: [], denied: .constant([]))
+                            }
+                            .onAppear { state.cardAppeared = true }
+                            .onExitCommand(perform: close)
+                        }
+                    }
+                    .dahliaModalHost()
+                }
+
+                private func close() { state.isPresented = false }
+            }
+
             @Test(arguments: [false, true], [false, true])
             func pendingPatternsStayWithTheDepartingAgent(detach: Bool, clear: Bool) async throws {
                 let (store, first, second) = try await Task.detached {

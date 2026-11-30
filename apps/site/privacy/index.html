@@ -94,8 +94,12 @@
             summaries, and agent tasks) and the app's own log lines and usage counts directly from your Mac to that
             destination using your credential. They contain model and provider names, token counts, durations, tool names,
             outcomes, operational identifiers of runs and tool calls, the app and operating-system versions, and the
-            app's log lines, which leave out content and record error codes instead of error messages. They never contain
-            prompts, answers, tool arguments or results, meeting content, or file paths. On Databricks, Dahlia writes to
+            app's log lines, which leave out content and record error codes instead of error messages. For Databricks traces, there are
+            four separate content switches, all off by default: prompts and inputs, agent responses and outputs, tool arguments,
+            and tool results. Enabling one can send meeting content used in summaries or file paths in tool calls. Image
+            bytes are not included in traces, and the content switches do not add that content to logs or metrics. Traces sent
+            to a Dahlia account contain metadata only.
+            On Databricks, Dahlia writes to
             the shared <q>dahlia_v0_otel_*</q> tables in the catalog and schema you configure, attaches your
             Databricks user ID, and uses a shared MLflow experiment under the workspace's Shared folder. Everyone who can read those
             tables can see these records. Choosing <q>Don't send</q> stops sending; records already sent stay until you
