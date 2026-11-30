@@ -8848,7 +8848,8 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
         if (event.type === "message_start" && event.message?.role === "assistant") {
           model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
           first = false;
-          const input = run ? modelInput : [...runInput, ...modelInput.filter((message) => message.role === "tool")];
+          const pending = new Set(modelInput);
+          const input = run ? modelInput : [...runInput.filter((message) => !pending.has(message)), ...modelInput];
           modelInput = [];
           const name = valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat";
           const attributes = { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) };

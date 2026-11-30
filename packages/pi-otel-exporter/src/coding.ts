@@ -366,7 +366,9 @@ export function codingObserver(
         ) {
           model?.end({ "gen_ai.response.finish_reasons": ["aborted"] });
           first = false;
-          const input = run ? modelInput : [...runInput, ...modelInput.filter((message) => message.role === "tool")];
+          const pending = new Set(modelInput);
+          // Pending user messages already have their position among tool results; prepend only earlier prompts.
+          const input = run ? modelInput : [...runInput.filter((message) => !pending.has(message)), ...modelInput];
           modelInput = [];
           const name = valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat";
           const attributes = { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) };

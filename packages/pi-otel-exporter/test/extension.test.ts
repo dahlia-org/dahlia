@@ -251,6 +251,49 @@ test("a turn retains its root when retries add or remove active tools", async ()
   }
 });
 
+test("inference input keeps tool results and queued steers in event order before clipping", async () => {
+  for (const prompts of [false, true]) {
+    for (const toolResults of [false, true]) {
+      for (const order of ["tool-first", "steer-first", "long-steer"]) {
+        const { observer, spans, otel } = harness({ ...NO_CONTENT, prompts, toolResults });
+        observer.handle({ type: "agent_start" }, undefined, () => false);
+        observer.handle({ type: "message_end", message: { role: "user", content: "ORIGINAL" } });
+        observer.handle(assistant("message_start"));
+        observer.handle(assistant("message_end", { stopReason: "error", content: [] }));
+        observer.handle({ type: "agent_start" }, undefined, () => true);
+        const steer = order === "long-steer" ? "STEER".repeat(5_000) : "STEER";
+        const user = (content: string) => observer.handle({ type: "message_end", message: { role: "user", content } });
+        if (order === "steer-first") user(steer);
+        observer.handle({ type: "message_end", message: { role: "toolResult", toolCallId: "ordered", content: [{ type: "text", text: "RESULT" }] } });
+        if (order !== "steer-first") user(steer);
+        if (order !== "long-steer") user("TAIL");
+        observer.handle(assistant("message_start"));
+        observer.handle(assistant("message_end", { stopReason: "stop", content: "ANSWER" }));
+        observer.handle({ type: "agent_settled" });
+        const finished = await spans();
+        const encoded = String(finished[1].attributes["gen_ai.input.messages"]);
+        const messages = JSON.parse(encoded);
+        const values = messages.map((message: { role: string; parts: { content?: string; response?: string }[] }) =>
+          message.role === "tool" ? message.parts[0].response : message.parts[0].content);
+        const expected = [
+          prompts ? "ORIGINAL" : "<REDACTED>",
+          ...(order === "steer-first" ? [prompts ? steer : "<REDACTED>"] : []),
+          ...(toolResults ? ["RESULT"] : []),
+          ...(order !== "steer-first" ? [prompts ? steer : "<REDACTED>"] : []),
+          ...(order !== "long-steer" ? [prompts ? "TAIL" : "<REDACTED>"] : []),
+        ];
+        if (order === "long-steer" && prompts) {
+          assert.deepEqual(values.slice(0, -1), expected.slice(0, -1));
+          assert.ok(values.at(-1).startsWith("STEER") && values.at(-1).endsWith("…"));
+          assert.ok(encoded.length <= 16_384);
+        } else assert.deepEqual(values, expected);
+        assert.equal(messages.filter((message: { role: string }) => message.role === "user").length, order === "long-steer" ? 2 : 3);
+        await otel.shutdown();
+      }
+    }
+  }
+});
+
 test("one-shot roots retain failed and cancelled outcomes and do not export before settlement", async () => {
   for (const stops of [["error"], ["error", "error"], ["aborted"], ["close"]]) {
     const { observer, spans, otel } = harness();

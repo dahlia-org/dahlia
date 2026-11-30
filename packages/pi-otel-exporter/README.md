@@ -21,7 +21,8 @@ separate categories. Finish reasons use `gen_ai.response.finish_reasons` (a stri
 settles and carries the filtered input, final answer and final outcome. Each attempt is its child; failed attempts
 retain their errors. Only attempt spans carry token usage, so the root does not duplicate token counts.
 The first `agent_start` selects the turn's root kind. Retries retain it even if extensions add or remove active tools;
-tool spans, filtered results and incoming links stay on that root. The next turn selects its own kind.
+tool spans, filtered results and incoming links stay on that root. Pending user messages and tool results keep Pi's
+event order before clipping; earlier prompts are prepended without duplicating pending users. The next turn selects its own kind.
 An external `TRACEPARENT` parents the inference root. Settling the turn clears that context.
 
 | Span | From | To |
