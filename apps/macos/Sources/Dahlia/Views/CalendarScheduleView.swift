@@ -324,7 +324,7 @@ struct CalendarScheduleView: View {
 
 extension CalendarSource {
     /// Cache the loose PNG using the bundle's AppKit resource lookup.
-    @MainActor private static let googleCalendarImage: Image = Bundle.appModule.image(forResource: "GoogleCalendar")
+    @MainActor private static let googleCalendarImage: Image = Bundle.appModule.image(forResource: "IntegrationGoogleCalendar")
         .map { Image(nsImage: $0).renderingMode(.original) } ?? Image(systemName: "calendar")
 
     @MainActor var choiceCardImage: Image {
