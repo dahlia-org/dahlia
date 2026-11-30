@@ -75,6 +75,10 @@ jobs:
     env:
       # Restore and save must list identical paths. While Package.resolved (part of the key) is
       # unchanged, SwiftPM needs neither its git mirrors nor the unused Sentry xcframework variants.
+      # C dependencies are optimized because unoptimized WebP encoding dominated the test run. Debug
+      # information and the index store are left out: the tests do not read them, and they cost
+      # compile, link, and cache time. A crash in CI therefore has no file and line in its backtrace.
+      SWIFT_FLAGS: -Xcc -O2 -Xswiftc -gnone --disable-index-store
       SPM_CACHE_PATHS: |
         .build
         !.build/repositories
@@ -97,9 +101,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.SPM_CACHE_PATHS }}
-          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          key: spm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}-
+            spm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved') }}-
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -114,28 +118,25 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install Server dependencies
-        run: pnpm install --frozen-lockfile --filter @dahlia-ai/server...
-
-      - name: Verify generated API contract
-        run: pnpm --filter @dahlia-ai/server openapi:check
-
       # Checkout gives every source a new mtime. Content hashes let the restored build skip unchanged files.
+      # Server dependencies install meanwhile; only the steps after the build need them.
       - name: Build package and tests
         id: build
         run: |
           set -o pipefail
-          swift build --build-tests -Xswiftc -enable-incremental-file-hashing 2>&1 | tee build-output.log
+          pnpm install --frozen-lockfile --filter @dahlia-ai/server... > pnpm-install.log 2>&1 &
+          pnpm_pid=$!
+          swift build --build-tests $SWIFT_FLAGS -Xswiftc -enable-incremental-file-hashing 2>&1 | tee build-output.log
           if grep -Ei 'warning:.*(unsupported|not supported|skipping)' build-output.log; then
             exit 1
           fi
+          wait "$pnpm_pid" || { cat pnpm-install.log; exit 1; }
 
-      - name: Run unit tests
-        run: |
-          set -o pipefail
-          swift test --skip-build --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
+      - name: Verify generated API contract
+        run: pnpm --filter @dahlia-ai/server openapi:check
 
-      - name: Run Swift and Server integration test
+      # The Server fixture runs for the whole test run, so the integration test needs no second `swift test`.
+      - name: Run unit tests and Swift and Server integration test
         run: |
           endpoint_file="$(mktemp)"
           (cd apps/server && exec node --import tsx tests/openapi-fixture.ts "$endpoint_file") > /tmp/openapi-fixture.log 2>&1 &
@@ -148,8 +149,8 @@ jobs:
           done
           test -s "$endpoint_file"
           set -o pipefail
-          DAHLIA_OPENAPI_TEST_URL="$(cat "$endpoint_file")" swift test --skip-build --filter 'DahliaTests.OpenAPIIntegrationTests/generatedClientPreservesNullsDatesReceiptsAndStreamedBytes()' 2>&1 | tee integration-output.log
-          grep -Fq "Test generatedClientPreservesNullsDatesReceiptsAndStreamedBytes() passed" integration-output.log
+          DAHLIA_OPENAPI_TEST_URL="$(cat "$endpoint_file")" swift test --skip-build $SWIFT_FLAGS --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
+          grep -Fq "Test generatedClientPreservesNullsDatesReceiptsAndStreamedBytes() passed" test-output.log
 
       - name: Verify tests executed
         run: grep -Eq "Test run with [1-9][0-9]* tests" test-output.log

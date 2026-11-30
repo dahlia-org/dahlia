@@ -259,7 +259,7 @@ actor BackupService {
         }
         defer { if let snapshotURL { try? manager.removeItem(at: snapshotURL) } }
         let sourcePath = snapshotURL?.path ?? dbQueue.path
-        let destination = try AppDatabaseManager(path: temporaryURL.path)
+        let destination = try AppDatabaseManager.migratedFile(path: temporaryURL.path)
         defer { try? destination.close() }
         try destination.dbQueue.writeWithoutTransaction { db in
             try db.execute(sql: "ATTACH DATABASE ? AS backup_source", arguments: [sourcePath])
