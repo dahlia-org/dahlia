@@ -190,6 +190,31 @@ describe("canvas surface", () => {
     expect(layout.width).toBeLessThanOrEqual(888);
   });
 
+  it("keeps fallback labels near their connectors and clear of other labels", () => {
+    for (const heights of [[82, 82], [110, 82]]) {
+      for (const shared of [false, true]) {
+        const layout = layoutFrame([
+          ...[1, 3, 6, 8].map((row, index) => ({ type: "card" as const, id: `c${index}`, col: 1, row, head: "Card" })),
+          { type: "arrow", from: "c0", to: "c1", label: "First" },
+          { type: "arrow", from: shared ? "c0" : "c2", to: shared ? "c1" : "c3", label: "Second" },
+        ], 888, () => [32, 32, 32, 32], () => heights.map(h => ({ w: 50, h })));
+        const labels = layout.arrows.map(arrow => arrow.label!);
+        for (const [index, label] of labels.entries()) {
+          for (const rect of [...layout.rects.slice(0, 4), ...labels.slice(0, index)]) {
+            const other = rect!;
+            expect(label.x < other.x + other.w && label.x + label.w > other.x
+              && label.y < other.y + other.h && label.y + label.h > other.y).toBe(false);
+          }
+        }
+        if (!shared) {
+          expect(labels[0]!.y + labels[0]!.h).toBeLessThanOrEqual(layout.rects[1]!.y);
+          expect(labels[1]!.y).toBeGreaterThanOrEqual(layout.rects[1]!.y + layout.rects[1]!.h);
+        }
+        expect(layout.width).toBeLessThanOrEqual(888);
+      }
+    }
+  });
+
   it("wraps long labels before six boxed columns run out of width", () => {
     const items: CanvasBlock[] = Array.from({ length: 6 }, (_, index) => [
       { type: "box" as const, col: index + 1, row: 1 },

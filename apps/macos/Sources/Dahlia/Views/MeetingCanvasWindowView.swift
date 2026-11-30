@@ -19,22 +19,21 @@ struct MeetingCanvasWindowView: View {
     let dbQueue: (any DatabaseWriter)?
     @StateObject private var model = MeetingCanvasModel()
 
+    private var windowTitle: String {
+        model.meetingName.map { "\(L10n.canvasWindow) - \($0)" } ?? L10n.canvasWindow
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             DahliaWindowHeader(reservesWindowControls: true) {
-                Text(model.meetingName ?? L10n.canvas)
+                Text(windowTitle)
                     .font(.dahliaHeadline)
                     .lineLimit(1)
-                if model.meetingName != nil {
-                    Text(L10n.canvas).foregroundStyle(.secondary)
-                }
                 Spacer(minLength: 0)
-                Button(L10n.copyCanvasLink, systemImage: "link") {
+                DahliaWindowHeaderIconButton(label: L10n.copyCanvasLink, systemImage: "link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(MeetingCanvasLink.url(meetingID: meetingID).absoluteString, forType: .string)
                 }
-                .labelStyle(.iconOnly)
-                .help(L10n.copyCanvasLink)
             }
             Divider()
                 .frame(height: 1)
@@ -51,7 +50,7 @@ struct MeetingCanvasWindowView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 300)
-        .navigationTitle(model.meetingName.map { "\($0) — \(L10n.canvas)" } ?? L10n.canvas)
+        .navigationTitle(windowTitle)
         .task(id: dbQueue != nil) {
             model.show(meetingID: meetingID, dbQueue: dbQueue)
         }

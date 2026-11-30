@@ -236,9 +236,13 @@ export function labelRect(points: Point[], size: Size, obstacles: Rect[] = [], a
   for (const label of candidates) {
     if (available !== undefined) label.x = Math.max(frameMetrics.margin, Math.min(available - frameMetrics.margin - label.w, label.x));
   }
-  return candidates.find(label => obstacles.every(rect => label.x + label.w <= rect.x || label.x >= rect.x + rect.w
-    || label.y + label.h <= rect.y || label.y >= rect.y + rect.h))
-    ?? { ...candidates[0]!, y: Math.min(...obstacles.map(rect => rect.y)) - size.h - 2 };
+  const clear = (label: Rect) => obstacles.every(rect => label.x + label.w <= rect.x || label.x >= rect.x + rect.w
+    || label.y + label.h <= rect.y || label.y >= rect.y + rect.h);
+  const preferred = candidates[0]!;
+  return candidates.find(clear) ?? obstacles.flatMap(rect => [
+    { ...preferred, y: rect.y - size.h - 2 },
+    { ...preferred, y: rect.y + rect.h + 2 },
+  ]).sort((a, b) => Math.abs(a.y - preferred.y) - Math.abs(b.y - preferred.y)).find(clear)!;
 }
 
 const sidePoint = (rect: Rect, side: Side, t: number): Point => ({
@@ -422,6 +426,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const start = rects.get(from)!, end = rects.get(to)!;
     const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
     const label = size && labelRect(line, size, [...obstacles, start, end], available);
+    if (label) obstacles.push(label);
     return { points: line, label };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.

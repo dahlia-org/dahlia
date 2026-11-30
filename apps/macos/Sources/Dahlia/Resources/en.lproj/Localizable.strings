@@ -438,6 +438,7 @@
 "Screenshots" = "Screenshots";
 "Meeting Content" = "Meeting Content";
 "Transcript" = "Transcript";
+"canvas.window" = "Dahlia Canvas";
 "Canvas" = "Canvas";
 "canvas.delete" = "Delete Canvas…";
 "canvas.openWindow" = "Open in Window";
