@@ -91,9 +91,15 @@ describe("canvas surface", () => {
         { type: "card", id: "b", head: "B", col: 1, row: 1, rowspan: 2 },
         { type: "arrow", from: "a.bottom", to: "b.top" },
       ],
+      [
+        { type: "card", id: "a", head: "A", col: 1, row: 1 },
+        { type: "card", id: "b", head: "B", col: 1, row: 2 },
+        { type: "arrow", from: "a.left", to: "b.right" },
+      ],
     ];
-    for (const items of cases) {
-      for (const label of [undefined, { w: 100, h: 16 }]) {
+    const directions = cases.flatMap(items => [items, [items[0]!, items[1]!, { ...items[2]!, from: items[2]!.to, to: items[2]!.from }]]);
+    for (const items of directions) {
+      for (const label of [undefined, { w: 100, h: 16 }, { w: 100, h: 24 }, { w: 100, h: 60 }]) {
         const layout = layoutFrame(items, 888, measure, () => [label]);
         const points = layout.arrows[0]!.points;
         const from = items[2]!.from!, to = items[2]!.to!;
@@ -108,6 +114,11 @@ describe("canvas surface", () => {
         }
         for (const rect of layout.rects.slice(0, 2)) {
           const box = rect!;
+          if (placedLabel) {
+            const overlaps = placedLabel.x < box.x + box.w && placedLabel.x + placedLabel.w > box.x
+              && placedLabel.y < box.y + box.h && placedLabel.y + placedLabel.h > box.y;
+            expect(overlaps).toBe(false);
+          }
           for (let i = 1; i < points.length; i++) {
             const a = points[i - 1]!, b = points[i]!;
             const crosses = a.y === b.y

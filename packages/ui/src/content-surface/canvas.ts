@@ -223,15 +223,22 @@ export function route(p1: Point, s1: Side, p2: Point, s2: Side, run = 0, endpoin
   return route(transpose(p1), transposed[s1], transpose(p2), transposed[s2], run, transposedBounds).map(transpose);
 }
 
-/** Above the longest horizontal segment, or beside the longest vertical one when the line has none. */
-export function labelRect(points: Point[], size: Size): Rect {
+/** Prefer long horizontal legs, choosing a side that keeps the measured label clear of both endpoints. */
+export function labelRect(points: Point[], size: Size, endpoints: Rect[] = [], available?: number): Rect {
   const segments = points.slice(1).map((end, index) => [points[index]!, end] as const);
   const length = ([a, b]: readonly [Point, Point]) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-  const flat = segments.filter(([a, b]) => a.y === b.y);
-  const [a, b] = (flat.length ? flat : segments).reduce((best, segment) => length(segment) > length(best) ? segment : best);
-  return a.y === b.y
-    ? { x: (a.x + b.x - size.w) / 2, y: a.y - size.h - 2, ...size }
-    : { x: a.x + 6, y: (a.y + b.y - size.h) / 2, ...size };
+  segments.sort((a, b) => Number(b[0].y === b[1].y) - Number(a[0].y === a[1].y) || length(b) - length(a));
+  const candidates = segments.flatMap(([a, b]): Rect[] => a.y === b.y
+    ? [{ x: (a.x + b.x - size.w) / 2, y: a.y - size.h - 2, ...size },
+      { x: (a.x + b.x - size.w) / 2, y: a.y + 2, ...size }]
+    : [{ x: a.x + 6, y: (a.y + b.y - size.h) / 2, ...size },
+      { x: a.x - size.w - 6, y: (a.y + b.y - size.h) / 2, ...size }]);
+  for (const label of candidates) {
+    if (available !== undefined) label.x = Math.max(frameMetrics.margin, Math.min(available - frameMetrics.margin - label.w, label.x));
+  }
+  return candidates.find(label => endpoints.every(rect => label.x + label.w <= rect.x || label.x >= rect.x + rect.w
+    || label.y + label.h <= rect.y || label.y >= rect.y + rect.h))
+    ?? { ...candidates[0]!, y: Math.min(...endpoints.map(rect => rect.y)) - size.h - 2 };
 }
 
 const sidePoint = (rect: Rect, side: Side, t: number): Point => ({
@@ -298,9 +305,9 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
     const [first, second] = horizontal(s1) ? [a, b].sort((x, y) => x.col - y.col) : [a, b].sort((x, y) => x.row - y.row);
     if (horizontal(s1) && horizontal(s2) && endCol(first!) + 1 === second!.col) {
       colGaps[endCol(first!)] = Math.min(maxGap, Math.max(colGaps[endCol(first!)]!, size.w + 2 * lead));
-    } else if (!horizontal(s1) && !horizontal(s2) && endRow(first!) + 1 === second!.row) {
-      rowGaps[endRow(first!)] = Math.max(rowGaps[endRow(first!)]!, 2 * size.h + lead);
     }
+    const [upper, lower] = [a, b].sort((x, y) => x.row - y.row);
+    if (endRow(upper!) < lower!.row) rowGaps[endRow(upper!)] = Math.max(rowGaps[endRow(upper!)]!, 2 * size.h + lead);
   });
   const range = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -398,8 +405,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
       : size && horizontal(s1) ? size.w + lead : 0;
     const start = rects.get(from)!, end = rects.get(to)!;
     const line = kind === "straight" ? [p1, p2] : route(p1, s1, p2, s2, run, [start, end]);
-    const label = size && labelRect(line, size);
-    if (label) label.x = Math.max(margin, Math.min(available - margin - label.w, label.x));
+    const label = size && labelRect(line, size, [start, end], available);
     return { points: line, label };
   });
   // Lines and labels outside the cells (a U around the top row) grow the frame instead of being cut off.
