@@ -28,7 +28,11 @@ extension AgentSettings {
         unattendedModel = try values.decodeIfPresent(String.self, forKey: .unattendedModel)
         unattendedEffort = try values.decodeIfPresent(String.self, forKey: .unattendedEffort)
         smartRouting = try values.decodeIfPresent(Bool.self, forKey: .smartRouting) ?? smartRouting
-        workerApprovalMethod = try values.decodeIfPresent(ChatApprovalMethod.self, forKey: .workerApprovalMethod) ?? workerApprovalMethod
-        workerDeniedTools = try values.decodeIfPresent([String].self, forKey: .workerDeniedTools) ?? workerDeniedTools
+        if values.contains(.workerApprovalMethod) {
+            workerApprovalMethod = try values.decode(ChatApprovalMethod.self, forKey: .workerApprovalMethod)
+        }
+        if values.contains(.workerDeniedTools) {
+            workerDeniedTools = try values.decode([String].self, forKey: .workerDeniedTools)
+        }
     }
 }

@@ -1446,6 +1446,25 @@
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .ask)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
                 #expect(try await fixture.service.agent(fixture.agentID).settings.workerApprovalMethod == .ask)
+                let requester = try #require(try fixture.currentThread())
+                _ = try await fixture.service.updateApprovalMethod(threadID: requester, approvalMethod: .fullAccess)
+                for json in [
+                    #"{"workerApprovalMethod":"ask","smartRouting":"invalid"}"#,
+                    #"{"workerApprovalMethod":null}"#,
+                    #"{"workerDeniedTools":null}"#,
+                ] {
+                    try await db.write {
+                        try $0.execute(sql: "UPDATE agents SET settingsJSON=? WHERE id=?", arguments: [json, fixture.agentID])
+                    }
+                    #expect(await fixture.service.requesterApprovalCeiling(requester, thread: launched) == .ask)
+                    #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
+                    await #expect(throws: (any Error).self) { try await fixture.service.workerDeniedTools(launched) }
+                }
+                // A successful lookup without a task policy still uses the requester's choice.
+                #expect(await fixture.service.requesterApprovalCeiling(requester, thread: UUID.v7().uuidString) == .fullAccess)
+                try await db.write {
+                    try $0.execute(sql: "UPDATE agents SET settingsJSON='{}' WHERE id=?", arguments: [fixture.agentID])
+                }
                 try await fixture.service.setAgentWorkerApprovalMethod(fixture.agentID, .fullAccess)
                 #expect(await fixture.service.effectiveApprovalMethod(launched) == .autoReview)
             }

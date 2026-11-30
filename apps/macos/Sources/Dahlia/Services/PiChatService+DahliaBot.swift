@@ -179,7 +179,12 @@ extension PiChatService {
     /// The approval method the user chose for an agent's workers, when `threadID` is a Task of the agent whose current
     /// thread is `requester`. It stands in for the agent thread's own method, which a notice turn sets to ask.
     func workerApprovalMethod(requester: String, thread threadID: String) -> ChatApprovalMethod? {
-        try? history().dbQueue.read { try Self.workerApprovalMethod(requester: requester, thread: threadID, in: $0) }
+        do {
+            return try history().dbQueue.read { try Self.workerApprovalMethod(requester: requester, thread: threadID, in: $0) }
+        } catch {
+            // An unreadable policy must not lift the worker's approval ceiling.
+            return .ask
+        }
     }
 
     nonisolated static func workerApprovalMethod(requester: String, thread threadID: String, in db: Database) throws -> ChatApprovalMethod? {

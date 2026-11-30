@@ -25,5 +25,12 @@
                 try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"workerApprovalMethod":"unknown"}"#.utf8))
             }
         }
+
+        @Test(arguments: [#"{"workerApprovalMethod":null}"#, #"{"workerDeniedTools":null}"#])
+        func nullPermissionsFailInsteadOfUsingDefaults(json: String) {
+            #expect(throws: DecodingError.self) {
+                try JSONDecoder().decode(AgentSettings.self, from: Data(json.utf8))
+            }
+        }
     }
 #endif

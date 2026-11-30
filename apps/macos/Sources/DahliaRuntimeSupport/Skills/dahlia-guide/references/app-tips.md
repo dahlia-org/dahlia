@@ -294,6 +294,7 @@ an active task, or a finished task when that thread is available.
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 For writes to other services, chat uses the mode chosen in the chat. The agent's Workers / ワーカー setting limits
 how permissive a task can be; a stricter approval mode chosen in the task thread still applies.
+If the agent's saved worker policy cannot be read, the task requires approval; unreadable tool restrictions prevent launch.
 While handling handed-off work, a worker's thread tools only read: it cannot create
 children or manage other threads. A subagent made by a chat with `delegate_task` has the same thread-tool limits,
 and its approval mode is never looser than its parent's.
