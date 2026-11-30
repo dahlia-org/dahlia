@@ -4,6 +4,8 @@ enum DahliaButtonVariant {
     case primary
     case secondary
     case destructive
+    /// No border or fill until hovered, for icon-only buttons.
+    case borderless
 }
 
 struct DahliaButtonStyle: ButtonStyle {
@@ -41,7 +43,7 @@ struct DahliaButtonStyle: ButtonStyle {
         switch variant {
         case .primary:
             DahliaDesign.primaryButtonForegroundColor
-        case .secondary:
+        case .secondary, .borderless:
             DahliaDesign.primaryTextColor
         case .destructive:
             .red
@@ -56,6 +58,8 @@ struct DahliaButtonStyle: ButtonStyle {
             DahliaDesign.secondaryButtonBackgroundColor(for: interactionState(isPressed: isPressed))
         case .destructive:
             Color.primary.opacity(isPressed ? 0.14 : isHovered ? 0.10 : 0.06)
+        case .borderless:
+            Color.primary.opacity(isPressed ? 0.14 : isHovered ? 0.08 : 0)
         }
     }
 
@@ -67,7 +71,7 @@ struct DahliaButtonStyle: ButtonStyle {
 
     private func borderColor(_ variant: DahliaButtonVariant) -> Color {
         switch variant {
-        case .primary:
+        case .primary, .borderless:
             .clear
         case .secondary:
             Color.primary.opacity(0.15)

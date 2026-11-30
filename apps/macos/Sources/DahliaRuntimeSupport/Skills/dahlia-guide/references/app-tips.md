@@ -61,8 +61,8 @@ See `summary-generation.md` for how screenshots reach a summary.
 - Pick the microphone and whether to capture system audio from the recording bar menus.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
-- The Upcoming events / 今後の予定 page shows a button beside its title for each enabled calendar source; it opens
-  Google Calendar in the browser or the Calendar app.
+- The Upcoming events / 今後の予定 page shows a borderless icon button beside its title for each enabled calendar source;
+  its background highlights on hover. It opens Google Calendar in the browser or the Calendar app.
 - Auto-record a calendar event: open the event's menu and turn on Auto-record / 自動録音. It applies once, to timed
   events, and Dahlia must be running.
 - Hover over an event in the sidebar's Upcoming events / 今後の予定 to scroll a long title and, after a moment, see a card
