@@ -355,6 +355,10 @@ extension PiChatService {
     /// A notice says only how many events wait, counted as it starts; the bot reads them with `inbox_read`. The thread shows
     /// it as a small line, not as the user's words.
     func botTurnInputs(_ run: ChatRunRecord, _ inputs: [AgentInput]) throws -> ([AgentInput], notice: JSONValue?) {
+        if run.origin == LiveCanvasTranscript.origin {
+            // The chat shows one line for the speech; Pi reads all of it.
+            return (inputs, .object(["type": .string("thread_notification"), "content": .string(LiveCanvasTranscript.notice(run.input))]))
+        }
         guard run.origin == "bot" else { return (inputs, nil) }
         let waiting = try agent(currentThread: run.threadID).map { try inboxService($0.id).inbox().events.count } ?? 0
         return (

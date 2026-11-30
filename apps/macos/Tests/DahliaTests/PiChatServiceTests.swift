@@ -27,6 +27,7 @@ import Synchronization
             promptNotifications: [JSONValue] = [],
             promptDisposition: String = "started",
             steerReply: TestPiTransport.Reply? = nil,
+            prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { $0 },
             onPrompt: @escaping @Sendable (TestPiTransport) async -> Void
         ) throws -> Fixture {
             let chatTransport = TestPiTransport { command in
@@ -55,7 +56,8 @@ import Synchronization
                 reviewModel: { "reviewer/test-model" },
                 customInstructions: customInstructions,
                 mcpSettings: { AgentMCPSettings() },
-                fileAccessSettings: { PiFileAccessSettings() }
+                fileAccessSettings: { PiFileAccessSettings() },
+                prepareTranscriptInputs: prepareTranscriptInputs
             )
             Task {
                 // A user prompt starts the scripted turn; extension commands start with "/".
@@ -475,8 +477,8 @@ import Synchronization
             try inbox.finishTask(threadID: thread.id, status: "done")
             let steering = Task { try await fixture.chat.steer(threadID: thread.id, turnID: "x", inputs: [.text("More")]) }
             let command = await fixture.chatTransport.command("steer")
-            let response: JSONValue = outcome == "accepted" ? TestPiTransport.response(id: try #require(command["id"])) : .object([
-                "type": .string("response"), "id": try #require(command["id"]), "success": .bool(false), "error": .string("Steer rejected"),
+            let response: JSONValue = try outcome == "accepted" ? TestPiTransport.response(id: #require(command["id"])) : .object([
+                "type": .string("response"), "id": #require(command["id"]), "success": .bool(false), "error": .string("Steer rejected"),
             ])
             if outcome == "delivered" {
                 for text in ["Question", "More"] {
@@ -1310,6 +1312,41 @@ import Synchronization
             await #expect(throws: PiRuntimeError.rpcError(code: nil, message: "no active turn to steer")) {
                 try await fixture.chat.steer(threadID: thread.id, turnID: "x", inputs: [.text("more")])
             }
+        }
+
+        private actor TranscriptPreparation {
+            private var continuation: CheckedContinuation<Void, Never>?
+            var isWaiting: Bool { continuation != nil }
+
+            func wait(_ inputs: [AgentInput]) async -> [AgentInput] {
+                await withCheckedContinuation { continuation = $0 }
+                return inputs
+            }
+
+            func resume() {
+                continuation?.resume()
+                continuation = nil
+            }
+        }
+
+        @Test func stoppingDuringScreenshotPreparationDoesNotSendThePrompt() async throws {
+            let preparation = TranscriptPreparation()
+            let fixture = try Self.fixture(prepareTranscriptInputs: { await preparation.wait($0) }) { transport in
+                await transport.emit(TestPiTransport.settled())
+            }
+            let thread = try await fixture.chat.startThread(model: nil, effort: "low")
+            _ = await fixture.chat.acquireThreadLease(threadID: thread.id)
+            let run = try await fixture.chat.queueTranscriptRun(threadID: thread.id, input: "<screenshot id=\"att_test\"/>")
+            try #require(await pollUntil { await preparation.isWaiting })
+            await fixture.chat.abort(threadID: thread.id)
+            await preparation.resume()
+            try #require(await pollUntil {
+                let status = await fixture.chat.runStatus(run)
+                return status == "failed" || status == "completed"
+            })
+            #expect(await fixture.chat.runStatus(run) == "failed")
+            #expect(await fixture.chatTransport.commands.allSatisfy { $0["type"] != .string("prompt") })
+            await fixture.chat.closeSession(thread.id)
         }
 
         @Test(.timeLimit(.minutes(1)))

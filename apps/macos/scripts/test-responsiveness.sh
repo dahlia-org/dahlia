@@ -45,6 +45,9 @@ suites=(
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
     MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
+    LiveCanvasCoordinatorTests            # stopped deliveries cannot interfere with the next recording
+    LiveCanvasTranscriptTests             # frozen drafts remain paged after canonical replacement
+    stoppingDuringScreenshotPreparationDoesNotSendThePrompt # stopping during image I/O cannot start a turn afterwards
     TranscriptWebSurfaceTests             # transcript rows render out of process and recover from a stalled page
     MainActorHangMonitorTests             # stall reports carry only fixed tags
 )

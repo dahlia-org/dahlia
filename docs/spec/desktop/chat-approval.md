@@ -16,6 +16,7 @@
 ## MCP の承認
 
 - 承認の対象は server・tool・整形済み引数全文・reason。表示を切り詰めた呼び出しは、方式によらず許可しない。
+- 録音中のキャンバスの更新の run（origin=transcript）は Auto review で動く。スレッドで「常に確認する」を選んでいればそちらに従う。
 - 例外として、Dahlia の `update_meeting_canvas` は承認方式によらず承認カードと Auto review なしで通す。ネイティブの preflight は省かず、停止後は拒否する（[ミーティング Canvas](meeting-canvas.md#実行プロファイルと承認)）。
 - 承認の prompt は合計 4 MiB、file change 50件、decision 16件、exec rule 50件に制限する。欠落・超過・未対応の要求は許可しない。
 - snapshot は作成時に 4 MiB 以内に収め、raw の巨大 arguments を cache に保持しない。

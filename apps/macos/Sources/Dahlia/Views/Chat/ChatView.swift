@@ -200,6 +200,20 @@ struct ChatView: View {
             }
         }
 
+        if LiveCanvasCoordinator.shared.isFollowing(threadID: session.backendThreadID) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(L10n.liveCanvasReceiving, systemImage: "waveform")
+                Spacer()
+                ChatIconButton(label: L10n.liveCanvasStop, systemImage: "stop.circle") {
+                    LiveCanvasCoordinator.shared.stop()
+                }
+            }
+            .font(.dahliaBody)
+            .foregroundStyle(DahliaDesign.secondaryTextColor)
+            .padding(.horizontal, ChatDesign.contentHorizontalPadding)
+            .padding(.vertical, 6)
+        }
+
         if session.startsFreshSession {
             HStack(alignment: .firstTextBaseline) {
                 Label {

@@ -224,6 +224,8 @@ final class AppSettings: ObservableObject {
     @AppStorage(AppSettings.liveSubtitleTranslationTargetLanguageKey) var liveSubtitleTranslationTargetLanguage =
         TranscriptTranslationLanguage.defaultIdentifier
     @AppStorage("liveSubtitleOverlayEnabled") var liveSubtitleOverlayEnabled = false
+    /// A recording started with this on saves speech while it records and hands it to a chat that draws the Canvas.
+    @AppStorage("liveCanvasEnabled") var liveCanvasEnabled = false
     @AppStorage("liveSubtitleOverlaySegmentCount") var liveSubtitleOverlaySegmentCount = 2
     @AppStorage("liveSubtitleSourceMode") var liveSubtitleSourceModeRawValue = LiveSubtitleSourceMode.defaultMode.rawValue
     @AppStorage(AppSettings.automaticScreenshotIntervalSecondsUserDefaultsKey) private var storedAutomaticScreenshotIntervalSeconds =

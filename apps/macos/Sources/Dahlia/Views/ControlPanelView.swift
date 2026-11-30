@@ -303,6 +303,13 @@ struct ControlPanelView: View {
                         .buttonStyle(.dahlia(.primary))
                         // A draft meeting has no row for the Canvas to belong to until recording saves it.
                         .disabled(viewModel.currentMeetingId == nil || !sidebarViewModel.canEditCurrentWorkspace)
+                    if let meetingID = viewModel.currentMeetingId, viewModel.recordingMeetingId == meetingID,
+                       LiveCanvasCoordinator.shared.meetingID != meetingID {
+                        Button(L10n.liveCanvasStart, systemImage: "sparkles.rectangle.stack", action: drawLive)
+                            // Only a recording that saves its speech while it records can be drawn live.
+                            .disabled(!viewModel.isListening || !viewModel.savesSpeechWhileRecording || !sidebarViewModel.canEditCurrentWorkspace)
+                            .dahliaHoverHelp(label: viewModel.savesSpeechWhileRecording ? L10n.liveCanvasHelp : L10n.liveCanvasNextRecording)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -320,6 +327,14 @@ struct ControlPanelView: View {
         if let previousID = chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt, meetingTarget: target) {
             openWindow(id: WindowID.chat, value: previousID)
         }
+    }
+
+    private func drawLive() {
+        guard let meetingID = viewModel.currentMeetingId, let workspaceID = sidebarViewModel.currentWorkspace?.id,
+              let dbQueue = viewModel.documentDatabaseQueue else { return }
+        LiveCanvasCoordinator.shared.start(
+            meetingID: meetingID, workspaceID: workspaceID, dbQueue: dbQueue, chatCoordinator: chatCoordinator, fromStart: true
+        )
     }
 
     private var summaryTabContent: some View {

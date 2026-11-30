@@ -637,6 +637,8 @@ final class CaptionViewModel: ObservableObject {
     private var isTerminationRequested = false
     private let recordingSessionController: RecordingSessionController
     private var activeTranscriptionPlan: TranscriptionSessionPlan?
+    /// Whether this recording saves confirmed speech while it records, which a live Canvas needs.
+    var savesSpeechWhileRecording: Bool { activeTranscriptionPlan?.persistsRealtimeTranscript == true }
     private var activeRecordingSessionId: UUID?
     private var recordingLifecycle: RecordingLifecycle = .idle {
         didSet { updateCanBeginRecording() }
@@ -3339,7 +3341,9 @@ final class CaptionViewModel: ObservableObject {
             var transcriptionPlan = TranscriptionSessionPlan(
                 finalMode: transcriptionMode,
                 liveSubtitlesEnabled: AppSettings.shared.liveSubtitleOverlayEnabled,
+                // A live Canvas reads the speech this saves while recording.
                 liveTranscriptDraftEnabled: AccountInferenceSettings(workspace: workspace).liveTranscriptDraft
+                    || AppSettings.shared.liveCanvasEnabled
             )
             let finalTranscriptionLocale = Locale(identifier: Self.resolvedSupportedLocaleIdentifier(
                 preferredIdentifier: AppSettings.shared.transcriptionLocale, supportedLocales: supportedLocales
@@ -3557,6 +3561,9 @@ final class CaptionViewModel: ObservableObject {
             await stoppingPipeline?.notifyPersistenceRecoveredAfterFinish()
         }
         await context.automaticScreenshotStopTask.value
+        if let meetingID = context.meetingId, let dbQueue = context.dbQueue {
+            await LiveCanvasCoordinator.shared.recordingDidStop(meetingID: meetingID, dbQueue: dbQueue, saved: persistenceResult.succeeded)
+        }
         failedPersistenceService = persistenceResult.succeeded ? nil : stoppingPersistenceService
         failedPersistenceMeetingId = persistenceResult.succeeded ? nil : stoppingPersistenceService?.meetingId
         failedTranscriptionEventPipeline = persistenceResult.succeeded ? nil : stoppingPipeline
