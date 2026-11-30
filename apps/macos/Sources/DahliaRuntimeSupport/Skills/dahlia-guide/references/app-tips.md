@@ -335,6 +335,10 @@ aligns vertically with the toggle. Its accessibility label is Intake thread / �
 using the same depth as a subagent thread. Click the agent avatar or name to open that agent’s current conversation and panel. Hover over it to open the agent list and switch to another agent, as with meeting breadcrumbs. The agent conversation’s header supports the same switcher. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.
 Like ordinary chat, its execution history retains model responses and tool results, including email and Slack content
 that was not selected into the event inbox.
+An empty intake thread shows a waiting-for-events message naming its source; other empty read-only threads show
+that there are no messages and that sending is unavailable. The ordinary chat welcome and shortcuts stay hidden
+until the selected thread's permissions have been restored, and remain hidden for read-only threads. The intake thread's
+read-only notice names its source; to discuss its contents, start a new chat and reference the thread.
 Summaries and image analysis use no tools, MCPs, or skills. While recording, automatic agent runs, intake, and
 scheduled runs do not start. Chat, user messages to an agent, the workers an agent hands work to, and manually
 requested summaries remain available.

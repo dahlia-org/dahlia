@@ -97,6 +97,11 @@ final class ChatSessionModel: Identifiable {
         isGenerating && !isCompacting && (isPreparingTurn || isAwaitingTurnOutput || isFinalizingTurn)
     }
 
+    /// A selected history thread's permissions are unknown until restoration finishes.
+    var canShowEditableEmptyState: Bool {
+        !needsRestore && !isRestoring && !isReadOnly
+    }
+
     private(set) var isCompacting = false
 
     @ObservationIgnored private let service: any ChatServicing

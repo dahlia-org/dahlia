@@ -3470,6 +3470,19 @@ enum L10n { // swiftlint:disable:this type_body_length
         String(format: String(localized: "chat.intakeSource", bundle: bundle), locale: .current, source)
     }
 
+    static func chatIntakeReadOnly(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeReadOnly", bundle: bundle), locale: .current, source)
+    }
+
+    static var chatIntakeEmptyTitle: String { String(localized: "chat.intakeEmptyTitle", bundle: bundle) }
+    static func chatIntakeEmptyDescription(_ source: String) -> String {
+        String(format: String(localized: "chat.intakeEmptyDescription", bundle: bundle), locale: .current, source)
+    }
+
+    static var chatReadOnly: String { String(localized: "chat.readOnly", bundle: bundle) }
+    static var chatReadOnlyEmptyTitle: String { String(localized: "chat.readOnlyEmptyTitle", bundle: bundle) }
+    static var chatReadOnlyEmptyDescription: String { String(localized: "chat.readOnlyEmptyDescription", bundle: bundle) }
+
     static var chatHistory: String { String(localized: "Chat history", bundle: bundle) }
     static var chatWelcomeTitle: String { String(localized: "How can I help?", bundle: bundle) }
     static var chatConnectorSettings: String { String(localized: "Connector settings", bundle: bundle) }

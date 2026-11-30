@@ -337,6 +337,7 @@ import Foundation
 
             session.draft = "Question"
             #expect(session.isRestoring)
+            #expect(!session.canShowEditableEmptyState)
             #expect(!session.canSend)
             session.sendDraft()
             session.selectApprovalMethod(.ask)
@@ -396,6 +397,7 @@ import Foundation
             await session.restore()
 
             #expect(session.needsRestore)
+            #expect(!session.canShowEditableEmptyState)
             #expect(!session.canSend)
             session.sendDraft()
             #expect(await service.sentTextBlocks.isEmpty)
@@ -406,6 +408,7 @@ import Foundation
             await waitUntilAsync { await service.completedApprovalMethodUpdates.last == .ask }
 
             #expect(!session.needsRestore)
+            #expect(session.canShowEditableEmptyState)
             #expect(session.selectedApprovalMethod == .ask)
             #expect(session.canSend)
         }
@@ -1349,6 +1352,7 @@ import Foundation
         }
 
         private let restoredApprovalMethod: ChatApprovalMethod?
+        private let restoredReadOnly: Bool
         private let approvalMethodUpdateError: PiRuntimeError?
         private let delaysApprovalMethodUpdate: Bool
         private var resumeErrors: [PiRuntimeError]
@@ -1371,6 +1375,7 @@ import Foundation
         private var blockedContinuation: AsyncThrowingStream<ChatTurnEvent, any Error>.Continuation?
         private var delayedSendContinuation: CheckedContinuation<Void, Never>?
         private var delayedLoadContinuation: CheckedContinuation<Void, Never>?
+        private var isLoadReleased = false
         private var delayedApprovalMethodUpdateContinuation: CheckedContinuation<Void, any Error>?
         private var activeLocalTurnID: UUID?
         private var pendingApprovalIDs: [String] = []
@@ -1403,6 +1408,7 @@ import Foundation
             delaysModels: Bool = false,
             modelErrors: [PiRuntimeError] = [],
             restoredApprovalMethod: ChatApprovalMethod? = nil,
+            restoredReadOnly: Bool = false,
             approvalMethodUpdateError: PiRuntimeError? = nil,
             delaysApprovalMethodUpdate: Bool = false,
             resumeErrors: [PiRuntimeError] = [],
@@ -1421,6 +1427,7 @@ import Foundation
             self.delaysModels = delaysModels
             self.modelErrors = modelErrors
             self.restoredApprovalMethod = restoredApprovalMethod
+            self.restoredReadOnly = restoredReadOnly
             self.approvalMethodUpdateError = approvalMethodUpdateError
             self.delaysApprovalMethodUpdate = delaysApprovalMethodUpdate
             self.resumeErrors = resumeErrors
@@ -1474,7 +1481,7 @@ import Foundation
         }
 
         func loadThread(id: String) async throws -> ChatThread {
-            if delaysLoad {
+            if delaysLoad, !isLoadReleased {
                 await withCheckedContinuation { continuation in
                     delayedLoadContinuation = continuation
                 }
@@ -1501,7 +1508,7 @@ import Foundation
                 title: "Question",
                 messages: returnsEmptyHistory ? [] : userMessages + assistantMessages,
                 model: nil,
-                reasoningEffort: nil, lastItemSeq: Int64(1 + sentTextBlocks.count * 2)
+                reasoningEffort: nil, isReadOnly: restoredReadOnly, lastItemSeq: Int64(1 + sentTextBlocks.count * 2)
             )
         }
 
@@ -1518,7 +1525,7 @@ import Foundation
                 model: thread.model,
                 reasoningEffort: thread.reasoningEffort,
                 approvalMethod: restoredApprovalMethod,
-                earlierMessagesCursor: initialEarlierCursor, lastItemSeq: thread.lastItemSeq
+                earlierMessagesCursor: initialEarlierCursor, isReadOnly: thread.isReadOnly, lastItemSeq: thread.lastItemSeq
             )
         }
 
@@ -1750,6 +1757,7 @@ import Foundation
         }
 
         func resumeDelayedLoad() {
+            isLoadReleased = true
             delayedLoadContinuation?.resume()
             delayedLoadContinuation = nil
         }
