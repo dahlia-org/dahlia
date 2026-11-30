@@ -753,6 +753,128 @@ import GRDB
             #expect(coordinator.detachedSessionID(showingThread: "other-thread") == nil)
         }
 
+        @Test(arguments: [false, true])
+        func agentPanelFollowsTheWindowThatDisplaysItsThread(settings: Bool) async throws {
+            let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: TestChatFixtures.appSettings())
+            _ = await coordinator.openHistoryThread(Self.threadSummary(id: "agent-a"))
+            let main = coordinator.dockedSession
+            main.draft = "Main window draft"
+            let thread = Self.threadSummary(id: "agent-b")
+            let detached = await coordinator.openHistoryThreadInDetachedWindow(thread)
+            let session = try #require(coordinator.session(for: detached))
+            session.draft = "Unsent work"
+            let panel = DahliaBotPanelModel()
+            panel.open(agentID: "a", tab: .events)
+
+            var displaced: [ChatSessionID] = []
+            await panel.open(agentID: "b", thread: thread, tab: settings ? .settings : nil, using: coordinator,
+                             onDisplacedSession: { displaced.append($0) }, isCurrent: { true })
+
+            if settings {
+                #expect(coordinator.dockedSession === session)
+                #expect(panel.agentID == "b" && panel.tab == .settings)
+                #expect(!coordinator.detachedSessionIDs.contains(detached))
+                coordinator.detachedWindowClosed(sessionID: detached)
+                #expect(!session.isReleased && session.draft == "Unsent work")
+                #expect(displaced == [main.id])
+                #expect(coordinator.detachedSessionIDs.contains(main.id))
+                #expect(coordinator.session(for: main.id) === main)
+                #expect(!main.isReleased && main.draft == "Main window draft")
+                _ = await coordinator.openHistoryThread(Self.threadSummary(id: "agent-a"), reattachDetachedSession: true)
+                #expect(coordinator.dockedSession === main && main.draft == "Main window draft")
+                #expect(coordinator.session(for: session.id) === session && session.draft == "Unsent work")
+            } else {
+                #expect(coordinator.dockedSession === main)
+                #expect(panel.agentID == "a" && panel.tab == .events)
+                #expect(coordinator.detachedSessionIDs.contains(detached))
+                #expect(displaced.isEmpty && main.draft == "Main window draft")
+            }
+        }
+
+        @Test(arguments: ["detached", "new"], ["draft", "references", "image", "preparing", "queued", "running", "empty"])
+        func agentSettingsExposesDisplacedUnstartedChats(target: String, work: String) async throws {
+            let service = CoordinatorTestChatService(blocksTurn: work == "running")
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let previous = coordinator.dockedSession
+            let thread = Self.threadSummary(id: "agent-target")
+            if target == "detached" { _ = await coordinator.openHistoryThreadInDetachedWindow(thread) }
+            switch work {
+            case "draft": previous.draft = "Unsent question"
+            case "references": previous.selectedMeetingReferenceIDs = [.v7()]
+            case "image": previous.attachedImages = [ChatImageAttachment(data: Data([1]), mimeType: "image/png")]
+            case "preparing": previous.pendingImagePreparationCount = 1
+            case "queued": previous.pendingManualInputs = [ChatManualSubmission(deliveryMode: .queue, text: "Queued", images: [])]
+            case "running":
+                previous.draft = "Running question"
+                previous.sendDraft()
+                try #require(await pollUntil { previous.activeTurnID != nil })
+            default: break
+            }
+            defer { previous.pendingImagePreparationCount = 0 }
+            if work != "running" { #expect(previous.backendThreadID == nil) }
+            let panel = DahliaBotPanelModel()
+            var exposed: [ChatSessionID] = []
+            await panel.open(agentID: "target", thread: thread, tab: .settings, using: coordinator, onDisplacedSession: { id in
+                // The host can immediately open a window, even before the target finishes loading.
+                #expect(coordinator.session(for: id) === previous)
+                #expect(coordinator.detachedSessionIDs.contains(id))
+                #expect(!previous.isReleased)
+                exposed.append(id)
+            }, isCurrent: { true })
+            #expect(panel.agentID == "target" && panel.tab == .settings)
+            #expect(exposed == (work == "empty" ? [] : [previous.id]))
+            #expect(previous.isReleased == (work == "empty"))
+            switch work {
+            case "draft": #expect(previous.draft == "Unsent question")
+            case "references": #expect(previous.selectedMeetingReferenceIDs.count == 1)
+            case "image": #expect(previous.attachedImages.count == 1)
+            case "preparing": #expect(previous.pendingImagePreparationCount == 1)
+            case "queued": #expect(previous.pendingManualInputs.first?.text == "Queued")
+            case "running":
+                #expect(previous.hasPendingGenerationWork)
+                await service.completeBlockedTurn()
+                try #require(await pollUntil { !previous.hasPendingGenerationWork })
+                #expect(coordinator.session(for: previous.id) === previous)
+            default: break
+            }
+        }
+
+        @Test func openingSettingsForTheDisplayedAgentDoesNotDetachItsComposer() async {
+            let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: TestChatFixtures.appSettings())
+            let thread = Self.threadSummary(id: "current")
+            _ = await coordinator.openHistoryThread(thread)
+            let current = coordinator.dockedSession
+            current.draft = "Keep here"
+            let panel = DahliaBotPanelModel()
+            var exposed: [ChatSessionID] = []
+            await panel.open(agentID: "current", thread: thread, tab: .settings, using: coordinator,
+                             onDisplacedSession: { exposed.append($0) }, isCurrent: { true })
+            #expect(coordinator.dockedSession === current && current.draft == "Keep here")
+            #expect(exposed.isEmpty && coordinator.detachedSessionIDs.isEmpty)
+        }
+
+        @Test(arguments: ["navigation", "thread", "cancel"])
+        func staleAgentSettingsNavigationCannotReplaceThePanel(action: String) async throws {
+            let service = TestChatService(mode: .complete, delaysLoad: true)
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let panel = DahliaBotPanelModel()
+            panel.open(agentID: "a", tab: .events)
+            var current = true
+            let open = Task {
+                await panel.open(agentID: "b", thread: Self.threadSummary(id: "agent-b"), tab: .settings,
+                                 using: coordinator, onDisplacedSession: { _ in }, isCurrent: { current })
+            }
+            try #require(await pollUntil { await service.isLoadWaiting })
+            switch action {
+            case "navigation": current = false
+            case "thread": coordinator.newDockedChat(showDockedSidebar: false)
+            default: open.cancel()
+            }
+            await service.resumeDelayedLoad()
+            #expect(await !open.value)
+            #expect(panel.agentID == "a" && panel.tab == .events)
+        }
+
         @Test(arguments: ["backToOrigin", "reattachSelection", "close", "replace"])
         func detachedHistorySelectionOwnsItsWindowBeforeLoading(action: String) async throws {
             let service = CoordinatorTestChatService()

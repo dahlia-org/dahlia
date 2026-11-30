@@ -4,29 +4,10 @@ import SwiftUI
 /// comes first; its settings (event sources, `SOUL.md`, its name and picture, deleting it) sit apart,
 /// behind the header's switch. Its model belongs to the window, which shows the editors over everything.
 struct DahliaBotPanelView: View {
-    enum Tab: CaseIterable {
-        case inbox, events, settings
-
-        var title: String {
-            switch self {
-            case .inbox: L10n.agentBotInboxTab
-            case .events: L10n.agentAlwaysOnEvents
-            case .settings: L10n.agentBotSettings
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .inbox: "tray"
-            case .events: "clock"
-            case .settings: "gearshape"
-            }
-        }
-    }
+    typealias Tab = DahliaBotPanelModel.Tab
 
     let model: DahliaBotPanelModel
     let agents: AgentsModel
-    @State private var tab = Tab.inbox
     /// Only one event shows its whole note at a time.
     @State private var expandedEventID: String?
     /// Whether the workers' tools show as a card over the window.
@@ -42,10 +23,10 @@ struct DahliaBotPanelView: View {
             DahliaWindowHeader(allowsWindowDragging: false, backgroundColor: .clear) {
                 IconTabBar(
                     tabs: Tab.allCases,
-                    selection: tab,
+                    selection: model.tab,
                     title: \.title,
                     systemImage: \.systemImage,
-                    onSelect: { tab = $0 }
+                    onSelect: { model.tab = $0 }
                 )
                 .mainSidebarHelpOverlay(isVisible: true)
                 Color.clear
@@ -56,7 +37,7 @@ struct DahliaBotPanelView: View {
             .zIndex(1)
             Form {
                 if model.paused { pausedSection }
-                switch tab {
+                switch model.tab {
                 case .inbox: activity
                 case .events: timeline
                 case .settings: settings

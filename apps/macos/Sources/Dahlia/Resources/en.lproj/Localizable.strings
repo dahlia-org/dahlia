@@ -1232,6 +1232,7 @@
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "This request asks for permissions outside the allowed workspace and cannot be approved.";
 "Open Accounts and Workspaces Settings" = "Open Accounts and Workspaces Settings";
 "chat.openAgentSettings" = "Open Agent Runtime Environment";
+"chat.settingsChange.title" = "Change settings";
 "Loading models…" = "Loading models…";
 "Chat is running" = "Chat is running";
 "chat.thread.runningShort" = "Running";
@@ -2427,3 +2428,5 @@
 "chat.readOnlyEmptyDescription" = "You can view this thread, but cannot send messages here.";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.";
+
+"Agent settings changed. Please try again." = "Agent settings changed. Please try again.";

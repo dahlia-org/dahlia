@@ -7,6 +7,16 @@ choose among; Cloud Storage / クラウドストレージ: the Drive folder and 
 (Models, Connectors, Skills, Memory, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
+Each setting's ID, values, default, and whether AI chat may change it are in `settings.md`. AI chat changes only
+display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
+leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
+Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
+and active replies, and selects Settings in its right panel. If the displaced main chat has unfinished composer
+work, preparing attachments, queued input, or an active reply, Dahlia keeps it in another window. Reopening a chat
+raises a window showing that chat, even if its original detached window has since switched to another thread or
+a new chat. Opening an already detached agent chat also refreshes it and marks its loaded items seen.
+A queued Workspace language change is skipped if
+you switch or close the Workspace before its write executes.
 
 ## Screenshots
 
@@ -405,3 +415,5 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | Summaries or image analysis stay pending | Check Recording & Transcription > Summary Generation / Image Recognition and Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
+
+When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.

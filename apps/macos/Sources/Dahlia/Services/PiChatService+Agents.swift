@@ -62,12 +62,12 @@ extension PiChatService {
     }
 
     /// Empty follows the default: Pi's model for intake, the conversation's for unattended turns.
-    func setAgentModel(_ id: String, use: AgentSettings.ModelUse, model: String, effort: String) throws {
+    func setAgentModel(
+        _ id: String, use: AgentSettings.ModelUse, model: String, effort: String, expected: AgentSettings.ModelChoice? = nil
+    ) throws {
         try updateAgentSettings(id) { settings in
-            switch use {
-            case .intake: (settings.intakeModel, settings.intakeEffort) = (model.nilIfBlank, effort.nilIfBlank)
-            case .unattended: (settings.unattendedModel, settings.unattendedEffort) = (model.nilIfBlank, effort.nilIfBlank)
-            }
+            if let expected, settings.modelChoice(for: use) != expected { throw AgentSettingsConflict() }
+            settings.setModelChoice(.init(model: model, effort: effort), for: use)
         }
     }
 
@@ -91,11 +91,16 @@ extension PiChatService {
         try updateAgentSettings(id) { $0.workerDeniedTools = denied }
     }
 
-    /// Read and replace settings in one transaction so independent settings edits preserve one another.
-    private func updateAgentSettings(_ id: String, _ update: (inout AgentSettings) -> Void) throws {
+    /// Read and replace settings in one transaction so independent settings edits preserve one another. AI chat's
+    /// `settings_set` checks the value it read in the same transaction (`SettingsToolService`).
+    func changeAgentSettings(_ id: String, _ update: @Sendable (inout AgentSettings) throws -> Void) throws {
+        try updateAgentSettings(id, update)
+    }
+
+    private func updateAgentSettings(_ id: String, _ update: (inout AgentSettings) throws -> Void) throws {
         try history().dbQueue.write { db in
             guard var agent = try AgentRecord.fetchOne(db, key: id) else { throw AgentInboxService.Failure(message: "Agent not found.") }
-            update(&agent.settings)
+            try update(&agent.settings)
             agent.updatedAt = .now
             try agent.update(db, columns: ["settingsJSON", "updatedAt"])
         }

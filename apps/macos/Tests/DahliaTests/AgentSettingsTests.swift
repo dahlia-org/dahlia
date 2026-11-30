@@ -1,9 +1,29 @@
 #if canImport(Testing)
     import Foundation
+    import GRDB
     import Testing
     @testable import Dahlia
 
     struct AgentSettingsTests {
+        @Test(arguments: [AgentSettings.ModelUse.intake, .unattended])
+        func staleModelPairIsRejectedInsideTheAgentTransaction(use: AgentSettings.ModelUse) async throws {
+            let database = try await Task.detached { try AppDatabaseManager(path: ":memory:") }.value
+            let agentID = try await database.dbQueue.write { try AgentRecord.insertForTest(in: $0).id }
+            let service = PiChatService(historyStore: ChatThreadStore(dbQueue: database.dbQueue))
+            try await service.setAgentModel(agentID, use: use, model: "old", effort: "low")
+            let expected = try await service.agent(agentID).settings.modelChoice(for: use)
+            try await service.changeAgentSettings(agentID) { settings in
+                settings.setModelChoice(.init(model: "new", effort: "high"), for: use)
+                settings.language = "japanese"
+            }
+            await #expect(throws: AgentSettingsConflict.self) {
+                try await service.setAgentModel(agentID, use: use, model: "old", effort: "max", expected: expected)
+            }
+            let agent = try await service.agent(agentID)
+            #expect(agent.settings.modelChoice(for: use) == .init(model: "new", effort: "high"))
+            #expect(agent.settings.language == "japanese")
+        }
+
         @Test func missingKeysUseTheNewAgentDefaults() throws {
             #expect(try JSONDecoder().decode(AgentSettings.self, from: Data("{}".utf8)) == AgentSettings())
             let partial = try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"language":"japanese","smartRouting":false}"#.utf8))

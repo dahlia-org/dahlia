@@ -23,6 +23,7 @@
 | [ミーティング Canvas](2026-11-29-meeting-canvas.md) | 段階 1〜3 を実装・自動検証済み。現在の契約は[ミーティング Canvas](../spec/desktop/meeting-canvas.md)。実アプリでの確認が残る |
 | [メモリーの再設計：エージェントごとの記憶](2026-11-30-agent-memory.md) | 実装・自動検証済み。現在の契約は[自己学習](../spec/desktop/pi-self-learning.md#エージェントのメモリー)。実モデルでの使い分けと実アプリの画面の確認が残る |
 | [定期実行をエージェントのタイマーに統合する](2026-11-30-agent-timers.md) | 段階1・2を実装・自動検証済み。現在の契約は[always-on エージェント](../spec/desktop/always-on-agent.md)。実アプリでの確認が残る。段階3は未定 |
+| [エージェントによる設定の確認と変更](2026-11-30-agent-settings-access.md) | 段階 1・2 を実装・自動検証済み。現在の契約は[設定の確認と変更](../spec/desktop/settings.md)。実アプリと実モデルでの確認が残る |
 
 ## 計画の扱い
 

@@ -1232,6 +1232,7 @@
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "許可されたワークスペース外の権限を求めているため、この要求は許可できません。";
 "Open Accounts and Workspaces Settings" = "アカウントとワークスペースを開く";
 "chat.openAgentSettings" = "エージェントの実行環境を開く";
+"chat.settingsChange.title" = "設定を変更します";
 "Loading models…" = "モデルを読み込み中…";
 "Chat is running" = "チャットを実行中";
 "chat.thread.runningShort" = "実行中";
@@ -2427,3 +2428,5 @@
 "chat.readOnlyEmptyDescription" = "このスレッドは閲覧専用のため、メッセージを送信できません。";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";
+
+"Agent settings changed. Please try again." = "エージェントの設定が変更されました。もう一度お試しください。";
