@@ -354,7 +354,7 @@
 
         @Test
         func googleCalendarLogoIsBundledAndLoadable() throws {
-            let url = try #require(Bundle.appModule.url(forResource: "GoogleCalendar", withExtension: "png"))
+            let url = try #require(Bundle.appModule.url(forResource: "IntegrationGoogleCalendar", withExtension: "png"))
             #expect(NSImage(contentsOf: url) != nil)
         }
 
