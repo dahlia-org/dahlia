@@ -316,6 +316,11 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentTimersEmpty: String { String(localized: "bots.timers.empty", bundle: bundle) }
     static var agentTimerRun: String { String(localized: "bots.timers.run", bundle: bundle) }
     static var agentTimerPaused: String { String(localized: "bots.timers.paused", bundle: bundle) }
+    static var agentTimerApprovalTitle: String { String(localized: "bots.timers.approvalTitle", bundle: bundle) }
+    static func agentTimerApprovalDetails(name: String, schedule: String, note: String) -> String {
+        String(format: String(localized: "bots.timers.approvalDetails", bundle: bundle), locale: .current, name, schedule, note)
+    }
+
     static func agentTimerNext(_ time: String) -> String {
         String(format: String(localized: "bots.timers.next", bundle: bundle), locale: .current, time)
     }

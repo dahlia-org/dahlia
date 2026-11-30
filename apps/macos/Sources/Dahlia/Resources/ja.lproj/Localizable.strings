@@ -2257,6 +2257,8 @@
 "bots.timers.empty" = "スケジュールはありません。会話で「平日の9時に〜して」のように頼むと作れます。";
 "bots.timers.run" = "今すぐ実行";
 "bots.timers.paused" = "停止中";
+"bots.timers.approvalTitle" = "スケジュールの変更を承認";
+"bots.timers.approvalDetails" = "この内容を定期の依頼として保存しますか？\n\n名前: %@\nスケジュール: %@\n依頼:\n%@";
 "bots.timers.next" = "次回: %@";
 "bots.timers.deleteConfirmation" = "スケジュール「%@」を削除しますか？";
 "bots.languageHelp" = "このエージェントが主に使う言語です。「自動」では会話の言語に合わせます。変更は次のターンから反映されます。";

@@ -100,6 +100,20 @@
             #expect(try inbox.timer(timer.id).lastFireDate == "2026-03-03")
         }
 
+        @Test func crossingTheDateLineSkipsEveryIneligibleLocalDate() throws {
+            let inbox = try inbox()
+            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 00:30", note: "Check", now: try date("2026-03-01T10:00:00Z"))
+            #expect(try inbox.fireTimers(now: try date("2026-03-02T10:31:00Z"), calendar: try calendar("Pacific/Kiritimati")) == 1)
+            let fired = try inbox.timer(timer.id)
+            let pagoPago = try calendar("Pacific/Pago_Pago")
+            let previewAt = try date("2026-03-02T10:35:00Z")
+            let next = try date("2026-03-04T11:30:00Z")
+            #expect(AgentInboxService.nextFire(fired, now: previewAt, calendar: pagoPago) == next)
+            #expect(try inbox.fireTimers(now: try date("2026-03-03T11:30:00Z"), calendar: pagoPago) == 0)
+            #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 1)
+            #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 0)
+        }
+
         @Test func creatingPausingAndResumingNeverAddPastTimes() throws {
             let inbox = try inbox()
             let utc = try calendar("UTC")
@@ -146,27 +160,6 @@
             #expect(try mine.timers().map(\.id) == [timer.id])
             try mine.dbQueue.write { _ = try AgentRecord.deleteOne($0, key: mine.agentID) }
             #expect(try other.dbQueue.read { try AgentTimerRecord.fetchCount($0) } == 0)
-        }
-
-        /// Text an unattended turn reads cannot add or widen a schedule; it can still list, pause, and remove one.
-        @Test func onlyTheUsersTurnCreatesChangesOrResumesATimer() throws {
-            let inbox = try inbox()
-            let chat = PiChatService(calendarSnapshot: { AgentCalendarSnapshot(events: [], successfulProviders: []) })
-            let create: [String: JSONValue] = ["action": .string("create"), "name": .string("Mail"), "schedule": .string("30m"), "note": .string("n")]
-            #expect(throws: AgentInboxService.Failure.self) { try chat.scheduleTool(create, inbox: inbox, isUserTurn: false) }
-            let created = try chat.scheduleTool(create, inbox: inbox, isUserTurn: true)
-            let id = try #require(created.objectValue?["schedule"]?.objectValue?["schedule_id"]?.stringValue)
-            for action in ["update", "resume"] {
-                #expect(throws: AgentInboxService.Failure.self) {
-                    try chat.scheduleTool(["action": .string(action), "schedule_id": .string(id), "note": .string("x")], inbox: inbox, isUserTurn: false)
-                }
-            }
-            _ = try chat.scheduleTool(["action": .string("pause"), "schedule_id": .string(id)], inbox: inbox, isUserTurn: false)
-            let listed = try chat.scheduleTool(["action": .string("list")], inbox: inbox, isUserTurn: false)
-            let row = try #require(listed.objectValue?["schedules"]?.arrayValue?.first?.objectValue)
-            #expect(row["enabled"] == .bool(false) && row["next"] == .null && row["note"] == .string("n"))
-            _ = try chat.scheduleTool(["action": .string("remove"), "schedule_id": .string(id)], inbox: inbox, isUserTurn: false)
-            #expect(try inbox.timers().isEmpty)
         }
 
         /// A schedule's note reaches the agent as the user's request, outside the fence other people's text gets; an

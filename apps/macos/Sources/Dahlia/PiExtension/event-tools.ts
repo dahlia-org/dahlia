@@ -165,7 +165,7 @@ export const botTools: Record<string, { name: string; description: string; param
     { name: "remind", description: "Add a future inbox signal. Keep the returned event_id; event_close can cancel it before it is due.", parameters: object({
       at: string("Future ISO 8601 time including timezone."), note: string("What to follow up on, at most 500 characters."),
     }, ["at", "note"]) },
-    { name: "schedule", description: "Keep work the user asked you to repeat, such as every day, every week, or every two hours. At each time Dahlia puts the schedule's note in your inbox as an event from that schedule, and you act on it then. Only the user's own message can create, update, or resume a schedule; list, pause, and remove work any time. For one follow-up at a single time, use remind instead. After create or update, tell the user the returned next time.", parameters: object({
+    { name: "schedule", description: "Keep work the user asked you to repeat, such as every day, every week, or every two hours. At each time Dahlia puts the schedule's note in your inbox as an event from that schedule, and you act on it then. Only the user's own message can create, update, or resume a schedule, and Dahlia asks them to approve the effective name, schedule, and note before saving, even with Full access. List, pause, and remove work any time. For one follow-up at a single time, use remind instead. After create or update, tell the user the returned next time.", parameters: object({
       action: { type: "string", enum: ["list", "create", "update", "pause", "resume", "remove"] },
       schedule_id: string("The schedule, for every action but list and create."),
       name: string("A short name the user sees, at most 80 characters."),

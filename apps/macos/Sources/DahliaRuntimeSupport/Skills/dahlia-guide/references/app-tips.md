@@ -327,7 +327,9 @@ minutes or more, or at a time every day, every weekday, or on one weekday (`30m`
 dates are not available;
 times follow your current time zone, and a day never runs twice after you change time zones. They run only while the
 app is open and not recording; times missed in between become one event. Only your own messages can create, change,
-or resume a schedule; the agent can pause or remove one on its own. A single follow-up is a reminder, not a schedule.
+or resume a schedule, and each conversational change asks you to approve its name, cadence, and request before it
+is saved, even with Full access. The agent can pause or remove one on its own. A single follow-up is a reminder,
+not a schedule.
 Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,
 or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
 their result threads stay as read-only history.

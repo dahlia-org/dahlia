@@ -2257,6 +2257,8 @@
 "bots.timers.empty" = "No schedules. Ask in the conversation, for example: “every weekday at 9, …”.";
 "bots.timers.run" = "Run now";
 "bots.timers.paused" = "Paused";
+"bots.timers.approvalTitle" = "Approve schedule change";
+"bots.timers.approvalDetails" = "Save this standing request?\n\nName: %@\nSchedule: %@\nRequest:\n%@";
 "bots.timers.next" = "Next: %@";
 "bots.timers.deleteConfirmation" = "Delete the schedule “%@”?";
 "bots.languageHelp" = "The language this agent mainly uses. Auto follows the conversation. Changes take effect on the next turn.";

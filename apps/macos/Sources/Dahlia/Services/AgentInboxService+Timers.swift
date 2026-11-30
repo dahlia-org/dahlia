@@ -100,8 +100,10 @@ extension AgentInboxService {
         guard timer.enabled, let schedule = try? AgentSchedule.parse(timer.schedule) else { return nil }
         if dueOccurrence(timer, schedule: schedule, now: now, calendar: calendar) != nil { return now }
         guard case .calendar = schedule else { return max(schedule.next(after: timer.lastFiredAt, calendar: calendar) ?? now, now) }
-        var next = schedule.next(after: now, calendar: calendar)
-        if let date = next, localDate(date, calendar: calendar) == timer.lastFireDate { next = schedule.next(after: date, calendar: calendar) }
+        var next = schedule.next(after: max(now, timer.lastFiredAt), calendar: calendar)
+        while let date = next, !isNewOccurrence(date, for: timer, calendar: calendar) {
+            next = schedule.next(after: date, calendar: calendar)
+        }
         return next
     }
 
@@ -121,10 +123,13 @@ extension AgentInboxService {
                     direction: .backward
                 )
             }.max()
-            guard let latest, latest <= now, latest > timer.lastFiredAt else { return nil }
-            let date = localDate(latest, calendar: calendar)
-            return timer.lastFireDate.map { date > $0 } ?? true ? latest : nil
+            guard let latest, latest <= now, isNewOccurrence(latest, for: timer, calendar: calendar) else { return nil }
+            return latest
         }
+    }
+
+    private static func isNewOccurrence(_ date: Date, for timer: AgentTimerRecord, calendar: Calendar) -> Bool {
+        date > timer.lastFiredAt && (timer.lastFireDate.map { localDate(date, calendar: calendar) > $0 } ?? true)
     }
 
     static func localDate(_ date: Date, calendar: Calendar) -> String {
@@ -141,19 +146,19 @@ extension AgentInboxService {
         )
     }
 
-    private static func timerName(_ name: String) throws -> String {
+    static func timerName(_ name: String) throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Failure(message: "A schedule needs a name.") }
         return String(name.prefix(timerNameLimit))
     }
 
-    private static func timerNote(_ note: String) throws -> String {
+    static func timerNote(_ note: String) throws -> String {
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !note.isEmpty, note.count <= noteLimit else { throw Failure(message: "A schedule needs a note of 1 to 500 characters.") }
         return note
     }
 
-    private static func timerSchedule(_ schedule: String) throws -> String {
+    static func timerSchedule(_ schedule: String) throws -> String {
         let schedule = schedule.trimmingCharacters(in: .whitespacesAndNewlines)
         do { _ = try AgentSchedule.parse(schedule) } catch { throw Failure(message: error.localizedDescription) }
         return schedule
