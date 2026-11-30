@@ -55,6 +55,9 @@ See `summary-generation.md` for how screenshots reach a summary.
   Google Calendar in the browser or the Calendar app.
 - Auto-record a calendar event: open the event's menu and turn on Auto-record / 自動録音. It applies once, to timed
   events, and Dahlia must be running.
+- Hover over an event in the sidebar's Upcoming events / 今後の予定 to scroll a long title and, after a moment, see a card
+  with its time, meeting service (Google Meet, Zoom, Teams, or Slack, with its icon), location, rooms, and a bounded
+  description preview. The card follows calendar refreshes; its preview does not load embedded external resources.
 - Auto-stop: turn on Automatically Stop Recording When the Meeting Ends / ミーティング終了時に録音を自動停止 under stop
   detection (off by default). It watches meeting apps such as Zoom, Teams, Slack, Discord, Webex, FaceTime, and
   browsers (not Safari). It stops when every watched meeting app has released the microphone for 4 seconds, and only

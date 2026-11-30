@@ -8,6 +8,11 @@ The other integration icons are not from simple-icons:
   https://www.gstatic.com/images/branding/googleg/2x/googleg_standard_color_64dp.png
 - IntegrationGmail.png, IntegrationGoogleDrive.png, IntegrationGoogleCalendar.png: Google's product icons, from
   https://www.gstatic.com/images/branding/product/2x/{gmail,drive,calendar}_2020q4_48dp.png
+- MeetingServiceGoogleMeet.png: Google Meet's product icon, unchanged, from
+  https://www.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png
+- MeetingServiceZoom.png: Zoom's app icon, unchanged, from https://st1.zoom.us/zoom.ico
+- MeetingServiceTeams.png: Microsoft Teams' app icon from https://teams.microsoft.com/favicon.ico. Changes: the
+  256 px image converted to PNG and scaled to 96 px.
 - IntegrationGenie.svg (GenieCodeIcon) and IntegrationDBSQL.svg (DatabaseIcon): @databricks/design-system 2.0.16
   (ISC), dist/assets/icons. Changes: Databricks red fills added.
 - IntegrationMicrosoft365.svg: draws the four-square Microsoft mark in its brand colors.

@@ -191,6 +191,111 @@
         }
 
         @Test
+        func eventCardWaitsForDelayAndRemainsOpenWhileHovered() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let event = makeEvent()
+            let controller = MeetingSidebarHoverController(
+                dismissalDelay: .zero,
+                sleep: sleeper.sleep,
+                loadDescription: { _, _ in nil }
+            )
+
+            controller.eventHoverBegan(event: event, rowFrame: CGRect(x: 10, y: 20, width: 100, height: 30))
+
+            #expect(controller.visibleEvent == nil)
+            #expect(await pollUntil { sleeper.requestedDuration != nil })
+            #expect(sleeper.requestedDuration == .milliseconds(700))
+
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent?.displayID == event.displayID })
+            #expect(controller.visibleRowFrame == CGRect(x: 10, y: 20, width: 100, height: 30))
+
+            controller.eventCardHoverChanged(true)
+            controller.eventRowHoverEnded(for: event.displayID)
+            #expect(controller.visibleEvent?.displayID == event.displayID)
+
+            controller.eventCardHoverChanged(false)
+            #expect(await pollUntil { controller.visibleEvent == nil })
+        }
+
+        @Test
+        func eventRefreshDuringDelayUsesLatestDetailsWithoutRestartingDelay() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let controller = MeetingSidebarHoverController(sleep: sleeper.sleep, loadDescription: { _, _ in nil })
+            let original = makeEvent()
+            let updated = makeEvent(title: "Updated", description: "New agenda", start: 1_800_000_600, link: "https://meet.google.com/new")
+
+            controller.eventHoverBegan(event: original, rowFrame: .zero)
+            #expect(await pollUntil { sleeper.sleepCallCount == 1 })
+            controller.updateEvent(updated)
+            #expect(controller.visibleEvent == nil)
+            #expect(sleeper.sleepCallCount == 1)
+
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent == updated })
+        }
+
+        @Test
+        func visibleEventRefreshPreservesDismissalAndRejectsOldEventUpdates() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let controller = MeetingSidebarHoverController(dismissalDelay: .zero, sleep: sleeper.sleep, loadDescription: { _, _ in nil })
+            let original = makeEvent()
+            let updated = makeEvent(title: "Updated", description: "New agenda", start: 1_800_000_600, link: "https://meet.google.com/new")
+            controller.eventHoverBegan(event: original, rowFrame: .zero)
+            #expect(await pollUntil { sleeper.sleepCallCount == 1 })
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent == original })
+
+            controller.updateEvent(updated)
+            #expect(controller.visibleEvent == updated)
+            let next = makeEvent(id: "next")
+            controller.eventHoverBegan(event: next, rowFrame: .zero)
+            controller.updateEvent(updated)
+            #expect(controller.visibleEvent == next)
+
+            controller.eventRowHoverEnded(for: next.displayID)
+            controller.updateEvent(next)
+            #expect(await pollUntil { controller.visibleEvent == nil })
+        }
+
+        @Test
+        func disappearedEventCannotBeRevivedByRefreshOrPendingPresentation() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let controller = MeetingSidebarHoverController(sleep: sleeper.sleep, loadDescription: { _, _ in nil })
+            let event = makeEvent()
+            controller.eventHoverBegan(event: event, rowFrame: .zero)
+            #expect(await pollUntil { sleeper.sleepCallCount == 1 })
+            controller.eventDisappeared(for: event.displayID)
+            controller.updateEvent(event)
+            sleeper.resume()
+            #expect(await pollUntil { sleeper.didReturnFromSleep })
+            #expect(controller.visibleEvent == nil)
+        }
+
+        @Test
+        func hoveringAMeetingReplacesTheEventCardImmediately() async {
+            let sleeper = MeetingHoverTestSleeper()
+            let event = makeEvent()
+            let item = makeItem()
+            let controller = MeetingSidebarHoverController(
+                sleep: sleeper.sleep,
+                loadDescription: { _, _ in nil }
+            )
+
+            controller.eventHoverBegan(event: event, rowFrame: .zero)
+            #expect(await pollUntil { sleeper.requestedDuration != nil })
+            sleeper.resume()
+            #expect(await pollUntil { controller.visibleEvent != nil })
+
+            controller.hoverBegan(item: item, isActiveRecording: false, rowFrame: .zero, rowID: UUID())
+
+            #expect(controller.visibleEvent == nil)
+            #expect(controller.visibleItem?.meetingId == item.meetingId)
+            controller.eventRowHoverEnded(for: event.displayID)
+            #expect(controller.visibleItem?.meetingId == item.meetingId)
+        }
+
+        @Test
         func meetingCardRemainsOpenWhileHoveredAndKeepsProjectAppearance() async {
             let sleeper = MeetingHoverTestSleeper()
             let item = makeItem()
@@ -280,6 +385,29 @@
                 duration: 90,
                 createdAt: Date(timeIntervalSince1970: 1_800_000_000),
                 calendarEventTitle: nil
+            )
+        }
+
+        private func makeEvent(
+            id: String = "event-1",
+            title: String = "Weekly sync",
+            description: String = "",
+            start: TimeInterval = 1_800_000_000,
+            link: String = "https://zoom.us/j/1"
+        ) -> CalendarEvent {
+            CalendarEvent(
+                id: id,
+                calendarID: "calendar",
+                calendarName: "Work",
+                calendarColorHex: nil,
+                platformId: id,
+                title: title,
+                description: description,
+                icalUid: nil,
+                startDate: Date(timeIntervalSince1970: start),
+                endDate: Date(timeIntervalSince1970: start + 1800),
+                isAllDay: false,
+                conferenceURI: URL(string: link)
             )
         }
 

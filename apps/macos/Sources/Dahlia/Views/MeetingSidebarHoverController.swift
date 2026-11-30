@@ -19,6 +19,7 @@ final class MeetingSidebarHoverController {
     private(set) var visibleProject: ProjectOverviewItem?
     private(set) var visibleProjectAppearance = ProjectAppearance.default
     private(set) var visibleProjectIsPinned = false
+    private(set) var visibleEvent: CalendarEvent?
 
     @ObservationIgnored private let displayDelay: Duration
     @ObservationIgnored private let immediateSwitchWindow: Duration
@@ -29,9 +30,12 @@ final class MeetingSidebarHoverController {
     @ObservationIgnored private var hoveredMeetingID: UUID?
     @ObservationIgnored private var hoveredMeetingRowID: UUID?
     @ObservationIgnored private var hoveredProjectID: UUID?
+    @ObservationIgnored private var hoveredEventID: String?
+    @ObservationIgnored private var hoveredEvent: CalendarEvent?
     @ObservationIgnored private var hoveredRowFrame: CGRect = .zero
     @ObservationIgnored private var meetingHoverSources: Set<HoverSource> = []
     @ObservationIgnored private var projectHoverSources: Set<HoverSource> = []
+    @ObservationIgnored private var eventHoverSources: Set<HoverSource> = []
     @ObservationIgnored private var presentationTask: Task<Void, Never>?
     @ObservationIgnored private var dismissalTask: Task<Void, Never>?
     @ObservationIgnored private var lastDismissalInstant: ContinuousClock.Instant?
@@ -61,6 +65,7 @@ final class MeetingSidebarHoverController {
     ) {
         meetingHoverSources.insert(.row)
         projectHoverSources.remove(.row)
+        eventHoverSources.remove(.row)
         if hoveredMeetingID == item.meetingId,
            hoveredMeetingRowID == rowID,
            visibleItem?.meetingId == item.meetingId {
@@ -74,6 +79,8 @@ final class MeetingSidebarHoverController {
         }
 
         hoveredProjectID = nil
+        hoveredEventID = nil
+        hoveredEvent = nil
         hoveredMeetingID = item.meetingId
         hoveredMeetingRowID = rowID
         hoveredRowFrame = rowFrame
@@ -130,6 +137,7 @@ final class MeetingSidebarHoverController {
         rowFrame: CGRect
     ) {
         meetingHoverSources.remove(.row)
+        eventHoverSources.remove(.row)
         projectHoverSources.insert(.row)
         if hoveredProjectID == project.projectId,
            visibleProject?.projectId == project.projectId {
@@ -144,6 +152,8 @@ final class MeetingSidebarHoverController {
 
         hoveredMeetingID = nil
         hoveredMeetingRowID = nil
+        hoveredEventID = nil
+        hoveredEvent = nil
         hoveredProjectID = project.projectId
         hoveredRowFrame = rowFrame
         dismissalTask?.cancel()
@@ -175,6 +185,101 @@ final class MeetingSidebarHoverController {
             visibleProjectIsPinned = isPinned
             visibleRowFrame = hoveredRowFrame
             presentationTask = nil
+        }
+    }
+
+    func eventHoverBegan(event: CalendarEvent, rowFrame: CGRect) {
+        hoveredEvent = event
+        meetingHoverSources.remove(.row)
+        projectHoverSources.remove(.row)
+        eventHoverSources.insert(.row)
+        if hoveredEventID == event.displayID,
+           visibleEvent?.displayID == event.displayID {
+            dismissalTask?.cancel()
+            dismissalTask = nil
+            hoveredRowFrame = rowFrame
+            visibleEvent = event
+            visibleRowFrame = rowFrame
+            return
+        }
+
+        hoveredMeetingID = nil
+        hoveredMeetingRowID = nil
+        hoveredProjectID = nil
+        hoveredEventID = event.displayID
+        hoveredRowFrame = rowFrame
+        dismissalTask?.cancel()
+        presentationTask?.cancel()
+        let presentsImmediately = shouldPresentImmediately()
+        dismissVisibleCard()
+
+        if presentsImmediately {
+            visibleEvent = event
+            visibleRowFrame = rowFrame
+            return
+        }
+
+        let displayDelay = displayDelay
+        let sleep = sleep
+        let eventID = event.displayID
+        presentationTask = Task { [weak self] in
+            do {
+                try await sleep(displayDelay)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled,
+                  let self,
+                  hoveredEventID == eventID,
+                  let event = hoveredEvent,
+                  event.displayID == eventID else { return }
+            visibleEvent = event
+            visibleRowFrame = hoveredRowFrame
+            presentationTask = nil
+        }
+    }
+
+    func updateEvent(_ event: CalendarEvent) {
+        guard hoveredEventID == event.displayID else { return }
+        hoveredEvent = event
+        if visibleEvent?.displayID == event.displayID {
+            visibleEvent = event
+        }
+    }
+
+    func updateEventRowFrame(_ rowFrame: CGRect, for eventID: String) {
+        guard hoveredEventID == eventID else { return }
+        hoveredRowFrame = rowFrame
+        if visibleEvent?.displayID == eventID {
+            visibleRowFrame = rowFrame
+        }
+    }
+
+    func eventRowHoverEnded(for eventID: String) {
+        guard hoveredEventID == eventID else { return }
+        eventHoverSources.remove(.row)
+        guard visibleEvent?.displayID == eventID else {
+            dismissAll()
+            return
+        }
+        scheduleEventDismissal(for: eventID)
+    }
+
+    func eventDisappeared(for eventID: String) {
+        guard hoveredEventID == eventID else { return }
+        dismissAll()
+    }
+
+    func eventCardHoverChanged(_ isHovered: Bool) {
+        if isHovered {
+            eventHoverSources.insert(.card)
+            dismissalTask?.cancel()
+            dismissalTask = nil
+        } else {
+            eventHoverSources.remove(.card)
+            if let eventID = hoveredEventID {
+                scheduleEventDismissal(for: eventID)
+            }
         }
     }
 
@@ -258,8 +363,11 @@ final class MeetingSidebarHoverController {
         hoveredMeetingID = nil
         hoveredMeetingRowID = nil
         hoveredProjectID = nil
+        hoveredEventID = nil
+        hoveredEvent = nil
         meetingHoverSources.removeAll()
         projectHoverSources.removeAll()
+        eventHoverSources.removeAll()
         presentationTask?.cancel()
         presentationTask = nil
         dismissalTask?.cancel()
@@ -268,9 +376,10 @@ final class MeetingSidebarHoverController {
     }
 
     private func dismissVisibleCard() {
-        let hadVisibleCard = visibleItem != nil || visibleProject != nil
+        let hadVisibleCard = visibleItem != nil || visibleProject != nil || visibleEvent != nil
         meetingHoverSources.remove(.card)
         projectHoverSources.remove(.card)
+        eventHoverSources.remove(.card)
         visibleItem = nil
         visibleDescription = ""
         visibleIsActiveRecording = false
@@ -279,13 +388,14 @@ final class MeetingSidebarHoverController {
         visibleProject = nil
         visibleProjectAppearance = .default
         visibleProjectIsPinned = false
+        visibleEvent = nil
         if hadVisibleCard {
             lastDismissalInstant = now()
         }
     }
 
     private func shouldPresentImmediately() -> Bool {
-        guard visibleItem == nil, visibleProject == nil else { return true }
+        guard visibleItem == nil, visibleProject == nil, visibleEvent == nil else { return true }
         guard let lastDismissalInstant else { return false }
         return lastDismissalInstant.duration(to: now()) <= immediateSwitchWindow
     }
@@ -321,6 +431,23 @@ final class MeetingSidebarHoverController {
             guard let self,
                   hoveredProjectID == projectID,
                   projectHoverSources.isEmpty else { return }
+            dismissAll()
+        }
+    }
+
+    private func scheduleEventDismissal(for eventID: String) {
+        guard eventHoverSources.isEmpty else { return }
+        dismissalTask?.cancel()
+        let dismissalDelay = dismissalDelay
+        dismissalTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: dismissalDelay)
+            } catch {
+                return
+            }
+            guard let self,
+                  hoveredEventID == eventID,
+                  eventHoverSources.isEmpty else { return }
             dismissAll()
         }
     }

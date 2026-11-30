@@ -20,7 +20,7 @@ struct CalendarEventMenuContent: View {
             Divider()
         }
 
-        detailLabel(detailTimeText, systemImage: "clock")
+        detailLabel(Self.detailTimeText(for: event), systemImage: "clock")
 
         if let location = event.location {
             detailLabel(location, systemImage: "mappin.and.ellipse")
@@ -60,7 +60,7 @@ struct CalendarEventMenuContent: View {
         )
     }
 
-    private var detailTimeText: String {
+    static func detailTimeText(for event: CalendarEvent) -> String {
         guard !event.isAllDay else { return L10n.calendarAllDay }
         let isSameDay = Calendar.autoupdatingCurrent.isDate(event.startDate, inSameDayAs: event.endDate)
         return (event.startDate ..< event.endDate).formatted(date: isSameDay ? .omitted : .abbreviated, time: .shortened)

@@ -14,11 +14,14 @@ struct MainSidebarUpcomingEventRow: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.openURL) private var openURL
     @Environment(DahliaWindowHeaderHelpController.self) private var helpController
+    @Environment(MeetingSidebarHoverController.self) private var hoverController
     @State private var isHovered = false
     @State private var isJoinHovered = false
     @State private var isOptionsHovered = false
     @State private var optionsHelpID = UUID()
     @State private var optionsFrame: CGRect = .zero
+    /// Kept outside SwiftUI state so recording it never re-renders the row.
+    @State private var rowFrameBox = EventRowFrame()
     @FocusState private var focusedControl: Control?
 
     private enum Control: Hashable {
@@ -55,10 +58,10 @@ struct MainSidebarUpcomingEventRow: View {
                     .opacity(event.isAttending ? 1 : 0.45)
                     .accessibilityHidden(true)
 
-                    Text(CalendarEventTitle.attributed(event.title, for: event))
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
+                    MeetingTitleMarquee(
+                        isHovered: isHovered,
+                        title: Text(CalendarEventTitle.attributed(event.title, for: event))
+                    )
                 }
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                 .contentShape(.rect)
@@ -137,8 +140,28 @@ struct MainSidebarUpcomingEventRow: View {
         }
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         .modifier(SidebarNavigationRowModifier(isSelected: isSelected))
-        .onHover { isHovered = $0 }
+        .background {
+            // Only the hovered row tracks its frame for the hover card.
+            if isHovered {
+                Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    rowFrameBox.value = frame
+                    hoverController.updateEventRowFrame(frame, for: event.displayID)
+                }
+            }
+        }
+        .onHover(perform: updateHoverState)
+        .onChange(of: event) { _, event in hoverController.updateEvent(event) }
+        .onDisappear { hoverController.eventDisappeared(for: event.displayID) }
         .accessibilityElement(children: .contain)
+    }
+
+    private func updateHoverState(_ isHovered: Bool) {
+        self.isHovered = isHovered
+        if isHovered {
+            hoverController.eventHoverBegan(event: event, rowFrame: rowFrameBox.value)
+        } else {
+            hoverController.eventRowHoverEnded(for: event.displayID)
+        }
     }
 
     private func updateOptionsHover(_ isHovered: Bool) {
@@ -181,4 +204,9 @@ struct MainSidebarUpcomingEventRow: View {
         }
         return "\(day.formatted(.dateTime.month(.defaultDigits).day())) \(time)"
     }
+}
+
+@MainActor
+private final class EventRowFrame {
+    var value = CGRect.zero
 }

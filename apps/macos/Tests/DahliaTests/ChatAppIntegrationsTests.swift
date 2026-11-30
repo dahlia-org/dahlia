@@ -34,6 +34,7 @@
         @Test(arguments: [
             "IntegrationSlack", "IntegrationGmail", "IntegrationGoogleDrive", "IntegrationGitHub", "IntegrationAtlassian",
             "IntegrationGoogleCalendar", "IntegrationMicrosoft365", "IntegrationGenie", "IntegrationDBSQL",
+            "MeetingServiceGoogleMeet", "MeetingServiceZoom", "MeetingServiceTeams",
         ])
         func bundledAppIconsCanBeLoaded(name: String) throws {
             let image = try #require(Bundle.appModule.image(forResource: name))
