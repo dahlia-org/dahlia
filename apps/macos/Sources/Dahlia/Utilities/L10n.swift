@@ -3721,6 +3721,14 @@ extension L10n {
     static var tracingDestinationNone: String { String(localized: "settings.tracing.destinationNone", bundle: bundle) }
     static var tracingDescription: String { String(localized: "settings.tracing.description", bundle: bundle) }
     static var tracingStatus: String { String(localized: "settings.tracing.status", bundle: bundle) }
+    static var tracingUserPrompts: String { String(localized: "settings.tracing.userPrompts", bundle: bundle) }
+    static var tracingUserPromptsDetail: String { String(localized: "settings.tracing.userPromptsDetail", bundle: bundle) }
+    static var tracingAssistantResponses: String { String(localized: "settings.tracing.assistantResponses", bundle: bundle) }
+    static var tracingAssistantResponsesDetail: String { String(localized: "settings.tracing.assistantResponsesDetail", bundle: bundle) }
+    static var tracingToolDetails: String { String(localized: "settings.tracing.toolDetails", bundle: bundle) }
+    static var tracingToolDetailsDetail: String { String(localized: "settings.tracing.toolDetailsDetail", bundle: bundle) }
+    static var tracingToolContent: String { String(localized: "settings.tracing.toolContent", bundle: bundle) }
+    static var tracingToolContentDetail: String { String(localized: "settings.tracing.toolContentDetail", bundle: bundle) }
     static var tracingTables: String { String(localized: "settings.tracing.tables", bundle: bundle) }
     static var tracingTraces: String { String(localized: "settings.tracing.traces", bundle: bundle) }
     static var tracingLogs: String { String(localized: "settings.tracing.logs", bundle: bundle) }

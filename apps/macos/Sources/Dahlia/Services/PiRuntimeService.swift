@@ -121,7 +121,9 @@ actor PiRuntimeService {
         // Chat and summary processes export their runs to the OTel collector, which forwards them to the destination.
         var launchOptions = options
         let telemetry = [.chat, .summary].contains(options.mode)
-            ? await collector.piLaunch(mode: options.mode.rawValue, profile: options.profile.rawValue) : nil
+            ? await collector.piLaunch(
+                mode: options.mode.rawValue, profile: options.profile.rawValue, managedPi: PiBundle.usesManagedPi()
+            ) : nil
         if let telemetry {
             launchOptions.environment.merge(telemetry.environment) { $1 }
             launchOptions.arguments += try ["-e", PiBundle.resourceURL("pi-otel-exporter/index.js").path]
@@ -199,6 +201,10 @@ actor PiRuntimeService {
             return try await connect(options, chatBridge: chatBridge)
         }
         return connection
+    }
+
+    func hasCurrentChatTracing(_ connection: PiRPCConnection) async -> Bool {
+        await collector.isCurrentChatLaunch(secret: telemetrySecrets[ObjectIdentifier(connection)])
     }
 
     private static func localSessionContext(

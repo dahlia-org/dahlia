@@ -19,8 +19,19 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 - ソースは `packages/pi-otel-exporter`（独立した pnpm workspace）。`@leocavalcante/pi-otel` 0.1.7（MIT）からの派生で、出所と変更は `UPSTREAM.md`。build で OpenTelemetry の依存ごと1ファイルにまとめ、`apps/macos/Sources/Dahlia/PiExtension/pi-otel-exporter/`（`index.js`、`package.json`、`LICENSES.txt`）に書き出して commit する。`pnpm check` が書き出しの最新と package のテストを確かめる。
 - 標準の `OTEL_*` の環境変数と `TRACEPARENT` だけを読み、Dahlia 用のコードを持たない。endpoint がなければ何もしない。
-- span は `pi.coding.run`（最初の `agent_start` から `agent_settled`）、`pi.coding.model`（assistant のメッセージ）、`pi.coding.tool`、`pi.coding.compaction`。compaction は実行を閉じず、実行中なら実行の子になる。span は終わるたびに送り、root の終了を待たない。OpenTelemetry GenAI の属性（`gen_ai.operation.name`、`gen_ai.request.model`、`gen_ai.usage.*`、`gen_ai.tool.name`）を付ける。
-- プロンプト、応答、ツールの引数と結果、エラー文を送らない。span・event・metric の属性は許可リストで絞る。
+- span 名はハーネスによらない OpenTelemetry GenAI の名前にする。`invoke_agent`（最初の `agent_start` から `agent_settled`）、`chat <モデル>`（assistant のメッセージ）、`execute_tool <ツール>`、`compaction`。最初の `agent_start` で有効なツールがない実行（要約、スクリーンショットの解析と選択）は単発の推論として `invoke_agent` を作らず、`chat <モデル>` を root にする（親の `TRACEPARENT` が指定されていればその子にする）。compaction は実行を閉じず、実行中なら実行の子になる。span は終わるたびに送り、root の終了を待たない。操作・使用量・ツールは OpenTelemetry GenAI の属性で送り、モデルとプロバイダーは `gen_ai.request.model` と `gen_ai.provider.name` に記録する。`chat` は CLIENT、それ以外は INTERNAL。入力トークン合計は cache read/write を含め、metrics は従来の区分別で数える。終了理由は `gen_ai.response.finish_reasons`（文字列配列）、ツールの識別は `gen_ai.tool.name` と `gen_ai.tool.call.id` に統一する。単発推論は最初の assistant `message_start` から `agent_settled` まで開く `chat <モデル>` の root にマスク済み入力・最終回答・最終成否を記録し、各試行をその子にする。失敗した試行は子にエラーとして残し、使用量は試行だけに付けて二重計上しない。外部の親は root の親になる。root の種類は最初の `agent_start` で決め、再試行中に有効なツールが増減しても変えない。追加ツールの実行・結果や他スレッドからのリンクも同じ root につなぎ、次のターンで種類を選び直す。`agent_settled` で親の context を破棄する。
+- `invoke_agent` には Pi のセッション ID（`session.id`。MLflow のセッションになる。Dahlia で同じスレッドを使い続けても、新しいセッションを開始すると ID は変わる）と、ハーネス（`agent.harness.name` は `pi`、`agent.harness.source` は Dahlia が入れた Pi なら `managed`、PATH の `pi` なら `path`。path そのものは送らない）を付ける。
+- 内容は OpenTelemetry GenAI の `gen_ai.input.messages`・`gen_ai.output.messages`（root は実行中のユーザーのメッセージと最後の回答、各試行は前の呼び出しから増えたメッセージとその応答。単発推論の試行では先行するプロンプトも補い、未使用のユーザーメッセージとツール結果は Pi の到着順を保ち、ユーザーメッセージを重複させずに結合してから文字数を制限する）と、`gen_ai.tool.call.arguments`・`gen_ai.tool.call.result` で送る。どれを含めるかは Claude Code と同じ変数で決める。
+
+  | 変数 | 含めるもの | オフのとき |
+  | --- | --- | --- |
+  | `OTEL_LOG_USER_PROMPTS` | ユーザーのメッセージの本文 | `<REDACTED>` |
+  | `OTEL_LOG_ASSISTANT_RESPONSES` | 回答の本文。未設定なら `OTEL_LOG_USER_PROMPTS` に従う | `<REDACTED>` |
+  | `OTEL_LOG_TOOL_DETAILS` | ツールの引数 | 送らない（ツール名と呼び出し ID は送る） |
+  | `OTEL_LOG_TOOL_CONTENT` | ツールの結果 | 送らない |
+
+  ツール起点の委任依頼や完了通知がユーザーメッセージに入る場合は、ユーザープロンプトに加え、対応するツールの引数・結果のスイッチがオンのときだけ本文を送る。画像は種類だけ、thinking とエラー文は送らない。本文と属性は 16,384 文字を目安に制限する。メッセージは有効な JSON を保ち、上限を超えたツールの引数は JSON の文字列として短いプレビューを送る。UTF-8 の本文を含む要求も collector の 1 MiB の転送上限に収めるため、一度に最大8個の span を送る。logs と metrics には内容を入れない。属性は許可リストで絞る。
+- 起動と終了は span でなく log（`pi.otel.lifecycle`）にする。span にすると process ごとに空の trace が一覧に出るため。
 - 同じ process の他の extension は `globalThis[Symbol.for("pi-otel-exporter")]` の `traceparent(toolCallId)` と `link(traceparent)` を使える。
 
 ## Pi の起動
@@ -33,9 +44,10 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `authorization=Bearer <process ごとの合言葉>`。ツールが動かすコマンドからは隠す |
 | `OTEL_SERVICE_NAME` | `dahlia-desktop-pi` |
-| `OTEL_RESOURCE_ATTRIBUTES` | `dahlia.pi.mode`、`dahlia.pi.profile`、Databricks なら `user.id` |
+| `OTEL_RESOURCE_ATTRIBUTES` | `dahlia.pi.mode`、`dahlia.pi.profile`、`agent.harness.source`、Databricks なら `user.id` |
+| `OTEL_LOG_USER_PROMPTS`、`OTEL_LOG_ASSISTANT_RESPONSES`、`OTEL_LOG_TOOL_DETAILS`、`OTEL_LOG_TOOL_CONTENT` | 「データ → トレーシング」の4つのスイッチ（この Mac に保存、既定はオフ）を `1` か `0` で。内容の設定は Databricks の送信先だけに適用し、Dahlia Server の受け口には常に `0` を渡す。要約とスクリーンショット解析・選択の `chat` span にも入力と応答のスイッチを適用し、ツールのスイッチは `0` |
 
-合言葉は process を閉じると取り消す。送信先がないときは読み込まず、環境も変えない。
+合言葉は process を閉じると取り消す。送信先がないときは読み込まず、環境も変えない。スイッチをオフにすると、そのスイッチをオンにして起動した process の要求は以後 200 を返して捨て、受信済みでも未送信の分は転送しない。再びオンにしても古い process とその待機分には適用しない。開いているスレッドは、次のターンの開始時に新しい設定で process を開き直す。
 
 ## ワーカーの追跡
 
@@ -43,7 +55,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## OTel collector
 
-- 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、本文は1要求 4 MiB まで、ヘッダーと chunk framing を含む受信バッファは 4 MiB + 64 KiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
+- 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、本文は1要求 4 MiB まで、ヘッダーと chunk framing を含む受信バッファは 4 MiB + 64 KiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、転送または待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
 - 待機は Pi の分とアプリの分を合わせて 4 MiB まで。超えた分は捨てて件数を数える。5秒ごとに signal ごとに、1要求 1 MiB までまとめて送る（protobuf の連結は同じ要求の結合になる）。失敗は再送せず捨てる。401 のときだけ token を強制更新して1回やり直す。
 - 送信先、その `catalog.schema`、接続の追加・削除、Dahlia account のサインインが変わると、送信先を作り直す。前の送信先の待機と送信中の要求を捨て、前に起動した Pi の process の記録は以後どこにも送らない。
 - 送信先の準備 Task は collector が所有する。設定画面を閉じても準備を続け、同じ設定で再表示してもやり直さない。送信先・認証・schema の変更と明示的な再試行は前の準備を取り消す。
@@ -65,13 +77,15 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## 未適合・未検証
 
-- 実アプリ（`run-dev.sh`）で、Databricks と Dahlia Server の両方へ、チャット・要約・ワーカーを起動するエージェントの実行を送る確認をしていない。
+- 実アプリのチャット・要約・ワーカーの実行は Databricks への送信を確認した（2026-11-30）。Dahlia Server への送信と、要約の内容スイッチ変更後の実アプリでの送信は未確認。
 - 共有テーブルを後から使う利用者（所有者でも catalog の `ALL PRIVILEGES` の持ち主でもない利用者）が、どの付与で設定と書き込みを通せるか。
 - workspace の OTLP 受け口の logs と metrics は、AWS の1つの workspace でしか試していない。
-- MLflow の Traces タブに、GenAI の属性からモデル名や token 数が出るか。
-- `dahlia.ts` の `otel_context` の受け渡しは、実際の Pi のワーカーで trace がつながるところまでは試していない（package 単体と bridge の各部分はテスト済み）。
+- Databricks では、実アプリのワーカーの `invoke_agent` が親の `execute_tool delegate_task` の下に入り、MLflow で1つの trace として表示された（2026-11-30）。
 
 ## 却下した案
+
+- 内容を送らない（メタデータだけ）: 入力に対する出力とツールの入出力を追えない。Claude Code と同じく、利用者が選んだものだけ送る。
+- span 名を `pi.coding.*` にする: ハーネスを増やすと名前が変わる。
 
 - Pi に送信先の token を渡して直接送る: token の更新のために Dahlia 用の差し込み口が package に残り、送信先の切り替えも止められない。
 - Zerobus: 利用者のサインインからテーブル単位の token を取れない（`all-apis` の scope での取り直しを含めて試した）。service principal を接続ごとに持たせる案は、利用者ごとの払い出しと付与が要る。

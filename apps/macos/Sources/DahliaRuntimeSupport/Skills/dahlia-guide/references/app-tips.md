@@ -262,8 +262,15 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Tracing / トレーシング: Settings > Data > Tracing / データ > トレーシング sends OpenTelemetry traces, metrics, and logs of
   Dahlia AI runs (chats, summaries, agent tasks, including workers an agent starts) and the app's own logs and usage
   counts to one provider account: a Databricks connection or a signed-in Dahlia account. Off (Don't Send / 送信しない) by
-  default. It sends model names, token counts, durations, tool names, and outcomes, never prompts, answers, tool
-  arguments or results, or file paths. Databricks needs the account's catalog/schema; Dahlia shares the tables
+  default. It always sends model names, token counts, durations, tool names, and outcomes. Four switches there, all
+  off by default and named as in Claude Code, add trace content for a Databricks destination (a Dahlia account receives
+  trace metadata only): User prompts / ユーザープロンプト
+  (`OTEL_LOG_USER_PROMPTS`), Agent answers / エージェントの回答 (`OTEL_LOG_ASSISTANT_RESPONSES`), Tool call details /
+  ツール実行の詳細 (tool arguments, `OTEL_LOG_TOOL_DETAILS`), and Tool output / ツールの出力内容 (tool results,
+  `OTEL_LOG_TOOL_CONTENT`). Prompt and response switches also apply to summaries and screenshot analysis. Text that is off shows as `<REDACTED>`.
+  A one-shot run keeps its prompt and final answer on a root that waits for all retries and reports the final outcome; each attempt is a child span. Enabling or disabling tools mid-turn preserves that trace. Input token totals include cache reads and writes.
+  Turning a switch off discards unsent data from processes started with it on. Changes apply when the next chat turn starts.
+  Databricks needs the account's catalog/schema; Dahlia shares the tables
   `dahlia_v0_otel_{spans,logs,metrics}` there with everyone who sends to that schema, attaches the Databricks user
   ID, shares the MLflow experiment `/Shared/dahlia-traces-v0` (one catalog/schema per workspace), and needs a
   SQL warehouse the first time. A deleted shared experiment must be restored by a workspace administrator.

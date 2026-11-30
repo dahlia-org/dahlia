@@ -40,7 +40,7 @@ import Foundation
             }, exportInterval: .seconds(3600))
             await collector.apply(.databricks(connectionID: UUID()))
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             _ = await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data([1]))
             await collector.exportNow()
             let status = await collector.status.signals[.traces]
@@ -73,7 +73,7 @@ import Foundation
             }, exportInterval: .seconds(3600))
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             _ = await collector.receive(signal, authorization: "Bearer \(launch.secret)", body: Data([1]))
             await collector.exportNow()
             let status = await collector.status.signals[signal]
