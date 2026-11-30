@@ -273,6 +273,7 @@ actor PiChatService: ChatServicing {
     private let reviewModel: @Sendable () -> String
     private let reviewTriageEnabled: @Sendable () -> Bool
     private let customInstructions: @Sendable () -> String
+    private let userProfile: @Sendable () async -> String
     let calendarSnapshot: @Sendable () async -> AgentCalendarSnapshot
     let mcpSettings: @Sendable () -> AgentMCPSettings
     /// The Databricks workspace whose Omnigent chat may call, or nil while the account has it off.
@@ -322,6 +323,8 @@ actor PiChatService: ChatServicing {
         reviewModel: @escaping @Sendable () -> String = { AgentAutoReviewSettings.model() },
         reviewTriageEnabled: @escaping @Sendable () -> Bool = { AgentAutoReviewSettings.triageEnabled() },
         customInstructions: @escaping @Sendable () -> String = { AgentChatInstructions.load() },
+        // nil reads the profile beside `agentLocator`'s agents, so a test's locator never reads the user's.
+        userProfile: (@Sendable () async -> String)? = nil,
         mcpSettings: @escaping @Sendable () -> AgentMCPSettings = { AgentMCPSettings.load() },
         waitForIntakeTimeout: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(600)) },
         calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { await AgentCalendarSnapshot.current() },
@@ -345,6 +348,7 @@ actor PiChatService: ChatServicing {
         self.reviewModel = reviewModel
         self.reviewTriageEnabled = reviewTriageEnabled
         self.customInstructions = customInstructions
+        self.userProfile = userProfile ?? { await UserProfile.load(locator: agentLocator) }
         self.omnigentConnection = omnigentConnection
     }
 
@@ -1099,6 +1103,8 @@ actor PiChatService: ChatServicing {
         ]
         let instructions = Self.customInstructionsPrompt(customInstructions())
         if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
+        // Every chat, agent, and agent task knows who the user is; a changed profile reaches a chat when its Pi next starts.
+        await arguments += UserProfile.prompt(userProfile()).map { ["--append-system-prompt", "\n\n" + $0] } ?? []
         arguments += try botArguments(profile, threadID: threadID, memoryEnabled: memorySetting, isChild: isChild)
         // Only the agent's own thread launches threads; a changed toggle reaches it when its Pi next starts.
         if profile == .bot, agent(currentThread: threadID)?.settings.smartRouting == true,

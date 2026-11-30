@@ -54,7 +54,7 @@ import Foundation
             #expect(SettingsGroup.allCases.first?.categories == [.providers, .storage])
             #expect(SettingsGroup.meetings.categories == [.meetings, .calendar, .meetingLinks])
             #expect(SettingsGroup.data.categories == [.workspace, .backups, .search, .tracing])
-            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .memory, .schedules, .agents])
+            #expect(SettingsGroup.agent.categories == [.modelProvider, .mcp, .skills, .profile, .memory, .schedules, .agents])
             #expect(SettingsGroup.developer.categories == [.dahliaMCP, .audioDiagnostics])
             // The page is named for what it sets, and is still found by the group's word.
             #expect(SettingsCategory.meetings.label != SettingsGroup.meetings.label)

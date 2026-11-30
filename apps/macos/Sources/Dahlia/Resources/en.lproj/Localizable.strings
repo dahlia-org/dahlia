@@ -2031,6 +2031,16 @@
 "settings.skills.skillsTabCuration" = "Auto optimization";
 "settings.skills.settingsSkillsIntro" = "Skills of the open account and how they are organized and optimized. Saved on this Mac for each account.";
 "settings.memory.settingsMemoryIntro" = "Memory of the open account's AI and its review after conversations. Saved on this Mac for each account.";
+"settings.profile" = "Profile";
+"settings.profile.intro" = "Your profile for AI. It is passed as written to AI chat, agents, and summaries generated on this Mac.";
+"settings.profile.source" = "Location";
+"settings.profile.source.dahlia" = "Dahlia";
+"settings.profile.source.file" = "Choose a file";
+"settings.profile.file" = "File";
+"settings.profile.chooseFile" = "Choose…";
+"settings.profile.help" = "Write anything you want AI to know, in any format: how your name is written, your organization, your work, the people you work with. It is sent to the selected AI model, and applies to new chats, chats you close and reopen, and summaries started afterwards.";
+"settings.profile.fileHelp" = "Uses a file on this Mac as is, such as a profile another tool creates. It is read each time a chat or summary starts, and Dahlia never changes it.";
+"settings.profile.fileEmpty" = "The file is empty or cannot be read.";
 "settings.agents.optimization.agentSkillOptimizer" = "Skill optimization";
 "settings.agents.optimization.agentSkillReviewSection" = "Skill updates from conversations";
 "settings.agents.optimization.agentCuratorEnabled" = "Organize automatically";

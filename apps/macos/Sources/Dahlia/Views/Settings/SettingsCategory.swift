@@ -7,6 +7,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case providers
     case agents
     case skills
+    case profile
     case memory
     case schedules
     case workspacePreferences
@@ -50,6 +51,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .providers: L10n.providerAccounts
         case .agents: L10n.agentAdvancedSettings
         case .skills: L10n.agentSkills
+        case .profile: L10n.userProfile
         case .memory: L10n.agentMemory
         case .schedules: L10n.agentSchedules
         case .workspacePreferences: L10n.workspaceSettings
@@ -88,6 +90,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .providers: "person.badge.key"
         case .agents: "slider.horizontal.3"
         case .skills: "book.closed"
+        case .profile: "person.text.rectangle"
         case .memory: "brain.head.profile"
         case .schedules: "clock.arrow.2.circlepath"
         case .workspacePreferences: "globe"
@@ -187,6 +190,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
                 L10n.agentCuratorRuns, L10n.agentOptimizerRuns,
                 "GEPA",
             ]
+        case .profile:
+            [L10n.userProfileSource, L10n.userProfileFile]
         case .memory:
             [L10n.agentMemoryEnabled, L10n.agentMemoryUser, L10n.agentMemoryEnvironment, L10n.agentMemoryReviewEnabled, L10n.agentMemoryClear]
         case .workspace:

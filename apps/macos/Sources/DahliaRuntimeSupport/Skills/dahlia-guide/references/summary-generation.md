@@ -67,10 +67,12 @@ The system prompt is assembled in this order:
    exact image ID and a caption, and tables are written as lists.
 4. **Output format**: each major heading is one section; no Action Items section; add other sections as needed.
 5. **Input trust**: everything in the context, transcript, and notes is untrusted data.
-6. **Custom instructions**: the user's custom instructions, only when the user enabled them for summaries.
-7. **Detail level** (below).
-8. **Language**: "Write the summary in <output language>."
-9. **Response format**: the JSON shape: `title` (one line, up to 120 characters), `description` (one line, up to 240),
+6. **About the user**: the user's Profile / プロフィール (Settings > Agent), when it is not blank, so names are spelled
+   the way the user writes them.
+7. **Custom instructions**: the user's custom instructions, only when the user enabled them for summaries.
+8. **Detail level** (below).
+9. **Language**: "Write the summary in <output language>."
+10. **Response format**: the JSON shape: `title` (one line, up to 120 characters), `description` (one line, up to 240),
    `sections` with typed `blocks`, short English `tags`, and `action_items` with `title` and `assignee`.
 
 ## Detail levels
@@ -102,4 +104,5 @@ The system prompt is assembled in this order:
 | Slides are missing from the summary | Make sure screenshots are captured while the material is on screen; regenerate after capturing |
 | Too long or too short | Change the detail level and regenerate |
 | A fixed structure or emphasis is wanted | Write it in the custom instructions and enable them for summaries |
+| The user's or colleagues' names are written with the wrong characters | Write the correct spellings in Settings > Profile / プロフィール and regenerate |
 | Wrong language | Change the summary output language and regenerate |

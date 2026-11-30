@@ -18,9 +18,12 @@ enum SummaryService {
         screenshots: [MeetingScreenshotRecord] = [],
         recordingSessions: [RecordingSessionTimeline] = [],
         generationSettings: SummaryGenerationSettings? = nil,
-        runtime: PiRuntimeService = .shared
+        runtime: PiRuntimeService = .shared,
+        userProfile: @Sendable () async -> String = { await UserProfile.load() }
     ) async throws -> GeneratedSummary {
         let generationSettings = generationSettings ?? .current()
+        let profile = await userProfile()
+        try Task.checkCancellation()
         // Jobs persisted without captured preferences keep the input they had: every candidate.
         let screenshots = if let preferences = generationSettings.workspacePreferences {
             try await SummaryScreenshotSelection.select(
@@ -30,7 +33,7 @@ enum SummaryService {
             screenshots
         }
 
-        let systemPrompt = summaryGenerationInstructions(generationSettings: generationSettings)
+        let systemPrompt = summaryGenerationInstructions(generationSettings: generationSettings, userProfile: profile)
         let inputs = try await makeAgentInputs(.init(
             promptContext: promptContext,
             transcriptText: transcriptText,
@@ -357,13 +360,17 @@ enum SummaryService {
     }
 
     static func summaryGenerationInstructions(
-        generationSettings: SummaryGenerationSettings
+        generationSettings: SummaryGenerationSettings,
+        userProfile: String? = nil
     ) -> String {
         // 旧テンプレートの選択にかかわらず既定値を使う。
         var sections = [
             AppSettings.defaultSummaryPrompt,
             inputTrustInstruction,
         ]
+        if let profile = UserProfile.prompt(userProfile) {
+            sections.append(profile)
+        }
         if let instructions = generationSettings.customInstructions?.nilIfBlank {
             sections.append("# User's custom instructions for summary generation\n" + instructions)
         }
