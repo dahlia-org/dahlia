@@ -134,6 +134,23 @@ describe("canvas surface", () => {
   const { rowGap, pad, boxHead, margin, lead } = frameMetrics;
   const measure = (widths: number[]) => widths.map(() => 40);
 
+  it.each([undefined, "bent"] as const)("preserves intermediate-card clearance with route %s", (route) => {
+    const layout = layoutFrame([
+      { type: "card", id: "a", col: 2, row: 1, head: "A" },
+      { type: "card", id: "middle", col: 2, row: 2, head: "Middle" },
+      { type: "card", id: "b", col: 1, row: 5, head: "B" },
+      { type: "arrow", from: "a", to: "b", label: "Two\nlines", route },
+    ], 888, () => [32, 32, 32], () => [{ w: 50, h: 36 }]);
+    const middle = layout.rects[1]!;
+    const arrow = layout.arrows[0]!;
+    const label = arrow.label!;
+    expect(middle.y - layout.rects[0]!.y).toBe(32 + frameMetrics.rowGap);
+    expect(arrow.points.every(point => point.x <= middle.x)).toBe(true);
+    const overlaps = label.x < middle.x + middle.w && label.x + label.w > middle.x
+      && label.y < middle.y + middle.h && label.y + label.h > middle.y;
+    expect(overlaps).toBe(false);
+  });
+
   it("wraps long labels before six boxed columns run out of width", () => {
     const items: CanvasBlock[] = Array.from({ length: 6 }, (_, index) => [
       { type: "box" as const, col: index + 1, row: 1 },

@@ -299,7 +299,7 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
   const padding = 2 * margin + edgeLeft + edgeRight + left.reduce((sum, value) => sum + value, 0) + right.reduce((sum, value) => sum + value, 0);
   const maxGap = cols > 1 ? Math.max(gap, (available - padding - cols * 48) / (cols - 1)) : available - edgeLeft - edgeRight;
   const labels = measureLabels(Math.max(1, Math.floor(maxGap - 2 * lead)));
-  resolved.forEach(({ a, b, s1, s2 }, index) => {
+  resolved.forEach(({ a, b, s1, s2, kind }, index) => {
     const size = labels[index];
     if (!size) return;
     const [first, second] = horizontal(s1) ? [a, b].sort((x, y) => x.col - y.col) : [a, b].sort((x, y) => x.row - y.row);
@@ -307,7 +307,8 @@ export function layoutFrame(items: CanvasBlock[], available: number, heights: (w
       colGaps[endCol(first!)] = Math.min(maxGap, Math.max(colGaps[endCol(first!)]!, size.w + 2 * lead));
     }
     const [upper, lower] = [a, b].sort((x, y) => x.row - y.row);
-    if (endRow(upper!) < lower!.row) rowGaps[endRow(upper!)] = Math.max(rowGaps[endRow(upper!)]!, 2 * size.h + lead);
+    const needsRowGap = endRow(upper!) + 1 === lower!.row && (kind !== "straight" || (!horizontal(s1) && !horizontal(s2)));
+    if (needsRowGap) rowGaps[endRow(upper!)] = Math.max(rowGaps[endRow(upper!)]!, 2 * size.h + lead);
   });
   const range = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
