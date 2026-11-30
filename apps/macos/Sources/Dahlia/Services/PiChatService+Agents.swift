@@ -71,7 +71,7 @@ extension PiChatService {
         }
     }
 
-    /// Delivered with the standing guidance at the next turn, including to delegated helpers.
+    /// Applies to the agent's own thread from its next turn.
     func setAgentLanguage(_ id: String, _ language: String?) throws {
         try updateAgentSettings(id) { $0.language = language?.nilIfBlank }
     }
