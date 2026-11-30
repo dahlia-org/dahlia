@@ -2252,7 +2252,7 @@
 "settings.agents.alwaysOn.botModelDefault" = "Default Model";
 "settings.agents.alwaysOn.botModelConversation" = "Same as Conversation";
 "settings.agents.alwaysOn.botSoul" = "Soul";
-"settings.agents.alwaysOn.openTask" = "Open task";
+"settings.agents.alwaysOn.openThread" = "Open thread";
 "settings.agents.alwaysOn.openIntakeThread" = "Intake thread";
 
 "bots.section" = "Agents";

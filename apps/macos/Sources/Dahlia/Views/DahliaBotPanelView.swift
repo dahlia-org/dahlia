@@ -296,7 +296,7 @@ struct DahliaBotPanelView: View {
                 Button(L10n.agentBotFinishTask) { Task { await model.finish(task) } }
             }
             if let thread = task.threadID {
-                Button(L10n.agentBotOpenTask) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
+                Button(L10n.agentBotOpenThread) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
             }
         }
     }
@@ -348,7 +348,7 @@ struct DahliaBotPanelView: View {
                 HStack {
                     Spacer()
                     if let thread {
-                        Button(L10n.agentBotOpenTask) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
+                        Button(L10n.agentBotOpenThread) { NotificationCenter.default.post(name: AgentLearningSettings.openThread, object: thread) }
                     }
                     if item.kind == "suggestion" {
                         Button(L10n.agentBotAccept) { Task { await model.answer(item, with: L10n.agentBotAccepted) } }

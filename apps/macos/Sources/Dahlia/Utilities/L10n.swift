@@ -247,7 +247,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentBotModelConversation: String { String(localized: "settings.agents.alwaysOn.botModelConversation", bundle: bundle) }
     static var agentBotSoul: String { String(localized: "settings.agents.alwaysOn.botSoul", bundle: bundle) }
 
-    static var agentBotOpenTask: String { String(localized: "settings.agents.alwaysOn.openTask", bundle: bundle) }
+    static var agentBotOpenThread: String { String(localized: "settings.agents.alwaysOn.openThread", bundle: bundle) }
     static var agentOpenIntakeThread: String { String(localized: "settings.agents.alwaysOn.openIntakeThread", bundle: bundle) }
     static var agentBotFinishTask: String { String(localized: "bots.finishTask", bundle: bundle) }
     static var agentBots: String { String(localized: "bots.section", bundle: bundle) }
