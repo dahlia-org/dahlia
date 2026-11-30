@@ -42,6 +42,12 @@ final class UserProfileSettingsModel {
         error = nil
     }
 
+    /// Cancel leaves the draft untouched; a failed managed save keeps its source selected.
+    func selectFile(_ url: URL?) async -> URL? {
+        guard let url, await save() else { return nil }
+        return url
+    }
+
     @discardableResult
     func save() async -> Bool {
         guard loadedURL == managedURL, !isLoading, text != savedText else { return true }

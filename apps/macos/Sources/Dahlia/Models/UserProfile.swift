@@ -14,7 +14,8 @@ enum UserProfile {
     }
 
     static func url(defaults: UserDefaults = .standard, locator: PiAgentDirectoryLocator = .init()) -> URL {
-        defaults.string(forKey: filePathKey())?.nilIfBlank.map { URL(filePath: $0) } ?? managedURL(locator: locator)
+        guard let path = defaults.string(forKey: filePathKey()), !path.isEmpty else { return managedURL(locator: locator) }
+        return URL(filePath: path)
     }
 
     static func load(locator: PiAgentDirectoryLocator = .init()) async -> String {

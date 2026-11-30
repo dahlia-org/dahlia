@@ -31,6 +31,41 @@ import Foundation
         }
 
         @Test
+        func selectedPathKeepsItsTrailingWhitespace() async throws {
+            let suite = "UserProfileTests.\(UUID.v7())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let root = URL.temporaryDirectory.appending(path: "UserProfileTests-\(UUID.v7())")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let selected = root.appending(path: "profile ")
+            try "Selected".write(to: selected, atomically: true, encoding: .utf8)
+            try "Wrong file".write(to: root.appending(path: "profile"), atomically: true, encoding: .utf8)
+            defaults.set(selected.path, forKey: UserProfile.filePathKey())
+            let resolved = UserProfile.url(defaults: defaults)
+            #expect(resolved == selected)
+            #expect(await UserProfile.read(resolved) == "Selected")
+        }
+
+        @Test
+        func fileSelectionSavesOnlyAfterConfirmationAndStaysManagedOnFailure() async {
+            let writes = ProfileWrites()
+            let model = UserProfileSettingsModel(read: { _ in "Saved" }, write: { try await writes.write($0) })
+            let managed = UserProfile.managedURL()
+            await model.load(managed)
+            model.text = "Draft"
+            #expect(await model.selectFile(nil) == nil)
+            #expect(await writes.contents.isEmpty)
+            #expect(model.text == "Draft" && model.savedText == "Saved")
+            let external = URL(filePath: "/external/profile")
+            #expect(await model.selectFile(external) == nil)
+            #expect(model.loadedURL == managed && model.savedText == "Saved")
+            #expect(await model.selectFile(external) == external)
+            #expect(model.savedText == "Draft")
+            #expect(await writes.contents == ["Draft", "Draft"])
+        }
+
+        @Test
         func chatReadsTheProfileBesideItsAgentsWhenItStarts() async throws {
             let fixture = try PiChatServiceTests.fixture { transport in
                 await transport.emit(TestPiTransport.assistantEnd("Done"))
@@ -38,15 +73,24 @@ import Foundation
             }
             try await UserProfile.save("島内 一郎（しまうち いちろう）", locator: PiAgentDirectoryLocator(applicationSupportURL: fixture.pi.rootURL))
             let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
+            let lease = await fixture.chat.acquireThreadLease(threadID: thread.id)
             let turn = try await fixture.chat.beginTurn(
                 threadID: thread.id, inputs: [.text("Hello")], model: nil, effort: "medium", approvalMethod: .ask
             )
             for try await _ in turn.events {}
             let launch = try #require(fixture.pi.launches.all.first { $0.mode == .chat })
             let appended = launch.arguments.indices.filter { launch.arguments[$0] == "--append-system-prompt" }
-                .map { launch.arguments[$0 + 1] }
-            #expect(appended.filter { $0.contains("# About the user") } == ["\n\n" + UserProfile.prompt("島内 一郎（しまうち いちろう）")!])
+                .map { fixture.pi.launches.promptText(for: launch.arguments[$0 + 1]) }
+            let expectedProfile = try #require(UserProfile.prompt("島内 一郎（しまうち いちろう）"))
+            #expect(appended.filter { $0.contains("# About the user") } == [expectedProfile])
+            #expect(!launch.arguments.contains { $0.contains("島内") })
+            let reviewArguments = try #require(await fixture.chat.sessions[thread.id]?.reviewArguments)
+            #expect(!reviewArguments.contains { $0.contains("# About the user") || $0.contains("島内") || $0.contains("dahlia-prompts-") })
+            let snapshot = PiChatService.ReviewSnapshot(conversation: "Hello", arguments: reviewArguments, environment: [:], memoryPrompt: nil)
+            let encoded = try String(decoding: JSONEncoder().encode(snapshot), as: UTF8.self)
+            #expect(!encoded.contains("# About the user") && !encoded.contains("島内") && !encoded.contains("dahlia-prompts-"))
             #expect(await fixture.chatTransport.command("prompt")["message"]?.stringValue == "Hello")
+            await fixture.chat.releaseThreadLease(threadID: thread.id, leaseID: lease)
         }
 
         @Test
@@ -134,7 +178,9 @@ import Foundation
             )
             let launch = try #require(pi.launches.all.first { $0.mode == .summary })
             let index = try #require(launch.arguments.firstIndex(of: "--system-prompt"))
-            #expect(try launch.arguments[index + 1].contains(#require(UserProfile.prompt(profile))))
+            #expect(!launch.arguments.contains { $0.contains(profile) })
+            #expect(try pi.launches.promptText(for: launch.arguments[index + 1]).contains(#require(UserProfile.prompt(profile))))
+            #expect(!FileManager.default.fileExists(atPath: launch.arguments[index + 1]))
         }
 
         @Test

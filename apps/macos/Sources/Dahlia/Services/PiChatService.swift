@@ -1103,8 +1103,6 @@ actor PiChatService: ChatServicing {
         ]
         let instructions = Self.customInstructionsPrompt(customInstructions())
         if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
-        // Every chat, agent, and agent task knows who the user is; a changed profile reaches a chat when its Pi next starts.
-        await arguments += UserProfile.prompt(userProfile()).map { ["--append-system-prompt", "\n\n" + $0] } ?? []
         arguments += try botArguments(profile, threadID: threadID, memoryEnabled: memorySetting, isChild: isChild)
         // Only the agent's own thread launches threads; a changed toggle reaches it when its Pi next starts.
         if profile == .bot, agent(currentThread: threadID)?.settings.smartRouting == true,
@@ -1127,6 +1125,8 @@ actor PiChatService: ChatServicing {
         if let memoryPrompt { arguments += ["--append-system-prompt", memoryPrompt] }
         // The index is an optimization: without the ranking it keeps Pi's order.
         let skillRank = await (try? skillService().indexRank(account: AppAccount.key)) ?? []
+        // Profile context is private live input, never part of the durable learning snapshot above.
+        let profilePrompt = await UserProfile.prompt(userProfile())
         let connection = try await runtime.connect(
             .init(
                 mode: .chat,
@@ -1148,7 +1148,7 @@ actor PiChatService: ChatServicing {
                     // The skill index keeps descriptions of recently used skills first; fixed for the process.
                     "PI_SKILL_INDEX_RANK": skillRank.joined(separator: ","),
                 ],
-                fileAccess: fileAccess, profile: profile
+                fileAccess: fileAccess, profile: profile, privateAppendedSystemPrompt: profilePrompt
             ),
             chatBridge: { [weak self] method, payload in
                 guard let self else { return .string(method == "approval" ? "cancel" : "ask") }

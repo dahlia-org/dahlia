@@ -76,15 +76,14 @@ struct UserProfileSettingsView: View {
     }
 
     private func chooseFile() {
-        Task {
-            guard await model.save() else { return }
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = true
-            panel.canChooseDirectories = false
-            // Profiles other tools write are often in a hidden folder.
-            panel.showsHiddenFiles = true
-            panel.begin { response in
-                guard response == .OK, let url = panel.url else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        // Profiles other tools write are often in a hidden folder.
+        panel.showsHiddenFiles = true
+        panel.begin { response in
+            Task {
+                guard let url = await model.selectFile(response == .OK ? panel.url : nil) else { return }
                 filePath = url.path
             }
         }
