@@ -2409,5 +2409,10 @@
 "settings.tracing.lastSent" = "%@ に送信";
 "settings.tracing.dropped" = "%d 件を破棄";
 "chat.intakeSource" = "取り込み: %@";
+"chat.intakeReadOnly" = "%@ から取り込んだイベントを表示する閲覧専用スレッドです。内容について話すときは、新しいチャットでこのスレッドを参照してください。";
+"chat.intakeEmptyTitle" = "まだ取り込んだイベントはありません";
+"chat.intakeEmptyDescription" = "%@ から新しいイベントが届くと、ここに表示されます。";
+"chat.scheduleEmptyTitle" = "まだ実行結果はありません";
+"chat.scheduleEmptyDescription" = "定期実行が終わると、ここに結果が表示されます。";
 
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";
