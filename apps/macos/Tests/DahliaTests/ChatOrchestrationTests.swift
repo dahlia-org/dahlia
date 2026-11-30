@@ -44,7 +44,7 @@
             let collector = OTelBridgeTests.collector()
             await collector.apply(.databricks(connectionID: UUID()))
             await collector.waitForPreparation()
-            let generation = try #require(await collector.piLaunch(mode: "chat", profile: "interactive")).generation
+            let generation = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false)).generation
             let fixture = try fixture(collector: collector)
             defer { try? FileManager.default.removeItem(at: fixture.runtime.rootURL) }
             let parent = try await fixture.service.startThread(model: nil, effort: "medium")
@@ -82,6 +82,36 @@
                 }
                 #expect((response["value"]?.stringValue?.contains(traceparent) == true) == !switched)
             }
+            await fixture.service.stopAccountRuns(except: "other")
+            await collector.apply(nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func openThreadUsesNewTracingSettingsOnItsNextTurn() async throws {
+            let collector = OTelBridgeTests.collector()
+            collector.setContent(.userPrompts, isOn: false)
+            await collector.apply(.databricks(connectionID: UUID()))
+            await collector.waitForPreparation()
+            let fixture = try fixture(collector: collector)
+            defer { try? FileManager.default.removeItem(at: fixture.runtime.rootURL) }
+            let thread = try await fixture.service.startThread(model: nil, effort: "medium")
+            let lease = await fixture.service.acquireThreadLease(threadID: thread.id)
+            let initial = try await fixture.service.beginTurn(
+                threadID: thread.id, inputs: [.text("First")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            let first = try #require(await fixture.service.sessions[thread.id]?.connection)
+            collector.setContent(.userPrompts, isOn: true)
+            #expect(await first.isOpen)
+            await fixture.transports.transport(at: 0).emit(TestPiTransport.settled())
+            for try await _ in initial.events {}
+            #expect(await fixture.service.sessions[thread.id]?.connection === first)
+            _ = try await fixture.service.beginTurn(
+                threadID: thread.id, inputs: [.text("Second")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            let second = try #require(await fixture.service.sessions[thread.id]?.connection)
+            #expect(second !== first)
+            #expect(await fixture.runtime.service.hasCurrentChatTracing(second))
+            await fixture.service.releaseThreadLease(threadID: thread.id, leaseID: lease)
             await fixture.service.stopAccountRuns(except: "other")
             await collector.apply(nil)
         }

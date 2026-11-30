@@ -23,6 +23,8 @@ final class OTelSettingsModel {
     private(set) var options: [Option] = []
     private(set) var selection: ProviderAccount?
     private(set) var status = OTelCollector.Status()
+    /// What Pi's traces carry besides metadata. Processes launch with it; one with more than this sends nothing more.
+    private(set) var content: Set<OTelContent>
     private let defaults: UserDefaults
     private let collector: OTelCollector
     private let loadOptions: @MainActor () async -> [Option]
@@ -47,6 +49,7 @@ final class OTelSettingsModel {
         }
     ) {
         self.defaults = defaults
+        self.content = OTelContent.current(defaults: defaults)
         self.collector = collector
         self.loadOptions = loadOptions
         self.loadLocation = loadLocation
@@ -77,6 +80,12 @@ final class OTelSettingsModel {
     func select(_ account: ProviderAccount?) async {
         OTelDestinationSetting.save(account, defaults: defaults)
         await requestRefresh().value
+    }
+
+    func setContent(_ item: OTelContent, isOn: Bool) {
+        collector.setContent(item, isOn: isOn)
+        if isOn { content.insert(item) } else { content.remove(item) }
+        OTelContent.save(content, defaults: defaults)
     }
 
     /// Prepares the destination again, such as after the user fixed a permission.

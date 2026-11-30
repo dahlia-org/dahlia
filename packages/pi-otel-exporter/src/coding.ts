@@ -4,7 +4,7 @@ import type {
   TelemetrySpan,
   SpanAttributes,
 } from "@earendil-works/pi-telemetry";
-import { pick } from "./privacy.ts";
+import { pick, valueSafe, type Metadata } from "./privacy.ts";
 
 export interface UsageValue {
   input: number;
@@ -14,11 +14,14 @@ export interface UsageValue {
   cost: { total: number };
 }
 
-/** Only fields read by the observer. Message content, args, results and errors are deliberately absent. */
+/** Only fields read by the observer. Error text is deliberately absent. */
 export interface CodingEvent {
   type: string;
   message?: {
     role: string;
+    content?: unknown;
+    toolCallId?: string;
+    isError?: boolean;
     provider?: string;
     model?: string;
     stopReason?: string;
@@ -27,12 +30,22 @@ export interface CodingEvent {
   toolName?: string;
   toolCallId?: string;
   parentToolCallId?: string;
+  args?: unknown;
+  result?: unknown;
   isError?: boolean;
   durationMs?: number;
   aborted?: boolean;
   /** Compaction: "manual", "threshold" or "overflow". */
   reason?: string;
 }
+
+function modelAttributes(message: NonNullable<CodingEvent["message"]>): Metadata {
+  return pick(
+    { "gen_ai.request.model": message.model, "gen_ai.provider.name": message.provider },
+    ["gen_ai.request.model", "gen_ai.provider.name"],
+  );
+}
+
 type TelemetryContextWithMetrics = TelemetryContext & {
   readonly metrics: NonNullable<TelemetryContext["metrics"]>;
   readonly propagation: NonNullable<TelemetryContext["propagation"]>;
@@ -69,13 +82,148 @@ function active(
 
 const W3C = /^[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2}$/;
 
+// Characters per text and per attribute, so a batch of spans stays far below the collector's 4 MiB request limit.
+const LIMIT = 16_384;
+const clip = (text: string) => (text.length > LIMIT ? `${text.slice(0, LIMIT)}…` : text);
+const text = (value: unknown) => (typeof value === "string" ? value : clip(JSON.stringify(value) ?? ""));
+type Part = Record<string, unknown>;
+type Message = { role: string; parts: Part[]; finish_reason?: string };
+
+function shortenedJSON(value: string, limit: number, encode: (prefix: string) => string): string | undefined {
+  let low = 0;
+  let high = Math.min(value.length, limit);
+  let prefix: string | undefined;
+  while (low <= high) {
+    const length = (low + high) >>> 1;
+    const candidate = encode(value.slice(0, length) + "…");
+    if (candidate.length <= limit) {
+      prefix = candidate;
+      low = length + 1;
+    } else {
+      high = length - 1;
+    }
+  }
+  return prefix;
+}
+
+function toolArgumentsJSON(value: unknown): string | undefined {
+  const serialized = JSON.stringify(value);
+  return serialized && serialized.length > LIMIT
+    ? shortenedJSON(serialized, LIMIT, JSON.stringify)
+    : serialized;
+}
+
+/** Keep complete GenAI parts within the attribute budget, shortening the last text part if needed. */
+function messageJSON(messages: Message[]): string {
+  const encoded: string[] = [];
+  let remaining = LIMIT - 2; // Array brackets.
+  for (const { parts, ...message } of messages) {
+    const header = JSON.stringify(message).slice(0, -1) + ',"parts":[';
+    const overhead = header.length + 2 + (encoded.length ? 1 : 0);
+    let available = remaining - overhead;
+    const kept: string[] = [];
+    for (const part of parts) {
+      const comma = kept.length ? 1 : 0;
+      const serialized = JSON.stringify(part);
+      if (serialized.length + comma <= available) {
+        kept.push(serialized);
+        available -= serialized.length + comma;
+        continue;
+      }
+      const field = part.type === "text" ? "content" : part.type === "tool_call_response" ? "response" : undefined;
+      const value = field && part[field];
+      if (field && typeof value === "string") {
+        const prefix = shortenedJSON(value, available - comma, (value) => JSON.stringify({ ...part, [field]: value }));
+        if (prefix) kept.push(prefix);
+      } else if (part.type === "tool_call") {
+        const { arguments: _arguments, ...call } = part;
+        const metadata = JSON.stringify(call);
+        if (metadata.length + comma <= available) kept.push(metadata);
+      }
+      const last = kept.length ? header + kept.join(",") + "]}" : undefined;
+      if (last) encoded.push(last);
+      return `[${encoded.join(",")}]`;
+    }
+    const full = header + kept.join(",") + "]}";
+    remaining -= full.length + (encoded.length ? 1 : 0);
+    encoded.push(full);
+  }
+  return `[${encoded.join(",")}]`;
+}
+
+/** The content spans carry besides metadata, with Claude Code's switches; everything is off unless turned on. */
+export interface Content {
+  /** The user's prompts (`OTEL_LOG_USER_PROMPTS`). */
+  prompts: boolean;
+  /** The agent's answers (`OTEL_LOG_ASSISTANT_RESPONSES`). */
+  responses: boolean;
+  /** Tool call arguments (`OTEL_LOG_TOOL_DETAILS`). */
+  toolArguments: boolean;
+  /** Tool call results (`OTEL_LOG_TOOL_CONTENT`). */
+  toolResults: boolean;
+}
+export const NO_CONTENT: Content = { prompts: false, responses: false, toolArguments: false, toolResults: false };
+export type UserTextFilter = (value: string, content: Readonly<Content>) => string;
+// Text that is not turned on keeps its place in the conversation but not its words, as in Claude Code.
+const REDACTED = "<REDACTED>";
+/** Pi content as OpenTelemetry GenAI message parts. Thinking and image data are left out. */
+function parts(value: unknown, showText: boolean, toolArguments: boolean, filter = (value: string) => value): Part[] {
+  const textPart = (value: unknown): Part[] =>
+    value ? [{ type: "text", content: showText ? clip(filter(String(value))) : REDACTED }] : [];
+  if (typeof value === "string") return textPart(value);
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((block): Part[] => {
+    if (block?.type === "text") return textPart(block.text);
+    if (block?.type === "image") return [{ type: "blob", modality: "image", mime_type: block.mimeType }];
+    if (block?.type === "toolCall")
+      return [{ type: "tool_call", id: block.id, name: block.name, ...(toolArguments ? { arguments: block.arguments } : {}) }];
+    return [];
+  });
+}
+/** A tool result's text; images are named, not included. */
+const resultText = (result: unknown) => {
+  const value = (result as { content?: unknown } | undefined)?.content;
+  return Array.isArray(value)
+    ? parts(value, true, false)
+        .map((part) => part.content ?? `[${String(part.modality)}]`)
+        .join("\n")
+    : text(result);
+};
+/** A Pi message as an OpenTelemetry GenAI message, or nothing when it has nothing to show. */
+function genAIMessage(message: NonNullable<CodingEvent["message"]>, content: Content, filter?: UserTextFilter): Message | undefined {
+  if (message.role === "toolResult")
+    return content.toolResults && !message.isError
+      ? { role: "tool", parts: [{ type: "tool_call_response", id: message.toolCallId, response: clip(resultText(message)) }] }
+      : undefined;
+  const assistant = message.role === "assistant";
+  if (!assistant && message.role !== "user") return undefined;
+  const allowed = parts(message.content, assistant ? content.responses : content.prompts, content.toolArguments,
+    !assistant && filter ? (value) => filter(value, content) : undefined);
+  if (!allowed.length) return undefined;
+  return {
+    role: assistant ? "assistant" : "user",
+    parts: allowed,
+    ...(assistant ? { finish_reason: message.stopReason } : {}),
+  };
+}
+
 export function codingObserver(
   telemetry: TelemetryContextWithMetrics,
   meter: Meter,
   /** The parent of the next run, read when it starts: W3C `traceparent`, or nothing for a new trace. */
   parent: () => string | undefined = () => undefined,
+  content: Content = NO_CONTENT,
+  /** `agent.harness.*` attributes of every run. */
+  harness: Metadata = {},
+  filter?: UserTextFilter,
 ) {
+  // Messages that ended since the run settled, and since the last model call, in GenAI form.
+  let runInput: Message[] = [];
+  let runOutput: Message | undefined;
+  let modelInput: Message[] = [];
   let run: ReturnType<typeof active> | undefined;
+  let runStarted: number | undefined;
+  let inferenceParent: TelemetryContext | undefined;
   let model: ReturnType<typeof active> | undefined;
   let compaction: ReturnType<typeof active> | undefined;
   let first = false;
@@ -98,7 +246,7 @@ export function codingObserver(
   const compactions = telemetry.metrics.counter("pi.coding.compaction");
   const live = meter.createObservableGauge("pi.coding.active");
   const callback = (result: { observe(value: number): void }) => {
-    result.observe(run ? 1 : 0);
+    result.observe(runStarted === undefined ? 0 : 1);
   };
   live.addCallback(callback);
   const extract = (traceparent: string | undefined) =>
@@ -121,25 +269,63 @@ export function codingObserver(
     model?.end({ stop: "aborted" });
     model = undefined;
     endCompaction("aborted");
-    if (run) {
-      const outcome = aborted ? "aborted" : finalOutcome;
-      if (outcome === "error") run.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
-      runDuration.record(performance.now() - run.started, { outcome });
-      run.end({ outcome, aborted: outcome === "aborted" });
-      run = undefined;
-      finalOutcome = "done";
+    const outcome = aborted ? "aborted" : finalOutcome;
+    if (runStarted !== undefined) {
+      runDuration.record(performance.now() - runStarted, { outcome });
+      runStarted = undefined;
     }
+    if (run) {
+      if (outcome === "error") run.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
+      run.end({
+        outcome,
+        aborted: outcome === "aborted",
+        ...(runInput.length ? { "gen_ai.input.messages": messageJSON(runInput) } : {}),
+        ...(runOutput ? { "gen_ai.output.messages": messageJSON([runOutput]) } : {}),
+      });
+      run = undefined;
+    }
+    finalOutcome = "done";
+    runInput = [];
+    runOutput = undefined;
+    modelInput = [];
+    inferenceParent = undefined;
   };
   return {
-    handle(event: CodingEvent): void {
+    /**
+     * `session` gives Pi's session ID, which MLflow groups traces by. `agent` tells a run that may call tools from a
+     * single inference, such as a summary with no tools, whose model calls are root `chat` spans without `invoke_agent`.
+     */
+    handle(
+      event: CodingEvent,
+      session: () => string | undefined = () => undefined,
+      agent: () => boolean = () => true,
+    ): void {
       try {
         // A run spans every low-level agent run until `agent_settled`: retries, compaction retries and queued messages.
         if (event.type === "agent_start") {
+          runStarted ??= performance.now();
+          if (!run && !agent()) {
+            inferenceParent = extract(parent());
+            return;
+          }
           run ??= active(
             extract(parent()) ?? telemetry,
-            "pi.coding.run",
-            { "gen_ai.operation.name": "invoke_agent" },
+            // OpenTelemetry GenAI span names, the same for any agent harness.
+            "invoke_agent",
+            {
+              ...harness,
+              "gen_ai.operation.name": "invoke_agent",
+              ...pick({ "session.id": session() }, ["session.id"]),
+            },
           );
+          return;
+        }
+        // The prompt, steers, queued messages and tool results; the model call that follows reads them.
+        if (event.type === "message_end" && event.message && event.message.role !== "assistant") {
+          const message = genAIMessage(event.message, content, filter);
+          if (!message) return;
+          if (event.message.role !== "toolResult") runInput.push(message);
+          modelInput.push(message);
           return;
         }
         if (event.type === "agent_settled") {
@@ -150,7 +336,7 @@ export function codingObserver(
           endCompaction("aborted");
           compaction = active(
             run?.span ?? telemetry,
-            "pi.coding.compaction",
+            "compaction",
             pick({ reason: event.reason }, ["reason"]),
           );
           return;
@@ -175,26 +361,15 @@ export function codingObserver(
         ) {
           model?.end({ stop: "aborted" });
           first = false;
+          const input = modelInput;
+          modelInput = [];
           model = active(
-            run?.span ?? telemetry,
-            "pi.coding.model",
-            pick(
-              {
-                provider: event.message.provider,
-                model: event.message.model,
-                "gen_ai.operation.name": "chat",
-                "gen_ai.provider.name": event.message.provider,
-                "gen_ai.request.model": event.message.model,
-              },
-              [
-                "provider",
-                "model",
-                "gen_ai.operation.name",
-                "gen_ai.provider.name",
-                "gen_ai.request.model",
-              ],
-            ),
+            run?.span ?? inferenceParent ?? telemetry,
+            valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat",
+            { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) },
           );
+          if (!run) model.span.setAttributes(harness);
+          if (input.length) model.span.setAttributes({ "gen_ai.input.messages": messageJSON(input) });
           return;
         }
         if (event.type === "message_update" && model && !first) {
@@ -224,8 +399,10 @@ export function codingObserver(
             ? stopReason
             : "unknown";
           finalOutcome = stop === "error" ? "error" : stop === "aborted" ? "aborted" : "done";
+          const output = genAIMessage(message, content);
+          if (output?.parts.some((part) => part.type === "text")) runOutput = output;
           const usage = message.usage;
-          const usageAttributes: SpanAttributes = {};
+          const usageAttributes: SpanAttributes = output ? { "gen_ai.output.messages": messageJSON([output]) } : {};
           if (usage) {
             for (const [kind, key, attribute] of [
               ["input", "input", "gen_ai.usage.input_tokens"],
@@ -252,7 +429,7 @@ export function codingObserver(
                 status: "error",
                 error: { name: "provider_error", message: "" },
               });
-            model.end({ ...labels, ...usageAttributes, stop });
+            model.end({ ...modelAttributes(message), ...usageAttributes, stop });
             model = undefined;
           }
           return;
@@ -262,29 +439,28 @@ export function codingObserver(
             ? tools.get(event.parentToolCallId)?.span
             : undefined;
           tools.get(event.toolCallId)?.end({ outcome: "aborted" });
-          tools.set(
-            event.toolCallId,
-            active(
-              parent ?? run?.span ?? telemetry,
-              "pi.coding.tool",
-              pick(
-                {
-                  "tool.name": event.toolName,
-                  "tool.call_id": event.toolCallId,
-                  "gen_ai.operation.name": "execute_tool",
-                  "gen_ai.tool.name": event.toolName,
-                  "gen_ai.tool.call.id": event.toolCallId,
-                },
-                [
-                  "tool.name",
-                  "tool.call_id",
-                  "gen_ai.operation.name",
-                  "gen_ai.tool.name",
-                  "gen_ai.tool.call.id",
-                ],
-              ),
+          const tool = active(
+            parent ?? run?.span ?? telemetry,
+            valueSafe(event.toolName) ? `execute_tool ${event.toolName}` : "execute_tool",
+            pick(
+              {
+                "tool.name": event.toolName,
+                "tool.call_id": event.toolCallId,
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": event.toolName,
+                "gen_ai.tool.call.id": event.toolCallId,
+              },
+              [
+                "tool.name",
+                "tool.call_id",
+                "gen_ai.operation.name",
+                "gen_ai.tool.name",
+                "gen_ai.tool.call.id",
+              ],
             ),
           );
+          if (content.toolArguments && event.args !== undefined) tool.span.setAttributes({ "gen_ai.tool.call.arguments": toolArgumentsJSON(event.args) });
+          tools.set(event.toolCallId, tool);
           return;
         }
         if (event.type === "tool_execution_end" && event.toolCallId) {
@@ -313,6 +489,7 @@ export function codingObserver(
             outcome,
             executed,
             duration_ms: duration,
+            ...(content.toolResults && !event.isError && event.result !== undefined ? { "gen_ai.tool.call.result": clip(resultText(event.result)) } : {}),
           });
           tools.delete(event.toolCallId);
         }

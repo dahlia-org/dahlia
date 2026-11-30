@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createPiOtel, type PiOtel } from "./otel.ts";
-import type { CodingEvent } from "./coding.ts";
+import type { CodingEvent, UserTextFilter } from "./coding.ts";
 
 /**
  * Other extensions in the same Pi process reach the exporter here, synchronously:
@@ -12,6 +12,7 @@ export const API = Symbol.for("pi-otel-exporter");
 export interface ExporterAPI {
   traceparent(toolCallId: string): string | undefined;
   link(traceparent: string): void;
+  filterUserText?: UserTextFilter;
 }
 
 const EVENTS = [
@@ -37,7 +38,8 @@ export default function extension(pi: ExtensionAPI): void {
     if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT && !process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return;
     try {
       otel = createPiOtel();
-      const current = otel.codingObserver(() => process.env.TRACEPARENT);
+      const current = otel.codingObserver(() => process.env.TRACEPARENT, undefined,
+        (text, content) => global[API]?.filterUserText?.(text, content) ?? text);
       observer = current;
       global[API] = { traceparent: (id) => current.traceparent(id), link: (value) => current.link(value) };
     } catch {
@@ -46,8 +48,12 @@ export default function extension(pi: ExtensionAPI): void {
     }
   });
   for (const type of EVENTS) {
-    pi.on(type, (event: unknown) => {
-      observer?.handle(event as CodingEvent);
+    pi.on(type, (event: unknown, ctx: { sessionManager?: { getSessionId(): string } } | undefined) => {
+      observer?.handle(
+        event as CodingEvent,
+        () => ctx?.sessionManager?.getSessionId(),
+        () => pi.getActiveTools().length > 0,
+      );
     });
   }
   pi.on("session_shutdown", async () => {

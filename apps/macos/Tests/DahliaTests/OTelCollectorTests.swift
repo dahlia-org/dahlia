@@ -12,11 +12,12 @@ import Synchronization
         private func destination(
             signals: [OTLPSignal] = OTLPSignal.allCases,
             on host: String? = nil,
+            account: ProviderAccount = .databricks(connectionID: UUID()),
             onToken: @escaping @Sendable (_ forceRefresh: Bool) -> Void = { _ in }
         ) -> OTLPDestination {
             let host = host ?? self.host
             return OTLPDestination(
-                account: .databricks(connectionID: UUID()),
+                account: account,
                 endpoints: Dictionary(uniqueKeysWithValues: signals.map { signal in
                     (signal, .init(url: URL(string: "https://\(host)/v1/\(signal.rawValue)")!, headers: ["X-Table": "t.\(signal.rawValue)"]))
                 }),
@@ -31,12 +32,15 @@ import Synchronization
 
         private func collector(
             _ destinations: [ProviderAccount: OTLPDestination] = [:],
-            handler: @escaping StorageStubURLProtocol.Handler = { _ in .init() }
+            handler: @escaping StorageStubURLProtocol.Handler = { _ in .init() },
+            delegate: (any URLSessionDelegate)? = nil,
+            content: Set<OTelContent> = []
         ) -> (OTelCollector, URLSession) {
-            let session = StorageStubURLProtocol.session(host: host, handler: handler)
+            let session = StorageStubURLProtocol.session(host: host, delegate: delegate, handler: handler)
             let collector = OTelCollector(
                 session: session,
                 prepare: { destinations[$0] },
+                content: content,
                 exportInterval: .seconds(3600),
                 metricsInterval: .zero
             )
@@ -136,7 +140,7 @@ import Synchronization
             let (collector, session) = collector([account: destination()])
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             #expect(await collector.receive(.traces, authorization: nil, body: Data("x".utf8)) == 401)
             #expect(await collector.receive(.traces, authorization: "Bearer other", body: Data("x".utf8)) == 401)
             #expect(await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data("spans".utf8)) == 200)
@@ -155,18 +159,107 @@ import Synchronization
         func piLaunchPointsTheExporterAtTheReceiverWithTheDestinationsResource() async throws {
             let account = ProviderAccount.databricks(connectionID: UUID())
             let (collector, session) = collector([account: destination()])
-            #expect(await collector.piLaunch(mode: "chat", profile: "interactive") == nil)
+            #expect(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false) == nil)
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "review"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "review", managedPi: false))
             let environment = launch.environment
             #expect(environment["OTEL_EXPORTER_OTLP_ENDPOINT"]?.hasPrefix("http://127.0.0.1:") == true)
             #expect(environment["OTEL_EXPORTER_OTLP_PROTOCOL"] == "http/protobuf")
             #expect(environment["OTEL_EXPORTER_OTLP_HEADERS"] == "authorization=Bearer \(launch.secret)")
             #expect(environment["OTEL_SERVICE_NAME"] == "dahlia-desktop-pi")
-            #expect(environment["OTEL_RESOURCE_ATTRIBUTES"] == "dahlia.pi.mode=chat,dahlia.pi.profile=review,user.id=42")
-            let other = try #require(await collector.piLaunch(mode: "chat", profile: "review"))
+            #expect(environment["OTEL_RESOURCE_ATTRIBUTES"] == "agent.harness.source=path,dahlia.pi.mode=chat,dahlia.pi.profile=review,user.id=42")
+            let other = try #require(await collector.piLaunch(mode: "chat", profile: "review", managedPi: false))
             #expect(other.secret != launch.secret)
+            await finish(session, collector)
+        }
+
+        @Test
+        func chatAndSummaryUseTheOptInsAndRevocationDiscardsQueuedContent() async throws {
+            let account = ProviderAccount.databricks(connectionID: UUID())
+            let (collector, session) = collector([account: destination()], content: [.userPrompts, .toolContent])
+            await collector.apply(account)
+            await collector.waitForPreparation()
+            let chat = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
+            #expect(chat.environment["OTEL_LOG_USER_PROMPTS"] == "1")
+            #expect(chat.environment["OTEL_LOG_TOOL_CONTENT"] == "1")
+            // Off is explicit, so responses do not follow prompts.
+            #expect(chat.environment["OTEL_LOG_ASSISTANT_RESPONSES"] == "0")
+            #expect(chat.environment["OTEL_LOG_TOOL_DETAILS"] == "0")
+            let summary = try #require(await collector.piLaunch(mode: "summary", profile: "interactive", managedPi: false))
+            #expect(summary.environment["OTEL_LOG_USER_PROMPTS"] == "1")
+            #expect(summary.environment["OTEL_LOG_ASSISTANT_RESPONSES"] == "0")
+            #expect(summary.environment["OTEL_LOG_TOOL_CONTENT"] == "0")
+            #expect(await collector.isCurrentChatLaunch(secret: chat.secret))
+            #expect(await collector.receive(.traces, authorization: "Bearer \(chat.secret)", body: Data("queued".utf8)) == 200)
+            #expect(await collector.receive(.traces, authorization: "Bearer \(summary.secret)", body: Data("summary".utf8)) == 200)
+            await collector.revoke(summary.secret)
+            collector.setContent(.userPrompts, isOn: false)
+            collector.setContent(.userPrompts, isOn: true)
+            #expect(!(await collector.isCurrentChatLaunch(secret: chat.secret)))
+            #expect(await collector.receive(.traces, authorization: "Bearer \(chat.secret)", body: Data("old launch".utf8)) == 200)
+            let next = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
+            #expect(await collector.isCurrentChatLaunch(secret: next.secret))
+            #expect(await collector.receive(.traces, authorization: "Bearer \(next.secret)", body: Data("new launch".utf8)) == 200)
+            await collector.exportNow()
+            #expect(sent(.traces).map(\.httpBody) == [Data("new launch".utf8)])
+            await finish(session, collector)
+        }
+
+        @Test
+        func dahliaServerLaunchNeverIncludesOptedInContent() async throws {
+            let account = ProviderAccount.dahlia(connectionID: UUID())
+            let (collector, session) = collector([account: destination(account: account)], content: Set(OTelContent.allCases))
+            await collector.apply(account)
+            await collector.waitForPreparation()
+            for mode in ["chat", "summary"] {
+                let launch = try #require(await collector.piLaunch(mode: mode, profile: "interactive", managedPi: false))
+                #expect(OTelContent.allCases.allSatisfy { launch.environment[$0.environmentKey] == "0" })
+                if mode == "chat" {
+                    #expect(await collector.isCurrentChatLaunch(secret: launch.secret))
+                }
+            }
+            await finish(session, collector)
+        }
+
+        @Test
+        func revocationAfterTaskCreationRemovesThePrivatePacketBeforeResume() async throws {
+            let account = ProviderAccount.databricks(connectionID: UUID())
+            let current = Mutex<OTelCollector?>(nil)
+            let delegate = OnTraceTaskCreated {
+                current.withLock { $0 }?.setContent(.userPrompts, isOn: false)
+            }
+            let (collector, session) = collector([account: destination()], delegate: delegate)
+            current.withLock { $0 = collector }
+            defer { current.withLock { $0 = nil } }
+            await collector.apply(account)
+            await collector.waitForPreparation()
+            let metadataOnly = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
+            collector.setContent(.userPrompts, isOn: true)
+            let withContent = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
+            #expect(await collector.receive(.traces, authorization: "Bearer \(metadataOnly.secret)", body: Data("safe".utf8)) == 200)
+            #expect(await collector.receive(.traces, authorization: "Bearer \(withContent.secret)", body: Data("private".utf8)) == 200)
+            await collector.exportNow()
+            #expect(sent(.traces).map(\.httpBody) == [Data("safe".utf8)])
+            await finish(session, collector)
+        }
+
+        @Test
+        func revocationDuringTokenRefreshPreventsResendingThePacket() async throws {
+            let account = ProviderAccount.databricks(connectionID: UUID())
+            let current = Mutex<OTelCollector?>(nil)
+            let destination = destination { forceRefresh in
+                if forceRefresh { current.withLock { $0 }?.setContent(.userPrompts, isOn: false) }
+            }
+            let (collector, session) = collector([account: destination], handler: { _ in .init(status: 401) }, content: [.userPrompts])
+            current.withLock { $0 = collector }
+            await collector.apply(account)
+            await collector.waitForPreparation()
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
+            #expect(await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data("trace".utf8)) == 200)
+            await collector.exportNow()
+            #expect(sent(.traces).map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer token-0"])
+            current.withLock { $0 = nil }
             await finish(session, collector)
         }
 
@@ -176,7 +269,7 @@ import Synchronization
             let (collector, session) = collector([account: destination()])
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             let endpoint = try #require(launch.environment["OTEL_EXPORTER_OTLP_ENDPOINT"])
             func post(_ path: String, authorization: String?, type: String = "application/x-protobuf") async throws -> Int {
                 var request = URLRequest(url: URL(string: endpoint + path)!)
@@ -204,21 +297,21 @@ import Synchronization
             let (collector, session) = collector([first: destination(on: otherHost), second: destination()])
             await collector.apply(first)
             await collector.waitForPreparation()
-            let old = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let old = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             #expect(await collector.receive(.logs, authorization: "Bearer \(old.secret)", body: Data("queued-for-first".utf8)) == 200)
             collector.recordLog("app line for first", level: .info, category: "App")
             await collector.apply(second)
             await collector.waitForPreparation()
             // A process started before the switch keeps its secret, but nothing it sends is forwarded.
             #expect(await collector.receive(.logs, authorization: "Bearer \(old.secret)", body: Data("late-from-first".utf8)) == 200)
-            let new = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let new = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             #expect(await collector.receive(.logs, authorization: "Bearer \(new.secret)", body: Data("for-second".utf8)) == 200)
             await collector.exportNow()
             #expect(StorageStubURLProtocol.requests(host: otherHost).isEmpty)
             let bodies = sent(.logs).map { String(decoding: $0.httpBody ?? Data(), as: UTF8.self) }
             #expect(bodies == ["for-second"])
             await collector.apply(nil)
-            #expect(await collector.piLaunch(mode: "chat", profile: "interactive") == nil)
+            #expect(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false) == nil)
             await finish(session, collector)
         }
 
@@ -236,7 +329,7 @@ import Synchronization
             }
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             _ = await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data("spans".utf8))
             await collector.exportNow()
             #expect(sent(.traces).map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer token-0", "Bearer token-1"])
@@ -253,7 +346,7 @@ import Synchronization
             let (collector, session) = collector([account: destination()]) { _ in .init(status: 401, body: Data(repeating: 1, count: 64 * 1024 + 1)) }
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             _ = await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: Data("spans".utf8))
             await collector.exportNow()
             await collector.exportNow()
@@ -270,13 +363,16 @@ import Synchronization
             let (collector, session) = collector([account: destination(signals: [.traces, .logs])])
             await collector.apply(account)
             await collector.waitForPreparation()
-            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive"))
+            let launch = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             let megabyte = Data(repeating: 1, count: 1024 * 1024)
+            let oversized = megabyte + Data([1])
+            #expect(await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: oversized) == 200)
+            #expect(await collector.status.signals[.traces]?.dropped == 1)
             for _ in 0 ..< 5 {
                 #expect(await collector.receive(.traces, authorization: "Bearer \(launch.secret)", body: megabyte) == 200)
             }
             #expect(await collector.receive(.metrics, authorization: "Bearer \(launch.secret)", body: Data("points".utf8)) == 200)
-            #expect(await collector.status.signals[.traces]?.dropped == 1)
+            #expect(await collector.status.signals[.traces]?.dropped == 2)
             await collector.exportNow()
             let sizes: [Int?] = sent(.traces).map { $0.httpBody?.count }
             let expectedSizes: [Int?] = Array(repeating: megabyte.count, count: 4)
@@ -318,7 +414,7 @@ import Synchronization
             let status = await collector.status
             #expect(status.error == OTelDestinationError.schemaNotConfigured.errorDescription)
             #expect(status.needsCatalogSchema)
-            #expect(await collector.piLaunch(mode: "chat", profile: "interactive") == nil)
+            #expect(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false) == nil)
             await finish(session, collector)
         }
 
@@ -373,6 +469,18 @@ import Synchronization
                 ]) == nil)
             }
             #expect(PiChatService.traceparent([:]) == nil)
+        }
+    }
+
+    private final class OnTraceTaskCreated: NSObject, URLSessionTaskDelegate {
+        private let action: @Sendable () -> Void
+
+        init(_ action: @escaping @Sendable () -> Void) {
+            self.action = action
+        }
+
+        func urlSession(_: URLSession, didCreateTask task: URLSessionTask) {
+            if task.originalRequest?.url?.path == "/v1/traces" { action() }
         }
     }
 

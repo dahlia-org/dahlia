@@ -23,6 +23,7 @@ import { SeverityNumber } from "@opentelemetry/api";
 import { OtelAdapter } from "./adapter.ts";
 import {
   SPANS,
+  spanKind,
   pick,
   safeSpan,
   metricAttributes,
@@ -30,7 +31,7 @@ import {
   errorCategory,
   valueSafe,
 } from "./privacy.ts";
-import { codingObserver } from "./coding.ts";
+import { codingObserver, type Content, type UserTextFilter } from "./coding.ts";
 
 export const VERSION = "0.1.0";
 const SCOPE = "pi-otel-exporter";
@@ -83,11 +84,33 @@ function environmentResource(): Record<string, string> {
   );
 }
 
+// Claude Code's switches. Responses follow prompts unless set; `OTEL_LOG_ASSISTANT_RESPONSES=0` keeps them redacted.
+const flag = (name: string) => {
+  const value = process.env[name]?.toLowerCase();
+  return value === undefined ? undefined : ["1", "true"].includes(value);
+};
+export function contentFromEnvironment(): Content {
+  const prompts = flag("OTEL_LOG_USER_PROMPTS") ?? false;
+  return {
+    prompts,
+    responses: flag("OTEL_LOG_ASSISTANT_RESPONSES") ?? prompts,
+    toolArguments: flag("OTEL_LOG_TOOL_DETAILS") ?? false,
+    toolResults: flag("OTEL_LOG_TOOL_CONTENT") ?? false,
+  };
+}
+
 export function createPiOtel(exporters?: Exporters) {
   const name = process.env.OTEL_SERVICE_NAME ?? "pi-coding-agent";
   if (!valueSafe(name)) throw new Error("Invalid service name. Use a short, non-sensitive identifier.");
+  const environment = environmentResource();
+  // The harness on every run, so runs of different agent harnesses share span names: `agent.harness.source` and other
+  // `agent.harness.*` pairs come from OTEL_RESOURCE_ATTRIBUTES.
+  const harness = {
+    ...Object.fromEntries(Object.entries(environment).filter(([key]) => key.startsWith("agent.harness."))),
+    "agent.harness.name": "pi",
+  };
   const resource = resourceFromAttributes({
-    ...environmentResource(),
+    ...environment,
     "service.name": name,
     // One per process: Pi processes that run at once must not share a metric time series.
     "service.instance.id": randomUUID(),
@@ -144,7 +167,8 @@ export function createPiOtel(exporters?: Exporters) {
           forceFlush: () => traceExporter.forceFlush?.() ?? Promise.resolve(),
         },
         maxQueueSize: 512,
-        maxExportBatchSize: 128,
+        // Two 16 Ki-character attributes per span, up to three UTF-8 bytes per UTF-16 code unit, plus OTLP framing.
+        maxExportBatchSize: 8,
         scheduledDelayMillis: 1000,
         exportTimeoutMillis: 5000,
       }),
@@ -180,25 +204,30 @@ export function createPiOtel(exporters?: Exporters) {
     },
     // One fixed-text log per finished span, correlated with its trace.
     onEnd: ({ name, attributes, status, context, native }) => {
-      if (!SPANS[name]) return;
-      const safe = pick(attributes, SPANS[name]);
+      const kind = spanKind(name, attributes);
+      if (!SPANS[kind]) return;
+      const safe = pick(attributes, SPANS[kind]);
       if (status.status === "error") {
         safe["error.type"] = errorCategory(status.error?.name);
         native.setAttribute("error.type", safe["error.type"]);
       }
       logger.emit({
-        body: name + ".completed",
+        body: kind + ".completed",
         severityNumber: status.status === "error" ? SeverityNumber.ERROR : SeverityNumber.INFO,
         attributes: safe,
         context,
       });
     },
   });
-  void telemetry.startSpan({ name: "pi.otel.lifecycle", attributes: { event: "started" } }, () => undefined);
+  // A log, not a span: a span would be one empty trace per Pi process in the trace list.
+  const lifecycle = (event: string) =>
+    logger.emit({ body: "pi.otel.lifecycle", severityNumber: SeverityNumber.INFO, attributes: { event } });
+  lifecycle("started");
   let closing: Promise<void> | undefined;
   return {
     telemetry,
-    codingObserver: (parent?: () => string | undefined) => codingObserver(telemetry, meter, parent),
+    codingObserver: (parent?: () => string | undefined, content: Content = contentFromEnvironment(), filter?: UserTextFilter) =>
+      codingObserver(telemetry, meter, parent, content, harness, filter),
     async forceFlush() {
       await Promise.allSettled([
         tracers.forceFlush({ timeoutMillis: 5000 }),
@@ -208,7 +237,7 @@ export function createPiOtel(exporters?: Exporters) {
     },
     shutdown() {
       closing ??= (async () => {
-        await telemetry.startSpan({ name: "pi.otel.lifecycle", attributes: { event: "stopped" } }, () => undefined);
+        lifecycle("stopped");
         await Promise.allSettled([tracers.shutdown(), meters.shutdown({ timeoutMillis: 5000 }), logs.shutdown()]);
       })();
       return closing;

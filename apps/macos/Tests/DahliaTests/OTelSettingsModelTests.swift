@@ -8,6 +8,20 @@ import Synchronization
     @MainActor
     struct OTelSettingsModelTests {
         @Test
+        func contentSwitchesStartOffAndAreSavedOnThisMac() throws {
+            let suite = "OTelSettings-\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let model = OTelSettingsModel(defaults: defaults, collector: OTelCollector(prepare: { _ in nil }), loadOptions: { [] })
+            #expect(model.content.isEmpty)
+            model.setContent(.userPrompts, isOn: true)
+            model.setContent(.toolDetails, isOn: true)
+            model.setContent(.toolDetails, isOn: false)
+            #expect(model.content == [.userPrompts])
+            #expect(OTelContent.current(defaults: defaults) == [.userPrompts])
+        }
+
+        @Test
         func callerCancellationDoesNotCancelDestinationPreparation() async throws {
             let suite = "OTelSettings-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
@@ -34,7 +48,7 @@ import Synchronization
             let status = await collector.status
             #expect(!status.isPreparing)
             #expect(status.error == nil)
-            #expect(await collector.piLaunch(mode: "chat", profile: "interactive") != nil)
+            #expect(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false) != nil)
             await collector.apply(nil)
         }
 

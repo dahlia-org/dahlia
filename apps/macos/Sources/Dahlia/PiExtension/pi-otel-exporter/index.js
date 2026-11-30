@@ -1754,15 +1754,15 @@ var ParentBasedSampler = class {
     this._localParentSampled = config.localParentSampled ?? new AlwaysOnSampler();
     this._localParentNotSampled = config.localParentNotSampled ?? new AlwaysOffSampler();
   }
-  shouldSample(context2, traceId, spanName, spanKind, attributes, links) {
+  shouldSample(context2, traceId, spanName, spanKind2, attributes, links) {
     const parentContext = trace.getSpanContext(context2);
-    if (!parentContext || !isSpanContextValid(parentContext)) return this._root.shouldSample(context2, traceId, spanName, spanKind, attributes, links);
+    if (!parentContext || !isSpanContextValid(parentContext)) return this._root.shouldSample(context2, traceId, spanName, spanKind2, attributes, links);
     if (parentContext.isRemote) {
-      if (parentContext.traceFlags & TraceFlags.SAMPLED) return this._remoteParentSampled.shouldSample(context2, traceId, spanName, spanKind, attributes, links);
-      return this._remoteParentNotSampled.shouldSample(context2, traceId, spanName, spanKind, attributes, links);
+      if (parentContext.traceFlags & TraceFlags.SAMPLED) return this._remoteParentSampled.shouldSample(context2, traceId, spanName, spanKind2, attributes, links);
+      return this._remoteParentNotSampled.shouldSample(context2, traceId, spanName, spanKind2, attributes, links);
     }
-    if (parentContext.traceFlags & TraceFlags.SAMPLED) return this._localParentSampled.shouldSample(context2, traceId, spanName, spanKind, attributes, links);
-    return this._localParentNotSampled.shouldSample(context2, traceId, spanName, spanKind, attributes, links);
+    if (parentContext.traceFlags & TraceFlags.SAMPLED) return this._localParentSampled.shouldSample(context2, traceId, spanName, spanKind2, attributes, links);
+    return this._localParentNotSampled.shouldSample(context2, traceId, spanName, spanKind2, attributes, links);
   }
   toString() {
     return `ParentBased{root=${this._root.toString()}, remoteParentSampled=${this._remoteParentSampled.toString()}, remoteParentNotSampled=${this._remoteParentNotSampled.toString()}, localParentSampled=${this._localParentSampled.toString()}, localParentNotSampled=${this._localParentNotSampled.toString()}}`;
@@ -2158,7 +2158,7 @@ var Tracer$1 = class {
       traceState = parentSpanContext.traceState;
       validParentSpanContext = parentSpanContext;
     }
-    const spanKind = options.kind ?? SpanKind.INTERNAL;
+    const spanKind2 = options.kind ?? SpanKind.INTERNAL;
     const links = (options.links ?? []).map((link) => {
       return {
         context: link.context,
@@ -2170,7 +2170,7 @@ var Tracer$1 = class {
     });
     const attrsData1 = cleanAttributes(options.attributes, NO_ATTR_LIMITS);
     const attributes = attrsData1.attributes ?? {};
-    const samplingResult = this._sampler.shouldSample(context2, traceId, name, spanKind, attributes, links);
+    const samplingResult = this._sampler.shouldSample(context2, traceId, name, spanKind2, attributes, links);
     const recordEndMetrics = this._tracerMetrics.startSpan(parentSpanContext, samplingResult.decision);
     traceState = samplingResult.traceState ?? traceState;
     const traceFlags = samplingResult.decision === SamplingDecision.RECORD_AND_SAMPLED ? TraceFlags.SAMPLED : TraceFlags.NONE;
@@ -2191,7 +2191,7 @@ var Tracer$1 = class {
       context: context2,
       spanContext,
       name,
-      kind: spanKind,
+      kind: spanKind2,
       links,
       parentSpanContext: validParentSpanContext,
       attributes: attrsData2.attributes,
@@ -8491,14 +8491,20 @@ var OtelAdapter = class {
 // src/privacy.ts
 var genAI = [
   "gen_ai.operation.name",
-  "gen_ai.provider.name",
   "gen_ai.request.model",
+  "gen_ai.provider.name",
   "gen_ai.tool.name",
   "gen_ai.tool.call.id",
   "gen_ai.usage.input_tokens",
   "gen_ai.usage.output_tokens",
   "gen_ai.usage.cache_read.input_tokens",
   "gen_ai.usage.cache_write.input_tokens"
+];
+var CONTENT = [
+  "gen_ai.input.messages",
+  "gen_ai.output.messages",
+  "gen_ai.tool.call.arguments",
+  "gen_ai.tool.call.result"
 ];
 var coding = [
   "tool.name",
@@ -8507,18 +8513,22 @@ var coding = [
   "duration_ms",
   "executed",
   "aborted",
-  "provider",
-  "model",
   "stop",
+  "session.id",
+  "agent.harness.name",
+  "agent.harness.source",
   ...genAI
 ];
 var SPANS = {
-  "pi.otel.lifecycle": ["event"],
-  "pi.coding.run": coding,
-  "pi.coding.model": coding,
-  "pi.coding.tool": coding,
-  "pi.coding.compaction": ["reason", "outcome"]
+  invoke_agent: coding,
+  chat: coding,
+  execute_tool: coding,
+  compaction: ["reason", "outcome"]
 };
+function spanKind(name, attributes) {
+  const operation = attributes["gen_ai.operation.name"];
+  return typeof operation === "string" && SPANS[operation] ? operation : name;
+}
 var EVENTS = {
   "pi.coding.first_event": []
 };
@@ -8555,11 +8565,11 @@ function errorCategory(name) {
   return ["provider_error", "tool_error", "compaction_error"].includes(category) ? category : "operation_error";
 }
 function safeSpan(span) {
-  const allowed = SPANS[span.name];
+  const allowed = SPANS[spanKind(span.name, span.attributes)];
   const category = typeof span.attributes["error.type"] === "string" ? errorCategory(span.attributes["error.type"]) : void 0;
   return {
     ...span,
-    name: allowed ? span.name : "pi.operation",
+    name: allowed ? span.name : "operation",
     spanContext: () => span.spanContext(),
     resource: span.resource,
     instrumentationScope: span.instrumentationScope,
@@ -8569,6 +8579,7 @@ function safeSpan(span) {
     kind: span.kind,
     attributes: {
       ...pick(span.attributes, allowed ?? []),
+      ...allowed ? Object.fromEntries(CONTENT.flatMap((key) => typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])) : {},
       ...category ? { "error.type": category } : {}
     },
     status: { code: span.status.code },
@@ -8582,6 +8593,12 @@ function safeSpan(span) {
 }
 
 // src/coding.ts
+function modelAttributes(message) {
+  return pick(
+    { "gen_ai.request.model": message.model, "gen_ai.provider.name": message.provider },
+    ["gen_ai.request.model", "gen_ai.provider.name"]
+  );
+}
 function active(parent, name, attributes = {}) {
   let span;
   let finish;
@@ -8605,8 +8622,108 @@ function active(parent, name, attributes = {}) {
   };
 }
 var W3C = /^[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2}$/;
-function codingObserver(telemetry, meter, parent = () => void 0) {
+var LIMIT = 16384;
+var clip = (text2) => text2.length > LIMIT ? `${text2.slice(0, LIMIT)}\u2026` : text2;
+var text = (value) => typeof value === "string" ? value : clip(JSON.stringify(value) ?? "");
+function shortenedJSON(value, limit, encode) {
+  let low = 0;
+  let high = Math.min(value.length, limit);
+  let prefix;
+  while (low <= high) {
+    const length = low + high >>> 1;
+    const candidate = encode(value.slice(0, length) + "\u2026");
+    if (candidate.length <= limit) {
+      prefix = candidate;
+      low = length + 1;
+    } else {
+      high = length - 1;
+    }
+  }
+  return prefix;
+}
+function toolArgumentsJSON(value) {
+  const serialized = JSON.stringify(value);
+  return serialized && serialized.length > LIMIT ? shortenedJSON(serialized, LIMIT, JSON.stringify) : serialized;
+}
+function messageJSON(messages) {
+  const encoded = [];
+  let remaining = LIMIT - 2;
+  for (const { parts: parts2, ...message } of messages) {
+    const header = JSON.stringify(message).slice(0, -1) + ',"parts":[';
+    const overhead = header.length + 2 + (encoded.length ? 1 : 0);
+    let available = remaining - overhead;
+    const kept = [];
+    for (const part of parts2) {
+      const comma = kept.length ? 1 : 0;
+      const serialized = JSON.stringify(part);
+      if (serialized.length + comma <= available) {
+        kept.push(serialized);
+        available -= serialized.length + comma;
+        continue;
+      }
+      const field = part.type === "text" ? "content" : part.type === "tool_call_response" ? "response" : void 0;
+      const value = field && part[field];
+      if (field && typeof value === "string") {
+        const prefix = shortenedJSON(value, available - comma, (value2) => JSON.stringify({ ...part, [field]: value2 }));
+        if (prefix) kept.push(prefix);
+      } else if (part.type === "tool_call") {
+        const { arguments: _arguments, ...call } = part;
+        const metadata = JSON.stringify(call);
+        if (metadata.length + comma <= available) kept.push(metadata);
+      }
+      const last = kept.length ? header + kept.join(",") + "]}" : void 0;
+      if (last) encoded.push(last);
+      return `[${encoded.join(",")}]`;
+    }
+    const full = header + kept.join(",") + "]}";
+    remaining -= full.length + (encoded.length ? 1 : 0);
+    encoded.push(full);
+  }
+  return `[${encoded.join(",")}]`;
+}
+var NO_CONTENT = { prompts: false, responses: false, toolArguments: false, toolResults: false };
+var REDACTED = "<REDACTED>";
+function parts(value, showText, toolArguments, filter = (value2) => value2) {
+  const textPart = (value2) => value2 ? [{ type: "text", content: showText ? clip(filter(String(value2))) : REDACTED }] : [];
+  if (typeof value === "string") return textPart(value);
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((block) => {
+    if (block?.type === "text") return textPart(block.text);
+    if (block?.type === "image") return [{ type: "blob", modality: "image", mime_type: block.mimeType }];
+    if (block?.type === "toolCall")
+      return [{ type: "tool_call", id: block.id, name: block.name, ...toolArguments ? { arguments: block.arguments } : {} }];
+    return [];
+  });
+}
+var resultText = (result) => {
+  const value = result?.content;
+  return Array.isArray(value) ? parts(value, true, false).map((part) => part.content ?? `[${String(part.modality)}]`).join("\n") : text(result);
+};
+function genAIMessage(message, content, filter) {
+  if (message.role === "toolResult")
+    return content.toolResults && !message.isError ? { role: "tool", parts: [{ type: "tool_call_response", id: message.toolCallId, response: clip(resultText(message)) }] } : void 0;
+  const assistant = message.role === "assistant";
+  if (!assistant && message.role !== "user") return void 0;
+  const allowed = parts(
+    message.content,
+    assistant ? content.responses : content.prompts,
+    content.toolArguments,
+    !assistant && filter ? (value) => filter(value, content) : void 0
+  );
+  if (!allowed.length) return void 0;
+  return {
+    role: assistant ? "assistant" : "user",
+    parts: allowed,
+    ...assistant ? { finish_reason: message.stopReason } : {}
+  };
+}
+function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CONTENT, harness = {}, filter) {
+  let runInput = [];
+  let runOutput;
+  let modelInput = [];
   let run;
+  let runStarted;
+  let inferenceParent;
   let model;
   let compaction;
   let first = false;
@@ -8629,7 +8746,7 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
   const compactions = telemetry.metrics.counter("pi.coding.compaction");
   const live = meter.createObservableGauge("pi.coding.active");
   const callback = (result) => {
-    result.observe(run ? 1 : 0);
+    result.observe(runStarted === void 0 ? 0 : 1);
   };
   live.addCallback(callback);
   const extract = (traceparent) => traceparent && W3C.test(traceparent) ? telemetry.propagation.extract({ traceparent }) : void 0;
@@ -8649,24 +8766,57 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
     model?.end({ stop: "aborted" });
     model = void 0;
     endCompaction("aborted");
-    if (run) {
-      const outcome = aborted ? "aborted" : finalOutcome;
-      if (outcome === "error") run.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
-      runDuration.record(performance.now() - run.started, { outcome });
-      run.end({ outcome, aborted: outcome === "aborted" });
-      run = void 0;
-      finalOutcome = "done";
+    const outcome = aborted ? "aborted" : finalOutcome;
+    if (runStarted !== void 0) {
+      runDuration.record(performance.now() - runStarted, { outcome });
+      runStarted = void 0;
     }
+    if (run) {
+      if (outcome === "error") run.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
+      run.end({
+        outcome,
+        aborted: outcome === "aborted",
+        ...runInput.length ? { "gen_ai.input.messages": messageJSON(runInput) } : {},
+        ...runOutput ? { "gen_ai.output.messages": messageJSON([runOutput]) } : {}
+      });
+      run = void 0;
+    }
+    finalOutcome = "done";
+    runInput = [];
+    runOutput = void 0;
+    modelInput = [];
+    inferenceParent = void 0;
   };
   return {
-    handle(event) {
+    /**
+     * `session` gives Pi's session ID, which MLflow groups traces by. `agent` tells a run that may call tools from a
+     * single inference, such as a summary with no tools, whose model calls are root `chat` spans without `invoke_agent`.
+     */
+    handle(event, session = () => void 0, agent = () => true) {
       try {
         if (event.type === "agent_start") {
+          runStarted ??= performance.now();
+          if (!run && !agent()) {
+            inferenceParent = extract(parent());
+            return;
+          }
           run ??= active(
             extract(parent()) ?? telemetry,
-            "pi.coding.run",
-            { "gen_ai.operation.name": "invoke_agent" }
+            // OpenTelemetry GenAI span names, the same for any agent harness.
+            "invoke_agent",
+            {
+              ...harness,
+              "gen_ai.operation.name": "invoke_agent",
+              ...pick({ "session.id": session() }, ["session.id"])
+            }
           );
+          return;
+        }
+        if (event.type === "message_end" && event.message && event.message.role !== "assistant") {
+          const message = genAIMessage(event.message, content, filter);
+          if (!message) return;
+          if (event.message.role !== "toolResult") runInput.push(message);
+          modelInput.push(message);
           return;
         }
         if (event.type === "agent_settled") {
@@ -8677,7 +8827,7 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
           endCompaction("aborted");
           compaction = active(
             run?.span ?? telemetry,
-            "pi.coding.compaction",
+            "compaction",
             pick({ reason: event.reason }, ["reason"])
           );
           return;
@@ -8691,26 +8841,15 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
         if (event.type === "message_start" && event.message?.role === "assistant") {
           model?.end({ stop: "aborted" });
           first = false;
+          const input = modelInput;
+          modelInput = [];
           model = active(
-            run?.span ?? telemetry,
-            "pi.coding.model",
-            pick(
-              {
-                provider: event.message.provider,
-                model: event.message.model,
-                "gen_ai.operation.name": "chat",
-                "gen_ai.provider.name": event.message.provider,
-                "gen_ai.request.model": event.message.model
-              },
-              [
-                "provider",
-                "model",
-                "gen_ai.operation.name",
-                "gen_ai.provider.name",
-                "gen_ai.request.model"
-              ]
-            )
+            run?.span ?? inferenceParent ?? telemetry,
+            valueSafe(event.message.model) ? `chat ${event.message.model}` : "chat",
+            { "gen_ai.operation.name": "chat", ...modelAttributes(event.message) }
           );
+          if (!run) model.span.setAttributes(harness);
+          if (input.length) model.span.setAttributes({ "gen_ai.input.messages": messageJSON(input) });
           return;
         }
         if (event.type === "message_update" && model && !first) {
@@ -8735,8 +8874,10 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
             "pending"
           ].includes(stopReason) ? stopReason : "unknown";
           finalOutcome = stop === "error" ? "error" : stop === "aborted" ? "aborted" : "done";
+          const output = genAIMessage(message, content);
+          if (output?.parts.some((part) => part.type === "text")) runOutput = output;
           const usage = message.usage;
-          const usageAttributes = {};
+          const usageAttributes = output ? { "gen_ai.output.messages": messageJSON([output]) } : {};
           if (usage) {
             for (const [kind, key, attribute] of [
               ["input", "input", "gen_ai.usage.input_tokens"],
@@ -8762,7 +8903,7 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
                 status: "error",
                 error: { name: "provider_error", message: "" }
               });
-            model.end({ ...labels, ...usageAttributes, stop });
+            model.end({ ...modelAttributes(message), ...usageAttributes, stop });
             model = void 0;
           }
           return;
@@ -8770,29 +8911,28 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
         if (event.type === "tool_execution_start" && event.toolCallId) {
           const parent2 = event.parentToolCallId ? tools.get(event.parentToolCallId)?.span : void 0;
           tools.get(event.toolCallId)?.end({ outcome: "aborted" });
-          tools.set(
-            event.toolCallId,
-            active(
-              parent2 ?? run?.span ?? telemetry,
-              "pi.coding.tool",
-              pick(
-                {
-                  "tool.name": event.toolName,
-                  "tool.call_id": event.toolCallId,
-                  "gen_ai.operation.name": "execute_tool",
-                  "gen_ai.tool.name": event.toolName,
-                  "gen_ai.tool.call.id": event.toolCallId
-                },
-                [
-                  "tool.name",
-                  "tool.call_id",
-                  "gen_ai.operation.name",
-                  "gen_ai.tool.name",
-                  "gen_ai.tool.call.id"
-                ]
-              )
+          const tool = active(
+            parent2 ?? run?.span ?? telemetry,
+            valueSafe(event.toolName) ? `execute_tool ${event.toolName}` : "execute_tool",
+            pick(
+              {
+                "tool.name": event.toolName,
+                "tool.call_id": event.toolCallId,
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": event.toolName,
+                "gen_ai.tool.call.id": event.toolCallId
+              },
+              [
+                "tool.name",
+                "tool.call_id",
+                "gen_ai.operation.name",
+                "gen_ai.tool.name",
+                "gen_ai.tool.call.id"
+              ]
             )
           );
+          if (content.toolArguments && event.args !== void 0) tool.span.setAttributes({ "gen_ai.tool.call.arguments": toolArgumentsJSON(event.args) });
+          tools.set(event.toolCallId, tool);
           return;
         }
         if (event.type === "tool_execution_end" && event.toolCallId) {
@@ -8819,7 +8959,8 @@ function codingObserver(telemetry, meter, parent = () => void 0) {
           current?.end({
             outcome,
             executed,
-            duration_ms: duration
+            duration_ms: duration,
+            ...content.toolResults && !event.isError && event.result !== void 0 ? { "gen_ai.tool.call.result": clip(resultText(event.result)) } : {}
           });
           tools.delete(event.toolCallId);
         }
@@ -8876,11 +9017,29 @@ function environmentResource() {
     })
   );
 }
+var flag = (name) => {
+  const value = process.env[name]?.toLowerCase();
+  return value === void 0 ? void 0 : ["1", "true"].includes(value);
+};
+function contentFromEnvironment() {
+  const prompts = flag("OTEL_LOG_USER_PROMPTS") ?? false;
+  return {
+    prompts,
+    responses: flag("OTEL_LOG_ASSISTANT_RESPONSES") ?? prompts,
+    toolArguments: flag("OTEL_LOG_TOOL_DETAILS") ?? false,
+    toolResults: flag("OTEL_LOG_TOOL_CONTENT") ?? false
+  };
+}
 function createPiOtel(exporters) {
   const name = process.env.OTEL_SERVICE_NAME ?? "pi-coding-agent";
   if (!valueSafe(name)) throw new Error("Invalid service name. Use a short, non-sensitive identifier.");
+  const environment = environmentResource();
+  const harness = {
+    ...Object.fromEntries(Object.entries(environment).filter(([key]) => key.startsWith("agent.harness."))),
+    "agent.harness.name": "pi"
+  };
   const resource = resourceFromAttributes({
-    ...environmentResource(),
+    ...environment,
     "service.name": name,
     // One per process: Pi processes that run at once must not share a metric time series.
     "service.instance.id": randomUUID(),
@@ -8933,7 +9092,8 @@ function createPiOtel(exporters) {
           forceFlush: () => traceExporter.forceFlush?.() ?? Promise.resolve()
         },
         maxQueueSize: 512,
-        maxExportBatchSize: 128,
+        // Two 16 Ki-character attributes per span, up to three UTF-8 bytes per UTF-16 code unit, plus OTLP framing.
+        maxExportBatchSize: 8,
         scheduledDelayMillis: 1e3,
         exportTimeoutMillis: 5e3
       })
@@ -8969,25 +9129,27 @@ function createPiOtel(exporters) {
     },
     // One fixed-text log per finished span, correlated with its trace.
     onEnd: ({ name: name2, attributes, status, context: context2, native }) => {
-      if (!SPANS[name2]) return;
-      const safe = pick(attributes, SPANS[name2]);
+      const kind = spanKind(name2, attributes);
+      if (!SPANS[kind]) return;
+      const safe = pick(attributes, SPANS[kind]);
       if (status.status === "error") {
         safe["error.type"] = errorCategory(status.error?.name);
         native.setAttribute("error.type", safe["error.type"]);
       }
       logger.emit({
-        body: name2 + ".completed",
+        body: kind + ".completed",
         severityNumber: status.status === "error" ? SeverityNumber.ERROR : SeverityNumber.INFO,
         attributes: safe,
         context: context2
       });
     }
   });
-  void telemetry.startSpan({ name: "pi.otel.lifecycle", attributes: { event: "started" } }, () => void 0);
+  const lifecycle = (event) => logger.emit({ body: "pi.otel.lifecycle", severityNumber: SeverityNumber.INFO, attributes: { event } });
+  lifecycle("started");
   let closing;
   return {
     telemetry,
-    codingObserver: (parent) => codingObserver(telemetry, meter, parent),
+    codingObserver: (parent, content = contentFromEnvironment(), filter) => codingObserver(telemetry, meter, parent, content, harness, filter),
     async forceFlush() {
       await Promise.allSettled([
         tracers.forceFlush({ timeoutMillis: 5e3 }),
@@ -8997,7 +9159,7 @@ function createPiOtel(exporters) {
     },
     shutdown() {
       closing ??= (async () => {
-        await telemetry.startSpan({ name: "pi.otel.lifecycle", attributes: { event: "stopped" } }, () => void 0);
+        lifecycle("stopped");
         await Promise.allSettled([tracers.shutdown(), meters.shutdown({ timeoutMillis: 5e3 }), logs.shutdown()]);
       })();
       return closing;
@@ -9028,7 +9190,11 @@ function extension(pi) {
     if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT && !process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return;
     try {
       otel = createPiOtel();
-      const current = otel.codingObserver(() => process.env.TRACEPARENT);
+      const current = otel.codingObserver(
+        () => process.env.TRACEPARENT,
+        void 0,
+        (text2, content) => global2[API]?.filterUserText?.(text2, content) ?? text2
+      );
       observer = current;
       global2[API] = { traceparent: (id) => current.traceparent(id), link: (value) => current.link(value) };
     } catch {
@@ -9037,8 +9203,12 @@ function extension(pi) {
     }
   });
   for (const type of EVENTS2) {
-    pi.on(type, (event) => {
-      observer?.handle(event);
+    pi.on(type, (event, ctx) => {
+      observer?.handle(
+        event,
+        () => ctx?.sessionManager?.getSessionId(),
+        () => pi.getActiveTools().length > 0
+      );
     });
   }
   pi.on("session_shutdown", async () => {

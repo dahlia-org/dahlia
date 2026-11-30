@@ -1,20 +1,27 @@
 # pi-otel-exporter
 
-A Pi package that exports metadata-only OpenTelemetry traces, metrics and logs of Pi runs over OTLP/HTTP protobuf. It
-never exports prompts, answers, tool arguments or results, or error text. Derived from `@leocavalcante/pi-otel`
-(`UPSTREAM.md`).
+A Pi package that exports OpenTelemetry traces, metrics and logs of Pi runs over OTLP/HTTP protobuf. Content is off
+unless turned on with Claude Code's variables: `OTEL_LOG_USER_PROMPTS` and `OTEL_LOG_ASSISTANT_RESPONSES` (otherwise
+`<REDACTED>`; responses follow prompts unless set), `OTEL_LOG_TOOL_DETAILS` (tool arguments) and `OTEL_LOG_TOOL_CONTENT`
+(tool results). Content goes in the OpenTelemetry GenAI attributes `gen_ai.input.messages`, `gen_ai.output.messages`,
+`gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`, clipped at 16,384 characters, and never in logs or
+metrics. GenAI message attributes remain valid JSON when shortened. Error text is never exported. Derived from `@leocavalcante/pi-otel` (`UPSTREAM.md`).
 
 It reads only the standard variables, so it runs the same inside and outside Dahlia:
 `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_{TRACES,METRICS,LOGS}_ENDPOINT`), `OTEL_EXPORTER_OTLP_HEADERS`,
-`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_SDK_DISABLED`, and `TRACEPARENT`
-for the parent of the next run. Without an endpoint it does nothing.
+`OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_SDK_DISABLED`, the `OTEL_LOG_*`
+switches above, and `TRACEPARENT` for the parent of the next run. Without an endpoint it does nothing.
+
+Span names are the OpenTelemetry GenAI ones, the same for any agent harness. Each run carries Pi's session ID
+(`session.id`), `agent.harness.name` (`pi`) and any `agent.harness.*` pair of `OTEL_RESOURCE_ATTRIBUTES`.
+Model spans record the model and provider as `gen_ai.request.model` and `gen_ai.provider.name`.
 
 | Span | From | To |
 | --- | --- | --- |
-| `pi.coding.run` | the first `agent_start` | `agent_settled` |
-| `pi.coding.model` | assistant `message_start` | its `message_end` |
-| `pi.coding.tool` | `tool_execution_start` | `tool_execution_end` |
-| `pi.coding.compaction` | `session_before_compact` | `session_compact` or `session_compact_failed` |
+| `invoke_agent` | the first `agent_start` | `agent_settled`; none for a run without active tools, a single inference |
+| `chat <model>` | assistant `message_start` | its `message_end`; the root of a single inference, or a child of the supplied `TRACEPARENT` |
+| `execute_tool <tool>` | `tool_execution_start` | `tool_execution_end` |
+| `compaction` | `session_before_compact` | `session_compact` or `session_compact_failed` |
 
 Another extension in the same Pi process can hand the trace to work it starts elsewhere:
 `globalThis[Symbol.for("pi-otel-exporter")]?.traceparent(toolCallId)` and `.link(traceparent)`.
