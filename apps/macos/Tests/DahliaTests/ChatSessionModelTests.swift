@@ -1375,6 +1375,7 @@ import Foundation
         private var blockedContinuation: AsyncThrowingStream<ChatTurnEvent, any Error>.Continuation?
         private var delayedSendContinuation: CheckedContinuation<Void, Never>?
         private var delayedLoadContinuation: CheckedContinuation<Void, Never>?
+        private var isLoadReleased = false
         private var delayedApprovalMethodUpdateContinuation: CheckedContinuation<Void, any Error>?
         private var activeLocalTurnID: UUID?
         private var pendingApprovalIDs: [String] = []
@@ -1480,7 +1481,7 @@ import Foundation
         }
 
         func loadThread(id: String) async throws -> ChatThread {
-            if delaysLoad {
+            if delaysLoad, !isLoadReleased {
                 await withCheckedContinuation { continuation in
                     delayedLoadContinuation = continuation
                 }
@@ -1756,6 +1757,7 @@ import Foundation
         }
 
         func resumeDelayedLoad() {
+            isLoadReleased = true
             delayedLoadContinuation?.resume()
             delayedLoadContinuation = nil
         }

@@ -12,7 +12,7 @@
         }
 
         @Test(arguments: [true, false])
-        func editableEmptyStateWaitsForRestoredPermissions(readOnly: Bool) async {
+        func editableEmptyStateWaitsForRestoredPermissions(readOnly: Bool) async throws {
             let service = TestChatService(
                 mode: .complete,
                 delaysLoad: true,
@@ -29,7 +29,11 @@
             #expect(!session.canShowEditableEmptyState)
             let restoreTask = Task { await session.restore() }
             let isLoadWaiting = await pollUntil { await service.isLoadWaiting }
-            #expect(isLoadWaiting)
+            if !isLoadWaiting {
+                session.release()
+                await service.resumeDelayedLoad()
+            }
+            try #require(isLoadWaiting)
             #expect(session.isRestoring)
             #expect(!session.canShowEditableEmptyState)
 
@@ -41,6 +45,24 @@
             #expect(session.messages.isEmpty)
             #expect(session.isReadOnly == readOnly)
             #expect(session.canShowEditableEmptyState == !readOnly)
+        }
+
+        @Test
+        func delayedLoadRemembersReleaseBeforeRegistration() async throws {
+            let service = TestChatService(mode: .complete, delaysLoad: true)
+            await service.resumeDelayedLoad()
+            var didFinish = false
+            let loadTask = Task {
+                defer { didFinish = true }
+                _ = try await service.loadThread(id: "thread-1")
+            }
+            let finished = await pollUntil { didFinish }
+            if !finished {
+                loadTask.cancel()
+                await service.resumeDelayedLoad()
+            }
+            try #require(finished)
+            try await loadTask.value
         }
     }
 #endif
