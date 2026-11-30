@@ -744,6 +744,42 @@ import Foundation
         }
 
         @Test
+        func reattachedHistoryFinishesLoadingAfterItsDetachedViewIsCancelled() async throws {
+            let service = TestChatService(mode: .complete, delaysLoad: true, respectsLoadCancellation: true)
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            let thread = Self.threadSummary(id: "selected")
+            let sessionID = coordinator.selectHistoryThreadInDetachedWindow(thread)
+            let session = try #require(coordinator.session(for: sessionID))
+            let detachedView = Task { await coordinator.restoreSession(session) }
+            try #require(await pollUntil { await service.isLoadWaiting })
+
+            _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
+            coordinator.detachedWindowClosed(sessionID: sessionID)
+            var mainViewStarted = false
+            var mainViewFinished = false
+            let mainView = Task {
+                mainViewStarted = true
+                await coordinator.restoreSession(coordinator.dockedSession)
+                mainViewFinished = true
+            }
+            try #require(await pollUntil { mainViewStarted })
+            #expect(!mainViewFinished)
+            detachedView.cancel()
+            await service.resumeDelayedLoad()
+            await detachedView.value
+            await mainView.value
+
+            #expect(coordinator.dockedSession === session)
+            #expect(!session.isReleased)
+            #expect(!session.needsRestore)
+            #expect(!session.isRestoring)
+            #expect(session.messages.map(\.text) == ["Question", "Final answer"])
+            #expect(session.errorMessage == nil)
+            #expect(await service.resumedThreadIDs == [thread.id])
+            #expect(await service.acquiredThreadLeaseCount == 1)
+        }
+
+        @Test
         func replacingDetachedChatReusesWindowSessionSlot() {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService())
             let previousID = coordinator.newDetachedChat()

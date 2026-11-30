@@ -182,7 +182,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   and closes the separate window, keeping its draft and any reply in progress. Selecting it from the sidebar still
   brings its existing window forward.
 - Selecting a saved chat inside a separate window switches to it immediately while its history loads. Closing the
-  window during loading closes that selected chat's window as well.
+  window during loading closes that selected chat's window as well. Moving it to the main area with Back or Forward
+  keeps loading its history there.
 - Agent > Runtime Environment > Plugins / エージェント > 実行環境 > プラグイン shows `pi-hermes-skills` as built in,
   always enabled, and unable to be disabled. It provides skill tools and `/learn`; no separate installation is needed.
   In Agent > Skills > Auto optimization / エージェント > スキル > 自動最適化, turn off Update skills from conversations /
