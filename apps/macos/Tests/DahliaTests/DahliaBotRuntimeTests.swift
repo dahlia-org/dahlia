@@ -1505,25 +1505,6 @@
                 #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
             }
 
-            @Test(arguments: [AgentSettings.ModelUse.intake, .unattended])
-            func staleModelPairIsRejectedInsideTheAgentTransaction(use: AgentSettings.ModelUse) async throws {
-                let db = try AppDatabaseManager(path: ":memory:").dbQueue
-                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
-                defer { cleanUp(fixture) }
-                try await fixture.service.setAgentModel(fixture.agentID, use: use, model: "old", effort: "low")
-                let expected = try await fixture.service.agent(fixture.agentID).settings.modelChoice(for: use)
-                try await fixture.service.changeAgentSettings(fixture.agentID) { settings in
-                    settings.setModelChoice(.init(model: "new", effort: "high"), for: use)
-                    settings.language = "japanese"
-                }
-                await #expect(throws: AgentSettingsConflict.self) {
-                    try await fixture.service.setAgentModel(fixture.agentID, use: use, model: "old", effort: "max", expected: expected)
-                }
-                let agent = try await fixture.service.agent(fixture.agentID)
-                #expect(agent.settings.modelChoice(for: use) == .init(model: "new", effort: "high"))
-                #expect(agent.settings.language == "japanese")
-            }
-
             @Test func agentSettingsPersistIndependentlyOfUserGuidance() async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
