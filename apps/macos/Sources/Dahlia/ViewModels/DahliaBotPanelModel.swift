@@ -38,16 +38,21 @@ final class DahliaBotPanelModel {
     }
 
     /// Settings live in the main window. Adopt its chat before publishing the panel's target.
+    @discardableResult
     func open(
         agentID: String,
         thread: ChatThreadSummary,
         tab: Tab?,
         using coordinator: ChatCoordinator,
+        onDisplacedSession: @escaping @MainActor (ChatSessionID) -> Void,
         isCurrent: @MainActor () -> Bool
-    ) async {
-        _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: tab != nil)
-        guard !Task.isCancelled, isCurrent(), coordinator.dockedSession.backendThreadID == thread.id else { return }
+    ) async -> Bool {
+        _ = await coordinator.openHistoryThread(
+            thread, showDockedSidebar: false, reattachDetachedSession: tab != nil, onDisplacedSession: onDisplacedSession
+        )
+        guard !Task.isCancelled, isCurrent(), coordinator.dockedSession.backendThreadID == thread.id else { return false }
         open(agentID: agentID, tab: tab)
+        return true
     }
 
     typealias TaskPage = (active: [AgentTaskRecord], finished: [AgentTaskRecord])
