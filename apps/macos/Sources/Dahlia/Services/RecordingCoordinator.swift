@@ -162,7 +162,7 @@ final class RecordingCoordinator {
                 return
             }
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
             ErrorReportingService.capture(error, context: ["source": "calendarEventSelection"])
             return
         }
@@ -250,7 +250,7 @@ final class RecordingCoordinator {
             }
             item = fetchedItem
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: meetingId)
             ErrorReportingService.capture(error, context: ["source": "recordingAppendTarget"])
             openMainWindowOnFailure(if: opensMainWindowOnFailure)
             return false
@@ -314,7 +314,7 @@ final class RecordingCoordinator {
                 )
             }
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
             ErrorReportingService.capture(error, context: ["source": "calendarEventRecording"])
             return false
         }

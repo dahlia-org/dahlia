@@ -320,6 +320,11 @@ forward · Cmd+1–5 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
 
 ## Troubleshooting
 
+Meeting error banners stay at the bottom of the detail pane across tabs. A Meeting-specific error appears only
+while that Meeting is open, including errors from a recording continuing in the background. Use its Close / 閉じる
+button to dismiss the message; dismissing does not retry or repair the failed operation. Errors without a Meeting
+remain visible when switching Meetings until dismissed.
+
 | Symptom | Check |
 | --- | --- |
 | No system audio or screenshots | Settings > Permissions: Screen & System Audio Recording |

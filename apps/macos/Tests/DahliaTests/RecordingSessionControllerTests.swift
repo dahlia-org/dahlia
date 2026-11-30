@@ -658,6 +658,46 @@
 
     @MainActor
     struct RecordingStartWarningTests {
+        @Test(arguments: [true, false], [true, false])
+        func recordingStartFailureRemainsVisibleAfterRollback(usesDraft: Bool, hasDraft: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            try await database.dbQueue.write { try workspace.insert($0) }
+            let probe = RecordingRuntimeProbe()
+            let controller = RecordingSessionController(
+                captureFactory: FakeAudioCaptureFactory(probe: probe, failingSource: .system),
+                recognitionFactory: FakeRecognitionFactory(probe: probe),
+                batchRecordingFactory: FakeBatchFactory(probe: probe)
+            )
+            let viewModel = CaptionViewModel(
+                recordingSessionController: controller,
+                audioHardwareQueryService: AudioHardwareQueryService(
+                    availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
+                    inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
+                ),
+                usageTelemetryReporter: { _ in }
+            )
+            viewModel.microphoneSelection = .none
+            viewModel.isSystemAudioEnabled = true
+            if hasDraft {
+                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+            }
+            let draftID = viewModel.draftMeeting?.id
+            await viewModel.startListening(
+                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                projectId: nil, workspaceURL: nil, usesDraftMeeting: usesDraft
+            )
+
+            #expect(await probe.actions.contains(.captureStart(.system)))
+            #expect(!viewModel.isRecordingLifecycleBusy)
+            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.draftMeeting?.id == draftID)
+            #expect(try await database.dbQueue.read { try MeetingRecord.fetchCount($0) } == 0)
+            #expect(viewModel.errorMessage == FakeRuntimeError.captureStart.localizedDescription)
+            viewModel.dismissErrorMessage()
+            #expect(viewModel.errorMessage == nil)
+        }
+
         @Test(arguments: ["manual", "fatal", "start-failure"])
         func backgroundActivityFollowsActualRecordingLifecycle(stop: String) async throws {
             let database = try AppDatabaseManager(path: ":memory:")

@@ -4,7 +4,6 @@ struct ScreenshotTabContentView: View {
     @AppStorage(ContentWidth.mainUserDefaultsKey) private var mainContentWidth = ContentWidth.mainDefault
     @ObservedObject var screenshotStore: ScreenshotStore
     let pageHeader: AnyView
-    let pageFooter: AnyView
     let meetingID: UUID?
     let recordingSessions: [RecordingSessionTimeline]
     let fallbackTimeBase: Date
@@ -29,7 +28,6 @@ struct ScreenshotTabContentView: View {
                         Text(L10n.noScreenshotsYet)
                     }
                     .frame(maxWidth: .infinity, minHeight: 280)
-                    pageFooter
                 }
                 .frame(maxWidth: mainContentWidth.maxWidth)
                 .frame(maxWidth: .infinity)
@@ -48,7 +46,6 @@ struct ScreenshotTabContentView: View {
                     )
                     .padding(12)
                 }),
-                pageFooter: pageFooter,
                 meetingID: meetingID,
                 screenshots: screenshotStore.records,
                 contentRevision: screenshotStore.contentRevision,

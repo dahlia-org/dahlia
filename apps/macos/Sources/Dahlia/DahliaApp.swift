@@ -546,7 +546,7 @@ struct DahliaApp: App {
                     return
                 }
             } catch {
-                viewModel.errorMessage = error.localizedDescription
+                viewModel.setErrorMessage(error.localizedDescription, meetingId: nil)
                 ErrorReportingService.capture(error, context: ["source": "calendarMeetingResolution"])
                 return
             }
@@ -593,7 +593,7 @@ struct DahliaApp: App {
         do {
             ctx = try meetingContext(for: meetingId, in: db, workspace: workspace)
         } catch {
-            viewModel.errorMessage = error.localizedDescription
+            viewModel.setErrorMessage(error.localizedDescription, meetingId: meetingId)
             ErrorReportingService.capture(error, context: ["source": "meetingContext"])
             return
         }

@@ -174,7 +174,8 @@ final class CaptionViewModel: ObservableObject {
     @Published private(set) var retranscribableBatchSessionIds: [UUID] = []
     @Published private(set) var failedPersistenceMeetingId: UUID?
     @Published var pendingBatchTranscriptionConfirmation: BatchTranscriptionConfirmation?
-    @Published var errorMessage: String?
+    /// Error banners keyed by the Meeting they concern, so each shows only on that Meeting; the `nil` key holds errors that concern no Meeting.
+    @Published private(set) var errorMessages: [UUID?: String] = [:]
     @Published var availableMicrophones: [MicrophoneDevice] = []
     @Published private(set) var defaultInputDeviceID: AudioDeviceID? {
         didSet { updateCanBeginRecording() }
@@ -233,6 +234,32 @@ final class CaptionViewModel: ObservableObject {
 
     var summaryError: String? {
         currentMeetingId.flatMap { summaryErrorsByMeetingId[$0] }
+    }
+
+    private var displayedMeetingId: UUID? {
+        currentMeetingId ?? draftMeeting?.id
+    }
+
+    /// The Meeting that recording errors concern: the one being recorded, or the displayed one before recording starts.
+    private var recordingErrorMeetingId: UUID? {
+        recordingContext?.meetingId ?? displayedMeetingId
+    }
+
+    /// The displayed Meeting's error, or else an error that concerns no Meeting.
+    var errorMessage: String? {
+        displayedMeetingId.flatMap { errorMessages[$0] } ?? errorMessages[nil]
+    }
+
+    func setErrorMessage(_ message: String?, meetingId: UUID?) {
+        errorMessages[meetingId] = message
+    }
+
+    func dismissErrorMessage() {
+        if let meetingId = displayedMeetingId, errorMessages[meetingId] != nil {
+            errorMessages[meetingId] = nil
+        } else {
+            errorMessages[nil] = nil
+        }
     }
 
     @Published var lastSummaryURL: URL?
@@ -404,7 +431,7 @@ final class CaptionViewModel: ObservableObject {
                       content.markdown.nilIfBlank != nil else { return }
                 SummaryPasteboardWriter.write(content)
             } catch {
-                self?.errorMessage = L10n.screenshotDownloadFailed(error.localizedDescription)
+                self?.setErrorMessage(L10n.screenshotDownloadFailed(error.localizedDescription), meetingId: meetingId)
             }
         }
     }
@@ -860,7 +887,7 @@ final class CaptionViewModel: ObservableObject {
         for session in sessions {
             guard let json = session.processingJSON else { continue }
             guard var processing = try? JSONDecoder().decode(RecordingProcessing.self, from: Data(json.utf8)) else {
-                errorMessage = L10n.processingDataUnreadable
+                setErrorMessage(L10n.processingDataUnreadable, meetingId: nil)
                 continue
             }
             if processing.usesServerSummary == true, processing.stage != .succeeded, processing.stage != .cancelled {
@@ -1025,7 +1052,7 @@ final class CaptionViewModel: ObservableObject {
         await recordingStopTask?.value
         guard await retryFailedPersistenceIfNeeded() else {
             isTerminationRequested = false
-            return errorMessage ?? L10n.recordingPersistenceRetryFailed
+            return errorMessages[failedPersistenceMeetingId] ?? L10n.recordingPersistenceRetryFailed
         }
         do {
             try await batchTranscriptionCoordinator?.shutdown()
@@ -1357,7 +1384,7 @@ final class CaptionViewModel: ObservableObject {
                 processing: snapshot.session?.processingJSON.map { try JSONDecoder().decode(RecordingProcessing.self, from: Data($0.utf8)) }
             )
         } catch {
-            errorMessage = error.localizedDescription
+            setErrorMessage(error.localizedDescription, meetingId: meetingId)
         }
     }
 
@@ -1550,7 +1577,7 @@ final class CaptionViewModel: ObservableObject {
                 retranscribableBatchSessionIds = sessionIds
             }
         }
-        errorMessage = error.localizedDescription
+        setErrorMessage(error.localizedDescription, meetingId: confirmation.meetingId)
         pendingBatchTranscriptionConfirmation = execution.retryConfirmation
         MainWindowOpener.shared.openMainWindow()
     }
@@ -1643,7 +1670,7 @@ final class CaptionViewModel: ObservableObject {
                 batchSummaryContextsBySessionId.removeValue(forKey: sessionId)
                 try refreshBatchTranscriptionState(meetingId: meetingId, dbQueue: dbQueue)
             } catch {
-                errorMessage = error.localizedDescription
+                setErrorMessage(error.localizedDescription, meetingId: meetingId)
             }
         }
     }
@@ -1675,7 +1702,7 @@ final class CaptionViewModel: ObservableObject {
                 batchTranscriptionState = nil
                 retranscribableBatchSessionIds = sessionIds
             } catch {
-                errorMessage = error.localizedDescription
+                setErrorMessage(error.localizedDescription, meetingId: meetingId)
             }
         }
     }
@@ -1818,7 +1845,7 @@ final class CaptionViewModel: ObservableObject {
             )
             applyLoadedDetail(loaded, expectedProjectionGeneration: projectionGeneration)
         } catch {
-            errorMessage = error.localizedDescription
+            setErrorMessage(error.localizedDescription, meetingId: meetingId)
         }
     }
 
@@ -2239,7 +2266,7 @@ final class CaptionViewModel: ObservableObject {
                 try record.insert(db)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            setErrorMessage(error.localizedDescription, meetingId: nil)
             ErrorReportingService.capture(error, context: ["source": "createEmptyMeeting"])
             return nil
         }
@@ -2360,7 +2387,7 @@ final class CaptionViewModel: ObservableObject {
                 return assignedProjectId
             }
         } catch {
-            errorMessage = error.localizedDescription
+            setErrorMessage(error.localizedDescription, meetingId: meetingId)
             ErrorReportingService.capture(error, context: ["source": "materializeDraftMeeting"])
             return nil
         }
@@ -2672,13 +2699,13 @@ final class CaptionViewModel: ObservableObject {
 
     func prepareAnalyzer() {
         isPreparingAnalyzer = true
-        errorMessage = nil
+        setErrorMessage(nil, meetingId: nil)
 
         Task {
             do {
                 guard SpeechTranscriber.isAvailable else {
                     self.isPreparingAnalyzer = false
-                    self.errorMessage = L10n.speechRecognitionUnavailable
+                    self.setErrorMessage(L10n.speechRecognitionUnavailable, meetingId: nil)
                     return
                 }
 
@@ -2694,7 +2721,7 @@ final class CaptionViewModel: ObservableObject {
                 self.isPreparingAnalyzer = false
             } catch {
                 self.isPreparingAnalyzer = false
-                self.errorMessage = L10n.speechPreparationFailed(error.localizedDescription)
+                self.setErrorMessage(L10n.speechPreparationFailed(error.localizedDescription), meetingId: nil)
                 ErrorReportingService.capture(error, context: ["source": "prepareAnalyzer"])
             }
         }
@@ -2841,7 +2868,7 @@ final class CaptionViewModel: ObservableObject {
             guard snapshot.sessionId == recordingSessionId else { return false }
             resetAudioLevels(for: reason)
             applyControllerSnapshot(snapshot)
-            errorMessage = nil
+            setErrorMessage(nil, meetingId: recordingErrorMeetingId)
             return true
         } catch {
             guard !Task.isCancelled,
@@ -2880,9 +2907,9 @@ final class CaptionViewModel: ObservableObject {
     private func setPipelineRebuildError(_ error: Error, reason: PipelineRebuildReason) {
         switch reason {
         case .transcriptionLocaleChange, .liveSubtitleLocaleChange:
-            errorMessage = L10n.languageChangeFailed(error.localizedDescription)
+            setErrorMessage(L10n.languageChangeFailed(error.localizedDescription), meetingId: recordingErrorMeetingId)
         case .audioSourceChange:
-            errorMessage = error.localizedDescription
+            setErrorMessage(error.localizedDescription, meetingId: recordingErrorMeetingId)
         }
     }
 
@@ -2962,7 +2989,7 @@ final class CaptionViewModel: ObservableObject {
 
     private func canStartRecording() -> Bool {
         guard hasEnabledAudioSource else {
-            errorMessage = L10n.noAudioSourceSelected
+            setErrorMessage(L10n.noAudioSourceSelected, meetingId: recordingErrorMeetingId)
             return false
         }
         return true
@@ -2976,7 +3003,7 @@ final class CaptionViewModel: ObservableObject {
         startingTranscriptionLocaleIdentifier = nil
         startingLiveSubtitleLocaleIdentifier = nil
         isListening = true
-        errorMessage = pendingStartWarnings.isEmpty ? nil : pendingStartWarnings.joined(separator: "\n")
+        setErrorMessage(pendingStartWarnings.isEmpty ? nil : pendingStartWarnings.joined(separator: "\n"), meetingId: recordingErrorMeetingId)
         pendingStartWarnings = []
         syncAutomaticScreenshotCaptureState()
     }
@@ -3119,7 +3146,6 @@ final class CaptionViewModel: ObservableObject {
         if mode == .realtime {
             usageTelemetryReporter(.transcription(.failed(.start), mode: mode))
         }
-        errorMessage = error.localizedDescription
         ErrorReportingService.capture(error, context: ["source": "startListening"])
         await recordingSessionController.abort()
         let stoppingLiveCaptionEventRelay = liveCaptionEventRelay
@@ -3155,6 +3181,9 @@ final class CaptionViewModel: ObservableObject {
         recordingLifecycle = .idle
         batchTranscriptionState = previousBatchTranscriptionState
         if existingMeetingId == nil {
+            if let currentMeetingId {
+                setErrorMessage(nil, meetingId: currentMeetingId)
+            }
             currentMeetingId = nil
         }
         if let preservedDraftContext = rollbackState.preservedDraftContext {
@@ -3172,6 +3201,7 @@ final class CaptionViewModel: ObservableObject {
             currentDbQueue = preservedDraftContext.dbQueue
             setupNoteAutoSave()
         }
+        setErrorMessage(error.localizedDescription, meetingId: existingMeetingId ?? draftMeeting?.id)
     }
 
     // MARK: - Recording Control
@@ -3517,7 +3547,7 @@ final class CaptionViewModel: ObservableObject {
         recordingContext = nil
         firstFailureMessage = firstFailureMessage ?? persistenceResult.failureMessage
         if let firstFailureMessage {
-            errorMessage = firstFailureMessage
+            setErrorMessage(firstFailureMessage, meetingId: context.meetingId)
         }
         await recordingSessionController.completeStop()
         activeTranscriptionMode = nil
@@ -3574,7 +3604,7 @@ final class CaptionViewModel: ObservableObject {
             do {
                 segments = try await mergedSegmentsForExport(meetingId: meetingId, dbQueue: dbQueue, activeSegments: segments)
             } catch {
-                errorMessage = L10n.textContentFailed
+                setErrorMessage(L10n.textContentFailed, meetingId: meetingId)
                 return
             }
             if currentMeetingId == meetingId {
@@ -3603,7 +3633,7 @@ final class CaptionViewModel: ObservableObject {
         guard let failedPersistenceService else { return true }
         let result = await failedPersistenceService.stop()
         guard result.succeeded else {
-            errorMessage = result.failureMessage
+            setErrorMessage(result.failureMessage, meetingId: failedPersistenceMeetingId)
             return false
         }
         await failedTranscriptionEventPipeline?.notifyPersistenceRecoveredAfterFinish()
@@ -3680,7 +3710,7 @@ final class CaptionViewModel: ObservableObject {
                         summaryGenerationOptions: processing.options
                     )
                 }
-            } catch { errorMessage = error.localizedDescription }
+            } catch { setErrorMessage(error.localizedDescription, meetingId: meetingId) }
         }
     }
 
@@ -4148,7 +4178,7 @@ final class CaptionViewModel: ObservableObject {
                     await job.task?.value
                     try await persistFailureDismissal()
                     removeDismissedSummaryGenerationJob(job)
-                } catch { errorMessage = L10n.processingFailureDismissalFailed }
+                } catch { setErrorMessage(L10n.processingFailureDismissalFailed, meetingId: nil) }
             }
         } else {
             removeDismissedSummaryGenerationJob(job)
@@ -4550,7 +4580,7 @@ final class CaptionViewModel: ObservableObject {
                     job.progress.summaryGeneration = .skipped
                     job.progress.workspaceExport = .skipped
                     self.removePendingBatchSummaryFlow(for: sessionID, removesJobFromDisplay: false)
-                } catch { self.errorMessage = error.localizedDescription }
+                } catch { self.setErrorMessage(error.localizedDescription, meetingId: nil) }
             }
         }
         job.retry = { [weak self, weak job] in
@@ -4605,7 +4635,7 @@ final class CaptionViewModel: ObservableObject {
                     }
                     self.summaryGenerationJobs.removeAll { $0.id == job.id }
                     try await self.restoreRecordingProcessing(dbQueue: dbQueue)
-                } catch { self.errorMessage = error.localizedDescription }
+                } catch { self.setErrorMessage(error.localizedDescription, meetingId: nil) }
             }
         }
     }
@@ -5015,7 +5045,7 @@ final class CaptionViewModel: ObservableObject {
             },
             onFailure: { [weak self] error in
                 guard let self, self.isListening else { return }
-                self.errorMessage = L10n.screenshotCaptureFailed(error.localizedDescription)
+                self.setErrorMessage(L10n.screenshotCaptureFailed(error.localizedDescription), meetingId: meetingId)
             }
         )
         automaticScreenshotCaptureControl.enqueue { capture in
@@ -5151,7 +5181,7 @@ final class CaptionViewModel: ObservableObject {
                         try bytes.write(to: url, options: .atomic)
                     }.value
                 } catch {
-                    self?.errorMessage = L10n.screenshotDownloadFailed(error.localizedDescription)
+                    self?.setErrorMessage(L10n.screenshotDownloadFailed(error.localizedDescription), meetingId: screenshot.meetingId)
                 }
             }
         }
@@ -5190,7 +5220,7 @@ final class CaptionViewModel: ObservableObject {
                     }
                     self.usageTelemetryReporter(.export(.completed, destination: .localFiles, trigger: .manual))
                 } catch {
-                    self.errorMessage = error.localizedDescription
+                    self.setErrorMessage(error.localizedDescription, meetingId: meetingId)
                     self.usageTelemetryReporter(.export(.failed(.export), destination: .localFiles, trigger: .manual))
                 }
             }
@@ -5222,7 +5252,7 @@ final class CaptionViewModel: ObservableObject {
         guard case let .failure(_, _, sourceLabel, message) = event else { return }
 
         let source = RecordingAudioSource(audioSource: sourceLabel)
-        errorMessage = message
+        setErrorMessage(message, meetingId: recordingErrorMeetingId)
         if case .starting = recordingLifecycle {
             if plan.finalMode == .realtime {
                 pendingRealtimeRecognitionFailure = (source, message)
@@ -5261,7 +5291,7 @@ final class CaptionViewModel: ObservableObject {
         recordingSessionId: UUID
     ) {
         guard activeRecordingSessionId == recordingSessionId else { return }
-        errorMessage = message
+        setErrorMessage(message, meetingId: recordingErrorMeetingId)
         if case .starting = recordingLifecycle {
             if isFatal {
                 pendingRealtimeRecognitionFailure = (source, message)
@@ -5362,7 +5392,7 @@ final class CaptionViewModel: ObservableObject {
                 )
                 self.applyControllerSnapshot(snapshot)
             } catch {
-                self.errorMessage = error.localizedDescription
+                self.setErrorMessage(error.localizedDescription, meetingId: self.recordingErrorMeetingId)
                 self.restoreLiveSubtitleSetting(
                     previousValue,
                     recordingSessionId: recordingSessionId,
