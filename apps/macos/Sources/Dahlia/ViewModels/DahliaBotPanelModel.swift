@@ -70,6 +70,8 @@ final class DahliaBotPanelModel {
     var hasMoreFinishedTasks = false
     private(set) var isLoadingFinishedTasks = false
     var soul = ""
+    /// The agent's main language, the `language:` of `SOUL.md`; empty follows the conversation.
+    private(set) var language = ""
     var models: [AIModel] = []
     private(set) var areModelSettingsLoaded = false
     /// Empty follows the default: Pi's model for intake, the conversation's for notices. Saved on the agent.
@@ -161,7 +163,7 @@ final class DahliaBotPanelModel {
         hasMoreItems = false
         (sources, events, items, taskThreads, answers) = ([], [], [], [:], [:])
         (activeTasks, finishedTasks, hasMoreFinishedTasks) = ([], [], false)
-        (soul, soulDraft, draft, error) = ("", nil, nil, nil)
+        (soul, language, soulDraft, draft, error) = ("", "", nil, nil, nil)
         (intakeModel, intakeEffort, unattendedModel, unattendedEffort) = ("", "", "", "")
         smartRouting = true
         workerApprovalMethod = .autoReview
@@ -284,6 +286,19 @@ final class DahliaBotPanelModel {
         }
     }
 
+    func setLanguage(_ language: String) async {
+        guard let agentID else { return }
+        let generation = agentGeneration
+        do {
+            try await PiChatService.shared.saveBotLanguage(agentID, language)
+            guard generation == agentGeneration else { return }
+            self.language = language
+        } catch {
+            guard generation == agentGeneration else { return }
+            self.error = error.localizedDescription
+        }
+    }
+
     func showSoulInFinder() async {
         guard let agentID, let url = try? await PiChatService.shared.botSoulURL(agentID) else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -353,11 +368,10 @@ final class DahliaBotPanelModel {
             (sources, events, paused) = loaded
             try await refreshTasks()
             guard generation == agentGeneration else { return }
-            if soulDraft == nil {
-                let soul = try await PiChatService.shared.loadBotSoul(agentID)
-                guard generation == agentGeneration else { return }
-                self.soul = soul
-            }
+            let soul = try await PiChatService.shared.loadBotSoul(agentID)
+            guard generation == agentGeneration else { return }
+            language = soul.language ?? ""
+            if soulDraft == nil { self.soul = soul.guidance }
             let models = await (try? PiRuntimeService.shared.models(forceRefresh: false))?.filter { !$0.hidden } ?? []
             guard generation == agentGeneration else { return }
             self.models = models

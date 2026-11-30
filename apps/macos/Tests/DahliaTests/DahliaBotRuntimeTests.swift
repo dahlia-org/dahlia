@@ -689,6 +689,44 @@
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
 
+            @Test(arguments: [ChatApprovalDecision.accept, .decline])
+            func aLanguageChangedDuringSoulApprovalReachesTheNextTurn(decision: ChatApprovalDecision) async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [
+                    .bot: [call("soul_write", ["text": .string("Be brief.")])],
+                ], replies: replies)
+                defer { cleanUp(fixture) }
+                try AgentHome.saveSoul("Be careful.", home: fixture.home)
+                let threadID = try await fixture.service.botThread(fixture.agentID)
+                let lease = await fixture.service.acquireThreadLease(threadID: threadID)
+                let first = try await fixture.service.beginTurn(
+                    threadID: threadID, inputs: [.text("Update your guidance")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await event in first.events {
+                    if case let .approvalRequested(request) = event {
+                        try await fixture.service.saveBotLanguage(fixture.agentID, "japanese")
+                        try await fixture.service.decideApproval(turnID: first.id, id: request.id, decision: decision)
+                    }
+                }
+                #expect(AgentHome.soulLanguage(fixture.home) == "japanese")
+                #expect(AgentHome.soulFile(fixture.home) == (decision == .accept ? "Be brief." : "Be careful."))
+
+                let next = try await fixture.service.beginTurn(
+                    threadID: threadID, inputs: [.text("Continue")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await event in next.events {
+                    if case let .approvalRequested(request) = event {
+                        try await fixture.service.decideApproval(turnID: next.id, id: request.id, decision: .decline)
+                    }
+                }
+                #expect(replies.all.contains {
+                    let context = $0.objectValue?["context"]?.stringValue ?? ""
+                    return context.contains("SOUL.md was updated") && context.contains("Your main language is japanese.")
+                })
+                await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
+            }
+
             /// A thread Super Agent launches is a Task in the history; the task it delegates is a helper in its home, in no
             /// sidebar, with only its reading tools.
             @Test(arguments: [false, true])

@@ -1,7 +1,8 @@
 import Foundation
 
 /// An agent's home folder, as Orca keeps a bot's. Dahlia owns `AGENTS.md` and `agent.json`, copies of the agent's row,
-/// and rewrites them when they differ; `SOUL.md` is the user's standing guidance, which Dahlia only creates.
+/// and rewrites them when they differ; `SOUL.md` is the user's standing guidance, which Dahlia only creates, apart from
+/// the `language:` frontmatter the side panel's language setting keeps at its head.
 enum AgentHome {
     /// The files only Dahlia writes, and `SOUL.md`, which changes only through the user or a `soul_write` they approve.
     nonisolated static let protectedFiles = ["AGENTS.md", "agent.json", "SOUL.md"]
@@ -59,19 +60,51 @@ enum AgentHome {
         if !FileManager.default.fileExists(atPath: soulURL.path) { try "".write(to: soulURL, atomically: true, encoding: .utf8) }
     }
 
-    /// What an agent and the tasks it delegates are given: the start of `SOUL.md`, up to the limit.
+    /// What an agent and the tasks it delegates are given: its language, then the start of the guidance, up to the limit.
     nonisolated static func soul(_ home: URL) -> String {
-        String(soulFile(home).prefix(guidanceLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let (language, guidance) = parseSoul(read(home))
+        let text = String(guidance.prefix(guidanceLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let language else { return text }
+        return "Your main language is \(language). Write to the user in it unless they ask for another.\n\n\(text)"
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The whole file, for editing: saving must not cut what lies past the limit.
+    /// The whole guidance, for editing: saving must not cut what lies past the limit.
     nonisolated static func soulFile(_ home: URL) -> String {
+        parseSoul(read(home)).guidance
+    }
+
+    /// The agent's main language, as the frontmatter of `SOUL.md` names it (`language: japanese`); nil follows the conversation.
+    nonisolated static func soulLanguage(_ home: URL) -> String? {
+        parseSoul(read(home)).language
+    }
+
+    /// Replaces the guidance. The language stays unless `text` brings its own frontmatter.
+    nonisolated static func saveSoul(_ text: String, home: URL) throws {
+        let new = parseSoul(text)
+        try write(language: new.language ?? soulLanguage(home), guidance: new.guidance, home: home)
+    }
+
+    nonisolated static func saveSoulLanguage(_ language: String?, home: URL) throws {
+        try write(language: language?.nilIfBlank, guidance: soulFile(home), home: home)
+    }
+
+    // shortcut: reads only a frontmatter holding this one key, so a file with other keys is all guidance; parse keys
+    // when a second setting moves into SOUL.md.
+    nonisolated static func parseSoul(_ text: String) -> (language: String?, guidance: String) {
+        guard let match = text.prefixMatch(of: /---\nlanguage:[ \t]*([^\n]+?)[ \t]*\n---(\n+|$)/) else { return (nil, text) }
+        return (String(match.1), String(text[match.range.upperBound...]))
+    }
+
+    private nonisolated static func read(_ home: URL) -> String {
         (try? String(contentsOf: home.appending(path: "SOUL.md"), encoding: .utf8)) ?? ""
     }
 
-    nonisolated static func saveSoul(_ text: String, home: URL) throws {
+    private nonisolated static func write(language: String?, guidance: String, home: URL) throws {
         try PiAgentDirectoryLocator.createPrivateDirectory(home)
-        try text.write(to: home.appending(path: "SOUL.md"), atomically: true, encoding: .utf8)
+        // One line, so a value can never close the frontmatter early.
+        let header = language.map { "---\nlanguage: \($0.split(whereSeparator: \.isNewline).joined(separator: " "))\n---\n\n" } ?? ""
+        try (header + guidance).write(to: home.appending(path: "SOUL.md"), atomically: true, encoding: .utf8)
     }
 
     private nonisolated static func write(_ text: String, to url: URL) throws {

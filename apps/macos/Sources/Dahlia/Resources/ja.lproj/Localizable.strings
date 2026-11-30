@@ -2269,6 +2269,7 @@
 "bots.taskDismissed" = "取り下げ";
 "bots.taskActive" = "進行中";
 "bots.soulHelp" = "このエージェントへの常設の指示で、何をするかはここで決まります。会話で頼むと書き換えますが、書き換える前に必ず確認します。";
+"bots.languageHelp" = "このエージェントが主に使う言語です。「自動」では会話の言語に合わせます。SOUL.md の先頭に language: japanese のように保存します。";
 "bots.soulEmpty" = "まだ何も書かれていません。";
 "bots.showInFinder" = "Finder で表示";
 "bots.settings" = "設定";

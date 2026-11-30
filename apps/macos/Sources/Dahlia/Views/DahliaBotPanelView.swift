@@ -121,6 +121,7 @@ struct DahliaBotPanelView: View {
         if let agent {
             Section {
                 AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id(agent.id)
+                languagePicker
                 modelPicker(
                     L10n.agentBotUnattendedModel, help: L10n.agentBotUnattendedModelHelp, fallback: L10n.agentBotModelConversation,
                     selection: Binding(get: { model.unattendedModel }, set: { model.setUnattendedModel($0) }),
@@ -240,6 +241,27 @@ struct DahliaBotPanelView: View {
             HStack {
                 Text(title)
                 SettingsInfoButton(help: help)
+            }
+        }
+    }
+
+    /// The agent's main language, kept in the frontmatter of `SOUL.md` as an English name. One written by hand stays selectable.
+    private var languagePicker: some View {
+        let names = SummaryLanguage.allCases.map { ($0.displayName, $0.englishName) }
+        return LabeledContent {
+            Picker(L10n.language, selection: Binding(get: { model.language }, set: { language in Task { await model.setLanguage(language) } })) {
+                Text(L10n.auto).font(.dahliaBody).tag("")
+                if !model.language.isEmpty, !names.contains(where: { $0.1 == model.language }) {
+                    Text(model.language).font(.dahliaBody).tag(model.language)
+                }
+                ForEach(names, id: \.1) { Text($0.0).font(.dahliaBody).tag($0.1) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        } label: {
+            HStack {
+                Text(L10n.language)
+                SettingsInfoButton(help: L10n.agentBotLanguageHelp)
             }
         }
     }

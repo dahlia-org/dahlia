@@ -608,8 +608,7 @@ extension PiChatService {
         } catch {
             return .object(["success": .bool(false), "error": .string(error.localizedDescription)])
         }
-        // The agent wrote it, so its next turn already knows the text.
-        botSoulGiven[threadID] = AgentHome.soul(home)
+        // The saved projection may include a language changed during approval; deliver it through the next turn's context.
         return .object(["success": .bool(true)])
     }
 

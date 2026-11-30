@@ -1,3 +1,5 @@
+import Foundation
+
 /// AI 要約の出力言語。
 enum SummaryLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
     case ja
@@ -9,6 +11,11 @@ enum SummaryLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
     case es
 
     var id: String { rawValue }
+
+    /// Its lowercase English name, as an agent's `SOUL.md` writes it (`language: japanese`).
+    var englishName: String {
+        Locale(identifier: "en").localizedString(forLanguageCode: rawValue)!.lowercased()
+    }
 
     var displayName: String {
         switch self {

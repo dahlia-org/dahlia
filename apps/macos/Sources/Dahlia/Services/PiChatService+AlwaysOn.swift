@@ -99,9 +99,14 @@ extension PiChatService {
         try inboxService(agentID).tasks(limit: limit)
     }
 
-    /// The whole `SOUL.md`, for the side panel to show and edit.
-    func loadBotSoul(_ agentID: String) throws -> String {
-        try AgentHome.soulFile(botHome(agent(agentID)))
+    /// The guidance of `SOUL.md` and the language its frontmatter names, for the side panel to show and edit.
+    func loadBotSoul(_ agentID: String) throws -> (guidance: String, language: String?) {
+        let home = try botHome(agent(agentID))
+        return (AgentHome.soulFile(home), AgentHome.soulLanguage(home))
+    }
+
+    func saveBotLanguage(_ agentID: String, _ language: String?) throws {
+        try AgentHome.saveSoulLanguage(language, home: botHome(agent(agentID)))
     }
 
     func saveBotSoul(_ agentID: String, _ text: String) throws {
