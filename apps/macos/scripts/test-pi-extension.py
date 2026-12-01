@@ -497,6 +497,7 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
                 classifier = {"model": "system.ai.openjev-qwen35-4b", "provider": "databricks",
                               "endpoint": f"http://127.0.0.1:{server.server_port}/systemone"} if triage else None
                 answers = {"token": "synthetic-token", "approvalMode": approval_mode, "reviewModel": "", "reviewTriage": classifier, "approvalCheck": True, "approval": approval}
+                answers["context_update"] = None
                 answers.update(bridge_answers or {})
                 send({"type": "extension_ui_response", "id": record["id"], "value": json.dumps(answers[method])})
             elif record.get("type") == "tool_execution_end":
@@ -672,7 +673,7 @@ def package_resources(pi):
 
 
 def triage_denial_regression(pi):
-    """A real tool gate keeps denials in force until the next agent run, including human refusals."""
+    """A real tool gate keeps AI denials in force until the next agent run."""
     with tempfile.NamedTemporaryFile("w", suffix=".py") as mcp:
         mcp.write(MCP_SERVER)
         mcp.flush()
@@ -688,10 +689,9 @@ def triage_denial_regression(pi):
             classifications = [request for request in requests if "questions" in request["body"]]
             assert len(reviews) == 2, (risk, reviews, results)
             assert len(classifications) == 4, (risk, classifications)
-            assert len(results) == 3 and "MCP_OK" not in results[0] and "MCP_OK" not in results[1] and results[2] == "MCP_OK", (risk, results)
-            approvals = [payload for method, payload in bridge if method == "approval"]
-            assert len(approvals) == (0 if risk == "critical" else 2), (risk, approvals)
-    print("Pi triage denial regressions passed (critical and user decline, retries and next-run reset)")
+            assert len(results) == 3 and all(f"({risk} risk)" in result for result in results[:2]) and results[2] == "MCP_OK", (risk, results)
+            assert not any(method == "approval" for method, _ in bridge), (risk, bridge)
+    print("Pi triage denial regressions passed (high and critical denials, retries and next-run reset)")
 
 
 def thread_tools(pi):
@@ -1109,12 +1109,12 @@ def main():
             assert requests[1]["body"]["text"]["format"]["type"] == "json_schema", requests[1]
             if outcome == "allow":
                 assert results == ["MCP_OK"] and not approvals, (results, bridge)
-            elif risk == "critical":
-                assert "critical" in results[0] and not approvals, (results, bridge)
-            else:
+            elif risk == "unknown":
                 assert "declined" in results[0] and approvals[0]["reason"].startswith("MCP AI review"), (results, bridge)
+            else:
+                assert f"({risk} risk)" in results[0] and not approvals, (results, bridge)
         _, results, bridge, _ = chat({"tool": "mcp__dahlia__update_meeting"},
-                                    {"text": json.dumps({"risk_level": "high", "user_authorization": "low", "outcome": "deny", "rationale": "Ask the user"})},
+                                    {"error": "invalid API key"},
                                     approval_mode="autoReview", approval="accept")
         assert results == ["MCP_OK"] and any(method == "approval" for method, _ in bridge), (results, bridge)
 
