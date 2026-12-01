@@ -7,11 +7,13 @@
     struct ChatConversationWindowTests {
         @Test(arguments: [0, 1, 39, 40, 41, 79, 80, 81, 120, 121])
         func pagesAreAdjacentAndReversingDirectionRestoresTheSameRanges(count: Int) {
+            let source = messages(count)
             var window = ChatConversationWindow()
-            var descending = [window.range(messageCount: count)]
-            while window.range(messageCount: count).lowerBound > 0 {
-                window.earlier(messageCount: count)
-                descending.append(window.range(messageCount: count))
+            window.update(in: source)
+            var descending = [window.range]
+            while window.range.lowerBound > 0 {
+                window.earlier(in: source)
+                descending.append(window.range)
             }
             #expect(descending.allSatisfy { $0.count <= 40 })
             #expect(descending.reduce(0) { $0 + $1.count } == count)
@@ -19,105 +21,152 @@
                 #expect(pair.1.upperBound == pair.0.lowerBound)
             }
             for expected in descending.reversed().dropFirst() {
-                window.later(messageCount: count)
-                #expect(window.range(messageCount: count) == expected)
+                window.later(in: source)
+                #expect(window.range == expected)
             }
         }
 
         @Test
-        func appendingAcrossAPageBoundaryDoesNotMoveAnOlderSelection() {
+        func historyStaysFrozenAsMessagesArriveAndLatestResumesFollowing() {
+            var source = messages(81)
             var window = ChatConversationWindow()
-            window.earlier(messageCount: 81)
-            #expect(window.range(messageCount: 81) == 40 ..< 80)
-            #expect(window.range(messageCount: 122) == 40 ..< 80)
-            window.later(messageCount: 122)
-            #expect(window.range(messageCount: 122) == 80 ..< 120)
-            window.later(messageCount: 122)
-            #expect(window.range(messageCount: 122) == 120 ..< 122)
-            window.earlier(messageCount: 122)
-            #expect(window.range(messageCount: 122) == 80 ..< 120)
+            window.update(in: source)
+            window.earlier(in: source)
+            #expect(window.range == 1 ..< 41)
+            source += (81 ..< 122).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "New") }
+            window.update(in: source)
+            #expect(window.range == 1 ..< 41)
+            window.later(in: source)
+            #expect(window.range == 41 ..< 81)
+            window.later(in: source)
+            #expect(window.range == 81 ..< 121)
+            window.later(in: source)
+            #expect(window.range == 121 ..< 122)
+            #expect(!window.isFollowingLatest)
+            window.latest(in: source)
+            #expect(window.range == 82 ..< 122 && window.isFollowingLatest)
         }
 
         @Test(arguments: [1, 17, 40, 41, 80], ["stay", "later", "later-back"])
-        func prependingPreservesExistingPagesUnlessTheRequestingReaderStays(added: Int, navigation: String) {
+        func everySourcePrependPreservesTheSelectedIDsAndScrollIdentity(added: Int, navigation: String) {
             let original = messages(81)
             let updated = (0 ..< added).map { ChatMessage(id: "prefix-\($0)", role: .assistant, text: "Earlier") } + original
             var window = ChatConversationWindow()
-            window.earliest()
-            if navigation != "stay" { window.later(messageCount: original.count) }
-            if navigation == "later-back" { window.earlier(messageCount: original.count) }
-            let previous = window.range(messageCount: original.count)
-            let resetsScroll = window.completeHistoryRequest(
-                previousFirstMessageID: original.first?.id, messages: updated, selectionUnchanged: navigation == "stay"
-            )
-            if navigation == "stay" {
-                #expect(resetsScroll)
-                #expect(window.range(messageCount: updated.count) == ((added - 1) / 40 * 40) ..< added)
-            } else {
-                #expect(!resetsScroll)
-                #expect(window.range(messageCount: updated.count) == (previous.lowerBound + added) ..< (previous.upperBound + added))
-                #expect(Array(updated[window.range(messageCount: updated.count)]).map(\.id) == Array(original[previous]).map(\.id))
+            window.update(in: original)
+            while window.range.lowerBound > 0 {
+                window.earlier(in: original)
             }
+            if navigation != "stay" { window.later(in: original) }
+            if navigation == "later-back" { window.earlier(in: original) }
+            let previous = window.range
+            let revision = window.revision
+            window.update(in: updated)
+            #expect(window.revision == revision)
+            #expect(window.range == (previous.lowerBound + added) ..< (previous.upperBound + added))
+            #expect(Array(updated[window.range]).map(\.id) == Array(original[previous]).map(\.id))
         }
 
         @Test
         func repeatedPartialPrependsKeepEveryOlderPageAndItsNeighbors() {
             var source = messages(81)
             var window = ChatConversationWindow()
-            window.earliest()
-            for (batch, added) in [17, 5, 41].enumerated() {
-                let first = source.first?.id
-                source = (0 ..< added).map { ChatMessage(id: "batch-\(batch)-\($0)", role: .assistant, text: "Earlier") } + source
-                _ = window.completeHistoryRequest(previousFirstMessageID: first, messages: source, selectionUnchanged: true)
-                window.earliest()
+            window.update(in: source)
+            while window.range.lowerBound > 0 {
+                window.earlier(in: source)
             }
-            var ascending = [window.range(messageCount: source.count)]
-            while window.range(messageCount: source.count).upperBound < source.count {
-                window.later(messageCount: source.count)
-                ascending.append(window.range(messageCount: source.count))
+            for (batch, added) in [17, 5, 41].enumerated() {
+                source = (0 ..< added).map { ChatMessage(id: "batch-\(batch)-\($0)", role: .assistant, text: "Earlier") } + source
+                window.update(in: source)
+                while window.range.lowerBound > 0 {
+                    window.earlier(in: source)
+                }
+            }
+            var ascending = [window.range]
+            while window.range.upperBound < source.count {
+                window.later(in: source)
+                ascending.append(window.range)
             }
             #expect(ascending.allSatisfy { $0.count <= 40 })
             #expect(ascending.reduce(0) { $0 + $1.count } == source.count)
             for expected in ascending.reversed().dropFirst() {
-                window.earlier(messageCount: source.count)
-                #expect(window.range(messageCount: source.count) == expected)
+                window.earlier(in: source)
+                #expect(window.range == expected)
             }
         }
 
         @Test(arguments: [false, true])
-        func failedIgnoredOrAppendOnlyCompletionDoesNotChangeThePageOrScrollIdentity(appends: Bool) {
-            let original = messages(81)
+        func tokenAndAppendUpdatesNeverMoveAnOlderSelection(appends: Bool) {
+            var source = messages(81)
             var window = ChatConversationWindow()
-            window.earliest()
-            window.later(messageCount: original.count)
-            let selected = window.range(messageCount: original.count)
-            let updated = original + (appends ? [ChatMessage(id: "new", role: .assistant, text: "New")] : [])
-            let resetsScroll = window.completeHistoryRequest(previousFirstMessageID: original.first?.id, messages: updated, selectionUnchanged: false)
-            #expect(!resetsScroll)
-            #expect(window.range(messageCount: updated.count) == selected)
+            window.update(in: source)
+            window.earlier(in: source)
+            let selected = window.range
+            let revision = window.revision
+            source[source.count - 1].text += " token"
+            if appends { source.append(ChatMessage(id: "new", role: .assistant, text: "New")) }
+            window.update(in: source)
+            #expect(window.range == selected && window.revision == revision)
         }
 
-        @Test
-        func laterNavigationDuringADelayedHistoryResultWinsAtCompletion() async throws {
-            let original = messages(81)
-            let earlier = ChatMessage(id: "earlier", role: .user, text: "Older")
-            let updates = AsyncStream<[ChatMessage]>.makeStream()
-            let loading = Task {
-                var iterator = updates.stream.makeAsyncIterator()
-                return await iterator.next()
+        @Test(arguments: [false, true])
+        func retryUsesTheSourcePublicationBoundaryAndPreservesNavigation(fails: Bool) async {
+            let seed = (0 ..< 79).map { ChatMessage(id: "seed-\($0)", role: .assistant, text: "Seed") }
+            let older = (0 ..< 40).map { ChatMessage(id: "older-\($0)", role: .assistant, text: "Older") }
+            let service = TestChatService(
+                mode: .complete,
+                earlierPages: ["seed": .init(messages: seed, earlierCursor: "retry"), "retry": .init(messages: older, earlierCursor: nil)],
+                initialEarlierCursor: "seed", delaysEarlierMessages: true
+            )
+            let session = ChatSessionModel(backendThreadID: "thread", service: service, settings: AppSettings())
+            await session.restore()
+            let initialLoad = Task { await session.loadEarlierMessages() }
+            #expect(await pollUntil { await service.isEarlierWaiting })
+            await service.completeEarlierLoad()
+            await initialLoad.value
+            #expect(session.messages.count == 81)
+            // A real failed load exposes the same Retry entry point as the banner.
+            await service.failNextEarlierLoad()
+            let failure = Task { await session.loadEarlierMessages() }
+            #expect(await pollUntil { await service.isEarlierWaiting })
+            await service.completeEarlierLoad()
+            await failure.value
+            #expect(session.earlierMessagesError != nil)
+            while session.conversationWindow.range.lowerBound > 0 {
+                session.conversationWindow.earlier(in: session.conversationMessages)
             }
+            if fails { await service.failNextEarlierLoad() }
+            let retry = Task { await session.loadEarlierMessages() }
+            #expect(await pollUntil { await service.isEarlierWaiting })
+            session.conversationWindow.later(in: session.conversationMessages)
+            let selectedIDs = Array(session.conversationMessages[session.conversationWindow.range]).map(\.id)
+            let revision = session.conversationWindow.revision
+            await service.completeEarlierLoad()
+            await retry.value
+            #expect(Array(session.conversationMessages[session.conversationWindow.range]).map(\.id) == selectedIDs)
+            #expect(session.conversationWindow.revision == revision)
+            #expect(session.messages.count == (fails ? 81 : 121))
+            session.release()
+        }
+
+        @Test(arguments: [false, true])
+        func replacedHistoryRecoversWhenTheSelectedAnchorsNoLongerDefineABoundedPage(expands: Bool) {
+            var source = messages(81)
             var window = ChatConversationWindow()
-            window.earliest()
-            let requestingFirstID = original.first?.id
-            // The result cannot arrive until after the reader moves to Later.
-            window.later(messageCount: original.count)
-            let selectedIDs = Array(original[window.range(messageCount: original.count)]).map(\.id)
-            updates.continuation.yield([earlier] + original)
-            updates.continuation.finish()
-            let updated = try #require(await loading.value)
-            let resetsScroll = window.completeHistoryRequest(previousFirstMessageID: requestingFirstID, messages: updated, selectionUnchanged: false)
-            #expect(!resetsScroll)
-            #expect(Array(updated[window.range(messageCount: updated.count)]).map(\.id) == selectedIDs)
+            window.update(in: source)
+            window.earlier(in: source)
+            let revision = window.revision
+            if expands {
+                source.insert(contentsOf: (0 ..< 40).map { ChatMessage(id: "replacement-\($0)", role: .assistant, text: "Restored") }, at: 20)
+            } else {
+                source.remove(at: window.range.lowerBound)
+            }
+            window.update(in: source)
+            #expect(window.isFollowingLatest)
+            #expect(window.range == (source.count - 40) ..< source.count)
+            #expect(window.revision == revision + 1)
+            source[source.count - 1].text += " token"
+            window.update(in: source)
+            #expect(window.revision == revision + 1)
         }
 
         @Test(arguments: ["general", "same", "different"])

@@ -1327,13 +1327,19 @@ import Foundation
             modelsReleased = true
             let waiting = delayedModelsContinuations
             delayedModelsContinuations.removeAll()
-            for continuation in waiting { continuation.resume() }
+            for continuation in waiting {
+                continuation.resume()
+            }
         }
+
         private let earlierPages: [String: ChatMessagePage]
         private let initialEarlierCursor: String?
         private let delaysEarlierMessages: Bool
         private var delayedEarlierContinuation: CheckedContinuation<Void, Never>?
         private(set) var earlierRequests: [String] = []
+        private var earlierErrors: [PiRuntimeError] = []
+
+        func failNextEarlierLoad() { earlierErrors.append(.invalidProtocolResponse) }
 
         var isEarlierWaiting: Bool { delayedEarlierContinuation != nil }
 
@@ -1347,6 +1353,7 @@ import Foundation
             if delaysEarlierMessages {
                 await withCheckedContinuation { delayedEarlierContinuation = $0 }
             }
+            if !earlierErrors.isEmpty { throw earlierErrors.removeFirst() }
             guard let page = earlierPages[cursor] else { throw PiRuntimeError.invalidProtocolResponse }
             return page
         }
@@ -1638,7 +1645,7 @@ import Foundation
             freshSessionStarts.append(startsFreshSession)
             let stream: AsyncThrowingStream<ChatTurnEvent, any Error>
             do {
-                if startsFreshSession, delaysFreshSessionStart, freshSessionStarts.filter({ $0 }).count == 1 {
+                if startsFreshSession, delaysFreshSessionStart, freshSessionStarts.filter(\.self).count == 1 {
                     await withCheckedContinuation { delayedSendContinuation = $0 }
                     try Task.checkCancellation()
                 }

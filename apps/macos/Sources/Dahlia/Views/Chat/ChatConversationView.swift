@@ -1,59 +1,5 @@
 import SwiftUI
 
-/// Only this reloadable window is built and mounted; the session keeps the complete loaded history.
-struct ChatConversationWindow {
-    static let pageSize = 40
-    private var selection: Range<Int>?
-    /// Prepending preserves existing pages, including partial pages from earlier fetches.
-    private var prefixPageEnds: [Int] = []
-
-    func range(messageCount: Int) -> Range<Int> {
-        if let selection {
-            let end = min(selection.upperBound, messageCount)
-            return min(selection.lowerBound, end) ..< end
-        }
-        let origin = prefixPageEnds.last ?? 0
-        let start = messageCount > origin ? origin + (messageCount - origin - 1) / Self.pageSize * Self.pageSize : max(
-            0,
-            messageCount - Self.pageSize
-        )
-        return start ..< messageCount
-    }
-
-    mutating func earlier(messageCount: Int) {
-        let end = range(messageCount: messageCount).lowerBound
-        guard end > 0 else { return }
-        let origin = prefixPageEnds.last ?? 0
-        let start = end <= origin ? prefixPageEnds.last(where: { $0 < end }) ?? 0 : max(origin, end - Self.pageSize)
-        selection = start ..< end
-    }
-
-    mutating func later(messageCount: Int) {
-        let start = range(messageCount: messageCount).upperBound
-        guard start < messageCount else { return }
-        let end = prefixPageEnds.first(where: { $0 > start }) ?? min(start + Self.pageSize, messageCount)
-        selection = end == messageCount ? nil : start ..< end
-    }
-
-    /// Returns whether the newly inserted page was selected and needs a new scroll identity.
-    mutating func completeHistoryRequest(
-        previousFirstMessageID: String?, messages: [ChatMessage], selectionUnchanged: Bool
-    ) -> Bool {
-        guard let previousFirstMessageID,
-              let added = messages.firstIndex(where: { $0.id == previousFirstMessageID }), added > 0 else { return false }
-        let newEnds = Array(stride(from: Self.pageSize, to: added, by: Self.pageSize)) + [added]
-        prefixPageEnds = newEnds + prefixPageEnds.map { $0 + added }
-        if let current = selection { selection = (current.lowerBound + added) ..< (current.upperBound + added) }
-        guard selectionUnchanged else { return false }
-        // At the requesting page's shifted position, its immediate predecessor is the new history.
-        earlier(messageCount: messages.count)
-        return true
-    }
-
-    mutating func earliest() { selection = 0 ..< (prefixPageEnds.first ?? Self.pageSize) }
-    mutating func latest() { selection = nil }
-}
-
 /// Context immediately before a page. Cache by boundary identity, so token updates never scan off-page history.
 struct ChatConversationPageContext {
     struct Key: Equatable {
@@ -77,7 +23,7 @@ struct ChatConversationPageContext {
 /// their approvals) and carries out what the page asks for.
 struct ChatConversationView: View {
     let conversationID: ChatSessionID
-    let messages: [ChatMessage]
+    @Bindable var session: ChatSessionModel
     let showsStandaloneThinking: Bool
     let meetingNamesByID: [UUID: String]
     let meetingReferencesByID: [UUID: ChatMeetingReference]
@@ -85,7 +31,7 @@ struct ChatConversationView: View {
     let hasStoredEarlierMessages: Bool
     let isLoadingEarlierMessages: Bool
     let canLoadEarlierMessages: Bool
-    let onLoadEarlierMessages: () async -> [ChatMessage]
+    let onLoadEarlierMessages: () async -> Void
     let parentThreadID: String?
     let currentRunID: UUID?
     /// The agent whose thread this is; its runs get a header with its avatar.
@@ -95,8 +41,6 @@ struct ChatConversationView: View {
     var meetingHoverCard: ((UUID) async -> MeetingSidebarHoverCard?)?
 
     @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
-    @State private var window = ChatConversationWindow()
-    @State private var pageRevision = 0
     @State private var cachedPageContext: ChatConversationPageContext?
     @State private var earlierMessagesTask: Task<Void, Never>?
     @State private var relatedThreads: [ChatThreadSummary] = []
@@ -105,6 +49,12 @@ struct ChatConversationView: View {
     @State private var deciding: Set<String> = []
     @State private var decisionError: String?
 
+    private var messages: [ChatMessage] { session.conversationMessages }
+    private var window: ChatConversationWindow {
+        get { session.conversationWindow }
+        nonmutating set { session.conversationWindow = newValue }
+    }
+
     private var relatedThreadsRevision: String {
         (parentThreadID ?? "") + coordinator.runtimeStates.map {
             "\($0.threadID):\($0.turnID):\($0.status):\($0.approvals.map(\.id).joined())"
@@ -112,11 +62,11 @@ struct ChatConversationView: View {
     }
 
     var body: some View {
-        let range = window.range(messageCount: messages.count)
+        let range = window.range
         let visibleMessages = Array(messages[range])
         let pageContext = ChatConversationPageContext.resolve(in: messages, before: range.lowerBound, cached: cachedPageContext)
         VStack(spacing: 0) {
-            if range.lowerBound > 0 || hasStoredEarlierMessages || range.upperBound < messages.count {
+            if range.lowerBound > 0 || hasStoredEarlierMessages || range.upperBound < messages.count || !window.isFollowingLatest {
                 HStack {
                     if range.lowerBound > 0 || hasStoredEarlierMessages {
                         Button(L10n.chatEarlierMessages, systemImage: "chevron.up") { showEarlier() }
@@ -126,16 +76,20 @@ struct ChatConversationView: View {
                     Spacer()
                     if range.upperBound < messages.count {
                         Button(L10n.chatLaterMessages, systemImage: "chevron.down") {
-                            window.later(messageCount: messages.count)
-                            pageRevision += 1
+                            window.later(in: messages)
                         }
+                    }
+                    if !window.isFollowingLatest {
+                        Button(L10n.chatLatestMessages, systemImage: "arrow.down.to.line") { window.latest(in: messages) }
+                            .labelStyle(.iconOnly)
+                            .help(L10n.chatLatestMessages)
                     }
                 }
                 .padding(.horizontal, ChatDesign.contentHorizontalPadding)
                 .padding(.vertical, 6)
             }
             ChatWebSurface(
-                contentID: PageID(conversation: conversationID, revision: pageRevision),
+                contentID: PageID(conversation: conversationID, revision: window.revision),
                 rows: rows(from: visibleMessages, pageContext: pageContext, showsThinking: range.upperBound == messages.count),
                 images: Dictionary(visibleMessages.flatMap(\.images).map { ($0.id, $0) }) { first, _ in first },
                 baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
@@ -148,8 +102,6 @@ struct ChatConversationView: View {
         .onChange(of: conversationID) {
             earlierMessagesTask?.cancel()
             earlierMessagesTask = nil
-            window = ChatConversationWindow()
-            pageRevision = 0
             cachedPageContext = nil
             relatedThreads = []
             relatedThreadsError = nil
@@ -201,22 +153,14 @@ struct ChatConversationView: View {
     }
 
     private func showEarlier() {
-        if window.range(messageCount: messages.count).lowerBound > 0 {
-            window.earlier(messageCount: messages.count)
-            pageRevision += 1
+        if window.range.lowerBound > 0 {
+            window.earlier(in: messages)
             return
         }
         guard hasStoredEarlierMessages, canLoadEarlierMessages, !isLoadingEarlierMessages, earlierMessagesTask == nil else { return }
-        let requestedRevision = pageRevision
-        let firstMessageID = messages.first?.id
         earlierMessagesTask = Task {
-            let updatedMessages = await onLoadEarlierMessages()
+            await onLoadEarlierMessages()
             guard !Task.isCancelled else { return }
-            if window.completeHistoryRequest(
-                previousFirstMessageID: firstMessageID, messages: updatedMessages, selectionUnchanged: pageRevision == requestedRevision
-            ) {
-                pageRevision += 1
-            }
             earlierMessagesTask = nil
         }
     }

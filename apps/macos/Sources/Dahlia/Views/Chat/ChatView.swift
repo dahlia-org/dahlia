@@ -89,7 +89,7 @@ struct ChatView: View {
                     } else {
                         ChatConversationView(
                             conversationID: session.id,
-                            messages: session.conversationMessages,
+                            session: session,
                             showsStandaloneThinking: session.showsStandaloneThinking,
                             meetingNamesByID: session.meetingNamesByID,
                             meetingReferencesByID: session.meetingReferencesByID,
@@ -97,10 +97,7 @@ struct ChatView: View {
                             hasStoredEarlierMessages: session.earlierMessagesCursor != nil,
                             isLoadingEarlierMessages: session.isLoadingEarlierMessages,
                             canLoadEarlierMessages: !session.isGenerating && !session.isRestoring,
-                            onLoadEarlierMessages: {
-                                await session.loadEarlierMessages()
-                                return session.conversationMessages
-                            },
+                            onLoadEarlierMessages: { await session.loadEarlierMessages() },
                             parentThreadID: session.backendThreadID,
                             currentRunID: session.runtimeState?.turnID,
                             agent: agent,

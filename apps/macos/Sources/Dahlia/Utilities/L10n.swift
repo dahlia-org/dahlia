@@ -3508,6 +3508,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var noRecentChats: String { String(localized: "No recent chats", bundle: bundle) }
     static var loadMore: String { String(localized: "Load more", bundle: bundle) }
     static var chatEarlierMessages: String { String(localized: "Earlier messages", bundle: bundle) }
+    static var chatLatestMessages: String { String(localized: "Latest messages", bundle: bundle) }
     static var chatLaterMessages: String { String(localized: "Later messages", bundle: bundle) }
     static var showChatFullScreen: String { String(localized: "Show chat full screen", bundle: bundle) }
     static var hideChat: String { String(localized: "Hide chat", bundle: bundle) }

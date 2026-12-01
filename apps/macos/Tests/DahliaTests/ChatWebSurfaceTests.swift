@@ -286,23 +286,25 @@
         func pagingKeepsTheBuiltSentAndMountedProjectionBoundedWhileStreaming() async throws {
             let harness = Harness()
             defer { harness.stop() }
-            let messages = (0 ..< 399).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "Answer \($0)") }
+            let messages = (0 ..< 400).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "Answer \($0)") }
             var window = ChatConversationWindow()
+            window.update(in: messages)
             func projected(_ source: [ChatMessage]) -> [ChatWebRow] {
-                ChatWebRowBuilder().rows(for: ChatConversationItem.build(from: Array(source[window.range(messageCount: source.count)])))
+                ChatWebRowBuilder().rows(for: ChatConversationItem.build(from: Array(source[window.range])))
             }
             for _ in 0 ..< 4 {
-                window.earlier(messageCount: messages.count)
+                window.earlier(in: messages)
             }
-            let olderRange = window.range(messageCount: messages.count)
+            let olderRange = window.range
             #expect(olderRange == 200 ..< 240)
             var streaming = messages
             streaming.append(ChatMessage(id: "stream", role: .assistant, text: "New", isStreaming: true))
-            #expect(window.range(messageCount: streaming.count) == olderRange)
+            #expect(window.range == olderRange)
             harness.show(projected(streaming))
             #expect(await harness.waitFor("document.querySelectorAll('#rows > .row').length === 40"))
             #expect(projected(streaming).count == 40)
-            window.latest()
+            window.latest(in: streaming)
+            window.update(in: streaming)
             harness.show(projected(streaming))
             #expect(await harness.waitFor("document.body.innerText.includes('New')"))
             for index in 1 ... 3 {
@@ -313,11 +315,39 @@
                 #expect(try await harness.webView.evaluateJavaScript("window.chatLastUpdate.rows.length") as? Int == 1)
                 #expect(try await harness.webView.evaluateJavaScript("document.querySelectorAll('#rows > .row').length") as? Int == 40)
             }
-            window.earliest()
-            #expect(window.range(messageCount: streaming.count) == 0 ..< 40)
-            window.later(messageCount: streaming.count)
-            #expect(window.range(messageCount: streaming.count) == 40 ..< 80)
-            #expect(messages.count == 399)
+            while window.range.lowerBound > 0 {
+                window.earlier(in: streaming)
+            }
+            let oldest = window.range
+            window.later(in: streaming)
+            #expect(window.range.lowerBound == oldest.upperBound)
+            #expect(messages.count == 400)
+        }
+
+        @Test
+        func promptAndReplyStayMountedAcrossTheFortyMessageBoundary() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            var source = (0 ..< 39).map { ChatMessage(id: "old-\($0)", role: .assistant, text: "Old \($0)") }
+            source.append(ChatMessage(id: "prompt", role: .user, text: "Keep this prompt visible"))
+            var window = ChatConversationWindow()
+            window.update(in: source)
+            func rows() -> [ChatWebRow] { ChatWebRowBuilder().rows(for: ChatConversationItem.build(from: Array(source[window.range]))) }
+            harness.show(rows())
+            #expect(await harness.waitFor("document.body.innerText.includes('Keep this prompt visible')"))
+            source.append(ChatMessage(id: "reply", role: .assistant, text: "", isStreaming: true))
+            window.update(in: source)
+            #expect(window.range == 1 ..< 41)
+            harness.show(rows())
+            #expect(await harness
+                .waitFor("document.querySelectorAll('#rows > .row').length === 40 && document.querySelector('[data-row-id=message-reply]') !== null"))
+            #expect(try await harness.webView.evaluateJavaScript("document.body.innerText.includes('Keep this prompt visible')") as? Bool == true)
+            source[source.count - 1].text = "Streaming reply"
+            harness.show(rows())
+            #expect(await harness
+                .waitFor("document.body.innerText.includes('Streaming reply') && document.body.innerText.includes('Keep this prompt visible')"))
+            #expect(try await harness.webView.evaluateJavaScript("window.chatLastUpdate.order.length") as? Int == 40)
+            #expect(try await harness.webView.evaluateJavaScript("window.chatLastUpdate.rows.length") as? Int == 1)
         }
 
         @Test

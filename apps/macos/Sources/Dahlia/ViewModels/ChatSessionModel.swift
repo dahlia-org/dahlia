@@ -20,8 +20,15 @@ final class ChatSessionModel: Identifiable {
     private(set) var intakeContext: ChatIntakeContext?
     private(set) var didStartBackendThread = false
     private(set) var title: String
-    private(set) var messages: [ChatMessage]
-    var preparingUserMessage: ChatMessage?
+    private(set) var messages: [ChatMessage] {
+        didSet { conversationWindow.update(in: conversationMessages) }
+    }
+
+    var preparingUserMessage: ChatMessage? {
+        didSet { conversationWindow.update(in: conversationMessages) }
+    }
+
+    var conversationWindow = ChatConversationWindow()
 
     var conversationMessages: [ChatMessage] {
         guard let preparingUserMessage else { return messages }
@@ -211,6 +218,7 @@ final class ChatSessionModel: Identifiable {
         self.contextProvider = contextProvider
         self.streamingUpdateInterval = streamingUpdateInterval
         self.usageTelemetryReporter = usageTelemetryReporter
+        conversationWindow.update(in: conversationMessages)
     }
 
     func slashCommands() async throws -> [ChatSlashCommand] {
@@ -334,6 +342,9 @@ final class ChatSessionModel: Identifiable {
     func loadEarlierMessages() async {
         guard !isReleased, !isGenerating, !isRestoring, !isLoadingEarlierMessages,
               let threadID = backendThreadID, let cursor = earlierMessagesCursor else { return }
+        let requestedRevision = conversationWindow.revision
+        let wasAtStart = conversationWindow.range.lowerBound == 0
+        let previousFirstID = conversationMessages.first?.id
         isLoadingEarlierMessages = true
         earlierMessagesError = nil
         defer { isLoadingEarlierMessages = false }
@@ -341,7 +352,12 @@ final class ChatSessionModel: Identifiable {
             let page = try await service.loadEarlierMessages(threadID: threadID, cursor: cursor)
             try Task.checkCancellation()
             guard !isReleased, !isGenerating, backendThreadID == threadID, earlierMessagesCursor == cursor else { return }
-            messages = ChatMessage.prependingHistory(page.messages, to: messages)
+            let updated = ChatMessage.prependingHistory(page.messages, to: messages)
+            let prepended = previousFirstID.flatMap { first in updated.firstIndex { $0.id == first } } ?? 0
+            let revealsEarlier = prepended > 0 && wasAtStart && conversationWindow.revision == requestedRevision
+            if revealsEarlier { conversationWindow.freeze(in: conversationMessages) }
+            messages = updated
+            if revealsEarlier { conversationWindow.earlier(in: conversationMessages) }
             earlierMessagesCursor = page.earlierCursor
         } catch is CancellationError {
             // Closing or switching a conversation cancels only its display projection.
