@@ -127,36 +127,11 @@ struct AgentInboxService: Sendable {
             }
             try source.save(db)
             if source.kind == "calendar" {
-                try Self.refreshAgendaNotes(source, in: db)
-                // Schedule changes cancel future reservations; arrived agendas remain decisions with their original time.
-                if !source.enabled {
-                    try db.execute(
-                        sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND occurredAt>?",
-                        arguments: [source.id, now]
-                    )
-                } else {
-                    if source.dailyAt != previous?.dailyAt {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'daily:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                    let options = source.sourceOptions
-                    let previousOptions = previous?.sourceOptions
-                    // Only schedule changes invalidate a weekly signal; other edits survive a failed refresh.
-                    if options.weeklyAt != previousOptions?.weeklyAt || options.weekday != previousOptions?.weekday {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'weekly:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                    if source.leadHours == nil {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'meeting:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                }
+                // Discard legacy reservations at the edit, even if always-on stays paused past their due time.
+                try db.execute(
+                    sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND occurredAt>?",
+                    arguments: [source.id, now]
+                )
             }
         }
     }

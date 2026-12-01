@@ -2323,7 +2323,8 @@
 "settings.agents.calendar.leadHours" = "何時間前に知らせるか";
 "settings.agents.calendar.scheduleHelp" = "アプリで有効なカレンダーを使います。会議の前は168時間未満で指定してください。";
 "settings.agents.calendar.invalidSchedule" = "毎日・週の初め・会議の前のどれかを選び、会議の前は0より大きく168時間未満で指定してください。";
-"settings.agents.calendar.dailyNote" = "今日のカレンダーを確認し、必要な準備や未回答の招待を判断してください。";
+"settings.agents.calendar.agendaNote" = "詳細はカレンダーで最新の予定を確認し、必要な準備や未回答の招待を判断してください。";
+"settings.agents.calendar.partialAgendaNote" = "選択中の一部のカレンダーを取得できていません。一覧と件数は取得できたカレンダーの分だけです。";
 "settings.agents.calendar.meetingNote" = "「%@」が近づいています。カレンダーで最新の予定を確認し、準備が必要か判断してください。";
 "settings.agents.alwaysOn.notes" = "補足";
 "settings.agents.alwaysOn.notesPlaceholder" = "任意。例: 請求書と契約の話を優先する";
@@ -2343,10 +2344,13 @@
 "settings.agents.slack.allNeedsChannels" = "参加していないチャンネルも読むときは、含めるチャンネルか補足を入力してください。";
 "settings.agents.calendar.weekly" = "週の初めに今週の予定を知らせる";
 "settings.agents.calendar.weekday" = "曜日";
-"settings.agents.calendar.weeklyNote" = "この合図から7日間のカレンダーを確認し、必要な準備や未回答の招待を判断してください。";
 "settings.agents.calendar.acceptedOnly" = "承諾した予定だけ";
-"settings.agents.calendar.acceptedOnlyHelp" = "会議の前の通知を、承諾した予定・自分が主催する予定・出席者のいない予定だけにします。仮承諾と未回答の予定は除きます。";
+"settings.agents.calendar.acceptedOnlyHelp" = "会議の前の通知と毎日・週の予定一覧を、承諾した予定・自分が主催する予定・出席者のいない予定だけにします。仮承諾と未回答の予定は除きます。";
 "settings.agents.calendar.acceptedOnlyNote" = "承諾した予定だけを対象にしてください。";
+"settings.agents.calendar.dailyAgenda" = "今日の予定（%d件）:";
+"settings.agents.calendar.weeklyAgenda" = "この合図から7日間の予定（%d件）:";
+"settings.agents.calendar.agendaMore" = "ほか%d件";
+"settings.agents.calendar.allDay" = "終日";
 "settings.agents.alwaysOn.promptPreview" = "プロンプトを見る";
 "settings.agents.alwaysOn.promptSince" = "<前回の取得位置>";
 
