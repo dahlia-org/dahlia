@@ -6,7 +6,8 @@ struct AgentMCPSettingsView: View {
     let onAdd: (AgentMCPProvider) -> Void
     /// Opens the direct server modal: nil adds one, a server edits it.
     let onEditDirect: (AgentMCPServer?) -> Void
-    @State private var collapsedProviderIDs: Set<String> = []
+    /// Direct servers open on first show; provider lists stay closed until opened.
+    @State private var expandedSectionIDs: Set<String> = [Self.directSectionID]
     @State private var query = ""
     @State private var serviceSignIn: (service: String, task: Task<Void, Never>)?
     /// Each provider's listing in progress, cancelled when the tab goes away.
@@ -243,16 +244,15 @@ struct AgentMCPSettingsView: View {
             || comment?.localizedCaseInsensitiveContains(query) == true
     }
 
-    /// Lists open until closed, so the switches show without a click.
     private func expansion(of provider: AgentMCPProvider) -> Binding<Bool> {
         expansion(ofID: provider.id)
     }
 
     private func expansion(ofID id: String) -> Binding<Bool> {
         Binding {
-            !collapsedProviderIDs.contains(id)
+            expandedSectionIDs.contains(id)
         } set: { isExpanded in
-            if isExpanded { collapsedProviderIDs.remove(id) } else { collapsedProviderIDs.insert(id) }
+            if isExpanded { expandedSectionIDs.insert(id) } else { expandedSectionIDs.remove(id) }
         }
     }
 
