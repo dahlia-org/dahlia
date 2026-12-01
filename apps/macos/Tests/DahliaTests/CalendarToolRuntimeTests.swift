@@ -53,9 +53,28 @@
                 try validate()
                 mutations += 1
             }
+
+            func respond(
+                _: String,
+                start _: Date?,
+                status _: CalendarEvent.ResponseStatus,
+                in _: Set<String>,
+                commit: (@Sendable (String) throws -> Void)?
+            ) async throws -> (event: CalendarEvent, revision: String) {
+                await gate?.wait()
+                let event = CalendarEvent(
+                    id: "event", calendarID: "home", calendarName: "Home", calendarColorHex: nil,
+                    platform: CalendarEventPlatform.macOSCalendar, platformId: "event", title: "Lunch",
+                    description: "", icalUid: nil, startDate: .now, endDate: .now, isAllDay: false, conferenceURI: nil
+                )
+                guard let commit else { return (event, "test-revision") }
+                try commit("test-revision")
+                mutations += 1
+                throw CancellationError()
+            }
         }
 
-        @Test(arguments: ["cancel", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete"])
+        @Test(arguments: ["cancel", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"])
         func calendarWritesRecheckActivityAfterPauseLookup(interruption: String, tool: String) async throws {
             let writer = CalendarMutationSpy()
             let snapshot = AgentCalendarSnapshot(providers: [.init(
@@ -70,7 +89,7 @@
             let write = Task {
                 try await fixture.service.calendarTool(tool, args: [
                     "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
-                    "title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                    "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
                 ], snapshot: snapshot, validateWrite: {
                     try PiChatService.validateUnattendedCalendarWrite(isPaused: {
                         // Transition while the synchronous lookup is in progress, before it returns an unpaused result.
@@ -87,7 +106,7 @@
             #expect(await writer.mutations == 0)
         }
 
-        @Test(arguments: ["stop", "pause", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete"])
+        @Test(arguments: ["stop", "pause", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"])
         func calendarWritesRecheckActivityAfterSnapshot(interruption: String, tool: String) async throws {
             for duringWrite in [false, true] {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
@@ -113,7 +132,7 @@
                     try await fixture.service.calendarTool(.object([
                         "name": .string(tool), "args": .object([
                             "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
-                            "title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                            "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
                         ]),
                     ]), threadID: threadID, processID: processID)
                 }

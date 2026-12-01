@@ -5,7 +5,7 @@ import Foundation
 /// and write Apple Calendar only: Google, signed in directly or through Databricks, is read-only.
 extension PiChatService {
     nonisolated static let calendarReadTools = ["calendar_event_list", "calendar_event_get", "calendar_freebusy_query"]
-    nonisolated static let calendarWriteTools = ["calendar_event_create", "calendar_event_update", "calendar_event_delete"]
+    nonisolated static let calendarWriteTools = ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"]
 
     /// A helper only reads the calendar, as it only reads threads.
     nonisolated static func calendarTools(_ profile: PiExecutionProfile, isChild: Bool) -> [String] {
@@ -66,7 +66,9 @@ extension PiChatService {
             try validateTurn()
             return try await calendarTool(
                 payload.objectValue?["name"]?.stringValue ?? "", args: payload.objectValue?["args"]?.objectValue ?? [:],
-                checkOnly: payload.objectValue?["checkOnly"]?.boolValue == true, snapshot: snapshot, validateTurn: validateTurn,
+                checkOnly: payload.objectValue?["checkOnly"]?.boolValue == true,
+                approvedRevision: payload.objectValue?["approvedRevision"]?.stringValue,
+                snapshot: snapshot, validateTurn: validateTurn,
                 validateWrite: validateWrite
             )
         } catch is CancellationError {
@@ -88,10 +90,11 @@ extension PiChatService {
         _ name: String,
         args: [String: JSONValue],
         checkOnly: Bool = false,
+        approvedRevision: String? = nil,
         now: Date = .now,
         snapshot preparedSnapshot: AgentCalendarSnapshot? = nil,
         validateTurn: () throws -> Void = {},
-        validateWrite: @Sendable () throws -> Void = { try Task.checkCancellation() }
+        validateWrite: @escaping @Sendable () throws -> Void = { try Task.checkCancellation() }
     ) async throws -> JSONValue {
         let snapshot: AgentCalendarSnapshot = if let preparedSnapshot { preparedSnapshot } else { await calendarSnapshot() }
         func text(_ key: String) -> String? { args[key]?.stringValue }
@@ -207,10 +210,37 @@ extension PiChatService {
                 validate: validateWrite
             )
             return .object(["success": .bool(true), "event": Self.calendarEventValue(event)])
-        case "calendar_event_update", "calendar_event_delete":
-            let calendars = try writableCalendars(provider: text("provider") ?? "")
+        case "calendar_event_update", "calendar_event_delete", "calendar_event_respond":
+            let provider = text("provider") ?? ""
+            let calendars = try writableCalendars(provider: provider)
             let id = text("event_id") ?? ""
-            let start = snapshot.events.first { AgentCalendarSnapshot.provider(for: $0) == text("provider") && $0.platformId == id }?.startDate
+            let start = snapshot.events.first { AgentCalendarSnapshot.provider(for: $0) == provider && $0.platformId == id }?.startDate
+            if name == "calendar_event_respond" {
+                guard let response = CalendarEvent.ResponseStatus(rawValue: text("response") ?? ""),
+                      [.accepted, .declined, .tentative].contains(response) else {
+                    throw AgentInboxService.Failure(message: "Respond with accepted, declined, or tentative.")
+                }
+                let commit: (@Sendable (String) throws -> Void)?
+                if checkOnly {
+                    commit = nil
+                } else {
+                    try validateTurn()
+                    commit = { revision in
+                        try validateWrite()
+                        guard approvedRevision == revision else {
+                            throw AgentInboxService.Failure(message: "This invitation has changed. List the events and approve the reply again.")
+                        }
+                    }
+                }
+                let (event, revision) = try await calendarWriter.respond(id, start: start, status: response, in: calendars, commit: commit)
+                if checkOnly {
+                    var preview = Self.calendarEventValue(event).objectValue ?? [:]
+                    preview["location"] = event.location.map(JSONValue.string) ?? .null
+                    preview["meeting_url"] = event.conferenceURI.map { .string($0.absoluteString) } ?? .null
+                    return .object(["success": .bool(true), "event": .object(preview), "revision": .string(revision)])
+                }
+                return .object(["success": .bool(true), "event": Self.calendarEventValue(event)])
+            }
             let change = try change()
             if checkOnly {
                 return try await .object([
