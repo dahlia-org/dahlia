@@ -33,9 +33,9 @@ final class SettingsToolService {
     init(
         catalog: [SettingsCatalogEntry] = SettingsCatalog.entries,
         models: @escaping @Sendable () async throws -> [AIModel] = { try await PiRuntimeService.shared.models(forceRefresh: false) },
-        agents: @escaping @Sendable () async throws -> [AgentRecord] = { try await PiChatService.shared.agentRecords() },
+        agents: @escaping @Sendable () async throws -> [AgentRecord] = { try PiChatService.shared.agentRecords() },
         changeAgent: @escaping @Sendable (String, @escaping @Sendable (inout AgentSettings) throws -> Void) async throws -> Void = {
-            try await PiChatService.shared.changeAgentSettings($0, $1)
+            try PiChatService.shared.changeAgentSettings($0, $1)
         },
         workspaceID: @escaping @MainActor () -> UUID? = { WorkspaceAISettingsModel.shared.workspaceID },
         show: @escaping @MainActor (SettingsCatalogEntry, AgentRecord?) -> Void = { entry, agent in

@@ -52,11 +52,11 @@ final class LiveCanvasCoordinator {
     }
 
     init(
-        queueRun: @escaping @Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID = { try await PiChatService.shared
+        queueRun: @escaping @Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID = { try PiChatService.shared
             .queueTranscriptRun(threadID: $0, input: $1, delivery: $2)
         },
-        runStatus: @escaping @Sendable (UUID) async -> String? = { await PiChatService.shared.runStatus($0) },
-        withdrawRuns: @escaping @Sendable (LiveCanvasTranscript.Delivery) async -> Void = { await PiChatService.shared.withdrawTranscriptRuns($0) }
+        runStatus: @escaping @Sendable (UUID) async -> String? = { PiChatService.shared.runStatus($0) },
+        withdrawRuns: @escaping @Sendable (LiveCanvasTranscript.Delivery) async -> Void = { PiChatService.shared.withdrawTranscriptRuns($0) }
     ) {
         self.queueRun = queueRun
         self.runStatus = runStatus
