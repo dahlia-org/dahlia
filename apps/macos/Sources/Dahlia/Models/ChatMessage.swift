@@ -66,7 +66,18 @@ struct ChatMessage: Identifiable, Equatable {
 
     /// A page boundary can split a call and its result. Keep one row at the call's original position.
     static func prependingHistory(_ earlier: [Self], to current: [Self]) -> [Self] {
+        mergingEarlierHistory(earlier, into: current).messages
+    }
+
+    struct HistoryMerge {
+        let messages: [ChatMessage]
+        let earlierCount: Int
+        let replacements: [String: String]
+    }
+
+    static func mergingEarlierHistory(_ earlier: [Self], into current: [Self]) -> HistoryMerge {
         var earlier = earlier
+        var replacements: [String: String] = [:]
         var positions: [UUID?: [String: (Int, Int)]] = [:]
         for message in earlier.indices {
             for tool in earlier[message].toolActivities.indices {
@@ -78,17 +89,22 @@ struct ChatMessage: Identifiable, Equatable {
         let current = current.compactMap { message -> Self? in
             var message = message
             let hadTools = !message.toolActivities.isEmpty
+            var replacementID: String?
             let runID = message.runID
             message.toolActivities.removeAll { activity in
                 guard let id = activity.callID, let (row, tool) = positions[runID]?[id] else { return false }
+                if replacementID == nil { replacementID = earlier[row].id }
                 earlier[row].toolActivities[tool] = activity.merging(earlier[row].toolActivities[tool])
                 earlier[row].endsWithToolActivity = true
                 return true
             }
-            if hadTools, message.toolActivities.isEmpty, message.text.isEmpty, message.reasoning.isEmpty { return nil }
+            if hadTools, message.toolActivities.isEmpty, message.text.isEmpty, message.reasoning.isEmpty {
+                replacements[message.id] = replacementID
+                return nil
+            }
             return message
         }
-        return earlier + current
+        return HistoryMerge(messages: earlier + current, earlierCount: earlier.count, replacements: replacements)
     }
 
     mutating func recordToolActivity(_ activity: ChatToolActivity) {

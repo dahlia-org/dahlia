@@ -479,10 +479,8 @@ import Foundation
             )
             let earlier = (0 ..< 39).map { ChatMessage(id: "earlier-\($0)", role: .notice(.info), text: "Earlier") }
             let messages = earlier + [request, notice, compaction, laterNotice, answer]
-            let pages = ChatConversationWindow.pageRanges(in: messages)
-            let visible = ChatConversationWindow().visibleRange(in: pages)
-            #expect(visible.lowerBound == 40)
-            let items = ChatConversationItem.build(from: Array(messages[visible]), showsRunHeaders: true)
+            // A loaded history page can start inside a run, after its request.
+            let items = ChatConversationItem.build(from: Array(messages[40...]), showsRunHeaders: true)
             let prefix: [ChatConversationItem] = [.message(notice), .message(compaction), .message(laterNotice)]
             #expect(items == prefix + [
                 streaming ? .running(id: runID.uuidString, startedAt: nil) : .work(id: answer.id, messages: [], duration: nil),
@@ -538,15 +536,11 @@ import Foundation
         }
 
         @Test
-        func loadedRunStaysOnOnePageAndMissingOpeningMessageOmitsDuration() throws {
+        func missingOpeningMessageOmitsDuration() throws {
             let runID = UUID.v7()
             let start = Date(timeIntervalSince1970: 1000)
-            let question = ChatMessage(role: .user, text: "Fix it", runID: runID, timestamp: start)
             let steps = (0 ..< 60).map { ChatMessage(id: "step-\($0)", role: .assistant, text: "Progress", runID: runID, timestamp: start) }
             let answer = ChatMessage(role: .assistant, text: "Done", runID: runID, timestamp: start.addingTimeInterval(60))
-            let next = ChatMessage(role: .user, text: "Next", runID: UUID.v7())
-            let messages = [question] + steps + [answer, next]
-            #expect(ChatConversationWindow.pageRanges(in: messages) == [0 ..< 62, 62 ..< 63])
             let items = ChatConversationItem.build(from: steps + [answer])
             guard case let .work(_, _, duration) = try #require(items.first) else {
                 Issue.record("Expected one work log")

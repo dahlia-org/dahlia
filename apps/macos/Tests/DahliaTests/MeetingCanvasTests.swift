@@ -608,21 +608,12 @@ import WebKit
     @Suite(.serialized)
     struct MeetingCanvasDisplayTests {
         @Test
-        func chatMarkdownPreservesAndHandlesTheCanvasLinkInThisApp() throws {
+        func chatHandsTheCanvasLinkToThisApp() {
             let meetingID = UUID.v7()
             let url = MeetingCanvasLink.url(meetingID: meetingID)
-            let markdown = try AttributedString(markdown: "[キャンバスを開く](\(url.absoluteString))")
-            #expect(markdown.runs.first?.link == url)
-            let view = ChatSelectableTextView.makeConfigured()
-            var opened: [UUID] = []
-            view.openAppLink = { link in
-                guard let id = MeetingCanvasLink.meetingID(from: link) else { return false }
-                opened.append(id)
-                return true
-            }
-            view.clicked(onLink: url, at: 0)
-            view.clicked(onLink: url.absoluteString, at: 0)
-            #expect(opened == [meetingID, meetingID])
+            // The chat page hands a clicked Canvas link to the app instead of loading it.
+            #expect(ChatWebSurface.decision(url: url, isMainFrame: true, isLinkClick: true) == .open(url))
+            #expect(MeetingCanvasLink.meetingID(from: url) == meetingID)
         }
 
         @Test

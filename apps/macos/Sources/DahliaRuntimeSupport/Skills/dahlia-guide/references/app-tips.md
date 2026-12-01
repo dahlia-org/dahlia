@@ -224,23 +224,25 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Google).
-- Chat replies leave space after Markdown tables before the following text. Copying the text omits this visual spacer
-  and separates table cells with tabs and rows with newlines. Fenced code blocks use the same gap without an extra
-  trailing table spacer.
+- The chat conversation is drawn in a separate WebKit process, so a long or fast reply never freezes the app or a
+  recording. If that process stops responding for 2 seconds while shown, the conversation reloads; reasoning, tools,
+  and other sections you opened close again.
+- Chat replies show Markdown tables, which scroll sideways when wide, and fenced code blocks with a copy button.
+  Raw HTML in a reply appears as text. Web and mail links open in their default app and Canvas links in Dahlia.
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
   previous unsent composer work, queued input, or active request accessible in a separate window.
+- Conversations display at most 40 messages. Latest view follows the most recent 40, keeping a prompt beside its reply when a new reply crosses a page boundary. Earlier messages / 前のメッセージ and Later messages / 次のメッセージ browse fixed history pages, including partial pages, without gaps or overlap on a round trip. Later keeps its page fixed even at the end; only Latest messages / 最新のメッセージ returns to following the live conversation. Stored-history loads and the error banner's Retry share the same session update: navigating during a load preserves the selected messages and scrolling when it finishes. Tool results folded into earlier calls keep the surviving messages in view; a reader waiting on the oldest page sees the last 40 rows of the fetched batch together, or the entire batch when shorter. Later returns to the adjacent surviving history. Failed or empty loads do not reset the page. Context dividers carry across page boundaries. Paging preserves the full conversation.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.
-- Meeting context dividers in chat use the same document icon as the Meeting header. Hover over the divider's
-  icon or title to see the sidebar's Meeting information card above or below it, including for a Meeting in
-  another Workspace, with its Project icon and color. You can also activate the divider as a button with the
-  keyboard or VoiceOver; the details remain open until dismissed with Close or Escape, and VoiceOver can read
-  the metadata. Each activation loads fresh details and shows progress. If a Meeting has been deleted or cannot
-  be loaded, explicit activation shows “Meeting unavailable” with the same Close and Escape actions.
-  Project dividers and unsaved Meeting drafts do not show a Meeting information card.
+- Meeting context dividers in chat use the same document icon as the Meeting header. Click the divider's icon or
+  title to see the sidebar's Meeting information card below it, including for a Meeting in another Workspace, with
+  its Project icon and color. Each click loads fresh details and shows progress; a Meeting that has been deleted or
+  cannot be loaded shows “Meeting unavailable”. Clicking elsewhere or pressing Escape closes the card. Project
+  dividers and unsaved Meeting drafts do not show a card. A Meeting badge in your own message shows its name and
+  recording date when clicked.
 - Back / 戻る and Forward / 進む track the main area's locations, including chats opened from Tasks, notifications,
   and learning Settings. They do not track side-panel changes or change whether the panel is open. Full-screen Chat
   temporarily hides the panel; leaving it restores the previous open or closed state. Switching Workspaces keeps chat

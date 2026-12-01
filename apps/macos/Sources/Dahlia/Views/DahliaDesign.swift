@@ -3,7 +3,7 @@ import SwiftUI
 
 enum DahliaDesign {
     enum Button {
-        enum InteractionState {
+        enum InteractionState: CaseIterable {
             case normal
             case hovered
             case pressed
@@ -80,15 +80,26 @@ enum DahliaDesign {
         )
     }
 
+    /// One instance per state. A dynamic `NSColor` compares by identity, so a new one on every body evaluation never equals the
+    /// last; every button and switch then reported a changed style on each pass, and a settings page could stop converging and
+    /// hang the main thread.
     static func primaryButtonBackgroundColor(for state: Button.InteractionState) -> Color {
-        Color(nsColor: primaryButtonBackgroundNSColor(for: state))
+        primaryButtonBackgroundColors[state]!
     }
+
+    private static let primaryButtonBackgroundColors = Dictionary(uniqueKeysWithValues: Button.InteractionState.allCases.map {
+        ($0, Color(nsColor: primaryButtonBackgroundNSColor(for: $0)))
+    })
 
     static let primaryButtonForegroundColor = Color(nsColor: Accent.onFill)
     /// Orca's secondary button: the content background (white in light mode), set off by its border. Hover and press
-    /// move it toward the text color.
+    /// move it toward the text color. One instance per state, as for the primary button.
     static func secondaryButtonBackgroundColor(for state: Button.InteractionState) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
+        secondaryButtonBackgroundColors[state]!
+    }
+
+    private static let secondaryButtonBackgroundColors = Dictionary(uniqueKeysWithValues: Button.InteractionState.allCases.map { state in
+        (state, Color(nsColor: NSColor(name: nil) { appearance in
             var base = NSColor.controlBackgroundColor
             appearance.performAsCurrentDrawingAppearance { base = NSColor.controlBackgroundColor.usingColorSpace(.sRGB) ?? base }
             let fraction: CGFloat = switch state {
@@ -97,8 +108,8 @@ enum DahliaDesign {
             case .pressed: 0.10
             }
             return base.blended(withFraction: fraction, of: isDark(appearance) ? .white : .black) ?? base
-        })
-    }
+        }))
+    })
 
     static let primaryTextNSColor = adaptiveTextColor(
         light: NSColor(srgbRed: 26 / 255, green: 28 / 255, blue: 31 / 255, alpha: 1),

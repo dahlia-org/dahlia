@@ -99,6 +99,29 @@
             session.release()
         }
 
+        @Test
+        func blockedHistoryCanBeRequestedAgainWithoutChangingTheMessageProjection() async {
+            let older = ChatMessage(id: "older", role: .user, text: "Older")
+            let service = TestChatService(
+                mode: .complete,
+                earlierPages: ["older": .init(messages: [older], earlierCursor: nil)],
+                initialEarlierCursor: "older"
+            )
+            let session = session(service: service)
+            await session.restore()
+            let unchanged = session.messages
+            // The native button observes these availability flags, independently of web row updates.
+            session.isGenerating = true
+            await session.loadEarlierMessages()
+            #expect(await service.earlierRequests.isEmpty)
+            session.isGenerating = false
+            #expect(session.messages == unchanged)
+            await session.loadEarlierMessages()
+            #expect(await service.earlierRequests == ["older"])
+            #expect(session.messages == [older] + unchanged)
+            session.release()
+        }
+
         @Test(arguments: [false, true])
         func obsoleteOrCancelledPagesCannotMutateTheConversation(release: Bool) async {
             let service = TestChatService(
@@ -126,17 +149,6 @@
             #expect(session.earlierMessagesCursor == "older")
             #expect(!session.isLoadingEarlierMessages)
             session.release()
-        }
-
-        @Test
-        func anEarlierPageCanBeSelectedAfterPrependingAndReturnsToLatest() {
-            var window = ChatConversationWindow()
-            let messages = (0 ..< 80).map { ChatMessage(role: $0.isMultiple(of: 2) ? .user : .assistant, text: String($0)) }
-            let ranges = ChatConversationWindow.pageRanges(in: messages)
-            window.showEarliestMessages()
-            #expect(window.visibleRange(in: ranges) == 0 ..< 40)
-            window.showLaterMessages(in: ranges)
-            #expect(window.visibleRange(in: ranges) == 40 ..< 80)
         }
 
         private func session(service: TestChatService) -> ChatSessionModel {

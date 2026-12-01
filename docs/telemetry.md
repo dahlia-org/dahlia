@@ -75,7 +75,7 @@ Pi のインストール・更新失敗は `source=piInstallation` と上記の�
 
 検索索引・画像解析・検索設定の取得と再構築の失敗は、`source` と上記の固定 `errorCode` だけを送る。同じ処理 owner の存続中は同一 source・code の組を一度だけ記録し、録音による停止を含むキャンセルは送らない。モデル名、provider の応答、SQLite の SQL、生のエラー詳細は送らない。
 
-MainActor の応答停止は2通りで扱う。`MainActorHangMonitor` は専用スレッドから main queue の応答遅れだけを測り、他のスレッドを一時停止しない。250 ms 以上の停止を、スタックなしの `source=mainActorHang` と上記の固定タグで送る。同じ画面と長さ区分の組は1回の起動で1度だけ送り、前面になく録音中でもない間の遅れは送らない。2 秒以上の停止は SDK 既定の app hang 検出（`appHangTimeoutInterval` 2 秒）が全スレッドのスタックとともに送り、`beforeSend` が `hangSurface`、`recording`、`hangProcess` だけを付ける。SDK はスタック取得時に全スレッドを一時停止するので、録音の音声スレッドを止める頻度を増やさないよう、しきい値は下げない。WebContent プロセスの停止は `hangProcess=web`、`hangDuration=2s` で、画面ごとに1回の起動で1度だけ送る。画面名は固定値であり、会議名、本文、件数、正確な停止時間は送らない。
+MainActor の応答停止は2通りで扱う。`MainActorHangMonitor` は専用スレッドから main queue の応答遅れだけを測り、他のスレッドを一時停止しない。250 ms 以上の停止を、スタックなしの `source=mainActorHang` と上記の固定タグで送る。5 秒続いている停止は終わるのを待たず `hangDuration=5sPlus` で送り、強制終了で終わる停止も残す。同じ画面と長さ区分の組は1回の起動で1度だけ送り、前面になく録音中でもない間の遅れは送らない（続いている停止では、最後に応答した時点で前面だったかで判断する）。2 秒以上の停止は SDK 既定の app hang 検出（`appHangTimeoutInterval` 2 秒）が全スレッドのスタックとともに送り、`beforeSend` が `hangSurface`、`recording`、`hangProcess` だけを付ける。SDK はスタック取得時に全スレッドを一時停止するので、録音の音声スレッドを止める頻度を増やさないよう、しきい値は下げない。WebContent プロセスの停止は `hangProcess=web`、`hangDuration=2s` で、画面ごとに1回の起動で1度だけ送る。画面名は固定値であり、会議名、本文、件数、正確な停止時間は送らない。
 
 Sentry の PII、request、user、extra、自動 breadcrumb、network breadcrumb、失敗 HTTP request、performance trace は無効にする。`beforeBreadcrumb` でも許可カテゴリ以外を破棄する。スクリーンショット自体は送らず、既存のスクリーンショット表示診断では固定 bucket のみ許可する。
 

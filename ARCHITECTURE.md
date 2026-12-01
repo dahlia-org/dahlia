@@ -343,7 +343,7 @@ MainActor では、表示状態の反映と短い計算だけを行う。同期 
 | --- | --- |
 | メディアの詳細表示 | 画面の shell と利用可能な preview を先に示し、表示サイズに必要な詳細を後から更新する |
 | 長い文字起こし | 全件を常時 layout せず、SQLite を正本とした bounded window を表示する |
-| streaming Markdown | 更新ごとの全文再解析を避け、表示 projection を集約・制限する |
+| streaming Markdown | 解析と layout を MainActor の外（WebContent プロセス）で行い、変わったブロックだけを描き直す |
 | 検索、calendar refresh、候補取得 | 新しい要求で古い結果を無効化し、完了まで UI 操作を占有しない |
 
 ## Failure and Overload Policy
@@ -392,7 +392,7 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 | Capture hot path | Conforms | `AudioSourcePipeline.capture` と `AudioFrameRouter.route` は小さな lock と同期処理で構成され、per-frame task を作らない |
 | Immutable audio ingestion | Conforms | `SegmentedAudioSourceWriter.appendBuffer` は bounded queue を使い、overflow を明示的な recording error にする |
 | UI／persistence separation | Conforms | `enqueue` は suspension より前に durable ingress を確定する。逐次 recognition producer は MainActor を直接待たず、ライブ字幕は bounded relay への短い actor enqueue 後に独立して配送する |
-| Bounded UI projection | Conforms | preview と文字起こしは集約／window 化する。batch mode の一時的なライブ字幕は DB reload で復元できないため、100 event 上限で preview／translation を latest-wins にする専用 relay から `LiveCaptionStore` へ分離する。`LiveCaptionStore` は録音セッション中の履歴を保持する一方、overlay は最大 5 Hz で最新 1〜5 件だけを表示し、1 回の layout でパネルの高さを決める。reloadable な `TranscriptStore` projection だけを bounded UI lane に置く。文字起こしの行は WebContent プロセスで描画する（[送信と回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。streaming Markdown は完全な raw 本文を残しつつ、実行中 1 件と置換可能な最新 1 件へ解析要求を集約し、MainActor 外で parse する。会話の scroll 文脈では block layout を lazy 化し、固有サイズが必要な reasoning の開閉領域では eager layout を使う。完了済み cache は件数と byte cost で制限する |
+| Bounded UI projection | Conforms | preview と文字起こしは集約／window 化する。batch mode の一時的なライブ字幕は DB reload で復元できないため、100 event 上限で preview／translation を latest-wins にする専用 relay から `LiveCaptionStore` へ分離する。`LiveCaptionStore` は録音セッション中の履歴を保持する一方、overlay は最大 5 Hz で最新 1〜5 件だけを表示し、1 回の layout でパネルの高さを決める。reloadable な `TranscriptStore` projection だけを bounded UI lane に置く。文字起こしの行は WebContent プロセスで描画する（[送信と回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。AI チャットの会話も WebContent プロセスで描画し、stream 中は変わった行と、その中の変わったブロックだけを送り直す（[会話の契約](docs/spec/desktop/concurrency-and-projection.md#チャットの会話)） |
 | Realtime recognition backlog | Conforms (documented unbounded) | batch 音声がない realtime mode は再生成不能な入力を落とさない lossless queue、batch mode は bounded latest-wins を使う。長時間の Speech stall による process-wide memory exhaustion は保証対象外 |
 | Persistence overload | Gap (measurement-ready) | ingress／retry backlog の event count、text bytes、oldest age、queue／SQLite duration、retry backoff、single-flight write state と high-water を OSLog と test snapshot で取得できるが、queue policy と bounded implementation は未決定 |
 | Recording-start MainActor I/O | Conforms | `createNew`／`createAppending` が DB transaction を非同期実行し、MainActor は完了後の store／context 反映だけを行う |
@@ -401,7 +401,7 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 | Async surface | Conforms | `preparedCaptureFormat` は同期化し、未使用の非同期 no-op `endActiveRanges` は削除した |
 | Screenshot interactive scheduling | Conforms | overlay shell と既存 thumbnail を先に表示し、cacheable decode と非 cache の interactive decode を別 lane にする。decode は状態を持たないので並列に動き、一覧の decode が拡大表示の decode を待たせない。一覧と検索結果の thumbnail は content hash を鍵に符号化済みのバイト列を cache し（32 MB、約 1,500 枚）、内容が変わると鍵が変わる。検索結果で cache を再利用する場合も、現在の Workspace・画像の存在・接続先をメタデータで確認する。鍵を持たない呼び出しは decode 済み画像の cache と同一 miss の集約を使う。削除は両方の cache を無効化し、スクロールで外れたセルの要求は読み込み前に取り消す |
 | UI-lane isolation proof | Conforms | 停止した UI sink の解放前に audio acceptance と finalized persistence が進み、解放後に UI が追いつくことを回帰テストで検証する |
-| Process-wide isolation | Partial (rendering only) | 文字起こしの描画は WebContent プロセスで動き、その停止はアプリの MainActor を止めない（[回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。録音の helper process は導入せず、process-wide hang の証拠が得られた場合に、保証範囲の変更として判断する |
+| Process-wide isolation | Partial (rendering only) | 文字起こしと AI チャットの会話の描画は WebContent プロセスで動き、その停止はアプリの MainActor を止めない（[回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。録音の helper process は導入せず、process-wide hang の証拠が得られた場合に、保証範囲の変更として判断する |
 
 ## Remediation Plan
 

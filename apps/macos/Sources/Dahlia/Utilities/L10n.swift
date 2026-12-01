@@ -399,6 +399,9 @@ enum L10n { // swiftlint:disable:this type_body_length
         return String(format: String(localized: "chat.workedFor", bundle: bundle), locale: .current, chatElapsed(duration))
     }
 
+    /// "Working for %@" with the placeholder kept, for the chat page to fill as the time passes.
+    static var chatWorkingForTemplate: String { String(localized: "chat.workingFor", bundle: bundle) }
+
     static func chatWorkingFor(_ duration: TimeInterval) -> String {
         String(format: String(localized: "chat.workingFor", bundle: bundle), locale: .current, chatElapsed(duration))
     }
@@ -603,6 +606,15 @@ enum L10n { // swiftlint:disable:this type_body_length
     private nonisolated(unsafe) static var cachedBundle: Bundle = .appModule
     private nonisolated(unsafe) static var cachedLanguageRaw = ""
 
+    /// The language of localized controls, independently of the system's formatting locale.
+    nonisolated static var languageCode: String {
+        languageCode(for: UserDefaults.standard.string(forKey: AppLanguage.userDefaultsKey) ?? AppLanguage.system.rawValue)
+    }
+
+    nonisolated static func languageCode(for rawValue: String) -> String {
+        AppLanguage(rawValue: rawValue)?.lprojName ?? Bundle.appModule.preferredLocalizations.first ?? "ja"
+    }
+
     /// 選択された表示言語に対応する Bundle を返す。
     /// UserDefaults から直接読み取ることで @MainActor 制約を回避する。
     private nonisolated static var bundle: Bundle {
@@ -610,9 +622,7 @@ enum L10n { // swiftlint:disable:this type_body_length
         if rawValue == cachedLanguageRaw {
             return cachedBundle
         }
-        let resolved: Bundle = if let language = AppLanguage(rawValue: rawValue),
-                                  let lprojName = language.lprojName,
-                                  let path = Bundle.appModule.path(forResource: lprojName, ofType: "lproj"),
+        let resolved: Bundle = if let path = Bundle.appModule.path(forResource: languageCode(for: rawValue), ofType: "lproj"),
                                   let lprojBundle = Bundle(path: path) {
             lprojBundle
         } else {
@@ -3511,6 +3521,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var noRecentChats: String { String(localized: "No recent chats", bundle: bundle) }
     static var loadMore: String { String(localized: "Load more", bundle: bundle) }
     static var chatEarlierMessages: String { String(localized: "Earlier messages", bundle: bundle) }
+    static var chatLatestMessages: String { String(localized: "Latest messages", bundle: bundle) }
     static var chatLaterMessages: String { String(localized: "Later messages", bundle: bundle) }
     static var showChatFullScreen: String { String(localized: "Show chat full screen", bundle: bundle) }
     static var hideChat: String { String(localized: "Hide chat", bundle: bundle) }

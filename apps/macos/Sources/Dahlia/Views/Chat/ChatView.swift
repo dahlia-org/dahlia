@@ -89,7 +89,7 @@ struct ChatView: View {
                     } else {
                         ChatConversationView(
                             conversationID: session.id,
-                            messages: session.conversationMessages,
+                            session: session,
                             showsStandaloneThinking: session.showsStandaloneThinking,
                             meetingNamesByID: session.meetingNamesByID,
                             meetingReferencesByID: session.meetingReferencesByID,

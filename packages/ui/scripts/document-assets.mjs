@@ -17,11 +17,11 @@ for (const input of Object.keys(metadata.inputs).filter((name) => name.includes(
     folder = dirname(folder);
   }
   const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  const licenses = readdirSync(folder).filter((name) => /^licen[cs]e(?:\.|$)/i.test(name));
+  const licenses = readdirSync(folder).filter((name) => /^licen[cs]e(?:[.-]|$)/i.test(name));
   assert(licenses.length > 0, `Bundled dependency ${pkg.name} has no license file`);
   packages.set(`${pkg.name}@${pkg.version}`, licenses.sort().map((name) => readFileSync(join(folder, name), "utf8").trim()).join("\n\n"));
 }
-const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "canvas-icons.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
+const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "canvas-icons.global.js", "chat-surface.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
 // Lucide's canonical icon names (one module per name, aliases included) for the Swift validator of canvas/v1 `icon` keys.
 const lucide = join(dirname(require.resolve("lucide")), "../esm/icons");
 const iconNames = readdirSync(lucide).filter((name) => name.endsWith(".mjs")).map((name) => name.slice(0, -4)).sort();
