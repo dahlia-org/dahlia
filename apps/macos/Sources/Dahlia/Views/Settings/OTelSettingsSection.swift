@@ -16,7 +16,7 @@ struct OTelSettingsSection: View {
                     Text(option.name).font(.dahliaBody).tag(Optional(option.id))
                 }
             }
-            if model.selection?.databricksConnectionID != nil {
+            if model.selection != nil {
                 ForEach(OTelContent.allCases, id: \.self) { item in
                     Toggle(isOn: Binding(get: { model.content.contains(item) }, set: { model.setContent(item, isOn: $0) })) {
                         Text(item.title)

@@ -11,7 +11,6 @@
                 let kind = switch account {
                 case .google: "google"
                 case .databricks: "databricks"
-                case .dahlia: "dahlia"
                 }
                 try DahliaAccountConnectionRecord(
                     id: account.connectionID, origin: "https://workspace.example/\(account.connectionID)",

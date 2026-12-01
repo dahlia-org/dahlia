@@ -16,12 +16,11 @@ enum ProviderCapability: String, CaseIterable, Sendable {
 /// itself, so they are not provider accounts here.
 enum ProviderAccount: Hashable, Sendable {
     case databricks(connectionID: UUID)
-    case dahlia(connectionID: UUID)
     case google(connectionID: UUID)
 
     var connectionID: UUID {
         switch self {
-        case let .databricks(connectionID), let .dahlia(connectionID), let .google(connectionID): connectionID
+        case let .databricks(connectionID), let .google(connectionID): connectionID
         }
     }
 
@@ -33,7 +32,6 @@ enum ProviderAccount: Hashable, Sendable {
     var capabilities: Set<ProviderCapability> {
         switch self {
         case .databricks: [.model, .mcp, .calendar, .storage, .tracing]
-        case .dahlia: [.model, .tracing]
         case .google: [.calendar, .storage]
         }
     }
@@ -45,7 +43,6 @@ enum ProviderAccount: Hashable, Sendable {
         case let .databricks(connectionID):
             ProviderAccountDirectory.databricksConnections().first { $0.id == connectionID }?.piProviderID
                 ?? PiProviderConfiguration.legacyDatabricksProviderID
-        case .dahlia: "dahlia"
         case let .google(connectionID): "google-\(connectionID.uuidString)"
         }
     }
@@ -83,33 +80,13 @@ enum ProviderAccountDirectory {
             URL(string: connection.host).map { Connection(id: connection.id, workspaceURL: $0) }
         }
     }
-
-    /// Replaces the signed-in Dahlia connections for the current task, so tests never share the app's.
-    @TaskLocal static var dahliaConnections: [UUID]?
-    private static let signedInDahliaConnections = Mutex<[UUID]>([])
-
-    /// The Dahlia connection whose Gateway serves models: the oldest signed-in one.
-    static func dahliaConnectionID() -> UUID? {
-        // shortcut: Pi has one `dahlia` provider, so only the oldest signed-in connection serves models; name each
-        // connection's provider by its host when more than one Dahlia account can be signed in.
-        (dahliaConnections ?? signedInDahliaConnections.withLock { $0 }).first
-    }
-
-    /// Records the signed-in Dahlia connections, oldest first; true when they changed.
-    static func setSignedInDahliaConnections(_ ids: [UUID]) -> Bool {
-        signedInDahliaConnections.withLock { current in
-            defer { current = ids }
-            return current != ids
-        }
-    }
 }
 
 extension ProviderAccountDirectory {
-    /// The provider accounts the app's account uses: every Databricks connection, then the signed-in Dahlia account's
-    /// Gateway. Features ask for a capability instead of naming a connection.
+    /// The provider accounts the app's account uses: every Databricks connection, then every Google account. Features
+    /// ask for a capability instead of naming a connection.
     static var accounts: [ProviderAccount] {
         databricksConnections().map { .databricks(connectionID: $0.id) }
-            + [dahliaConnectionID().map { .dahlia(connectionID: $0) }].compactMap(\.self)
             + googleConnections().map { .google(connectionID: $0.id) }
     }
 

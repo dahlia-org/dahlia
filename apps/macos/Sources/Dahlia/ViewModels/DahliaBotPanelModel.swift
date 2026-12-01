@@ -149,31 +149,31 @@ final class DahliaBotPanelModel {
     }
 
     init(
-        loadAgent: @escaping @Sendable (String) async throws -> AgentRecord = { try await PiChatService.shared.agent($0) },
+        loadAgent: @escaping @Sendable (String) async throws -> AgentRecord = { try PiChatService.shared.agent($0) },
         saveAgentModel: @escaping @Sendable (String, AgentSettings.ModelUse, AgentSettings.ModelChoice, AgentSettings.ModelChoice) async throws
             -> Void = {
-                try await PiChatService.shared.setAgentModel($0, use: $1, model: $2.model, effort: $2.effort, expected: $3)
+                try PiChatService.shared.setAgentModel($0, use: $1, model: $2.model, effort: $2.effort, expected: $3)
             },
         saveSmartRouting: @escaping @Sendable (String, Bool) async throws -> Void = {
-            try await PiChatService.shared.setAgentSmartRouting($0, $1)
+            try PiChatService.shared.setAgentSmartRouting($0, $1)
         },
         saveLanguage: @escaping @Sendable (String, String?) async throws -> Void = {
-            try await PiChatService.shared.setAgentLanguage($0, $1)
+            try PiChatService.shared.setAgentLanguage($0, $1)
         },
         saveWorkerApprovalMethod: @escaping @Sendable (String, ChatApprovalMethod) async throws -> Void = {
-            try await PiChatService.shared.setAgentWorkerApprovalMethod($0, $1)
+            try PiChatService.shared.setAgentWorkerApprovalMethod($0, $1)
         },
         saveWorkerDeniedTools: @escaping @Sendable (String, [String]) async throws -> Void = {
-            try await PiChatService.shared.setAgentWorkerDeniedTools($0, $1)
+            try PiChatService.shared.setAgentWorkerDeniedTools($0, $1)
         },
         saveSoulFile: @escaping @Sendable (String, String) async throws -> Void = {
-            try await PiChatService.shared.saveBotSoul($0, $1)
+            try PiChatService.shared.saveBotSoul($0, $1)
         },
         loadTasks: @escaping @Sendable (String, Int) async throws -> TaskPage = {
-            try await PiChatService.shared.loadBotTasks($0, limit: $1)
+            try PiChatService.shared.loadBotTasks($0, limit: $1)
         },
         loadConnectorSettings: @escaping @Sendable () async -> (settings: AgentMCPSettings, providers: [AgentMCPProvider]) = {
-            await PiChatService.shared.loadBotConnectors()
+            PiChatService.shared.loadBotConnectors()
         }
     ) {
         self.loadAgent = loadAgent

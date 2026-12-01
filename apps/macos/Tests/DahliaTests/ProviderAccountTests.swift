@@ -86,7 +86,6 @@
         @Test
         func theAppsAccountMapsToTheProviderAccountsItsFeaturesUse() throws {
             let databricksID = UUID.v7()
-            let dahliaID = UUID.v7()
             let connection = try ProviderAccountDirectory.Connection(
                 id: databricksID,
                 workspaceURL: #require(URL(string: "https://dbc.cloud.databricks.com"))
@@ -100,21 +99,6 @@
                 }
                 // Database is defined for later; nothing offers it yet.
                 #expect(ProviderAccountDirectory.account(offering: .database) == nil)
-            }
-            // The signed-in Dahlia account's Gateway is a provider account of the app's account, after Databricks.
-            ProviderAccountDirectory.$connections.withValue([connection]) {
-                ProviderAccountDirectory.$dahliaConnections.withValue([dahliaID, .v7()]) {
-                    #expect(ProviderAccountDirectory.accounts == [.databricks(connectionID: databricksID), .dahlia(connectionID: dahliaID)])
-                    #expect(ProviderAccountDirectory.account(piProviderID: "dahlia") == .dahlia(connectionID: dahliaID))
-                    #expect(PiProviderConfiguration.bridgedProviderIDs.contains("dahlia"))
-                }
-            }
-            // Without Databricks, the Gateway serves models and nothing else.
-            ProviderAccountDirectory.$connections.withValue([]) {
-                ProviderAccountDirectory.$dahliaConnections.withValue([dahliaID]) {
-                    #expect(ProviderAccountDirectory.account(offering: .model) == .dahlia(connectionID: dahliaID))
-                    #expect(ProviderAccountDirectory.account(offering: .calendar) == nil)
-                }
             }
         }
 

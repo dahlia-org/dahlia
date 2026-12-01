@@ -62,7 +62,7 @@
                 targetID: child.id, caller: caller, turn: turn, input: "Work", requestID: "queued", arguments: arguments
             )
             if switched {
-                await collector.apply(.dahlia(connectionID: UUID()))
+                await collector.apply(.databricks(connectionID: UUID()))
                 await collector.waitForPreparation()
             }
             await fixture.service.scheduleRuns(accountID: AppAccount.key)

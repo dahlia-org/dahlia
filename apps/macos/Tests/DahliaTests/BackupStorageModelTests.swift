@@ -817,7 +817,6 @@ import GRDB
                 try await DatabricksCatalogSchema.save(DatabricksCatalogSchema("main.dahlia"), connectionID: id, repository: repository)
                 #expect(try await DatabricksCatalogSchema.load(connectionID: id, repository: repository)?.description == "main.dahlia")
                 #expect(ProviderAccount.databricks(connectionID: id).capabilities.contains(.storage))
-                #expect(!ProviderAccount.dahlia(connectionID: id).capabilities.contains(.storage))
             }
         }
     }

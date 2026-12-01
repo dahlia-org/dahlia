@@ -324,7 +324,7 @@ actor PiChatService: ChatServicing {
         userProfile: (@Sendable () async -> String)? = nil,
         mcpSettings: @escaping @Sendable () -> AgentMCPSettings = { AgentMCPSettings.load() },
         waitForIntakeTimeout: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(600)) },
-        calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { await AgentCalendarSnapshot.current() },
+        calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { AgentCalendarSnapshot.current() },
         fileAccessSettings: @escaping @Sendable () -> PiFileAccessSettings = { PiFileAccessSettings.load() },
         omnigentConnection: @escaping @Sendable () -> UUID? = { OmnigentService.connectionID() },
         prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { await LiveCanvasTranscript.attachingScreenshots($0) },
@@ -728,7 +728,7 @@ actor PiChatService: ChatServicing {
                     _ = try await connection.request("compact", fields)
                     try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
                 } catch {
-                    await self.setCompactionError(error.localizedDescription, threadID: threadID, runID: turn.id)
+                    self.setCompactionError(error.localizedDescription, threadID: threadID, runID: turn.id)
                 }
                 await connection.finishHandledPrompt(turnID: turn.wireID)
             }

@@ -170,7 +170,7 @@ extension GoogleCalendarStore {
     }
 }
 
-extension MacCalendarStore: CalendarEventSourceStore {
+extension MacCalendarStore {
     var source: CalendarSource { .macOS }
     var isLoaded: Bool { state == .loaded }
     var upcomingEventsPublisher: AnyPublisher<[CalendarEvent], Never> { $upcomingEvents.eraseToAnyPublisher() }

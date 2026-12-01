@@ -56,7 +56,6 @@ struct ChatModelPickerPanel: View {
 
     private func title(of providerID: String) -> String {
         if let subscription = PiSubscription(rawValue: providerID) { return subscription.displayName }
-        if providerID == "dahlia" { return L10n.dahliaAccount }
         let name = WorkspaceAISettingsModel.shared.databricksConnections
             .first { URL(string: $0.host).map(AgentMCPProvider.id(for:)) == providerID }?.name
         return name ?? L10n.unityGatewayHost(providerID)

@@ -18,7 +18,6 @@ struct CalendarProviderConnection: Identifiable, Equatable, Sendable {
         switch provider {
         case let .google(id): return .google(accountID: id)
         case let .databricks(id): return .databricks(connectionID: id)
-        case .dahlia: return nil
         }
     }
 }

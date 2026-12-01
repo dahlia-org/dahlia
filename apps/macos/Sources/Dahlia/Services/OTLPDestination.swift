@@ -90,19 +90,6 @@ extension ProviderAccount {
     /// The account's OTLP destination; Databricks creates its tables the first time. Nil when it receives none.
     func otlpDestination(session: URLSession = .shared, repository: MeetingRepository? = nil) async throws -> OTLPDestination? {
         switch self {
-        case let .dahlia(id):
-            guard let origin = try await (repository ?? MeetingRepository.providerAccounts()).fetchDahliaAccountConnection(id: id)
-                .flatMap({ URL(string: $0.origin) }) else { throw OTelDestinationError.notSignedIn }
-            // The Server forwards only the signals it has an endpoint for; the others are answered 404 and dropped.
-            return OTLPDestination(
-                account: self,
-                endpoints: Dictionary(uniqueKeysWithValues: OTLPSignal.allCases.map { signal in
-                    (signal, .init(url: origin.appending(path: "api/v1/\(signal.rawValue)"), headers: [:]))
-                }),
-                accessToken: { try await DahliaCloudTokenServiceRegistry.shared.validAccessToken(connectionID: id, forceRefresh: $0) },
-                resource: [:],
-                summary: nil
-            )
         case let .databricks(id):
             guard let host = ProviderAccountDirectory.databricksConnections().first(where: { $0.id == id })?.workspaceURL else {
                 throw OTelDestinationError.notSignedIn

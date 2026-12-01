@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/server-ci.yml"
       - "apps/server/**"
+      - "apps/macos/Sources/DahliaRuntimeSupport/Resources/PublicIDContract.json"
+      - "apps/macos/Sources/Dahlia/Models/SyncValidationLimits.generated.swift"
       - "packages/ui/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -18,6 +20,8 @@ on:
     paths:
       - ".github/workflows/server-ci.yml"
       - "apps/server/**"
+      - "apps/macos/Sources/DahliaRuntimeSupport/Resources/PublicIDContract.json"
+      - "apps/macos/Sources/Dahlia/Models/SyncValidationLimits.generated.swift"
       - "packages/ui/**"
       - "package.json"
       - "pnpm-lock.yaml"

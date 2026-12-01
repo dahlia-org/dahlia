@@ -6,11 +6,10 @@
 
 Pi の process は `pi-otel-exporter` で traces・metrics・logs を作り、アプリの OTel collector（`OTelCollector`）が 127.0.0.1 で受けて、選んだプロバイダーアカウントへ転送する。collector はアプリ自身の logs と metrics も同じ送信先へ送る。collector は MainActor の外の actor で、受信・送信・待機のどれも録音・保存・画面・Pi の実行を待たせない。
 
-送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続、サインイン済みの Dahlia account）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「データ → トレーシング」で選ぶ。Dahlia account のサインインの導線はこの機能では足さない（[accounts.md](accounts.md) の未確定事項）。
+送信先は capability `tracing` を持つプロバイダーアカウント（Databricks 接続）から1つ選ぶ。既定は「送信しない」。設定はこの Mac の `tracingAccount` に保存し、「データ → トレーシング」で選ぶ。
 
 | 送信先 | URL | ヘッダー | token |
 | --- | --- | --- | --- |
-| Dahlia account | `<origin>/api/v1/{traces,logs,metrics}` | なし | Dahlia account の token |
 | Databricks 接続 | `<workspace>/api/2.0/otel/v1/{traces,logs,metrics}` | `X-Databricks-UC-Table-Name: <signal のテーブル>` | 接続の `all-apis` の token |
 
 Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者のサインインからテーブル単位の token を取れないので使わない（2026-11-29 に実 workspace で確認）。logs と metrics をこの受け口に送るのは文書にない使い方である。
@@ -45,7 +44,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 | `OTEL_EXPORTER_OTLP_HEADERS` | `authorization=Bearer <process ごとの合言葉>`。ツールが動かすコマンドからは隠す |
 | `OTEL_SERVICE_NAME` | `dahlia-desktop-pi` |
 | `OTEL_RESOURCE_ATTRIBUTES` | `dahlia.pi.mode`、`dahlia.pi.profile`、`agent.harness.source`、Databricks なら `user.id` |
-| `OTEL_LOG_USER_PROMPTS`、`OTEL_LOG_ASSISTANT_RESPONSES`、`OTEL_LOG_TOOL_DETAILS`、`OTEL_LOG_TOOL_CONTENT` | 「データ → トレーシング」の4つのスイッチ（この Mac に保存、既定はオフ）を `1` か `0` で。内容の設定は Databricks の送信先だけに適用し、Dahlia Server の受け口には常に `0` を渡す。要約とスクリーンショット解析・選択の `chat` span にも入力と応答のスイッチを適用し、ツールのスイッチは `0` |
+| `OTEL_LOG_USER_PROMPTS`、`OTEL_LOG_ASSISTANT_RESPONSES`、`OTEL_LOG_TOOL_DETAILS`、`OTEL_LOG_TOOL_CONTENT` | 「データ → トレーシング」の4つのスイッチ（この Mac に保存、既定はオフ）を `1` か `0` で。要約とスクリーンショット解析・選択の `chat` span にも入力と応答のスイッチを適用し、ツールのスイッチは `0` |
 
 合言葉は process を閉じると取り消す。送信先がないときは読み込まず、環境も変えない。スイッチをオフにすると、そのスイッチをオンにして起動した process の要求は以後 200 を返して捨て、受信済みでも未送信の分は転送しない。再びオンにしても古い process とその待機分には適用しない。開いているスレッドは、次のターンの開始時に新しい設定で process を開き直す。
 
@@ -57,7 +56,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 - 受け口: `POST /v1/{traces,logs,metrics}`、`application/x-protobuf` だけ、`Content-Length` か chunked、本文は1要求 4 MiB まで、ヘッダーと chunk framing を含む受信バッファは 4 MiB + 64 KiB まで。合言葉がない・知らない要求は 401。送信先を替える前の合言葉、受けない signal、転送または待機の上限を超えた分は 200 を返して捨てる（エラーを返すと exporter が持ち続けるため）。
 - 待機は Pi の分とアプリの分を合わせて 4 MiB まで。超えた分は捨てて件数を数える。5秒ごとに signal ごとに、1要求 1 MiB までまとめて送る（protobuf の連結は同じ要求の結合になる）。失敗は再送せず捨てる。401 のときだけ token を強制更新して1回やり直す。
-- 送信先、その `catalog.schema`、接続の追加・削除、Dahlia account のサインインが変わると、送信先を作り直す。前の送信先の待機と送信中の要求を捨て、前に起動した Pi の process の記録は以後どこにも送らない。
+- 送信先、その `catalog.schema`、接続の追加・削除が変わると、送信先を作り直す。前の送信先の待機と送信中の要求を捨て、前に起動した Pi の process の記録は以後どこにも送らない。
 - 送信先の準備 Task は collector が所有する。設定画面を閉じても準備を続け、同じ設定で再表示してもやり直さない。送信先・認証・schema の変更と明示的な再試行は前の準備を取り消す。
 - 状態（signal ごとの直近の送信、失敗、捨てた件数、Databricks のテーブル）を設定画面に出す。HTTP 成功でも OTLP の部分拒否があれば失敗を表示し、再送しない。応答本文は 64 KiB まで読み、送信先のエラー自由文は表示しない。
 
@@ -77,7 +76,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## 未適合・未検証
 
-- 実アプリのチャット・要約・ワーカーの実行は Databricks への送信を確認した（2026-11-30）。Dahlia Server への送信と、要約の内容スイッチ変更後の実アプリでの送信は未確認。
+- 実アプリのチャット・要約・ワーカーの実行は Databricks への送信を確認した（2026-11-30）。要約の内容スイッチ変更後の実アプリでの送信は未確認。
 - 共有テーブルを後から使う利用者（所有者でも catalog の `ALL PRIVILEGES` の持ち主でもない利用者）が、どの付与で設定と書き込みを通せるか。
 - workspace の OTLP 受け口の logs と metrics は、AWS の1つの workspace でしか試していない。
 - Databricks では、実アプリのワーカーの `invoke_agent` が親の `execute_tool delegate_task` の下に入り、MLflow で1つの trace として表示された（2026-11-30）。

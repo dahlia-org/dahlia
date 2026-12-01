@@ -26,7 +26,7 @@ struct GoogleProviderAccountStorage: Sendable {
                 }
             },
             save: { account in
-                guard let queue = database() else { throw DahliaCloudError.credentialStorageFailed }
+                guard let queue = database() else { throw OAuthError.credentialStorageFailed }
                 try queue.write { db in
                     let previous = try DahliaAccountConnectionRecord.fetchOne(db, key: account.id)
                     try DahliaAccountConnectionRecord(
@@ -38,8 +38,8 @@ struct GoogleProviderAccountStorage: Sendable {
                 }
             },
             remove: { id in
-                guard let queue = database() else { throw DahliaCloudError.credentialStorageFailed }
-                try queue.write { db in
+                guard let queue = database() else { throw OAuthError.credentialStorageFailed }
+                _ = try queue.write { db in
                     try DahliaAccountConnectionRecord.filter(Column("kind") == "google").filter(Column("id") == id).deleteAll(db)
                 }
             }

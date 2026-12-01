@@ -181,12 +181,6 @@ final class DahliaImageBrokerServer: Sendable {
         } catch {
             let code: String = switch error {
             case let error as TextContentError: error.rawValue
-            case DahliaCloudError.noCredential, DahliaCloudError.authorizationDenied:
-                TextContentError.authorizationRequired.rawValue
-            case let DahliaCloudError.tokenRequestFailed(status) where [400, 401, 403].contains(status):
-                TextContentError.authorizationRequired.rawValue
-            case let error as SyncHTTPError where [401, 403].contains(error.status):
-                TextContentError.authorizationRequired.rawValue
             case let error as URLError where error.code == .notConnectedToInternet:
                 TextContentError.offline.rawValue
             default: "image_unavailable"

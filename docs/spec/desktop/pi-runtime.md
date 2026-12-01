@@ -163,7 +163,7 @@ Pi の codemode（未有効）の script は Pi の process 内の QuickJS で�
 - 要約は一時的な作業フォルダ（temporary cwd）で動き、生成の結果にかかわらず削除する。
 - 画像非対応・能力不明のモデルには画像を渡さず、テキストで続ける。
 - Dahlia は RPC の extension UI（`ctx.ui.input("dahlia:<method>")`）でだけ extension と通信する。token は要求ごとに stdin で渡し、config・環境変数・log に残さない。
-- Databricks の接続と Dahlia account の provider（`DAHLIA_PI_BRIDGED_PROVIDERS`）は、extension が pi-ai の `createProvider` で認証だけを持つ provider として登録し、使うたびに bridge の `token` で起動時の接続 ID に結び付いた credential を解決する。RPC の初期化応答までに設定が変わった起動は閉じてやり直す。別の接続へ切り替わった古い要求は拒否し、モデル一覧の取得先と credential も同じ接続に固定する。切り替え前に始めた一覧は新しい設定へ保存しない（モデルは `models.json` を重ねる。session 開始前の利用可否の確認には要求に使わない仮の値を返す）。`models.json` に key は書かない。
+- Databricks の接続の provider（`DAHLIA_PI_BRIDGED_PROVIDERS`）は、extension が pi-ai の `createProvider` で認証だけを持つ provider として登録し、使うたびに bridge の `token` で起動時の接続 ID に結び付いた credential を解決する。RPC の初期化応答までに設定が変わった起動は閉じてやり直す。別の接続へ切り替わった古い要求は拒否し、モデル一覧の取得先と credential も同じ接続に固定する。切り替え前に始めた一覧は新しい設定へ保存しない（モデルは `models.json` を重ねる。session 開始前の利用可否の確認には要求に使わない仮の値を返す）。`models.json` に key は書かない。
 - Unity AI Gateway の sign-in は、extension が OAuth の provider として登録する（[Unity AI Gateway の MCP](#unity-ai-gateway-の-mcp)）。モデルは Dahlia が `models.json` に書く。MCP の接続設定は `auth.provider` でその credential を要求ごとに使う（Pi の文書にない項目で、Pi 更新時に回帰確認する）。
 
 ### stdio
@@ -180,7 +180,7 @@ Pi の codemode（未有効）の script は Pi の process 内の QuickJS で�
 「アカウント」>「プロバイダー」で行う（セットアップツアーにも残す）。「プロバイダー」には、アカウント自身のサインインと、
 サインイン済みのサブスクリプション、追加した Databricks を並べ、それぞれに使い道（「モデル」「MCP」）のバッジを付ける（Databricks は両方）。サブスクリプションと
 Databricks は「プロバイダーを追加」のモーダルで選んで追加する。設定のモーダルは窓全体に重ねる。追加はアプリ側のサインインで、接続は `provider_accounts` の行になり、Keychain が認証を持つ。アプリのアカウントは、Pi のサブスクリプションと、すべての接続の Gateway のモデルを一覧に出す。接続の provider ID はその workspace のホスト名（ドットを含む）である。接続の追加・削除では Pi のプロセスを止めない。`models.json` を書き直し、新しく起動するプロセスから使う。待機中のチャットは閉じて次の送信で開き直し、実行中のチャットはそのターンが終わってから閉じる。
-表示名は Pi の名前に合わせる（`openai` は「OpenAI (ChatGPT subscription)」）。Dahlia account は自分の Server の provider だけを使う。
+表示名は Pi の名前に合わせる（`openai` は「OpenAI (ChatGPT subscription)」）。
 
 | 表示名 | Pi provider | 認証 |
 | --- | --- | --- |
@@ -188,7 +188,6 @@ Databricks は「プロバイダーを追加」のモーダルで選んで追加
 | Anthropic (Claude Pro/Max) | `anthropic` | Pi の OAuth |
 | Databricks | 接続の workspace のホスト名（各モデルが Unity AI Gateway の経路を持つ: Claude は anthropic、GPT は codex、GLM・Kimi は mlflow、Gemini は gemini）。接続ごとに別の provider になり、複数を同時に使える | `provider_accounts` の接続の Desktop OAuth を bridge |
 | Unity Gateway (ホスト名) | 接続がプロバイダーアカウントになる前に追加した workspace のホスト名（経路は Databricks と同じ。モデル名にホスト名の先頭の部分を付ける）。同じホストの接続を追加すると、その接続の bridge が優先される | Pi の OAuth（[Unity AI Gateway の MCP](#unity-ai-gateway-の-mcp)） |
-| Dahlia account | `dahlia`（Server の `/api/v1/responses`） | Dahlia token を bridge |
 
 Databricks のモデル一覧は Unity Catalog の `/api/2.1/unity-catalog/model-services?parent=schemas/system.ai` から作るので、
 Gateway に追加されたモデルはアプリの更新なしで出る。一覧は extension の `/databricks-model-services` が Pi の中で取り（プロバイダーアカウントの
@@ -206,8 +205,7 @@ Pi は起動時にしか `models.json` を読まないので、開いている�
 当たったものをファイル順に重ね、Gateway が返す画像入力、`models` のモデル個別の値の順に上書きする（各段はトップレベルの項目ごとに入れ替える）。
 テンプレートの経路（`baseUrl` と、Gateway の `supported_api_types` に要る `gatewayApi`）がないモデルと tool を呼べないモデルは出さない。
 並びは最初に当たったテンプレート、`models` の順、ID の降順。provider の `baseUrl` に workspace を記録する（各モデルは自分の経路で上書きする）。
-Dahlia account はサインイン時に Server の URL だけを記録し（network 不要）、
-モデル一覧の取得時に `/api/v1/models` を `models.json` に変換する。取得に失敗したら直前の一覧を保ち、空の一覧はキャッシュしない。
+以前の版が `models.json` に書いた Dahlia Server の `dahlia` provider は、次に `models.json` を書くときに消す。空の一覧はキャッシュしない。
 一覧は account ごとに1つの Pi 起動を同時の呼び出し元すべてで共有し、全員が取り消したときだけ止める。サインイン・サインアウト・
 プロバイダーアカウントの追加・削除・Gateway モデルの有効・無効の切り替えはキャッシュを捨て、`DahliaPiModelsDidChange` を通知する。それ以前に始まった取得の結果は
 保存も返却もせず、その呼び出し元は取得し直す（遅れて終わった古い一覧が新しい一覧を上書きしない）。設定・要約の確認・チャットのモデル選択は
@@ -220,7 +218,7 @@ Dahlia account はサインイン時に Server の URL だけを記録し（netw
 
 追加した workspace のモデルも、アカウント自身の Gateway と同じテンプレートで Unity Catalog の一覧から作り、その provider の項目として
 `models.json` に書く（一覧を取るのはサインイン済みの workspace だけ）。`models.json` を書くたびに Gateway の項目をまとめて作り直し、
-「プロバイダー」から外したときも書き直すので、外した workspace の項目は（サインアウトに失敗しても）すぐに消え、Gateway 以外の項目（Dahlia account の `dahlia`）は残る。
+「プロバイダー」から外したときも書き直すので、外した workspace の項目は（サインアウトに失敗しても）すぐに消える。
 
 「エージェント」>「モデル」ページは、各プロバイダーのモデルのオン・オフを設定する。要約生成と画像解析のモデル・フォールバックモデル・推論の強さ・まとめ方・画像解析のスイッチは「録音と文字起こし」のデータ処理の図で「要約生成」「画像認識」を選んで設定し、その下に選択肢を管理する「モデル」ページへのリンクを置く。要約生成・画像解析の設定リンクもこの図の「要約生成」を開く。AI による代理承認 (pi-auto-review) は「実行環境」>「プラグイン」タブで設定する。
 Databricks の接続があるときは、Gateway ごとのモデルも「コネクタ」と同じくプロバイダーの行の下に折りたたんで並べ、モデルごとのスイッチでオン・オフする。
@@ -228,7 +226,7 @@ Local Account の ChatGPT・Claude も同じくプロバイダー行の下でモ
 選択のないモデルは Claude Opus 5.5・Sonnet 5.5・Haiku 5.5、GPT 6.1 Sol・GPT 6.1 Terra・GPT 6 Luna だけをオンにし、保存した選択は再サインイン後も保つ。
 サブスクリプションは Pi の認証・カタログを変更せず、Dahlia がチャット・要約・画像解析などへ返す一覧を絞る。
 表示切替は Pi の一覧キャッシュを保ったまま `DahliaPiModelsDidChange` を通知する。
-全モデルをオフにしてもサインイン状態と設定の全モデル一覧を保ち、再びオンにできる。Dahlia account 自身のモデルは対象外。
+全モデルをオフにしてもサインイン状態と設定の全モデル一覧を保ち、再びオンにできる。
 Pi の `models.json` には
 モデルごとの有効・無効の項目がなく（`settings.json` の `enabledModels` は起動時の選択と切替の範囲だけで、`get_available_models` からは外さない）、
 Gateway の有効・無効の設定は `models.json` を編集する。オンのモデルだけを `models.json` に書くので、Pi が知るのもチャット・要約・画像解析が選べるのもそれだけになる。
