@@ -77,8 +77,8 @@
 
         @Test func calendarNotesNarrowToAcceptedMeetingsOnlyWhenAsked() {
             let narrowed = source(service: "", options: .init(acceptedOnly: true))
-            #expect(AgentSourcePrompt.weeklyNote(narrowed) == L10n.agentCalendarWeeklyNote + L10n.agentCalendarAcceptedOnlyNote)
-            #expect(AgentSourcePrompt.dailyNote(source(service: "")) == L10n.agentCalendarDailyNote)
+            #expect(AgentSourcePrompt.agendaInstruction(narrowed) == L10n.agentCalendarAgendaNote + L10n.agentCalendarAcceptedOnlyNote)
+            #expect(AgentSourcePrompt.agendaInstruction(source(service: "")) == L10n.agentCalendarAgendaNote)
         }
 
         @Test func optionsRoundTripThroughTheirColumn() throws {

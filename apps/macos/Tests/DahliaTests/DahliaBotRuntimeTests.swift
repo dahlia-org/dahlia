@@ -460,7 +460,7 @@
                 )
                 source.kind = "calendar"
                 source.leadHours = 24
-                try fixture.inbox.saveSource(source, now: now)
+                try fixture.inbox.saveSource(source)
                 let event = AgentEventRecord(
                     id: UUID.v7().uuidString, agentID: fixture.agentID, sourceID: source.id, key: "meeting:due", topic: nil, note: "Meeting",
                     ref: "{\"provider\":\"provider-a\"}", occurredAt: now.addingTimeInterval(-60),
@@ -468,7 +468,7 @@
                 )
                 try await db.write { try event.insert($0) }
                 source.enabled = false
-                try fixture.inbox.saveSource(source, now: now)
+                try fixture.inbox.saveSource(source)
                 await fixture.service.drainAlwaysOn(now: now)
                 #expect(try fixture.inbox.hasUndecidedEvents(now: now) == !disabled)
                 #expect(try await botRuns(fixture).isEmpty == disabled)
