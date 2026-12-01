@@ -418,8 +418,6 @@
 "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window." = "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window.";
 "%lld seconds" = "%lld seconds";
 "%lld%%" = "%lld%%";
-"Show Live Subtitles" = "Show Live Subtitles";
-"Hide Live Subtitles" = "Hide Live Subtitles";
 "Subtitles" = "Subtitles";
 "Live subtitles on" = "On";
 "Live subtitles off" = "Off";
@@ -451,6 +449,8 @@
 "canvas.live" = "Update Canvas";
 "recording.spokenLanguage" = "Language";
 "recording.spokenLanguage.help" = "Language for live transcription and live subtitles";
+"recording.screen.help" = "What to take screenshots of while recording: the entire desktop or one window. With several displays, pick the window";
+"recording.subtitles.help" = "Shows the speech of this recording as subtitles over the screen";
 "recording.live" = "Live";
 "canvas.live.help" = "Sends the confirmed speech and screenshots of this recording to an AI chat that updates the meeting’s canvas. The chat opens in the side panel, where you can join in. Recordings started with this on create a first draft with live transcription";
 "canvas.live.nextRecording" = "Available from the next recording";

@@ -1375,8 +1375,6 @@ enum L10n { // swiftlint:disable:this type_body_length
     ) }
     static func seconds(_ count: Int) -> String { String(localized: "\(count) seconds", bundle: bundle) }
     static func percent(_ count: Int) -> String { String(localized: "\(count)%", bundle: bundle) }
-    static var showLiveSubtitles: String { String(localized: "Show Live Subtitles", bundle: bundle) }
-    static var hideLiveSubtitles: String { String(localized: "Hide Live Subtitles", bundle: bundle) }
     static var liveSubtitles: String { String(localized: "Live Subtitles", bundle: bundle) }
     static var subtitles: String { String(localized: "Subtitles", bundle: bundle) }
     static var liveSubtitlesOnStatus: String { String(localized: "Live subtitles on", bundle: bundle) }
@@ -1446,6 +1444,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var liveCanvas: String { String(localized: "canvas.live", bundle: bundle) }
     static var spokenLanguage: String { String(localized: "recording.spokenLanguage", bundle: bundle) }
     static var spokenLanguageHelp: String { String(localized: "recording.spokenLanguage.help", bundle: bundle) }
+    static var screenSourceHelp: String { String(localized: "recording.screen.help", bundle: bundle) }
+    static var liveSubtitlesHelp: String { String(localized: "recording.subtitles.help", bundle: bundle) }
     static var recordingLive: String { String(localized: "recording.live", bundle: bundle) }
     static var liveCanvasHelp: String { String(localized: "canvas.live.help", bundle: bundle) }
     static var liveCanvasNextRecording: String { String(localized: "canvas.live.nextRecording", bundle: bundle) }

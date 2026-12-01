@@ -418,8 +418,6 @@
 "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window." = "共有領域を確実に判定できない場合は、選択した画面またはウィンドウ全体を使用します。";
 "%lld seconds" = "%lld 秒";
 "%lld%%" = "%lld%%";
-"Show Live Subtitles" = "ライブ字幕を表示";
-"Hide Live Subtitles" = "ライブ字幕を隠す";
 "Subtitles" = "字幕";
 "Live subtitles on" = "表示中";
 "Live subtitles off" = "非表示";
@@ -451,6 +449,8 @@
 "canvas.live" = "キャンバスの更新";
 "recording.spokenLanguage" = "認識言語";
 "recording.spokenLanguage.help" = "ライブ文字起こしとライブ字幕で使う言語";
+"recording.screen.help" = "録音中にスクリーンショットを撮る対象。デスクトップ全体か 1 つのウィンドウを選びます。複数のディスプレイを使うときはウィンドウを選んでください";
+"recording.subtitles.help" = "録音中の発話を字幕として画面に重ねて表示します";
 "recording.live" = "ライブ";
 "canvas.live.help" = "録音中の確定した発話とスクリーンショットを AI チャットに送り、会議のキャンバスを更新させます。チャットはサイドパネルに開き、途中で話しかけられます。オンで始めた録音では、ライブ文字起こしの初版を作成します";
 "canvas.live.nextRecording" = "次の録音から使えます";

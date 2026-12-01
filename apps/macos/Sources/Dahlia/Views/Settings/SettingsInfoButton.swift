@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// An info mark beside a settings label; hovering shows the help, and a click or VoiceOver opens it as a popover.
+/// An info mark beside a label; hovering, a click, or VoiceOver opens the help as a popover instead of the system tooltip.
 struct SettingsInfoButton: View {
     let help: String
     @State private var isPresented = false
 
     var body: some View {
-        Button { isPresented.toggle() } label: {
+        Button { isPresented = true } label: {
             Image(systemName: "info.circle")
                 .dahliaFixedSymbol()
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
         }
         .buttonStyle(.borderless)
-        .help(help)
+        .onHover { isPresented = $0 }
         .accessibilityLabel(help)
         .popover(isPresented: $isPresented) {
             Text(help)
