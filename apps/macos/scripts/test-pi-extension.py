@@ -1302,7 +1302,9 @@ def main():
     assert ("thread_launch", route) in bridge, bridge
     assert "INSIDE_MARKER" in results[2] and "soul_write" in results[3], results
     assert "only reads" in results[4] and "COMMAND_MARKER" not in results[4], results
-    assert [call for call in bridge if call[0] == "botTool"] == [("botTool", {"name": name, "args": args}) for name, args in bot_calls], bridge
+    assert [payload for method, payload in bridge if method == "botTool"] == [
+        {"name": name, "args": args, "reviewed": False, "reviewInput": args} for name, args in bot_calls
+    ], bridge
     assert not any(method == "approval" for method, _ in bridge), bridge
     # Bot file operations cannot use runtime read exceptions, alternate spellings or symlinks to leave home.
     denied = [("read", {"path": path}) for path in
