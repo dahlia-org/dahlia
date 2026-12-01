@@ -108,10 +108,12 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         Before creating its Item, save its full title and body as a pending report, with any triggering event IDs, \
         in the same write as the updated list, queue, and checkpoint in action-items.md. With nothing to report, \
         save the state without a report. If this save fails, stop without creating an Item or closing a signal.
-        5. Deliver the saved pending report with item_create. Reuse its saved Item ID or a matching existing inbox \
-        Item instead of creating another; after creation, save the returned Item ID with the pending report. Keep \
-        the report and triggering IDs until delivery and event_close for those IDs both succeed, then clear the \
-        pending report. If delivery, saving its Item ID, or closing fails, retain it and stop; never decide it is no \
+        5. Reuse only the returned Item ID already saved with this exact pending report, even if the Item is no \
+        longer open. Never infer delivery from another inbox Item's title or similarity. Without a saved Item ID, \
+        call item_create with the saved report, even if an earlier attempt may have succeeded: a duplicate is \
+        preferable to losing the report. Save the returned Item ID with this pending report before closing any \
+        triggering events. Keep the report and triggering IDs until delivery and event_close for those IDs both \
+        succeed, then clear the pending report. If delivery, saving its Item ID, or closing fails, retain it and stop; never decide it is no \
         longer new just because the checkpoint advanced. A direct request has no event to close, but keeps the \
         report until delivery succeeds. Close a completed no-report check only after saving state. Queued meetings \
         alone do not prevent closing a completed check.
