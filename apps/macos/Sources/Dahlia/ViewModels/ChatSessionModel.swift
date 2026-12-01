@@ -344,7 +344,6 @@ final class ChatSessionModel: Identifiable {
               let threadID = backendThreadID, let cursor = earlierMessagesCursor else { return }
         let requestedRevision = conversationWindow.revision
         let wasAtStart = conversationWindow.range.lowerBound == 0
-        let previousFirstID = conversationMessages.first?.id
         isLoadingEarlierMessages = true
         earlierMessagesError = nil
         defer { isLoadingEarlierMessages = false }
@@ -352,11 +351,11 @@ final class ChatSessionModel: Identifiable {
             let page = try await service.loadEarlierMessages(threadID: threadID, cursor: cursor)
             try Task.checkCancellation()
             guard !isReleased, !isGenerating, backendThreadID == threadID, earlierMessagesCursor == cursor else { return }
-            let updated = ChatMessage.prependingHistory(page.messages, to: messages)
-            let prepended = previousFirstID.flatMap { first in updated.firstIndex { $0.id == first } } ?? 0
-            let revealsEarlier = prepended > 0 && wasAtStart && conversationWindow.revision == requestedRevision
+            let merge = ChatMessage.mergingEarlierHistory(page.messages, into: messages)
+            let revealsEarlier = !page.messages.isEmpty && wasAtStart && conversationWindow.revision == requestedRevision
             if revealsEarlier { conversationWindow.freeze(in: conversationMessages) }
-            messages = updated
+            conversationWindow.reconcileHistory(merge, replacing: conversationMessages)
+            messages = merge.messages
             if revealsEarlier { conversationWindow.earlier(in: conversationMessages) }
             earlierMessagesCursor = page.earlierCursor
         } catch is CancellationError {

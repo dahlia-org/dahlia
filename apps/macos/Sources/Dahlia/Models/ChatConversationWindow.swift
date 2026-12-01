@@ -60,7 +60,25 @@ struct ChatConversationWindow {
         if let next, next.lowerBound == range.upperBound { target = next }
         earlierPages.append(current)
         select(target, in: messages)
-        if target == latestRange(in: messages), laterPages.isEmpty { selected = nil }
+    }
+
+    /// A tool-result row can disappear into its earlier call. Keep surviving rows on the reader's page;
+    /// use the call as its replacement only when the entire selected page was folded away.
+    mutating func reconcileHistory(_ merge: ChatMessage.HistoryMerge, replacing previous: [ChatMessage]) {
+        guard !merge.replacements.isEmpty else { return }
+        let available = Set(merge.messages.map(\.id))
+        func remap(_ page: Page) -> Page? {
+            guard let oldRange = resolve(page, in: previous) else { return nil }
+            let survivors = previous[oldRange].filter { available.contains($0.id) }
+            if let first = survivors.first, let last = survivors.last {
+                return Page(firstID: first.id, lastID: last.id)
+            }
+            guard let replacement = merge.replacements[page.firstID] else { return nil }
+            return Page(firstID: replacement, lastID: replacement)
+        }
+        if let page = selected { selected = remap(page) }
+        earlierPages = earlierPages.compactMap(remap)
+        laterPages = laterPages.compactMap(remap)
     }
 
     mutating func latest(in messages: [ChatMessage]) {
