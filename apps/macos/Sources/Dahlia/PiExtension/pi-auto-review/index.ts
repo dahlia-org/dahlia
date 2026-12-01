@@ -54,6 +54,8 @@
  * the calls a rule let run are only counted, by tool and rule, in one line per run; and a session T3 Code runs unreviewed
  * gets one line naming its mode. Past 5 MB it moves to pi-auto-review.jsonl.1, replacing the one before; if it cannot be
  * moved, nothing more is logged. A line over 16,000 characters keeps only the verdict. Off by default.
+ * A host that calls review() gets, with the verdict, a trace of the review: its time and each request to a model (what
+ * was asked, what came back, its tokens, its failure), for the host's own telemetry.
  * /auto-review-report drafts a GitHub issue for one of the last ten verdicts that looks wrong, with the reviewer's model
  * and effort and the triage settings it ran with: the user adds what should have happened, sees the whole draft, and it
  * opens in the browser, where nothing is sent until they submit it.
@@ -207,6 +209,36 @@ export interface Verdict {
 	tooLarge?: true;
 	/** The settings the review ran with, and who decided it, for /auto-review-report. */
 	setup?: { reviewer: string; effort: string; triage: string; by?: string };
+	/**
+	 * What the review did, for a host's trace: the time it took and each request to a model, in the order they began.
+	 * Absent when no model was asked. It is final: nothing in it changes after review() returns.
+	 */
+	trace?: { startTime: number; endTime: number; calls: ModelCall[] };
+}
+
+/**
+ * One request to a model during a review, grouped as an OpenTelemetry GenAI span groups its attributes: what was asked
+ * (gen_ai.request.*), what came back (gen_ai.response.*), its tokens (gen_ai.usage.*), and its failure (error.*). Times
+ * are epoch milliseconds. An error is a category, never the failure's words. `answers` is whatever the classifier's
+ * endpoint sent, unchecked, so it can hold text of the request (the user's messages, the tool call): a host exports it
+ * only from an endpoint it trusts, or leaves it out.
+ */
+export interface ModelCall {
+	/** "classify" is one request to the triage model (a review sends two at once), "review" one try of the reviewer. */
+	operation: "classify" | "review";
+	request: { model: string; provider?: string; effort?: string };
+	/** The classifier's answers as it sent them, which can hold text of the request, or the reviewer's stop reason. */
+	response?: { answers?: Record<string, unknown>; stopReason?: string };
+	/** As pi names it: `input`, `output`, and for a reviewer whatever else pi reports (`cacheRead`, `cost`, ...). */
+	usage?: Usage;
+	/**
+	 * Why the request failed, as OpenTelemetry's error.type: an HTTP status ("503"), "aborted" (the session's abort or
+	 * the deadline), "error" (the provider's), "unreadable_response", "unfinished" (the review went on without it), or
+	 * "_OTHER". The words of the failure are in the verdict's reason and warning.
+	 */
+	error?: { type: string };
+	startTime: number;
+	endTime: number;
 }
 
 const POLICY = `You are judging one planned tool call by an AI coding agent (pi) on the user's machine.
@@ -715,8 +747,9 @@ export function reviewer(ctx: ExtensionContext, own: Settings = configured()) {
 
 type Answers = Record<string, { choice?: string; probabilities?: Record<string, number>; probability?: number }>;
 type ClassifierContext = { state: object; questions: Record<string, { type: string }> };
-type Usage = { input?: number; output?: number };
-type Classify = (context: ClassifierContext, signal: AbortSignal) => Promise<{ answers: Answers; usage?: Usage }>;
+type Usage = { input?: number; output?: number; [key: string]: unknown };
+/** `sent` is the answers as the classifier sent them, for the trace, when `answers` is not. */
+type Classify = (context: ClassifierContext, signal: AbortSignal) => Promise<{ answers: Answers; sent?: Record<string, unknown>; usage?: Usage }>;
 
 /**
  * The triage model from autoReview.triage, when "enabled" is true: a classifier that lets routine calls run without
@@ -791,7 +824,7 @@ function forget(setting: string, key: Promise<string>) {
  * One System One request, POSTed to the endpoint with the API key, in the body pi sends TypeSafe. Its token counts are
  * returned as pi names them; Databricks publishes no price for OpenJev, so there is no cost.
  */
-async function systemOne(model: string, endpoint: string, keySetting: string | undefined, context: ClassifierContext, signal: AbortSignal): Promise<{ answers: Answers; usage?: Usage }> {
+async function systemOne(model: string, endpoint: string, keySetting: string | undefined, context: ClassifierContext, signal: AbortSignal): Promise<Awaited<ReturnType<Classify>>> {
 	const headers = new Headers({ "content-type": "application/json" });
 	const key = keySetting === undefined ? undefined : apiKey(keySetting);
 	if (key !== undefined) {
@@ -812,7 +845,8 @@ async function systemOne(model: string, endpoint: string, keySetting: string | u
 	const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ model, state: context.state, questions }), signal, redirect: "error" });
 	// A rejected key may have expired before its time: the next call runs the command again.
 	if ((response.status === 401 || response.status === 403) && keySetting !== undefined && key !== undefined) forget(keySetting, key);
-	if (!response.ok) throw new Error(`System One returned ${response.status}: ${clip(await response.text(), 200)}`);
+	// The status goes with it, for the trace, which takes none of the server's words.
+	if (!response.ok) throw Object.assign(new Error(`System One returned ${response.status}: ${clip(await response.text(), 200)}`), { status: response.status });
 	const { answers, usage } = (await response.json()) as { answers?: Record<string, { noul?: number; probability?: number }>; usage?: { input_tokens?: unknown; output_tokens?: unknown } };
 	// Only for the log, so a usage without a token count (null, from some gateways) is left out, not a triage failure, as
 	// pi's own System One client leaves it out.
@@ -820,6 +854,7 @@ async function systemOne(model: string, endpoint: string, keySetting: string | u
 	const [input, output] = [tokens(usage?.input_tokens), tokens(usage?.output_tokens)];
 	return {
 		answers: Object.fromEntries(Object.entries(answers ?? {}).map(([k, a]) => [k, { ...a, probability: a.probability ?? a.noul }])),
+		sent: answers ?? {},
 		...((input ?? output) !== undefined && { usage: { input, output } }),
 	};
 }
@@ -955,9 +990,16 @@ export async function review(ctx: ExtensionContext, toolName: string, input: unk
 	// What autoReview.log records of this review, filled in as it goes.
 	const record: { by?: string; triage?: object | string; reviewer?: Record<string, unknown> } = {};
 	const started = Date.now();
+	const calls: ModelCall[] = [];
+	// Copies, so a triage request still out when its sibling failed cannot change what the host was given.
+	const trace = (): Pick<Verdict, "trace"> => {
+		const endTime = Date.now();
+		if (calls.length === 0) return {};
+		return { trace: { startTime: started, endTime, calls: calls.map((call) => (call.endTime > 0 ? { ...call } : { ...call, endTime, error: { type: "unfinished" } })) } };
+	};
 	const done = (verdict: Verdict) => {
 		if (own.log === true) log(ctx, toolName, input, verdict, record, started);
-		return { ...verdict, setup: { ...setup, by: record.by } };
+		return { ...verdict, setup: { ...setup, by: record.by }, ...trace() };
 	};
 	if (model === undefined) return done(unreviewed(`Reviewer model not found (${spec ?? "none set, and no session model"}).`));
 	const lines = transcript(ctx.sessionManager.getBranch());
@@ -976,9 +1018,27 @@ export async function review(ctx: ExtensionContext, toolName: string, input: unk
 			// triage model raised it on reads when the user had asked it not to ask them, and lowered it on a call that
 			// does write such a rule (docs/triage-scope.md).
 			const { loosens, ...questions } = TRIAGE_QUESTIONS;
+			const { spec, classify } = triage;
+			const ask = async (context: ClassifierContext) => {
+				const call: ModelCall = { operation: "classify", request: { model: spec }, startTime: Date.now(), endTime: 0 };
+				calls.push(call);
+				try {
+					const answer = await classify(context, signal);
+					call.response = { answers: answer.sent ?? answer.answers };
+					if (answer.usage !== undefined) call.usage = answer.usage;
+					return answer;
+				} catch (error) {
+					// fetch rejects with the abort's reason, which can be null.
+					const status = (error as { status?: unknown } | null)?.status;
+					call.error = { type: typeof status === "number" ? String(status) : signal.aborted ? "aborted" : "_OTHER" };
+					throw error;
+				} finally {
+					call.endTime = Date.now();
+				}
+			};
 			const [main, flag] = await Promise.all([
-				triage.classify({ state, questions }, signal),
-				triage.classify({ state: { working_directory: state.working_directory, call: state.call }, questions: { loosens } }, signal),
+				ask({ state, questions }),
+				ask({ state: { working_directory: state.working_directory, call: state.call }, questions: { loosens } }),
 			]);
 			const answers = { ...main.answers, loosens: flag.answers.loosens };
 			// Both requests' tokens, when either reports them.
@@ -1006,11 +1066,12 @@ export async function review(ctx: ExtensionContext, toolName: string, input: unk
 			...tooLarge(`about ${tokens} tokens with the policy and transcript, over the ${Math.max(room, 0)} that ${setup.reviewer}'s ${model.contextWindow}-token window leaves after ${REVIEW_OUTPUT_TOKENS} for its answer`),
 			warning,
 			setup,
+			...trace(),
 		};
 	}
 	record.by = "reviewer";
 	record.reviewer = { model: spec ?? `${model.provider}/${model.id}`, effort: reasoning };
-	const verdict = await reviewWith(ctx, model, reasoning, prompt, record.reviewer);
+	const verdict = await reviewWith(ctx, model, reasoning, prompt, record.reviewer, calls);
 	return done(warning === undefined ? verdict : { ...verdict, warning });
 }
 
@@ -1104,7 +1165,7 @@ export function retryDelay(attempt: number, message: string): number {
  * transient failure is tried again while the deadline leaves room for the wait, and anything else, or the session's
  * abort, ends it. `record` gets its time, attempts, the failures retried, and token usage, for autoReview.log.
  */
-async function reviewWith(ctx: ExtensionContext, model: NonNullable<ExtensionContext["model"]>, reasoning: string, prompt: string, record: Record<string, unknown>): Promise<Verdict> {
+async function reviewWith(ctx: ExtensionContext, model: NonNullable<ExtensionContext["model"]>, reasoning: string, prompt: string, record: Record<string, unknown>, calls: ModelCall[]): Promise<Verdict> {
 	const timeout = AbortSignal.timeout(TIMEOUT_MS);
 	const signal = ctx.signal ? AbortSignal.any([timeout, ctx.signal]) : timeout;
 	const sent = Date.now();
@@ -1113,7 +1174,7 @@ async function reviewWith(ctx: ExtensionContext, model: NonNullable<ExtensionCon
 	try {
 		for (;;) {
 			attempts++;
-			const verdict = await reviewOnce(ctx, model, reasoning, prompt, signal, record);
+			const verdict = await reviewOnce(ctx, model, reasoning, prompt, signal, record, calls);
 			if (verdict.risk !== "unknown") return verdict;
 			const failure = verdict.reason;
 			if (timeout.aborted) return unreviewed(`Review failed: timed out (${TIMEOUT_MS / 1000} s, ${attempts} ${attempts === 1 ? "attempt" : "attempts"})`);
@@ -1155,9 +1216,15 @@ function reviewPrompt(cwd: string, lines: string[], toolName: string, input: unk
 }
 
 /** One request to the reviewer: its verdict, or a failure (risk "unknown") saying why. */
-async function reviewOnce(ctx: ExtensionContext, model: NonNullable<ExtensionContext["model"]>, reasoning: string, prompt: string, signal: AbortSignal, record: Record<string, unknown>): Promise<Verdict> {
+async function reviewOnce(ctx: ExtensionContext, model: NonNullable<ExtensionContext["model"]>, reasoning: string, prompt: string, signal: AbortSignal, record: Record<string, unknown>, calls: ModelCall[]): Promise<Verdict> {
 	// An earlier try's tokens must not pass as this one's when this one fails before any.
 	delete record.usage;
+	const call: ModelCall = { operation: "review", request: { model: model.id, provider: model.provider, effort: reasoning }, startTime: Date.now(), endTime: 0 };
+	calls.push(call);
+	const failed = (type: string, reason: string) => {
+		call.error = { type };
+		return unreviewed(reason);
+	};
 	try {
 		const maxTokens = Math.min(model.maxTokens || REVIEW_OUTPUT_TOKENS, REVIEW_OUTPUT_TOKENS);
 		// Pi adds thinking tokens for some APIs, then clamps them to the model cap; cap a copy to include both.
@@ -1178,13 +1245,17 @@ async function reviewOnce(ctx: ExtensionContext, model: NonNullable<ExtensionCon
 			.result();
 		// ponytail: the last attempt's tokens only, so a retried unreadable answer's cost goes unlogged.
 		record.usage = response.usage;
+		call.response = { stopReason: response.stopReason };
+		if (response.usage !== undefined) call.usage = response.usage as Usage;
 		if (response.stopReason === "error" || response.stopReason === "aborted") {
-			return unreviewed(`Review failed: ${response.errorMessage ?? response.stopReason}`);
+			return failed(response.stopReason, `Review failed: ${response.errorMessage ?? response.stopReason}`);
 		}
 		const text = response.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n");
-		return parseVerdict(text) ?? unreviewed(`Unreadable review: ${clip(text, 200)}`);
+		return parseVerdict(text) ?? failed("unreadable_response", `Unreadable review: ${clip(text, 200)}`);
 	} catch (error) {
-		return unreviewed(`Review failed: ${error instanceof Error ? error.message : String(error)}`);
+		return failed(signal.aborted ? "aborted" : "_OTHER", `Review failed: ${error instanceof Error ? error.message : String(error)}`);
+	} finally {
+		call.endTime = Date.now();
 	}
 }
 

@@ -303,7 +303,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   off by default and named as in Claude Code, add trace content: User prompts / ユーザープロンプト
   (`OTEL_LOG_USER_PROMPTS`), Agent answers / エージェントの回答 (`OTEL_LOG_ASSISTANT_RESPONSES`), Tool call details /
   ツール実行の詳細 (tool arguments, `OTEL_LOG_TOOL_DETAILS`), and Tool output / ツールの出力内容 (tool results,
-  `OTEL_LOG_TOOL_CONTENT`). Prompt and response switches also apply to summaries and screenshot analysis. Text that is off shows as `<REDACTED>`.
+  `OTEL_LOG_TOOL_CONTENT`). Prompt and response switches also apply to summaries and screenshot analysis. With AI review (Auto review), a reviewed tool call's span also shows the review's model calls and its verdict (`allow`, `deny`, or `failed`); the reason appears only with Agent answers on. Classifier metadata includes only known labels and numeric probabilities; extra text is discarded. Text that is off shows as `<REDACTED>`.
   A one-shot run keeps its prompt and final answer on a root that waits for all retries and reports the final outcome; each attempt is a child span. Enabling or disabling tools mid-turn preserves that trace. Input token totals include cache reads and writes.
   Turning a switch off discards unsent data from processes started with it on. Changes apply when the next chat turn starts.
   Databricks needs the account's catalog/schema; Dahlia shares the tables

@@ -213,6 +213,9 @@ test('agent writes follow the thread approval method: AI denials return to the m
   writeFileSync(reviewer, 'export const configured = () => true; export async function review(_ctx, _tool, input) { return input.note === "risky" ? { outcome: "deny", risk: "high", reason: "no" } : input.note === "fail" ? { outcome: "deny", risk: "unknown", reason: "down" } : { outcome: "allow", risk: "low", reason: "ok" }; }');
   const previous = process.env.DAHLIA_PI_AUTO_REVIEW;
   process.env.DAHLIA_PI_AUTO_REVIEW = reviewer;
+  const exporter = Symbol.for('pi-otel-exporter');
+  const evaluations = [];
+  globalThis[exporter] = { evaluation: (id, result) => evaluations.push({ id, result }) };
   try {
     const tools = [];
     const calls = [];
@@ -228,6 +231,16 @@ test('agent writes follow the thread approval method: AI denials return to the m
     const ctx = { sessionManager: { getBranch: () => [] } };
     const sent = () => calls.filter(call => call.name === 'botTool' && !call.args.reviewOnly).map(call => call.args.reviewed);
 
+    for (const [name, args] of [
+      ['soul_write', { text: 'Updated guidance' }],
+      ...['create', 'update', 'resume'].map(action => ['schedule', { action, note: 'n' }]),
+    ]) {
+      const id = `${name}-${args.action ?? 'write'}`;
+      await tools.find(tool => tool.name === name).execute(id, args, undefined, undefined, ctx);
+      assert.equal(evaluations.at(-1)?.id, id);
+      assert.equal(evaluations.at(-1)?.result.name, 'auto_review');
+    }
+    calls.length = 0;
     await schedule.execute('', { action: 'create', note: 'n' }, undefined, undefined, ctx);
     // A denial goes back to the model; a failed review reaches Dahlia unreviewed, which then asks the user.
     const blocked = await schedule.execute('', { action: 'create', note: 'risky' }, undefined, undefined, ctx);
@@ -244,6 +257,7 @@ test('agent writes follow the thread approval method: AI denials return to the m
     assert.deepEqual(calls.map(call => call.name), ['botTool']);
     assert.deepEqual(sent(), [false]);
   } finally {
+    delete globalThis[exporter];
     if (previous) process.env.DAHLIA_PI_AUTO_REVIEW = previous; else delete process.env.DAHLIA_PI_AUTO_REVIEW;
     rmSync(dir, { recursive: true, force: true });
   }

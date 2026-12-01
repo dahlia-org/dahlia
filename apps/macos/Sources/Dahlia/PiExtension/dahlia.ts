@@ -256,7 +256,7 @@ export default async function (pi: any) {
       blockedThisRun = true;
       return { block: true, reason };
     };
-    const approve = async (ctx: any, name: string, payload: any) => {
+    const approve = async (ctx: any, name: string, payload: any, toolCallId?: string) => {
       // Use the same native bounds and registered-server checks for AI, manual and Full access decisions.
       if (await bridge(ctx, "approvalCheck", payload) !== true) return block("This tool call cannot be approved.");
       // Dahlia owns the approval mode; asking per call applies a change made during the turn to the next tool.
@@ -267,7 +267,7 @@ export default async function (pi: any) {
         const model = await bridge(ctx, "reviewModel", {});
         // Only the reviewer sees earlier denials; a classifier cannot approve a workaround in this run.
         const triage = blockedThisRun ? null : await bridge(ctx, "reviewTriage", {});
-        const verdict = await reviewMCP(ctx, name, payload.arguments, model, triage);
+        const verdict = await reviewMCP(ctx, name, payload.arguments, model, triage, toolCallId);
         if (ctx.signal?.aborted) return block("MCP AI review was cancelled.");
         if (verdict.risk !== "unknown") return verdict.outcome === "allow" ? undefined : block(reviewDenial(verdict));
         reason = `MCP AI review failed: ${verdict.reason}`;
@@ -444,7 +444,7 @@ export default async function (pi: any) {
       if (omnigentTools.some((tool) => tool.name === name)) {
         return name === "omni_create_session"
           ? approve(ctx, name, { kind: "mcpToolCall", server: "omnigent", tool: name,
-            arguments: { ...event.input, workspace: env.DAHLIA_PI_OMNIGENT_WORKSPACE } })
+            arguments: { ...event.input, workspace: env.DAHLIA_PI_OMNIGENT_WORKSPACE } }, event.toolCallId)
           : undefined;
       }
 
@@ -488,7 +488,7 @@ export default async function (pi: any) {
         const payload = { kind: "mcpToolCall", server, tool: name.slice(`mcp__${server}__`.length), arguments: event.input };
         // The native preflight still refuses a stopped turn or a replaced process.
         if (isCanvas) return await bridge(ctx, "approvalCheck", payload) === true ? undefined : block("This tool call cannot be approved.");
-        return approve(ctx, name, payload);
+        return approve(ctx, name, payload, event.toolCallId);
       }
 
       return block("This tool is not available in Dahlia's chat.");

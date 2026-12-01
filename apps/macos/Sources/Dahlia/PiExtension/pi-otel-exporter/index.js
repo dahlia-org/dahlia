@@ -8239,6 +8239,115 @@ init_dist();
 
 // src/adapter.ts
 init_dist();
+
+// src/privacy.ts
+var genAI = [
+  "gen_ai.operation.name",
+  "gen_ai.request.model",
+  "gen_ai.provider.name",
+  "gen_ai.tool.name",
+  "gen_ai.tool.call.id",
+  "gen_ai.usage.input_tokens",
+  "gen_ai.usage.output_tokens",
+  "gen_ai.usage.cache_read.input_tokens",
+  "gen_ai.usage.cache_write.input_tokens",
+  "gen_ai.evaluation.name",
+  "gen_ai.evaluation.score.label"
+];
+var CONTENT = [
+  "gen_ai.input.messages",
+  "gen_ai.output.messages",
+  "gen_ai.tool.call.arguments",
+  "gen_ai.tool.call.result",
+  "gen_ai.evaluation.explanation",
+  "pi.classification.answers"
+];
+var coding = [
+  "outcome",
+  "duration_ms",
+  "executed",
+  "aborted",
+  "session.id",
+  "agent.harness.name",
+  "agent.harness.source",
+  ...genAI
+];
+var INFERENCE = ["chat", "classify", "review"];
+var SPANS = {
+  invoke_agent: coding,
+  ...Object.fromEntries(INFERENCE.map((operation) => [operation, coding])),
+  execute_tool: coding,
+  compaction: ["reason", "outcome"]
+};
+function spanKind(name, attributes) {
+  const operation = attributes["gen_ai.operation.name"];
+  return typeof operation === "string" && SPANS[operation] ? operation : name;
+}
+var EVENTS = {
+  "pi.coding.first_event": []
+};
+var METRICS = {
+  "pi.ai.tokens": ["provider", "model", "kind"],
+  "pi.ai.cost": ["provider", "model"],
+  "pi.otel.tool.attempts": ["tool", "phase", "outcome"],
+  "pi.otel.tool.duration": ["tool", "phase", "outcome"],
+  "pi.otel.export.errors": ["signal"],
+  "pi.coding.model.duration": ["provider", "model", "stop"],
+  "pi.coding.tool.results": ["tool", "outcome", "executed"],
+  "pi.coding.run.duration": ["outcome"],
+  "pi.coding.compaction": ["reason", "outcome"]
+};
+function valueSafe(value) {
+  return typeof value === "boolean" || typeof value === "number" && Number.isFinite(value) || typeof value === "string" && value.length <= 128 && /^[\w.:/@+\-=]+$/.test(value) && !/^(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|tskey-|eyJ)/.test(value);
+}
+function pick(attributes = {}, allowed) {
+  return Object.fromEntries(
+    allowed.flatMap((key) => {
+      const value = attributes[key];
+      return valueSafe(value) ? [[key, value]] : [];
+    })
+  );
+}
+function metricAttributes(name, attributes) {
+  return METRICS[name] ? pick(attributes, METRICS[name]) : void 0;
+}
+function eventAttributes(name, attributes) {
+  return EVENTS[name] ? pick(attributes, EVENTS[name]) : void 0;
+}
+function errorCategory(name) {
+  const category = name ?? "";
+  return ["provider_error", "tool_error", "compaction_error"].includes(category) ? category : "operation_error";
+}
+function safeSpan(span) {
+  const allowed = SPANS[spanKind(span.name, span.attributes)];
+  const category = typeof span.attributes["error.type"] === "string" ? errorCategory(span.attributes["error.type"]) : void 0;
+  return {
+    ...span,
+    name: allowed ? span.name : "operation",
+    spanContext: () => span.spanContext(),
+    resource: span.resource,
+    instrumentationScope: span.instrumentationScope,
+    startTime: span.startTime,
+    endTime: span.endTime,
+    duration: span.duration,
+    kind: span.kind,
+    attributes: {
+      ...pick(span.attributes, allowed ?? []),
+      ...allowed ? Object.fromEntries(CONTENT.flatMap((key) => typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])) : {},
+      ...INFERENCE.includes(spanKind(span.name, span.attributes)) && Array.isArray(span.attributes["gen_ai.response.finish_reasons"]) ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"].slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) } : {},
+      ...category ? { "error.type": category } : {}
+    },
+    status: { code: span.status.code },
+    // Never export the description, exception message or stack.
+    events: span.events.flatMap((event) => {
+      const attributes = eventAttributes(event.name, event.attributes ?? {});
+      return attributes ? [{ ...event, attributes }] : [];
+    }),
+    links: span.links.map((link) => ({ ...link, attributes: {} }))
+  };
+}
+
+// src/adapter.ts
 function isAttributeArray(value) {
   return Array.isArray(value);
 }
@@ -8395,7 +8504,8 @@ var OtelAdapter = class {
         {
           attributes: copy(options.attributes),
           links,
-          kind: options.attributes?.["gen_ai.operation.name"] === "chat" ? SpanKind.CLIENT : SpanKind.INTERNAL
+          startTime: options.startTime,
+          kind: INFERENCE.includes(String(options.attributes?.["gen_ai.operation.name"])) ? SpanKind.CLIENT : SpanKind.INTERNAL
         },
         parent
       );
@@ -8469,7 +8579,7 @@ var OtelAdapter = class {
         })
       );
       quiet(() => {
-        native.end();
+        native.end(options.endTime);
       });
     };
     let returned;
@@ -8492,108 +8602,6 @@ var OtelAdapter = class {
   }
 };
 
-// src/privacy.ts
-var genAI = [
-  "gen_ai.operation.name",
-  "gen_ai.request.model",
-  "gen_ai.provider.name",
-  "gen_ai.tool.name",
-  "gen_ai.tool.call.id",
-  "gen_ai.usage.input_tokens",
-  "gen_ai.usage.output_tokens",
-  "gen_ai.usage.cache_read.input_tokens",
-  "gen_ai.usage.cache_write.input_tokens"
-];
-var CONTENT = [
-  "gen_ai.input.messages",
-  "gen_ai.output.messages",
-  "gen_ai.tool.call.arguments",
-  "gen_ai.tool.call.result"
-];
-var coding = [
-  "outcome",
-  "duration_ms",
-  "executed",
-  "aborted",
-  "session.id",
-  "agent.harness.name",
-  "agent.harness.source",
-  ...genAI
-];
-var SPANS = {
-  invoke_agent: coding,
-  chat: coding,
-  execute_tool: coding,
-  compaction: ["reason", "outcome"]
-};
-function spanKind(name, attributes) {
-  const operation = attributes["gen_ai.operation.name"];
-  return typeof operation === "string" && SPANS[operation] ? operation : name;
-}
-var EVENTS = {
-  "pi.coding.first_event": []
-};
-var METRICS = {
-  "pi.ai.tokens": ["provider", "model", "kind"],
-  "pi.ai.cost": ["provider", "model"],
-  "pi.otel.tool.attempts": ["tool", "phase", "outcome"],
-  "pi.otel.tool.duration": ["tool", "phase", "outcome"],
-  "pi.otel.export.errors": ["signal"],
-  "pi.coding.model.duration": ["provider", "model", "stop"],
-  "pi.coding.tool.results": ["tool", "outcome", "executed"],
-  "pi.coding.run.duration": ["outcome"],
-  "pi.coding.compaction": ["reason", "outcome"]
-};
-function valueSafe(value) {
-  return typeof value === "boolean" || typeof value === "number" && Number.isFinite(value) || typeof value === "string" && value.length <= 128 && /^[\w.:/@+\-=]+$/.test(value) && !/^(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|tskey-|eyJ)/.test(value);
-}
-function pick(attributes = {}, allowed) {
-  return Object.fromEntries(
-    allowed.flatMap((key) => {
-      const value = attributes[key];
-      return valueSafe(value) ? [[key, value]] : [];
-    })
-  );
-}
-function metricAttributes(name, attributes) {
-  return METRICS[name] ? pick(attributes, METRICS[name]) : void 0;
-}
-function eventAttributes(name, attributes) {
-  return EVENTS[name] ? pick(attributes, EVENTS[name]) : void 0;
-}
-function errorCategory(name) {
-  const category = name ?? "";
-  return ["provider_error", "tool_error", "compaction_error"].includes(category) ? category : "operation_error";
-}
-function safeSpan(span) {
-  const allowed = SPANS[spanKind(span.name, span.attributes)];
-  const category = typeof span.attributes["error.type"] === "string" ? errorCategory(span.attributes["error.type"]) : void 0;
-  return {
-    ...span,
-    name: allowed ? span.name : "operation",
-    spanContext: () => span.spanContext(),
-    resource: span.resource,
-    instrumentationScope: span.instrumentationScope,
-    startTime: span.startTime,
-    endTime: span.endTime,
-    duration: span.duration,
-    kind: span.kind,
-    attributes: {
-      ...pick(span.attributes, allowed ?? []),
-      ...allowed ? Object.fromEntries(CONTENT.flatMap((key) => typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])) : {},
-      ...spanKind(span.name, span.attributes) === "chat" && Array.isArray(span.attributes["gen_ai.response.finish_reasons"]) ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"].slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) } : {},
-      ...category ? { "error.type": category } : {}
-    },
-    status: { code: span.status.code },
-    // Never export the description, exception message or stack.
-    events: span.events.flatMap((event) => {
-      const attributes = eventAttributes(event.name, event.attributes ?? {});
-      return attributes ? [{ ...event, attributes }] : [];
-    }),
-    links: span.links.map((link) => ({ ...link, attributes: {} }))
-  };
-}
-
 // src/coding.ts
 function modelAttributes(message) {
   return pick(
@@ -8601,13 +8609,13 @@ function modelAttributes(message) {
     ["gen_ai.request.model", "gen_ai.provider.name"]
   );
 }
-function active(parent, name, attributes = {}) {
+function active(parent, name, attributes = {}, times = {}) {
   let span;
   let finish;
   const completed = new Promise((resolve2) => {
     finish = resolve2;
   });
-  void parent.startSpan({ name, attributes }, (value) => {
+  void parent.startSpan({ name, attributes, ...times }, (value) => {
     span = value;
     return completed;
   }).catch(() => void 0);
@@ -8763,6 +8771,28 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
     compaction.end({ outcome });
     compaction = void 0;
   };
+  const stopOf = (reason = "") => ["stop", "length", "toolUse", "error", "aborted", "deferred", "pending"].includes(reason) ? reason : "unknown";
+  const usageOf = (usage, labels) => {
+    const attributes = {};
+    if (!usage) return attributes;
+    for (const [kind, key, attribute] of [
+      ["input", "input", "gen_ai.usage.input_tokens"],
+      ["output", "output", "gen_ai.usage.output_tokens"],
+      ["cache_read", "cacheRead", "gen_ai.usage.cache_read.input_tokens"],
+      ["cache_write", "cacheWrite", "gen_ai.usage.cache_write.input_tokens"]
+    ]) {
+      const value = usage[key];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        tokens.add(value, { ...labels, kind });
+        if (kind !== "input") attributes[attribute] = value;
+      }
+    }
+    const inputs = [usage.input, usage.cacheRead, usage.cacheWrite].filter((value) => typeof value === "number" && Number.isFinite(value) && value >= 0);
+    if (inputs.length) attributes["gen_ai.usage.input_tokens"] = inputs.reduce((total2, value) => total2 + value, 0);
+    const total = usage.cost?.total;
+    if (typeof total === "number" && Number.isFinite(total) && total >= 0) cost.add(total, labels);
+    return attributes;
+  };
   const settle = (aborted) => {
     for (const tool of tools.values()) tool.end({ outcome: "aborted" });
     tools.clear();
@@ -8870,39 +8900,15 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
             { provider: message.provider, model: message.model },
             ["provider", "model"]
           );
-          const stopReason = message.stopReason ?? "";
-          const stop = [
-            "stop",
-            "length",
-            "toolUse",
-            "error",
-            "aborted",
-            "deferred",
-            "pending"
-          ].includes(stopReason) ? stopReason : "unknown";
+          const stop = stopOf(message.stopReason);
           finalOutcome = stop === "error" ? "error" : stop === "aborted" ? "aborted" : "done";
           const output = genAIMessage(message, content);
           if (!run || output?.parts.some((part) => part.type === "text")) runOutput = output;
           inference?.span.setAttributes({ ...modelAttributes(message), "gen_ai.response.finish_reasons": [stop] });
-          const usage = message.usage;
-          const usageAttributes = output ? { "gen_ai.output.messages": messageJSON([output]) } : {};
-          if (usage) {
-            for (const [kind, key, attribute] of [
-              ["input", "input", "gen_ai.usage.input_tokens"],
-              ["output", "output", "gen_ai.usage.output_tokens"],
-              ["cache_read", "cacheRead", "gen_ai.usage.cache_read.input_tokens"],
-              ["cache_write", "cacheWrite", "gen_ai.usage.cache_write.input_tokens"]
-            ]) {
-              if (Number.isFinite(usage[key]) && usage[key] >= 0) {
-                tokens.add(usage[key], { ...labels, kind });
-                if (kind !== "input") usageAttributes[attribute] = usage[key];
-              }
-            }
-            const inputTokens = [usage.input, usage.cacheRead, usage.cacheWrite].filter((value) => Number.isFinite(value) && value >= 0).reduce((total, value) => total + value, 0);
-            if (Number.isFinite(inputTokens)) usageAttributes["gen_ai.usage.input_tokens"] = inputTokens;
-            if (Number.isFinite(usage.cost?.total) && usage.cost.total >= 0)
-              cost.add(usage.cost.total, labels);
-          }
+          const usageAttributes = {
+            ...output ? { "gen_ai.output.messages": messageJSON([output]) } : {},
+            ...usageOf(message.usage, labels)
+          };
           if (model) {
             modelDuration.record(performance.now() - model.started, {
               ...labels,
@@ -8977,6 +8983,44 @@ function codingObserver(telemetry, meter, parent = () => void 0, content = NO_CO
     traceparent(toolCallId) {
       const span = tools.get(toolCallId)?.span;
       return span ? telemetry.propagation.inject(span)?.traceparent : void 0;
+    },
+    /** Reports a model call made while a tool call ran as a span under that call, named for its operation. */
+    inference(toolCallId, call) {
+      try {
+        const tool = tools.get(toolCallId);
+        if (!tool) return;
+        const stop = stopOf(call.stopReason);
+        const labels = pick({ provider: call.provider, model: call.model }, ["provider", "model"]);
+        const operation = INFERENCE.includes(call.operation ?? "") ? call.operation : "chat";
+        const attributes = { "gen_ai.operation.name": operation, ...modelAttributes({ role: "assistant", ...call }) };
+        const span = active(
+          tool.span,
+          valueSafe(call.model) ? `${operation} ${call.model}` : operation,
+          attributes,
+          { startTime: call.start, endTime: call.end }
+        );
+        modelDuration.record(call.end - call.start, { ...labels, stop });
+        if (stop === "error") span.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
+        span.end({
+          ...usageOf(call.usage, labels),
+          "gen_ai.response.finish_reasons": [stop],
+          ...call.answers === void 0 ? {} : { "pi.classification.answers": text(call.answers) }
+        });
+      } catch {
+      }
+    },
+    /** Records a check's verdict on the span of the running tool call it judged. */
+    evaluation(toolCallId, result) {
+      try {
+        tools.get(toolCallId)?.span.setAttributes({
+          ...pick(
+            { "gen_ai.evaluation.name": result.name, "gen_ai.evaluation.score.label": result.label },
+            ["gen_ai.evaluation.name", "gen_ai.evaluation.score.label"]
+          ),
+          ...content.responses && result.explanation ? { "gen_ai.evaluation.explanation": clip(result.explanation) } : {}
+        });
+      } catch {
+      }
     },
     /** Links the running run to work elsewhere that sent it more input, such as a steer from another agent. */
     link(traceparent) {
@@ -9202,7 +9246,12 @@ function extension(pi) {
         (text2, content) => global2[API]?.filterUserText?.(text2, content) ?? text2
       );
       observer = current;
-      global2[API] = { traceparent: (id) => current.traceparent(id), link: (value) => current.link(value) };
+      global2[API] = {
+        traceparent: (id) => current.traceparent(id),
+        link: (value) => current.link(value),
+        inference: (id, call) => current.inference(id, call),
+        evaluation: (id, result) => current.evaluation(id, result)
+      };
     } catch {
       otel = void 0;
       console.error("pi-otel-exporter: invalid configuration; telemetry is disabled.");

@@ -18,7 +18,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 - ソースは `packages/pi-otel-exporter`（独立した pnpm workspace）。`@leocavalcante/pi-otel` 0.1.7（MIT）からの派生で、出所と変更は `UPSTREAM.md`。build で OpenTelemetry の依存ごと1ファイルにまとめ、`apps/macos/Sources/Dahlia/PiExtension/pi-otel-exporter/`（`index.js`、`package.json`、`LICENSES.txt`）に書き出して commit する。`pnpm check` が書き出しの最新と package のテストを確かめる。
 - 標準の `OTEL_*` の環境変数と `TRACEPARENT` だけを読み、Dahlia 用のコードを持たない。endpoint がなければ何もしない。
-- span 名はハーネスによらない OpenTelemetry GenAI の名前にする。`invoke_agent`（最初の `agent_start` から `agent_settled`）、`chat <モデル>`（assistant のメッセージ）、`execute_tool <ツール>`、`compaction`。最初の `agent_start` で有効なツールがない実行（要約、スクリーンショットの解析と選択）は単発の推論として `invoke_agent` を作らず、`chat <モデル>` を root にする（親の `TRACEPARENT` が指定されていればその子にする）。compaction は実行を閉じず、実行中なら実行の子になる。span は終わるたびに送り、root の終了を待たない。操作・使用量・ツールは OpenTelemetry GenAI の属性で送り、モデルとプロバイダーは `gen_ai.request.model` と `gen_ai.provider.name` に記録する。`chat` は CLIENT、それ以外は INTERNAL。入力トークン合計は cache read/write を含め、metrics は従来の区分別で数える。終了理由は `gen_ai.response.finish_reasons`（文字列配列）、ツールの識別は `gen_ai.tool.name` と `gen_ai.tool.call.id` に統一する。単発推論は最初の assistant `message_start` から `agent_settled` まで開く `chat <モデル>` の root にマスク済み入力・最終回答・最終成否を記録し、各試行をその子にする。失敗した試行は子にエラーとして残し、使用量は試行だけに付けて二重計上しない。外部の親は root の親になる。root の種類は最初の `agent_start` で決め、再試行中に有効なツールが増減しても変えない。追加ツールの実行・結果や他スレッドからのリンクも同じ root につなぎ、次のターンで種類を選び直す。`agent_settled` で親の context を破棄する。
+- span 名はハーネスによらない OpenTelemetry GenAI の名前にする。`invoke_agent`（最初の `agent_start` から `agent_settled`）、`chat <モデル>`（assistant のメッセージ）、`execute_tool <ツール>`、`compaction`。最初の `agent_start` で有効なツールがない実行（要約、スクリーンショットの解析と選択）は単発の推論として `invoke_agent` を作らず、`chat <モデル>` を root にする（親の `TRACEPARENT` が指定されていればその子にする）。compaction は実行を閉じず、実行中なら実行の子になる。span は終わるたびに送り、root の終了を待たない。操作・使用量・ツールは OpenTelemetry GenAI の属性で送り、モデルとプロバイダーは `gen_ai.request.model` と `gen_ai.provider.name` に記録する。`chat` は CLIENT、それ以外は INTERNAL（下の `classify` と `review` は CLIENT）。入力トークン合計は cache read/write を含め、metrics は従来の区分別で数える。終了理由は `gen_ai.response.finish_reasons`（文字列配列）、ツールの識別は `gen_ai.tool.name` と `gen_ai.tool.call.id` に統一する。単発推論は最初の assistant `message_start` から `agent_settled` まで開く `chat <モデル>` の root にマスク済み入力・最終回答・最終成否を記録し、各試行をその子にする。失敗した試行は子にエラーとして残し、使用量は試行だけに付けて二重計上しない。外部の親は root の親になる。root の種類は最初の `agent_start` で決め、再試行中に有効なツールが増減しても変えない。追加ツールの実行・結果や他スレッドからのリンクも同じ root につなぎ、次のターンで種類を選び直す。`agent_settled` で親の context を破棄する。
 - `invoke_agent` には Pi のセッション ID（`session.id`。MLflow のセッションになる。Dahlia で同じスレッドを使い続けても、新しいセッションを開始すると ID は変わる）と、ハーネス（`agent.harness.name` は `pi`、`agent.harness.source` は Dahlia が入れた Pi なら `managed`、PATH の `pi` なら `path`。path そのものは送らない）を付ける。
 - 内容は OpenTelemetry GenAI の `gen_ai.input.messages`・`gen_ai.output.messages`（root は実行中のユーザーのメッセージと最後の回答、各試行は前の呼び出しから増えたメッセージとその応答。単発推論の試行では先行するプロンプトも補い、未使用のユーザーメッセージとツール結果は Pi の到着順を保ち、ユーザーメッセージを重複させずに結合してから文字数を制限する）と、`gen_ai.tool.call.arguments`・`gen_ai.tool.call.result` で送る。どれを含めるかは Claude Code と同じ変数で決める。
 
@@ -31,7 +31,7 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
   ツール起点の委任依頼や完了通知がユーザーメッセージに入る場合は、ユーザープロンプトに加え、対応するツールの引数・結果のスイッチがオンのときだけ本文を送る。画像は種類だけ、thinking とエラー文は送らない。本文と属性は 16,384 文字を目安に制限する。メッセージは有効な JSON を保ち、上限を超えたツールの引数は JSON の文字列として短いプレビューを送る。UTF-8 の本文を含む要求も collector の 1 MiB の転送上限に収めるため、一度に最大8個の span を送る。logs と metrics には内容を入れない。属性は許可リストで絞る。
 - 起動と終了は span でなく log（`pi.otel.lifecycle`）にする。span にすると process ごとに空の trace が一覧に出るため。
-- 同じ process の他の extension は `globalThis[Symbol.for("pi-otel-exporter")]` の `traceparent(toolCallId)` と `link(traceparent)` を使える。
+- 同じ process の他の extension は `globalThis[Symbol.for("pi-otel-exporter")]` の `traceparent(toolCallId)` と `link(traceparent)` を使える。ツール呼び出しを実行前に確かめる extension は、Pi のイベントに出ないモデル呼び出しを `inference(toolCallId, …)` で、判定を `evaluation(toolCallId, …)` で、その呼び出しの span が開いている間に報告する。前者は開始・終了時刻を指定した `classify <モデル>`（分類器）か `review <モデル>`（審査するモデル）をその `execute_tool` の子にし、使用量を metrics にも数え、分類器の回答は `pi.classification.answers` に付ける。どちらも CLIENT で、OpenTelemetry GenAI にない独自の操作名である。後者は `execute_tool` に `gen_ai.evaluation.name`・`gen_ai.evaluation.score.label` と、`OTEL_LOG_ASSISTANT_RESPONSES` がオンのときだけ `gen_ai.evaluation.explanation` を付ける。
 
 ## Pi の起動
 
@@ -51,6 +51,18 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 ## ワーカーの追跡
 
 `thread_launch`、`delegate_task`、`thread_send` は、呼んだツールの span の `traceparent` を bridge の payload に足す。アプリは、それで queue に入れた実行には親として、実行中の実行への steer には link として、メモリにだけ持つ。対象の process の `dahlia.ts` は、実行の前（`before_agent_start`）に `otel_context`（`kind: start`）で親を聞いて `TRACEPARENT` を書き換え、実行中に届いた user のメッセージでは `kind: message` で link を聞いて exporter に渡す。アプリの再起動や送信先・認証の切替をまたぐ実行は新しい trace になる。親と link は、送信元と受信先の process が現在の collector の同じ世代に属するときだけ渡す。
+
+## AI レビューの追跡
+
+承認方法が「AIにより確認する」のとき、`mcp-review.ts` は `pi-auto-review` の `review()` が判定と一緒に返す記録（`trace.calls`）から、レビューしたツール呼び出しの `execute_tool` に次を足す。レビューへの入力（会話とツールの引数）は送らない。判定が返った時点で残っている分類器の要求はキャンセルし、終了理由を `aborted` とする。キャンセル時に得られていない使用量は記録しない。
+
+| 記録 | 内容 |
+| --- | --- |
+| `classify <分類器のモデル>` | 分類器（triage）への要求ごと（1回のレビューで2つを同時に送る）。使用量と、分類器が返した回答から既知の質問・選択肢と 0〜1 の有限な数値確率だけを抽出した JSON を `pi.classification.answers` に付ける。未知の項目と自由文は捨て、内容のスイッチによらず送る。分類器は Dahlia が選ぶ Databricks の `system.ai.openjev-qwen35-4b` だけで、別の分類器や質問を足すときは許可するラベルも更新する |
+| `review <reviewer のモデル>` | reviewer への要求ごと（再試行を含む）。使用量と終了理由を付ける |
+| `gen_ai.evaluation.name` | `auto_review` |
+| `gen_ai.evaluation.score.label` | `allow`、`deny`、レビューできず利用者に尋ねたときは `failed` |
+| `gen_ai.evaluation.explanation` | 完了した判定の理由。「エージェントの回答」のスイッチがオンのときだけ。`failed` の失敗理由は送らない |
 
 ## OTel collector
 
@@ -76,6 +88,8 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## 未適合・未検証
 
+- AI レビューの span と判定は、実アプリからの送信と MLflow での表示を確認していない。
+
 - 実アプリのチャット・要約・ワーカーの実行は Databricks への送信を確認した（2026-11-30）。要約の内容スイッチ変更後の実アプリでの送信は未確認。
 - 共有テーブルを後から使う利用者（所有者でも catalog の `ALL PRIVILEGES` の持ち主でもない利用者）が、どの付与で設定と書き込みを通せるか。
 - workspace の OTLP 受け口の logs と metrics は、AWS の1つの workspace でしか試していない。
@@ -85,6 +99,8 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 - 内容を送らない（メタデータだけ）: 入力に対する出力とツールの入出力を追えない。Claude Code と同じく、利用者が選んだものだけ送る。
 - span 名を `pi.coding.*` にする: ハーネスを増やすと名前が変わる。
+- AI レビューの判定を OpenTelemetry GenAI の `gen_ai.evaluation.result` イベントで送る: logs として届き、トレースの画面でツール呼び出しと並ばない。同じ属性名を `execute_tool` の span に付ける。
+- AI レビュー全体を包む span: OpenTelemetry GenAI に該当する操作名がない。
 
 - Pi に送信先の token を渡して直接送る: token の更新のために Dahlia 用の差し込み口が package に残り、送信先の切り替えも止められない。
 - Zerobus: 利用者のサインインからテーブル単位の token を取れない（`all-apis` の scope での取り直しを含めて試した）。service principal を接続ごとに持たせる案は、利用者ごとの払い出しと付与が要る。

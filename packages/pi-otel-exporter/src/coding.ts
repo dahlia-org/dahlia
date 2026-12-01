@@ -4,7 +4,8 @@ import type {
   TelemetrySpan,
   SpanAttributes,
 } from "@earendil-works/pi-telemetry";
-import { pick, valueSafe, type Metadata } from "./privacy.ts";
+import { INFERENCE, pick, valueSafe, type Metadata } from "./privacy.ts";
+import type { Times } from "./adapter.ts";
 
 export interface UsageValue {
   input: number;
@@ -55,6 +56,7 @@ function active(
   parent: TelemetryContext,
   name: string,
   attributes: SpanAttributes = {},
+  times: Times = {},
 ) {
   let span!: TelemetrySpan;
   let finish!: () => void;
@@ -62,7 +64,7 @@ function active(
     finish = resolve;
   });
   void parent
-    .startSpan({ name, attributes }, (value) => {
+    .startSpan({ name, attributes, ...times }, (value) => {
       span = value;
       return completed;
     })
@@ -161,6 +163,27 @@ export interface Content {
   toolArguments: boolean;
   /** Tool call results (`OTEL_LOG_TOOL_CONTENT`). */
   toolResults: boolean;
+}
+/** A finished model call that Pi's events do not report, such as a guardrail's review of a tool call. */
+export interface Inference {
+  /** What the call was for, one of INFERENCE; `chat` when left out. */
+  operation?: string;
+  model?: string;
+  provider?: string;
+  /** Epoch milliseconds. */
+  start: number;
+  end: number;
+  stopReason?: string;
+  usage?: Partial<UsageValue>;
+  /** A classifier's answers, exported as JSON: choices and probabilities, never text of the conversation. */
+  answers?: unknown;
+}
+/** The verdict of a check on a tool call, as an OpenTelemetry GenAI evaluation. */
+export interface Evaluation {
+  name: string;
+  label: string;
+  /** Model-written text: exported only with the agent's answers (`OTEL_LOG_ASSISTANT_RESPONSES`). */
+  explanation?: string;
 }
 export const NO_CONTENT: Content = { prompts: false, responses: false, toolArguments: false, toolResults: false };
 export type UserTextFilter = (value: string, content: Readonly<Content>) => string;
@@ -263,6 +286,33 @@ export function codingObserver(
       });
     compaction.end({ outcome });
     compaction = undefined;
+  };
+  const stopOf = (reason = "") =>
+    ["stop", "length", "toolUse", "error", "aborted", "deferred", "pending"].includes(reason) ? reason : "unknown";
+  /** Counts a model call's tokens and cost, and gives its token attributes. */
+  const usageOf = (usage: Partial<UsageValue> | undefined, labels: Metadata): SpanAttributes => {
+    const attributes: SpanAttributes = {};
+    if (!usage) return attributes;
+    for (const [kind, key, attribute] of [
+      ["input", "input", "gen_ai.usage.input_tokens"],
+      ["output", "output", "gen_ai.usage.output_tokens"],
+      ["cache_read", "cacheRead", "gen_ai.usage.cache_read.input_tokens"],
+      ["cache_write", "cacheWrite", "gen_ai.usage.cache_write.input_tokens"],
+    ] as const) {
+      const value = usage[key];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        tokens.add(value, { ...labels, kind });
+        if (kind !== "input") attributes[attribute] = value;
+      }
+    }
+    const inputs = [usage.input, usage.cacheRead, usage.cacheWrite]
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0);
+    // A classifier may report no tokens at all; Pi's own messages always carry the three.
+    if (inputs.length) attributes["gen_ai.usage.input_tokens"] = inputs.reduce((total, value) => total + value, 0);
+    // Events come from the Pi runtime, not from the type: a provider may omit cost.
+    const total = usage.cost?.total;
+    if (typeof total === "number" && Number.isFinite(total) && total >= 0) cost.add(total, labels);
+    return attributes;
   };
   const settle = (aborted: boolean) => {
     for (const tool of tools.values()) tool.end({ outcome: "aborted" });
@@ -393,44 +443,15 @@ export function codingObserver(
             { provider: message.provider, model: message.model },
             ["provider", "model"],
           );
-          const stopReason = message.stopReason ?? "";
-          const stop = [
-            "stop",
-            "length",
-            "toolUse",
-            "error",
-            "aborted",
-            "deferred",
-            "pending",
-          ].includes(stopReason)
-            ? stopReason
-            : "unknown";
+          const stop = stopOf(message.stopReason);
           finalOutcome = stop === "error" ? "error" : stop === "aborted" ? "aborted" : "done";
           const output = genAIMessage(message, content);
           if (!run || output?.parts.some((part) => part.type === "text")) runOutput = output;
           inference?.span.setAttributes({ ...modelAttributes(message), "gen_ai.response.finish_reasons": [stop] });
-          const usage = message.usage;
-          const usageAttributes: SpanAttributes = output ? { "gen_ai.output.messages": messageJSON([output]) } : {};
-          if (usage) {
-            for (const [kind, key, attribute] of [
-              ["input", "input", "gen_ai.usage.input_tokens"],
-              ["output", "output", "gen_ai.usage.output_tokens"],
-              ["cache_read", "cacheRead", "gen_ai.usage.cache_read.input_tokens"],
-              ["cache_write", "cacheWrite", "gen_ai.usage.cache_write.input_tokens"],
-            ] as const) {
-              if (Number.isFinite(usage[key]) && usage[key] >= 0) {
-                tokens.add(usage[key], { ...labels, kind });
-                if (kind !== "input") usageAttributes[attribute] = usage[key];
-              }
-            }
-            const inputTokens = [usage.input, usage.cacheRead, usage.cacheWrite]
-              .filter((value) => Number.isFinite(value) && value >= 0)
-              .reduce((total, value) => total + value, 0);
-            if (Number.isFinite(inputTokens)) usageAttributes["gen_ai.usage.input_tokens"] = inputTokens;
-            // Events come from the Pi runtime, not from the type: a provider may omit cost.
-            if (Number.isFinite(usage.cost?.total) && usage.cost.total >= 0)
-              cost.add(usage.cost.total, labels);
-          }
+          const usageAttributes: SpanAttributes = {
+            ...(output ? { "gen_ai.output.messages": messageJSON([output]) } : {}),
+            ...usageOf(message.usage, labels),
+          };
           if (model) {
             modelDuration.record(performance.now() - model.started, {
               ...labels,
@@ -509,6 +530,40 @@ export function codingObserver(
     traceparent(toolCallId: string): string | undefined {
       const span = tools.get(toolCallId)?.span;
       return span ? telemetry.propagation.inject(span)?.traceparent : undefined;
+    },
+    /** Reports a model call made while a tool call ran as a span under that call, named for its operation. */
+    inference(toolCallId: string, call: Inference): void {
+      try {
+        const tool = tools.get(toolCallId);
+        if (!tool) return;
+        const stop = stopOf(call.stopReason);
+        const labels = pick({ provider: call.provider, model: call.model }, ["provider", "model"]);
+        const operation = INFERENCE.includes(call.operation ?? "") ? call.operation! : "chat";
+        const attributes = { "gen_ai.operation.name": operation, ...modelAttributes({ role: "assistant", ...call }) };
+        const span = active(tool.span, valueSafe(call.model) ? `${operation} ${call.model}` : operation, attributes,
+          { startTime: call.start, endTime: call.end });
+        modelDuration.record(call.end - call.start, { ...labels, stop });
+        if (stop === "error") span.span.setStatus({ status: "error", error: { name: "provider_error", message: "" } });
+        span.end({
+          ...usageOf(call.usage, labels),
+          "gen_ai.response.finish_reasons": [stop],
+          ...(call.answers === undefined ? {} : { "pi.classification.answers": text(call.answers) }),
+        });
+      } catch {
+        /* As in handle. */
+      }
+    },
+    /** Records a check's verdict on the span of the running tool call it judged. */
+    evaluation(toolCallId: string, result: Evaluation): void {
+      try {
+        tools.get(toolCallId)?.span.setAttributes({
+          ...pick({ "gen_ai.evaluation.name": result.name, "gen_ai.evaluation.score.label": result.label },
+            ["gen_ai.evaluation.name", "gen_ai.evaluation.score.label"]),
+          ...(content.responses && result.explanation ? { "gen_ai.evaluation.explanation": clip(result.explanation) } : {}),
+        });
+      } catch {
+        /* As in handle. */
+      }
     },
     /** Links the running run to work elsewhere that sent it more input, such as a steer from another agent. */
     link(traceparent: string): void {
