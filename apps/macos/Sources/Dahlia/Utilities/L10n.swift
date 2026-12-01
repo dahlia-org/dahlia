@@ -593,6 +593,15 @@ enum L10n { // swiftlint:disable:this type_body_length
     private nonisolated(unsafe) static var cachedBundle: Bundle = .appModule
     private nonisolated(unsafe) static var cachedLanguageRaw = ""
 
+    /// The language of localized controls, independently of the system's formatting locale.
+    nonisolated static var languageCode: String {
+        languageCode(for: UserDefaults.standard.string(forKey: AppLanguage.userDefaultsKey) ?? AppLanguage.system.rawValue)
+    }
+
+    nonisolated static func languageCode(for rawValue: String) -> String {
+        AppLanguage(rawValue: rawValue)?.lprojName ?? Bundle.appModule.preferredLocalizations.first ?? "ja"
+    }
+
     /// 選択された表示言語に対応する Bundle を返す。
     /// UserDefaults から直接読み取ることで @MainActor 制約を回避する。
     private nonisolated static var bundle: Bundle {
@@ -600,9 +609,7 @@ enum L10n { // swiftlint:disable:this type_body_length
         if rawValue == cachedLanguageRaw {
             return cachedBundle
         }
-        let resolved: Bundle = if let language = AppLanguage(rawValue: rawValue),
-                                  let lprojName = language.lprojName,
-                                  let path = Bundle.appModule.path(forResource: lprojName, ofType: "lproj"),
+        let resolved: Bundle = if let path = Bundle.appModule.path(forResource: languageCode(for: rawValue), ofType: "lproj"),
                                   let lprojBundle = Bundle(path: path) {
             lprojBundle
         } else {

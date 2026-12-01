@@ -231,6 +231,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
   previous unsent composer work, queued input, or active request accessible in a separate window.
+- Conversations display at most 40 messages per page. Use Earlier messages / 前のメッセージ and Later messages / 次のメッセージ to browse loaded history; the earlier button is disabled while stored history cannot be loaded or is loading. Paging changes only the display, preserving the full conversation.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
   searching with Project or tag filters leaves chats out of the results.

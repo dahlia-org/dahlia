@@ -15,7 +15,6 @@ struct ChatWebSurface: NSViewRepresentable {
     nonisolated static let scheme = "dahlia-chat"
 
     enum Action: Equatable {
-        case requestEarlier
         case openThread(String)
         case stopThread(String)
         case decide(thread: String, request: String, action: Int)
@@ -29,11 +28,11 @@ struct ChatWebSurface: NSViewRepresentable {
     /// A new conversation sends every row again and scrolls to its end.
     let contentID: AnyHashable
     let rows: [ChatWebRow]
-    var hasEarlier = false
     /// The pictures the rows show, by attachment ID.
     var images: [UUID: ChatImageAttachment] = [:]
     var baseSize: CGFloat = DahliaTypography.defaultBaseSize
     var maxWidth: CGFloat?
+    var language: String?
     var onAction: @MainActor (Action) -> Void = { _ in }
     /// The content of a popover the page asks for; nil shows nothing.
     var popover: @MainActor (Popover) -> AnyView? = { _ in nil }
@@ -111,10 +110,10 @@ struct ChatWebSurface: NSViewRepresentable {
         }
 
         private struct Settings: Equatable {
-            let hasEarlier: Bool
             let baseSize: CGFloat
             let maxWidth: CGFloat?
             let language: String
+            let locale: String
         }
 
         init(parent: ChatWebSurface) {
@@ -151,10 +150,10 @@ struct ChatWebSurface: NSViewRepresentable {
             let changed = parent.rows.filter { sentRows[$0.id] != $0 }
             let order = parent.rows.map(\.id)
             let settings = Settings(
-                hasEarlier: parent.hasEarlier,
                 baseSize: parent.baseSize,
                 maxWidth: parent.maxWidth,
-                language: Locale.current.identifier(.bcp47)
+                language: parent.language ?? L10n.languageCode,
+                locale: Locale.current.identifier(.bcp47)
             )
             guard reset || !changed.isEmpty || order != sentOrder || settings != sentSettings else {
                 changedAt = nil
@@ -168,10 +167,10 @@ struct ChatWebSurface: NSViewRepresentable {
                 "reset": reset,
                 "order": order,
                 "rows": changed.compactMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) },
-                "hasEarlier": settings.hasEarlier,
                 "baseSize": settings.baseSize,
                 "maxWidth": settings.maxWidth.map { $0.isFinite ? "\($0)px" : "none" } ?? "none",
-                "locale": settings.language,
+                "locale": settings.locale,
+                "language": settings.language,
                 "strings": [
                     "copy": L10n.copyChatMessage,
                     "copied": L10n.copied,
@@ -242,8 +241,6 @@ struct ChatWebSurface: NSViewRepresentable {
                 self.inFlight = nil
                 timeout?.cancel()
                 send()
-            case "requestEarlier":
-                parent.onAction(.requestEarlier)
             case "copy":
                 guard let text = body["text"] as? String, !text.isEmpty else { return }
                 NSPasteboard.general.clearContents()

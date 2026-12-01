@@ -7,6 +7,7 @@
 
     @MainActor
     struct ChatWebSurfaceTests {
+
         // MARK: Rows
 
         @Test
@@ -247,7 +248,10 @@
             }.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) })
             let image = ChatImageAttachment(data: png, mimeType: "image/png")
             harness.show([.user(.init(id: "u", text: "Look", images: [ChatWebRow.imageURL(image.id)], references: []))], images: [image.id: image])
-            #expect(await harness.waitFor("(() => { const image = document.querySelector('.images img'); return image !== null && image.complete && image.naturalWidth === 4; })()"))
+            #expect(await harness
+                .waitFor(
+                    "(() => { const image = document.querySelector('.images img'); return image !== null && image.complete && image.naturalWidth === 4; })()"
+                ))
             #expect(try await harness.webView.evaluateJavaScript("document.querySelector('.images img').alt") as? String == L10n.chatAttachedImage)
         }
 
@@ -268,8 +272,90 @@
             ])
             #expect(await harness.waitFor("document.querySelector('.images img')?.complete === true"))
             #expect(try await harness.webView.evaluateJavaScript("document.querySelector('.images img').alt") as? String == L10n.chatImageUnavailable)
-            #expect(try await harness.webView.evaluateJavaScript("document.querySelector('.tools [role=img]:not([aria-hidden=true])')?.getAttribute('aria-label')") as? String == failure)
-            #expect(try await harness.webView.evaluateJavaScript("document.querySelector('.thread-open [role=img]:not([aria-hidden=true])')?.getAttribute('aria-label')") as? String == status)
+            #expect(try await harness.webView
+                .evaluateJavaScript("document.querySelector('.tools [role=img]:not([aria-hidden=true])')?.getAttribute('aria-label')") as? String ==
+                failure)
+            #expect(try await harness.webView
+                .evaluateJavaScript(
+                    "document.querySelector('.thread-open [role=img]:not([aria-hidden=true])')?.getAttribute('aria-label')"
+                ) as? String ==
+                status)
+        }
+
+        @Test
+        func pagingKeepsTheBuiltSentAndMountedProjectionBoundedWhileStreaming() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let messages = (0 ..< 400).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "Answer \($0)") }
+            var window = ChatConversationWindow()
+            func projected(_ source: [ChatMessage]) -> [ChatWebRow] {
+                ChatWebRowBuilder().rows(for: ChatConversationItem.build(from: Array(source[window.range(messageCount: source.count)])))
+            }
+            for _ in 0 ..< 4 {
+                window.earlier(messageCount: messages.count)
+            }
+            let olderRange = window.range(messageCount: messages.count)
+            #expect(olderRange == 200 ..< 240)
+            var streaming = messages
+            streaming.append(ChatMessage(id: "stream", role: .assistant, text: "New", isStreaming: true))
+            #expect(window.range(messageCount: streaming.count) == olderRange)
+            harness.show(projected(streaming))
+            #expect(await harness.waitFor("document.querySelectorAll('#rows > .row').length === 40"))
+            #expect(projected(streaming).count == 40)
+            window.latest()
+            harness.show(projected(streaming))
+            #expect(await harness.waitFor("document.body.innerText.includes('New')"))
+            for index in 1 ... 3 {
+                streaming[streaming.count - 1].text += " token\(index)"
+                harness.show(projected(streaming))
+                #expect(await harness.waitFor("document.body.innerText.includes('token\(index)')"))
+                #expect(try await harness.webView.evaluateJavaScript("window.chatLastUpdate.order.length") as? Int == 40)
+                #expect(try await harness.webView.evaluateJavaScript("window.chatLastUpdate.rows.length") as? Int == 1)
+                #expect(try await harness.webView.evaluateJavaScript("document.querySelectorAll('#rows > .row').length") as? Int == 40)
+            }
+            window.earliest()
+            #expect(window.range(messageCount: streaming.count) == 0 ..< 40)
+            window.later(messageCount: streaming.count)
+            #expect(window.range(messageCount: streaming.count) == 40 ..< 80)
+            #expect(messages.count == 400)
+        }
+
+        @Test
+        func disclosuresKeepKeyboardFocusIncludingNestedWorkSteps() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let notice = ChatWebRow.notice(.init(id: "n", text: "Notice", level: "info"))
+            let step = ChatWebRow.assistant(.init(id: "step", markdown: "Answer", reasoning: "Thought", reasoningTitle: "Reasoning", tools: []))
+            harness.show([notice, .work(.init(id: "w", title: "Work", steps: [step]))])
+            #expect(await harness.waitFor("document.querySelectorAll('[data-toggle]').length === 2"))
+            #expect(try await harness.webView.evaluateJavaScript("""
+            (() => {
+                const activate = button => { button.focus(); button.click(); };
+                activate(document.querySelector('.notice button'));
+                if (document.activeElement?.getAttribute('aria-expanded') !== 'true') return false;
+                document.activeElement.click();
+                if (document.activeElement?.getAttribute('aria-expanded') !== 'false') return false;
+                activate(document.querySelector('.work > button'));
+                if (document.activeElement?.getAttribute('aria-expanded') !== 'true') return false;
+                activate(document.querySelector('.work .reasoning button'));
+                if (document.activeElement?.getAttribute('aria-expanded') !== 'true') return false;
+                document.activeElement.click();
+                return document.activeElement?.getAttribute('aria-expanded') === 'false' && document.activeElement.closest('.reasoning') !== null;
+            })()
+            """) as? Bool == true)
+        }
+
+        @Test(arguments: ["en", "ja"])
+        func pageLanguageUsesTheAppOverrideIndependentlyOfTheSystemLocale(language: String) async {
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(L10n.languageCode(for: language) == language)
+            harness.show([Self.assistant("Answer")], language: L10n.languageCode(for: language))
+            #expect(await harness.waitFor("document.documentElement.lang === '\(language)'"))
+            // Language-only updates reach the page even when every row is unchanged.
+            let other = language == "en" ? "ja" : "en"
+            harness.show([Self.assistant("Answer")], language: L10n.languageCode(for: other))
+            #expect(await harness.waitFor("document.documentElement.lang === '\(other)'"))
         }
 
         private static func assistant(_ markdown: String) -> ChatWebRow {
@@ -277,7 +363,12 @@
         }
 
         @MainActor private final class Harness {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
             let webView: WKWebView
             let coordinator: ChatWebSurface.Coordinator
 
@@ -293,6 +384,10 @@
                 configuration.userContentController.addUserScript(WKUserScript(source: """
                 window.requestAnimationFrame = callback => { setTimeout(callback, 0); return 0; };
                 """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                configuration.userContentController.addUserScript(WKUserScript(source: """
+                const originalApply = window.dahliaChat.apply;
+                window.dahliaChat.apply = update => { window.chatLastUpdate = update; originalApply(update); };
+                """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
                 if reordersToolKeys {
                     // Bridge dictionaries need not keep the same key order between updates.
                     configuration.userContentController.addUserScript(WKUserScript(source: """
@@ -332,16 +427,17 @@
             func show(
                 _ rows: [ChatWebRow],
                 images: [UUID: ChatImageAttachment] = [:],
+                language: String = L10n.languageCode,
                 onAction: @escaping @MainActor (ChatWebSurface.Action) -> Void = { _ in }
             ) {
-                coordinator.parent = ChatWebSurface(contentID: "chat", rows: rows, images: images, onAction: onAction)
+                coordinator.parent = ChatWebSurface(contentID: "chat", rows: rows, images: images, language: language, onAction: onAction)
                 coordinator.resources.images = images
                 coordinator.contentDidChange()
             }
 
             func waitFor(_ condition: String) async -> Bool {
                 await pollUntil(timeout: .seconds(10)) {
-                    (try? await self.webView.evaluateJavaScript(condition)) as? Bool == true
+                    await (try? self.webView.evaluateJavaScript(condition)) as? Bool == true
                 }
             }
         }

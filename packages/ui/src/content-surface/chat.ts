@@ -52,10 +52,10 @@ export type ChatUpdate = {
   order: string[];
   /** Only new or changed rows. */
   rows: ChatRow[];
-  hasEarlier: boolean;
   baseSize: number;
   maxWidth: string;
   locale: string;
+  language: string;
   strings: ChatStrings;
 };
 
@@ -63,7 +63,6 @@ type Rect = { x: number; y: number; width: number; height: number };
 type Message =
   | { type: "ready" }
   | { type: "presented"; seq: number }
-  | { type: "requestEarlier" }
   | { type: "copy"; text: string }
   | { type: "openThread"; id: string }
   | { type: "stopThread"; id: string }
@@ -153,8 +152,6 @@ export function install(root: HTMLElement): void {
   let strings: ChatStrings = { copy: "Copy", copied: "Copied", stop: "Stop", expand: "Expand", collapse: "Collapse", workingFor: "%@",
     attachedImage: "Attached image", imageUnavailable: "Image unavailable" };
   let locale = "en";
-  let hasEarlier = false;
-  let requestedEarlier = false;
   let following = true;
 
   const isOpen = (key: string, byDefault = false) => byDefault !== flipped.has(key);
@@ -484,7 +481,15 @@ export function install(root: HTMLElement): void {
   const rerender = (id: string) => {
     const row = rows.get(id);
     const node = nodes.get(id);
-    if (row && node) render(node, row);
+    if (row && node) {
+      const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.toggle : undefined;
+      render(node, row);
+      if (focused) {
+        const replacement = Array.from(node.querySelectorAll<HTMLElement>("[data-toggle]"))
+          .find((button) => button.dataset.toggle === focused);
+        replacement?.focus({ preventScroll: true });
+      }
+    }
   };
 
   root.addEventListener("click", (event) => {
@@ -536,16 +541,8 @@ export function install(root: HTMLElement): void {
     }, 1500);
   });
 
-  const requestEarlierIfNeeded = () => {
-    if (hasEarlier && !requestedEarlier && scroller.scrollTop < 600) {
-      requestedEarlier = true;
-      post({ type: "requestEarlier" });
-    }
-  };
-
   window.addEventListener("scroll", () => {
     following = atBottom();
-    requestEarlierIfNeeded();
   }, { passive: true });
   // The panel resizing or an image loading keeps the latest message in view while following.
   new ResizeObserver(() => { if (following) scrollToBottom(); }).observe(root);
@@ -571,6 +568,7 @@ export function install(root: HTMLElement): void {
     const anchor = keepsBottom ? undefined : visibleAnchor();
     strings = update.strings;
     locale = update.locale;
+    document.documentElement.lang = update.language;
     if (update.reset) {
       root.replaceChildren();
       nodes.clear();
@@ -593,15 +591,12 @@ export function install(root: HTMLElement): void {
     const kept = new Set(update.order);
     for (const id of rows.keys()) if (!kept.has(id)) rows.delete(id);
     reconcile(container, nodes, update.order);
-    hasEarlier = update.hasEarlier;
-    requestedEarlier = false;
     if (keepsBottom) {
       scrollToBottom();
       following = true;
     } else if (anchor?.element.isConnected) {
       scroller.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top;
     }
-    requestEarlierIfNeeded();
     // Report after the frame that shows this update. A hidden page draws no frames, so report right away.
     if (document.visibilityState === "visible") requestAnimationFrame(() => post({ type: "presented", seq: update.seq }));
     else post({ type: "presented", seq: update.seq });

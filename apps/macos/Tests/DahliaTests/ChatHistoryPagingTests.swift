@@ -99,6 +99,29 @@
             session.release()
         }
 
+        @Test
+        func blockedHistoryCanBeRequestedAgainWithoutChangingTheMessageProjection() async {
+            let older = ChatMessage(id: "older", role: .user, text: "Older")
+            let service = TestChatService(
+                mode: .complete,
+                earlierPages: ["older": .init(messages: [older], earlierCursor: nil)],
+                initialEarlierCursor: "older"
+            )
+            let session = session(service: service)
+            await session.restore()
+            let unchanged = session.messages
+            // The native button observes these availability flags, independently of web row updates.
+            session.isGenerating = true
+            await session.loadEarlierMessages()
+            #expect(await service.earlierRequests.isEmpty)
+            session.isGenerating = false
+            #expect(session.messages == unchanged)
+            await session.loadEarlierMessages()
+            #expect(await service.earlierRequests == ["older"])
+            #expect(session.messages == [older] + unchanged)
+            session.release()
+        }
+
         @Test(arguments: [false, true])
         func obsoleteOrCancelledPagesCannotMutateTheConversation(release: Bool) async {
             let service = TestChatService(
