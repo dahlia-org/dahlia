@@ -1285,7 +1285,7 @@ def main():
     assert not any(method == "approval" for method, _ in bridge), bridge
     # Super Agent routes through ordinary thread tools, but has no external MCP or command access, even under fullAccess.
     route = {"title": "Follow up", "message": "Read the event", "event_ids": ["e1"], "client_request_id": "launch"}
-    bot_calls = [("calendar_read", {}), ("remind", {"at": "2030-01-01T08:00:00Z", "note": "Follow up"}), ("inbox_read", {}), ("event_close", {"event_ids": ["e2"]}),
+    bot_calls = [("remind", {"at": "2030-01-01T08:00:00Z", "note": "Follow up"}), ("inbox_read", {}), ("event_close", {"event_ids": ["e2"]}),
                  ("item_create", {"kind": "report", "title": "Read it"}),
                  ("task_finish", {"thread_id": "task", "status": "done"}), ("soul_write", {"text": "Be concise"})]
     _, results, bridge, _ = run(
@@ -1293,10 +1293,11 @@ def main():
                      {"tool": "read", "args": {"path": "inside.txt"}},
                      {"tool": "write", "args": {"path": "SOUL.md", "content": "CHANGED"}},
                      {"tool": "bash", "args": {"command": "echo COMMAND_MARKER"}}]
-                    + [{"tool": name, "args": args} for name, args in bot_calls] + [{"text": "done"}],
-        ["--no-session", *CHAT_EXTENSIONS, "--tools", "thread_launch,read,write,bash,mcp__gmail__*," + ",".join(name for name, _ in bot_calls)],
+                    + [{"tool": name, "args": args} for name, args in bot_calls] + [{"tool": "calendar_event_list"}, {"text": "done"}],
+        ["--no-session", *CHAT_EXTENSIONS, "--tools", "thread_launch,read,write,bash,calendar_event_list,mcp__gmail__*," + ",".join(name for name, _ in bot_calls)],
         {"DAHLIA_PI_MCP_SERVERS": json.dumps(["gmail"]), "DAHLIA_PI_PROFILE": "bot"}, mcp_servers=mcp_servers, auth=auth,
-        approval_mode="fullAccess", bridge_answers={"botTool": {"success": True}, "thread_launch": {"success": True}})
+        approval_mode="fullAccess", bridge_answers={"botTool": {"success": True}, "calendarTool": {"success": True}, "thread_launch": {"success": True}})
+    assert ("calendarTool", {"name": "calendar_event_list", "args": {}}) in bridge, bridge
     assert "only reads" in results[0] and "GATEWAY_OK" not in results[0], results
     assert ("thread_launch", route) in bridge, bridge
     assert "INSIDE_MARKER" in results[2] and "soul_write" in results[3], results

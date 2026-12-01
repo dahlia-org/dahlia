@@ -18,7 +18,7 @@
                 func append(_ command: JSONValue) { lock.withLock { storage.append(command) } }
             }
 
-            private struct Fixture {
+            struct Fixture {
                 let pi: TestPiRuntime
                 let service: PiChatService
                 let db: any DatabaseWriter
@@ -55,7 +55,7 @@
 
             /// Like real Pi, each launch makes its bridge calls in turn and settles only after Dahlia answered the last one.
             /// Each prompt starts the script again, so every turn of the bot's thread makes the same calls.
-            private func fixture(
+            func fixture(
                 db: any DatabaseWriter,
                 provider: String,
                 calls: [PiExecutionProfile: [JSONValue]],
@@ -64,7 +64,8 @@
                 // Launched threads keep working, so their results do not start more notices while a test looks at one.
                 holdsLaunched: Bool = true,
                 modelTransport: TestPiTransport? = nil,
-                calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { .init() }
+                calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { .init() },
+                calendarWriter: any AgentCalendarWriting = EventKitMacCalendarEventStore()
             ) throws -> Fixture {
                 let pi = TestPiRuntime { options in
                     if options.mode == .control, let modelTransport { return modelTransport }
@@ -113,15 +114,11 @@
                     runtime: pi.service, historyStore: ChatThreadStore(dbQueue: db),
                     workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
                     agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), mcpExecutableURL: URL(filePath: "/usr/bin/true"),
-                    mcpSettings: { settings }, calendarSnapshot: calendarSnapshot, fileAccessSettings: { .init() }
+                    mcpSettings: { settings }, calendarSnapshot: calendarSnapshot, calendarWriter: calendarWriter, fileAccessSettings: { .init() }
                 )
                 // Every fixture on one database shares its agent, so a test can remake the fixture with new scripts.
                 let agent = try db.write { try AgentRecord.fetchOne($0) ?? AgentRecord.insertForTest(name: "Super Agent", in: $0) }
                 return Fixture(pi: pi, service: service, db: db, provider: provider, settings: settings, agent: agent)
-            }
-
-            private func cleanUp(_ fixture: Fixture) {
-                try? FileManager.default.removeItem(at: fixture.pi.rootURL)
             }
 
             /// The bridge replies Dahlia sent, decoded, and the prompts it sent.
@@ -148,7 +145,7 @@
             }
 
             /// Mail that tries to pass for the user: the bot must treat it as data.
-            private func recordMail(_ fixture: Fixture, excerpt: String) throws -> AgentEventRecord {
+            func recordMail(_ fixture: Fixture, excerpt: String) throws -> AgentEventRecord {
                 let source = try AgentSourceRecord(
                     id: UUID.v7().uuidString, agentID: fixture.agentID, name: "Mail", server: "gmail", instructions: "Read",
                     intervalMinutes: 5, allowedSenders: "[]", cursor: nil, enabled: true, lastIntakeAt: nil, createdAt: .now, updatedAt: .now,
@@ -212,6 +209,7 @@
                 #expect(Set(tools.map(String.init)) == Set(
                     PiExecutionProfile.botTools + PiChatService.readThreadTools + PiChatService.manageThreadTools
                         + ["read", "ls", "write", "edit", "memory", "settings_search", "mcp__dahlia__*"] + PiChatService.mcpEventToolNames
+                        + PiChatService.calendarReadTools + PiChatService.calendarWriteTools
                 ))
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
@@ -1031,7 +1029,8 @@
                 let taskLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .interactive })
                 #expect(!taskLaunch.arguments.contains { $0.hasPrefix("Smart routing is on:") })
                 let tools = try #require(helper.arguments.firstIndex(of: "--tools").map { helper.arguments[$0 + 1] }).split(separator: ",")
-                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + ["read", "ls", "write", "edit", "settings_search", "mcp__dahlia__*"]))
+                #expect(Set(tools.map(String.init)) == Set(PiChatService.readThreadTools + PiChatService.calendarReadTools
+                    + ["read", "ls", "write", "edit", "settings_search", "mcp__dahlia__*"]))
                 #expect(try await !fixture.service.loadThread(id: delegated.id).isReadOnly)
             }
 

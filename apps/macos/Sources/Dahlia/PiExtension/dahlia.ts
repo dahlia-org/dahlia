@@ -14,7 +14,7 @@ import {
 } from "./databricks-provider.ts";
 
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
-import { botTools, registerBotTools, registerEventTools } from "./event-tools.ts";
+import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
 import { reviewDenial, reviewMCP } from "./mcp-review.ts";
@@ -278,6 +278,7 @@ export default async function (pi: any) {
     };
     registerLearningTools(pi, bridge);
     registerSettingsTools(pi, bridge, approve);
+    registerCalendarTools(pi, bridge, approve);
     if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
@@ -411,6 +412,8 @@ export default async function (pi: any) {
         if (name === "event_record") return;
         if (!name.startsWith("mcp__")) return block("Intake can only read its source and record events.");
       }
+      // Calendar execution retains the resolved arguments through preflight, approval and commit.
+      if (calendarTools.some((tool) => tool.name === name)) return;
       // Dahlia offers each process only the settings tools its profile may use and checks each call again.
       if (settingsTools.includes(name)) return;
       const fileTool = ["read", "ls", "write", "edit"].includes(name);

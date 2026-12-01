@@ -24,6 +24,32 @@ protocol MacCalendarEventStoreProviding: Sendable {
     func fetchUpcomingEvents(calendars: [CalendarListItem], now: Date, daysAhead: Int) async throws -> [CalendarEvent]
 }
 
+/// The fields an agent sets on an Apple Calendar event; nil leaves a field as it is.
+struct AgentCalendarChange: Equatable, Sendable {
+    var title: String?
+    var start: Date?
+    var end: Date?
+    var isAllDay: Bool?
+    var location: String?
+    var notes: String?
+}
+
+/// Apple Calendar writes for agents, limited to the calendars the user selected. A repeating event changes at one occurrence.
+protocol AgentCalendarWriting: Sendable {
+    func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) async throws -> CalendarListItem
+    func event(_ eventID: String, start: Date?, in calendarIDs: Set<String>) async throws -> CalendarEvent
+    func save(
+        _ change: AgentCalendarChange,
+        eventID: String?,
+        start: Date?,
+        calendarID: String?,
+        in calendarIDs: Set<String>,
+        validate: @Sendable () throws -> Void
+    ) async throws
+        -> CalendarEvent
+    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) async throws
+}
+
 @MainActor
 final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     static let selectedCalendarIDsKey = "macCalendarSelectedCalendarIDs"
@@ -345,7 +371,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     }
 }
 
-actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding {
+actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalendarWriting {
     nonisolated let initialAuthorizationStatus: MacCalendarAuthorizationStatus
     private var eventStore: EKEventStore?
     private let calendar: Calendar
@@ -383,7 +409,8 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding {
                     id: calendar.calendarIdentifier,
                     title: calendar.title.nilIfBlank ?? L10n.macOSCalendarUntitledCalendar,
                     colorHex: calendar.color?.hexString,
-                    isPrimary: calendar.calendarIdentifier == defaultCalendarID
+                    isPrimary: calendar.calendarIdentifier == defaultCalendarID,
+                    isWritable: calendar.allowsContentModifications
                 )
             }
             .sorted { lhs, rhs in
@@ -404,6 +431,97 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding {
         let predicate = eventStore.predicateForEvents(withStart: now, end: intervalEnd, calendars: selectedCalendars)
         let events = eventStore.events(matching: predicate).compactMap { Self.makeEvent(from: $0) }
         return Self.sortAndFilter(events, now: now, intervalEnd: intervalEnd)
+    }
+
+    // MARK: - Agent writes
+
+    private func existingEvent(_ eventID: String, start: Date?, in calendarIDs: Set<String>) throws -> EKEvent {
+        let failure = AgentInboxService.Failure(message: "No such event in the Apple calendars selected in Dahlia. List the events again.")
+        // event_id is "<eventIdentifier>::<occurrence seconds>".
+        guard let range = eventID.range(of: "::", options: .backwards),
+              let seconds = TimeInterval(eventID[range.upperBound...]), seconds.isFinite else { throw failure }
+        let identifier = String(eventID[..<range.lowerBound])
+        let occurrence = Date(timeIntervalSince1970: seconds)
+        let searchStart = start ?? occurrence
+        let eventStore = resolvedEventStore()
+        let predicate = eventStore.predicateForEvents(
+            withStart: searchStart.addingTimeInterval(-1),
+            end: searchStart.addingTimeInterval(86400),
+            calendars: nil
+        )
+        // Search the listed current date, but match the original occurrence identity after a recurring event moves.
+        let event = eventStore.events(matching: predicate).first {
+            $0.eventIdentifier == identifier && ($0.occurrenceDate ?? $0.startDate).timeIntervalSince1970.rounded(.towardZero) == seconds
+                .rounded(.towardZero)
+        } ?? eventStore.event(withIdentifier: identifier).flatMap { $0.hasRecurrenceRules ? nil : $0 }
+        guard let event, calendarIDs.contains(event.calendar.calendarIdentifier) else { throw failure }
+        guard event.calendar.allowsContentModifications else {
+            throw AgentInboxService.Failure(message: "This calendar is read-only in Apple Calendar.")
+        }
+        return event
+    }
+
+    func event(_ eventID: String, start: Date?, in calendarIDs: Set<String>) throws -> CalendarEvent {
+        guard let event = try Self.makeEvent(from: existingEvent(eventID, start: start, in: calendarIDs)) else {
+            throw AgentInboxService.Failure(message: "This event cannot be read.")
+        }
+        return event
+    }
+
+    private func resolvedCreationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) throws -> EKCalendar {
+        let store = resolvedEventStore()
+        let calendar = calendarID.map { store.calendar(withIdentifier: $0) } ?? store.defaultCalendarForNewEvents
+        guard let calendar, calendarIDs.contains(calendar.calendarIdentifier), calendar.allowsContentModifications else {
+            throw AgentInboxService.Failure(
+                message: "Pass calendar_id: one of the writable Apple calendars selected in Dahlia, from calendar_event_list's providers."
+            )
+        }
+        return calendar
+    }
+
+    func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) throws -> CalendarListItem {
+        let calendar = try resolvedCreationCalendar(calendarID, in: calendarIDs)
+        return CalendarListItem(
+            id: calendar.calendarIdentifier, title: calendar.title, colorHex: nil,
+            isPrimary: calendar.calendarIdentifier == resolvedEventStore().defaultCalendarForNewEvents?.calendarIdentifier,
+            isWritable: true
+        )
+    }
+
+    func save(
+        _ change: AgentCalendarChange,
+        eventID: String?,
+        start: Date?,
+        calendarID: String?,
+        in calendarIDs: Set<String>,
+        validate: @Sendable () throws -> Void
+    ) throws -> CalendarEvent {
+        let eventStore = resolvedEventStore()
+        let event: EKEvent
+        if let eventID {
+            event = try existingEvent(eventID, start: start, in: calendarIDs)
+        } else {
+            let calendar = try resolvedCreationCalendar(calendarID, in: calendarIDs)
+            event = EKEvent(eventStore: eventStore)
+            event.calendar = calendar
+        }
+        if let title = change.title { event.title = title }
+        if let isAllDay = change.isAllDay { event.isAllDay = isAllDay }
+        if let start = change.start { event.startDate = start }
+        if let end = change.end { event.endDate = end }
+        if let location = change.location { event.location = location }
+        if let notes = change.notes { event.notes = notes }
+        guard event.endDate >= event.startDate else { throw AgentInboxService.Failure(message: "The event must end after it starts.") }
+        try validate()
+        try eventStore.save(event, span: .thisEvent, commit: true)
+        guard let saved = Self.makeEvent(from: event) else { throw AgentInboxService.Failure(message: "The saved event cannot be read.") }
+        return saved
+    }
+
+    func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
+        let event = try existingEvent(eventID, start: start, in: calendarIDs)
+        try validate()
+        try resolvedEventStore().remove(event, span: .thisEvent, commit: true)
     }
 
     static func responseStatus(_ status: EKParticipantStatus?) -> CalendarEvent.ResponseStatus {
@@ -442,6 +560,7 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding {
             startDate: startDate,
             endDate: max(endDate, startDate),
             isAllDay: event.isAllDay,
+            isFree: event.availability == .free,
             hasOtherAttendees: event.attendees?.contains { !$0.isCurrentUser } == true,
             isDeclined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
             isAttending: event.attendees?.isEmpty != false

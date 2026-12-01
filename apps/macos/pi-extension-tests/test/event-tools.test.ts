@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { botTools, listedItemIDs, listedSourceURLs, registerBotTools, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
+import { botTools, calendarTools, calendarWriteTools, listedItemIDs, listedSourceURLs, registerBotTools, registerCalendarTools, registerEventTools } from '../../Sources/Dahlia/PiExtension/event-tools.ts';
 
 // korotovsky/slack-mcp-server Message columns; Text contains CSV quoting and an unrelated Slack URL.
 const slackCSVHeader = 'MsgID,UserID,UserName,RealName,Channel,ThreadTs,Text,Time,Permalink,Reactions,BotName,FileCount,AttachmentIDs,HasMedia,Cursor';
@@ -138,11 +138,70 @@ test('tool observations attach item links to intakeSeen and omit them on failure
   assert.deepEqual(calls[1], { name: 'intakeReadFailed', args: {} });
 });
 
-test('calendar and reminder schemas expose only bot-owned operations', async () => {
-  const calendar = botTools.bot.find(tool => tool.name === 'calendar_read');
+test('reminder schema exposes only bot-owned operations', async () => {
   const reminder = botTools.bot.find(tool => tool.name === 'remind');
-  assert.deepEqual(calendar.parameters.required, []);
   assert.deepEqual(reminder.parameters.required, ['at', 'note']);
+});
+
+test('calendar tools carry the agreed names and bridge every call to Dahlia', async () => {
+  assert.deepEqual(calendarTools.map(tool => tool.name), ['calendar_event_list', 'calendar_event_get', 'calendar_freebusy_query',
+    'calendar_event_create', 'calendar_event_update', 'calendar_event_delete']);
+  assert.deepEqual(calendarWriteTools, calendarTools.slice(3).map(tool => tool.name));
+  const required = Object.fromEntries(calendarTools.map(tool => [tool.name, (tool.parameters as any).required]));
+  assert.deepEqual(required.calendar_event_list, []);
+  assert.deepEqual(required.calendar_event_create, ['title', 'start', 'end']);
+  assert.deepEqual(required.calendar_event_delete, ['provider', 'event_id']);
+  const registered = [];
+  const calls = [];
+  registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, name, args) => {
+    calls.push({ name, args });
+    return args.name === 'calendar_event_delete' ? { success: false, error: 'read-only' } : { success: true };
+  });
+  assert.equal(registered.length, 6);
+  const listed = await registered[0].execute('', { from: 'now' }, undefined, undefined, {});
+  const refused = await registered[5].execute('', { provider: 'p', event_id: 'e' }, undefined, undefined, {});
+  assert.deepEqual(calls[0], { name: 'calendarTool', args: { name: 'calendar_event_list', args: { from: 'now' } } });
+  assert.equal(listed.isError, undefined);
+  assert.equal(refused.isError, true);
+});
+
+test('calendar creation uses the approved destination after the default changes', async () => {
+  const registered: any[] = [], commits: any[] = [], approvals: any[] = [];
+  let defaultID = 'personal';
+  registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
+    if (payload.checkOnly) return { success: true, calendar_id: defaultID, calendar_name: 'Personal' };
+    commits.push(payload);
+    return { success: true };
+  }, async (_ctx, _name, payload) => {
+    approvals.push(payload);
+    defaultID = 'shared';
+  });
+  const create = registered.find(tool => tool.name === 'calendar_event_create');
+  const input = { title: 'Lunch', start: '2030-01-01T12:00:00Z', end: '2030-01-01T13:00:00Z' };
+  await create.execute('call', input, new AbortController().signal, undefined, {});
+  assert.equal(approvals[0].arguments.calendar_id, 'personal');
+  assert.equal(approvals[0].arguments.calendar_name, 'Personal');
+  assert.equal(commits[0].args.calendar_id, 'personal');
+  assert.equal((input as any).calendar_id, undefined);
+});
+
+test('calendar approval rejection and cancellation never commit', async () => {
+  for (const cancel of [false, true]) {
+    const registered: any[] = [], commits: any[] = [];
+    const controller = new AbortController();
+    registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
+      if (payload.checkOnly) return { success: true, event: { title: 'Before' } };
+      commits.push(payload);
+      return { success: true };
+    }, async () => {
+      if (cancel) controller.abort();
+      else return { block: true, reason: 'Declined' };
+    });
+    const remove = registered.find(tool => tool.name === 'calendar_event_delete');
+    const result = await remove.execute('call', { provider: 'apple', event_id: 'event' }, controller.signal, undefined, {});
+    assert.equal(result.isError, true);
+    assert.equal(commits.length, 0);
+  }
 });
 
 test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {

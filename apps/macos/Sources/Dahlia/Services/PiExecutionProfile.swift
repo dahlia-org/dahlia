@@ -6,7 +6,7 @@ enum PiExecutionProfile: String, Sendable {
     /// and hands work to ordinary threads with the thread tools.
     case interactive, review, intake, bot
 
-    static let botTools = ["inbox_read", "event_close", "item_create", "task_finish", "soul_write", "calendar_read", "remind", "schedule"]
+    static let botTools = ["inbox_read", "event_close", "item_create", "task_finish", "soul_write", "remind", "schedule"]
 
     var fileTools: [String] {
         switch self {
@@ -24,6 +24,7 @@ enum PiExecutionProfile: String, Sendable {
         case .intake: tool == "event_record" || (tool.hasPrefix("mcp__") && !tool.hasPrefix("mcp__dahlia__") && readOnly)
         // `memory` reaches only its own notes outside the user's turns; `PiChatService.learningTool` decides per run.
         case .bot: Self.botTools.contains(tool) || fileTools.contains(tool) || tool == "memory"
+            || (PiChatService.calendarReadTools + PiChatService.calendarWriteTools).contains(tool)
             || (PiChatService.readThreadTools + PiChatService.manageThreadTools).contains(tool) || (tool.hasPrefix("mcp__dahlia__") && readOnly)
         }
     }
