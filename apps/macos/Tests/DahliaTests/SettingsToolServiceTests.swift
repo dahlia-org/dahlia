@@ -224,6 +224,39 @@
             #expect(values.values["test.effort"] == nil)
         }
 
+        /// A fallback chosen for the old model never stays behind a model change, and never equals its model.
+        @Test func modelChangeClearsAnUnnamedFallback() async throws {
+            let values = Values()
+            values.values["test.model"] = .string("model-one")
+            values.values["test.fallback"] = .string("model-two")
+            let available = [Self.model("model-one"), Self.model("model-two")]
+            let tool = SettingsToolService(
+                catalog: [
+                    entry("test.model", .model(images: false), values: values),
+                    entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
+                ],
+                models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let same = await tool.prepare(changes([["id": .string("test.fallback"), "value": .string("model-one")]]), threadID: "t")
+            #expect(same.objectValue?["request_id"] == nil)
+            let swapped = await tool.prepare(changes([["id": .string("test.model"), "value": .string("model-two")]]), threadID: "t")
+            let id = try #require(swapped.objectValue?["request_id"])
+            let approval = try #require(swapped.objectValue?["approval"]?.objectValue)
+            let proposed = try #require(approval["arguments"]?.objectValue?["changes"]?.arrayValue)
+            let fallback = try #require(proposed.compactMap(\.objectValue).first { $0["id"] == .string("test.fallback") })
+            #expect(fallback["before"] == .string("model-two") && fallback["after"] == .string(""))
+            #expect(approval["message"]?.stringValue?.contains("Label test.fallback:") == true)
+            let result = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
+            #expect(values.values["test.model"] == .string("model-two"))
+            #expect(values.values["test.fallback"] == .string(""))
+            #expect(result.objectValue?["results"]?.arrayValue?.count == 2)
+            let both = await tool.prepare(changes([
+                ["id": .string("test.model"), "value": .string("model-one")],
+                ["id": .string("test.fallback"), "value": .string("model-two")],
+            ]), threadID: "t")
+            #expect(both.objectValue?["request_id"] != nil)
+        }
+
         @Test func changingWorkspaceDoesNotWriteIntoTheNewWorkspace() async throws {
             let values = Values()
             var target: UUID? = UUID()

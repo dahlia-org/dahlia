@@ -32,7 +32,9 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `summary.style` | Summary style | Settings → Recording & Transcription → Summary | concise, standard, detailed, eventSummary, eventTimeline | detailed | yes | From the next summary or image analysis. |
 | `summary.model` | Summary model | Settings → Recording & Transcription → Summary | a model this Mac can use | gpt-5.6-luna | yes | From the next summary or image analysis. |
 | `summary.reasoningEffort` | Summary reasoning effort | Settings → Recording & Transcription → Summary | an effort of the selected model | high | yes | From the next summary or image analysis. |
+| `summary.fallbackModel` | Summary fallback model | Settings → Recording & Transcription → Summary | "" (none), or a model other than `summary.model` | (default) | yes | From the next summary or image analysis. |
 | `summary.imageModel` | Image analysis model | Settings → Recording & Transcription → Image Analysis | a model that reads images | — | yes | From the next summary or image analysis. |
+| `summary.imageFallbackModel` | Image analysis fallback model | Settings → Recording & Transcription → Image Analysis | "" (none), or a model that reads images other than `summary.imageModel` | (default) | yes | From the next summary or image analysis. |
 | `workspace.outputLanguage` | Summary output language | Settings → Workspace | ja, en, zh, ko, fr, de, es | ja | yes | From the next summary or image analysis. |
 | `agent.language` | Agent language | The agent's panel → Settings | "" (default), japanese, english, chinese, korean, french, german, spanish | (default) | yes | From the agent's next turn. |
 | `agent.intakeModel` | Agent intake model | The agent's panel → Settings | a model this Mac can use | (default) | yes | From the agent's next turn. |
@@ -104,8 +106,6 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `agents.curatorConsolidate` | Consolidate skills | Settings → Skills | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `agents.curatorModel` | Skill curator model | Settings → Skills | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.curatorEffort` | Skill curator reasoning effort | Settings → Skills | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
-| `summary.imageFallbackModel` | Image analysis fallback model | Settings → Recording & Transcription → Image Analysis | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
-| `summary.fallbackModel` | Summary fallback model | Settings → Recording & Transcription → Summary | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
 | `workspace.liveTranscriptDraft` | Live transcript draft | Settings → Recording & Transcription | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `workspace.automaticProcessing` | Automatic processing | Settings → Recording & Transcription | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `tracing.content` | Tracing content | Settings → Tracing | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |

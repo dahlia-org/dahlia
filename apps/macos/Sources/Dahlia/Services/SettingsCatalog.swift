@@ -31,6 +31,9 @@ struct SettingsCatalogEntry: Sendable {
         case model(images: Bool)
         /// A reasoning effort of the model the setting `model` names.
         case effort(model: String)
+        /// Another model tried once when the setting `model` fails; empty for none. A change of `model` that does not
+        /// name it clears it, so a fallback chosen for the old model never stays behind.
+        case fallback(model: String, images: Bool)
         /// system, application:<bundle ID> of an installed app, and for a service also inherit.
         case linkTarget(allowsInherit: Bool)
         /// A value only Settings shows in full.
@@ -111,6 +114,7 @@ enum SettingsCatalog {
             case let .linkTarget(allowsInherit): (allowsInherit ? "inherit, " : "") + "system, application:<bundle ID>"
             case let .model(images): images ? "a model that reads images" : "a model this Mac can use"
             case .effort: "an effort of the selected model"
+            case let .fallback(model, images): "\"\" (none), or a model\(images ? " that reads images" : "") other than `\(model)`"
             case .summary: "see Settings"
             }
         }
@@ -271,10 +275,24 @@ enum SettingsCatalog {
             read: { .string($0.summaryReasoningEffort) }, write: { $0.summaryReasoningEffort = try string($1) }
         ),
         workspaceSetting(
+            "summary.fallbackModel", "Summary fallback model", "The model tried once when the summary model fails; "
+                + "empty for none. Name it with every summary.model change, or the change clears it.",
+            .fallback(model: "summary.model", images: false), "", title: { L10n.model },
+            read: { .string($0.generationSettings.local.fallbackModel ?? "") },
+            write: { $0.generationSettings.local.fallbackModel = try string($1).nilIfBlank }
+        ),
+        workspaceSetting(
             "summary.imageModel", "Image analysis model", "The model that reads screenshots for summaries; empty uses Dahlia's default.",
             .model(images: true), nil, processingStep: .imageAnalysis, title: { L10n.model },
             read: { .string($0.generationSettings.imageAnalysis.model ?? "") },
             write: { $0.generationSettings.imageAnalysis.model = try string($1).nilIfBlank }
+        ),
+        workspaceSetting(
+            "summary.imageFallbackModel", "Image analysis fallback model", "The model tried once when the image analysis model fails; "
+                + "empty for none. Name it with every summary.imageModel change, or the change clears it.",
+            .fallback(model: "summary.imageModel", images: true), "", processingStep: .imageAnalysis, title: { L10n.model },
+            read: { .string($0.generationSettings.imageAnalysis.fallbackModel ?? "") },
+            write: { $0.generationSettings.imageAnalysis.fallbackModel = try string($1).nilIfBlank }
         ),
         workspaceOutputLanguage(),
     ]
