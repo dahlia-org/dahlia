@@ -25,7 +25,8 @@ you switch or close the Workspace before its write executes.
   display macOS reports, so pick the window itself when you use several displays.
 - Capture runs only while recording. There is no manual "capture now" action.
 - In the recording panel, Screen / 画面, Language / 認識言語, Subtitles / 字幕, and Update Canvas / キャンバスの更新 have an
-  info mark beside their name. Hover over it or click it to read what the item does.
+  info mark beside their name. Hover over it for a preview, or click it to keep the help open while moving the pointer.
+  Click outside the popover or press Escape to dismiss it.
 - Settings (Recording & Transcription page, screenshot step):
   - Adaptive Screenshot Interval / 取得間隔をアダプティブにする, on by default.
   - Screenshot Interval / 取得間隔: 5, 10, 20 (default), or 30 seconds.
