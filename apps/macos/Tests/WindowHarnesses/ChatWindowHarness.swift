@@ -146,6 +146,9 @@ struct Probe: NSViewRepresentable {
             await wait("same actual window displays selected session") {
                 self.visible(selectedID).contains { $0.window === originalWindow }
             }
+            // The view shows B before SwiftUI records B as the scene's value; reopening earlier
+            // opens a second window (about 1 run in 4 without this settle).
+            try? await Task.sleep(for: .milliseconds(200))
             // A is reopened in main with unfinished work; Settings for B then
             // reattaches B and asks the host to expose displaced A.
             coordinator.sessions[originID]!.draft = "Displaced A draft"

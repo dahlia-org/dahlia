@@ -167,6 +167,8 @@ final class CaptionViewModel: ObservableObject {
 
     @Published var analyzerReady = false
     @Published var isPreparingAnalyzer = false
+    /// Locale changes re-prepare only an analyzer the app asked for; other instances (tests) stay idle.
+    private var hasRequestedAnalyzer = false
     @Published private(set) var activeTranscriptionMode: TranscriptionMode?
     @Published private(set) var batchTranscriptionState: BatchTranscriptionState?
     @Published var batchTranscriptionRecoveryAlert: BatchTranscriptionRecoveryAlert?
@@ -2718,6 +2720,7 @@ final class CaptionViewModel: ObservableObject {
     // MARK: - Analyzer Preparation
 
     func prepareAnalyzer() {
+        hasRequestedAnalyzer = true
         isPreparingAnalyzer = true
         setErrorMessage(nil, meetingId: nil)
 
@@ -2824,7 +2827,7 @@ final class CaptionViewModel: ObservableObject {
             }
         } else {
             analyzerReady = false
-            prepareAnalyzer()
+            if hasRequestedAnalyzer { prepareAnalyzer() }
         }
     }
 
