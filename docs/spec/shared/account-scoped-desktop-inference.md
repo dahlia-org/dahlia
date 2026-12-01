@@ -7,7 +7,7 @@
 ## 決定
 
 Desktopの文字起こし・再文字起こしはApple Speech、要約・画像解析は内蔵 Pi（[内蔵 Pi runtime](../desktop/pi-runtime.md)）で行う。
-Desktop のアカウントはアプリの 1 つだけで、モデルは ChatGPT・Claude のサブスクリプションと、プロバイダーアカウント（Databricks の接続、Dahlia account）の Gateway から選ぶ。
+Desktop のアカウントはアプリの 1 つだけで、モデルは ChatGPT・Claude のサブスクリプションと、プロバイダーアカウント（Databricks の接続）の Gateway から選ぶ。
 Desktop の Workspace はどのアカウントにも属さず、データの所属をモデルプロバイダーから推定しない。
 
 生成用の内蔵 Pi は 1 つの agent directory で動き、Workspace 切替では停止しない。

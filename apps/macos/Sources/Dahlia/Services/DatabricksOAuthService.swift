@@ -120,7 +120,7 @@ actor DatabricksOAuthService {
 
     func connection(id: UUID) throws -> DatabricksConnection {
         guard let connection = try connections().first(where: { $0.id == id }) else {
-            throw DahliaCloudError.noCredential
+            throw OAuthError.noCredential
         }
         return connection
     }
@@ -276,7 +276,7 @@ actor DatabricksOAuthService {
                     updated = try await self.login(connection)
                 }
             } else {
-                guard interactive else { throw DahliaCloudError.noCredential }
+                guard interactive else { throw OAuthError.noCredential }
                 updated = try await self.login(connection)
             }
             try Task.checkCancellation()
@@ -338,7 +338,7 @@ actor DatabricksOAuthService {
         }
         try Task.checkCancellation()
         // The loopback parser returns a normalized URL without a port; the listener owns the redirect port.
-        let code = try DahliaCloudService.authorizationCode(from: callback, expectedState: state)
+        let code = try OAuthSupport.authorizationCode(from: callback, expectedState: state)
         return try await requestToken(endpoint: endpoints.tokenEndpoint, workspace: connection.host, parameters: [
             "grant_type": "authorization_code", "code": code, "client_id": Self.clientID,
             "redirect_uri": redirectURI, "code_verifier": verifier,
@@ -377,19 +377,19 @@ actor DatabricksOAuthService {
         parameters: [String: String],
         previousRefreshToken: String? = nil
     ) async throws -> DatabricksOAuthCredential {
-        guard Self.validEndpoint(endpoint, workspace: workspace) else { throw DahliaCloudError.invalidDiscovery }
+        guard Self.validEndpoint(endpoint, workspace: workspace) else { throw OAuthError.invalidDiscovery }
         var request = URLRequest(url: endpoint, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = DahliaCloudService.formEncoded(parameters).data(using: .utf8)
+        request.httpBody = OAuthSupport.formEncoded(parameters).data(using: .utf8)
         let (data, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw DahliaCloudError.invalidTokenResponse }
-        guard (200 ..< 300).contains(response.statusCode) else { throw DahliaCloudError.tokenRequestFailed(response.statusCode) }
+        guard let response = response as? HTTPURLResponse else { throw OAuthError.invalidTokenResponse }
+        guard (200 ..< 300).contains(response.statusCode) else { throw OAuthError.tokenRequestFailed(response.statusCode) }
         guard let payload = try? JSONDecoder().decode(TokenPayload.self, from: data),
               payload.tokenType.lowercased() == "bearer", !payload.accessToken.isEmpty, payload.expiresIn > 0,
               let refresh = payload.refreshToken ?? previousRefreshToken, !refresh.isEmpty,
               payload.scope.map({ Set($0.split(separator: " ")).isSuperset(of: ["all-apis", "offline_access"]) }) ?? true
-        else { throw DahliaCloudError.invalidTokenResponse }
+        else { throw OAuthError.invalidTokenResponse }
         return DatabricksOAuthCredential(
             accessToken: payload.accessToken,
             refreshToken: refresh,
@@ -411,7 +411,7 @@ actor DatabricksOAuthService {
 
     private static func validEndpoint(_ url: URL, workspace: String) -> Bool {
         url.scheme == "https" && url.user == nil && url.password == nil && url.fragment == nil
-            && DahliaCloudService.sameOrigin(url.absoluteString, workspace)
+            && OAuthSupport.sameOrigin(url.absoluteString, workspace)
     }
 
     private static func base64URL(_ data: Data) -> String {
@@ -442,7 +442,7 @@ actor DatabricksOAuthService {
             try Task.checkCancellation()
             return NSWorkspace.shared.open(url)
         }
-        guard opened else { throw DahliaCloudError.browserCouldNotOpen }
+        guard opened else { throw OAuthError.browserCouldNotOpen }
         return try await (callbackURL(from: server), redirectURI)
     }
 

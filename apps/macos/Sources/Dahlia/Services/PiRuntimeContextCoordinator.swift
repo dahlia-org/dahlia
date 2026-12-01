@@ -85,6 +85,7 @@ actor PiRuntimeContextCoordinator {
         try PiProviderConfiguration.updateProviders(agentURL: agentURL) { recorded in
             recorded = recorded.filter { id, _ in
                 kept.contains(id) || !(PiProviderConfiguration.isAddedWorkspace(id) || id == PiProviderConfiguration.legacyDatabricksProviderID
+                    // The retired Dahlia Server provider, left in models.json by earlier versions.
                     || id == "dahlia")
             }
             recorded.merge(providers) { $1 }
@@ -92,7 +93,7 @@ actor PiRuntimeContextCoordinator {
         hasConfigured = true
         try Task.checkCancellation()
         guard generation == activationGeneration else { throw CancellationError() }
-        contextStore.apply(providers: accounts, dahliaBaseURL: PiProviderConfiguration.dahliaBaseURL(agentURL: agentURL))
+        contextStore.apply(providers: accounts)
     }
 
     /// One provider account's entries in `models.json`; empty keeps them as recorded.
@@ -102,14 +103,6 @@ actor PiRuntimeContextCoordinator {
     ) async throws -> [String: JSONValue] {
         switch account {
         case .google: return [:]
-        case let .dahlia(connectionID):
-            guard let record = try await repository?.fetchDahliaAccountConnection(id: connectionID),
-                  let baseURL = URL(string: record.origin)?.appending(path: "api/v1")
-            else { throw AIConfigurationError.accountNotReady }
-            // Activation needs no network: the catalog is fetched when models are listed (PiRuntimeService.models).
-            return PiProviderConfiguration.dahliaBaseURL(agentURL: agentURL) == baseURL
-                ? [:]
-                : try PiProviderConfiguration.dahliaProvider(baseURL: baseURL, catalog: .object(["data": .array([])]))
         case let .databricks(connectionID):
             // The routes are paths; the connection's provider gets them on its workspace's host, with the models turned
             // on in Agents settings, from the gateway's saved list (the bundled one before it first answers).

@@ -189,7 +189,7 @@ actor OTelCollector {
     func piLaunch(mode: String, profile: String, managedPi: Bool) -> PiLaunch? {
         guard let destination, let port = receiver?.port else { return nil }
         let secret = (0 ..< 4).map { _ in String(UInt64.random(in: .min ... .max), radix: 16) }.joined()
-        var grants = grants(for: destination)
+        var grants = contentGrants.withLock { $0 }
         if mode == "summary" {
             grants[.toolDetails] = nil
             grants[.toolContent] = nil
@@ -218,14 +218,8 @@ actor OTelCollector {
     /// Idle chat processes use a fresh launch when the destination or any content switch changed.
     func isCurrentChatLaunch(secret: String?) -> Bool {
         guard let secret else { return destination == nil }
-        guard let destination, let issued = secrets[secret], issued.generation == generation else { return false }
-        return issued.grants == grants(for: destination)
-    }
-
-    private func grants(for destination: OTLPDestination) -> ContentGrants {
-        // The Dahlia Server receiver forwards unchanged to its operator's upstream and accepts metadata only.
-        guard destination.account.databricksConnectionID != nil else { return [:] }
-        return contentGrants.withLock { $0 }
+        guard destination != nil, let issued = secrets[secret], issued.generation == generation else { return false }
+        return issued.grants == contentGrants.withLock { $0 }
     }
 
     func revoke(_ secret: String) {

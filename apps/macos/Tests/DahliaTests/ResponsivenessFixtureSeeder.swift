@@ -74,7 +74,7 @@
             let store = ChatThreadStore(dbQueue: queue)
             let thread = ChatThreadRecord(
                 id: UUID.v7().uuidString.lowercased(),
-                accountID: AppAccountScope.local.storageKey,
+                accountID: AppAccount.key,
                 title: "Fixture long answer",
                 createdAt: .now,
                 updatedAt: .now

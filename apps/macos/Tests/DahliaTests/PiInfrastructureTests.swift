@@ -467,21 +467,6 @@ import Foundation
             #expect(routes["system.ai.kimi-k3-1-pro"] == "https://example.cloud.databricks.com/ai-gateway/mlflow/v1")
             #expect(routes["system.ai.gemini-3-8-flash"] == "https://example.cloud.databricks.com/ai-gateway/gemini/v1beta")
             #expect(routes.keys.allSatisfy { !$0.contains("grok") && !$0.contains("deepseek") })
-
-            let catalog = try JSONDecoder().decode(JSONValue.self, from: Data(#"""
-            {"data":[{"id":"gpt-6-sol","display_name":"GPT 6 Sol"}],
-             "models":[{"slug":"gpt-6-sol","supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}],"input_modalities":["text"]}]}
-            """#.utf8))
-            let dahlia = try PiProviderConfiguration.dahliaProvider(
-                baseURL: #require(URL(string: "https://dahlia.example/api/v1")),
-                catalog: catalog
-            )
-            let model = try #require(dahlia["dahlia"]?.objectValue?["models"]?.arrayValue?.first?.objectValue)
-            #expect(model["name"]?.stringValue == "GPT 6 Sol")
-            #expect(model["input"] == .array([.string("text")]))
-            let converted = try #require(PiProviderConfiguration.aiModel(model.merging(["provider": .string("dahlia")]) { $1 }))
-            #expect(converted.supportedReasoningEfforts.map(\.reasoningEffort) == ["low", "high"])
-            #expect(!converted.supportsImages)
         }
 
         @Test

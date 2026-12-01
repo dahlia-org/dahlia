@@ -6,7 +6,7 @@
 
 Server Workspace / Project / meeting は Server canonical record とし、Web がこれを読み書きする。Web は Organization context を持たず、権限のあるすべての Workspace を既定で表示する。Organization による絞り込みは必要になった時点で Workspace 一覧へ追加する。
 
-Desktop は Server と同期せず、Server Workspace を発見・取り込み・再接続しない。Desktop の Workspace はすべてアプリのアカウントのローカルデータである。同期の列（`workspaces.accountConnectionId`・`organizationId`・`personalUserId`・`sync*`）とテーブルはリリース済みの schema に残し、起動時にすべての Workspace で列を空にする（[Desktop の認証](../desktop/accounts.md#実行アカウントの-context)）。サインインした Dahlia account は Server の Gateway をモデルのプロバイダーアカウントとして使うだけで、Workspace の所属は変えない。以下の契約は Server と Web の契約である。
+Desktop は Server と同期せず、Server Workspace を発見・取り込み・再接続しない。Desktop の Workspace はすべてアプリのアカウントのローカルデータである。同期の列（`workspaces.accountConnectionId`・`organizationId`・`personalUserId`・`sync*`）とテーブルはリリース済みの schema に残し、起動時にすべての Workspace で列を空にする（[Desktop の認証](../desktop/accounts.md#実行アカウントの-context)）。Desktop は Server の API を使わない。以下の契約は Server と Web の契約である。
 
 ## 同期対象とモデル
 

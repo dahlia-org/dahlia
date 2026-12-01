@@ -11,14 +11,12 @@ final class PiRuntimeContextStore: Sendable {
         var isConfigured = false
         var isActivating = false
         var providers: [String: ProviderAccount] = [:]
-        var dahliaBaseURL: URL?
     }
 
     struct Configuration: Sendable {
         let generation: Int
         let isConfigured: Bool
         let providers: [String: ProviderAccount]
-        let dahliaBaseURL: URL?
     }
 
     private let state = Mutex(State())
@@ -32,8 +30,7 @@ final class PiRuntimeContextStore: Sendable {
             Configuration(
                 generation: $0.generation,
                 isConfigured: $0.isConfigured,
-                providers: $0.providers,
-                dahliaBaseURL: $0.dahliaBaseURL
+                providers: $0.providers
             )
         }
     }
@@ -55,12 +52,11 @@ final class PiRuntimeContextStore: Sendable {
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
-    func apply(providers: [ProviderAccount] = [], dahliaBaseURL: URL? = nil) {
+    func apply(providers: [ProviderAccount] = []) {
         let bindings = Dictionary(providers.map { ($0.piProviderID, $0) }, uniquingKeysWith: { first, _ in first })
         state.withLock {
             $0.generation += 1
             $0.providers = bindings
-            $0.dahliaBaseURL = dahliaBaseURL
             $0.isConfigured = true
             $0.isActivating = false
         }

@@ -56,7 +56,7 @@ struct DatabricksOAuthStorage: Sendable {
                 return connections
             },
             saveConnections: { connections in
-                guard let dbQueue = database() else { throw DahliaCloudError.credentialStorageFailed }
+                guard let dbQueue = database() else { throw OAuthError.credentialStorageFailed }
                 try dbQueue.write { db in
                     let kept = connections.map(\.id)
                     try DahliaAccountConnectionRecord.databricksWorkspaces.filter(!kept.contains(Column("id"))).deleteAll(db)
@@ -72,7 +72,7 @@ struct DatabricksOAuthStorage: Sendable {
                 cache.withLock { $0 = ConnectionCache(generation: $0.generation + 1) }
             },
             renameConnection: { id, name in
-                guard let dbQueue = database() else { throw DahliaCloudError.credentialStorageFailed }
+                guard let dbQueue = database() else { throw OAuthError.credentialStorageFailed }
                 try dbQueue.write { db in
                     try db.execute(sql: "UPDATE provider_accounts SET name = ? WHERE id = ?", arguments: [name, id])
                 }

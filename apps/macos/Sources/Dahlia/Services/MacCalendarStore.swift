@@ -51,7 +51,7 @@ protocol AgentCalendarWriting: Sendable {
 }
 
 @MainActor
-final class MacCalendarStore: ObservableObject {
+final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     static let selectedCalendarIDsKey = "macCalendarSelectedCalendarIDs"
     static let didInitializeSelectionKey = "macCalendarDidInitializeSelection"
 

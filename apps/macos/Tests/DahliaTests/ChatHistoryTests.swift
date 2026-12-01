@@ -203,15 +203,9 @@
         }
 
         @Test
-        func deletingAnAccountDeletesOnlyItsThreadsAndSignOutKeepsThem() async throws {
+        func databricksSignOutKeepsItsThreads() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let account = DahliaAccountConnectionRecord(id: .v7(), origin: "https://example.test", clientID: "test", createdAt: .now)
-            try await database.dbQueue.write { try account.insert($0) }
             let store = ChatThreadStore(dbQueue: database.dbQueue)
-            let owned = thread(accountID: account.id.uuidString.lowercased())
-            let local = thread()
-            try store.createThread(owned, items: [ChatHistoryCodec.user([.text("Private")])])
-            try store.createThread(local)
             // Databricks sign-out removes only the account row.
             let databricks = DatabricksConnection(id: .v7(), host: "https://example.cloud.databricks.com")
             let signedOut = thread(accountID: databricks.id.uuidString.lowercased())
@@ -221,11 +215,6 @@
             try store.createThread(signedOut)
             _ = try await database.dbQueue.write { try DahliaAccountConnectionRecord.deleteOne($0, key: databricks.id) }
             #expect(try store.thread(id: signedOut.id, accountID: signedOut.accountID).id == signedOut.id)
-
-            try await MeetingRepository(dbQueue: database.dbQueue).deleteDahliaAccountConnection(id: account.id)
-            #expect(try store.listItems(threadID: owned.id).isEmpty)
-            #expect(throws: (any Error).self) { try store.thread(id: owned.id, accountID: owned.accountID) }
-            #expect(try store.thread(id: local.id, accountID: "local").id == local.id)
         }
 
         @Test

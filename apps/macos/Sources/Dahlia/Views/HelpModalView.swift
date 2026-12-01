@@ -267,12 +267,6 @@ private struct ProvidersExplainer: View {
                 systemImage: "server.rack",
                 capabilities: [.model, .mcp, .calendar, .storage, .tracing]
             ),
-            Provider(
-                name: L10n.howItWorksProvidersDahlia,
-                caption: L10n.howItWorksProvidersDahliaCaption,
-                systemImage: "person.crop.circle",
-                capabilities: [.model, .tracing]
-            ),
             Provider(name: "Google", caption: L10n.howItWorksProvidersGoogleCaption, systemImage: "globe", capabilities: [.calendar, .storage]),
             Provider(name: "ChatGPT · Anthropic", caption: L10n.howItWorksProvidersSubscriptionCaption, systemImage: "key", capabilities: [.model]),
         ]

@@ -334,8 +334,8 @@ import Synchronization
                 let thrown = await #expect(throws: GoogleSignInError.self) { try await provider.restorePreviousSignIn() }
                 #expect(thrown?.errorDescription == L10n.googleAccountNoPreviousSession)
             }
-            #expect(DatabricksProxyGoogleSignInProvider.isUnusableRoute(DahliaCloudError.tokenRequestFailed(400)))
-            #expect(!DatabricksProxyGoogleSignInProvider.isUnusableRoute(DahliaCloudError.tokenRequestFailed(503)))
+            #expect(DatabricksProxyGoogleSignInProvider.isUnusableRoute(OAuthError.tokenRequestFailed(400)))
+            #expect(!DatabricksProxyGoogleSignInProvider.isUnusableRoute(OAuthError.tokenRequestFailed(503)))
         }
 
         @Test

@@ -495,18 +495,15 @@ final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         !disconnectPending && hasStoredSession
     }
 
-    /// Removes the Drive tokens the retired Google Drive export stored for `scopes`, and the retired OAuth client
-    /// secret override.
-    nonisolated static func deleteRetiredCredentials(scopes: [AppAccountScope]) {
+    /// Removes the Drive tokens the retired Google Drive export stored, and the retired OAuth client secret override.
+    nonisolated static func deleteRetiredCredentials() {
         KeychainService.delete(key: "googleOAuthClientSecretOverride")
         for key in GoogleAuthSessionKind.retiredKeychainKeys {
             KeychainService.delete(key: key)
         }
         KeychainService.delete(key: retiredDriveKeychainKey)
         KeychainService.delete(key: GoogleAuthSessionKind.keychainKey)
-        for scope in scopes {
-            KeychainService.delete(key: "\(retiredDriveKeychainKey).\(scope.storageKey)")
-        }
+        KeychainService.delete(key: "\(retiredDriveKeychainKey).\(AppAccount.key)")
     }
 
     private func clearStoredSession() async throws {

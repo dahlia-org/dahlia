@@ -244,74 +244,9 @@ enum PiProviderConfiguration {
         try write(.object(saved.mapValues(JSONValue.array)), to: agentURL.appending(path: "gateway-models.json"))
     }
 
-    /// The Dahlia Server URL recorded in the account's `models.json`, if any.
-    static func dahliaBaseURL(agentURL: URL) -> URL? {
-        recordedProvider("dahlia", agentURL: agentURL)?["baseUrl"]?.stringValue.flatMap(URL.init(string:))
-    }
-
-    private static func recordedProvider(_ id: String, agentURL: URL) -> [String: JSONValue]? {
-        recordedProviders(agentURL: agentURL)[id]?.objectValue
-    }
-
     private static func recordedProviders(agentURL: URL) -> [String: JSONValue] {
         guard let data = FileManager.default.contents(atPath: agentURL.appending(path: "models.json").path) else { return [:] }
         return (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue?["providers"]?.objectValue ?? [:]
-    }
-
-    static func fetchDahliaCatalog(baseURL: URL, token: String) async throws -> JSONValue {
-        var request = URLRequest(url: baseURL.appending(path: "models"), timeoutInterval: 30)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw AIConfigurationError.updateFailed(L10n.dahliaServerNotConfigured)
-        }
-        return try JSONDecoder().decode(JSONValue.self, from: data)
-    }
-
-    /// Converts the Dahlia Server's Codex-style model catalog into one Pi provider.
-    static func dahliaProvider(baseURL: URL, catalog: JSONValue) throws -> [String: JSONValue] {
-        guard let entries = catalog.objectValue?["data"]?.arrayValue else {
-            throw PiRuntimeError.invalidProtocolResponse
-        }
-        let definitions = Dictionary(
-            (catalog.objectValue?["models"]?.arrayValue ?? []).compactMap { value -> (String, [String: JSONValue])? in
-                guard let model = value.objectValue, let slug = model["slug"]?.stringValue else { return nil }
-                return (slug, model)
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let models: [JSONValue] = entries.compactMap { entry in
-            guard let id = entry.objectValue?["id"]?.stringValue else { return nil }
-            let definition = definitions[id] ?? [:]
-            let efforts = Set((definition["supported_reasoning_levels"]?.arrayValue ?? []).compactMap {
-                $0.objectValue?["effort"]?.stringValue
-            })
-            let modalities = definition["input_modalities"]?.arrayValue?.compactMap(\.stringValue) ?? ["text", "image"]
-            var model: [String: JSONValue] = [
-                "id": .string(id),
-                "name": .string(entry.objectValue?["display_name"]?.stringValue ?? id),
-                "reasoning": .bool(!efforts.isEmpty),
-                "input": .array(modalities.filter { $0 == "text" || $0 == "image" }.map(JSONValue.string)),
-                "contextWindow": .number(Double(definition["context_window"]?.intValue ?? 272_000)),
-                "maxTokens": .number(128_000),
-                "cost": .object(["input": .number(0), "output": .number(0), "cacheRead": .number(0), "cacheWrite": .number(0)]),
-            ]
-            if !efforts.isEmpty {
-                var levels: [String: JSONValue] = ["off": efforts.contains("none") ? .string("none") : .null]
-                for level in ["minimal", "low", "medium", "high", "xhigh", "max"] {
-                    levels[level] = efforts.contains(level) ? .string(level) : .null
-                }
-                model["thinkingLevelMap"] = .object(levels)
-            }
-            return .object(model)
-        }
-        return ["dahlia": .object([
-            "name": .string("Dahlia"),
-            "baseUrl": .string(baseURL.absoluteString),
-            "api": .string("openai-responses"),
-            "authHeader": .bool(true),
-            "models": .array(models),
-        ])]
     }
 
     /// Reasoning levels Pi accepts for a model object from `get_available_models`. Pi's `off` keeps Codex's

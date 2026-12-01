@@ -39,10 +39,9 @@ final class OTelSettingsModel {
         defaults: UserDefaults = .standard,
         collector: OTelCollector = .shared,
         loadOptions: @escaping @MainActor () async -> [Option] = {
-            let databricks = await (try? DatabricksOAuthService.shared.connections()) ?? []
-            return DahliaCloudAccountController.shared.connections.filter(\.isSignedIn).map {
-                Option(account: .dahlia(connectionID: $0.id), name: $0.displayName)
-            } + databricks.map { Option(account: .databricks(connectionID: $0.id), name: $0.displayName) }
+            ((try? DatabricksOAuthService.shared.connections()) ?? []).map {
+                Option(account: .databricks(connectionID: $0.id), name: $0.displayName)
+            }
         },
         loadLocation: @escaping @MainActor (UUID) async -> DatabricksCatalogSchema? = {
             try? await DatabricksCatalogSchema.load(connectionID: $0)

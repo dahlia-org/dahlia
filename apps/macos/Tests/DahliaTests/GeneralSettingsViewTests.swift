@@ -60,20 +60,5 @@
             #expect(!didSave)
             #expect(AppLanguageSelectionDraft(scope: .all, enabledLanguageIdentifiers: []).isValid)
         }
-
-        @Test
-        func dahliaCloudActionShowsComingSoonOnlyWhenUnconfigured() {
-            #expect(DahliaServerSignInView.cloudActionTitle(isConfigured: true) == L10n.signInToDahliaCloud)
-            #expect(DahliaServerSignInView.cloudActionTitle(isConfigured: false) == L10n.dahliaCloudComingSoon)
-        }
-
-        @Test
-        func manuallyEnteredServerUsesFixedClientID() throws {
-            let configuration = try #require(DahliaServerSignInView.serverConfiguration(
-                urlString: "https://server.example.com"
-            ))
-
-            #expect(configuration.clientID == DahliaCloudConfiguration.defaultClientID)
-        }
     }
 #endif

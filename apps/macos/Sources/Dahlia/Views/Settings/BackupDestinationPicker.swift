@@ -70,7 +70,7 @@ struct BackupDestinationPicker: View {
         switch option?.account {
         case .google: .googleLogo
         case .databricks: .databricksLogo
-        case .dahlia, nil: Image(systemName: "laptopcomputer")
+        case nil: Image(systemName: "laptopcomputer")
         }
     }
 

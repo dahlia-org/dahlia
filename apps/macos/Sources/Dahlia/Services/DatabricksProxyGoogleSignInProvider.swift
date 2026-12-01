@@ -212,7 +212,7 @@ final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         try checkCurrentRoute(selected, revision: revision)
         window.orderFrontRegardless()
         guard NSWorkspace.shared.open(Self.signInPageURL(for: connection)) else {
-            throw DahliaCloudError.browserCouldNotOpen
+            throw OAuthError.browserCouldNotOpen
         }
         // The proxy has no callback, so poll for up to 3 minutes while Databricks reports no Google credential.
         // Any other failure (e.g. 400 "Unable to load OAuth Config" on a vanity host) ends the wait and is shown.
@@ -303,9 +303,9 @@ final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
     /// failures surface.
     static func isUnusableRoute(_ error: Error) -> Bool {
         switch error {
-        case DahliaCloudError.noCredential:
+        case OAuthError.noCredential:
             true
-        case let DahliaCloudError.tokenRequestFailed(statusCode):
+        case let OAuthError.tokenRequestFailed(statusCode):
             isClientError(statusCode)
         case GoogleCalendarAPIError.proxyError:
             true
