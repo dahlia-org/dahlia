@@ -204,27 +204,6 @@ extension SettingsCatalog {
             title: { L10n.reasoningEffort }
         ) { .string(SkillCuratorSettings.effort(AppAccount.key)) },
         readMain(
-            "summary.imageFallbackModel",
-            "Image analysis fallback model",
-            "Image analysis fallback model.",
-            "Settings → Recording & Transcription → Image Analysis",
-            .aiSummary,
-            .summary,
-            .dataFlow,
-            processingStep: .imageAnalysis,
-            title: { L10n.model }
-        ) { .string(WorkspaceAISettingsModel.shared.generationSettings.imageAnalysis.fallbackModel ?? "") },
-        readMain(
-            "summary.fallbackModel",
-            "Summary fallback model",
-            "Summary fallback model.",
-            "Settings → Recording & Transcription → Summary",
-            .aiSummary,
-            .summary,
-            .dataFlow,
-            title: { L10n.model }
-        ) { .string(WorkspaceAISettingsModel.shared.generationSettings.local.fallbackModel ?? "") },
-        readMain(
             "workspace.liveTranscriptDraft",
             "Live transcript draft",
             "Live transcript draft.",

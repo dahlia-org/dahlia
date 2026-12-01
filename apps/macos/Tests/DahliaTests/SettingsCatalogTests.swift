@@ -100,8 +100,8 @@
                 "calendar.allDay", "calendar.withoutOtherAttendees", "calendar.withoutMeetingURL", "calendar.unconfirmed",
                 "calendar.declined", "calendar.outOfOffice",
                 "meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack",
-                "summary.style", "summary.model", "summary.reasoningEffort", "summary.imageModel",
-                "workspace.outputLanguage",
+                "summary.style", "summary.model", "summary.reasoningEffort", "summary.fallbackModel", "summary.imageModel",
+                "summary.imageFallbackModel", "workspace.outputLanguage",
                 "agent.language", "agent.intakeModel", "agent.intakeEffort", "agent.unattendedModel", "agent.unattendedEffort",
             ])
         }

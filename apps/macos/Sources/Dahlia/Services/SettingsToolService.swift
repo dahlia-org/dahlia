@@ -129,7 +129,6 @@ final class SettingsToolService {
                 }
                 try Self.checkWorkspace(object, entry: entry, target: targetWorkspace)
                 let value = object["value"] ?? .null
-                try await validate(value, for: entry, agent: agent, changes: requests, agents: allAgents, models: available)
                 let before = try await read(entry, agent: agent)
                 if let expected = object["expected"], expected != before {
                     return .object([
@@ -137,6 +136,9 @@ final class SettingsToolService {
                         "id": .string(id),
                         "current": before,
                     ])
+                }
+                if value != before || object["expected"] == nil {
+                    try await validate(value, for: entry, agent: agent, changes: requests, agents: allAgents, models: available)
                 }
                 guard !changes.contains(where: { $0.entry.id == id && $0.agent?.id == agent?.id }) else {
                     throw SettingsToolError("Name each setting and target only once.")
@@ -161,43 +163,51 @@ final class SettingsToolService {
                     $0.first?.agent?.id == change.agent?.id && Self.modelSetting($0[0].entry) == modelID
                 }) { groups[index].append(change) } else { groups.append([change]) }
             }
-            // Snapshot both sides of every model/effort pair, even when only one was requested.
+            // Snapshot every setting of a model's group, even when only one was requested. A model change that does not
+            // name its fallback clears it.
             for index in groups.indices {
                 let first = groups[index][0]
                 let modelID = Self.modelSetting(first.entry)
+                let modelChanges = groups[index].contains { change in
+                    guard change.entry.id == modelID, case let .model(images) = change.entry.kind else { return false }
+                    return Self.modelID(change.before.stringValue ?? "", images: images, models: available)
+                        != Self.modelID(change.after.stringValue ?? "", images: images, models: available)
+                }
                 let companions = catalog.filter { Self.modelSetting($0) == modelID && $0.scope == first.entry.scope }
                 for companion in companions where !groups[index].contains(where: { $0.entry.id == companion.id }) {
                     let value = try await read(companion, agent: first.agent)
+                    var after = value
+                    if modelChanges, case .fallback = companion.kind { after = .string("") }
                     groups[index].append(Change(
                         entry: companion,
                         agent: first.agent,
                         before: value,
-                        after: value,
+                        after: after,
                         workspaceID: first.workspaceID
                     ))
                 }
-                for change in groups[index] {
-                    if case .effort = change.entry.kind {
-                        let pair = groups[index].map { item -> JSONValue in
-                            var object: [String: JSONValue] = ["id": .string(item.entry.id), "value": item.after]
-                            if let agent = item.agent { object["agent"] = .string(agent.id) }
-                            return .object(object)
-                        }
-                        try await validate(change.after, for: change.entry, agent: change.agent, changes: pair, agents: allAgents, models: available)
+                for change in groups[index]
+                    where Self.modelSetting(change.entry) != change.entry.id && (modelChanges || change.before != change.after) {
+                    let pair = groups[index].map { item -> JSONValue in
+                        var object: [String: JSONValue] = ["id": .string(item.entry.id), "value": item.after]
+                        if let agent = item.agent { object["agent"] = .string(agent.id) }
+                        return .object(object)
                     }
+                    try await validate(change.after, for: change.entry, agent: change.agent, changes: pair, agents: allAgents, models: available)
                 }
             }
             try Task.checkCancellation()
             if changes.contains(where: { $0.workspaceID != nil }), workspaceID() != targetWorkspace { throw Conflict() }
             pending[requestID] = Pending(threadID: threadID, groups: groups)
+            let proposedChanges = groups.flatMap(\.self).filter { $0.before != $0.after }
             return .object([
                 "request_id": .string(requestID),
                 "approval": .object([
                     "kind": .string("confirmation"),
                     "title": .string(L10n.settingsChangeApprovalTitle),
-                    "message": .string(changes.map(Self.line).joined(separator: "\n")),
+                    "message": .string(proposedChanges.map(Self.line).joined(separator: "\n")),
                     "arguments": .object([
-                        "changes": .array(changes.map(Self.json)),
+                        "changes": .array(proposedChanges.map(Self.json)),
                         "reason": payload.objectValue?["reason"] ?? .null,
                     ]),
                 ]),
@@ -230,7 +240,7 @@ final class SettingsToolService {
                 status = "failed"
                 failure = error.localizedDescription
             }
-            for change in group where change.before != change.after {
+            for change in group {
                 var result = Self.json(change).objectValue ?? [:]
                 result["status"] = .string(status)
                 if status == "applied" { result["applies"] = .string(change.entry.applies) }
@@ -308,8 +318,10 @@ final class SettingsToolService {
     }
 
     private static func modelSetting(_ entry: SettingsCatalogEntry) -> String {
-        if case let .effort(model) = entry.kind { return model }
-        return entry.id
+        switch entry.kind {
+        case let .effort(model), let .fallback(model, _): model
+        default: entry.id
+        }
     }
 
     private func write(_ group: [Change]) async throws {
@@ -368,19 +380,40 @@ final class SettingsToolService {
                 throw SettingsToolError("\(id) takes a model this Mac can use now: \(usable.map(\.model).joined(separator: ", ")).")
             }
         case let .effort(modelSetting):
-            // The model this change sets in the same request, or the current one.
-            let requested = changes.first {
-                guard $0.objectValue?["id"]?.stringValue == modelSetting else { return false }
-                if let agent { return $0.objectValue?["agent"]?.stringValue.flatMap { Self.agent($0, in: agents) }?.id == agent.id }
-                return true
-            }?.objectValue?["value"]?.stringValue
+            let requested = Self.requested(modelSetting, agent: agent, changes: changes, agents: agents)
             let options = await efforts(modelSetting: modelSetting, agent: agent, models: models, model: requested) ?? []
             guard let string = value.stringValue, options.contains(string) || (allowsEmpty && string.isEmpty) else {
                 throw SettingsToolError("\(id) takes one of: \(options.joined(separator: ", ")).")
             }
+        case let .fallback(modelSetting, images):
+            let usable = models.filter { !$0.hidden && (!images || $0.supportsImages) }
+            guard let string = value.stringValue else { throw SettingsToolError("\(id) takes a model ID or \"\".") }
+            guard !string.isEmpty else { return }
+            guard let match = PiRuntimeService.matchingModel(string, in: usable) else {
+                throw SettingsToolError("\(id) takes \"\" or a model this Mac can use now: \(usable.map(\.model).joined(separator: ", ")).")
+            }
+            var primary = Self.requested(modelSetting, agent: agent, changes: changes, agents: agents)
+            if primary == nil, let setting = self.entry(modelSetting) { primary = try await read(setting, agent: agent).stringValue }
+            guard Self.modelID(primary ?? "", images: images, models: models) != match.model else {
+                throw SettingsToolError("\(id) must differ from \(modelSetting); use \"\" for none.")
+            }
         case .summary:
             throw SettingsToolError("\(id) cannot be changed here.")
         }
+    }
+
+    private static func modelID(_ saved: String, images: Bool, models: [AIModel]) -> String {
+        let requested = images && saved.isEmpty ? ScreenshotAnalysisService.defaultModel(in: models) : saved
+        return PiRuntimeService.matchingModel(requested, in: images ? models.filter(\.supportsImages) : models)?.model ?? requested
+    }
+
+    /// The value the same request gives `setting` for this target, if it names it.
+    private static func requested(_ setting: String, agent: AgentRecord?, changes: [JSONValue], agents: [AgentRecord]) -> String? {
+        changes.first {
+            guard $0.objectValue?["id"]?.stringValue == setting else { return false }
+            if let agent { return $0.objectValue?["agent"]?.stringValue.flatMap { Self.agent($0, in: agents) }?.id == agent.id }
+            return true
+        }?.objectValue?["value"]?.stringValue
     }
 
     private func efforts(modelSetting: String, agent: AgentRecord?, models: [AIModel], model: String? = nil) async -> [String]? {
@@ -394,9 +427,10 @@ final class SettingsToolService {
     // MARK: Presentation
 
     private static func listsModels(_ entry: SettingsCatalogEntry) -> Bool {
-        if case .model = entry.kind { return true }
-        if case .effort = entry.kind { return true }
-        return false
+        switch entry.kind {
+        case .model, .effort, .fallback: true
+        default: false
+        }
     }
 
     private static func describe(_ entry: SettingsCatalogEntry, models: [AIModel]) -> [String: JSONValue] {
@@ -413,7 +447,7 @@ final class SettingsToolService {
         case let .number(options): result["options"] = .array(options.map { .number(Double($0)) })
         case let .linkTarget(allowsInherit):
             result["options"] = .array(((allowsInherit ? ["inherit"] : []) + ["system", "application:<bundle ID>"]).map(JSONValue.string))
-        case let .model(images):
+        case let .model(images), let .fallback(_, images):
             result["type"] = .string("model ID")
             result["options"] = .array(models.filter { !$0.hidden && (!images || $0.supportsImages) }.map { .string($0.model) })
         case .effort: result["type"] = .string("reasoning effort of the selected model")

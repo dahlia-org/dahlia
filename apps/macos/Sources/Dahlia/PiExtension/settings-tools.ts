@@ -25,8 +25,9 @@ export const settingsToolSchemas = [
     description: "Change settings the user asked you to change. Only settings that settings_search marks changeable "
       + "are accepted; for the others, explain why and use settings_open. Never change a setting the user did not ask "
       + "for; you may suggest one. The change follows this chat's approval mode, like a tool that writes. The result "
-      + "gives each setting's value before and after, and when it applies; tell the user. To undo a change, set the "
-      + "earlier before value and pass the after value as expected, so a later change by the user is not undone.",
+      + "gives each setting's value before and after, including unchanged model companions, and when it applies; "
+      + "tell the user. To undo, send all applied results together, including unchanged companions: set each before "
+      + "value and pass its after value as expected, so a later change by the user is not undone.",
     parameters: {
       type: "object",
       properties: {
