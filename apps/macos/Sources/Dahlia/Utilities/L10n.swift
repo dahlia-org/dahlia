@@ -386,6 +386,9 @@ enum L10n { // swiftlint:disable:this type_body_length
         return String(format: String(localized: "chat.workedFor", bundle: bundle), locale: .current, chatElapsed(duration))
     }
 
+    /// "Working for %@" with the placeholder kept, for the chat page to fill as the time passes.
+    static var chatWorkingForTemplate: String { String(localized: "chat.workingFor", bundle: bundle) }
+
     static func chatWorkingFor(_ duration: TimeInterval) -> String {
         String(format: String(localized: "chat.workingFor", bundle: bundle), locale: .current, chatElapsed(duration))
     }

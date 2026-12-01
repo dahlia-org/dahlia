@@ -34,10 +34,7 @@ suites=(
     ChatSubscriptionTests           # dropped readers reattach or reload completed history
     ChatHistoryPagingTests           # bounded initial chat history and stale page cancellation
     ChatThinkingPresentationTests    # immediate submission acknowledgement before Pi startup
-    ChatMeetingDetailsPresentationTests # fresh details per presentation and stale-result rejection
     ChatStreamingUpdateLimiterTests  # coalesced streaming updates
-    ChatMarkdownProjectionModelTests # latest-wins Markdown projection
-    ChatMarkdownCacheTests           # completed-cache count and byte limits
     ChatSlashCommandTests            # bounded slash command candidate projection
     MeetingSidebarHoverControllerTests # stale calendar updates and cancelled hover presentations
     CalendarEventHoverPreviewWorkerTests # bounded resource-free calendar hover extraction
@@ -51,6 +48,7 @@ suites=(
     LiveCanvasTranscriptTests             # frozen drafts remain paged after canonical replacement
     stoppingDuringScreenshotPreparationDoesNotSendThePrompt # stopping during image I/O cannot start a turn afterwards
     TranscriptWebSurfaceTests             # transcript rows render out of process and recover from a stalled page
+    ChatWebSurfaceTests                   # chat rows render out of process, stream by block, and recover from a stalled page
     MainActorHangMonitorTests             # stall reports carry only fixed tags
 )
 filter="$(IFS='|'; echo "${suites[*]}")"

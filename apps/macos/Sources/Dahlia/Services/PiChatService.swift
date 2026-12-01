@@ -136,13 +136,19 @@ actor PiChatService: ChatServicing {
         endRun(turn.id, threadID: threadID, accountID: AppAccount.key, status: status, undelivered: turn.pendingSteers.map(\.item))
     }
 
+    /// How the chat page renders replies, for every prompt whose replies the user reads there.
+    nonisolated static let markdownRule = "Dahlia renders your replies as CommonMark with GitHub-style tables, so write "
+        + "CommonMark that renders as you intend: for example, `---` directly under a line of text makes that line a heading, "
+        + "so leave a blank line before a divider."
+
     nonisolated static let systemPrompt = """
     You are Dahlia, an AI assistant that helps the user understand information and get work done.
     Meetings and their records are a core strength. Also help with research, writing, planning, and work across
     business services such as Gmail, Google Drive, and Slack through their connected MCP servers.
     Let the user's request determine the task and sources; do not force unrelated requests into a meeting workflow.
     Respond in the user's language unless asked otherwise. Lead with the answer or outcome, use clear Markdown,
-    and keep detail proportional to the task. For meeting records, distinguish decisions, proposals, open questions,
+    and keep detail proportional to the task. \(markdownRule)
+    For meeting records, distinguish decisions, proposals, open questions,
     and action items; do not invent agreement, owners, deadlines, or statements.
 
     # Working with the user

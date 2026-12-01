@@ -22,8 +22,8 @@ struct ChatApprovalDetails: View {
                     EmptyView()
                 }
 
-                if request.reviewability != .ready {
-                    Text(reviewabilityMessage)
+                if let message = request.reviewabilityMessage {
+                    Text(message)
                         .font(.dahliaSecondary)
                         .foregroundStyle(DahliaDesign.secondaryTextColor)
                 }
@@ -34,13 +34,6 @@ struct ChatApprovalDetails: View {
         .frame(maxHeight: 180)
     }
 
-    private var reviewabilityMessage: String {
-        switch request.reviewability {
-        case .ready: ""
-        case .tooLarge: L10n.chatApprovalDetailsTooLarge
-        case .unsupported: L10n.chatApprovalUnsupportedScope
-        }
-    }
 }
 
 private struct ChatCommandApprovalDetails: View {
@@ -50,7 +43,7 @@ private struct ChatCommandApprovalDetails: View {
         if request.command != nil || request.cwd != nil {
             VStack(alignment: .leading, spacing: 6) {
                 if let command = request.command {
-                    ChatMarkdownTextView(blocks: [.code(language: nil, text: command)])
+                    ChatApprovalCode(text: command)
                 }
                 if let cwd = request.cwd {
                     Text(cwd)
@@ -75,7 +68,7 @@ private struct ChatMCPApprovalDetails: View {
                         .font(.dahliaBody.weight(.medium).monospaced())
                 }
                 if let arguments = request.mcpArguments {
-                    ChatMarkdownTextView(blocks: [.code(language: "json", text: arguments)])
+                    ChatApprovalCode(text: arguments)
                 }
             }
             .approvalDetailRegion()
@@ -91,10 +84,10 @@ private struct ChatFileApprovalDetails: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(request.fileChanges.enumerated(), id: \.offset) { _, change in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title(for: change))
+                        Text(ChatApprovalRequest.title(for: change))
                             .font(.dahliaSecondary.weight(.medium).monospaced())
                         if !change.diff.isEmpty {
-                            ChatMarkdownTextView(blocks: [.code(language: "diff", text: change.diff)])
+                            ChatApprovalCode(text: change.diff)
                         }
                     }
                 }
@@ -108,17 +101,16 @@ private struct ChatFileApprovalDetails: View {
         }
     }
 
-    private func title(for change: ChatApprovalRequest.FileChange) -> String {
-        switch change.kind {
-        case .add:
-            L10n.chatApprovalAddFile(change.path)
-        case .delete:
-            L10n.chatApprovalDeleteFile(change.path)
-        case let .update(movePath: .some(movePath)):
-            L10n.chatApprovalMoveFile(change.path, to: movePath)
-        case .update(movePath: nil):
-            L10n.chatApprovalUpdateFile(change.path)
-        }
+}
+
+/// A command, its arguments, or a diff, as the text it is.
+private struct ChatApprovalCode: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.dahliaSecondary.monospaced())
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

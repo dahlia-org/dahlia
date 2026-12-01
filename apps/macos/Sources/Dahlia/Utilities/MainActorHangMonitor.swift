@@ -5,7 +5,8 @@ import os
 /// MainActor の応答停止を測る。スタックを取らず、他のスレッドを一時停止しない。
 ///
 /// 専用スレッドが main queue へ短い block を送り、その実行までの遅れを停止時間とする。
-/// 50 ms 以上は OSLog、250 ms 以上は匿名の固定タグだけで Sentry へ送る。スタックが必要な深刻な停止は、
+/// 50 ms 以上は OSLog、250 ms 以上は匿名の固定タグだけで Sentry へ送る。5 秒続く停止は終わる前にアプリのログファイルへ書き、
+/// Sentry へも送る（強制終了で終わる停止も残すため）。スタックが必要な深刻な停止は、
 /// Sentry SDK 既定の app hang 検出（2 秒）が担当し、`hangContext()` のタグが付く。
 final class MainActorHangMonitor: Sendable {
     /// 停止直前にユーザーが見ていた画面。`mark(_:)` で更新し、停止開始の 2 秒前以降の印だけを使う。
@@ -22,6 +23,8 @@ final class MainActorHangMonitor: Sendable {
         var surface = Surface.other
         var markedAt: SuspendingClock.Instant?
         var isRecording = false
+        /// Whether the app was frontmost at the last answered ping; a stall still in progress cannot ask.
+        var appWasActive = false
         var reported: Set<String> = []
     }
 
@@ -29,10 +32,12 @@ final class MainActorHangMonitor: Sendable {
 
     static let logThresholdMilliseconds = 50
     static let reportThresholdMilliseconds = 250
+    static let ongoingStallThreshold = Duration.seconds(5)
     private static let pingInterval = Duration.milliseconds(50)
     private static let surfaceLifetime = Duration.seconds(2)
     private static let signposter = OSSignposter(subsystem: "com.dahlia", category: "Responsiveness")
     private static let logger = Logger(subsystem: ApplicationLogFile.subsystem, category: "MainActorHang")
+    private static let fileLogger = AppLogger(category: "MainActorHang", isLocalOnly: true)
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let started = OSAllocatedUnfairLock(initialState: false)
@@ -106,15 +111,40 @@ final class MainActorHangMonitor: Sendable {
                 responses.withLock { $0 = (SuspendingClock.now, isActive) }
             }
             var response: (at: SuspendingClock.Instant, isActive: Bool)?
+            var recordedOngoing = false
             repeat {
                 Thread.sleep(forTimeInterval: Self.seconds(Self.pingInterval))
                 response = responses.withLock { $0 }
+                if response == nil, !recordedOngoing, SuspendingClock.now - sentAt >= Self.ongoingStallThreshold {
+                    recordedOngoing = true
+                    recordOngoingStall(startedAt: sentAt)
+                }
             } while response == nil
             guard let response else {
                 continue
             }
+            state.withLock { $0.appWasActive = response.isActive }
             record(stall: response.at - sentAt, startedAt: sentAt, appWasActive: response.isActive)
         }
+    }
+
+    /// A stall that never ends (the user force-quits) would otherwise leave no trace, so it is written to the app log file and
+    /// reported while it is still running. The "5sPlus" bucket it claims keeps the end of the same stall from reporting twice.
+    private func recordOngoingStall(startedAt: SuspendingClock.Instant) {
+        let (surface, isRecording, shouldReport) = state.withLock { state in
+            let surface = Self.surface(in: state, stallStartedAt: startedAt)
+            // As in `record`, an app neither frontmost nor recording may only be napping.
+            guard state.appWasActive || state.isRecording else { return (surface, state.isRecording, false) }
+            return (surface, state.isRecording, state.reported.insert("\(surface.rawValue).5sPlus").inserted)
+        }
+        Self.fileLogger.error(
+            "main actor stall ongoing ms>=\(Int(Self.ongoingStallThreshold / .milliseconds(1))) surface=\(surface.rawValue) recording=\(isRecording)"
+        )
+        guard shouldReport else { return }
+        var context = Self.context(surface: surface, isRecording: isRecording)
+        context["source"] = "mainActorHang"
+        context["hangDuration"] = "5sPlus"
+        ErrorReportingService.captureMainActorHang(context: context)
     }
 
     private func record(stall: Duration, startedAt: SuspendingClock.Instant, appWasActive: Bool) {

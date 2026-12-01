@@ -1,99 +1,7 @@
 import SwiftUI
 
-struct ChatConversationScrollState: Equatable {
-    let isAtBottom: Bool
-
-    func updatedFollowState(previous: Bool, isResizing: Bool) -> Bool {
-        isResizing ? previous : isAtBottom
-    }
-}
-
-struct ChatConversationStructure: Equatable {
-    let conversationID: ChatSessionID
-    let messageCount: Int
-    let firstMessageID: String?
-    let lastMessageID: String?
-}
-
-struct ChatConversationWindow: Equatable {
-    static let pageSize = 40
-
-    private var upperBound: Int?
-
-    static func pageRanges(in messages: [ChatMessage]) -> [Range<Int>] {
-        guard !messages.isEmpty else { return [] }
-        var ranges: [Range<Int>] = []
-        var pageStart = 0
-        var index = 0
-
-        while index < messages.count {
-            var unitSize = 1
-            if let runID = messages[index].runID {
-                while index + unitSize < messages.count,
-                      messages[index + unitSize].runID == runID,
-                      !(messages[index + unitSize].role == .user && !messages[index + unitSize].isSteer) {
-                    unitSize += 1
-                }
-            } else if messages[index].role == .user,
-                      index + 1 < messages.count,
-                      messages[index + 1].role == .assistant {
-                unitSize = 2
-            }
-            if index > pageStart, index - pageStart + unitSize > pageSize {
-                ranges.append(pageStart ..< index)
-                pageStart = index
-            }
-            index += unitSize
-        }
-
-        ranges.append(pageStart ..< messages.count)
-        return ranges
-    }
-
-    func visibleRange(in ranges: [Range<Int>]) -> Range<Int> {
-        guard !ranges.isEmpty else { return 0 ..< 0 }
-        return ranges[selectedPageIndex(in: ranges)]
-    }
-
-    func hasEarlierMessages(in ranges: [Range<Int>]) -> Bool {
-        visibleRange(in: ranges).lowerBound > 0
-    }
-
-    func hasLaterMessages(in ranges: [Range<Int>]) -> Bool {
-        selectedPageIndex(in: ranges) < ranges.count - 1
-    }
-
-    mutating func showEarlierMessages(in ranges: [Range<Int>]) {
-        let index = selectedPageIndex(in: ranges)
-        guard index > 0 else { return }
-        upperBound = ranges[index - 1].upperBound
-    }
-
-    mutating func showLaterMessages(in ranges: [Range<Int>]) {
-        let nextIndex = selectedPageIndex(in: ranges) + 1
-        guard nextIndex < ranges.count else { return }
-        upperBound = nextIndex == ranges.count - 1 ? nil : ranges[nextIndex].upperBound
-    }
-
-    mutating func showLatestMessages() {
-        upperBound = nil
-    }
-
-    mutating func showEarliestMessages() {
-        upperBound = 0
-    }
-
-    private func selectedPageIndex(in ranges: [Range<Int>]) -> Int {
-        if upperBound == 0 { return 0 }
-        guard let upperBound,
-              let index = ranges.firstIndex(where: { $0.upperBound == upperBound })
-        else {
-            return max(0, ranges.count - 1)
-        }
-        return index
-    }
-}
-
+/// The conversation of a chat, drawn by `ChatWebSurface`. This view gathers what the rows need (related threads and
+/// their approvals) and carries out what the page asks for.
 struct ChatConversationView: View {
     let conversationID: ChatSessionID
     let messages: [ChatMessage]
@@ -113,15 +21,13 @@ struct ChatConversationView: View {
     let onOpenThread: (ChatThreadSummary) -> Void
     var meetingHoverCard: ((UUID) async -> MeetingSidebarHoverCard?)?
 
-    @Environment(\.isChatSidebarResizing) private var isChatSidebarResizing
-    @State private var isFollowingLatest = true
-    @State private var conversationWindow = ChatConversationWindow()
-    @State private var cachedStructure: ChatConversationStructure?
-    @State private var cachedPageRanges: [Range<Int>] = []
+    @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
     @State private var earlierMessagesTask: Task<Void, Never>?
     @State private var relatedThreads: [ChatThreadSummary] = []
     @State private var relatedThreadsError: String?
     @State private var relatedThreadAnchors: [String: [ChatThreadSummary]] = [:]
+    @State private var deciding: Set<String> = []
+    @State private var decisionError: String?
 
     private var relatedThreadsRevision: String {
         (parentThreadID ?? "") + coordinator.runtimeStates.map {
@@ -130,126 +36,24 @@ struct ChatConversationView: View {
     }
 
     var body: some View {
-        let structure = ChatConversationStructure(
-            conversationID: conversationID,
-            messageCount: messages.count,
-            firstMessageID: messages.first?.id,
-            lastMessageID: messages.last?.id
+        ChatWebSurface(
+            contentID: conversationID,
+            rows: rows,
+            hasEarlier: hasStoredEarlierMessages,
+            images: Dictionary(messages.flatMap(\.images).map { ($0.id, $0) }) { first, _ in first },
+            baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
+                ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
+            maxWidth: contentMaxWidth,
+            onAction: perform,
+            popover: popover
         )
-        let pageRanges = cachedStructure == structure
-            ? cachedPageRanges
-            : ChatConversationWindow.pageRanges(in: messages)
-        let visibleRange = conversationWindow.visibleRange(in: pageRanges)
-        let hasEarlierMessages = conversationWindow.hasEarlierMessages(in: pageRanges)
-        let hasLaterMessages = conversationWindow.hasLaterMessages(in: pageRanges)
-        let previousUserMessage = messages[..<visibleRange.lowerBound].last { $0.role == .user }
-        let items = ChatConversationItem.build(
-            from: Array(messages[visibleRange]),
-            showsStandaloneThinking: showsStandaloneThinking && !hasLaterMessages,
-            showsRunHeaders: agent != nil,
-            previousUserContext: previousUserMessage?.context,
-            hasPreviousUserMessage: previousUserMessage != nil,
-            relatedThreadsByMessageID: relatedThreadAnchors
-        )
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if hasEarlierMessages || hasLaterMessages || hasStoredEarlierMessages {
-                    HStack {
-                        if hasEarlierMessages {
-                            Button(L10n.chatEarlierMessages, systemImage: "chevron.up") {
-                                conversationWindow.showEarlierMessages(in: pageRanges)
-                            }
-                        } else if hasStoredEarlierMessages {
-                            Button(L10n.chatEarlierMessages, systemImage: "chevron.up") {
-                                earlierMessagesTask = Task {
-                                    await onLoadEarlierMessages()
-                                    guard !Task.isCancelled else { return }
-                                    conversationWindow.showEarliestMessages()
-                                }
-                            }
-                            .disabled(isLoadingEarlierMessages || !canLoadEarlierMessages)
-                            if isLoadingEarlierMessages { ProgressView().controlSize(.small) }
-                        }
-                        Spacer()
-                        if hasLaterMessages {
-                            Button(L10n.chatLaterMessages, systemImage: "chevron.down") {
-                                conversationWindow.showLaterMessages(in: pageRanges)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(DahliaDesign.secondaryTextColor)
-                }
-
-                ForEach(items) { item in
-                    switch item {
-                    case let .contextDivider(_, context):
-                        ChatContextDivider(context: context, meetingHoverCard: meetingHoverCard)
-                    case let .message(message):
-                        if message.startsFreshSession {
-                            ChatTimelineDivider(title: L10n.chatNewSession, systemImage: "eraser")
-                        }
-                        if message.threadResults.isEmpty {
-                            ChatMessageRow(
-                                message: message,
-                                meetingNamesByID: meetingNamesByID,
-                                meetingReferencesByID: meetingReferencesByID
-                            )
-                        } else {
-                            VStack(spacing: 4) {
-                                ForEach(message.threadResults) { result in
-                                    ChatRelatedThreadRow(
-                                        thread: result.thread, meetingNamesByID: meetingNamesByID,
-                                        onOpen: { onOpenThread(result.thread) }, isNotification: true
-                                    )
-                                }
-                            }
-                        }
-                    case .thinking:
-                        ChatThinkingIndicator()
-                    case let .work(_, steps, duration):
-                        ChatWorkLogView(
-                            steps: steps,
-                            duration: duration,
-                            agent: agent,
-                            meetingNamesByID: meetingNamesByID,
-                            meetingReferencesByID: meetingReferencesByID
-                        )
-                    case let .running(_, startedAt):
-                        ChatRunningHeaderView(startedAt: startedAt, agent: agent)
-                    case let .relatedThreads(_, threads):
-                        ChatRelatedThreadsView(threads: threads, coordinator: coordinator, onOpen: onOpenThread)
-                    }
-                }
-                if let relatedThreadsError {
-                    Text(relatedThreadsError).font(.dahliaSecondary).foregroundStyle(.red)
-                }
-            }
-            .padding(.horizontal, ChatDesign.contentHorizontalPadding)
-            .padding(.vertical, 12)
-            .frame(maxWidth: contentMaxWidth ?? .infinity, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(isFollowingLatest ? .bottom : nil, for: .sizeChanges)
-        .onScrollGeometryChange(for: ChatConversationScrollState.self) { geometry in
-            let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height
-            return ChatConversationScrollState(
-                isAtBottom: visibleBottom >= geometry.contentSize.height - 24
-            )
-        } action: { _, current in
-            isFollowingLatest = current.updatedFollowState(
-                previous: isFollowingLatest,
-                isResizing: isChatSidebarResizing
-            )
-        }
         .onChange(of: conversationID) {
             earlierMessagesTask?.cancel()
-            conversationWindow.showLatestMessages()
-            isFollowingLatest = true
+            earlierMessagesTask = nil
             relatedThreads = []
             relatedThreadsError = nil
             relatedThreadAnchors = [:]
+            decisionError = nil
         }
         .task(id: relatedThreadsRevision) {
             guard let parentThreadID else {
@@ -267,20 +71,118 @@ struct ChatConversationView: View {
             } catch { relatedThreadsError = error.localizedDescription }
         }
         .onDisappear { earlierMessagesTask?.cancel() }
-        .onChange(of: structure, initial: true) { _, current in
-            cachedPageRanges = pageRanges
-            cachedStructure = current
-            updateRelatedThreadAnchors()
+        .onChange(of: anchorInput, initial: true) {
+            relatedThreadAnchors = ChatConversationItem.relatedThreadAnchors(
+                threads: relatedThreads, messages: messages, currentRunID: currentRunID
+            )
         }
-        .onChange(of: relatedThreads) { updateRelatedThreadAnchors() }
-        .onChange(of: currentRunID) { updateRelatedThreadAnchors() }
-        .onChange(of: messages.last?.hasResponseContent) { updateRelatedThreadAnchors() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func updateRelatedThreadAnchors() {
-        relatedThreadAnchors = ChatConversationItem.relatedThreadAnchors(
-            threads: relatedThreads, messages: messages, currentRunID: currentRunID
+    private var anchorInput: ChatConversationAnchorInput {
+        ChatConversationAnchorInput(
+            messageCount: messages.count,
+            firstMessageID: messages.first?.id,
+            lastMessageID: messages.last?.id,
+            lastHasResponse: messages.last?.hasResponseContent ?? false,
+            relatedThreads: relatedThreads,
+            currentRunID: currentRunID
         )
+    }
+
+    private var rows: [ChatWebRow] {
+        let items = ChatConversationItem.build(
+            from: messages,
+            showsStandaloneThinking: showsStandaloneThinking,
+            showsRunHeaders: agent != nil,
+            relatedThreadsByMessageID: relatedThreadAnchors
+        )
+        let builder = ChatWebRowBuilder(
+            meetingNamesByID: meetingNamesByID,
+            agent: agent,
+            runtimeStates: coordinator.runtimeStates,
+            deciding: deciding
+        )
+        var rows = builder.rows(for: items)
+        if let error = relatedThreadsError ?? decisionError {
+            rows.append(.notice(.init(id: "related-error", text: error, level: ChatNoticeLevel.error.rawValue)))
+        }
+        return rows
+    }
+
+    private func perform(_ action: ChatWebSurface.Action) {
+        switch action {
+        case .requestEarlier:
+            guard hasStoredEarlierMessages, canLoadEarlierMessages, !isLoadingEarlierMessages, earlierMessagesTask == nil else { return }
+            earlierMessagesTask = Task {
+                await onLoadEarlierMessages()
+                earlierMessagesTask = nil
+            }
+        case let .openThread(id):
+            let thread = relatedThreads.first { $0.id == id }
+                ?? messages.lazy.flatMap(\.threadResults).first { $0.thread.id == id }?.thread
+            if let thread { onOpenThread(thread) }
+        case let .stopThread(id):
+            Task { await coordinator.stopThread(id) }
+        case let .decide(threadID, requestID, index):
+            guard let state = coordinator.runtimeStates.first(where: { $0.threadID == threadID }),
+                  let decision = state.approvals.first(where: { $0.id == requestID })?.decision(forActionIndex: index),
+                  !deciding.contains(requestID) else { return }
+            deciding.insert(requestID)
+            Task {
+                defer { deciding.remove(requestID) }
+                do {
+                    try await coordinator.decideRelatedApproval(state, id: requestID, decision: decision)
+                    decisionError = nil
+                } catch { decisionError = error.localizedDescription }
+            }
+        }
+    }
+
+    private func popover(_ request: ChatWebSurface.Popover) -> AnyView? {
+        switch request {
+        case let .meeting(id):
+            guard let meetingHoverCard else { return nil }
+            return AnyView(ChatMeetingPopover(id: id, load: meetingHoverCard))
+        case let .reference(id):
+            return AnyView(ChatMeetingReferenceDetailView(
+                name: meetingNamesByID[id] ?? L10n.meetingUnavailable,
+                reference: meetingReferencesByID[id]
+            ))
+        }
+    }
+}
+
+/// What places related threads beside the replies to their requests.
+private struct ChatConversationAnchorInput: Equatable {
+    let messageCount: Int
+    let firstMessageID: String?
+    let lastMessageID: String?
+    let lastHasResponse: Bool
+    let relatedThreads: [ChatThreadSummary]
+    let currentRunID: UUID?
+}
+
+/// The meeting a context divider names, as the sidebar's hover card shows it.
+private struct ChatMeetingPopover: View {
+    let id: UUID
+    let load: (UUID) async -> MeetingSidebarHoverCard?
+    @State private var card: MeetingSidebarHoverCard?
+    @State private var isLoaded = false
+
+    var body: some View {
+        Group {
+            if let card {
+                card
+            } else if isLoaded {
+                Text(L10n.meetingUnavailable).padding(16)
+            } else {
+                ProgressView().accessibilityLabel(L10n.loadingMeetings).padding(16)
+            }
+        }
+        .task(id: id) {
+            card = await load(id)
+            isLoaded = true
+        }
     }
 }

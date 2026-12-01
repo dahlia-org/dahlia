@@ -128,17 +128,6 @@
             session.release()
         }
 
-        @Test
-        func anEarlierPageCanBeSelectedAfterPrependingAndReturnsToLatest() {
-            var window = ChatConversationWindow()
-            let messages = (0 ..< 80).map { ChatMessage(role: $0.isMultiple(of: 2) ? .user : .assistant, text: String($0)) }
-            let ranges = ChatConversationWindow.pageRanges(in: messages)
-            window.showEarliestMessages()
-            #expect(window.visibleRange(in: ranges) == 0 ..< 40)
-            window.showLaterMessages(in: ranges)
-            #expect(window.visibleRange(in: ranges) == 40 ..< 80)
-        }
-
         private func session(service: TestChatService) -> ChatSessionModel {
             let settings = AppSettings()
             settings.currentWorkspace = WorkspaceRecord(id: .v7(), path: nil, name: "History", createdAt: .now, lastOpenedAt: .now)

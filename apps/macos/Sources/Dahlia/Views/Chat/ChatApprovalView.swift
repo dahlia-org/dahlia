@@ -7,7 +7,7 @@ struct ChatApprovalView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title)
+            Text(request.title)
                 .font(.dahliaBody.weight(.medium))
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
 
@@ -29,12 +29,4 @@ struct ChatApprovalView: View {
         .shadow(color: .black.opacity(0.05), radius: 12, y: 3)
     }
 
-    private var title: String {
-        switch request.kind {
-        case .commandExecution: L10n.chatApprovalCommandTitle
-        case .fileChange: L10n.chatApprovalFileChangeTitle
-        case .mcpToolCall: L10n.chatApprovalMCPToolTitle
-        case .confirmation: L10n.chatApprovalConfirmationTitle
-        }
-    }
 }

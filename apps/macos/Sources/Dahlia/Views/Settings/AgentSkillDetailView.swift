@@ -14,24 +14,26 @@ struct AgentSkillDetailView: View {
                 Text(skill.displayName)
                     .font(.dahliaTitle2)
                     .accessibilityAddTraits(.isHeader)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let description = skill.description {
-                            Text(description).foregroundStyle(.secondary)
-                        }
-                        if let content {
-                            ChatMarkdownView(markdown: content)
-                        } else if let errorMessage {
-                            Text(errorMessage).foregroundStyle(.red)
-                        } else if skill.skillFileURL == nil {
-                            Text(L10n.agentSkillContentUnavailable).foregroundStyle(.secondary)
-                        } else {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+                if let description = skill.description {
+                    Text(description).foregroundStyle(.secondary).textSelection(.enabled)
                 }
+                Group {
+                    if let content {
+                        // The page scrolls the skill itself and lays it out outside the app's MainActor.
+                        ChatWebSurface(
+                            contentID: skill.id,
+                            rows: [.assistant(.init(id: "skill", markdown: content, reasoningTitle: "", tools: []))],
+                            baseSize: DahliaTypography.baseSize
+                        )
+                    } else if let errorMessage {
+                        Text(errorMessage).foregroundStyle(.red)
+                    } else if skill.skillFileURL == nil {
+                        Text(L10n.agentSkillContentUnavailable).foregroundStyle(.secondary)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 HStack {
                     Spacer()
                     Button(L10n.close, action: onClose)
@@ -40,7 +42,7 @@ struct AgentSkillDetailView: View {
                 }
             }
             .padding(24)
-            .frame(maxWidth: 720, maxHeight: 600)
+            .frame(maxWidth: 720, minHeight: 360, maxHeight: 600)
             .dahliaModalSurface()
         }
         .font(.dahliaBody)

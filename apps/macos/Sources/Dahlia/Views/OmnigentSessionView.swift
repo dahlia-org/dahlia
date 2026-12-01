@@ -41,34 +41,39 @@ struct OmnigentSessionView: View {
                 }
             }
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(model.messages) { message in
-                        row(id: message.id, role: message.role, text: message.text, isStreaming: false)
-                    }
-                    if !model.streamingText.isEmpty {
-                        row(id: "streaming", role: "assistant", text: model.streamingText, isStreaming: true)
-                    } else if model.isRunning {
-                        ProgressView().controlSize(.small).accessibilityLabel(L10n.chatThreadRunning)
-                    }
-                    statusRow
-                }
-                .frame(maxWidth: chatContentWidth.maxWidth)
+            ChatWebSurface(
+                contentID: model.sessionID,
+                rows: rows,
+                baseSize: DahliaTypography.baseSize,
+                maxWidth: chatContentWidth.maxWidth
+            )
+            statusRow
+                .frame(maxWidth: chatContentWidth.maxWidth, alignment: .leading)
                 .padding(.horizontal, ChatDesign.contentHorizontalPadding)
-                .padding(.vertical, 20)
                 .frame(maxWidth: .infinity)
-            }
-            .defaultScrollAnchor(.bottom)
         }
         .task { await model.follow() }
     }
 
-    private func row(id: String, role: String, text: String, isStreaming: Bool) -> some View {
-        ChatMessageRow(
-            message: ChatMessage(id: id, role: role == "user" ? .user : .assistant, text: text, isStreaming: isStreaming),
-            meetingNamesByID: [:],
-            meetingReferencesByID: [:]
-        )
+    private var rows: [ChatWebRow] {
+        let builder = ChatWebRowBuilder()
+        var rows = model.messages.flatMap { message in
+            builder.rows(
+                for: ChatMessage(id: message.id, role: message.role == "user" ? .user : .assistant, text: message.text),
+                id: message.id,
+                showsFooter: true
+            )
+        }
+        if !model.streamingText.isEmpty {
+            rows += builder.rows(
+                for: ChatMessage(id: "streaming", role: .assistant, text: model.streamingText, isStreaming: true),
+                id: "streaming",
+                showsFooter: true
+            )
+        } else if model.isRunning {
+            rows.append(.thinking(.init(id: "thinking", text: L10n.chatThreadRunning)))
+        }
+        return rows
     }
 
     @ViewBuilder
