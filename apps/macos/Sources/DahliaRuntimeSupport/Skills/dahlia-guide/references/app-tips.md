@@ -376,7 +376,8 @@ account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar settin
 An agent's Calendar event source creates a signal only when its daily, weekly, or before-meeting time arrives,
 with the time it was recorded; it does not reserve future events in the inbox. Daily and weekly signals list
 the remaining events today or the next seven days, respectively, with times and names; long lists end with a
-count of omitted events. Read the calendar for current details. Declined events are excluded; Accepted events
+count of omitted events. If some selected calendars are unavailable, the note says that the list and count cover
+only loaded calendars. Read the calendar for current details. Declined events are excluded; Accepted events
 only / 承諾した予定だけ also filters these lists. Each date, ISO week, and meeting start signals once, including
 after the signal is closed. Pausing a source or turning off a notification leaves already created signals
 available for handling. Unhandled before-meeting signals are removed if the meeting moves, disappears, starts,

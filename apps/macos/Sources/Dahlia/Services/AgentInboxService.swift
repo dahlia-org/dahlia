@@ -94,7 +94,7 @@ struct AgentInboxService: Sendable {
         try dbQueue.read { try Bool.fetchOne($0, sql: "SELECT EXISTS(SELECT 1 FROM agent_event_sources WHERE kind='calendar')") ?? false }
     }
 
-    func saveSource(_ source: AgentSourceRecord) throws {
+    func saveSource(_ source: AgentSourceRecord, now: Date = .now) throws {
         guard ["mcp", "calendar"].contains(source.kind), source.intervalMinutes >= 5 else {
             throw Failure(message: "A source reads at most every 5 minutes.")
         }
@@ -126,6 +126,13 @@ struct AgentInboxService: Sendable {
                 source.revision = 1
             }
             try source.save(db)
+            if source.kind == "calendar" {
+                // Discard legacy reservations at the edit, even if always-on stays paused past their due time.
+                try db.execute(
+                    sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND occurredAt>?",
+                    arguments: [source.id, now]
+                )
+            }
         }
     }
 

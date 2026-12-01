@@ -30,7 +30,7 @@
             )
             source.kind = "calendar"
             source.leadHours = 24
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             return (service, source.id)
         }
 
@@ -85,7 +85,7 @@
             let (service, sourceID) = try service()
             var source = try #require(try service.sources().first)
             source.enabled = !paused
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let originals = [("daily:arrived", -3600.0, false), ("weekly:future", 3600.0, false), ("daily:done", -7200.0, true)]
                 .map { key, offset, handled in
                     AgentEventRecord(
@@ -103,6 +103,78 @@
             let events = try service.recentEvents()
             #expect(Set(events.map(\.id)) == Set(originals.filter { $0.occurredAt <= now }.map(\.id)))
             #expect(events.allSatisfy { $0.note == "Old wording" })
+        }
+
+        @Test(arguments: ["disable", "daily", "weekly", "lead", "filter"])
+        func savingCalendarSourceRemovesLegacyReservationsBeforeADeferredReconcile(edit: String) throws {
+            let (service, sourceID) = try service()
+            var source = try #require(try service.sources().first)
+            source.dailyAt = "08:00"
+            source.sourceOptions = .init(weeklyAt: "08:00", weekday: 2)
+            try service.saveSource(source, now: now)
+            let originals = [
+                ("daily:future", 3600.0, false), ("weekly:future", 3600.0, false), ("meeting:future", 3600.0, false),
+                ("daily:arrived", 0.0, false), ("weekly:handled", 3600.0, true), ("reminder", 3600.0, false),
+            ].map { key, offset, handled in
+                AgentEventRecord(
+                    id: UUID.v7().uuidString, agentID: service.agentID, sourceID: key == "reminder" ? nil : sourceID,
+                    key: key, topic: nil, note: "Original", ref: nil, occurredAt: now.addingTimeInterval(offset),
+                    taskID: nil, handledAt: handled ? now : nil, createdAt: now
+                )
+            }
+            try service.dbQueue.write { db in
+                for original in originals { try original.insert(db) }
+            }
+            switch edit {
+            case "disable": source.enabled = false
+            case "daily": source.dailyAt = "09:00"
+            case "weekly": source.sourceOptions.weekday = 3
+            case "lead": source.leadHours = nil
+            default: source.sourceOptions.acceptedOnly = true
+            }
+            try service.saveSource(source, now: now)
+            let retained = originals.filter { $0.occurredAt <= now || $0.handledAt != nil || $0.sourceID == nil }
+            #expect(Set(try service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
+            // Always-on was paused until after the old due time; a failed provider refresh must not revive a reservation.
+            try service.reconcileCalendar(.init(selectedProviders: ["provider-a"]), now: now.addingTimeInterval(7200))
+            #expect(Set(try service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
+        }
+
+        @Test(arguments: [false, true], [(0, false), (0, true), (40, false), (40, true)])
+        func agendaDisclosesPartialCoverageAndStaysOneSignal(weekly: Bool, coverage: (Int, Bool)) throws {
+            let (eventCount, partial) = coverage
+            let (service, _) = try service()
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+            var source = try #require(try service.sources().first)
+            source.leadHours = nil
+            if weekly {
+                source.sourceOptions = .init(weeklyAt: "08:00", weekday: calendar.component(.weekday, from: now))
+            } else {
+                source.dailyAt = "08:00"
+            }
+            try service.saveSource(source, now: now)
+            let healthy = (0 ..< eventCount).map { event("healthy-\($0)", start: now.addingTimeInterval(3600 + Double($0) * 60)) }
+            try service.reconcileCalendar(.init(
+                events: healthy, successfulProviders: ["provider-a"], selectedProviders: partial ? ["provider-a", "provider-b"] : ["provider-a"]
+            ), now: now, calendar: calendar)
+            let signal = try #require(try service.recentEvents().first)
+            #expect(signal.note.contains(L10n.agentCalendarPartialAgendaNote) == partial)
+            #expect(signal.note.hasPrefix(weekly ? L10n.agentCalendarWeeklyAgenda(eventCount) : L10n.agentCalendarDailyAgenda(eventCount)))
+            #expect(signal.note.count <= AgentInboxService.noteLimit)
+            if eventCount > 0 { #expect(signal.note.contains("Meeting")) }
+            // Provider recovery preserves the original single snapshot instead of adding another notification.
+            try service.reconcileCalendar(.init(
+                events: healthy + [event("recovered", provider: "provider-b")],
+                successfulProviders: ["provider-a", "provider-b"], selectedProviders: ["provider-a", "provider-b"]
+            ), now: now.addingTimeInterval(60), calendar: calendar)
+            let after = try service.recentEvents()
+            #expect(after.count == 1 && after.first?.id == signal.id && after.first?.note == signal.note)
+            try service.close(eventIDs: [signal.id])
+            try service.reconcileCalendar(.init(
+                events: healthy, successfulProviders: ["provider-a"], selectedProviders: ["provider-a"]
+            ), now: now.addingTimeInterval(120), calendar: calendar)
+            #expect(try service.recentEvents().count == 1)
         }
 
         @Test func meetingSignalArrivesAtItsLeadTime() throws {
@@ -191,12 +263,12 @@
             let arrived = try #require(try service.inbox(now: now).events.first)
             var source = try #require(try service.sources().first)
             source.enabled = false
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             if anotherSourceEnabled {
                 var other = source
                 other.id = UUID.v7().uuidString
                 other.enabled = true
-                try service.saveSource(other)
+                try service.saveSource(other, now: now)
             }
             let paused = try #require(try service.sources().first { $0.id == source.id })
             try service.reconcileCalendar(.init(
@@ -215,12 +287,12 @@
             calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
             var source = try #require(try service.sources().first)
             source.dailyAt = "08:00"
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(.init(successfulProviders: ["provider-a"]), now: now, calendar: calendar)
             #expect(try service.recentEvents().contains { $0.key?.hasPrefix("daily:") == true })
             if paused {
                 source.enabled = false
-                try service.saveSource(source)
+                try service.saveSource(source, now: now)
             }
             try service.reconcileCalendar(.init(selectedProviders: []), now: now, calendar: calendar)
             #expect(try service.recentEvents().isEmpty)
@@ -233,7 +305,7 @@
             var source = try #require(try service.sources().first)
             source.dailyAt = "08:00"
             source.leadHours = nil
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let today = event("today", start: now.addingTimeInterval(3600))
             let declined = CalendarEvent(
                 id: "declined", calendarID: "primary", calendarName: "Calendar", calendarColorHex: nil, platformId: "declined",
@@ -253,7 +325,7 @@
             ))
             try service.close(eventIDs: [daily.id])
             source.dailyAt = "09:00"
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(snapshot, now: now.addingTimeInterval(7200), calendar: calendar)
             let after = try service.recentEvents()
             #expect(after.map(\.id) == [daily.id] && after.first?.handledAt != nil)
@@ -268,14 +340,14 @@
             source.leadHours = nil
             source.sourceOptions.weeklyAt = "08:00"
             source.sourceOptions.weekday = calendar.component(.weekday, from: now) % 7 + 1
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let snapshot = AgentCalendarSnapshot(successfulProviders: ["provider-a"])
             try service.reconcileCalendar(snapshot, now: now, calendar: calendar)
             #expect(try service.recentEvents().isEmpty)
 
             source = try #require(try service.sources().first)
             source.sourceOptions.weekday = calendar.component(.weekday, from: now)
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(snapshot, now: now, calendar: calendar)
             try service.reconcileCalendar(snapshot, now: now.addingTimeInterval(60), calendar: calendar)
             let weekly = try #require(try service.recentEvents().first)
@@ -288,10 +360,10 @@
             source = try #require(try service.sources().first)
             source.sourceOptions.weeklyAt = nil
             source.dailyAt = nil
-            #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source) }
+            #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source, now: now) }
             source.sourceOptions.weeklyAt = "09:00"
             source.sourceOptions.weekday = 8
-            #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source) }
+            #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source, now: now) }
         }
 
         @Test(arguments: [false, true])
@@ -309,7 +381,7 @@
             } else {
                 source.dailyAt = "08:00"
             }
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let snapshot = AgentCalendarSnapshot(successfulProviders: ["provider-a"])
             try service.reconcileCalendar(snapshot, now: monday, calendar: calendar)
             let arrived = try #require(try service.inbox(now: monday).events.first)
@@ -318,7 +390,7 @@
             } else {
                 source.dailyAt = "09:00"
             }
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(snapshot, now: beforeNewTime, calendar: calendar)
             let retained = try #require(try service.inbox(now: beforeNewTime).events.first)
             #expect(try service.recentEvents().count == 1)
@@ -341,7 +413,7 @@
             source.leadHours = nil
             source.dailyAt = "08:00"
             source.sourceOptions = .init(weeklyAt: "08:00", weekday: 2)
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let snapshot = AgentCalendarSnapshot(successfulProviders: ["provider-a"], selectedProviders: ["provider-a"])
             try service.reconcileCalendar(snapshot, now: at.addingTimeInterval(-60), calendar: tokyo)
             #expect(try service.recentEvents().isEmpty)
@@ -362,9 +434,9 @@
             let history = try #require(try service.recentEvents().first { $0.id == handled.id })
             var source = try #require(try service.sources().first)
             source.enabled = false
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             source.sourceOptions.acceptedOnly = true
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let paused = try #require(try service.source(source.id))
             try service.reconcileCalendar(.init(selectedProviders: ["provider-a", "provider-b"]), now: now)
             #expect(try service.recentEvents().count == 4)
@@ -388,7 +460,7 @@
             let (service, _) = try service()
             var source = try #require(try service.sources().first)
             source.dailyAt = "00:00"
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let accepted = event("accepted", accepted: true), tentative = event("tentative")
             let decided = event("decided", start: now.addingTimeInterval(7200))
             let snapshot = AgentCalendarSnapshot(events: [accepted, tentative, decided], successfulProviders: ["provider-a"])
@@ -399,7 +471,7 @@
 
             source = try #require(try service.sources().first)
             source.sourceOptions.acceptedOnly = true
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(snapshot, now: now)
             let events = try service.recentEvents()
             #expect(events.count == 3)
@@ -414,7 +486,7 @@
             let (service, _) = try service()
             var source = try #require(try service.sources().first)
             source.sourceOptions.acceptedOnly = true
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let data = Data("""
             {
               "items": [{
@@ -444,10 +516,10 @@
             var source = try #require(try service.sources().first)
             for hours in [0.0, -1, 168, Double.infinity, Double.nan] {
                 source.leadHours = hours
-                #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source) }
+                #expect(throws: AgentInboxService.Failure.self) { try service.saveSource(source, now: now) }
             }
             source.leadHours = 167
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             #expect(try service.dueSources(now: now).isEmpty)
         }
 
@@ -455,7 +527,7 @@
             let (service, _) = try service()
             var source = try #require(try service.sources().first)
             source.dailyAt = "00:00"
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             let due = event("due"), future = event("future", start: now.addingTimeInterval(2 * 86400))
             let snapshot = AgentCalendarSnapshot(events: [due, future], successfulProviders: ["provider-a"])
             try service.reconcileCalendar(snapshot, now: now)
@@ -463,7 +535,7 @@
             #expect(try !service.recentEvents().contains { $0.key?.contains("future") == true })
 
             source.leadHours = nil
-            try service.saveSource(source)
+            try service.saveSource(source, now: now)
             try service.reconcileCalendar(snapshot, now: now)
             #expect(try service.inbox(now: now).events.contains { $0.id == arrived.id })
 

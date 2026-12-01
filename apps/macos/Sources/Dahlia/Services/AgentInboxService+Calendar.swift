@@ -44,7 +44,10 @@ extension AgentInboxService {
                 let events = snapshot.events.filter {
                     successful.contains(AgentCalendarSnapshot.provider(for: $0)) && !$0.isDeclined && (options.acceptedOnly != true || $0.isAttending)
                 }
-                let instruction = AgentSourcePrompt.agendaInstruction(source)
+                var instruction = AgentSourcePrompt.agendaInstruction(source)
+                if let selected = snapshot.selectedProviders, !selected.isSubset(of: successful) {
+                    instruction = L10n.agentCalendarPartialAgendaNote + "\n" + instruction
+                }
                 var signals: [AgentEventRecord] = []
                 func signal(key: String, note: String, ref: String, url: String? = nil) -> AgentEventRecord {
                     AgentEventRecord(

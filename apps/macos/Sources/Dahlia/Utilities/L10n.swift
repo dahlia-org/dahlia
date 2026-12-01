@@ -171,6 +171,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentCalendarScheduleHelp: String { String(localized: "settings.agents.calendar.scheduleHelp", bundle: bundle) }
     static var agentCalendarInvalidSchedule: String { String(localized: "settings.agents.calendar.invalidSchedule", bundle: bundle) }
     static var agentCalendarAgendaNote: String { String(localized: "settings.agents.calendar.agendaNote", bundle: bundle) }
+    static var agentCalendarPartialAgendaNote: String { String(localized: "settings.agents.calendar.partialAgendaNote", bundle: bundle) }
     static func agentCalendarMeetingNote(_ title: String) -> String {
         String(format: String(localized: "settings.agents.calendar.meetingNote", bundle: bundle), title)
     }

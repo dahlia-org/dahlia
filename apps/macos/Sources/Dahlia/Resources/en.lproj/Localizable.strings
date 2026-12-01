@@ -2324,6 +2324,7 @@
 "settings.agents.calendar.scheduleHelp" = "Uses calendars enabled in the app. Choose less than 168 hours before meetings.";
 "settings.agents.calendar.invalidSchedule" = "Enable the daily agenda, the weekly agenda, or before meetings. Hours before must be greater than 0 and less than 168.";
 "settings.agents.calendar.agendaNote" = "Check the calendar for current details and consider preparation and unanswered invitations.";
+"settings.agents.calendar.partialAgendaNote" = "Some selected calendars are unavailable. This list and count cover only the calendars loaded.";
 "settings.agents.calendar.meetingNote" = "\"%@\" is approaching. Check the calendar for its current details and decide whether preparation is needed.";
 "settings.agents.alwaysOn.notes" = "Notes";
 "settings.agents.alwaysOn.notesPlaceholder" = "Optional. For example: invoices and contracts first";
