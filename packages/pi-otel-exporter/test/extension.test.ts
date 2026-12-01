@@ -514,6 +514,58 @@ test("a check on a tool call reports its model calls as children named for their
   }
 });
 
+test("Dahlia exports only known classifier labels and numeric probabilities with every content switch off", async () => {
+  const { reviewMCP } = await import("../../../apps/macos/Sources/Dahlia/PiExtension/mcp-review.ts");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const agent = mkdtempSync(join(tmpdir(), "dahlia-classifier-trace-"));
+  const previous = { reviewer: process.env.DAHLIA_PI_AUTO_REVIEW, agent: process.env.PI_CODING_AGENT_DIR, fetch: globalThis.fetch };
+  process.env.DAHLIA_PI_AUTO_REVIEW = fileURLToPath(new URL("../../../apps/macos/Sources/Dahlia/PiExtension/pi-auto-review/index.ts", import.meta.url));
+  process.env.PI_CODING_AGENT_DIR = agent;
+  const { observer, spans, otel } = harness(NO_CONTENT);
+  globalThis[API] = observer;
+  globalThis.fetch = async () => Response.json({ answers: {
+    [SECRET]: { probability: 0.2 },
+    kind: { choice: SECRET, echoed: SECRET, probabilities: { connected: 0.4, destroy: 0.6, [SECRET]: 0.5, read: SECRET, edit: -1, install: 2 } },
+    has_secret: { noul: 0.01, probability: SECRET, echoed: SECRET },
+    loosens: { choice: "false", noul: 0.02, probabilities: { false: 0.98, [SECRET]: 0.5 } },
+  } });
+  try {
+    observer.handle({ type: "agent_start" });
+    observer.handle({ type: "tool_execution_start", toolCallId: "classifier-call", toolName: "settings_set" });
+    await reviewMCP({
+      cwd: agent, model: { provider: "test", id: "chat" }, sessionManager: { getBranch: () => [] },
+      modelRegistry: {
+        getApiKeyForProvider: async () => "synthetic-token",
+        streamSimple: () => ({ result: async () => ({ stopReason: "stop", content: [{ type: "text", text: JSON.stringify({
+          outcome: "allow", risk_level: "low", user_authorization: "high", rationale: SECRET,
+        }) }] }) }),
+      },
+    }, "settings_set", { text: SECRET }, "", {
+      model: "system.ai.openjev-qwen35-4b", provider: "workspace.test", endpoint: "https://example.test/systemone",
+    }, "classifier-call");
+    observer.handle({ type: "tool_execution_end", toolCallId: "classifier-call", toolName: "settings_set" });
+    observer.handle({ type: "agent_settled" });
+    const finished = await spans();
+    const classifiers = finished.filter(span => span.attributes["gen_ai.operation.name"] === "classify");
+    assert.equal(classifiers.length, 2);
+    for (const span of classifiers) assert.deepEqual(JSON.parse(String(span.attributes["pi.classification.answers"])), {
+      kind: { probabilities: { connected: 0.4, destroy: 0.6 } },
+      has_secret: { noul: 0.01 },
+      loosens: { choice: "false", noul: 0.02, probabilities: { false: 0.98 } },
+    });
+    assert.ok(!JSON.stringify(finished.map(span => span.attributes)).includes(SECRET));
+  } finally {
+    globalThis.fetch = previous.fetch;
+    delete globalThis[API];
+    if (previous.reviewer === undefined) delete process.env.DAHLIA_PI_AUTO_REVIEW; else process.env.DAHLIA_PI_AUTO_REVIEW = previous.reviewer;
+    if (previous.agent === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = previous.agent;
+    await otel.shutdown();
+    rmSync(agent, { recursive: true, force: true });
+  }
+});
+
 test("long content is clipped while GenAI messages remain valid JSON", async () => {
   const { observer, spans, otel } = harness();
   observer.handle({ type: "agent_start" });

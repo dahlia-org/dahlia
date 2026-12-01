@@ -54,11 +54,11 @@ Databricks へは workspace の OTLP 受け口に送る。Zerobus は利用者�
 
 ## AI レビューの追跡
 
-承認方法が「AIにより確認する」のとき、`mcp-review.ts` は `pi-auto-review` の `review()` が判定と一緒に返す記録（`trace.calls`）から、レビューしたツール呼び出しの `execute_tool` に次を足す。レビューへの入力（会話とツールの引数）は送らない。
+承認方法が「AIにより確認する」のとき、`mcp-review.ts` は `pi-auto-review` の `review()` が判定と一緒に返す記録（`trace.calls`）から、レビューしたツール呼び出しの `execute_tool` に次を足す。レビューへの入力（会話とツールの引数）は送らない。判定が返った時点で残っている分類器の要求はキャンセルし、終了理由を `aborted` とする。キャンセル時に得られていない使用量は記録しない。
 
 | 記録 | 内容 |
 | --- | --- |
-| `classify <分類器のモデル>` | 分類器（triage）への要求ごと（1回のレビューで2つを同時に送る）。使用量と、分類器が返した回答（選択肢と確率）を JSON のまま `pi.classification.answers` に付ける。分類器は Dahlia が選ぶ Databricks の `system.ai.openjev-qwen35-4b` だけで、回答は選択肢と確率なので、内容のスイッチによらず送る。別の分類器を足すときは、回答に依頼の本文が入らないことを確かめる |
+| `classify <分類器のモデル>` | 分類器（triage）への要求ごと（1回のレビューで2つを同時に送る）。使用量と、分類器が返した回答から既知の質問・選択肢と 0〜1 の有限な数値確率だけを抽出した JSON を `pi.classification.answers` に付ける。未知の項目と自由文は捨て、内容のスイッチによらず送る。分類器は Dahlia が選ぶ Databricks の `system.ai.openjev-qwen35-4b` だけで、別の分類器や質問を足すときは許可するラベルも更新する |
 | `review <reviewer のモデル>` | reviewer への要求ごと（再試行を含む）。使用量と終了理由を付ける |
 | `gen_ai.evaluation.name` | `auto_review` |
 | `gen_ai.evaluation.score.label` | `allow`、`deny`、レビューできず利用者に尋ねたときは `failed` |

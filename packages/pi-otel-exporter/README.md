@@ -41,7 +41,7 @@ An extension that checks a tool call before it runs, such as a guardrail, report
 the call's span is open: `.inference(toolCallId, { operation, model, provider, start, end, stopReason, usage, answers })` for each model
 call it made (`operation` is `classify` for a classifier and `review` for a reviewing model, which OpenTelemetry GenAI
 does not name; epoch milliseconds; tokens and cost count in the metrics; a classifier's `answers`, choices and
-probabilities without text, become the JSON attribute `pi.classification.answers` whatever the content switches say), and
+probabilities without text validated by the calling extension, become the JSON attribute `pi.classification.answers` whatever the content switches say), and
 `.evaluation(toolCallId, { name, label, explanation })` for its verdict, which the `execute_tool` span carries as
 `gen_ai.evaluation.name`, `gen_ai.evaluation.score.label` and, with `OTEL_LOG_ASSISTANT_RESPONSES`,
 `gen_ai.evaluation.explanation`.
