@@ -48,6 +48,14 @@ protocol AgentCalendarWriting: Sendable {
     ) async throws
         -> CalendarEvent
     func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) async throws
+    /// With no commit callback, checks whether an invitation can be answered and returns the current event.
+    func respond(
+        _ eventID: String,
+        start: Date?,
+        status: CalendarEvent.ResponseStatus,
+        in calendarIDs: Set<String>,
+        commit: (@Sendable (CalendarEvent) throws -> Void)?
+    ) async throws -> CalendarEvent
 }
 
 @MainActor
@@ -522,6 +530,45 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
         let event = try existingEvent(eventID, start: start, in: calendarIDs)
         try validate()
         try resolvedEventStore().remove(event, span: .thisEvent, commit: true)
+    }
+
+    func respond(
+        _ eventID: String,
+        start: Date?,
+        status: CalendarEvent.ResponseStatus,
+        in calendarIDs: Set<String>,
+        commit: (@Sendable (CalendarEvent) throws -> Void)?
+    ) throws -> CalendarEvent {
+        let event = try existingEvent(eventID, start: start, in: calendarIDs)
+        let participationStatus: EKParticipantStatus = switch status {
+        case .accepted: .accepted
+        case .declined: .declined
+        case .tentative: .tentative
+        default: throw AgentInboxService.Failure(message: "Respond with accepted, declined, or tentative.")
+        }
+        // EventKit has no public API for the user's own response. These are the private EKEvent accessors Calendar.app
+        // uses; responds(to:) guards each, since KVC on a missing key raises.
+        let keys = ["allowsParticipationStatusModifications", "responseMustApplyToAll"]
+        guard keys.allSatisfy({ event.responds(to: NSSelectorFromString($0)) }),
+              event.responds(to: NSSelectorFromString("setParticipationStatus:")) else {
+            throw AgentInboxService.Failure(message: "This version of macOS does not let Dahlia answer invitations.")
+        }
+        guard event.value(forKey: "allowsParticipationStatusModifications") as? Bool == true else {
+            throw AgentInboxService.Failure(message: "This event is not an invitation the user can answer.")
+        }
+        // EventKit can widen .thisEvent to the whole series when the server requires it.
+        guard event.value(forKey: "responseMustApplyToAll") as? Bool == false else {
+            throw AgentInboxService.Failure(message: "This invitation needs a reply for the whole series. Answer it in Calendar.")
+        }
+        guard let current = Self.makeEvent(from: event), current.platformId == eventID else {
+            throw AgentInboxService.Failure(message: "This invitation has changed. List the events again.")
+        }
+        guard let commit else { return current }
+        try commit(current)
+        event.setValue(participationStatus.rawValue, forKey: "participationStatus")
+        try resolvedEventStore().save(event, span: .thisEvent, commit: true)
+        guard let saved = Self.makeEvent(from: event) else { throw AgentInboxService.Failure(message: "The saved event cannot be read.") }
+        return saved
     }
 
     static func responseStatus(_ status: EKParticipantStatus?) -> CalendarEvent.ResponseStatus {

@@ -53,7 +53,7 @@ extension PiChatService {
         - Use calendar_event_list for the user's upcoming schedule and invitation response status, calendar_event_get \
         for one event in full, and calendar_freebusy_query for when the user is busy. Calendar signals are only \
         reminders to read the current schedule, not copies of a meeting. calendar_event_create, calendar_event_update, \
-        and calendar_event_delete write Apple Calendar only, under this thread's approval method; calendar_event_list \
+        calendar_event_delete, and calendar_event_respond (to answer an invitation) write Apple Calendar only, under this thread's approval method; calendar_event_list \
         says which providers are writable, and every other calendar is read-only. Use remind with an ISO 8601 time and a short \
         note for a future follow-up; keep its event_id so event_close can cancel it even before it is due.
         - When the user asks for something to happen again and again (every morning, every Monday, every two hours), \

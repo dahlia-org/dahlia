@@ -670,12 +670,12 @@
             }
         }
 
-        @Test(arguments: Array(0 ..< 8))
+        @Test(arguments: Array(0 ..< 16))
         func anyEnabledCalendarWriteKeepsItsApprovalServer(deniedMask: Int) {
             let writes = PiChatService.calendarWriteTools
             let denied = writes.enumerated().compactMap { deniedMask & (1 << $0.offset) != 0 ? $0.element : nil }
             let tools = AgentWorkerTools.tools(PiChatService.calendarReadTools + writes, denied: denied)
-            #expect(PiChatService.calendarApprovalServers(tools) == (deniedMask == 7 ? [] : ["calendar"]))
+            #expect(PiChatService.calendarApprovalServers(tools) == (deniedMask == 15 ? [] : ["calendar"]))
         }
 
         @Test func calendarWritesReachOnlySelectedAppleCalendars() async throws {
@@ -729,7 +729,37 @@
                 args: ["provider": .string(apple), "event_id": .string("event"), "title": .string("Moved")]
             )
             _ = try await chat.calendarTool("calendar_event_delete", args: ["provider": .string(apple), "event_id": .string("event")])
-            #expect(await writer.calls == ["save nil Lunch [\"home\"]", "save event Moved [\"home\"]", "delete event [\"home\"]"])
+            // An answer is one of the three responses, to an Apple Calendar invitation only.
+            for response in ["pending", "maybe"] {
+                await #expect(throws: AgentInboxService.Failure.self) {
+                    try await chat.calendarTool(
+                        "calendar_event_respond",
+                        args: ["provider": .string(apple), "event_id": .string("event"), "response": .string(response)],
+                        checkOnly: true
+                    )
+                }
+            }
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool(
+                    "calendar_event_respond",
+                    args: ["provider": .string("provider-a"), "event_id": .string("event"), "response": .string("accepted")]
+                )
+            }
+            let reply: [String: JSONValue] = ["provider": .string(apple), "event_id": .string("event"), "response": .string("declined")]
+            let preview = try await chat.calendarTool("calendar_event_respond", args: reply, checkOnly: true)
+            let approvedEvent = try #require(preview.objectValue?["event"])
+            #expect(await writer.calls.count == 3)
+            await writer.replaceEvent(event(start: now.addingTimeInterval(7200)))
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool("calendar_event_respond", args: reply, approvedEvent: approvedEvent)
+            }
+            #expect(await writer.calls.count == 3)
+            let movedPreview = try await chat.calendarTool("calendar_event_respond", args: reply, checkOnly: true)
+            let movedEvent = try #require(movedPreview.objectValue?["event"])
+            _ = try await chat.calendarTool("calendar_event_respond", args: reply, approvedEvent: movedEvent)
+            #expect(await writer.calls == [
+                "save nil Lunch [\"home\"]", "save event Moved [\"home\"]", "delete event [\"home\"]", "respond event declined [\"home\"]",
+            ])
             // Without a selected Apple calendar nothing is writable.
             let readOnly = PiChatService(calendarSnapshot: { .init(providers: [.init(
                 id: apple, name: "Apple Calendar", calendars: [.init(id: "subscribed", title: "Holidays", colorHex: nil, isPrimary: false)]
@@ -796,10 +826,12 @@
     }
 
     private actor CalendarWriterSpy: AgentCalendarWriting {
-        let event: CalendarEvent
+        var event: CalendarEvent
         var calls: [String] = []
 
         init(event: CalendarEvent) { self.event = event }
+
+        func replaceEvent(_ event: CalendarEvent) { self.event = event }
 
         func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) throws -> CalendarListItem {
             guard calendarIDs.contains(calendarID ?? "home") else { throw AgentInboxService.Failure(message: "Invalid calendar") }
@@ -824,6 +856,20 @@
         func delete(_ eventID: String, start _: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
             try validate()
             calls.append("delete \(eventID) \(calendarIDs.sorted())")
+        }
+
+        func respond(
+            _ eventID: String,
+            start _: Date?,
+            status: CalendarEvent.ResponseStatus,
+            in calendarIDs: Set<String>,
+            commit: (@Sendable (CalendarEvent) throws -> Void)?
+        ) throws -> CalendarEvent {
+            if let commit {
+                try commit(event)
+                calls.append("respond \(eventID) \(status.rawValue) \(calendarIDs.sorted())")
+            }
+            return event
         }
     }
 #endif

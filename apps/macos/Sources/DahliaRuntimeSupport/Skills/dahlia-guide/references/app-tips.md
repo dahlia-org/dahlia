@@ -370,9 +370,9 @@ card; it applies to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents and chats can also read upcoming calendar events, invitation status, and when the user is busy, from the
-calendars turned on in Settings. Busy-time queries exclude all-day, declined, and explicitly free events. They can create, change, and delete events in Apple Calendar only, under the thread's
-approval method; Google calendars are read-only. To let Dahlia change a Google calendar's events, add that Google
-account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar settings.
+calendars turned on in Settings. Busy-time queries exclude all-day, declined, and explicitly free events. They can create, change, and delete events, and accept, decline, or tentatively accept invitations, in Apple Calendar only, under the thread's
+approval method; Google calendars are read-only. To let Dahlia change a Google calendar's events or answer its invitations, add that Google
+account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar settings. For recurring invitations, Dahlia replies to one occurrence. If a calendar requires a reply for the whole series, answer it in Calendar.
 For something to happen again and again, ask the agent in its conversation (for example, "every weekday at 9, sum up
 my unread mail"). It makes a schedule: at each time Dahlia puts the schedule's note in the agent's inbox as an event,
 and the agent acts on it as your standing request, usually by handing it to a worker. Schedules repeat every 15

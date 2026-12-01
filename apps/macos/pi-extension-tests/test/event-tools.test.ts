@@ -145,19 +145,20 @@ test('reminder schema exposes only bot-owned operations', async () => {
 
 test('calendar tools carry the agreed names and bridge every call to Dahlia', async () => {
   assert.deepEqual(calendarTools.map(tool => tool.name), ['calendar_event_list', 'calendar_event_get', 'calendar_freebusy_query',
-    'calendar_event_create', 'calendar_event_update', 'calendar_event_delete']);
+    'calendar_event_create', 'calendar_event_update', 'calendar_event_delete', 'calendar_event_respond']);
   assert.deepEqual(calendarWriteTools, calendarTools.slice(3).map(tool => tool.name));
   const required = Object.fromEntries(calendarTools.map(tool => [tool.name, (tool.parameters as any).required]));
   assert.deepEqual(required.calendar_event_list, []);
   assert.deepEqual(required.calendar_event_create, ['title', 'start', 'end']);
   assert.deepEqual(required.calendar_event_delete, ['provider', 'event_id']);
+  assert.deepEqual(required.calendar_event_respond, ['provider', 'event_id', 'response']);
   const registered = [];
   const calls = [];
   registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, name, args) => {
     calls.push({ name, args });
     return args.name === 'calendar_event_delete' ? { success: false, error: 'read-only' } : { success: true };
   });
-  assert.equal(registered.length, 6);
+  assert.equal(registered.length, 7);
   const listed = await registered[0].execute('', { from: 'now' }, undefined, undefined, {});
   const refused = await registered[5].execute('', { provider: 'p', event_id: 'e' }, undefined, undefined, {});
   assert.deepEqual(calls[0], { name: 'calendarTool', args: { name: 'calendar_event_list', args: { from: 'now' } } });
@@ -202,6 +203,29 @@ test('calendar approval rejection and cancellation never commit', async () => {
     assert.equal(result.isError, true);
     assert.equal(commits.length, 0);
   }
+});
+
+test('calendar replies require an eligible preview and carry the approved event into the write', async () => {
+  const registered: any[] = [], commits: any[] = [], approvals: any[] = [];
+  const event = { event_id: 'invite', start: '2030-01-01T12:00:00Z', response_status: 'pending' };
+  let canRespond = false;
+  registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
+    if (payload.checkOnly) return canRespond
+      ? { success: true, event }
+      : { success: false, error: 'This invitation needs a reply for the whole series.' };
+    commits.push(payload);
+    return { success: true };
+  }, async (_ctx, _name, payload) => { approvals.push(payload); });
+  const respond = registered.find(tool => tool.name === 'calendar_event_respond');
+  const input = { provider: 'MacOSCalendar', event_id: 'invite', response: 'accepted' };
+  const refused = await respond.execute('call', input, undefined, undefined, {});
+  assert.equal(refused.isError, true);
+  assert.equal(approvals.length, 0);
+  assert.equal(commits.length, 0);
+  canRespond = true;
+  await respond.execute('call', input, undefined, undefined, {});
+  assert.deepEqual(approvals[0].arguments, { ...input, current_event: event });
+  assert.deepEqual(commits, [{ name: 'calendar_event_respond', args: input, approvedEvent: event }]);
 });
 
 test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {
