@@ -7,6 +7,8 @@ choose among; Cloud Storage / クラウドストレージ: the Drive folder and 
 (Models, Connectors, Skills, Memory, Runtime Environment / 実行環境), and Developer / 開発者向け (Dahlia MCP, Diagnostics).
 Transcription, screenshots, stop detection, and live subtitles are steps of the Recording & Transcription page, not
 separate items.
+Connectors opens with Direct / 直接設定 expanded and provider sections collapsed. Click a section heading to expand
+or collapse it; expand a provider section to see its service cards and search matches.
 Each setting's ID, values, default, and whether AI chat may change it are in `settings.md`. AI chat changes only
 display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
 leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
