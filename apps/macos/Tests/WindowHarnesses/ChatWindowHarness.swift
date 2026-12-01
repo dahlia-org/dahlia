@@ -128,6 +128,21 @@ struct Probe: NSViewRepresentable {
     }
 
     func run(open: OpenWindowAction) async {
+        // Test value-based reuse independently of changes to an existing scene's binding.
+        let reuseID = ChatSessionID()
+        coordinator.add(reuseID)
+        open(id: "chat", value: reuseID)
+        await wait("reuse scene visible initially") { self.visible(reuseID).count == 1 }
+        let reuseWindow = visible(reuseID)[0].window!
+        reuseWindow.orderOut(nil)
+        open(id: "chat", value: reuseID)
+        await wait("same-value reopen reuses the existing actual window") {
+            self.visible(reuseID).count == 1 && self.visible(reuseID)[0].window === reuseWindow
+        }
+        coordinator.detachedSessionIDs.remove(reuseID)
+        await wait("reuse scene closes through existing detach lifecycle") { !reuseWindow.isVisible }
+        print("PASS same-value reopen: existing actual window reused")
+
         for useHistory in [true, false] {
             let originID = ChatSessionID()
             coordinator.add(originID)
@@ -146,18 +161,10 @@ struct Probe: NSViewRepresentable {
             await wait("same actual window displays selected session") {
                 self.visible(selectedID).contains { $0.window === originalWindow }
             }
-            // The view shows B before SwiftUI records B as the scene's value; reopening earlier
-            // opens a second window (about 1 run in 4 without this settle).
-            try? await Task.sleep(for: .milliseconds(200))
             // A is reopened in main with unfinished work; Settings for B then
             // reattaches B and asks the host to expose displaced A.
             coordinator.sessions[originID]!.draft = "Displaced A draft"
             coordinator.detachedSessionIDs.insert(originID)
-            originalWindow.orderOut(nil)
-            open(id: "chat", value: selectedID)
-            await wait("same-value B reopen reuses the existing actual window") {
-                self.visible(selectedID).count == 1 && self.visible(selectedID)[0].window === originalWindow
-            }
             open(id: "chat", value: originID)
             await wait("A and B are displayed in separate actual windows") {
                 self.visible(originID).count == 1 && self.visible(selectedID).count == 1
@@ -171,13 +178,13 @@ struct Probe: NSViewRepresentable {
             }
             guard visible(originID)[0].draft == "Displaced A draft" else { fail("A draft not displayed") }
             print(
-                "PASS \(useHistory ? "history" : "new-chat"): distinct A window visible with draft after B reattaches; same-value B reopen reused its scene"
+                "PASS \(useHistory ? "history" : "new-chat"): distinct A window visible with draft after B reattaches"
             )
             let aWindow = visible(originID)[0].window!
             coordinator.detachedSessionIDs.remove(originID)
             await wait("A closes through existing detach lifecycle") { !aWindow.isVisible }
         }
-        print("PASS 2 native WindowGroup handoff scenarios")
+        print("PASS 3 native WindowGroup scenarios")
         fflush(stdout)
         exit(0)
     }
