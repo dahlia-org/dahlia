@@ -109,6 +109,29 @@
             session.release()
         }
 
+        @Test(arguments: [false, true])
+        func longHistoryRevealPreservesSavedLaterPageOrder(folds: Bool) {
+            let original = messages(20000)
+            var window = ChatConversationWindow()
+            window.update(in: original)
+            while window.range.lowerBound > 0 { window.earlier(in: original) }
+            let prefix = (0 ..< 40).map { ChatMessage(id: "prefix-\($0)", role: .assistant, text: "Earlier") }
+            // The folded case removes a saved Later page's first endpoint, as a tool merge can.
+            let removedID = original[40].id
+            let updated = prefix + original.filter { !folds || $0.id != removedID }
+            let merge = ChatMessage.HistoryMerge(
+                messages: updated, earlierCount: prefix.count, replacements: folds ? [removedID: prefix[0].id] : [:]
+            )
+            window.applyHistory(merge, replacing: original, reveal: true)
+            #expect(window.range == 0 ..< 40)
+            for page in 0 ..< 3 {
+                window.later(in: updated)
+                let expected = original[page * 40 ..< (page + 1) * 40].map(\.id).filter { !folds || $0 != removedID }
+                #expect(Array(updated[window.range]).map(\.id) == expected)
+                #expect(window.range.count <= 40 && !window.isFollowingLatest)
+            }
+        }
+
         @Test(arguments: [2, 40, 41], [false, true])
         func fetchedBoundarySurvivesAnEntireFoldedPage(count: Int, callFirst: Bool) async {
             for navigation in ["stay", "later", "later-back", "latest"] {

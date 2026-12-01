@@ -71,7 +71,8 @@ struct ChatConversationWindow {
         guard reveal, merge.earlierCount > 0 else { return }
         let boundary = merge.earlierCount
         // Fully folded pages may now point inside the fetched prefix. They are already visible there.
-        laterPages = laterPages.filter { resolve($0, in: merge.messages).map { $0.lowerBound >= boundary } ?? false }
+        let fetchedIDs = Set(merge.messages.prefix(boundary).map(\.id))
+        laterPages.removeAll { fetchedIDs.contains($0.firstID) }
         let survivors = previous[previousRange].filter { merge.replacements[$0.id] == nil }
         if let first = survivors.first, let last = survivors.last {
             laterPages.append(Page(firstID: first.id, lastID: last.id))
@@ -84,10 +85,14 @@ struct ChatConversationWindow {
     /// use the call as its replacement only when the entire selected page was folded away.
     private mutating func reconcileHistory(_ merge: ChatMessage.HistoryMerge, replacing previous: [ChatMessage]) {
         guard !merge.replacements.isEmpty else { return }
-        let available = Set(merge.messages.map(\.id))
+        var positions: [String: Int] = [:]
+        for index in previous.indices {
+            positions[previous[index].id] = index
+        }
         func remap(_ page: Page) -> Page? {
-            guard let oldRange = resolve(page, in: previous) else { return nil }
-            let survivors = previous[oldRange].filter { available.contains($0.id) }
+            guard let start = positions[page.firstID], let last = positions[page.lastID],
+                  last >= start, last - start < Self.pageSize else { return nil }
+            let survivors = previous[start ... last].filter { merge.replacements[$0.id] == nil }
             if let first = survivors.first, let last = survivors.last {
                 return Page(firstID: first.id, lastID: last.id)
             }
