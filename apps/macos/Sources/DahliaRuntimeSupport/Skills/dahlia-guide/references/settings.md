@@ -7,6 +7,8 @@ and where to change them (`settings_open` opens the page).
 
 To undo, submit all applied results together, including unchanged model companions. Set each before value
 and pass its after value as `expected`, so later user edits are preserved.
+An unchanged value with matching `expected` is a precondition, not a new selection. Model companions are
+revalidated when the primary changes.
 
 MCP configuration/availability, provider sign-in status, and Omnigent are outside this catalog. Use the tools
 exposed to Pi to identify current capabilities; their presence does not prove sign-in success.

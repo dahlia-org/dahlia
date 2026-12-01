@@ -335,6 +335,68 @@
             #expect(result.objectValue?["error"]?.stringValue?.contains("must differ") == true)
         }
 
+        @Test(arguments: ["unchanged", "beforePrepare", "afterPrepare"])
+        func fallbackUndoTreatsAnUnavailablePrimaryAsAPrecondition(laterEdit: String) async throws {
+            let values = Values()
+            values.values["test.model"] = .string("unavailable-primary")
+            values.values["test.fallback"] = .string("image/one")
+            let available = ["image/one", "image/two", "image/three"].map { Self.model($0, images: true) }
+            let tool = SettingsToolService(
+                catalog: [
+                    entry("test.model", .model(images: true), values: values),
+                    entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
+                ], models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let selection = await tool.prepare(changes([
+                ["id": .string("test.model"), "value": .string("unavailable-primary")],
+            ]), threadID: "t")
+            #expect(selection.objectValue?["error"] != nil)
+            let id = try #require(await tool.prepare(changes([
+                ["id": .string("test.fallback"), "value": .string("image/two")],
+            ]), threadID: "t").objectValue?["request_id"])
+            let result = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
+            let snapshots = try #require(result.objectValue?["results"]?.arrayValue).compactMap(\.objectValue)
+            let undoChanges = try snapshots.map { snapshot in
+                ["id": try #require(snapshot["id"]), "value": try #require(snapshot["before"]), "expected": try #require(snapshot["after"])]
+            }
+            if laterEdit == "beforePrepare" { values.values["test.model"] = .string("image/three") }
+            let undo = await tool.prepare(changes(undoChanges), threadID: "t")
+            if laterEdit == "beforePrepare" {
+                #expect(undo.objectValue?["request_id"] == nil)
+                #expect(undo.objectValue?["current"] == .string("image/three"))
+            } else {
+                let undoID = try #require(undo.objectValue?["request_id"])
+                if laterEdit == "afterPrepare" { values.values["test.model"] = .string("image/three") }
+                let restored = await tool.commit(.object(["request_id": undoID, "approved": .bool(true)]), threadID: "t")
+                let statuses = restored.objectValue?["results"]?.arrayValue?.compactMap { $0.objectValue?["status"]?.stringValue }
+                #expect(statuses == (laterEdit == "unchanged" ? ["applied", "applied"] : ["changed", "changed"]))
+            }
+            #expect(values.values["test.fallback"] == .string(laterEdit == "unchanged" ? "image/one" : "image/two"))
+            #expect(values.values["test.model"] == .string(laterEdit == "unchanged" ? "unavailable-primary" : "image/three"))
+        }
+
+        @Test(arguments: ["test.effort", "test.fallback"])
+        func aNewPrimaryStillValidatesUnchangedCompanions(companion: String) async {
+            let values = Values()
+            values.values["test.model"] = .string("model-one")
+            let kind: SettingsCatalogEntry.Kind = companion == "test.effort"
+                ? .effort(model: "test.model") : .fallback(model: "test.model", images: false)
+            let value: JSONValue = .string(companion == "test.effort" ? "low" : "model-two")
+            values.values[companion] = value
+            let available = [Self.model("model-one"), Self.model("model-two", efforts: ["high"])]
+            let tool = SettingsToolService(
+                catalog: [entry("test.model", .model(images: false), values: values), entry(companion, kind, values: values)],
+                models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let result = await tool.prepare(changes([
+                ["id": .string("test.model"), "value": .string("model-two")],
+                ["id": .string(companion), "value": value, "expected": value],
+            ]), threadID: "t")
+            #expect(result.objectValue?["request_id"] == nil)
+            #expect(result.objectValue?["error"] != nil)
+            #expect(values.values["test.model"] == .string("model-one"))
+        }
+
         @Test func changingWorkspaceDoesNotWriteIntoTheNewWorkspace() async throws {
             let values = Values()
             var target: UUID? = UUID()

@@ -129,7 +129,6 @@ final class SettingsToolService {
                 }
                 try Self.checkWorkspace(object, entry: entry, target: targetWorkspace)
                 let value = object["value"] ?? .null
-                try await validate(value, for: entry, agent: agent, changes: requests, agents: allAgents, models: available)
                 let before = try await read(entry, agent: agent)
                 if let expected = object["expected"], expected != before {
                     return .object([
@@ -137,6 +136,9 @@ final class SettingsToolService {
                         "id": .string(id),
                         "current": before,
                     ])
+                }
+                if value != before || object["expected"] == nil {
+                    try await validate(value, for: entry, agent: agent, changes: requests, agents: allAgents, models: available)
                 }
                 guard !changes.contains(where: { $0.entry.id == id && $0.agent?.id == agent?.id }) else {
                     throw SettingsToolError("Name each setting and target only once.")
@@ -184,7 +186,8 @@ final class SettingsToolService {
                         workspaceID: first.workspaceID
                     ))
                 }
-                for change in groups[index] where Self.modelSetting(change.entry) != change.entry.id {
+                for change in groups[index]
+                    where Self.modelSetting(change.entry) != change.entry.id && (modelChanges || change.before != change.after) {
                     let pair = groups[index].map { item -> JSONValue in
                         var object: [String: JSONValue] = ["id": .string(item.entry.id), "value": item.after]
                         if let agent = item.agent { object["agent"] = .string(agent.id) }
