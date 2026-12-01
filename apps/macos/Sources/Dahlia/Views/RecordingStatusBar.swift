@@ -270,7 +270,7 @@ struct RecordingStatusBar: View {
 
     private var languageMenu: some View {
         RecordingSourceMenu(
-            title: L10n.language,
+            title: L10n.spokenLanguage,
             displayValue: languageName(displayedLiveSubtitleLocale),
             systemImage: "globe",
             selection: Binding(
@@ -279,7 +279,7 @@ struct RecordingStatusBar: View {
             ),
             items: liveSubtitleLocales.map { .option(title: languageName($0.identifier), value: $0.identifier) }
         )
-        .help(L10n.liveTranscriptionLanguage)
+        .help(L10n.spokenLanguageHelp)
     }
 
     private func languageName(_ identifier: String) -> String {

@@ -1444,6 +1444,8 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
     static var createCanvasPrompt: String { String(localized: "canvas.createPrompt", bundle: bundle) }
     static var liveCanvas: String { String(localized: "canvas.live", bundle: bundle) }
+    static var spokenLanguage: String { String(localized: "recording.spokenLanguage", bundle: bundle) }
+    static var spokenLanguageHelp: String { String(localized: "recording.spokenLanguage.help", bundle: bundle) }
     static var recordingLive: String { String(localized: "recording.live", bundle: bundle) }
     static var liveCanvasHelp: String { String(localized: "canvas.live.help", bundle: bundle) }
     static var liveCanvasNextRecording: String { String(localized: "canvas.live.nextRecording", bundle: bundle) }
