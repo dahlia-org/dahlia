@@ -449,6 +449,8 @@
 "canvas.create" = "Create Canvas";
 "canvas.createPrompt" = "Organize this meeting and lay it out on the meeting’s canvas.";
 "canvas.live" = "Update Canvas";
+"recording.spokenLanguage" = "Spoken Language";
+"recording.spokenLanguage.help" = "Language for live transcription and live subtitles";
 "recording.live" = "Live";
 "canvas.live.help" = "Sends the confirmed speech and screenshots of this recording to an AI chat that updates the meeting’s canvas. The chat opens in the side panel, where you can join in. Recordings started with this on create a first draft with live transcription";
 "canvas.live.nextRecording" = "Available from the next recording";

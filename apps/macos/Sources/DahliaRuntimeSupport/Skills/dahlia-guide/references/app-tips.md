@@ -118,7 +118,7 @@ If the previous chat has unsent text, references, images, queued input, or an ac
 The Canvas updates
 while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a 1440 × 810 pt Canvas viewport at the maximum 1.5× zoom (16:9, excluding the header); on smaller screens it opens proportionally smaller to fit the visible area, including the header and divider. Resizing scales the page; longer content scrolls vertically.
 Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
-the live language and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
+Spoken Language / 認識言語 and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
 transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens or reuses a live chat for that Meeting that
 asks the AI to draw the Canvas, then sends it what was confirmed since its last reply: the speech as text in
 `<transcript>` blocks (no times or speakers), new screenshots as images, and a recording-stopped notice. The chat shows

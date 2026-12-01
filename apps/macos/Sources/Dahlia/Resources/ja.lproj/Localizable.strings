@@ -449,6 +449,8 @@
 "canvas.create" = "キャンバスを作成";
 "canvas.createPrompt" = "この会議の内容を整理して、会議のキャンバスに図解してください。";
 "canvas.live" = "キャンバスの更新";
+"recording.spokenLanguage" = "認識言語";
+"recording.spokenLanguage.help" = "ライブ文字起こしとライブ字幕で使う言語";
 "recording.live" = "ライブ";
 "canvas.live.help" = "録音中の確定した発話とスクリーンショットを AI チャットに送り、会議のキャンバスを更新させます。チャットはサイドパネルに開き、途中で話しかけられます。オンで始めた録音では、ライブ文字起こしの初版を作成します";
 "canvas.live.nextRecording" = "次の録音から使えます";
