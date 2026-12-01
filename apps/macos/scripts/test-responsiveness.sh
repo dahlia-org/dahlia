@@ -48,6 +48,7 @@ suites=(
     LiveCanvasTranscriptTests             # frozen drafts remain paged after canonical replacement
     stoppingDuringScreenshotPreparationDoesNotSendThePrompt # stopping during image I/O cannot start a turn afterwards
     TranscriptWebSurfaceTests             # transcript rows render out of process and recover from a stalled page
+    ChatConversationWindowTests           # adjacent bounded pages and stale history publication
     ChatWebSurfaceTests                   # chat rows render out of process, stream by block, and recover from a stalled page
     MainActorHangMonitorTests             # stall reports carry only fixed tags
 )

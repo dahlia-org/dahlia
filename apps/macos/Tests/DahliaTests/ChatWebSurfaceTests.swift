@@ -286,7 +286,7 @@
         func pagingKeepsTheBuiltSentAndMountedProjectionBoundedWhileStreaming() async throws {
             let harness = Harness()
             defer { harness.stop() }
-            let messages = (0 ..< 400).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "Answer \($0)") }
+            let messages = (0 ..< 399).map { ChatMessage(id: "m-\($0)", role: .assistant, text: "Answer \($0)") }
             var window = ChatConversationWindow()
             func projected(_ source: [ChatMessage]) -> [ChatWebRow] {
                 ChatWebRowBuilder().rows(for: ChatConversationItem.build(from: Array(source[window.range(messageCount: source.count)])))
@@ -317,7 +317,7 @@
             #expect(window.range(messageCount: streaming.count) == 0 ..< 40)
             window.later(messageCount: streaming.count)
             #expect(window.range(messageCount: streaming.count) == 40 ..< 80)
-            #expect(messages.count == 400)
+            #expect(messages.count == 399)
         }
 
         @Test

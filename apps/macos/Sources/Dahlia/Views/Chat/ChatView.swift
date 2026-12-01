@@ -97,7 +97,10 @@ struct ChatView: View {
                             hasStoredEarlierMessages: session.earlierMessagesCursor != nil,
                             isLoadingEarlierMessages: session.isLoadingEarlierMessages,
                             canLoadEarlierMessages: !session.isGenerating && !session.isRestoring,
-                            onLoadEarlierMessages: { await session.loadEarlierMessages() },
+                            onLoadEarlierMessages: {
+                                await session.loadEarlierMessages()
+                                return session.conversationMessages
+                            },
                             parentThreadID: session.backendThreadID,
                             currentRunID: session.runtimeState?.turnID,
                             agent: agent,

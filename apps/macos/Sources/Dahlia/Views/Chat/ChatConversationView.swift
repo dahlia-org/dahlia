@@ -3,24 +3,74 @@ import SwiftUI
 /// Only this reloadable window is built and mounted; the session keeps the complete loaded history.
 struct ChatConversationWindow {
     static let pageSize = 40
-    private var upperBound: Int?
+    private var selection: Range<Int>?
+    /// Prepending preserves existing pages, including partial pages from earlier fetches.
+    private var prefixPageEnds: [Int] = []
 
     func range(messageCount: Int) -> Range<Int> {
-        let end = min(upperBound ?? messageCount, messageCount)
-        return max(0, end - Self.pageSize) ..< end
+        if let selection {
+            let end = min(selection.upperBound, messageCount)
+            return min(selection.lowerBound, end) ..< end
+        }
+        let origin = prefixPageEnds.last ?? 0
+        let start = messageCount > origin ? origin + (messageCount - origin - 1) / Self.pageSize * Self.pageSize : max(
+            0,
+            messageCount - Self.pageSize
+        )
+        return start ..< messageCount
     }
 
     mutating func earlier(messageCount: Int) {
-        upperBound = max(Self.pageSize, range(messageCount: messageCount).lowerBound)
+        let end = range(messageCount: messageCount).lowerBound
+        guard end > 0 else { return }
+        let origin = prefixPageEnds.last ?? 0
+        let start = end <= origin ? prefixPageEnds.last(where: { $0 < end }) ?? 0 : max(origin, end - Self.pageSize)
+        selection = start ..< end
     }
 
     mutating func later(messageCount: Int) {
-        let end = range(messageCount: messageCount).upperBound + Self.pageSize
-        upperBound = end >= messageCount ? nil : end
+        let start = range(messageCount: messageCount).upperBound
+        guard start < messageCount else { return }
+        let end = prefixPageEnds.first(where: { $0 > start }) ?? min(start + Self.pageSize, messageCount)
+        selection = end == messageCount ? nil : start ..< end
     }
 
-    mutating func earliest() { upperBound = Self.pageSize }
-    mutating func latest() { upperBound = nil }
+    /// Returns whether the newly inserted page was selected and needs a new scroll identity.
+    mutating func completeHistoryRequest(
+        previousFirstMessageID: String?, messages: [ChatMessage], selectionUnchanged: Bool
+    ) -> Bool {
+        guard let previousFirstMessageID,
+              let added = messages.firstIndex(where: { $0.id == previousFirstMessageID }), added > 0 else { return false }
+        let newEnds = Array(stride(from: Self.pageSize, to: added, by: Self.pageSize)) + [added]
+        prefixPageEnds = newEnds + prefixPageEnds.map { $0 + added }
+        if let current = selection { selection = (current.lowerBound + added) ..< (current.upperBound + added) }
+        guard selectionUnchanged else { return false }
+        // At the requesting page's shifted position, its immediate predecessor is the new history.
+        earlier(messageCount: messages.count)
+        return true
+    }
+
+    mutating func earliest() { selection = 0 ..< (prefixPageEnds.first ?? Self.pageSize) }
+    mutating func latest() { selection = nil }
+}
+
+/// Context immediately before a page. Cache by boundary identity, so token updates never scan off-page history.
+struct ChatConversationPageContext {
+    struct Key: Equatable {
+        let firstMessageID: String?
+        let precedingMessageID: String?
+    }
+
+    let key: Key
+    let context: ChatContext?
+    let hasPreviousUser: Bool
+
+    static func resolve(in messages: [ChatMessage], before index: Int, cached: Self?) -> Self {
+        let key = Key(firstMessageID: messages.first?.id, precedingMessageID: index > 0 ? messages[index - 1].id : nil)
+        if let cached, cached.key == key { return cached }
+        let previous = messages[..<index].last { $0.role == .user }
+        return Self(key: key, context: previous?.context, hasPreviousUser: previous != nil)
+    }
 }
 
 /// The conversation of a chat, drawn by `ChatWebSurface`. This view gathers what the rows need (related threads and
@@ -35,7 +85,7 @@ struct ChatConversationView: View {
     let hasStoredEarlierMessages: Bool
     let isLoadingEarlierMessages: Bool
     let canLoadEarlierMessages: Bool
-    let onLoadEarlierMessages: () async -> Void
+    let onLoadEarlierMessages: () async -> [ChatMessage]
     let parentThreadID: String?
     let currentRunID: UUID?
     /// The agent whose thread this is; its runs get a header with its avatar.
@@ -47,6 +97,7 @@ struct ChatConversationView: View {
     @AppStorage(DahliaTypography.baseSizeUserDefaultsKey) private var interfaceTextSize = Int(DahliaTypography.defaultBaseSize)
     @State private var window = ChatConversationWindow()
     @State private var pageRevision = 0
+    @State private var cachedPageContext: ChatConversationPageContext?
     @State private var earlierMessagesTask: Task<Void, Never>?
     @State private var relatedThreads: [ChatThreadSummary] = []
     @State private var relatedThreadsError: String?
@@ -63,6 +114,7 @@ struct ChatConversationView: View {
     var body: some View {
         let range = window.range(messageCount: messages.count)
         let visibleMessages = Array(messages[range])
+        let pageContext = ChatConversationPageContext.resolve(in: messages, before: range.lowerBound, cached: cachedPageContext)
         VStack(spacing: 0) {
             if range.lowerBound > 0 || hasStoredEarlierMessages || range.upperBound < messages.count {
                 HStack {
@@ -84,7 +136,7 @@ struct ChatConversationView: View {
             }
             ChatWebSurface(
                 contentID: PageID(conversation: conversationID, revision: pageRevision),
-                rows: rows(from: visibleMessages, showsThinking: range.upperBound == messages.count),
+                rows: rows(from: visibleMessages, pageContext: pageContext, showsThinking: range.upperBound == messages.count),
                 images: Dictionary(visibleMessages.flatMap(\.images).map { ($0.id, $0) }) { first, _ in first },
                 baseSize: DahliaTypography.baseSizeOptions.contains(interfaceTextSize)
                     ? CGFloat(interfaceTextSize) : DahliaTypography.defaultBaseSize,
@@ -96,8 +148,9 @@ struct ChatConversationView: View {
         .onChange(of: conversationID) {
             earlierMessagesTask?.cancel()
             earlierMessagesTask = nil
-            window.latest()
+            window = ChatConversationWindow()
             pageRevision = 0
+            cachedPageContext = nil
             relatedThreads = []
             relatedThreadsError = nil
             relatedThreadAnchors = [:]
@@ -122,6 +175,7 @@ struct ChatConversationView: View {
             earlierMessagesTask?.cancel()
             earlierMessagesTask = nil
         }
+        .onChange(of: pageContext.key, initial: true) { cachedPageContext = pageContext }
         .onChange(of: anchorInput, initial: true) {
             relatedThreadAnchors = ChatConversationItem.relatedThreadAnchors(
                 threads: relatedThreads, messages: messages, currentRunID: currentRunID
@@ -153,20 +207,27 @@ struct ChatConversationView: View {
             return
         }
         guard hasStoredEarlierMessages, canLoadEarlierMessages, !isLoadingEarlierMessages, earlierMessagesTask == nil else { return }
+        let requestedRevision = pageRevision
+        let firstMessageID = messages.first?.id
         earlierMessagesTask = Task {
-            await onLoadEarlierMessages()
+            let updatedMessages = await onLoadEarlierMessages()
             guard !Task.isCancelled else { return }
-            window.earliest()
-            pageRevision += 1
+            if window.completeHistoryRequest(
+                previousFirstMessageID: firstMessageID, messages: updatedMessages, selectionUnchanged: pageRevision == requestedRevision
+            ) {
+                pageRevision += 1
+            }
             earlierMessagesTask = nil
         }
     }
 
-    private func rows(from messages: [ChatMessage], showsThinking: Bool) -> [ChatWebRow] {
+    private func rows(from messages: [ChatMessage], pageContext: ChatConversationPageContext, showsThinking: Bool) -> [ChatWebRow] {
         let items = ChatConversationItem.build(
             from: messages,
             showsStandaloneThinking: showsStandaloneThinking && showsThinking,
             showsRunHeaders: agent != nil,
+            previousUserContext: pageContext.context,
+            hasPreviousUserMessage: pageContext.hasPreviousUser,
             relatedThreadsByMessageID: relatedThreadAnchors
         )
         let builder = ChatWebRowBuilder(
