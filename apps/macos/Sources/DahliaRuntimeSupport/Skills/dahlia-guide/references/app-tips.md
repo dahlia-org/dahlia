@@ -276,14 +276,8 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Dahlia's own chat can subscribe too, with the built-in plugin pi-mcp-events (Agents, Advanced, Plugins; always on):
   the AI subscribes with `subscribe_mcp_events` and reads with `read_mcp_events`, naming a registered `server`. It
   follows only while its turn runs; nothing wakes an idle chat when an event arrives. Agents get the same tools for
-  the `dahlia` server only. The Live Meeting Assistant agent template (Templates / テンプレート in the New agent card or the
-  empty Agents card opens Agent templates / エージェントのテンプレート: the templates on the left, the chosen one's
-  description, worker tools, and `SOUL.md` on the right, with Use template / テンプレートを使う) uses them: ask it to follow a meeting, and it briefs you from earlier meetings
-  in the same series or project, reports what is new with a running summary, keeps the meeting's Canvas (current
-  point, decisions, action items, open questions, terms) up to date, and hands research on terms outside
-  Dahlia to worker tasks. Between bounded reads it checks the subscribed meeting by its exact ID with `get_meetings`.
-  It wraps up from saved text only when that meeting explicitly reports recording stopped, noting when the final
-  transcript may be pending or unavailable. Missing meetings and lookup errors are reported as interruptions. Its subscriptions are cancelled when that
+  the `dahlia` server only. To have a Canvas kept up to date during a recording, use Update Canvas /
+  キャンバスの更新 in the recording panel instead of an agent. Subscriptions are cancelled when that
   turn ends or you stop it, even with the chat open; a later turn subscribes afresh.
   If the unread limit ends a subscription, drain the queued items before subscribing again from its returned cursor;
   a poll batch may repeat events. To rebuild a Meeting's current transcript after any interruption, use the cursor-free
@@ -327,8 +321,23 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 Help > Chat and agent differences / チャットとエージェントの違い shows this in the app.
 
-The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
+Templates / テンプレート in the New agent card or the empty Agents card opens Agent templates / エージェントのテンプレート:
+the templates on the left, the chosen one's description, worker tools, and `SOUL.md` on the right, with
+Use template / テンプレートを使う. The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
+The Meeting Prep template briefs the user before each meeting, as an inbox item, on what earlier Dahlia meetings
+decided and left open; it needs a Calendar event source with Before meetings / 会議の前に知らせる on, added in the agent's
+settings under Event Sources / イベントソース. The Action Item Tracker template collects action items from meeting
+summaries into `action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
+user asks it to make directly in conversation (an inbox answer cannot create a schedule). Meetings still recording
+or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
+previously pending meetings per check, rotating the saved queue so older ones are revisited. Both templates close
+their triggering event after successful local handling, including a check with nothing to report; failed work
+stays retryable. Tracker saves any undelivered report with its scan state and retries that report before a new
+scan, retaining its Item ID through event acknowledgement so advancing the checkpoint does not lose a notification.
+Only the Item ID saved with that report counts as delivery evidence; matching titles never do. If creation succeeded
+but its ID was not saved, retry can produce a duplicate notification. Both send nothing and change no calendar; the Tracker writes
+its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
 In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
 an active task, or a finished task when that thread is available.
