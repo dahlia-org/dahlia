@@ -270,7 +270,13 @@
                 .assistant(.init(id: "a", markdown: "", reasoningTitle: "", tools: [.init(title: "read", failed: failure)])),
                 .threads(.init(id: "t", threads: [thread], notification: false)),
             ])
-            #expect(await harness.waitFor("document.querySelector('.images img')?.complete === true"))
+            // complete can become true before WebKit delivers the queued error event.
+            #expect(await harness.waitFor("""
+            (() => {
+                const image = document.querySelector('.images img');
+                return image?.complete === true && image.naturalWidth === 0 && image.alt === window.chatLastUpdate.strings.imageUnavailable;
+            })()
+            """))
             #expect(try await harness.webView.evaluateJavaScript("document.querySelector('.images img').alt") as? String == L10n.chatImageUnavailable)
             #expect(try await harness.webView
                 .evaluateJavaScript("document.querySelector('.tools [role=img]:not([aria-hidden=true])')?.getAttribute('aria-label')") as? String ==
