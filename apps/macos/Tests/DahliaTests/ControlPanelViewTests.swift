@@ -32,11 +32,11 @@
                 recordingCoordinator: recordingCoordinator
             ).environment(navigation).environment(ChatCoordinator(service: TestChatService(mode: .complete))))
             hostingView.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
-            hostingView.layoutSubtreeIfNeeded()
-            #expect(await pollUntil { state.detailAppearanceCount == 1 })
+            // A window-less hosting view has no display cycle, so each poll lays it out itself.
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.detailAppearanceCount == 1 })
 
             state.showsControlPanel = false
-            #expect(await pollUntil { state.didShowLoadingPlaceholder })
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.didShowLoadingPlaceholder })
 
             viewModel.clearCurrentMeeting()
             viewModel.beginDraftMeeting(
@@ -46,7 +46,7 @@
             state.selectedTab = selectedTab
             state.showsControlPanel = true
 
-            #expect(await pollUntil { state.detailAppearanceCount == 2 })
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.detailAppearanceCount == 2 })
             #expect(state.selectedTab == selectedTab)
         }
     }
