@@ -39,10 +39,12 @@
             func set(_ language: String?) { settings.language = language }
         }
 
-        private nonisolated static func model(_ reference: String = "model-one", efforts: [String] = ["low", "high"]) -> AIModel { AIModel(
+        private nonisolated static func model(
+            _ reference: String = "model-one", efforts: [String] = ["low", "high"], images: Bool = false
+        ) -> AIModel { AIModel(
             id: "m1", model: reference, displayName: "One", description: "", hidden: false, isDefault: true,
             supportedReasoningEfforts: efforts.map { ReasoningEffortOption(reasoningEffort: $0, description: "") },
-            defaultReasoningEffort: "low", inputModalities: ["text"]
+            defaultReasoningEffort: "low", inputModalities: images ? ["text", "image"] : ["text"]
         ) }
 
         private func entry(
@@ -255,6 +257,82 @@
                 ["id": .string("test.fallback"), "value": .string("model-two")],
             ]), threadID: "t")
             #expect(both.objectValue?["request_id"] != nil)
+        }
+
+        @Test(arguments: ["test.fallback", "test.effort", ""])
+        func undoUsesTheOriginalCompanionSnapshots(laterEdit: String) async throws {
+            let values = Values()
+            values.values["test.model"] = .string("model-one")
+            values.values["test.fallback"] = .string("")
+            values.values["test.effort"] = .string("low")
+            let available = [Self.model("model-one"), Self.model("model-two")]
+            let tool = SettingsToolService(
+                catalog: [
+                    entry("test.model", .model(images: false), values: values),
+                    entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
+                    entry("test.effort", .effort(model: "test.model"), values: values),
+                ], models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let id = try #require(await tool.prepare(changes([
+                ["id": .string("test.model"), "value": .string("model-two")],
+            ]), threadID: "t").objectValue?["request_id"])
+            let result = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
+            let snapshots = try #require(result.objectValue?["results"]?.arrayValue).compactMap(\.objectValue)
+            #expect(snapshots.count == 3)
+            let laterValue: JSONValue = .string(laterEdit == "test.fallback" ? "model-one" : "high")
+            if !laterEdit.isEmpty { values.values[laterEdit] = laterValue }
+            let undoChanges = try snapshots.map { snapshot in
+                ["id": try #require(snapshot["id"]), "value": try #require(snapshot["before"]), "expected": try #require(snapshot["after"])]
+            }
+            let undo = await tool.prepare(changes(undoChanges), threadID: "t")
+            if laterEdit.isEmpty {
+                let undoID = try #require(undo.objectValue?["request_id"])
+                _ = await tool.commit(.object(["request_id": undoID, "approved": .bool(true)]), threadID: "t")
+                #expect(values.values["test.model"] == .string("model-one"))
+            } else {
+                #expect(undo.objectValue?["request_id"] == nil)
+                #expect(undo.objectValue?["current"] == laterValue)
+                #expect(values.values["test.model"] == .string("model-two"))
+                #expect(values.values[laterEdit] == laterValue)
+            }
+        }
+
+        @Test(arguments: [false, true])
+        func equivalentPrimaryModelsPreserveFallback(images: Bool) async throws {
+            let values = Values()
+            values.values["test.model"] = .string(images ? "" : "model-one")
+            values.values["test.fallback"] = .string("provider/model-two")
+            let available = [Self.model("provider/model-one", images: true), Self.model("provider/model-two", images: true)]
+            let tool = SettingsToolService(
+                catalog: [
+                    entry("test.model", .model(images: images), values: values),
+                    entry("test.fallback", .fallback(model: "test.model", images: images), values: values),
+                ], models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let id = try #require(await tool.prepare(changes([
+                ["id": .string("test.model"), "value": .string("provider/model-one")],
+            ]), threadID: "t").objectValue?["request_id"])
+            _ = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
+            #expect(values.values["test.model"] == .string("provider/model-one"))
+            #expect(values.values["test.fallback"] == .string("provider/model-two"))
+        }
+
+        @Test func imageFallbackResolvesThePrimaryUsingImageCapabilities() async {
+            let values = Values()
+            values.values["test.model"] = .string("model-one")
+            values.values["test.fallback"] = .string("")
+            let available = [Self.model("text/model-one"), Self.model("image/model-one", images: true)]
+            let tool = SettingsToolService(
+                catalog: [
+                    entry("test.model", .model(images: true), values: values),
+                    entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
+                ], models: { available }, agents: { [] }, show: { _, _ in }
+            )
+            let result = await tool.prepare(changes([
+                ["id": .string("test.fallback"), "value": .string("image/model-one")],
+            ]), threadID: "t")
+            #expect(result.objectValue?["request_id"] == nil)
+            #expect(result.objectValue?["error"]?.stringValue?.contains("must differ") == true)
         }
 
         @Test func changingWorkspaceDoesNotWriteIntoTheNewWorkspace() async throws {

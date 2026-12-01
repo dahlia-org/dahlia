@@ -131,6 +131,9 @@ enum SettingsCatalog {
         `settings_set` changes only the settings marked yes, after the chat's approval. For the others, tell the user why
         and where to change them (`settings_open` opens the page).
 
+        To undo, submit all applied results together, including unchanged model companions. Set each before value
+        and pass its after value as `expected`, so later user edits are preserved.
+
         MCP configuration/availability, provider sign-in status, and Omnigent are outside this catalog. Use the tools
         exposed to Pi to identify current capabilities; their presence does not prove sign-in success.
 
@@ -276,7 +279,7 @@ enum SettingsCatalog {
         ),
         workspaceSetting(
             "summary.fallbackModel", "Summary fallback model", "The model tried once when the summary model fails; "
-                + "empty for none. Name it with every summary.model change, or the change clears it.",
+                + "empty for none. Name it when selecting a different summary model, or the change clears it.",
             .fallback(model: "summary.model", images: false), "", title: { L10n.model },
             read: { .string($0.generationSettings.local.fallbackModel ?? "") },
             write: { $0.generationSettings.local.fallbackModel = try string($1).nilIfBlank }
@@ -289,7 +292,7 @@ enum SettingsCatalog {
         ),
         workspaceSetting(
             "summary.imageFallbackModel", "Image analysis fallback model", "The model tried once when the image analysis model fails; "
-                + "empty for none. Name it with every summary.imageModel change, or the change clears it.",
+                + "empty for none. Name it when selecting a different image model, or the change clears it.",
             .fallback(model: "summary.imageModel", images: true), "", processingStep: .imageAnalysis, title: { L10n.model },
             read: { .string($0.generationSettings.imageAnalysis.fallbackModel ?? "") },
             write: { $0.generationSettings.imageAnalysis.fallbackModel = try string($1).nilIfBlank }

@@ -5,6 +5,9 @@ Cmd+,. In chat, `settings_search` gives current values and each setting's label 
 `settings_set` changes only the settings marked yes, after the chat's approval. For the others, tell the user why
 and where to change them (`settings_open` opens the page).
 
+To undo, submit all applied results together, including unchanged model companions. Set each before value
+and pass its after value as `expected`, so later user edits are preserved.
+
 MCP configuration/availability, provider sign-in status, and Omnigent are outside this catalog. Use the tools
 exposed to Pi to identify current capabilities; their presence does not prove sign-in success.
 

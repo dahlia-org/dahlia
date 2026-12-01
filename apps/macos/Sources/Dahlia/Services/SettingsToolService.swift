@@ -166,7 +166,11 @@ final class SettingsToolService {
             for index in groups.indices {
                 let first = groups[index][0]
                 let modelID = Self.modelSetting(first.entry)
-                let modelChanges = groups[index].contains { $0.entry.id == modelID && $0.before != $0.after }
+                let modelChanges = groups[index].contains { change in
+                    guard change.entry.id == modelID, case let .model(images) = change.entry.kind else { return false }
+                    return Self.modelID(change.before.stringValue ?? "", images: images, models: available)
+                        != Self.modelID(change.after.stringValue ?? "", images: images, models: available)
+                }
                 let companions = catalog.filter { Self.modelSetting($0) == modelID && $0.scope == first.entry.scope }
                 for companion in companions where !groups[index].contains(where: { $0.entry.id == companion.id }) {
                     let value = try await read(companion, agent: first.agent)
@@ -233,7 +237,7 @@ final class SettingsToolService {
                 status = "failed"
                 failure = error.localizedDescription
             }
-            for change in group where change.before != change.after {
+            for change in group {
                 var result = Self.json(change).objectValue ?? [:]
                 result["status"] = .string(status)
                 if status == "applied" { result["applies"] = .string(change.entry.applies) }
@@ -387,14 +391,17 @@ final class SettingsToolService {
             }
             var primary = Self.requested(modelSetting, agent: agent, changes: changes, agents: agents)
             if primary == nil, let setting = self.entry(modelSetting) { primary = try await read(setting, agent: agent).stringValue }
-            // An empty image model runs Dahlia's default, as Settings shows.
-            if images, primary?.isEmpty ?? true { primary = ScreenshotAnalysisService.defaultModel(in: models) }
-            guard PiRuntimeService.matchingModel(primary ?? "", in: models)?.model != match.model else {
+            guard Self.modelID(primary ?? "", images: images, models: models) != match.model else {
                 throw SettingsToolError("\(id) must differ from \(modelSetting); use \"\" for none.")
             }
         case .summary:
             throw SettingsToolError("\(id) cannot be changed here.")
         }
+    }
+
+    private static func modelID(_ saved: String, images: Bool, models: [AIModel]) -> String {
+        let requested = images && saved.isEmpty ? ScreenshotAnalysisService.defaultModel(in: models) : saved
+        return PiRuntimeService.matchingModel(requested, in: images ? models.filter(\.supportsImages) : models)?.model ?? requested
     }
 
     /// The value the same request gives `setting` for this target, if it names it.
