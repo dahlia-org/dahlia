@@ -27,6 +27,8 @@ import type {
   AttributeValue,
 } from "@earendil-works/pi-telemetry";
 
+import { INFERENCE } from "./privacy.ts";
+
 export interface Completion {
   name: string;
   attributes: SpanAttributes;
@@ -35,6 +37,8 @@ export interface Completion {
   context: Context;
   native: NativeSpan;
 }
+/** Epoch milliseconds of a span that is reported after it happened; a span without them starts and ends now. */
+export type Times = { startTime?: number; endTime?: number };
 export interface AdapterOptions {
   tracer: Tracer;
   meter: Meter;
@@ -230,7 +234,7 @@ export class OtelAdapter implements TelemetryContext {
   }
   start<T>(
     parent: Context,
-    options: SpanOptions,
+    options: SpanOptions & Times,
     callback: (span: TelemetrySpan) => T | Promise<T>,
   ): Promise<T> {
     const links = (options.links ?? []).flatMap((link) => {
@@ -247,7 +251,8 @@ export class OtelAdapter implements TelemetryContext {
         {
           attributes: copy(options.attributes),
           links,
-          kind: options.attributes?.["gen_ai.operation.name"] === "chat" ? SpanKind.CLIENT : SpanKind.INTERNAL,
+          startTime: options.startTime,
+          kind: INFERENCE.includes(String(options.attributes?.["gen_ai.operation.name"])) ? SpanKind.CLIENT : SpanKind.INTERNAL,
         },
         parent,
       );
@@ -331,7 +336,7 @@ export class OtelAdapter implements TelemetryContext {
         }),
       );
       quiet(() => {
-        native.end();
+        native.end(options.endTime);
       });
     };
     // Invoke immediately and exactly once. Never retry a callback after recording fails.

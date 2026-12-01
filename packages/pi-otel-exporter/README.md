@@ -32,9 +32,19 @@ An external `TRACEPARENT` parents the inference root. Settling the turn clears t
 | `chat <model>` (single-inference root) | the first assistant `message_start` | `agent_settled`; under any supplied `TRACEPARENT`, with each attempt as a child |
 | `execute_tool <tool>` | `tool_execution_start` | `tool_execution_end` |
 | `compaction` | `session_before_compact` | `session_compact` or `session_compact_failed` |
+| `classify <model>`, `review <model>` | the `start` of an `inference` call | its `end`; under the `execute_tool` span of its tool call |
 
 Another extension in the same Pi process can hand the trace to work it starts elsewhere:
 `globalThis[Symbol.for("pi-otel-exporter")]?.traceparent(toolCallId)` and `.link(traceparent)`.
+
+An extension that checks a tool call before it runs, such as a guardrail, reports what Pi's events do not show while
+the call's span is open: `.inference(toolCallId, { operation, model, provider, start, end, stopReason, usage, answers })` for each model
+call it made (`operation` is `classify` for a classifier and `review` for a reviewing model, which OpenTelemetry GenAI
+does not name; epoch milliseconds; tokens and cost count in the metrics; a classifier's `answers`, choices and
+probabilities without text, become the JSON attribute `pi.classification.answers` whatever the content switches say), and
+`.evaluation(toolCallId, { name, label, explanation })` for its verdict, which the `execute_tool` span carries as
+`gen_ai.evaluation.name`, `gen_ai.evaluation.score.label` and, with `OTEL_LOG_ASSISTANT_RESPONSES`,
+`gen_ai.evaluation.explanation`.
 
 ```sh
 pnpm install        # this package is its own pnpm workspace

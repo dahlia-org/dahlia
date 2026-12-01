@@ -133,6 +133,30 @@ test("review cancellation reaches the model and fails closed", { timeout: 1000 }
   assert.equal(verdict.risk, "unknown");
 });
 
+test("failed reviews retain their label without exporting provider errors or unreadable responses", async () => {
+  const exporter = Symbol.for("pi-otel-exporter");
+  const diagnostic = "INVALID_REQUEST provider-error-text https://private.example/diagnostic";
+  const evaluations = [];
+  globalThis[exporter] = { evaluation: (id, result) => evaluations.push({ id, result }) };
+  try {
+    for (const response of [
+      { stopReason: "error", errorMessage: diagnostic, content: [] },
+      { stopReason: "stop", content: [{ type: "text", text: diagnostic }] },
+    ]) {
+      const verdict = await reviewMCP({
+        cwd: agent, model: { provider: "test", id: "model", api: "openai-responses" },
+        sessionManager: { getBranch: () => [user("Update the title")] },
+        modelRegistry: { streamSimple: () => ({ result: async () => response }) },
+      }, "mcp__dahlia__update_meeting", {}, "", null, "failed-call");
+      assert.equal(verdict.risk, "unknown");
+      assert.ok(verdict.reason.includes(diagnostic), "manual fallback retains its diagnostic");
+      assert.deepEqual(evaluations.at(-1), { id: "failed-call", result: { name: "auto_review", label: "failed" } });
+    }
+  } finally {
+    delete globalThis[exporter];
+  }
+});
+
 test("an explicit reviewer model overrides chat and inherited environment without leaking", async () => {
   process.env.PI_AUTO_REVIEW_MODEL = "inherited/model";
   let selected;
@@ -193,17 +217,34 @@ test("a reviewer enabled after chat startup refreshes the model catalogue", asyn
 });
 
 for (const scenario of [
-  { name: "at 85%", confidence: 0.85, expected: "triage" },
-  { name: "below 85%", confidence: 0.84, expected: "reviewer" },
-  { name: "classifier fails", failed: true, expected: "reviewer" },
-  { name: "classifier returns malformed answers", malformed: true, expected: "reviewer" },
-  { name: "classifier credential is unavailable", noKey: true, expected: "reviewer" },
-  { name: "triage is disabled", disabled: true, expected: "reviewer" },
+  { name: "at 85%", confidence: 0.85, expected: "triage", traced: ["classify system.ai.openjev-qwen35-4b stop", "classify system.ai.openjev-qwen35-4b stop"] },
+  { name: "below 85%", confidence: 0.84, expected: "reviewer", traced: ["classify system.ai.openjev-qwen35-4b stop", "classify system.ai.openjev-qwen35-4b stop", "review chat stop 7"] },
+  { name: "classifier fails", failed: true, expected: "reviewer", traced: ["classify system.ai.openjev-qwen35-4b error", "classify system.ai.openjev-qwen35-4b error", "review chat stop 7"] },
+  { name: "classifier returns malformed answers", malformed: true, expected: "reviewer", traced: ["classify system.ai.openjev-qwen35-4b stop", "classify system.ai.openjev-qwen35-4b stop", "review chat stop 7"] },
+  { name: "classifier credential is unavailable", noKey: true, expected: "reviewer", traced: ["review chat stop 7"] },
+  { name: "triage is disabled", disabled: true, expected: "reviewer", traced: ["review chat stop 7"] },
 ]) {
   test(`OpenJev triage: ${scenario.name}`, async () => {
     const originalFetch = globalThis.fetch;
     const requests = [];
     let reviews = 0;
+    // The trace of the tool call gets each model call of the review, in order, and its verdict.
+    const traced = [];
+    const exporter = Symbol.for("pi-otel-exporter");
+    globalThis[exporter] = {
+      inference: (id, call) => {
+        assert.equal(id, "call-1");
+        assert.ok(call.start <= call.end);
+        // The classifier's answers go on as it sent them; pi-auto-review knows it by its model alone.
+        if (call.operation === "classify") {
+          assert.equal(call.provider, "workspace.test");
+          assert.equal(call.answers === undefined, call.stopReason === "error");
+          if (scenario.confidence) assert.ok("noul" in (call.answers.has_secret ?? call.answers.loosens));
+        }
+        traced.push([call.operation, call.model, call.stopReason, call.usage?.output].filter((value) => value !== undefined).join(" "));
+      },
+      evaluation: (id, result) => traced.push([id, result.name, result.label, result.explanation.length > 0]),
+    };
     // Dahlia must ignore inherited triage settings, including a lower threshold.
     writeFileSync(join(agent, "settings.json"), JSON.stringify({ autoReview: { triage: {
       enabled: true, model: "other-model", confidence: 0.7, endpoint: "https://wrong.example/systemone",
@@ -235,7 +276,7 @@ for (const scenario of [
           find: (provider, id) => ({ provider, id, api: "openai-responses" }),
           streamSimple() {
             reviews++;
-            return { result: async () => ({ stopReason: "stop", content: [{ type: "text", text: JSON.stringify({
+            return { result: async () => ({ stopReason: "stop", usage: { output: 7 }, content: [{ type: "text", text: JSON.stringify({
               outcome: "allow", risk_level: "low", user_authorization: "high", rationale: "Requested",
             }) }] }) };
           },
@@ -243,13 +284,15 @@ for (const scenario of [
       }, "mcp__dahlia__update_meeting", { title: "New title" }, "", scenario.disabled ? null : {
         model: "system.ai.openjev-qwen35-4b", provider: "workspace.test",
         endpoint: "https://example.test/ai-gateway/typesafe/v1/systemone",
-      });
+      }, "call-1");
+      assert.deepEqual(traced, [...scenario.traced, ["call-1", "auto_review", "allow", true]]);
       assert.equal(verdict.outcome, "allow");
       assert.equal(reviews, scenario.expected === "triage" ? 0 : 1);
       assert.equal(requests.length, scenario.disabled || scenario.noKey ? 0 : 2);
       if (scenario.expected === "triage") assert.equal(verdict.setup.by, "triage");
     } finally {
       globalThis.fetch = originalFetch;
+      delete globalThis[exporter];
       rmSync(join(agent, "settings.json"));
     }
   });

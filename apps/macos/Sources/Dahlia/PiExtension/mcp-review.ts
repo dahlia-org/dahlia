@@ -37,8 +37,10 @@ export function reviewerEffort(model: any): "low" | "high" {
   return "high";
 }
 
-export async function reviewMCP(ctx: any, toolName: string, input: unknown, model = "", configuration?: TriageConfiguration | null) {
+// `toolCallId` puts the review in the trace of that tool call: its model calls and its verdict.
+export async function reviewMCP(ctx: any, toolName: string, input: unknown, model = "", configuration?: TriageConfiguration | null, toolCallId = "") {
   const context = { ...ctx, sessionManager: { getBranch: () => reviewBranch(ctx.sessionManager.getBranch()) } };
+  let verdict: any;
   try {
     // The bundled pi-auto-review; Dahlia imports only `review`, and Pi never loads its extension.
     const { review, configured } = await import(process.env.DAHLIA_PI_AUTO_REVIEW ?? "");
@@ -66,10 +68,25 @@ export async function reviewMCP(ctx: any, toolName: string, input: unknown, mode
     }
     // Dahlia owns these settings: null keeps PI_AUTO_REVIEW_MODEL and the account's autoReview from choosing the
     // reviewer or turning on a different classifier or threshold.
-    return await review(context, toolName, input, {
+    verdict = await review(context, toolName, input, {
       settings: { model: model || null, effort: reviewerEffort(selected), triage: triage ?? null },
     });
   } catch {
-    return { outcome: "deny", risk: "unknown", reason: "MCP AI review failed." };
+    verdict = { outcome: "deny", risk: "unknown", reason: "MCP AI review failed." };
   }
+  const exporter = toolCallId ? (globalThis as any)[Symbol.for("pi-otel-exporter")] : undefined;
+  if (exporter) {
+    for (const call of verdict.trace?.calls ?? []) {
+      exporter.inference?.(toolCallId, {
+        operation: call.operation, model: call.request.model,
+        // pi-auto-review knows the classifier by its model alone.
+        provider: call.request.provider ?? configuration?.provider,
+        start: call.startTime, end: call.endTime, usage: call.usage, answers: call.response?.answers,
+        stopReason: call.error ? (call.error.type === "aborted" ? "aborted" : "error") : call.response?.stopReason ?? "stop",
+      });
+    }
+    exporter.evaluation?.(toolCallId, { name: "auto_review", label: verdict.risk === "unknown" ? "failed" : verdict.outcome,
+      ...(verdict.risk === "unknown" ? {} : { explanation: verdict.reason }) });
+  }
+  return verdict;
 }

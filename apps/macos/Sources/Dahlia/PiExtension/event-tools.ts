@@ -185,7 +185,7 @@ export function registerCalendarTools(pi: any, bridge: any, approve: any) {
     pi.registerTool({
       ...tool,
       label: tool.name,
-      execute: async (_id: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
+      execute: async (toolCallId: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
         const resultText = (result: any) => ({ content: [{ type: "text", text: JSON.stringify(result) }], ...(result?.success === false ? { isError: true } : {}) });
         if (signal?.aborted || ctx.signal?.aborted) return resultText({ success: false, error: "The turn stopped." });
         let input = { ...args };
@@ -197,7 +197,7 @@ export function registerCalendarTools(pi: any, bridge: any, approve: any) {
             ? { block: true, reason: "The turn stopped." }
             : await approve({ ...ctx, signal }, tool.name, { kind: "mcpToolCall", server: "calendar", tool: tool.name,
               arguments: { ...input, ...(check.calendar_name ? { calendar_name: check.calendar_name } : {}),
-                ...(check.event ? { current_event: check.event } : {}) } });
+                ...(check.event ? { current_event: check.event } : {}) } }, toolCallId);
           if (blocked || signal?.aborted || ctx.signal?.aborted) return resultText({ success: false, error: blocked?.reason ?? "The turn stopped." });
         }
         return resultText(await bridge(ctx, "calendarTool", { name: tool.name, args: input }));
@@ -245,7 +245,7 @@ export function registerBotTools(pi: any, bridge: any, profile: string) {
     pi.registerTool({
       ...tool,
       label: tool.name,
-      execute: async (_id: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
+      execute: async (toolCallId: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
         const reply = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
         let reviewed = false;
         let reviewInput = args;
@@ -255,7 +255,7 @@ export function registerBotTools(pi: any, bridge: any, profile: string) {
           const preview = await bridge(ctx, "botTool", { name: tool.name, args, reviewOnly: true });
           if (!preview.success) return reply(preview);
           reviewInput = preview.reviewInput;
-          const verdict = await reviewMCP(ctx, tool.name, reviewInput, await bridge(ctx, "reviewModel", {}));
+          const verdict = await reviewMCP(ctx, tool.name, reviewInput, await bridge(ctx, "reviewModel", {}), null, toolCallId);
           if (signal?.aborted) return reply({ success: false, error: "AI review was cancelled." });
           // A failed review leaves reviewed false, so Dahlia asks the user in a card.
           if (verdict.risk !== "unknown" && verdict.outcome !== "allow") return reply({ success: false, error: reviewDenial(verdict, tool.name) });

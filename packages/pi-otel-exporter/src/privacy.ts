@@ -13,13 +13,17 @@ const genAI = [
   "gen_ai.usage.output_tokens",
   "gen_ai.usage.cache_read.input_tokens",
   "gen_ai.usage.cache_write.input_tokens",
+  "gen_ai.evaluation.name",
+  "gen_ai.evaluation.score.label",
 ];
-/** Prompts, answers, and tool arguments and results, as JSON text. Spans carry them; logs and metrics never do. */
+/** Prompts, answers, tool arguments and results as JSON text, an evaluation's explanation, and a classifier's answers. Spans carry them; logs and metrics never do. */
 export const CONTENT = [
   "gen_ai.input.messages",
   "gen_ai.output.messages",
   "gen_ai.tool.call.arguments",
   "gen_ai.tool.call.result",
+  "gen_ai.evaluation.explanation",
+  "pi.classification.answers",
 ];
 const coding = [
   "outcome",
@@ -31,10 +35,12 @@ const coding = [
   "agent.harness.source",
   ...genAI,
 ];
+/** Model calls: `chat` is Pi's own; an extension that checks a tool call reports its classifier's and its reviewer's. */
+export const INFERENCE = ["chat", "classify", "review"];
 /** Allowlists by span kind: the GenAI operation, which also begins the span name, or the name of the others. */
 export const SPANS: Record<string, readonly string[]> = {
   invoke_agent: coding,
-  chat: coding,
+  ...Object.fromEntries(INFERENCE.map((operation) => [operation, coding])),
   execute_tool: coding,
   compaction: ["reason", "outcome"],
 };
@@ -117,7 +123,7 @@ export function safeSpan(span: ReadableSpan): ReadableSpan {
       ...(allowed
         ? Object.fromEntries(CONTENT.flatMap((key) => (typeof span.attributes[key] === "string" ? [[key, span.attributes[key]]] : [])))
         : {}),
-      ...(spanKind(span.name, span.attributes) === "chat" && Array.isArray(span.attributes["gen_ai.response.finish_reasons"])
+      ...(INFERENCE.includes(spanKind(span.name, span.attributes)) && Array.isArray(span.attributes["gen_ai.response.finish_reasons"])
         ? { "gen_ai.response.finish_reasons": span.attributes["gen_ai.response.finish_reasons"]
             .slice(0, 16).filter((value) => typeof value === "string" && valueSafe(value)) }
         : {}),

@@ -462,6 +462,58 @@ test("tool failures keep status without exporting error text in tool or model sp
   await otel.shutdown();
 });
 
+test("a check on a tool call reports its model calls as children named for their operation and its verdict on the tool span", async () => {
+  for (const content of [everything, NO_CONTENT]) {
+    const { observer, spans, otel, logs, metrics } = harness(content);
+    observer.handle({ type: "agent_start" });
+    observer.handle({ type: "tool_execution_start", toolCallId: "call-1", toolName: "settings_set" });
+    const answers = { kind: { probabilities: { connected: 0.9, destroy: 0.1 } }, has_secret: { noul: 0.01, probability: 0.01 } };
+    observer.inference("call-1", { operation: "classify", model: "classifier", provider: "databricks", start: 1_000, end: 1_250, stopReason: "stop", usage: { input: 40, output: 3 }, answers });
+    observer.inference("call-1", {
+      operation: "review", model: "reviewer", provider: "anthropic", start: 1_250, end: 3_250, stopReason: "error",
+      usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 0, cost: { total: 0.1 } },
+    });
+    observer.evaluation("call-1", { name: "auto_review", label: "deny", explanation: SECRET });
+    observer.inference("unknown", { start: 1, end: 2 });
+    // An operation the exporter does not know is reported as chat.
+    observer.inference("call-1", { operation: "other", start: 1, end: 2 });
+    observer.evaluation("unknown", { name: "auto_review", label: "allow" });
+    observer.handle({ type: "tool_execution_end", toolCallId: "call-1", toolName: "settings_set", isError: true });
+    observer.handle({ type: "agent_settled" });
+    const finished = await spans();
+    const tool = finished.find((span) => span.name === "execute_tool settings_set")!;
+    const triage = finished.find((span) => span.name === "classify classifier")!;
+    const reviewer = finished.find((span) => span.name === "review reviewer")!;
+    assert.deepEqual(finished.map((span) => span.name).sort(), ["chat", "classify classifier", "execute_tool settings_set", "invoke_agent", "review reviewer"]);
+    assert.deepEqual([triage, reviewer].map((span) => span.attributes["gen_ai.operation.name"]), ["classify", "review"]);
+    assert.deepEqual(reviewer.attributes["gen_ai.response.finish_reasons"], ["error"]);
+    for (const span of [triage, reviewer]) {
+      assert.equal(span.parentSpanContext?.spanId, tool.spanContext().spanId);
+      assert.equal(span.kind, SpanKind.CLIENT);
+    }
+    assert.deepEqual([triage.startTime, triage.endTime], [[1, 0], [1, 250_000_000]]);
+    assert.equal(triage.status.code, SpanStatusCode.OK);
+    // A classifier's answers are numbers and choices: exported as they came, whatever the content switches say.
+    assert.deepEqual(JSON.parse(String(triage.attributes["pi.classification.answers"])), answers);
+    assert.deepEqual([triage.attributes["gen_ai.usage.input_tokens"], triage.attributes["gen_ai.usage.output_tokens"]], [40, 3]);
+    assert.deepEqual([reviewer.startTime, reviewer.endTime], [[1, 250_000_000], [3, 250_000_000]]);
+    assert.equal(reviewer.status.code, SpanStatusCode.ERROR);
+    assert.equal(reviewer.attributes["gen_ai.provider.name"], "anthropic");
+    assert.equal(reviewer.attributes["gen_ai.usage.input_tokens"], 12);
+    assert.equal(reviewer.attributes["gen_ai.usage.output_tokens"], 5);
+    assert.equal(tool.attributes["gen_ai.evaluation.name"], "auto_review");
+    assert.equal(tool.attributes["gen_ai.evaluation.score.label"], "deny");
+    // The explanation is the reviewer's words: only with the agent's answers, and never in logs.
+    assert.equal(tool.attributes["gen_ai.evaluation.explanation"], content.responses ? SECRET : undefined);
+    await otel.forceFlush();
+    assert.ok(!JSON.stringify(logs.getFinishedLogRecords().map((record) => record.attributes)).includes(SECRET));
+    const points = metrics.getMetrics().flatMap((batch) => batch.scopeMetrics.flatMap((scope) => scope.metrics))
+      .find((metric) => metric.descriptor.name === "pi.ai.tokens")!.dataPoints;
+    assert.ok(points.some((point) => point.attributes.model === "reviewer" && point.attributes.kind === "output" && point.value === 5));
+    await otel.shutdown();
+  }
+});
+
 test("long content is clipped while GenAI messages remain valid JSON", async () => {
   const { observer, spans, otel } = harness();
   observer.handle({ type: "agent_start" });

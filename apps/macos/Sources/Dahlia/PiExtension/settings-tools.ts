@@ -74,7 +74,7 @@ export function registerSettingsTools(pi: any, bridge: any, approve: any) {
     pi.registerTool({
       ...schema,
       label: schema.name,
-      execute: async (_id: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
+      execute: async (toolCallId: string, args: any, signal: AbortSignal, _update: unknown, ctx: any) => {
         if (signal.aborted) return text({ error: "This tool call was cancelled." });
         if (schema.name !== "settings_set") return text(await bridge(ctx, schema.name, args ?? {}));
         // Dahlia checks every change and reads the values before asking, then writes only what is still unchanged.
@@ -82,7 +82,7 @@ export function registerSettingsTools(pi: any, bridge: any, approve: any) {
         if (!prepared?.request_id) return text(prepared);
         const blocked = signal.aborted
           ? { block: true, reason: "This tool call was cancelled." }
-          : await approve({ ...ctx, signal }, "settings_set", prepared.approval);
+          : await approve({ ...ctx, signal }, "settings_set", prepared.approval, toolCallId);
         const approved = !blocked && !signal.aborted && !ctx.signal?.aborted;
         const result = await bridge(ctx, "settings_commit", { request_id: prepared.request_id, approved });
         return text(blocked ? { ...result, reason: blocked.reason } : result);
