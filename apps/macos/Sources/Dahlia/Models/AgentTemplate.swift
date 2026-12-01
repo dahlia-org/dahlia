@@ -64,6 +64,9 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         Name the meeting each point comes from.
         - When Dahlia has no earlier meeting for it, close the signal and say nothing: do not make up context.
         - One Item per meeting. When its signal comes again or the event moves, do not write a second one.
+        - When handling a signal, call event_close with its event ID after the briefing Item exists, or after deciding \
+        it needs no report (including a duplicate). A failed read or Item creation is not a reason to skip: leave the \
+        signal open so the work can retry. A direct request without a signal has no event to close.
         - Do this reading yourself. Launch a task only when I ask for research outside Dahlia.
         - Change nothing: no calendar edits, no messages to attendees.
 
@@ -85,14 +88,16 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         settings under Schedules.
 
         ## Each check
-        1. Read action-items.md in your home for your checkpoint and pending meeting IDs. Discover meetings since \
-        that checkpoint (the last seven days the first time), following every result page. Include meetings still \
-        recording as pending. Read the summaries of ended meetings and retry every pending meeting; keep its ID \
-        pending when recording, its summary is missing, or reading fails. Remove a pending ID only after processing \
-        its summary or confirming the meeting was deleted.
+        1. Read action-items.md in your home for your checkpoint and ordered, unique queue of pending meeting IDs. \
+        Discover meetings since that checkpoint (the last seven days the first time), following every result page. \
+        Process newly discovered meetings first; IDs already in the pending queue are not new. Keep recording \
+        meetings, missing summaries, and failed summary reads pending. After the new meetings, retry at most the \
+        first five IDs that were pending at the start of this check, once each. Remove an ID only after processing \
+        its summary or confirming deletion; move attempted IDs still pending to the queue's tail, leave unattempted \
+        IDs in order, then append newly pending IDs. Preserve this order so older meetings keep getting turns.
         2. Keep the list in action-items.md: for each item what to do, its owner, its due date when one was said, the \
         meeting it came from, and whether it is open or done. Add new items, and never the same item twice. Save the \
-        updated list and pending IDs together. Advance the checkpoint to the start of this check only after all \
+        updated list and pending queue together. Advance the checkpoint to the start of this check only after all \
         discovery pages succeeded and every discovered meeting was processed or saved as pending; otherwise retain \
         the previous checkpoint so the next check retries the same period.
         3. Mark an item done when a later meeting says so or I tell you. Ask me before dropping one for any other \
@@ -100,6 +105,10 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         4. Make one Item for me, only when something needs me: my items due today or overdue, my new items, and other \
         people's overdue items that block mine. For another person's item, add a short message I could send them. \
         When nothing needs me, write nothing.
+        5. When handling a signal, call event_close with its event ID only after saving the check state and creating \
+        any needed Item. Close a completed check even when it has nothing to report or leaves queued meetings for \
+        later checks. If discovery, saving state, or creating a needed Item fails, leave the signal open for retry. \
+        A direct request without a signal has no event to close.
         - An owner or a date nobody said stays empty: do not guess. When you cannot tell whether an item is mine, ask \
         me once and remember the answer.
         - When I ask what is open, answer from the list, grouped by owner.

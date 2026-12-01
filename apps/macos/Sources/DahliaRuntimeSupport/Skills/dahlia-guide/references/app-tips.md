@@ -327,7 +327,10 @@ decided and left open; it needs a Calendar event source with Before meetings / �
 settings under Event Sources / イベントソース. The Action Item Tracker template collects action items from meeting
 summaries into `action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
 user asks it to make directly in conversation (an inbox answer cannot create a schedule). Meetings still recording
-or awaiting a summary stay pending for later checks. Both send nothing and change no calendar; the Tracker writes
+or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
+previously pending meetings per check, rotating the saved queue so older ones are revisited. Both templates close
+their triggering event after successful local handling, including a check with nothing to report; failed work
+stays retryable. Both send nothing and change no calendar; the Tracker writes
 its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
 In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
