@@ -205,13 +205,14 @@ test('calendar approval rejection and cancellation never commit', async () => {
   }
 });
 
-test('calendar replies require an eligible preview and carry the approved event into the write', async () => {
+test('calendar replies show the preview for approval and carry only its revision into the write', async () => {
   const registered: any[] = [], commits: any[] = [], approvals: any[] = [];
   const event = { event_id: 'invite', start: '2030-01-01T12:00:00Z', response_status: 'pending' };
+  const revision = 'invitation-revision';
   let canRespond = false;
   registerCalendarTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, _method, payload) => {
     if (payload.checkOnly) return canRespond
-      ? { success: true, event }
+      ? { success: true, event, revision }
       : { success: false, error: 'This invitation needs a reply for the whole series.' };
     commits.push(payload);
     return { success: true };
@@ -225,7 +226,7 @@ test('calendar replies require an eligible preview and carry the approved event 
   canRespond = true;
   await respond.execute('call', input, undefined, undefined, {});
   assert.deepEqual(approvals[0].arguments, { ...input, current_event: event });
-  assert.deepEqual(commits, [{ name: 'calendar_event_respond', args: input, approvedEvent: event }]);
+  assert.deepEqual(commits, [{ name: 'calendar_event_respond', args: input, approvedRevision: revision }]);
 });
 
 test('agent writes follow the thread approval method: AI denials return to the model, failed reviews reach Dahlia unreviewed', async () => {

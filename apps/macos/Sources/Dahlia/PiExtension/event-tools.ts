@@ -192,7 +192,7 @@ export function registerCalendarTools(pi: any, bridge: any, approve: any) {
         const resultText = (result: any) => ({ content: [{ type: "text", text: JSON.stringify(result) }], ...(result?.success === false ? { isError: true } : {}) });
         if (signal?.aborted || ctx.signal?.aborted) return resultText({ success: false, error: "The turn stopped." });
         let input = { ...args };
-        let approvedEvent;
+        let approvedRevision;
         if (calendarWriteTools.includes(tool.name)) {
           const check = await bridge(ctx, "calendarTool", { name: tool.name, args: input, checkOnly: true });
           if (check?.success !== true) return resultText(check);
@@ -203,10 +203,10 @@ export function registerCalendarTools(pi: any, bridge: any, approve: any) {
               arguments: { ...input, ...(check.calendar_name ? { calendar_name: check.calendar_name } : {}),
                 ...(check.event ? { current_event: check.event } : {}) } }, toolCallId);
           if (blocked || signal?.aborted || ctx.signal?.aborted) return resultText({ success: false, error: blocked?.reason ?? "The turn stopped." });
-          if (tool.name === "calendar_event_respond") approvedEvent = check.event;
+          if (tool.name === "calendar_event_respond") approvedRevision = check.revision;
         }
         return resultText(await bridge(ctx, "calendarTool", {
-          name: tool.name, args: input, ...(approvedEvent ? { approvedEvent } : {}),
+          name: tool.name, args: input, ...(approvedRevision ? { approvedRevision } : {}),
         }));
       },
     });

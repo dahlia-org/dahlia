@@ -39,7 +39,11 @@
             provider: String = "provider-a",
             start: Date? = nil,
             accepted: Bool = false,
-            isFree: Bool = false
+            isFree: Bool = false,
+            description: String = "Untrusted description",
+            location: String? = nil,
+            conferenceURI: URL? = nil,
+            participants: [CalendarParticipant] = []
         ) -> CalendarEvent {
             let start = start ?? now.addingTimeInterval(3600)
             return CalendarEvent(
@@ -49,7 +53,7 @@
                 calendarColorHex: nil,
                 platformId: id,
                 title: "Meeting",
-                description: "Untrusted description",
+                description: description,
                 icalUid: nil,
                 startDate: start,
                 endDate: start.addingTimeInterval(1800),
@@ -57,7 +61,9 @@
                 isFree: isFree,
                 isAttending: accepted,
                 responseStatus: accepted ? .accepted : .tentative,
-                conferenceURI: nil,
+                participants: participants,
+                location: location,
+                conferenceURI: conferenceURI,
                 url: URL(string: "https://www.google.com/calendar/event?eid=\(id)")
             ).scoped(to: provider)
         }
@@ -747,16 +753,16 @@
             }
             let reply: [String: JSONValue] = ["provider": .string(apple), "event_id": .string("event"), "response": .string("declined")]
             let preview = try await chat.calendarTool("calendar_event_respond", args: reply, checkOnly: true)
-            let approvedEvent = try #require(preview.objectValue?["event"])
+            let approvedRevision = try #require(preview.objectValue?["revision"]?.stringValue)
             #expect(await writer.calls.count == 3)
             await writer.replaceEvent(event(start: now.addingTimeInterval(7200)))
             await #expect(throws: AgentInboxService.Failure.self) {
-                try await chat.calendarTool("calendar_event_respond", args: reply, approvedEvent: approvedEvent)
+                try await chat.calendarTool("calendar_event_respond", args: reply, approvedRevision: approvedRevision)
             }
             #expect(await writer.calls.count == 3)
             let movedPreview = try await chat.calendarTool("calendar_event_respond", args: reply, checkOnly: true)
-            let movedEvent = try #require(movedPreview.objectValue?["event"])
-            _ = try await chat.calendarTool("calendar_event_respond", args: reply, approvedEvent: movedEvent)
+            let movedRevision = try #require(movedPreview.objectValue?["revision"]?.stringValue)
+            _ = try await chat.calendarTool("calendar_event_respond", args: reply, approvedRevision: movedRevision)
             #expect(await writer.calls == [
                 "save nil Lunch [\"home\"]", "save event Moved [\"home\"]", "delete event [\"home\"]", "respond event declined [\"home\"]",
             ])
@@ -773,6 +779,37 @@
             await #expect(throws: AgentInboxService.Failure.self) {
                 try await none.calendarTool("calendar_event_delete", args: ["provider": .string(apple), "event_id": .string("event")])
             }
+        }
+
+        @Test func calendarReplyRejectsChangesOutsideTheCompactPreview() async throws {
+            let notes = String(repeating: "a", count: 2000)
+            let original = event(description: notes + " old", location: "Room A")
+            let writer = CalendarWriterSpy(event: original)
+            let apple = CalendarEventPlatform.macOSCalendar
+            let chat = PiChatService(calendarSnapshot: { .init(providers: [.init(
+                id: apple, name: "Apple Calendar",
+                calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
+            )]) }, calendarWriter: writer)
+            let args: [String: JSONValue] = ["provider": .string(apple), "event_id": .string("event"), "response": .string("accepted")]
+            let preview = try await chat.calendarTool("calendar_event_respond", args: args, checkOnly: true)
+            let revision = try #require(preview.objectValue?["revision"]?.stringValue)
+            #expect(preview.objectValue?["event"]?.objectValue?["location"] == .string("Room A"))
+
+            for changed in [
+                event(description: notes + " old", location: "Room B"),
+                event(description: notes + " old", location: "Room A", conferenceURI: URL(string: "https://meet.google.com/abc-defg-hij")),
+                event(description: notes + " new", location: "Room A"),
+                event(description: notes + " old", location: "Room A", participants: [
+                    .init(email: "guest@example.com", displayName: "Guest", kind: .person, isCurrentUser: false),
+                ]),
+            ] {
+                #expect(changed.platformId == original.platformId && changed.startDate == original.startDate)
+                await writer.replaceEvent(changed)
+                await #expect(throws: AgentInboxService.Failure.self) {
+                    try await chat.calendarTool("calendar_event_respond", args: args, approvedRevision: revision)
+                }
+            }
+            #expect(await writer.calls.isEmpty)
         }
 
         @Test(arguments: [-3.0, 3.0])
@@ -863,13 +900,14 @@
             start _: Date?,
             status: CalendarEvent.ResponseStatus,
             in calendarIDs: Set<String>,
-            commit: (@Sendable (CalendarEvent) throws -> Void)?
-        ) throws -> CalendarEvent {
+            commit: (@Sendable (String) throws -> Void)?
+        ) throws -> (event: CalendarEvent, revision: String) {
+            let revision = try AgentCalendarInvitationRevision(event: event).token()
             if let commit {
-                try commit(event)
+                try commit(revision)
                 calls.append("respond \(eventID) \(status.rawValue) \(calendarIDs.sorted())")
             }
-            return event
+            return (event, revision)
         }
     }
 #endif

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CryptoKit
 @preconcurrency import EventKit
 import Foundation
 
@@ -34,6 +35,20 @@ struct AgentCalendarChange: Equatable, Sendable {
     var notes: String?
 }
 
+/// The full invitation state stays native; only its revision crosses the approval bridge.
+struct AgentCalendarInvitationRevision: Encodable {
+    let event: CalendarEvent
+    var sourceURL: URL?
+    var lastModifiedDate: Date?
+
+    func token() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = try encoder.encode(self)
+        return Data(SHA256.hash(data: data)).base64EncodedString()
+    }
+}
+
 /// Apple Calendar writes for agents, limited to the calendars the user selected. A repeating event changes at one occurrence.
 protocol AgentCalendarWriting: Sendable {
     func creationCalendar(_ calendarID: String?, in calendarIDs: Set<String>) async throws -> CalendarListItem
@@ -54,8 +69,8 @@ protocol AgentCalendarWriting: Sendable {
         start: Date?,
         status: CalendarEvent.ResponseStatus,
         in calendarIDs: Set<String>,
-        commit: (@Sendable (CalendarEvent) throws -> Void)?
-    ) async throws -> CalendarEvent
+        commit: (@Sendable (String) throws -> Void)?
+    ) async throws -> (event: CalendarEvent, revision: String)
 }
 
 @MainActor
@@ -537,8 +552,8 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
         start: Date?,
         status: CalendarEvent.ResponseStatus,
         in calendarIDs: Set<String>,
-        commit: (@Sendable (CalendarEvent) throws -> Void)?
-    ) throws -> CalendarEvent {
+        commit: (@Sendable (String) throws -> Void)?
+    ) throws -> (event: CalendarEvent, revision: String) {
         let event = try existingEvent(eventID, start: start, in: calendarIDs)
         let participationStatus: EKParticipantStatus = switch status {
         case .accepted: .accepted
@@ -563,12 +578,15 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
         guard let current = Self.makeEvent(from: event), current.platformId == eventID else {
             throw AgentInboxService.Failure(message: "This invitation has changed. List the events again.")
         }
-        guard let commit else { return current }
-        try commit(current)
+        let revision = try AgentCalendarInvitationRevision(
+            event: current, sourceURL: event.url, lastModifiedDate: event.lastModifiedDate
+        ).token()
+        guard let commit else { return (current, revision) }
+        try commit(revision)
         event.setValue(participationStatus.rawValue, forKey: "participationStatus")
         try resolvedEventStore().save(event, span: .thisEvent, commit: true)
         guard let saved = Self.makeEvent(from: event) else { throw AgentInboxService.Failure(message: "The saved event cannot be read.") }
-        return saved
+        return (saved, revision)
     }
 
     static func responseStatus(_ status: EKParticipantStatus?) -> CalendarEvent.ResponseStatus {

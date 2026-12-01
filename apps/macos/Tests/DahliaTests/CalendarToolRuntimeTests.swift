@@ -59,16 +59,16 @@
                 start _: Date?,
                 status _: CalendarEvent.ResponseStatus,
                 in _: Set<String>,
-                commit: (@Sendable (CalendarEvent) throws -> Void)?
-            ) async throws -> CalendarEvent {
+                commit: (@Sendable (String) throws -> Void)?
+            ) async throws -> (event: CalendarEvent, revision: String) {
                 await gate?.wait()
                 let event = CalendarEvent(
                     id: "event", calendarID: "home", calendarName: "Home", calendarColorHex: nil,
                     platform: CalendarEventPlatform.macOSCalendar, platformId: "event", title: "Lunch",
                     description: "", icalUid: nil, startDate: .now, endDate: .now, isAllDay: false, conferenceURI: nil
                 )
-                guard let commit else { return event }
-                try commit(event)
+                guard let commit else { return (event, "test-revision") }
+                try commit("test-revision")
                 mutations += 1
                 throw CancellationError()
             }
