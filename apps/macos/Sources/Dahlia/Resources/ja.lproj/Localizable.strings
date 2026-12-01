@@ -2294,7 +2294,8 @@
 "bots.templateBlank" = "空のエージェント";
 "bots.templateUse" = "テンプレートを使う";
 "bots.template.supervisor.summary" = "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。";
-"bots.template.liveMeetingAssistant.summary" = "会議を追いかけて要約を続け、知らない用語や話題を調べます。";
+"bots.template.meetingPrep.summary" = "会議の前に、過去の会議で決まったことと未決のことをまとめて伝えます。";
+"bots.template.actionItemTracker.summary" = "会議の宿題を一覧にまとめ、期限が近いものや過ぎたものを知らせます。";
 "bots.workerTools" = "ワーカーのツール";
 "bots.workerTools.allowed" = "許可するツール";
 "bots.workerTools.allowedHelp" = "よく使うツール群をまとめて切り替えます。個別の禁止は、下の「詳細な禁止設定」で指定できます。禁止パターンに一致するツールは、スイッチがオンでも使えません。";

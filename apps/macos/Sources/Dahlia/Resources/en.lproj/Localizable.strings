@@ -2294,7 +2294,8 @@
 "bots.templateBlank" = "Blank agent";
 "bots.templateUse" = "Use template";
 "bots.template.supervisor.summary" = "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.";
-"bots.template.liveMeetingAssistant.summary" = "Follows a meeting with running summaries and looks up the terms and topics you may not know.";
+"bots.template.meetingPrep.summary" = "Briefs you before each meeting on what earlier meetings decided and left open.";
+"bots.template.actionItemTracker.summary" = "Collects action items from your meetings and reminds you of what is due or overdue.";
 "bots.workerTools" = "Worker tools";
 "bots.workerTools.allowed" = "Allowed tools";
 "bots.workerTools.allowedHelp" = "Toggle common tool groups here. Use Detailed deny settings below to block individual tools. Matching deny patterns take priority even when a switch is on.";
