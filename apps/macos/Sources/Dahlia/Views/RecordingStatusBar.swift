@@ -62,7 +62,6 @@ struct RecordingStatusBar: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(recordingMeetingId == nil)
-                .help(recordingLabels.returnToMeeting)
                 .accessibilityLabel("\(recordingLabels.activity), \(recordingTitle)")
 
                 Button(recordingLabels.stop, systemImage: "stop.fill", action: recordingCoordinator.stopRecording)
@@ -70,7 +69,6 @@ struct RecordingStatusBar: View {
                     .dahliaFixedSymbol()
                     .buttonStyle(.dahlia(.destructive))
                     .controlSize(.small)
-                    .help(recordingLabels.stop)
             }
 
             Divider()
@@ -155,7 +153,6 @@ struct RecordingStatusBar: View {
         ) { oldValue, newValue in
             viewModel.handleMicrophoneSelectionChange(from: oldValue, to: newValue)
         }
-        .help(L10n.microphone)
         .overlay {
             if let deviceID = viewModel.selectedBuiltInMicrophoneID {
                 HStack(spacing: 6) {
@@ -219,7 +216,6 @@ struct RecordingStatusBar: View {
         ) { oldValue, newValue in
             viewModel.handleSystemAudioSelectionChange(from: oldValue, to: newValue)
         }
-        .help(L10n.systemAudio)
     }
 
     private var screenSourceMenu: some View {
@@ -227,13 +223,13 @@ struct RecordingStatusBar: View {
             title: L10n.screen,
             displayValue: selectedScreenSourceDisplayName,
             systemImage: "rectangle.on.rectangle",
+            help: L10n.screenSourceHelp,
             selection: Binding(
                 get: { viewModel.screenshotCaptureSource },
                 set: { viewModel.selectScreenshotSource($0) }
             ),
             items: screenSourceMenuItems
         )
-        .help(L10n.source)
         .onAppear {
             viewModel.refreshAvailableWindows()
         }
@@ -273,13 +269,13 @@ struct RecordingStatusBar: View {
             title: L10n.spokenLanguage,
             displayValue: languageName(displayedLiveSubtitleLocale),
             systemImage: "globe",
+            help: L10n.spokenLanguageHelp,
             selection: Binding(
                 get: { displayedLiveSubtitleLocale },
                 set: { viewModel.selectLiveSubtitleLocale($0) }
             ),
             items: liveSubtitleLocales.map { .option(title: languageName($0.identifier), value: $0.identifier) }
         )
-        .help(L10n.spokenLanguageHelp)
     }
 
     private func languageName(_ identifier: String) -> String {
@@ -349,6 +345,7 @@ private struct RecordingSourceMenu<Value: Hashable>: View {
     let title: String
     let displayValue: String
     let systemImage: String
+    var help: String?
     var audioLevelStore: RecordingAudioLevelStore?
     var inputSource: RecordingAudioSource?
     var isInputActive = false
@@ -361,6 +358,7 @@ private struct RecordingSourceMenu<Value: Hashable>: View {
             title: title,
             value: displayValue,
             systemImage: systemImage,
+            help: help,
             audioLevelStore: audioLevelStore,
             inputSource: inputSource,
             isInputActive: isInputActive
@@ -368,7 +366,7 @@ private struct RecordingSourceMenu<Value: Hashable>: View {
         .overlay {
             HStack(spacing: 0) {
                 Color.clear
-                    .frame(width: 92)
+                    .frame(width: RecordingSourceControlLabel.leadingWidth)
                     .allowsHitTesting(false)
 
                 RecordingSourcePopupButton(
@@ -464,9 +462,14 @@ private struct RecordingSourcePopupButton<Value: Hashable>: NSViewRepresentable 
 }
 
 private struct RecordingSourceControlLabel: View {
+    /// The icon and title column, left free of the popup overlay so the info mark stays clickable.
+    static let leadingWidth: CGFloat = 8 + 14 + 6 + titleWidth + 6
+    private static let titleWidth: CGFloat = 74
+
     let title: String
     let value: String
     let systemImage: String
+    let help: String?
     let audioLevelStore: RecordingAudioLevelStore?
     let inputSource: RecordingAudioSource?
     let isInputActive: Bool
@@ -478,17 +481,23 @@ private struct RecordingSourceControlLabel: View {
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
                 .frame(width: 14)
 
-            Text(title)
-                .font(.dahliaSecondary.weight(.semibold))
-                .foregroundStyle(DahliaDesign.primaryTextColor)
-                .frame(width: 58, alignment: .leading)
-                .lineLimit(1)
+            HStack(spacing: 3) {
+                Text(title)
+                    .font(.dahliaSecondary.weight(.semibold))
+                    .foregroundStyle(DahliaDesign.primaryTextColor)
+                    .lineLimit(1)
+                if let help {
+                    SettingsInfoButton(help: help)
+                        .font(.dahliaSecondary)
+                }
+            }
+            .frame(width: Self.titleWidth, alignment: .leading)
 
             Text(value)
                 .font(.dahliaSecondary)
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if let audioLevelStore, let inputSource {

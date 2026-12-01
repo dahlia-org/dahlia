@@ -18,7 +18,6 @@ struct MicrophoneInputVolumeControl: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .controlSize(.small)
-        .help(L10n.adjustMicrophoneInputVolume)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.builtInMicrophoneInputVolume)

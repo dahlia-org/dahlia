@@ -19,7 +19,7 @@ struct RecordingLiveSection<LanguageMenu: View>: View {
             languageMenu
             RecordingToggleRow(
                 title: L10n.subtitles, systemImage: "text.bubble", isOn: $subtitlesEnabled,
-                help: subtitlesEnabled ? L10n.hideLiveSubtitles : L10n.showLiveSubtitles,
+                help: L10n.liveSubtitlesHelp,
                 value: subtitlesEnabled ? L10n.liveSubtitlesOnStatus : L10n.liveSubtitlesOffStatus
             )
             RecordingToggleRow(
@@ -69,13 +69,14 @@ private struct RecordingToggleRow: View {
                     .font(.dahliaSecondary.weight(.semibold))
                     .foregroundStyle(DahliaDesign.primaryTextColor)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsInfoButton(help: help)
+                    .font(.dahliaSecondary)
+                Spacer(minLength: 0)
                 Toggle(title, isOn: $isOn)
                     .labelsHidden()
                     .toggleStyle(.dahliaSwitch)
                     .controlSize(.small)
                     .accessibilityValue(value ?? "")
-                    .help(help)
             }
             if let note {
                 Text(note)
