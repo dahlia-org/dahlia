@@ -125,11 +125,13 @@
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let provider = try AgentMCPProvider(workspaceURL: #require(URL(string: "https://workspace.example.com")))
+            let longDescription = String(repeating: "Search Google Docs, Sheets, Slides, and other Drive files. ", count: 3)
+                .trimmingCharacters(in: .whitespaces)
             let services = [
                 AgentMCPService(name: "system.ai.github", comment: "Search repositories, issues, pull requests, and code.", signInState: .signedIn),
                 AgentMCPService(
                     name: "system.ai.google_drive",
-                    comment: String(repeating: "Search Google Docs, Sheets, Slides, and other Drive files. ", count: 3), signInState: .signInRequired
+                    comment: longDescription, signInState: .signInRequired
                 ),
                 AgentMCPService(name: "system.ai.atlassian", comment: "Search Jira and Confluence.", signInState: .signInRequired),
                 AgentMCPService(name: "system.ai.sandbox", comment: "Run code in an isolated environment."),
@@ -164,6 +166,30 @@
             window.displayIfNeeded()
 
             let search = try #require(textFields(in: host).first { $0.isEditable })
+            #expect(!textFields(in: host).contains { $0.stringValue == longDescription })
+            let scroll = try #require(search.enclosingScrollView)
+            let content = try #require(scroll.documentView)
+            // The sole provider heading is the last row, above the catalog's 20-point bottom padding.
+            let heading = content.convert(NSPoint(x: content.bounds.midX, y: content.bounds.maxY - 30), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(
+                    with: type, location: heading, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+                    pressure: type == .leftMouseDown ? 1 : 0
+                ))
+                window.sendEvent(event)
+            }
+            try #require(await pollUntil {
+                textFields(in: host).contains {
+                    $0.stringValue == longDescription && !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty
+                }
+            })
+            host.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let description = try #require(textFields(in: host).first { $0.stringValue == longDescription })
+            let descriptionFrame = host.convert(description.bounds, from: description)
+            #expect(descriptionFrame.minX >= 16)
+            #expect(descriptionFrame.maxX <= width - 16)
             let frame = host.convert(search.bounds, from: search)
             #expect(frame.width > 0)
             #expect(frame.width <= 700)
