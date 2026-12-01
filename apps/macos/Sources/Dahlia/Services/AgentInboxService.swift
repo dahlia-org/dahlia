@@ -94,7 +94,7 @@ struct AgentInboxService: Sendable {
         try dbQueue.read { try Bool.fetchOne($0, sql: "SELECT EXISTS(SELECT 1 FROM agent_event_sources WHERE kind='calendar')") ?? false }
     }
 
-    func saveSource(_ source: AgentSourceRecord, now: Date = .now) throws {
+    func saveSource(_ source: AgentSourceRecord) throws {
         guard ["mcp", "calendar"].contains(source.kind), source.intervalMinutes >= 5 else {
             throw Failure(message: "A source reads at most every 5 minutes.")
         }
@@ -126,38 +126,6 @@ struct AgentInboxService: Sendable {
                 source.revision = 1
             }
             try source.save(db)
-            if source.kind == "calendar" {
-                try Self.refreshAgendaNotes(source, in: db)
-                // Schedule changes cancel future reservations; arrived agendas remain decisions with their original time.
-                if !source.enabled {
-                    try db.execute(
-                        sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND occurredAt>?",
-                        arguments: [source.id, now]
-                    )
-                } else {
-                    if source.dailyAt != previous?.dailyAt {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'daily:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                    let options = source.sourceOptions
-                    let previousOptions = previous?.sourceOptions
-                    // Only schedule changes invalidate a weekly signal; other edits survive a failed refresh.
-                    if options.weeklyAt != previousOptions?.weeklyAt || options.weekday != previousOptions?.weekday {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'weekly:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                    if source.leadHours == nil {
-                        try db.execute(
-                            sql: "DELETE FROM agent_event_inbox WHERE sourceID=? AND handledAt IS NULL AND key LIKE 'meeting:%' AND occurredAt>?",
-                            arguments: [source.id, now]
-                        )
-                    }
-                }
-            }
         }
     }
 

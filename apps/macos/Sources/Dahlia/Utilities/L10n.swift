@@ -170,7 +170,7 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentCalendarLeadHours: String { String(localized: "settings.agents.calendar.leadHours", bundle: bundle) }
     static var agentCalendarScheduleHelp: String { String(localized: "settings.agents.calendar.scheduleHelp", bundle: bundle) }
     static var agentCalendarInvalidSchedule: String { String(localized: "settings.agents.calendar.invalidSchedule", bundle: bundle) }
-    static var agentCalendarDailyNote: String { String(localized: "settings.agents.calendar.dailyNote", bundle: bundle) }
+    static var agentCalendarAgendaNote: String { String(localized: "settings.agents.calendar.agendaNote", bundle: bundle) }
     static func agentCalendarMeetingNote(_ title: String) -> String {
         String(format: String(localized: "settings.agents.calendar.meetingNote", bundle: bundle), title)
     }
@@ -196,9 +196,21 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var agentSlackAllNeedsChannels: String { String(localized: "settings.agents.slack.allNeedsChannels", bundle: bundle) }
     static var agentCalendarWeekly: String { String(localized: "settings.agents.calendar.weekly", bundle: bundle) }
     static var agentCalendarWeekday: String { String(localized: "settings.agents.calendar.weekday", bundle: bundle) }
-    static var agentCalendarWeeklyNote: String { String(localized: "settings.agents.calendar.weeklyNote", bundle: bundle) }
     static var agentCalendarAcceptedOnly: String { String(localized: "settings.agents.calendar.acceptedOnly", bundle: bundle) }
     static var agentCalendarAcceptedOnlyHelp: String { String(localized: "settings.agents.calendar.acceptedOnlyHelp", bundle: bundle) }
+    static func agentCalendarDailyAgenda(_ count: Int) -> String {
+        String(format: String(localized: "settings.agents.calendar.dailyAgenda", bundle: bundle), count)
+    }
+
+    static func agentCalendarWeeklyAgenda(_ count: Int) -> String {
+        String(format: String(localized: "settings.agents.calendar.weeklyAgenda", bundle: bundle), count)
+    }
+
+    static func agentCalendarAgendaMore(_ count: Int) -> String {
+        String(format: String(localized: "settings.agents.calendar.agendaMore", bundle: bundle), count)
+    }
+
+    static var agentCalendarAllDay: String { String(localized: "settings.agents.calendar.allDay", bundle: bundle) }
     static var agentCalendarAcceptedOnlyNote: String { String(localized: "settings.agents.calendar.acceptedOnlyNote", bundle: bundle) }
     static var agentSourcePromptPreview: String { String(localized: "settings.agents.alwaysOn.promptPreview", bundle: bundle) }
     static var agentSourcePromptSince: String { String(localized: "settings.agents.alwaysOn.promptSince", bundle: bundle) }

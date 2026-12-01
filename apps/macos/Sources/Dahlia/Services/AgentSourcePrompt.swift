@@ -54,16 +54,8 @@ enum AgentSourcePrompt {
         return "/skill:intake " + lines.joined(separator: "\n")
     }
 
-    static func dailyNote(_ source: AgentSourceRecord) -> String {
-        L10n.agentCalendarDailyNote + acceptedOnly(source)
-    }
-
-    static func weeklyNote(_ source: AgentSourceRecord) -> String {
-        L10n.agentCalendarWeeklyNote + acceptedOnly(source)
-    }
-
-    private static func acceptedOnly(_ source: AgentSourceRecord) -> String {
-        source.sourceOptions.acceptedOnly == true ? L10n.agentCalendarAcceptedOnlyNote : ""
+    static func agendaInstruction(_ source: AgentSourceRecord) -> String {
+        L10n.agentCalendarAgendaNote + (source.sourceOptions.acceptedOnly == true ? L10n.agentCalendarAcceptedOnlyNote : "")
     }
 
     private static func list(_ channels: [String]) -> String {
