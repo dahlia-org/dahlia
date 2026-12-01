@@ -47,9 +47,10 @@ extension PiChatService {
         let inbox = session.profile == .bot && turn.run.origin != "user" ? try inboxService() : nil
         let runtime = runtime
         let validateWrite: @Sendable () throws -> Void = {
-            try Task.checkCancellation()
             if let inbox {
-                guard runtime.isConfigured, !AgentBackgroundActivity.isRecording, try !inbox.isPaused() else { throw CancellationError() }
+                try Self.validateUnattendedCalendarWrite(isPaused: inbox.isPaused, isConfigured: { runtime.isConfigured })
+            } else {
+                try Task.checkCancellation()
             }
         }
         // An agent's unattended turn stops with a recording and a pause, as its other tools do.
@@ -73,6 +74,13 @@ extension PiChatService {
         } catch {
             return .object(["success": .bool(false), "error": .string(error.localizedDescription)])
         }
+    }
+
+    nonisolated static func validateUnattendedCalendarWrite(isPaused: () throws -> Bool, isConfigured: () -> Bool) throws {
+        // SQLite may wait: sample live eligibility only after that wait, immediately before the writer commits.
+        let paused = try isPaused()
+        guard !paused, isConfigured(), !AgentBackgroundActivity.isRecording else { throw CancellationError() }
+        try Task.checkCancellation()
     }
 
     /// `checkOnly` validates a write and names its event without changing anything, before anyone is asked to approve it.

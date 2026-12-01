@@ -55,6 +55,38 @@
             }
         }
 
+        @Test(arguments: ["cancel", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete"])
+        func calendarWritesRecheckActivityAfterPauseLookup(interruption: String, tool: String) async throws {
+            let writer = CalendarMutationSpy()
+            let snapshot = AgentCalendarSnapshot(providers: [.init(
+                id: CalendarEventPlatform.macOSCalendar, name: "Apple Calendar",
+                calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
+            )])
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], ending: [], calendarWriter: writer)
+            defer { AgentBackgroundActivity.setRecording(false)
+                cleanUp(fixture)
+            }
+            let write = Task {
+                try await fixture.service.calendarTool(tool, args: [
+                    "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
+                    "title": .string("Lunch"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                ], snapshot: snapshot, validateWrite: {
+                    try PiChatService.validateUnattendedCalendarWrite(isPaused: {
+                        // Transition while the synchronous lookup is in progress, before it returns an unpaused result.
+                        if interruption == "recording" {
+                            AgentBackgroundActivity.setRecording(true)
+                        } else {
+                            withUnsafeCurrentTask { $0?.cancel() }
+                        }
+                        return false
+                    }, isConfigured: { true })
+                })
+            }
+            await #expect(throws: CancellationError.self) { try await write.value }
+            #expect(await writer.mutations == 0)
+        }
+
         @Test(arguments: ["stop", "pause", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete"])
         func calendarWritesRecheckActivityAfterSnapshot(interruption: String, tool: String) async throws {
             for duringWrite in [false, true] {
