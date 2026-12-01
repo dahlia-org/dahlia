@@ -109,6 +109,64 @@
             session.release()
         }
 
+        @Test(arguments: [2, 40, 41], [false, true])
+        func fetchedBoundarySurvivesAnEntireFoldedPage(count: Int, callFirst: Bool) async {
+            for navigation in ["stay", "later", "later-back", "latest"] {
+                let call = ChatMessage(id: "call", role: .assistant, text: "Inspecting", toolActivities: [
+                    .init(name: "read", status: .running, callID: "read-call"),
+                ])
+                let result = ChatMessage(id: "result", role: .assistant, text: "", toolActivities: [
+                    .init(name: "read", status: .succeeded, callID: "read-call"),
+                ])
+                let rows = (0 ..< count - 1).map { ChatMessage(id: "fetched-\($0)", role: .user, text: "Earlier prompt") }
+                let fetched = callFirst ? [call] + rows : rows + [call]
+                let seed = [result] + messages(38)
+                let service = TestChatService(
+                    mode: .complete,
+                    earlierPages: ["seed": .init(messages: seed, earlierCursor: "merge"), "merge": .init(messages: fetched, earlierCursor: nil)],
+                    initialEarlierCursor: "seed", delaysEarlierMessages: true
+                )
+                let session = ChatSessionModel(backendThreadID: "thread", service: service, settings: AppSettings())
+                await session.restore()
+                let initial = Task { await session.loadEarlierMessages() }
+                #expect(await pollUntil { await service.isEarlierWaiting })
+                await service.completeEarlierLoad()
+                await initial.value
+                session.conversationWindow.latest(in: session.conversationMessages)
+                session.conversationWindow.earlier(in: session.conversationMessages)
+                #expect(session.conversationWindow.range == 0 ..< 1)
+                let load = Task { await session.loadEarlierMessages() }
+                #expect(await pollUntil { await service.isEarlierWaiting })
+                if navigation != "stay" { session.conversationWindow.later(in: session.conversationMessages) }
+                if navigation == "later-back" { session.conversationWindow.earlier(in: session.conversationMessages) }
+                if navigation == "latest" { session.conversationWindow.latest(in: session.conversationMessages) }
+                let revision = session.conversationWindow.revision
+                await service.completeEarlierLoad()
+                await load.value
+                switch navigation {
+                case "stay":
+                    let revealed = max(0, count - 40) ..< count
+                    #expect(session.conversationWindow.range == revealed)
+                    #expect(Array(session.messages[revealed]).map(\.id) == Array(fetched.suffix(40)).map(\.id))
+                    session.conversationWindow.later(in: session.conversationMessages)
+                    #expect(session.conversationWindow.range == count ..< count + 40)
+                    session.conversationWindow.earlier(in: session.conversationMessages)
+                    #expect(session.conversationWindow.range == revealed)
+                case "later-back":
+                    let callIndex = callFirst ? 0 : count - 1
+                    #expect(session.conversationWindow.range == callIndex ..< callIndex + 1)
+                    #expect(session.conversationWindow.revision == revision)
+                case "latest":
+                    #expect(session.conversationWindow.range == count ..< count + 40)
+                    #expect(session.conversationWindow.isFollowingLatest)
+                default:
+                    #expect(session.conversationWindow.range == count ..< count + 40)
+                    #expect(session.conversationWindow.revision == revision)
+                }
+                session.release()
+            }
+        }
+
         @Test
         func anEntireFoldedPageKeepsItsReplacementInHistory() {
             let call = ChatMessage(id: "call", role: .assistant, text: "", toolActivities: [
@@ -123,7 +181,7 @@
             window.earlier(in: source)
             let revision = window.revision
             let merge = ChatMessage.mergingEarlierHistory([call], into: source)
-            window.reconcileHistory(merge, replacing: source)
+            window.applyHistory(merge, replacing: source, reveal: false)
             window.update(in: merge.messages)
             #expect(window.range == 0 ..< 1 && !window.isFollowingLatest)
             #expect(window.revision == revision)

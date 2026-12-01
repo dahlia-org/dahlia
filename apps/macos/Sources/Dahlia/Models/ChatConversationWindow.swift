@@ -62,9 +62,27 @@ struct ChatConversationWindow {
         select(target, in: messages)
     }
 
+    /// Apply normalization and requested reveal together, using the fetched boundary from its source.
+    mutating func applyHistory(_ merge: ChatMessage.HistoryMerge, replacing previous: [ChatMessage], reveal: Bool) {
+        let previousRange = range
+        if reveal { selected = page(for: range, in: previous) }
+        reconcileHistory(merge, replacing: previous)
+        update(in: merge.messages)
+        guard reveal, merge.earlierCount > 0 else { return }
+        let boundary = merge.earlierCount
+        // Fully folded pages may now point inside the fetched prefix. They are already visible there.
+        laterPages = laterPages.filter { resolve($0, in: merge.messages).map { $0.lowerBound >= boundary } ?? false }
+        let survivors = previous[previousRange].filter { merge.replacements[$0.id] == nil }
+        if let first = survivors.first, let last = survivors.last {
+            laterPages.append(Page(firstID: first.id, lastID: last.id))
+        }
+        earlierPages = []
+        select(max(0, boundary - Self.pageSize) ..< boundary, in: merge.messages)
+    }
+
     /// A tool-result row can disappear into its earlier call. Keep surviving rows on the reader's page;
     /// use the call as its replacement only when the entire selected page was folded away.
-    mutating func reconcileHistory(_ merge: ChatMessage.HistoryMerge, replacing previous: [ChatMessage]) {
+    private mutating func reconcileHistory(_ merge: ChatMessage.HistoryMerge, replacing previous: [ChatMessage]) {
         guard !merge.replacements.isEmpty else { return }
         let available = Set(merge.messages.map(\.id))
         func remap(_ page: Page) -> Page? {
@@ -87,11 +105,6 @@ struct ChatConversationWindow {
         laterPages = []
         range = latestRange(in: messages)
         revision += 1
-    }
-
-    /// Freeze the requesting page before its owner publishes an insertion, without changing reader intent.
-    mutating func freeze(in messages: [ChatMessage]) {
-        selected = page(for: range, in: messages)
     }
 
     private mutating func select(_ target: Range<Int>, in messages: [ChatMessage]) {

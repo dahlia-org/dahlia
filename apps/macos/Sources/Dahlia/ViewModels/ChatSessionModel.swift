@@ -353,10 +353,8 @@ final class ChatSessionModel: Identifiable {
             guard !isReleased, !isGenerating, backendThreadID == threadID, earlierMessagesCursor == cursor else { return }
             let merge = ChatMessage.mergingEarlierHistory(page.messages, into: messages)
             let revealsEarlier = !page.messages.isEmpty && wasAtStart && conversationWindow.revision == requestedRevision
-            if revealsEarlier { conversationWindow.freeze(in: conversationMessages) }
-            conversationWindow.reconcileHistory(merge, replacing: conversationMessages)
+            conversationWindow.applyHistory(merge, replacing: conversationMessages, reveal: revealsEarlier)
             messages = merge.messages
-            if revealsEarlier { conversationWindow.earlier(in: conversationMessages) }
             earlierMessagesCursor = page.earlierCursor
         } catch is CancellationError {
             // Closing or switching a conversation cancels only its display projection.

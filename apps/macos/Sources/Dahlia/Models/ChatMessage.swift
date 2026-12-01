@@ -71,6 +71,7 @@ struct ChatMessage: Identifiable, Equatable {
 
     struct HistoryMerge {
         let messages: [ChatMessage]
+        let earlierCount: Int
         let replacements: [String: String]
     }
 
@@ -103,7 +104,7 @@ struct ChatMessage: Identifiable, Equatable {
             }
             return message
         }
-        return HistoryMerge(messages: earlier + current, replacements: replacements)
+        return HistoryMerge(messages: earlier + current, earlierCount: earlier.count, replacements: replacements)
     }
 
     mutating func recordToolActivity(_ activity: ChatToolActivity) {
