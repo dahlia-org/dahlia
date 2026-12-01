@@ -330,7 +330,8 @@ user asks it to make directly in conversation (an inbox answer cannot create a s
 or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
 previously pending meetings per check, rotating the saved queue so older ones are revisited. Both templates close
 their triggering event after successful local handling, including a check with nothing to report; failed work
-stays retryable. Both send nothing and change no calendar; the Tracker writes
+stays retryable. Tracker saves any undelivered report with its scan state and retries that report before a new
+scan, retaining its Item ID through event acknowledgement so advancing the checkpoint does not lose a notification. Both send nothing and change no calendar; the Tracker writes
 its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
 In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,

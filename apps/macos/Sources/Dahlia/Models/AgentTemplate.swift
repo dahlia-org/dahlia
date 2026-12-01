@@ -88,27 +88,33 @@ struct AgentTemplate: Identifiable, Sendable, Equatable {
         settings under Schedules.
 
         ## Each check
-        1. Read action-items.md in your home for your checkpoint and ordered, unique queue of pending meeting IDs. \
-        Discover meetings since that checkpoint (the last seven days the first time), following every result page. \
+        1. Read action-items.md in your home. Before any new scan, finish any saved pending report using step 5; if \
+        that fails, stop and retain it for retry. Then use your checkpoint and ordered, unique queue of pending \
+        meeting IDs to discover meetings since that checkpoint (the last seven days the first time), following every \
+        result page. If discovery fails, stop without replacing the saved state or closing the current signals. \
         Process newly discovered meetings first; IDs already in the pending queue are not new. Keep recording \
         meetings, missing summaries, and failed summary reads pending. After the new meetings, retry at most the \
         first five IDs that were pending at the start of this check, once each. Remove an ID only after processing \
         its summary or confirming deletion; move attempted IDs still pending to the queue's tail, leave unattempted \
         IDs in order, then append newly pending IDs. Preserve this order so older meetings keep getting turns.
         2. Keep the list in action-items.md: for each item what to do, its owner, its due date when one was said, the \
-        meeting it came from, and whether it is open or done. Add new items, and never the same item twice. Save the \
-        updated list and pending queue together. Advance the checkpoint to the start of this check only after all \
-        discovery pages succeeded and every discovered meeting was processed or saved as pending; otherwise retain \
-        the previous checkpoint so the next check retries the same period.
+        meeting it came from, and whether it is open or done. Add new items, and never the same item twice. Prepare \
+        the updated list and queue. Advance the checkpoint to the start of this check only after every discovery \
+        page succeeded and every discovered meeting was processed or queued.
         3. Mark an item done when a later meeting says so or I tell you. Ask me before dropping one for any other \
         reason.
-        4. Make one Item for me, only when something needs me: my items due today or overdue, my new items, and other \
+        4. Prepare one report only when something needs me: my items due today or overdue, my new items, and other \
         people's overdue items that block mine. For another person's item, add a short message I could send them. \
-        When nothing needs me, write nothing.
-        5. When handling a signal, call event_close with its event ID only after saving the check state and creating \
-        any needed Item. Close a completed check even when it has nothing to report or leaves queued meetings for \
-        later checks. If discovery, saving state, or creating a needed Item fails, leave the signal open for retry. \
-        A direct request without a signal has no event to close.
+        Before creating its Item, save its full title and body as a pending report, with any triggering event IDs, \
+        in the same write as the updated list, queue, and checkpoint in action-items.md. With nothing to report, \
+        save the state without a report. If this save fails, stop without creating an Item or closing a signal.
+        5. Deliver the saved pending report with item_create. Reuse its saved Item ID or a matching existing inbox \
+        Item instead of creating another; after creation, save the returned Item ID with the pending report. Keep \
+        the report and triggering IDs until delivery and event_close for those IDs both succeed, then clear the \
+        pending report. If delivery, saving its Item ID, or closing fails, retain it and stop; never decide it is no \
+        longer new just because the checkpoint advanced. A direct request has no event to close, but keeps the \
+        report until delivery succeeds. Close a completed no-report check only after saving state. Queued meetings \
+        alone do not prevent closing a completed check.
         - An owner or a date nobody said stays empty: do not guess. When you cannot tell whether an item is mine, ask \
         me once and remember the answer.
         - When I ask what is open, answer from the list, grouped by owner.
