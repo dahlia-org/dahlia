@@ -11,7 +11,7 @@ struct ArtifactRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 0) {
             Button { openWindow(id: WindowID.slides, value: item.id) } label: {
                 HStack(spacing: 12) {
                     Label {
@@ -31,11 +31,13 @@ struct ArtifactRow: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 120, alignment: .leading)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 16)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
 
-            Menu(L10n.artifactOptions, systemImage: "ellipsis") {
+            Menu {
                 Button(L10n.open, systemImage: "arrow.up.forward.app") { openWindow(id: WindowID.slides, value: item.id) }
                 Button(L10n.copySlidesLink, systemImage: "link") {
                     NSPasteboard.general.clearContents()
@@ -45,18 +47,22 @@ struct ArtifactRow: View {
                     Divider()
                     Button(L10n.deleteSlides, systemImage: "trash", role: .destructive, action: onDelete)
                 }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .projectCatalogIconHoverHighlight()
+                    .frame(width: 40, alignment: .trailing)
+                    .padding(.trailing, 12)
+                    .padding(.vertical, 16)
+                    .contentShape(.rect)
+                    .accessibilityLabel(L10n.artifactOptions)
             }
             .labelStyle(.iconOnly)
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .projectCatalogIconHoverHighlight()
             .foregroundStyle(.secondary)
-            .frame(width: 40, alignment: .trailing)
             .opacity(isHovered ? 1 : 0.72)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 16)
         .contentShape(.rect)
         .background(isHovered ? DahliaDesign.contentHighlightColor : .clear)
         .onHover { isHovered = $0 }

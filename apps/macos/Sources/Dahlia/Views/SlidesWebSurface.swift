@@ -3,6 +3,27 @@ import DahliaRuntimeSupport
 import SwiftUI
 import WebKit
 
+/// A bridge value that can be encoded without visiting the UI executor.
+struct SlidesSurfaceUpdate: Encodable, Sendable {
+    struct Page: Encodable, Sendable {
+        let id: String
+        let body: JSONValue
+    }
+
+    let reset: Bool
+    let title: String
+    let theme: JSONValue
+    let order: [String]
+    let pages: [Page]
+
+    @concurrent func encoded() async throws -> String {
+        try Task.checkCancellation()
+        let data = try JSONEncoder().encode(self)
+        try Task.checkCancellation()
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
 /// One slides page at a time, rendered in the WebContent process so a heavy page never stops the app's MainActor.
 ///
 /// Sends only the pages whose revision changed since the last update. The page holds no state the app cannot resend,
@@ -56,7 +77,8 @@ struct SlidesWebSurface: NSViewRepresentable {
         context.coordinator.send()
     }
 
-    static func dismantleNSView(_ view: WKWebView, coordinator _: Coordinator) {
+    static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
+        coordinator.stop()
         view.configuration.userContentController.removeScriptMessageHandler(forName: "slides")
         view.navigationDelegate = nil
     }
@@ -66,11 +88,26 @@ struct SlidesWebSurface: NSViewRepresentable {
         weak var view: WKWebView?
         var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
         private var isReady = false
-        private var sentRevisions: [UUID: Int] = [:]
-        private var sentOrder: [UUID] = []
-        private var sentTitle: String?
-        private var sentTheme: String??
-        private var sentContentID: UUID?
+        private var sent: Snapshot?
+        private var generation = 0
+        private(set) var preparation: Task<Void, Never>?
+        var prepare: @Sendable (SlidesSurfaceUpdate) async throws -> String = { try await $0.encoded() }
+
+        private struct Snapshot: Equatable {
+            let contentID: UUID
+            let title: String
+            let theme: String?
+            let order: [UUID]
+            let revisions: [UUID: Int]
+
+            init(_ parent: SlidesWebSurface) {
+                contentID = parent.contentID
+                title = parent.deck.title
+                theme = parent.deck.theme
+                order = parent.deck.pages.map(\.id)
+                revisions = Dictionary(parent.deck.pages.map { ($0.id, $0.revision) }) { first, _ in first }
+            }
+        }
 
         init(parent: SlidesWebSurface) {
             self.parent = parent
@@ -78,56 +115,76 @@ struct SlidesWebSurface: NSViewRepresentable {
 
         func load() {
             guard let view, let url = Bundle.appModule.url(forResource: "slides-surface", withExtension: "html") else { return }
+            generation += 1
+            sent = nil
             isReady = false
+            preparation?.cancel()
             view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
 
+        func stop() {
+            generation += 1
+            isReady = false
+            preparation?.cancel()
+            view = nil
+        }
+
         func send() {
-            guard isReady, let view else { return }
-            let deck = parent.deck
-            let reset = sentContentID != parent.contentID
-            if reset {
-                sentRevisions.removeAll()
-                sentOrder.removeAll()
-                sentTitle = nil
-                sentTheme = nil
-            }
-            let order = deck.pages.map(\.id)
-            let changed = deck.pages.filter { sentRevisions[$0.id] != $0.revision }
-            guard reset || !changed.isEmpty || order != sentOrder || sentTitle != deck.title || sentTheme != .some(deck.theme) else { return }
-            let update: [String: Any] = [
-                "reset": reset,
-                "title": deck.title,
-                "theme": deck.theme as Any? ?? NSNull(),
-                "order": order.map { TypeID.encode($0, as: .page) },
-                "pages": changed.compactMap { page -> [String: Any]? in
-                    guard let body = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(page.body)) else { return nil }
-                    return ["id": TypeID.encode(page.id, as: .page), "body": body]
-                },
-            ]
-            sentRevisions = Dictionary(deck.pages.map { ($0.id, $0.revision) }) { first, _ in first }
-            sentOrder = order
-            sentTitle = deck.title
-            sentTheme = .some(deck.theme)
-            sentContentID = parent.contentID
-            view.callAsyncJavaScript("window.dahliaSlides.apply(update)", arguments: ["update": update], in: nil, in: .page) { [weak self] result in
-                if case .failure = result { self?.reload() }
+            guard isReady, view != nil, preparation == nil else { return }
+            let snapshot = Snapshot(parent)
+            guard snapshot != sent else { return }
+            let reset = sent?.contentID != snapshot.contentID
+            let changed = parent.deck.pages.filter { reset || sent?.revisions[$0.id] != $0.revision }
+            let update = SlidesSurfaceUpdate(
+                reset: reset, title: snapshot.title, theme: snapshot.theme.map(JSONValue.string) ?? .null,
+                order: snapshot.order.map { TypeID.encode($0, as: .page) },
+                pages: changed.map { .init(id: TypeID.encode($0.id, as: .page), body: $0.body) }
+            )
+            let generation = generation
+            let prepare = prepare
+            // One preparation at a time. Further updates coalesce in parent until this one completes.
+            preparation = Task { [weak self] in
+                do {
+                    let json = try await prepare(update)
+                    guard let self else { return }
+                    preparation = nil
+                    guard !Task.isCancelled, generation == self.generation, Snapshot(parent) == snapshot else {
+                        send()
+                        return
+                    }
+                    guard isReady, let view else { return }
+                    sent = snapshot
+                    view
+                        .callAsyncJavaScript(
+                            "window.dahliaSlides.apply(JSON.parse(json))",
+                            arguments: ["json": json],
+                            in: nil,
+                            in: .page
+                        ) { [weak self] result in
+                            guard let self, generation == self.generation else { return }
+                            if case .failure = result { reload() }
+                        }
+                } catch {
+                    guard let self else { return }
+                    preparation = nil
+                    if generation != self.generation || Snapshot(parent) != snapshot { send() }
+                }
             }
         }
 
         private func reload() {
-            sentContentID = nil
             load()
         }
 
         func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let body = message.body as? [String: Any] else { return }
+            guard message.webView === view, let body = message.body as? [String: Any] else { return }
             switch body["type"] as? String {
             case "ready":
                 isReady = true
-                sentContentID = nil
+                sent = nil
                 send()
             case "page":
+                guard isReady else { return }
                 if let index = body["index"] as? Int, let count = body["count"] as? Int { parent.onPage(index, count) }
             default:
                 break

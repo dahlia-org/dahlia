@@ -8,6 +8,142 @@
     @MainActor
     @Suite(.serialized)
     struct SlidesSurfaceTests {
+        @Test(arguments: ["switch", "reload", "stop"])
+        func payloadPreparationCoalescesAndRejectsStaleResults(action: String) async {
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            #expect(await pollUntil { harness.pageCount == 0 && harness.coordinator.preparation == nil })
+            let gate = PreparationGate()
+            harness.coordinator.prepare = { try await gate.encode($0) }
+            var counts: [Int] = []
+            func show(_ title: String, count: Int) {
+                let pages = (0 ..< count).map { _ in
+                    SlidesDeck.Page(id: UUID.v7(), revision: 1, body: .object(["title": .string(title)]))
+                }
+                harness.coordinator.parent = SlidesWebSurface(
+                    contentID: UUID.v7(), deck: SlidesDeck(title: title, theme: nil, pages: pages), onPage: { _, count in counts.append(count) }
+                )
+                harness.coordinator.send()
+            }
+            show("Stale", count: 200)
+            #expect(await pollUntil { await gate.calls == 1 })
+            // These MainActor updates complete while the first preparation is held off the UI executor.
+            show("Superseded", count: 2)
+            show("Latest", count: 1)
+            #expect(await gate.calls == 1)
+            if action == "reload" {
+                harness.coordinator.load()
+                #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            } else if action == "stop" {
+                harness.coordinator.stop()
+            }
+            let preparation = harness.coordinator.preparation
+            await gate.release()
+            await preparation?.value
+            if action == "stop" {
+                #expect(await gate.calls == 1)
+                #expect(counts.isEmpty)
+            } else {
+                #expect(await harness.waitFor("document.getElementById('page').textContent.includes('Latest')"))
+                #expect(await pollUntil { counts == [1] })
+                #expect(await gate.calls == 2)
+            }
+            #expect(!counts.contains(200))
+        }
+
+        @Test
+        func payloadEncodesEveryPageWithoutOmittingBodies() async throws {
+            let body = JSONValue.object(["text": .string(String(repeating: "あ", count: 20000))])
+            let update = SlidesSurfaceUpdate(
+                reset: true, title: "Large", theme: .null, order: (0 ..< 200).map(String.init),
+                pages: (0 ..< 200).map { .init(id: String($0), body: body) }
+            )
+            let encoded = try await update.encoded()
+            let decoded = try await Task.detached { try JSONDecoder().decode(JSONValue.self, from: Data(encoded.utf8)) }.value
+            #expect(decoded.objectValue?["pages"]?.arrayValue?.count == 200)
+            #expect(decoded.objectValue?["pages"]?.arrayValue?.last?.objectValue?["body"] == body)
+            #expect(decoded.objectValue?["theme"] == .null)
+        }
+
+        @Test(arguments: [false, true], [1.5, 3.0])
+        func verticalChartsFitTheirAuthoredHeight(combo: Bool, height: Double) async throws {
+            var chart: [String: Any] = [
+                "type": "bars",
+                "label": "Chart label",
+                "h": height,
+                "items": [["A", [3, 4]], ["B", [5, 2]]],
+                "series": ["First", "Second"],
+                "ticks": true,
+            ]
+            if combo {
+                chart["line"] = ["label": "Trend", "values": [2, 5]]
+                chart["tentative"] = [2]
+            }
+            let body: [String: Any] = ["title": "Chart", "body": [chart, ["type": "text", "text": "Following caption"]]]
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
+            #expect(try await harness.evaluate("""
+            (() => {
+                const chart = document.querySelector('.bars');
+                const bounds = chart.getBoundingClientRect();
+                const caption = chart.nextElementSibling.getBoundingClientRect();
+                const contents = [...chart.querySelectorAll('.bars-label, .legend, .plot, .names, .line-band, .dot-value')];
+                const inside = contents.every(node => { const r = node.getBoundingClientRect(); return r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1; });
+                const edge = chart.querySelector('.edge');
+                return Math.abs(bounds.height - \(height * 72)) < 1 && inside && bounds.bottom <= caption.top
+                    && chart.querySelector('.plot').getBoundingClientRect().height > 16
+                    && (!edge || (getComputedStyle(edge).stroke !== 'none' && getComputedStyle(edge).strokeDasharray !== 'none'));
+            })()
+            """) as? Bool == true)
+        }
+
+        @Test(arguments: ["top", "right", "bottom", "left"])
+        func sameSideArrowDepthUsesAuthoredInches(side: String) async throws {
+            let items: [[String: Any]] = [
+                ["type": "box", "id": "a", "x": 2, "y": 1, "w": 1, "h": 0.5],
+                ["type": "box", "id": "b", "x": 4, "y": 1.5, "w": 1, "h": 0.5],
+                ["type": "arrow", "from": "a.\(side)", "to": "b.\(side)", "depth": 0.3],
+                ["type": "arrow", "from": "a.\(side)", "to": "b.\(side)", "depth": 1.2],
+            ]
+            let body: [String: Any] = ["title": "Depth", "body": [["type": "frame", "h": 3.5, "items": items]]]
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
+            #expect(try await harness.evaluate("""
+            (() => {
+                const horizontal = ['left', 'right'].includes('\(side)');
+                const positive = ['right', 'bottom'].includes('\(side)');
+                const coordinate = point => horizontal ? point.x : point.y;
+                const arrows = [...document.querySelectorAll('svg.arrows polyline')];
+                return arrows.length === 2 && arrows.every((arrow, index) => {
+                    const points = [...arrow.points];
+                    const base = (positive ? Math.max : Math.min)(coordinate(points[0]), coordinate(points.at(-1)));
+                    return Math.abs((coordinate(points[1]) - base) * (positive ? 1 : -1) - [0.3, 1.2][index] * 72) < 0.1;
+                });
+            })()
+            """) as? Bool == true)
+        }
+
+        private actor PreparationGate {
+            private var continuation: CheckedContinuation<Void, Never>?
+            private(set) var calls = 0
+
+            func encode(_ update: SlidesSurfaceUpdate) async throws -> String {
+                calls += 1
+                if calls == 1 { await withCheckedContinuation { continuation = $0 } }
+                return try await update.encoded()
+            }
+
+            func release() {
+                continuation?.resume()
+                continuation = nil
+            }
+        }
+
         @Test(arguments: ["navy", "blue", "white"])
         func lightFillsRestoreReadableInkOnDarkPages(theme: String) async throws {
             let body: [String: Any] = ["type": "slide", "bg": "NAVY", "body": [
@@ -68,7 +204,11 @@
             let harness = Harness()
             defer { harness.stop() }
             #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
-            try await harness.apply(order: ["one", target], pages: [["id": "one", "body": body], ["id": target, "body": ["title": "Destination"]]], reset: true)
+            try await harness.apply(
+                order: ["one", target],
+                pages: [["id": "one", "body": body], ["id": target, "body": ["title": "Destination"]]],
+                reset: true
+            )
             #expect(try await harness.evaluate("""
             (() => {
                 const link = document.querySelector('.arrow-label a[data-page]');
@@ -127,7 +267,8 @@
             defer { harness.stop() }
             #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
             try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
-            #expect(try await harness.evaluate("[...document.querySelectorAll('.list .num')].map(node => node.textContent).join(',')") as? String == "A,4,6,8")
+            #expect(try await harness
+                .evaluate("[...document.querySelectorAll('.list .num')].map(node => node.textContent).join(',')") as? String == "A,4,6,8")
         }
 
         @Test
@@ -156,7 +297,9 @@
             #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
             try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
             #expect(try await harness.evaluate("document.querySelectorAll('svg.arrows polyline').length") as? Int == 3)
-            #expect(try await harness.evaluate("Array.from(document.querySelectorAll('.arrow-label')).map(n => n.textContent).sort().join(',')") as? String == "body,frame,stack")
+            #expect(try await harness
+                .evaluate("Array.from(document.querySelectorAll('.arrow-label')).map(n => n.textContent).sort().join(',')") as? String ==
+                "body,frame,stack")
             #expect(try await harness.evaluate("""
             ['row', 'grid'].every(kind => {
                 const box = document.querySelector(`[data-id="${kind}-box"]`);
@@ -166,8 +309,10 @@
                     && Math.abs(rect.top - other.top) < 1 && Math.abs(rect.height - other.height) < 1;
             })
             """) as? Bool == true)
-            #expect(try await harness.evaluate("getComputedStyle(document.querySelector('[data-id=stack-box]')).position !== 'absolute'") as? Bool == true)
-            #expect(try await harness.evaluate("getComputedStyle(document.querySelector('[data-id=frame-box]')).position === 'absolute'") as? Bool == true)
+            #expect(try await harness
+                .evaluate("getComputedStyle(document.querySelector('[data-id=stack-box]')).position !== 'absolute'") as? Bool == true)
+            #expect(try await harness
+                .evaluate("getComputedStyle(document.querySelector('[data-id=frame-box]')).position === 'absolute'") as? Bool == true)
         }
 
         @Test
@@ -183,11 +328,12 @@
             try await harness.apply(order: ["one", "two"], pages: [["id": "two", "body": ["title": "Second changed"]]])
             #expect(try await harness.evaluate("window.kept === document.querySelector('[data-id=visible]')") as? Bool == true)
             try await harness.apply(order: ["one", "two", "three"], pages: [["id": "three", "body": third]])
-            #expect(await pollUntil { harness.count == 3 })
+            #expect(await pollUntil { harness.pageCount == 3 })
             #expect(try await harness.evaluate("window.kept === document.querySelector('[data-id=visible]')") as? Bool == true)
             try await harness.apply(order: ["one", "two", "three"], theme: "blue")
             #expect(try await harness.evaluate("window.kept !== document.querySelector('[data-id=visible]')") as? Bool == true)
-            #expect(try await harness.evaluate("getComputedStyle(document.getElementById('page')).backgroundColor") as? String == "rgb(255, 255, 255)")
+            #expect(try await harness
+                .evaluate("getComputedStyle(document.getElementById('page')).backgroundColor") as? String == "rgb(255, 255, 255)")
             _ = try await harness.evaluate("window.kept = document.querySelector('[data-id=visible]'); true")
             try await harness.apply(order: ["two", "one", "three"], theme: "blue")
             #expect(try await harness.evaluate("""
@@ -201,24 +347,32 @@
         }
 
         @MainActor private final class Harness {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 540), styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 960, height: 540),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
             let webView: WKWebView
             let coordinator = SlidesWebSurface(contentID: UUID(), deck: SlidesDeck(title: "", theme: nil, pages: [])).makeCoordinator()
-            var count = 0
+            var pageCount = -1
 
             init() {
                 window.isReleasedWhenClosed = false
                 let configuration = WKWebViewConfiguration()
                 configuration.userContentController.add(coordinator, name: "slides")
-                webView = SlidesWebSurface.WebView(frame: window.contentLayoutRect, configuration: configuration)
+                // Rendering tests do not need the app view's keyboard-focus behavior.
+                webView = WKWebView(frame: window.contentLayoutRect, configuration: configuration)
                 webView.navigationDelegate = coordinator
                 window.contentView = webView
                 coordinator.view = webView
-                coordinator.parent.onPage = { [weak self] _, count in self?.count = count }
+                coordinator.parent.onPage = { [weak self] _, count in self?.pageCount = count }
                 coordinator.load()
             }
 
             func apply(order: [String], pages: [[String: Any]] = [], reset: Bool = false, theme: String? = nil) async throws {
+                // Direct test updates follow the coordinator's initial asynchronous reset.
+                try #require(await pollUntil { pageCount >= 0 && coordinator.preparation == nil })
                 for page in pages {
                     let data = try JSONSerialization.data(withJSONObject: page["body"] as Any)
                     try SlidesNotation.validatePage(JSONDecoder().decode(JSONValue.self, from: data), at: "page")
@@ -237,6 +391,7 @@
             }
 
             func stop() {
+                coordinator.stop()
                 webView.configuration.userContentController.removeScriptMessageHandler(forName: "slides")
                 webView.stopLoading()
                 window.contentView = nil

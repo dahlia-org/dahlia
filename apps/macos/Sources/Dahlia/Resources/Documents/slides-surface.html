@@ -115,6 +115,11 @@ svg.arrows { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible;
 .page .bars .threshold { position: absolute; pointer-events: none; border: 0 dashed var(--RED); }
 .page .bars .threshold span { position: absolute; white-space: nowrap; font-size: var(--small); color: var(--RED); }
 .page .vertical .plot { display: flex; height: 180px; padding-top: 16px; box-sizing: border-box; }
+/* Authored height covers the complete chart, including its optional legend and line band. */
+.page .vertical.sized-chart { gap: 4px; }
+.page .vertical.sized-chart > .plot { flex: 1 1 180px; min-height: 16px; }
+.page .vertical.sized-chart > .line-band { flex: 0 1 64px; min-height: 28px; }
+.page .vertical.sized-chart > .legend, .page .vertical.sized-chart > .bars-label, .page .vertical.sized-chart > .names { flex: none; }
 .page .vertical .axis { flex: none; width: 3em; }
 .page .vertical .axis span { right: 6px; transform: translateY(50%); }
 .page .vertical .columns { position: relative; flex: 1; display: flex; border-bottom: 1px solid var(--RULE); }
@@ -143,6 +148,8 @@ svg.arrows { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible;
 .page .line-label { font-size: var(--small); color: var(--SUB); }
 .page .line-area { position: absolute; inset: 22px 0 6px; }
 .page .line-area .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.page .line-area .edge { stroke: var(--SUB); stroke-width: 1.5; }
+.page .line-area .edge.dash { stroke-dasharray: 5 4; }
 .page .line-area .dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--SUB); transform: translate(-50%, 50%); }
 .page .line-area .dot.open { background: var(--CARD); border: 1.5px solid var(--SUB); box-sizing: border-box; }
 .page .line-area .dot-value { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--small); color: var(--SUB); }

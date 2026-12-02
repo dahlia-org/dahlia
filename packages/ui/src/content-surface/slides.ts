@@ -1,7 +1,7 @@
 // Slides surface for the macOS app: one desk-tools `slides/v1` page at a time, 960 × 540 px (13.333 × 7.5 in at 72 px
 // per in). Swift validates the pages and sends the changed ones; this page only renders and pages through them.
 // The layout follows desk-tools' build_slides.py approximately; the deck built in Google Slides is laid out by desk-tools.
-import { lucideKey, paragraphs, renderBlock as renderCanvasBlock, route, tableColumns, type CanvasBlock, type Point, type Rect, type Side } from "./canvas";
+import { frameMetrics, lucideKey, paragraphs, renderBlock as renderCanvasBlock, route, tableColumns, type CanvasBlock, type Point, type Rect, type Side } from "./canvas";
 
 /** One in of a slide, in CSS px. */
 export const IN = 72;
@@ -115,6 +115,7 @@ export type SlideNode = {
   route?: "straight" | "bent";
   label_side?: string;
   offset?: number;
+  depth?: number;
 };
 
 /** What the app sends: every page ID in order, and the pages that are new or changed (all of them on reset). */
@@ -464,6 +465,7 @@ function tableNode(spec: SlideNode, context: Context, inFrame: boolean): HTMLEle
 function chartNode(spec: SlideNode, inFrame: boolean): HTMLElement {
   const node = renderCanvasBlock(spec as unknown as CanvasBlock);
   node.classList.add("chart");
+  if (spec.h !== undefined) node.classList.add("sized-chart");
   size(node, spec, inFrame);
   return node;
 }
@@ -694,7 +696,7 @@ export function drawArrows(page: HTMLElement, context: Context): void {
       if (!a || !b) continue;
       points = [a, b];
     } else if (from.rect && to.rect) {
-      if (from.side && to.side) points = route(center(from.rect, from.side), from.side, center(to.rect, to.side), to.side, 0, [from.rect, to.rect]);
+      if (from.side && to.side) points = route(center(from.rect, from.side), from.side, center(to.rect, to.side), to.side, arrow.depth === undefined ? 0 : arrow.depth * IN - frameMetrics.lead, [from.rect, to.rect]);
       else if (arrow.route === "bent") {
         const [s1, s2] = sides(from.rect, to.rect);
         points = route(center(from.rect, s1), s1, center(to.rect, s2), s2);
