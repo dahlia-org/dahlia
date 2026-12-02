@@ -13,7 +13,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 - slides/v1 との違い:
   - 大きさと位置のキー（`size`〔`list`・`num` の印の大きさは除く〕・`head_size`・`w`・`h`・`x`・`y`・`gap`・`pad`・`spacing`・`para_gap`・`radius`・`weight`・`step`・`row_h`）と `raw` は持たない。書くと、代わりに何を書くかを添えて拒否する。
   - 色は `fill`・`color`・`line`（テーマの色の名前）ではなく `tone` で書く。表のセルの塗りもセルの `tone`。`fills` は持たない。
-  - `frame` の中の置き場所は `x`・`y`・`w`・`h`（in）ではなく、格子のセル `col`（1〜6）・`row`（1〜12）と `colspan`・`rowspan` で書く。大きさはアプリが決め、2 つの部品が同じセルを使うことはできない。AI は描画結果を見られず、座標の箱の重なりを確かめられないためである。
+  - `frame` の中の置き場所は `x`・`y`・`w`・`h`（in）ではなく、格子のセル `col`（1〜6）・`row`（1〜12）と `colspan`・`rowspan` で書く。大きさはアプリが決め、2 つの部品が同じセルを使うことはできない。AI は描いた後の画像でしか結果を確かめられず、座標の箱の重なりを書く前に確かめられないためである。
   - `box` は覆うセルを囲み、見出しを `head` に書く（Canvas の追加。見出しの `text` を自由な位置に置けないため）。入れ子にするか離すかで、一部だけ重なる `box` と、部品の一部だけを囲む `box` は拒否する。
   - 印は `num`・`icon`・`image`。`icon` は同梱した Lucide のアイコンを `lucide:<名前>` で書き、ほかの Iconify の集合（`tabler:` など）と未知の名前は拒否する。`image` は `data:image/` の URL だけで、外部から読み込まない。`list` の `gap`、`arrow` の `[x, y]` の端・`offset`・`depth`・`num`・`label_side`・`weight` は持たない。
   - アイコンの描画データ（`canvas-icons.global.js`）は Canvas のページだけが読む。検証に使う名前の一覧（`DahliaRuntimeSupport/Resources/CanvasIcons.json`）と同じ Lucide の版から、`pnpm --filter @dahlia-ai/ui documents:build` で作る。
@@ -41,6 +41,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 | tool | 動作 |
 | --- | --- |
 | `get_meeting_canvas` | Canvas・`revision`・`block_ids` を返す。Canvas がなければ空で `revision` 0 |
+| `get_meeting_canvas_image` | Canvas タブと同じページで描いた画像（既定は WebP）を返す。`block_id` でそのブロックだけ |
 | `update_meeting_canvas` | `operations` を順に適用する。`--write` のときだけ公開する |
 
 - 操作は `{"upsert": ブロック}`（同じ `id` を元の位置で置き換えるか末尾に足す。`after` / `before` で置く場所を決める）、`{"delete": id}`（ない `id` は成功）、`{"title": 文字列}`（200 文字まで）。
@@ -49,6 +50,12 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 - 同じ `id` の更新は後勝ちで、競合は検出しない。書き手は AI だけである。
 - 応答は `revision`、適用後の `block_ids`、独立ウィンドウを開く `canvas_url`。利用者が Canvas を削除した後の更新は新しい Canvas を作るので、AI は自分の描いたブロックが `block_ids` にないことで削除に気づく。削除を記録して再作成を拒否する仕組みは持たない。
 - 記法は tool の説明文と入力 schema に載せる。skill を読まないエージェントにも届く唯一の経路だからである。同梱 skill `meeting-canvas` は使い方とデザインの補足（原則、ページ例、`html` の実装例を `references/` に持つ）で、read-only の helper では一覧から外す。
+- `get_meeting_canvas_image` は読み取りの tool で、`--write` によらず公開し、承認は要らない。AI が描いた結果を目で確かめるためのもの。
+  - helper が、アプリの resource bundle（`Contents/Resources/Dahlia_Dahlia.bundle`）にある Canvas タブのページを、自分のプロセスの画面外の `WKWebView` で描く。アプリの起動は要らない。helper の main thread は run loop を回し、要求を処理する worker thread はその描画を待つ。
+  - 形式は `format`（`webp`・`jpeg`・`png`）で、既定は `webp`（品質 80、`ImageEncoder`）。モデルが読めればよく、PNG の数分の 1 の大きさで済むため。WebP の大きさの上限を超える画像は JPEG になり、応答の `mime_type` は実際の形式を示す。
+  - 幅 960 px のページ全体を、ライトの外観で 2 倍の画素で描く。高さが 7680 px を超える画像は収まるよう縮め、応答に倍率（`scale`）を添える。
+  - `block_id`（最上位のブロック）を渡すと、Canvas 全体を描いたページからそのブロックの周り 8 px を切り出す。幅や改行、`frame` の配置は全体で見たときと同じになる。中の部品の `id` は対象にしない。
+  - Canvas のない会議は `not_found`、ない `block_id` は `invalid_input`（`block_ids` を添える）、描画の失敗は `render_failed`。
 - 書き込み後、helper は会議ごとの通知（`com.dahlia.canvas.changed.<会議 ID>`）を送る。Workspace の通知はサイドバーの監視を全部張り直すので使わない。
 
 ## 実行プロファイルと承認
@@ -104,6 +111,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 - 未実装: 共有で受け取った 1 行をクリックで開く表示。会議の操作メニューの「ライブで描く」。
 
 - 未検証: 実アプリでの表示（ライト／ダーク、空、削除）と、録音中に AI が描き続けるときの録音と文字起こしへの影響。
+- 未検証: `get_meeting_canvas_image` の画像を見て AI が配置を直せるか、録音中に呼んだときの録音と文字起こしへの影響、画像ブロックを含む Canvas の描画。
 - 未検証: JSON の記法が HTML の直書きより少ないトークンで済むか。
 - 未確定: 部品の種類が足りるか。足すときは `apiVersion` を保ってキーを足す。
 - 未実装: `frame` の線が箱の上を通る配置（同じ行で列を飛ばす直線など）の検出と警告。配置の決め方は同梱 skill で指南する。
@@ -121,6 +129,6 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 - `html` ブロックでスクリプトを許す: 外部送信の経路を塞げないため（2026-11-29 ユーザー決定）。
 - Canvas 独自の記法（図の `nodes`・`groups`・`edges`、`list` の `head`・`ordered` など）: desk-tools の `slides/v1` と同じ内容を 2 通りに書くことになるため（2026-11-30 ユーザー決定）。
 - `frame` で座標（in や px）を書く: 箱の重なりやずれた位置を AI が確かめられないため。格子のセルで置き、大きさはアプリが決める。
-- 幅も高さも固定する（16:9 の 4 倍の面積）: 会議中に内容が増えてあふれ、AI は描画結果を見られないため（2026-11-30 ユーザー決定）。
+- 幅も高さも固定する（16:9 の 4 倍の面積）: 会議中に内容が増えてあふれ、AI は書く前にあふれを確かめられないため（2026-11-30 ユーザー決定）。
 - 幅 1280 以上: 会議ページと A4 横の印刷で本文が 8pt を切るため（2026-11-30 ユーザー決定）。
 - 窓の幅と利用者の文字サイズ設定に合わせて組み直す: 配置が幅ごとに変わり、書き出しの形が決まらないため（2026-11-30 ユーザー決定）。

@@ -47,4 +47,5 @@ runMCPStandardIOWorker {
     exit(EXIT_SUCCESS)
 }
 
-dispatchMain()
+// Not dispatchMain(): get_meeting_canvas_image renders in WebKit on the main thread, which needs a run loop.
+RunLoop.main.run()

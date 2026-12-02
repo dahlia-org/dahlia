@@ -50,6 +50,24 @@ says.
    before drawing it again, unless the user already asked you to keep it up to date.
 5. An error names the operation and block that failed, such as `operations[2].upsert.items[0] (stat)`, and nothing in that
    call was saved. Fix that part and send the call again.
+6. Look at the result with `get_meeting_canvas_image` when the layout matters (see below).
+
+## Check it visually
+
+`get_meeting_canvas_image` returns an image (WebP; `format` takes `jpeg` or `png` for a client that cannot read WebP)
+of the page exactly as the Canvas tab draws it (960 px wide, light, 2×). The
+notation decides sizes and positions, so a call that validates can still look wrong; the image is the only way to see it.
+
+- When: after drawing a new page, and after adding or restructuring a `frame`, `gantt`, `bars`, wide `table`, or `html`
+  block. Not after each small text change, and not after every `<transcript>` while following a recording: rendering
+  takes about a second.
+- Pass `block_id` with the block you changed. The tool renders the whole Canvas and cuts that block out of it, so its
+  width, line breaks, and `frame` layout are the ones the user sees. Omit it to see the page's overall balance; a page
+  taller than 3840 px comes back scaled down (`scale` below 2), so check its blocks one by one instead.
+- Look for: boxes or labels that overlap, text cut off or wrapped into one word per line, arrows that cross boxes or
+  each other, a `row` or `grid` with one crowded cell, large empty areas, and the emphasis landing on the wrong thing.
+- Fix with another `update_meeting_canvas` call (change `col`/`row`/`colspan`, split a block, shorten text, use a
+  `table` instead of cards), then check that block again. Stop after two rounds and say what still looks off.
 
 ## Example
 

@@ -1333,7 +1333,7 @@ import ImageIO
             let definitions = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []
             #expect(definitions.map { $0["name"] as? String } == [
                 "list_workspaces", "query_meetings", "query_screenshots", "get_meetings", "get_meeting_transcript", "get_screenshots",
-                "get_meeting_canvas", "query_projects", "get_project",
+                "get_meeting_canvas", "get_meeting_canvas_image", "query_projects", "get_project",
             ])
             #expect((definitions.first?["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == true)
             #expect(definitions.filter { !["list_workspaces"].contains($0["name"] as? String ?? "") }

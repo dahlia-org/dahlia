@@ -22,7 +22,8 @@ has `<recording meeting_id="mtg_..." state="stopped"/>`. Utterances carry no tim
 - **First request.** Give a short briefing: find earlier Meetings with the same `ical_uid` or in the same Project, read
   at most three summaries, newest first, and draw it on the Canvas in one `update_meeting_canvas` call. In the chat,
   write only a Markdown link to the response's `canvas_url` and a line or two. Keep it short: the speech arrives after
-  this reply.
+  this reply. Look at the first page once with `get_meeting_canvas_image`; later, check only a block whose
+  form you changed (pass its `block_id`), never after each `<transcript>`.
 - **Each `<transcript>`.** Update the Canvas first, in one call, then end the reply. Blocks by id: `now` (card, tone
   accent: the point under discussion; every time), `flow` (list, one line per topic in order), `decisions`
   (list), `actions` (list, each with its owner), `open` (list of open questions), `terms` (table of terms and a short

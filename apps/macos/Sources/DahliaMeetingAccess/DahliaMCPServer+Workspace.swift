@@ -93,6 +93,7 @@ extension DahliaMCPServer {
         let mapping: [String: (String, String)] = [
             "get_meeting_transcript": ("meeting_id", "meetings"),
             "get_meeting_canvas": ("meeting_id", "meetings"),
+            "get_meeting_canvas_image": ("meeting_id", "meetings"),
             "get_project": ("project_id", "projects"),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
             "query_screenshots": ("meeting_id", "meetings"),
@@ -247,6 +248,7 @@ extension DahliaMCPServer {
     private func scopedRead(name: String, arguments: [String: Any], workspaceID: UUID) throws -> [String: Any] {
         let server = DahliaMCPServer(store: store.scoped(to: workspaceID))
         server.transcriptWaitTimeout = transcriptWaitTimeout
+        server.canvasPageURL = canvasPageURL
         return try server.executeScopedTool(named: name, arguments: arguments)
     }
 
