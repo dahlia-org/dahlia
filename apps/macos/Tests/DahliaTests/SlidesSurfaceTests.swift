@@ -93,8 +93,13 @@
                 const contents = [...chart.querySelectorAll('.bars-label, .legend, .plot, .names, .line-band, .dot-value')];
                 const inside = contents.every(node => { const r = node.getBoundingClientRect(); return r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1; });
                 const edge = chart.querySelector('.edge');
+                const area = chart.querySelector('.line-area');
+                const dots = [...chart.querySelectorAll('.line-area .dot')];
+                const drawable = \(combo) ? area && dots.length === 2 && edge
+                    && area.getBoundingClientRect().height >= 8
+                    && dots[0].getBoundingClientRect().y - dots[1].getBoundingClientRect().y >= 8 : !area;
                 return Math.abs(bounds.height - \(height * 72)) < 1 && inside && bounds.bottom <= caption.top
-                    && chart.querySelector('.plot').getBoundingClientRect().height > 16
+                    && chart.querySelector('.columns').getBoundingClientRect().height > 0 && drawable
                     && (!edge || (getComputedStyle(edge).stroke !== 'none' && getComputedStyle(edge).strokeDasharray !== 'none'));
             })()
             """) as? Bool == true)

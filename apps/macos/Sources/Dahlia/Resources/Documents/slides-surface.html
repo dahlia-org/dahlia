@@ -116,9 +116,10 @@ svg.arrows { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible;
 .page .bars .threshold span { position: absolute; white-space: nowrap; font-size: var(--small); color: var(--RED); }
 .page .vertical .plot { display: flex; height: 180px; padding-top: 16px; box-sizing: border-box; }
 /* Authored height covers the complete chart, including its optional legend and line band. */
-.page .vertical.sized-chart { gap: 4px; }
+.page .vertical.sized-chart { gap: 2px; }
 .page .vertical.sized-chart > .plot { flex: 1 1 180px; min-height: 16px; }
-.page .vertical.sized-chart > .line-band { flex: 0 1 64px; min-height: 28px; }
+/* Keep 8px drawable after the line area's 22px top and 6px bottom insets. */
+.page .vertical.sized-chart > .line-band { flex: 0 1 64px; min-height: 36px; }
 .page .vertical.sized-chart > .legend, .page .vertical.sized-chart > .bars-label, .page .vertical.sized-chart > .names { flex: none; }
 .page .vertical .axis { flex: none; width: 3em; }
 .page .vertical .axis span { right: 6px; transform: translateY(50%); }
