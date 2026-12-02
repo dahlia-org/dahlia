@@ -1412,6 +1412,8 @@ extension DahliaMCPServer {
                 + "first call creates the Canvas. Operations: {\"upsert\": block} replaces the block with the same id where it "
                 + "is, or adds it at the end; add \"after\": id or \"before\": id to place or move it. {\"delete\": id} "
                 + "removes a block. {\"title\": text} sets the Canvas title. "
+                + "The summary keeps the minutes; the Canvas explains the meeting with structure, not text: how the parts "
+                + "are placed, grouped, and connected carries the meaning, so draw the shape of what was discussed. "
                 + "Blocks state meaning, not layout or colors. The notation is desk-tools slides/v1: the same component "
                 + "types, keys, and meanings, except that the Canvas decides sizes and positions (no size, w, h, x, y, gap) and "
                 + "colors are tone (" + MeetingCanvas.tones.joined(separator: ", ") + ") instead of fill, color, and line. "
