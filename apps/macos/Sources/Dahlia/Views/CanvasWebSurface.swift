@@ -1,4 +1,5 @@
 import AppKit
+import DahliaMeetingAccess
 import DahliaRuntimeSupport
 import SwiftUI
 import WebKit
@@ -13,7 +14,7 @@ struct CanvasWebSurface: NSViewRepresentable {
     let canvas: MeetingCanvas
 
     /// The page's fixed width: a 16:9 slide's 13.333 in at 1 px = 1 pt, so the Canvas can later be printed and exported.
-    static let pageWidth: CGFloat = 960
+    static let pageWidth = CanvasImageRenderer.pageWidth
     static let maximumZoom: CGFloat = 1.5
 
     /// Fits the page even in a narrow meeting column; above 1.5 the page stays centered.

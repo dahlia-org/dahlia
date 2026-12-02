@@ -477,7 +477,7 @@
 "canvas.live.nextRecording" = "Available from the next recording";
 "canvas.live.failed" = "Couldn’t keep updating the canvas";
 "canvas.live.start" = "Draw Live";
-"canvas.live.prompt" = "Follow this meeting live while it records, using the meeting-live-follow skill, and draw it on the meeting’s canvas. The speech arrives next in <transcript> blocks, and screenshots as images.";
+"canvas.live.prompt" = "Follow this meeting live while it records, using the meeting-canvas skill, and draw it on the meeting’s canvas. The speech arrives next in <transcript> blocks, and screenshots as images.";
 "canvas.live.receiving" = "Receiving this meeting’s speech and screenshots";
 "canvas.live.stop" = "Stop Receiving";
 "canvas.live.recordingStopped" = "Recording stopped";

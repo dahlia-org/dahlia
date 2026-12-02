@@ -8,7 +8,7 @@
 
 既定は SQLite read-only、明示 `--write` が公開 write tool を有効にする。`--write` 単独も許可する。任意の `--workspace` / `--workspace-id` は読み書きの範囲を制限する。更新・削除先は対象 ID、新規作成先は明示的な `workspace_id` または一意の親 ID で解決する。ワークスペースをまたぐ参照と曖昧な作成先は拒否する。helper は migration や permission 変更をせず、初期化時の schema 検証でアプリ更新後の初回起動を必要とする。
 
-発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary、原文 transcript のページング、保存済み screenshot（長辺1568px以下）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas` と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。スライドは `list_slides`・`get_slides` と、`--write` のときの `update_slides` で読み書きする（[スライド](slides.md)）。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
+発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary、原文 transcript のページング、保存済み screenshot（長辺1568px以下）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas`・`get_meeting_canvas_image`（描いた画像）と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。スライドは `list_slides`・`get_slides` と、`--write` のときの `update_slides` で読み書きする（[スライド](slides.md)）。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
 
 ## 同梱 skill
 
@@ -17,7 +17,7 @@
 | Skill | 担当 |
 | --- | --- |
 | dahlia-guide | 要約の入力・スクリーンショット選別・プロンプトの仕組みと、アプリの使い方・設定の案内 |
-| meeting-canvas | 会議の Canvas を、変わったブロックだけを送って描き続ける手順と、カードの羅列にしないためのデザインの原則、会議の種類ごとのページ例、`html` ブロックの実装例（タイムライン・フロー・2 軸・棒）。read-only では一覧・取得から除く |
+| meeting-canvas | 会議の Canvas の目的（議事録は要約が持ち、Canvas は文字ではなく構成で説明する）と原則、部分更新と作り直しの使い分け、録音中に届く `<transcript>` での更新、図と表の記法、原則を当てはめた例（型ではない）、`html` ブロックの実装例（タイムライン・フロー・2 軸・棒）。read-only では一覧・取得から除く |
 | meeting-live-follow（ベータ） | 1件の会議の確定文字起こしを `transcript.segment.finalized` の購読で、保存されるたびに追う。置き換えを受けたら蓄積を作り直す。購読できない client では、使えないことを伝える |
 | meeting-reviewer | 1件の会議を目的に照らして振り返り、タイムスタンプ付きで改善点を示す |
 | meeting-search | 検索パラメーター（`ical_uid`・`attendee`・Project・期間）の使い分けと検索シナリオ |

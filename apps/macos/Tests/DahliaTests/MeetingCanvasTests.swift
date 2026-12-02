@@ -366,7 +366,7 @@ import WebKit
                     count += 1
                 }
             }
-            #expect(count == 15)
+            #expect(count == 16)
         }
 
         @Test
@@ -535,7 +535,7 @@ import WebKit
         func writesNeedWriteAccessAndStayInScope() throws {
             let fixture = try Fixture()
             let readOnly = try fixture.server(allowsWrites: false)
-            #expect(try Self.toolNames(readOnly).contains("get_meeting_canvas"))
+            #expect(try Self.toolNames(readOnly).isSuperset(of: ["get_meeting_canvas", "get_meeting_canvas_image"]))
             #expect(try !Self.toolNames(readOnly).contains("update_meeting_canvas"))
             #expect(try Self.toolNames(fixture.server()).isSuperset(of: ["get_meeting_canvas", "update_meeting_canvas"]))
 

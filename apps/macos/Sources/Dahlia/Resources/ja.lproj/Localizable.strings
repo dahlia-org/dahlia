@@ -477,7 +477,7 @@
 "canvas.live.nextRecording" = "次の録音から使えます";
 "canvas.live.failed" = "キャンバスの更新を続けられませんでした";
 "canvas.live.start" = "ライブで描く";
-"canvas.live.prompt" = "録音中のこの会議を、meeting-live-follow スキルに従ってライブで追い、会議のキャンバスに描いてください。発話は <transcript> で、スクリーンショットは画像で、この後に届きます。";
+"canvas.live.prompt" = "録音中のこの会議を、meeting-canvas スキルに従ってライブで追い、会議のキャンバスに描いてください。発話は <transcript> で、スクリーンショットは画像で、この後に届きます。";
 "canvas.live.receiving" = "この会議の発話とスクリーンショットを受け取っています";
 "canvas.live.stop" = "受け取りを止める";
 "canvas.live.recordingStopped" = "録音が停止しました";

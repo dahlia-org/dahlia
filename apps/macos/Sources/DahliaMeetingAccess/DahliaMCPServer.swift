@@ -21,6 +21,8 @@ public final class DahliaMCPServer {
     var eventPollInterval: TimeInterval = 0.25
     var eventHeartbeatRange = 5000 ... 60000
     var eventRetryRange: ClosedRange<TimeInterval> = 1 ... 30
+    /// The Canvas page `get_meeting_canvas_image` draws with.
+    public var canvasPageURL = CanvasImageRenderer.defaultPageURL
     lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval, retryRange: eventRetryRange)
 
     public init(
@@ -286,6 +288,8 @@ public final class DahliaMCPServer {
             return response(id: id, result: toolError(code: "invalid_input", message: error.message))
         } catch let error as SlidesNotationError {
             return response(id: id, result: toolError(code: "invalid_input", message: error.message))
+        } catch let error as CanvasImageRenderer.RenderError {
+            return response(id: id, result: toolError(code: "render_failed", message: error.localizedDescription))
         } catch let error as TranscriptAfterError {
             return response(id: id, result: toolError(code: error.rawValue, message: error.rawValue))
         } catch let error as TextContentError {
@@ -327,7 +331,7 @@ public final class DahliaMCPServer {
         }
         let category: MCPUsageTelemetryEvent.Category = switch name {
         case "query_meetings", "query_screenshots", "get_meetings", "get_screenshots", "get_meeting_transcript",
-             "update_meeting_summary", "get_meeting_canvas", "update_meeting_canvas":
+             "update_meeting_summary", "get_meeting_canvas", "get_meeting_canvas_image", "update_meeting_canvas":
             .meeting
         case "query_projects", "get_project", "create_project", "update_project",
              "set_meeting_project_assignment", "remove_meeting_project_assignment":
@@ -454,6 +458,30 @@ public final class DahliaMCPServer {
         case "get_meeting_canvas":
             try validate(arguments, allowedKeys: ["meeting_id"])
             return try canvasResult(store.meetingCanvas(meetingID: requiredUUID(arguments, key: "meeting_id")), includesCanvas: true)
+        case "get_meeting_canvas_image":
+            try validate(arguments, allowedKeys: ["meeting_id", "block_id", "format"])
+            let formatName = try string(arguments, key: "format") ?? CanvasImageRenderer.Format.webp.rawValue
+            guard let format = CanvasImageRenderer.Format(rawValue: formatName) else {
+                throw ParameterError("format must be one of \(CanvasImageRenderer.Format.allCases.map(\.rawValue))")
+            }
+            let state = try store.meetingCanvas(meetingID: requiredUUID(arguments, key: "meeting_id"))
+            guard state.revision > 0 else { return toolError(code: "not_found", message: "This meeting has no Canvas yet.") }
+            let blockID = try string(arguments, key: "block_id")
+            let image = try CanvasImageRenderer.renderBlocking(state.canvas, blockID: blockID, format: format, pageURL: canvasPageURL)
+            var object: [String: Any] = [
+                "meeting_id": state.meetingID.uuidString.lowercased(), "revision": state.revision,
+                "width": image.width, "height": image.height, "scale": image.scale, "mime_type": image.mimeType,
+            ]
+            if let blockID { object["block_id"] = blockID }
+            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            return [
+                "content": [
+                    ["type": "text", "text": String(decoding: data, as: UTF8.self)],
+                    ["type": "image", "data": image.data.base64EncodedString(), "mimeType": image.mimeType],
+                ],
+                "structuredContent": object,
+                "isError": false,
+            ]
         case "update_meeting_canvas":
             try validate(arguments, allowedKeys: ["meeting_id", "operations"])
             let meetingID = try requiredUUID(arguments, key: "meeting_id")
@@ -1222,7 +1250,7 @@ extension DahliaMCPServer {
     }
 
     static var readOnlyToolDefinitions: [[String: Any]] {
-        allMeetingToolDefinitions + [canvasReadToolDefinition] + slidesReadToolDefinitions + [
+        allMeetingToolDefinitions + [canvasReadToolDefinition, canvasImageToolDefinition] + slidesReadToolDefinitions + [
             [
                 "name": "query_projects",
                 "title": "Query projects",
@@ -1297,6 +1325,45 @@ extension DahliaMCPServer {
         ]
     }
 
+    static var canvasImageToolDefinition: [String: Any] {
+        [
+            "name": "get_meeting_canvas_image",
+            "title": "Get meeting canvas image",
+            "description": "See one meeting's Canvas as the user sees it: an image (WebP by default) of the page Dahlia draws in the Canvas tab "
+                + "(960 px wide, light appearance, 2x). Use it to check a drawing visually after update_meeting_canvas: "
+                + "overlapping or cut-off text, crossing arrows, crowded or empty areas. With block_id (a top-level id from "
+                + "block_ids) it returns only that block, cut out of the whole rendered page, so its width, line breaks, and "
+                + "frame layout match the full view. A page taller than 3840 px is scaled down (see scale); pass block_id for "
+                + "a long Canvas. Rendering takes about a second; do not call it after every small update.",
+            "inputSchema": [
+                "type": "object",
+                "properties": [
+                    "meeting_id": idSchema(.meeting),
+                    "block_id": ["type": "string", "description": "A top-level block id from block_ids. Omit for the whole Canvas."],
+                    "format": [
+                        "type": "string", "enum": CanvasImageRenderer.Format.allCases.map(\.rawValue), "default": "webp",
+                        "description": "Image format. webp is smallest; use jpeg or png only for a client that cannot read WebP.",
+                    ],
+                ],
+                "required": ["meeting_id"],
+                "additionalProperties": false,
+            ],
+            "outputSchema": objectSchema(
+                properties: [
+                    "meeting_id": idSchema(.meeting),
+                    "revision": ["type": "integer", "minimum": 1],
+                    "block_id": ["type": "string"],
+                    "width": ["type": "integer"],
+                    "height": ["type": "integer"],
+                    "scale": ["type": "number", "description": "Image pixels per page px."],
+                    "mime_type": ["type": "string"],
+                ],
+                required: ["meeting_id", "revision", "width", "height", "scale", "mime_type"]
+            ),
+            "annotations": annotations,
+        ]
+    }
+
     /// The notation lives here because every caller, including agents that load no skills, reads the tool definition.
     private static var canvasWriteToolDefinition: [String: Any] {
         let tone: [String: Any] = ["type": "string", "enum": MeetingCanvas.tones]
@@ -1349,6 +1416,8 @@ extension DahliaMCPServer {
                 + "first call creates the Canvas. Operations: {\"upsert\": block} replaces the block with the same id where it "
                 + "is, or adds it at the end; add \"after\": id or \"before\": id to place or move it. {\"delete\": id} "
                 + "removes a block. {\"title\": text} sets the Canvas title. "
+                + "The summary keeps the minutes; the Canvas explains the meeting with structure, not text: how the parts "
+                + "are placed, grouped, and connected carries the meaning, so draw the shape of what was discussed. "
                 + "Blocks state meaning, not layout or colors. The notation is desk-tools slides/v1: the same component "
                 + "types, keys, and meanings, except that the Canvas decides sizes and positions (no size, w, h, x, y, gap) and "
                 + "colors are tone (" + MeetingCanvas.tones.joined(separator: ", ") + ") instead of fill, color, and line. "

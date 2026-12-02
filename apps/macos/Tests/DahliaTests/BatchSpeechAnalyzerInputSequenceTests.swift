@@ -31,14 +31,13 @@ import Speech
                     BatchSpeechAudioSlice(audioURL: secondURL, startFrame: 20, frameCount: 60),
                 ],
                 sourceFormat: readFormat,
-                analyzerFormat: readFormat,
+                analyzerFormat: format,
                 onSliceConsumed: { sliceIndex in
                     await consumedSliceProbe.record(sliceIndex)
                 },
                 onBufferConsumed: {
                     await consumedBufferProbe.record()
-                },
-                converterFactory: { _, _ in PassthroughAnalyzerInputConverter() }
+                }
             )
 
             var iterator = sequence.makeAsyncIterator()
@@ -50,6 +49,8 @@ import Speech
 
             #expect(first.buffer.frameLength == 80)
             #expect(second.buffer.frameLength == 60)
+            #expect(first.buffer.format == format)
+            #expect(second.buffer.format == format)
             #expect(abs(firstSample - Double(40) / Double(Int16.max)) < 0.0001)
             #expect(abs(secondSample - Double(1020) / Double(Int16.max)) < 0.0001)
             #expect(first.bufferStartTime == .zero)
@@ -75,8 +76,7 @@ import Speech
                     BatchSpeechAudioSlice(audioURL: audioURL, startFrame: 40, frameCount: 80),
                 ],
                 sourceFormat: readFormat,
-                analyzerFormat: readFormat,
-                converterFactory: { _, _ in PassthroughAnalyzerInputConverter() }
+                analyzerFormat: format
             )
             var iterator = sequence.makeAsyncIterator()
 
@@ -120,16 +120,6 @@ import Speech
                 return Double(channel[index]) / Double(Int16.max)
             }
             return nil
-        }
-    }
-
-    private final class PassthroughAnalyzerInputConverter: AnalyzerInputConverting {
-        func convert(_ buffer: AVAudioPCMBuffer, at startTime: CMTime) -> [AnalyzerInput] {
-            [AnalyzerInput(buffer: buffer, bufferStartTime: startTime)]
-        }
-
-        func finish() -> [AnalyzerInput] {
-            []
         }
     }
 

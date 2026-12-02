@@ -114,12 +114,15 @@ Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, C
 
 ## Canvas
 
-The Canvas / キャンバス tab shows a page an AI drew for the Meeting: decisions, open points, action items, terms, and
-numbers, schedules, charts, and diagrams of architectures and data flows. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
+The Canvas / キャンバス tab shows a page an AI drew to explain the Meeting with structure rather than text: how its
+parts relate, where things stand, and what is being decided, drawn as diagrams, schedules, and charts. The summary
+keeps the minutes. The tab is always there. Until an AI with Dahlia MCP write access, or an agent, draws on the Meeting with
 `update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
 chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
 creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
 If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+An AI can look at what it drew with `get_meeting_canvas_image` (Dahlia MCP, read access is enough): an image of the
+whole page, or of one block cut out of it with the same layout, so it can fix overlaps and cut-off text.
 The Canvas updates
 while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a 1440 × 810 pt Canvas viewport at the maximum 1.5× zoom (16:9, excluding the header); on smaller screens it opens proportionally smaller to fit the visible area, including the header and divider. Resizing scales the page; longer content scrolls vertically.
 Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
