@@ -115,11 +115,12 @@ svg.arrows { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible;
 .page .bars .threshold { position: absolute; pointer-events: none; border: 0 dashed var(--RED); }
 .page .bars .threshold span { position: absolute; white-space: nowrap; font-size: var(--small); color: var(--RED); }
 .page .vertical .plot { display: flex; height: 180px; padding-top: 16px; box-sizing: border-box; }
-/* Authored height covers the complete chart, including its optional legend and line band. */
-.page .vertical.sized-chart { gap: 2px; }
-.page .vertical.sized-chart > .plot { flex: 1 1 180px; min-height: 16px; }
-/* Keep 8px drawable after the line area's 22px top and 6px bottom insets. */
-.page .vertical.sized-chart > .line-band { flex: 0 1 64px; min-height: 36px; }
+/* Share the authored height after fixed labels. Protect actual data, not just padding and the axis rule. */
+.page .vertical.sized-chart { gap: 0; }
+/* 16px value-label space + 1px axis rule + 8px of bars. */
+.page .vertical.sized-chart > .plot { flex: 3 1 25px; min-height: 25px; }
+/* Prefer 8px of trend beyond the 22px/6px insets; compact charts may yield down to 1px. */
+.page .vertical.sized-chart > .line-band { flex: 1 1 36px; min-height: 29px; }
 .page .vertical.sized-chart > .legend, .page .vertical.sized-chart > .bars-label, .page .vertical.sized-chart > .names { flex: none; }
 .page .vertical .axis { flex: none; width: 3em; }
 .page .vertical .axis span { right: 6px; transform: translateY(50%); }

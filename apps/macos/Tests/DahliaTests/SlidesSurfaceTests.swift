@@ -92,6 +92,7 @@
                 const caption = chart.nextElementSibling.getBoundingClientRect();
                 const contents = [...chart.querySelectorAll('.bars-label, .legend, .plot, .names, .line-band, .dot-value')];
                 const inside = contents.every(node => { const r = node.getBoundingClientRect(); return r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1; });
+                const bars = [...chart.querySelectorAll('.group > .bar')];
                 const edge = chart.querySelector('.edge');
                 const area = chart.querySelector('.line-area');
                 const dots = [...chart.querySelectorAll('.line-area .dot')];
@@ -99,8 +100,38 @@
                     && area.getBoundingClientRect().height >= 8
                     && dots[0].getBoundingClientRect().y - dots[1].getBoundingClientRect().y >= 8 : !area;
                 return Math.abs(bounds.height - \(height * 72)) < 1 && inside && bounds.bottom <= caption.top
-                    && chart.querySelector('.columns').getBoundingClientRect().height > 0 && drawable
+                    && bars.length === 4 && bars.every(bar => bar.getBoundingClientRect().height > 0) && drawable
                     && (!edge || (getComputedStyle(edge).stroke !== 'none' && getComputedStyle(edge).strokeDasharray !== 'none'));
+            })()
+            """) as? Bool == true)
+        }
+
+        @Test(arguments: [1.0, 1.25, 1.5], [false, true])
+        func compactComboChartsPreserveBothDataSeries(height: Double, labelled: Bool) async throws {
+            var trend: [String: Any] = ["values": [2, 5]]
+            if labelled { trend["label"] = "Trend" }
+            let body: [String: Any] = ["title": "Compact", "body": [
+                ["type": "bars", "h": height, "items": [["A", 3], ["B", 5]], "line": trend],
+                ["type": "text", "text": "Following caption"],
+            ]]
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
+            #expect(try await harness.evaluate("""
+            (() => {
+                const chart = document.querySelector('.bars');
+                const bounds = chart.getBoundingClientRect();
+                const bars = [...chart.querySelectorAll('.group > .bar')].map(node => node.getBoundingClientRect());
+                const dots = [...chart.querySelectorAll('.line-area .dot')].map(node => node.getBoundingClientRect());
+                const line = chart.querySelector('.line-area').getBoundingClientRect();
+                const content = [...chart.querySelectorAll('.line-band, .names, .value, .dot-value')];
+                return bars.length === 2 && bars[0].height > 0 && bars[1].height > bars[0].height
+                    && Math.abs(bars[0].height / bars[1].height - 3 / 5) < 0.05
+                    && dots.length === 2 && dots[0].y > dots[1].y && line.height > 0
+                    && Math.abs(bounds.height - \(height * 72)) < 1
+                    && content.every(node => { const r = node.getBoundingClientRect(); return r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1; })
+                    && bounds.bottom <= chart.nextElementSibling.getBoundingClientRect().top;
             })()
             """) as? Bool == true)
         }
