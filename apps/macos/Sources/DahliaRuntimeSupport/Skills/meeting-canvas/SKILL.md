@@ -60,14 +60,16 @@ Mechanics that hold for every page:
    - **Rebuild** when it no longer does: the discussion moved to a new topic, a part needs a different shape (a list
      that has become a flow, a table that has become a set of relations), blocks repeat each other, or the page has
      grown past a glance. In one call, delete the blocks that no longer fit and upsert the new set in reading order.
-     Keep the ids of blocks whose role continues.
+     Keep the ids of blocks whose role continues; use `before` or `after` to move a retained block into the new reading
+     order, since upserting it earlier in the call does not move it.
    Every update, check what to merge, move, or delete, not only what to add. A Canvas that only grows becomes the
    minutes it should not be.
 3. Group the changes in one call (up to 50 operations; nothing is saved if any fails). Saved lists may still return
    retired `head`/`ordered` keys; leave unchanged blocks as returned and use the current notation when replacing them.
 4. Set `title` once, for example to the meeting's purpose.
-5. Read `block_ids` in each response. If blocks you drew are missing, the user deleted the Canvas: say so, and ask
-   before drawing it again, unless the user already asked you to keep it up to date.
+5. Read `block_ids` in each response. If blocks you drew and did not delete in this call are missing, the user deleted
+   the Canvas: stop drawing and ask once before continuing. This also applies when the first post-deletion update
+   has already recreated part of the Canvas. An earlier request to keep it up to date does not replace this confirmation.
 6. An error names the operation and block that failed, such as `operations[2].upsert.items[0] (stat)`, and nothing in that
    call was saved. Fix that part and send the call again.
 7. Look at the result with `get_meeting_canvas_image` (see Check it visually).
