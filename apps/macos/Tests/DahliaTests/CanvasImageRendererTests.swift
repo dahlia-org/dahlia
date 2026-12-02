@@ -98,6 +98,10 @@ import Foundation
 
             let missing = try MeetingCanvasMCPTests.call(server, "get_meeting_canvas_image", ["meeting_id": meetingID, "block_id": "nope"])
             #expect(((missing["structuredContent"] as? [String: Any])?["error"] as? [String: Any])?["code"] as? String == "invalid_input")
+
+            server.canvasPageURL = Self.pageURL?.deletingLastPathComponent().appending(path: "missing-canvas.html")
+            let failed = try MeetingCanvasMCPTests.call(server, "get_meeting_canvas_image", ["meeting_id": meetingID])
+            #expect(((failed["structuredContent"] as? [String: Any])?["error"] as? [String: Any])?["code"] as? String == "render_failed")
         }
     }
 #endif

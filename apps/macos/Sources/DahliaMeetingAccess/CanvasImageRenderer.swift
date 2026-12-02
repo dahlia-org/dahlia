@@ -53,7 +53,15 @@ public enum CanvasImageRenderer {
         let result = OSAllocatedUnfairLock<Result<Snapshot, any Error>?>(initialState: nil)
         let done = DispatchSemaphore(value: 0)
         Task { @MainActor in
-            let value = await Result { try await render(canvas, blockID: blockID, format: format, pageURL: pageURL) }
+            let value: Result<Snapshot, any Error>
+            do {
+                let snapshot = try await render(canvas, blockID: blockID, format: format, pageURL: pageURL)
+                value = .success(snapshot)
+            } catch let error as MeetingCanvasError {
+                value = .failure(error)
+            } catch {
+                value = .failure(RenderError(error.localizedDescription))
+            }
             result.withLock { $0 = value }
             done.signal()
         }
