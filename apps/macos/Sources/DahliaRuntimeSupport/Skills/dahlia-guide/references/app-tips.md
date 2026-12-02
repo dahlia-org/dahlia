@@ -178,6 +178,7 @@ Workspace to use, it asks you first.
   MCP response includes `slides_url`. Slides updates need no approval in any approval mode.
 - Pages are drawn as HTML, so a deck built from the same pages with desk-tools in Google Slides can wrap text slightly
   differently. Images are http(s) URLs or desk-tools `asset:` paths for now and show as outlined placeholders.
+  Vertical bar charts with an explicit height scale down as a whole when their heading, legend, data and labels need more space.
 
 ## Summaries
 

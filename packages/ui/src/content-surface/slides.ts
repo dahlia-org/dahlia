@@ -465,9 +465,28 @@ function tableNode(spec: SlideNode, context: Context, inFrame: boolean): HTMLEle
 function chartNode(spec: SlideNode, inFrame: boolean): HTMLElement {
   const node = renderCanvasBlock(spec as unknown as CanvasBlock);
   node.classList.add("chart");
-  if (spec.h !== undefined) node.classList.add("sized-chart");
+  if (spec.h !== undefined && node.classList.contains("vertical")) {
+    node.classList.add("sized-chart");
+    const viewport = element("div", "chart-viewport");
+    viewport.append(node);
+    size(viewport, spec, inFrame);
+    return viewport;
+  }
   size(node, spec, inFrame);
   return node;
+}
+
+/** Fixed labels can exceed an authored height. Fit the entire chart, preserving data and its outer frame. */
+function fitCharts(page: HTMLElement): void {
+  const sizes = [...page.querySelectorAll<HTMLElement>(".chart-viewport")].map((viewport) => {
+    const chart = viewport.firstElementChild as HTMLElement;
+    return { chart, height: viewport.getBoundingClientRect().height, needed: chart.scrollHeight };
+  });
+  for (const { chart, height, needed } of sizes) {
+    if (needed <= height) continue;
+    const scale = height / needed;
+    Object.assign(chart.style, { height: `${needed}px`, width: `${100 / scale}%`, transform: `scale(${scale})` });
+  }
 }
 
 function frameNode(spec: SlideNode, context: Context, inFrame: boolean): HTMLElement {
@@ -772,7 +791,9 @@ export function install(page: HTMLElement): void {
         page.replaceChildren(Object.assign(element("div", "empty"), { textContent: "ページがありません" }));
         page.style.background = palette(theme).BG!;
       } else {
-        drawArrows(page, renderPage(page, body, palette(theme), index + 1));
+        const context = renderPage(page, body, palette(theme), index + 1);
+        fitCharts(page);
+        drawArrows(page, context);
       }
       rendered = { id, body, index, theme };
     }
