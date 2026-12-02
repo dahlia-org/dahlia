@@ -14,7 +14,7 @@
                 interleaved: false
             ))
             let analyzerFormat = try #require(AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
+                commonFormat: .pcmFormatInt16,
                 sampleRate: 16000,
                 channels: 1,
                 interleaved: false
@@ -46,7 +46,7 @@
         @Test
         func appendReportsTerminatedStream() throws {
             let format = try #require(AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
+                commonFormat: .pcmFormatInt16,
                 sampleRate: 16000,
                 channels: 1,
                 interleaved: false

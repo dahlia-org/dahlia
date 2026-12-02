@@ -24,12 +24,12 @@ permissions:
   contents: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 
 jobs:
   desktop-lint:
     name: Desktop Lint
-    runs-on: xcode-27
+    runs-on: macos-26
 
     steps:
       - name: Checkout repository
@@ -60,7 +60,7 @@ jobs:
 
   desktop-unit-tests:
     name: Desktop Unit Tests
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     env:
       # Restore and save must list identical paths. While Package.resolved (part of the key) is
