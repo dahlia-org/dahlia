@@ -68,7 +68,8 @@ jobs:
       # C dependencies are optimized because unoptimized WebP encoding dominated the test run. Debug
       # information and the index store are left out: the tests do not read them, and they cost
       # compile, link, and cache time. A crash in CI therefore has no file and line in its backtrace.
-      SWIFT_FLAGS: -Xcc -O2 -Xswiftc -gnone --disable-index-store
+      # Xcode's build system gives the vendored XCFrameworks the same module.modulemap output path.
+      SWIFT_FLAGS: --build-system native -Xcc -O2 -Xswiftc -gnone --disable-index-store
       SPM_CACHE_PATHS: |
         .build
         !.build/repositories
