@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 
 jobs:
   desktop-lint:
@@ -68,7 +68,8 @@ jobs:
       # C dependencies are optimized because unoptimized WebP encoding dominated the test run. Debug
       # information and the index store are left out: the tests do not read them, and they cost
       # compile, link, and cache time. A crash in CI therefore has no file and line in its backtrace.
-      SWIFT_FLAGS: -Xcc -O2 -Xswiftc -gnone --disable-index-store
+      # Xcode's build system gives the vendored XCFrameworks the same module.modulemap output path.
+      SWIFT_FLAGS: --build-system native -Xcc -O2 -Xswiftc -gnone --disable-index-store
       SPM_CACHE_PATHS: |
         .build
         !.build/repositories
@@ -106,9 +107,26 @@ jobs:
           fi
 
       - name: Run unit tests
+        id: tests
+        env:
+          SWIFT_BACKTRACE: enable=yes,interactive=no
         run: |
           set -o pipefail
           swift test --skip-build $SWIFT_FLAGS --experimental-maximum-parallelization-width 4 2>&1 | tee test-output.log
+
+      - name: Show test crash diagnostics
+        if: failure() && steps.tests.outcome == 'failure'
+        run: |
+          /usr/bin/log show --last 5m --style compact --predicate 'process == "swiftpm-testing-helper" OR process == "DahliaPackageTests"' || true
+          python3 - <<'PY'
+          from pathlib import Path
+
+          reports = Path.home() / "Library/Logs/DiagnosticReports"
+          for pattern in ("swiftpm-testing-helper*.ips", "DahliaPackageTests*.ips"):
+              for report in sorted(reports.glob(pattern)):
+                  print(f"\n--- {report.name} ---", flush=True)
+                  print(report.read_text(), flush=True)
+          PY
 
       - name: Test native chat windows
         run: python3 apps/macos/scripts/test-chat-windows.py
