@@ -1078,6 +1078,9 @@ private extension MeetingAccessStore {
         lhs.uuidString < rhs.uuidString
     }
 
+}
+
+extension MeetingAccessStore {
     func workspaceUUIDv7() -> UUID {
         let milliseconds = UInt64(Date().timeIntervalSince1970 * 1000)
         var bytes = (

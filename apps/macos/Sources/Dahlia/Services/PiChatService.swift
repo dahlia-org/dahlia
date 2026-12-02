@@ -1468,9 +1468,9 @@ actor PiChatService: ChatServicing {
                 ?? .object(["success": .bool(false), "error": .string("The turn stopped.")])
         }
         if method == "approvalCheck" {
-            // An agent's thread checks only its Canvas updates and calendar writes here; its other writes never reach approval.
+            // An agent's thread checks only its Canvas and slides updates and calendar writes here; its other writes never reach approval.
             let isCanvas = payload.objectValue?["server"]?.stringValue == "dahlia"
-                && payload.objectValue?["tool"]?.stringValue == "update_meeting_canvas"
+                && ["update_meeting_canvas", "update_slides"].contains(payload.objectValue?["tool"]?.stringValue)
             let isCalendar = payload.objectValue?["server"]?.stringValue == "calendar"
             guard isLive, let session = sessions[threadID],
                   session.profile == .interactive || (session.profile == .bot && (isCanvas || isCalendar)),

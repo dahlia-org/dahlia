@@ -8,7 +8,7 @@
 
 既定は SQLite read-only、明示 `--write` が公開 write tool を有効にする。`--write` 単独も許可する。任意の `--workspace` / `--workspace-id` は読み書きの範囲を制限する。更新・削除先は対象 ID、新規作成先は明示的な `workspace_id` または一意の親 ID で解決する。ワークスペースをまたぐ参照と曖昧な作成先は拒否する。helper は migration や permission 変更をせず、初期化時の schema 検証でアプリ更新後の初回起動を必要とする。
 
-発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary、原文 transcript のページング、保存済み screenshot（長辺1568px以下）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas` と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
+発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary、原文 transcript のページング、保存済み screenshot（長辺1568px以下）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas` と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。スライドは `list_slides`・`get_slides` と、`--write` のときの `update_slides` で読み書きする（[スライド](slides.md)）。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
 
 ## 同梱 skill
 

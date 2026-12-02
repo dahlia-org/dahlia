@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Projects section's detail pane: the project catalog, or one project's detail.
+/// The Projects section's detail pane: the Workspace's landing page, the project or artifact catalog, or one project's detail.
 struct ProjectManagementView: View {
     var sidebarViewModel: SidebarViewModel
     @ObservedObject var captionViewModel: CaptionViewModel
@@ -10,10 +10,12 @@ struct ProjectManagementView: View {
     let onOpenProject: (UUID) -> Void
     let onOpenMeeting: (UUID) -> Void
     let onShowProjectCatalog: () -> Void
+    let onShowArtifacts: () -> Void
     let onEditProject: (ProjectOverviewItem) -> Void
     let onRequestProjectDeletion: (ProjectOverviewItem) -> Void
 
     private var canEdit: Bool { sidebarViewModel.canEditCurrentWorkspace }
+    @AppStorage("artifactsBetaEnabled") private var artifactsBetaEnabled = false
 
     var body: some View {
         projectCatalog
@@ -40,6 +42,23 @@ struct ProjectManagementView: View {
             } actions: {
                 Button(L10n.retry, action: sidebarViewModel.retryProjectCatalogLoading)
             }
+        } else if mainWindowNavigation
+            .currentLocation == .workspaceHome || (mainWindowNavigation.currentLocation == .artifacts && !artifactsBetaEnabled),
+            let workspace = sidebarViewModel.currentWorkspace {
+            WorkspaceHomeView(
+                workspaceName: workspace.name,
+                workspaceID: workspace.id,
+                dbQueue: sidebarViewModel.dbQueue,
+                projects: sidebarViewModel.allProjectItems,
+                canEdit: canEdit,
+                appearanceForProject: projectAppearance,
+                onOpenMeeting: onOpenMeeting,
+                onOpenProject: onOpenProject,
+                onShowProjects: onShowProjectCatalog,
+                onShowArtifacts: artifactsBetaEnabled ? onShowArtifacts : nil
+            )
+        } else if mainWindowNavigation.currentLocation == .artifacts {
+            ArtifactCatalogView(workspaceID: sidebarViewModel.currentWorkspace?.id, dbQueue: sidebarViewModel.dbQueue, canEdit: canEdit)
         } else if case let .project(projectID) = mainWindowNavigation.currentLocation,
                   let project = sidebarViewModel.allProjectItems.first(where: { $0.projectId == projectID }) {
             ProjectDetailView(

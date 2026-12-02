@@ -36,6 +36,7 @@ extension SettingsCatalog {
         "forceEchoCancellationForExternalMicrophone": "meetings.echoCancellation",
         "liveSubtitleOverlayEnabled": "meetings.liveSubtitles",
         "liveCanvasEnabled": "meetings.liveCanvas",
+        "artifactsBetaEnabled": "general.artifactsBeta",
         "liveSubtitleOverlaySegmentCount": "meetings.subtitleSegments",
         "liveSubtitleSourceMode": "meetings.subtitleSource",
         "meetingDetectionEnabled": "meetings.meetingDetection",

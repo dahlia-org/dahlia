@@ -74,13 +74,13 @@ struct ChatWebSurface: NSViewRepresentable {
         case open(URL)
     }
 
-    /// Only the bundled page loads in the view. A clicked web or mail link opens in its app, a Canvas link in Dahlia;
+    /// Only the bundled page loads in the view. A clicked web or mail link opens in its app, a Canvas or slides link in Dahlia;
     /// everything else does nothing.
     static func decision(url: URL?, isMainFrame: Bool, isLinkClick: Bool) -> NavigationDecision {
         guard let url else { return .cancel }
         if isMainFrame, url.isFileURL, !isLinkClick { return .allow }
         guard isLinkClick else { return .cancel }
-        if MeetingCanvasLink.meetingID(from: url) != nil { return .open(url) }
+        if MeetingCanvasLink.meetingID(from: url) != nil || SlidesLink.artifactID(from: url) != nil { return .open(url) }
         return ["http", "https", "mailto"].contains(url.scheme?.lowercased()) ? .open(url) : .cancel
     }
 

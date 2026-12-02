@@ -361,6 +361,7 @@ public enum MeetingAccessError: Error, LocalizedError, Equatable {
     case summaryVersionConflict
     case summaryScreenshotNotFound
     case invalidSummaryUpdate(String)
+    case artifactNotFound
 
     public var errorDescription: String? {
         switch self {
@@ -422,12 +423,14 @@ public enum MeetingAccessError: Error, LocalizedError, Equatable {
             "An image block references a screenshot that does not belong to this meeting."
         case let .invalidSummaryUpdate(message):
             message
+        case .artifactNotFound:
+            "The artifact was not found in the configured workspace."
         }
     }
 
     public var reasonCode: String {
         switch self {
-        case .workspaceNotFound, .meetingNotFound, .projectNotFound, .screenshotNotFound, .summaryNotFound:
+        case .workspaceNotFound, .meetingNotFound, .projectNotFound, .screenshotNotFound, .summaryNotFound, .artifactNotFound:
             "not_found"
         case .projectConflict, .meetingMembershipConflict, .summaryVersionConflict:
             "revision_conflict"

@@ -8,25 +8,33 @@ final class MainWindowOpener {
     static let shared = MainWindowOpener()
 
     private var openWindowAction: OpenWindowAction?
-    private var pendingCanvasMeetings: Set<UUID> = []
+    /// Windows a link asked for before SwiftUI handed over `openWindow`: (window ID, value).
+    private var pendingWindows: [(id: String, value: UUID)] = []
 
     private init() {}
 
     func register(openWindow: OpenWindowAction) {
         openWindowAction = openWindow
-        for meetingID in pendingCanvasMeetings {
-            openWindow(id: WindowID.canvas, value: meetingID)
+        for window in pendingWindows {
+            openWindow(id: window.id, value: window.value)
         }
-        pendingCanvasMeetings.removeAll()
+        pendingWindows.removeAll()
     }
 
     @discardableResult
     func handle(_ url: URL) -> Bool {
-        guard let meetingID = MeetingCanvasLink.meetingID(from: url) else { return false }
-        if let openWindowAction {
-            openWindowAction(id: WindowID.canvas, value: meetingID)
+        let window: (id: String, value: UUID)
+        if let meetingID = MeetingCanvasLink.meetingID(from: url) {
+            window = (WindowID.canvas, meetingID)
+        } else if let artifactID = SlidesLink.artifactID(from: url) {
+            window = (WindowID.slides, artifactID)
         } else {
-            pendingCanvasMeetings.insert(meetingID)
+            return false
+        }
+        if let openWindowAction {
+            openWindowAction(id: window.id, value: window.value)
+        } else {
+            if !pendingWindows.contains(where: { $0 == window }) { pendingWindows.append(window) }
             openMainWindow()
         }
         NSApp?.activate(ignoringOtherApps: true)

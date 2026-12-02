@@ -55,7 +55,7 @@ AI が会議の内容を整理して描く画面。AI は宣言的な JSON の�
 
 - 通常のチャットとエージェント（`bot`）は、`update_meeting_canvas` を承認方式によらず承認カードと Auto review の審査なしで通す。書き先は Dahlia 内の Canvas だけで、利用者が削除できる。
 - ネイティブの preflight（`approvalCheck`: このプロセスが現在のセッションを持ち、ターンが停止されていない）は省かない。停止後の更新は拒否される。
-- エージェントが書ける Dahlia の tool はこれだけで、他の書き込み tool は従来どおり拒否する。取り込み（`intake`）は Canvas を書けない。
+- エージェントが書ける Dahlia の tool はこれと `update_slides`（[スライド](slides.md)）だけで、他の書き込み tool は従来どおり拒否する。取り込み（`intake`）は Canvas を書けない。
 - 一致は server（`dahlia`）と tool 名の両方で見る。他の server の同名 tool は従来どおり承認を通す。
 
 ## 保存

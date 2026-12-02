@@ -326,7 +326,7 @@
                 #expect(try ChatThreadStore(dbQueue: db).latestRun(threadID: task) == nil)
             }
 
-            @Test func anAgentPassesThePreflightOnlyForItsCanvas() async throws {
+            @Test func anAgentPassesThePreflightOnlyForItsCanvasAndSlides() async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let replies = CommandLog()
                 func check(_ tool: String) -> JSONValue {
@@ -335,7 +335,7 @@
                     ])
                 }
                 let fixture = try fixture(db: db, provider: AppAccount.key, calls: [.bot: [
-                    check("update_meeting_canvas"), check("update_meeting_summary"),
+                    check("update_meeting_canvas"), check("update_slides"), check("update_meeting_summary"),
                 ]], replies: replies)
                 defer { cleanUp(fixture) }
                 let bot = try await fixture.service.botThread(fixture.agentID)
@@ -343,7 +343,7 @@
                     threadID: bot, inputs: [.text("Draw")], model: nil, effort: "medium", approvalMethod: .ask
                 )
                 for try await _ in handle.events {}
-                #expect(answers(replies) == [.bool(true), .bool(false)])
+                #expect(answers(replies) == [.bool(true), .bool(true), .bool(false)])
             }
 
             @Test(arguments: ["thread_launch", "thread_send"])

@@ -10,6 +10,7 @@ public enum TypeID {
         case organizationJoinRequest = "ojr"
         case user, organization = "org", team, organizationMember = "omem", teamMember = "tmem"
         case invitation = "inv", session = "sess", transaction = "txn", operation = "op", patch
+        case artifact = "art", page
     }
 
     public enum Failure: Error { case invalidID }

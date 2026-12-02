@@ -79,8 +79,8 @@ function openAIFormat(payload: any) {
   return { ...payload, text: { ...(payload.text ?? {}), format } };
 }
 const readOnlyDahliaTool = /^mcp__dahlia__(get|query|list|search)_/;
-// Writes only the meeting's Canvas, which the user watches and can delete, so it skips the approval card and review.
-const canvasTool = "mcp__dahlia__update_meeting_canvas";
+// Write only Dahlia's Canvas and slides, which the user watches and can delete, so they skip the approval card and review.
+const canvasTools = new Set(["mcp__dahlia__update_meeting_canvas", "mcp__dahlia__update_slides"]);
 // The MCP servers Dahlia registered for this chat (its own and the user's); any other server is blocked.
 const chatMcpServers = new Set<string>(JSON.parse(env.DAHLIA_PI_MCP_SERVERS ?? "[]"));
 // The tool patterns an agent denied the worker this process runs, if it is one.
@@ -480,7 +480,7 @@ export default async function (pi: any) {
         const readOnly = server === "dahlia" ? readOnlyDahliaTool.test(name) : tool.annotations?.readOnlyHint === true;
         // Intake reads its one source and nothing of Dahlia's.
         if (profile === "intake") return readOnly && server !== "dahlia" ? undefined : block("Intake can only read its source.");
-        const isCanvas = server === "dahlia" && name === canvasTool;
+        const isCanvas = server === "dahlia" && canvasTools.has(name);
         if (profile === "bot" && !isCanvas) {
           return readOnly && server === "dahlia" ? undefined : block("Super Agent only reads Dahlia's meetings.");
         }

@@ -93,6 +93,8 @@ extension DahliaMCPServer {
         let mapping: [String: (String, String)] = [
             "get_meeting_transcript": ("meeting_id", "meetings"),
             "get_meeting_canvas": ("meeting_id", "meetings"),
+            "get_slides": ("artifact_id", "artifacts"),
+            "list_slides": ("meeting_id", "meetings"),
             "get_project": ("project_id", "projects"),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
             "query_screenshots": ("meeting_id", "meetings"),
@@ -226,7 +228,7 @@ extension DahliaMCPServer {
         var target = try optionalUUID(arguments, key: "workspace_id") ?? workspaceScope
         if let workspaceScope, target != workspaceScope { throw MeetingAccessError.workspaceNotFound }
         let references = [
-            "meeting_id": "meetings", "project_id": "projects", "parent_project_id": "projects",
+            "meeting_id": "meetings", "project_id": "projects", "parent_project_id": "projects", "artifact_id": "artifacts",
         ]
         for (key, table) in references where arguments[key] != nil && !(arguments[key] is NSNull) {
             let id = try requiredUUID(arguments, key: key)

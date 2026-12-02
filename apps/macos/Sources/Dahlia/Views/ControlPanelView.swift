@@ -16,6 +16,8 @@ enum DetailTab: String, CaseIterable, Identifiable {
     case transcript
     /// Always shown; a meeting without a Canvas offers to ask chat to draw one.
     case canvas
+    /// The artifacts linked to the meeting.
+    case artifacts
 
     var id: String { rawValue }
 
@@ -26,6 +28,7 @@ enum DetailTab: String, CaseIterable, Identifiable {
         case .screenshots: L10n.screenshots
         case .transcript: L10n.transcript
         case .canvas: L10n.canvas
+        case .artifacts: L10n.artifacts
         }
     }
 }
@@ -47,6 +50,8 @@ struct ControlPanelView: View {
     @ObservedObject private var appSettings = AppSettings.shared
     @StateObject private var canvasModel = MeetingCanvasModel()
     @State private var isConfirmingCanvasDeletion = false
+    @StateObject private var meetingSlides = SlidesListModel()
+    @State private var pendingArtifactDeletion: SlidesListModel.Item?
     @State private var isCanvasOpenHovered = false
     @AppStorage("screenshotMinimumWidth") private var screenshotMinimumWidth = ScreenshotGridSizing.defaultMinimumWidth
     @State private var notesEditorError = ""
@@ -76,6 +81,8 @@ struct ControlPanelView: View {
                 screenshotsTabContent
             case .canvas:
                 canvasTabContent
+            case .artifacts:
+                artifactsTabContent
             default:
                 ScrollView {
                     VStack(spacing: 0) {
@@ -124,6 +131,11 @@ struct ControlPanelView: View {
         }
         .task(id: viewModel.currentMeetingId) {
             canvasModel.show(meetingID: viewModel.currentMeetingId, dbQueue: viewModel.documentDatabaseQueue)
+            meetingSlides.show(
+                workspaceID: viewModel.currentMeetingId.flatMap { _ in sidebarViewModel.currentWorkspace?.id },
+                meetingID: viewModel.currentMeetingId,
+                dbQueue: viewModel.documentDatabaseQueue
+            )
         }
         .confirmationDialog(L10n.deleteCanvasConfirmation, isPresented: $isConfirmingCanvasDeletion, titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {
@@ -240,7 +252,7 @@ struct ControlPanelView: View {
                 summaryTabContent
             case .notes:
                 notesTabContent
-            case .transcript, .screenshots, .canvas:
+            case .transcript, .screenshots, .canvas, .artifacts:
                 EmptyView()
             }
         }
@@ -250,6 +262,41 @@ struct ControlPanelView: View {
             Rectangle().fill(tabContentBackgroundColor)
         }
 
+    }
+
+    /// Laid out like the Canvas tab, so the header keeps the width of the other tabs.
+    private var artifactsTabContent: some View {
+        VStack(spacing: 0) {
+            pageHeader
+                .frame(maxWidth: mainContentWidth.maxWidth)
+                .frame(maxWidth: .infinity)
+            if meetingSlides.items.isEmpty {
+                ContentUnavailableView {
+                    Label(L10n.noMeetingArtifacts, systemImage: "rectangle.on.rectangle")
+                } description: {
+                    Text(L10n.noArtifactsDescription)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ArtifactListHeader()
+                        Divider()
+                        ForEach(meetingSlides.items) { item in
+                            ArtifactRow(item: item, canEdit: sidebarViewModel.canEditCurrentWorkspace) { pendingArtifactDeletion = item }
+                            Divider()
+                        }
+                    }
+                    .padding(.horizontal, DahliaDesign.tabContentInset)
+                    .padding(.top, DahliaDesign.tabContentInset)
+                    .frame(maxWidth: mainContentWidth.maxWidth)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .artifactDeletionConfirmation($pendingArtifactDeletion) { item in
+            Task { try? await meetingSlides.delete(item.id) }
+        }
     }
 
     /// The page renders in a web view so its layout runs in the WebContent process; the header stays native above it.

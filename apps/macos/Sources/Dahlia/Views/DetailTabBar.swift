@@ -8,6 +8,7 @@ private extension DetailTab {
         case .screenshots: "3"
         case .transcript: "4"
         case .canvas: "5"
+        case .artifacts: "6"
         }
     }
 }
@@ -16,6 +17,7 @@ private extension DetailTab {
 struct DetailTabBar: View {
     @Binding var selection: DetailTab
     @ObservedObject var viewModel: CaptionViewModel
+    @AppStorage("artifactsBetaEnabled") private var artifactsBetaEnabled = false
 
     private var isFolderOnly: Bool {
         viewModel.currentMeetingId == nil && !viewModel.isListening && !viewModel.hasDraftMeeting
@@ -23,12 +25,16 @@ struct DetailTabBar: View {
 
     var body: some View {
         UnderlineTabBar(
-            tabs: DetailTab.allCases,
+            tabs: DetailTab.allCases.filter { $0 != .artifacts || artifactsBetaEnabled },
             selection: $selection,
             label: \.label,
             keyboardShortcut: { $0.keyboardShortcut },
             isDisabled: isFolderOnly,
             accessibilityLabel: L10n.meetingContent
         )
+        // Turning the beta off leaves its tab for the Summary.
+        .onChange(of: artifactsBetaEnabled, initial: true) { _, enabled in
+            if !enabled, selection == .artifacts { selection = .summary }
+        }
     }
 }

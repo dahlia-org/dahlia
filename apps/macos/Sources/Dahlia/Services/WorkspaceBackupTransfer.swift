@@ -6,22 +6,23 @@ import GRDB
 /// Copies only portable workspace content into a trusted current-schema database.
 /// Keep this list explicit: adding a table must not silently export accounts or runtime state.
 enum WorkspaceBackupTransfer {
-    static let workspaceTables = ["files", "projects", "instructions", "document_local_archives"]
+    static let workspaceTables = ["files", "projects", "instructions", "document_local_archives", "artifacts"]
     static let meetingTables = [
         "recording_sessions", "transcript_segments", "notes", "meeting_attachments", "summaries", "action_items",
         "summary_exports", "meeting_conversation_metrics", "meeting_conversation_source_metrics", "meeting_tags",
-        "summary_versions", "summary_bodies", "document_legacy_imports", "meeting_canvases",
+        "summary_versions", "summary_bodies", "document_legacy_imports", "meeting_canvases", "meeting_artifacts",
     ]
     static let documentTables = ["documents", "document_private_copies", "document_updates", "document_recoveries"]
     static let referenceTables = [
         "transcript_segment_bodies": ("segmentId", "transcript_segments"),
         "file_text_bodies": ("fileId", "files"),
+        "artifact_pages": ("artifactId", "artifacts"),
     ]
     private static let references = [
         "segmentId": "transcript_segments",
         "fileId": "files", "workspace_id": "workspaces", "projectId": "projects", "parentProjectId": "projects",
         "meetingId": "meetings", "sessionId": "recording_sessions", "recordingSessionId": "recording_sessions",
-        "tagId": "tags", "documentId": "documents",
+        "tagId": "tags", "documentId": "documents", "artifactId": "artifacts",
     ]
 
     private static func restoredDocumentValue(column: String) -> DatabaseValue? {
@@ -94,8 +95,8 @@ enum WorkspaceBackupTransfer {
                     }
                     let value: DatabaseValue = row[column]
                     if value.isNull { return value }
-                    if remapIDs, ["summary_bodies", "summary_versions"].contains(table), column == "document" {
-                        return try remapStoredSummary(row, table: table, mappings: mappings, in: db).databaseValue
+                    if remapIDs, let remapped = try remappedBody(row, table: table, column: column, mappings: mappings, in: db) {
+                        return remapped
                     }
                     let referencedTable: String? = if column == "id" {
                         table
@@ -135,6 +136,30 @@ enum WorkspaceBackupTransfer {
                 arguments: [project["revision"] as DatabaseValue, id]
             )
         }
+    }
+
+    /// Bodies that name other rows inside their JSON: summaries name screenshots, and slide pages link to pages.
+    private static func remappedBody(
+        _ row: Row, table: String, column: String, mappings: [String: [DatabaseValue: DatabaseValue]], in db: Database
+    ) throws -> DatabaseValue? {
+        if ["summary_bodies", "summary_versions"].contains(table), column == "document" {
+            return try remapStoredSummary(row, table: table, mappings: mappings, in: db).databaseValue
+        }
+        if table == "artifact_pages", column == "body" {
+            return try remapPageLinks(row[column], pages: mappings["artifact_pages"] ?? [:]).databaseValue
+        }
+        return nil
+    }
+
+    /// Page bodies link to pages by public TypeID, so a new Workspace's page IDs are written into them too.
+    static func remapPageLinks(_ body: String, pages: [DatabaseValue: DatabaseValue]) throws -> String {
+        let page = try JSONDecoder().decode(JSONValue.self, from: Data(body.utf8))
+        let remapped = SlidesNotation.remappingPageLinks(in: page) { target in
+            guard let id = try? TypeID.decode(target, as: .page),
+                  let mapped = pages[id.databaseValue].flatMap(UUID.fromDatabaseValue) else { return target }
+            return TypeID.encode(mapped, as: .page)
+        }
+        return try String(decoding: JSONEncoder().encode(remapped), as: UTF8.self)
     }
 
     private static func validateBodies(workspaceId: UUID, in db: Database) throws {

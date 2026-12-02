@@ -226,6 +226,8 @@ final class AppSettings: ObservableObject {
     @AppStorage("liveSubtitleOverlayEnabled") var liveSubtitleOverlayEnabled = false
     /// A recording started with this on saves speech while it records and hands it to a chat that draws the Canvas.
     @AppStorage("liveCanvasEnabled") var liveCanvasEnabled = false
+    /// Beta: shows artifacts (the Artifacts page, the Workspace page's section, and the meeting tab). The MCP tools work either way.
+    @AppStorage("artifactsBetaEnabled") var artifactsBetaEnabled = false
     @AppStorage("liveSubtitleOverlaySegmentCount") var liveSubtitleOverlaySegmentCount = 2
     @AppStorage("liveSubtitleSourceMode") var liveSubtitleSourceModeRawValue = LiveSubtitleSourceMode.defaultMode.rawValue
     @AppStorage(AppSettings.automaticScreenshotIntervalSecondsUserDefaultsKey) private var storedAutomaticScreenshotIntervalSeconds =

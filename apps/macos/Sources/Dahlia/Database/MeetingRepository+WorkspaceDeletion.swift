@@ -84,7 +84,7 @@ extension MeetingRepository {
         }.value
     }
 
-    /// Moves every Project, Meeting, and file to the destination. The caller owns validation and the transaction.
+    /// Moves every Project, Meeting, artifact, and file to the destination. The caller owns validation and the transaction.
     private nonisolated static func moveContent(from source: UUID, to destination: UUID, in db: Database) throws {
         // The relocation scope lets these rows change Workspace; parents move before their children.
         try db.execute(
@@ -106,6 +106,7 @@ extension MeetingRepository {
             destination, source, destination, source, source, source, destination, source,
             destination, source, destination, source, destination, source,
         ])
+        try db.execute(sql: "UPDATE artifacts SET workspace_id = ? WHERE workspace_id = ?", arguments: [destination, source])
         // Former Server content may never have been downloaded. Keep that fact when the source is deleted.
         for table in ["sync_content_state", "sync_entity_state"] {
             try db.execute(
