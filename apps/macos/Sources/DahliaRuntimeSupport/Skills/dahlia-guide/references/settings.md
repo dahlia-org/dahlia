@@ -23,6 +23,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `appearance.menuBar.todayEvents` | Show today's events in the menu bar | Settings → Appearance → Menu Bar | true, false | true | yes | Now. |
 | `appearance.menuBar.eventTitle` | Show the next event's title in the menu bar | Settings → Appearance → Menu Bar | true, false | true | yes | Now. |
 | `appearance.menuBar.countdown` | Show the time until the next event in the menu bar | Settings → Appearance → Menu Bar | true, false | true | yes | Now. |
+| `general.artifactsBeta` | Show artifacts (beta) | Settings → General → Beta | true, false | false | yes | Now. |
 | `calendar.allDay` | Include all-day events | Settings → Calendar → Event Display | true, false | false | yes | Now. |
 | `calendar.withoutOtherAttendees` | Include events without other attendees | Settings → Calendar → Event Display | true, false | true | yes | Now. |
 | `calendar.withoutMeetingURL` | Include events without a meeting URL | Settings → Calendar → Event Display | true, false | true | yes | Now. |

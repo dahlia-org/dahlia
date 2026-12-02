@@ -311,7 +311,15 @@ import GRDB
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
                 recordingStartTime: fixture.now,
-                sampleRate: 16000
+                sampleRate: 16000,
+                configuration: RecordingAudioStore.Configuration(
+                    targetSegmentDuration: .seconds(60),
+                    maximumFinalizingSegmentCountPerSource: 2,
+                    maximumActiveSegmentDuration: .seconds(600),
+                    maximumActiveSegmentByteCount: 64 * 1024 * 1024,
+                    minimumAvailableCapacity: 0,
+                    capacityCheckInterval: .seconds(5)
+                )
             )
             let writer = try await recorder.beginRange(
                 source: .microphone,

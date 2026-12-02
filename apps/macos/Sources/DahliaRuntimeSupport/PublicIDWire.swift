@@ -37,6 +37,7 @@ public enum PublicIDWire {
         "organizationJoinRequest": .organizationJoinRequest, "organizationMember": .organizationMember, "teamMember": .teamMember,
         "invitation": .invitation,
         "session": .session, "transaction": .transaction, "operation": .operation, "patch": .patch,
+        "artifact": .artifact, "page": .page,
     ]
     private static let entityKinds: [String: TypeID.Kind] = [
         "workspace": .workspace, "project": .project, "meeting": .meeting, "summary": .meeting, "transcript": .meeting,

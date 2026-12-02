@@ -92,6 +92,7 @@ struct ContentView: View {
                                 onOpenProject: openProjectDetail,
                                 onOpenMeeting: openProjectMeeting,
                                 onShowProjectCatalog: showProjectCatalog,
+                                onShowArtifacts: { showWorkspacePage(.artifacts) },
                                 onEditProject: presentProjectEditor,
                                 onRequestProjectDeletion: { projectPendingDeletion = $0 }
                             )
@@ -717,7 +718,7 @@ private extension ContentView {
                     onOpenMeeting: openProjectMeeting,
                     appearanceForProject: projectAppearance,
                     onSelectWorkspace: onSelectWorkspace,
-                    onShowProjects: showProjectCatalog,
+                    onShowProjects: { showWorkspacePage(.workspaceHome) },
                     onOpenProject: openProjectDetail
                 )
             }
@@ -845,7 +846,11 @@ private extension ContentView {
     }
 
     private func showProjectCatalog() {
-        mainWindowNavigation.recordNavigation(to: .projects)
+        showWorkspacePage(.projects)
+    }
+
+    private func showWorkspacePage(_ location: MainWindowLocation) {
+        mainWindowNavigation.recordNavigation(to: location)
         syncChatContext()
     }
 
@@ -1082,7 +1087,7 @@ private extension ContentView {
             return exists
         case .meetingDraft:
             return sidebarViewModel.dbQueue != nil && sidebarViewModel.currentWorkspace != nil
-        case .projects:
+        case .projects, .workspaceHome, .artifacts:
             return true
         case let .project(projectID):
             return sidebarViewModel.allProjectItems.contains(where: { $0.projectId == projectID })
@@ -1112,9 +1117,7 @@ private extension ContentView {
                 dbQueue: dbQueue,
                 workspaceURL: workspace.url
             )
-        case .projects:
-            mainWindowNavigation.showProjects()
-        case .project:
+        case .projects, .project, .workspaceHome, .artifacts:
             mainWindowNavigation.showProjects()
         case .chat:
             restoreFullScreenChatPresentation()

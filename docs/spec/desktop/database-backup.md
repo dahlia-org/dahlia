@@ -9,7 +9,7 @@
 単一の DB snapshot から選択した全 Workspace を抽出し、途中で失敗した世代は公開しない。
 現行 manifest を持つ tar.gz だけを読み込み・復元の対象とする。
 
-対象は選択した Workspace の DB 内データと参照関係。Project 階層、会議、文字起こし・翻訳、session timeline、要約、files の metadata、会議との紐付け、スクリーンショットの OCR / caption を含む。原本は `files/{fileId}/original`、DB は `database.sqlite` として格納し、`manifest.json` に各 entry のサイズと SHA-256 を記録する。
+対象は選択した Workspace の DB 内データと参照関係。Project 階層、会議、文字起こし・翻訳、session timeline、要約、files の metadata、会議との紐付け、スクリーンショットの OCR / caption、スライド（ページと会議への紐づけ）を含む。原本は `files/{fileId}/original`、DB は `database.sqlite` として格納し、`manifest.json` に各 entry のサイズと SHA-256 を記録する。
 対象 Workspace の原本は FileStore から取り込む。端末固有の画像ファイル参照は含めない。
 共有タグ・カレンダー情報は対象会議から参照されるものだけを保存する。
 明示した対象テーブルから新しい DB へコピーするため、他 Workspace の内容は含まれない。原文・要約・OCR / caption の専用本文テーブルもコピーし、親 metadata に対応する本文の欠損があれば世代の公開・復元を拒否する。本文の保持状態や同期 state はコピーしない。

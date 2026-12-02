@@ -8,6 +8,50 @@
 
     @MainActor
     struct WorkspaceDeletionTests {
+        @Test(arguments: [false, true], [false, true])
+        func transferPreservesArtifactsAndTheirLinks(linked: Bool, rollsBack: Bool) async throws {
+            let fixture = try await Task.detached { try SlidesArtifactTests.Fixture() }.value
+            let artifactID = UUID.v7()
+            let pageID = UUID.v7()
+            let body = #"{"title":"Kept","body":[{"type":"text","text":"[self](#\#(TypeID.encode(pageID, as: .page)))"}]}"#
+            try await fixture.manager.dbQueue.write { db in
+                if !linked {
+                    _ = try MeetingRecord.deleteAll(db)
+                }
+                try ArtifactRecord(
+                    id: artifactID, workspaceId: fixture.workspaceA, kind: "slides", apiVersion: "slides/v1", title: "Deck",
+                    header: "{}", revision: 3, createdAt: .now, updatedAt: .now
+                ).insert(db)
+                try ArtifactPageRecord(id: pageID, artifactId: artifactID, position: 0, body: body, revision: 2, updatedAt: .now).insert(db)
+                if linked {
+                    try MeetingArtifactRecord(meetingId: fixture.meetingA, artifactId: artifactID, createdAt: .now).insert(db)
+                }
+                if rollsBack {
+                    try db.execute(sql: "CREATE TEMP TRIGGER fail_artifact_transfer BEFORE DELETE ON workspaces BEGIN SELECT RAISE(ABORT, 'test'); END")
+                }
+            }
+            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
+            do {
+                try await repository.transferAndDeleteWorkspace(id: fixture.workspaceA, destinationID: fixture.workspaceB)
+                #expect(!rollsBack)
+            } catch {
+                #expect(rollsBack)
+            }
+            try await fixture.manager.dbQueue.read { db in
+                let artifact = try #require(try ArtifactRecord.fetchOne(db, key: artifactID))
+                #expect(artifact.workspaceId == (rollsBack ? fixture.workspaceA : fixture.workspaceB))
+                #expect(artifact.revision == 3 && artifact.title == "Deck")
+                let page = try #require(try ArtifactPageRecord.fetchOne(db, key: pageID))
+                #expect(page.artifactId == artifactID && page.body == body && page.revision == 2)
+                #expect(try MeetingArtifactRecord.fetchCount(db) == (linked ? 1 : 0))
+                #expect(try WorkspaceRecord.exists(db, key: fixture.workspaceA) == rollsBack)
+                if linked {
+                    #expect(try MeetingRecord.fetchOne(db, key: fixture.meetingA)?.workspaceId == artifact.workspaceId)
+                }
+                #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
+            }
+        }
+
         @Test(arguments: [false, true])
         func transferPreservesUnavailableContentAndRevisionState(rollsBack: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")

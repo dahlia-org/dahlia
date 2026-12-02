@@ -8,6 +8,34 @@ import GRDB
 
     struct MultiWorkspaceBackupTests {
         @Test
+        func remappingPageLinksPreservesLiteralIDsAndExternalURLs() throws {
+            let original = UUID.v7()
+            let replacement = UUID.v7()
+            let oldID = TypeID.encode(original, as: .page)
+            let newID = TypeID.encode(replacement, as: .page)
+            let text = "literal \(oldID) [external](https://example.com/pages/\(oldID)) `[code](#\(oldID))`"
+            let page: JSONValue = .object([
+                "title": .string(oldID),
+                "body": .array([
+                    .object(["type": .string("text"), "text": .string(text + " **[local](#\(oldID))** [unknown](#page_00000000000000000000000000)")]),
+                    .object(["type": .string("code"), "text": .string("[example](#\(oldID))")]),
+                    .object(["type": .string("stat"), "value": .string("1"), "label": .string("[literal](#\(oldID))")]),
+                    .object(["type": .string("arrow"), "label": .string("**[arrow](#\(oldID))**")]),
+                ]),
+            ])
+            #expect(SlidesNotation.pageLinks(in: page).sorted() == [oldID, oldID, "page_00000000000000000000000000"].sorted())
+            let body = String(decoding: try JSONEncoder().encode(page), as: UTF8.self)
+            let remapped = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [original.databaseValue: replacement.databaseValue])
+            let restored = try JSONDecoder().decode(JSONValue.self, from: Data(remapped.utf8))
+            let elements = try #require(restored.objectValue?["body"]?.arrayValue)
+            #expect(restored.objectValue?["title"] == .string(oldID))
+            #expect(elements[0].objectValue?["text"] == .string(text + " **[local](#\(newID))** [unknown](#page_00000000000000000000000000)"))
+            #expect(elements[1].objectValue?["text"] == .string("[example](#\(oldID))"))
+            #expect(elements[2].objectValue?["label"] == .string("[literal](#\(oldID))"))
+            #expect(elements[3].objectValue?["label"] == .string("**[arrow](#\(newID))**"))
+        }
+
+        @Test
         func mixedRestorePreservesSkippedWorkspacesAndSharedTags() async throws {
             let fixture = try BatchAudioTestFixture(name: "MultiWorkspace", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
@@ -23,6 +51,22 @@ import GRDB
                         meetingId: meetingId, body: #"{"apiVersion":"canvas/v1","blocks":[],"title":"Kept"}"#, revision: 3,
                         createdAt: fixture.now, updatedAt: fixture.now
                     ).insert(db)
+                }
+                // Each restored Workspace keeps its slides, pages, links between pages, and meeting links.
+                for (workspaceId, meetingId) in [(fixture.meeting.workspaceId, fixture.meeting.id), (second.workspace.id, second.meeting.id)] {
+                    let artifactId = UUID.v7()
+                    let first = UUID.v7()
+                    try ArtifactRecord(
+                        id: artifactId, workspaceId: workspaceId, kind: "slides", apiVersion: "slides/v1", title: "Deck", header: "{}",
+                        revision: 2, createdAt: fixture.now, updatedAt: fixture.now
+                    ).insert(db)
+                    try ArtifactPageRecord(id: first, artifactId: artifactId, position: 0, body: "{}", revision: 1, updatedAt: fixture.now).insert(db)
+                    try ArtifactPageRecord(
+                        id: .v7(), artifactId: artifactId, position: 1,
+                        body: #"{"body":[{"text":"[back](#\#(TypeID.encode(first, as: .page)))","type":"text"}]}"#,
+                        revision: 1, updatedAt: fixture.now
+                    ).insert(db)
+                    try MeetingArtifactRecord(meetingId: meetingId, artifactId: artifactId, createdAt: fixture.now).insert(db)
                 }
             }
             // Chats are not in backups; an overwritten Workspace keeps the Threads that referenced its Projects in older versions.
@@ -95,6 +139,14 @@ import GRDB
                 }
                 #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tags") == 1)
                 #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM meeting_tags") == 3)
+                for (workspaceId, meetingId) in [(fixture.meeting.workspaceId, fixture.meeting.id), (freshID, restored.id)] {
+                    let artifact = try #require(try ArtifactRecord.filter(Column("workspace_id") == workspaceId).fetchOne(db))
+                    #expect(artifact.title == "Deck" && artifact.revision == 2)
+                    #expect(try MeetingArtifactRecord.filter(Column("artifactId") == artifact.id).fetchAll(db).map(\.meetingId) == [meetingId])
+                    let pages = try ArtifactPageRecord.filter(Column("artifactId") == artifact.id).order(Column("position")).fetchAll(db)
+                    // The link in the second page names the first page's ID, also after a new Workspace gets new IDs.
+                    #expect(pages.count == 2 && pages[1].body.contains(TypeID.encode(pages[0].id, as: .page)))
+                }
             }
             await result.searchIndexer.drain()
             let indexed = try await result.dbQueue.read { db in

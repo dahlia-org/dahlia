@@ -4,11 +4,11 @@
     import Testing
     @testable import Dahlia
 
-    // Native text-field focus is shared by the app; serialize these interaction suites together.
+    /// AppKit focus and event handling are shared even by offscreen WebViews; serialize these suites together.
     @Suite(.serialized)
-    struct AgentSettingsInteractionTests {}
+    struct NativeUIInteractionTests {}
 
-    extension AgentSettingsInteractionTests {
+    extension NativeUIInteractionTests {
         @MainActor
         struct AgentIdentityRowTests {
             @Test(arguments: [false, true], [false, true])

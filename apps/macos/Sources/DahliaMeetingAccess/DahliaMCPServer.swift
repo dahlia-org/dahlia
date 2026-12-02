@@ -286,6 +286,8 @@ public final class DahliaMCPServer {
             )
         } catch let error as MeetingCanvasError {
             return response(id: id, result: toolError(code: "invalid_input", message: error.message))
+        } catch let error as SlidesNotationError {
+            return response(id: id, result: toolError(code: "invalid_input", message: error.message))
         } catch let error as CanvasImageRenderer.RenderError {
             return response(id: id, result: toolError(code: "render_failed", message: error.localizedDescription))
         } catch let error as TranscriptAfterError {
@@ -496,6 +498,8 @@ public final class DahliaMCPServer {
                 store.updateMeetingCanvas(meetingID: meetingID, operations: JSONDecoder().decode([JSONValue].self, from: data)),
                 includesCanvas: false
             )
+        case "list_slides", "get_slides", "update_slides":
+            return try executeSlidesTool(named: name, arguments: arguments)
         default:
             throw ParameterError("Unknown tool: \(name)")
         }
@@ -813,7 +817,7 @@ extension DahliaMCPServer {
         ["type": nullable ? ["string", "null"] : ["string"], "pattern": "^\(kind.rawValue)_[0-7][0-9a-hjkmnp-tv-z]{25}$"]
     }
 
-    private static var annotations: [String: Any] {
+    static var annotations: [String: Any] {
         [
             "readOnlyHint": true,
             "destructiveHint": false,
@@ -1027,7 +1031,7 @@ extension DahliaMCPServer {
         )
     }
 
-    private static func objectSchema(properties: [String: Any], required: [String]) -> [String: Any] {
+    static func objectSchema(properties: [String: Any], required: [String]) -> [String: Any] {
         [
             "type": "object",
             "properties": properties,
@@ -1246,7 +1250,7 @@ extension DahliaMCPServer {
     }
 
     static var readOnlyToolDefinitions: [[String: Any]] {
-        allMeetingToolDefinitions + [canvasReadToolDefinition, canvasImageToolDefinition] + [
+        allMeetingToolDefinitions + [canvasReadToolDefinition, canvasImageToolDefinition] + slidesReadToolDefinitions + [
             [
                 "name": "query_projects",
                 "title": "Query projects",
@@ -1284,7 +1288,7 @@ extension DahliaMCPServer {
     }
 
     static var writeToolDefinitions: [[String: Any]] {
-        meetingWriteToolDefinitions + [canvasWriteToolDefinition] + projectWriteToolDefinitions
+        meetingWriteToolDefinitions + [canvasWriteToolDefinition, slidesWriteToolDefinition] + projectWriteToolDefinitions
     }
 
     private static var canvasOutputSchema: [String: Any] {
@@ -1612,7 +1616,7 @@ extension DahliaMCPServer {
         )
     }
 
-    private static func writeTool(
+    static func writeTool(
         _ name: String,
         _ title: String,
         _ description: String,

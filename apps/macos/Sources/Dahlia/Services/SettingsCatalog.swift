@@ -192,6 +192,10 @@ enum SettingsCatalog {
             set: { $0.menuBarCalendarShowsCountdown = $1 },
             location: "Settings → Appearance → Menu Bar", page: .appearance, appearanceTab: .menuBar, title: { L10n.menuBarCalendarCountdown }
         ),
+        toggle(
+            "general.artifactsBeta", "Show artifacts (beta)", false, get: { $0.artifactsBetaEnabled }, set: { $0.artifactsBetaEnabled = $1 },
+            location: "Settings → General → Beta", page: .general, title: { L10n.artifactsBeta }
+        ),
     ]
 
     private static let calendar: [SettingsCatalogEntry] = [

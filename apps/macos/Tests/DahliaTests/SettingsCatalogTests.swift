@@ -15,7 +15,7 @@
                                "appearance.sidebarStyle", "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown"]),
                 (.general, ["appearance.languageScope", "appearance.enabledLanguages", "general.audioRetention", "meetings.meetingDetection",
                             "meetings.echoCancellation", "meetings.stallTimeout", "meetings.microphoneNotifications", "meetings.calendarNotifications",
-                            "meetings.notificationPresentation"]),
+                            "meetings.notificationPresentation", "general.artifactsBeta"]),
                 (.calendar, ["calendar.sources", "calendar.selection", "calendar.allDay", "calendar.withoutOtherAttendees",
                              "calendar.withoutMeetingURL", "calendar.unconfirmed", "calendar.declined", "calendar.outOfOffice"]),
                 (.meetingLinks, ["meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack"]),
@@ -97,6 +97,7 @@
             #expect(changeable == [
                 "appearance.theme", "appearance.language", "appearance.textSize", "appearance.chatWidth", "appearance.mainWidth",
                 "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown",
+                "general.artifactsBeta",
                 "calendar.allDay", "calendar.withoutOtherAttendees", "calendar.withoutMeetingURL", "calendar.unconfirmed",
                 "calendar.declined", "calendar.outOfOffice",
                 "meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack",

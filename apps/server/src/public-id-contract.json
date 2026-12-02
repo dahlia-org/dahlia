@@ -540,7 +540,14 @@
       "recent_meetings": "array:mcpMeeting",
       "affected_project_ids": "array:id:project",
       "effective_type_changed_project_ids": "array:id:project",
-      "changed_meeting_ids": "array:id:meeting"
+      "changed_meeting_ids": "array:id:meeting",
+      "artifact_id": "id:artifact",
+      "page_ids": "array:id:page",
+      "meeting_ids": "array:id:meeting",
+      "inserted_page_ids": "array:id:page",
+      "artifacts": "array:mcpArtifact",
+      "pages": "array:mcpArtifactPage",
+      "broken_links": "array:mcpArtifactLink"
     },
     "mcpWorkspace": {
       "id": "id:workspace"
@@ -561,7 +568,9 @@
       "document": "document",
       "structured_summary": "document",
       "screenshot_ids": "array:id:attachment",
-      "expected_project_id": "id:project"
+      "expected_project_id": "id:project",
+      "artifact_id": "id:artifact",
+      "page_ids": "array:id:page"
     },
     "error": {
       "conflicts": "array:canonical",
@@ -688,6 +697,16 @@
     },
     "meetingNotesInitialize": {
       "id": "id:document"
+    },
+    "mcpArtifact": {
+      "artifact_id": "id:artifact",
+      "meeting_ids": "array:id:meeting"
+    },
+    "mcpArtifactPage": {
+      "page_id": "id:page"
+    },
+    "mcpArtifactLink": {
+      "page_id": "id:page"
     }
   },
   "routes": [

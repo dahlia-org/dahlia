@@ -5,7 +5,7 @@
     import Testing
     @testable import Dahlia
 
-    extension AgentSettingsInteractionTests {
+    extension NativeUIInteractionTests {
         @MainActor
         struct AgentWorkerToolsListTests {
             @Test
@@ -73,7 +73,7 @@
                 let (store, first, second) = try await Task.detached {
                     let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
                     let agents = try store.dbQueue.write { db in
-                        (try AgentRecord.insertForTest(name: "A", in: db), try AgentRecord.insertForTest(name: "B", in: db))
+                        try (AgentRecord.insertForTest(name: "A", in: db), AgentRecord.insertForTest(name: "B", in: db))
                     }
                     return (store, agents.0, agents.1)
                 }.value
@@ -119,7 +119,7 @@
                     #expect(model.workerDeniedTools.isEmpty)
                 }
                 await saveGate.release()
-                try #require(await pollUntil { (try? await service.agent(first.id).settings.workerDeniedTools) == (clear ? [] : patterns) })
+                try #require(await pollUntil { await (try? service.agent(first.id).settings.workerDeniedTools) == (clear ? [] : patterns) })
                 #expect(try await service.agent(second.id).settings.workerDeniedTools.isEmpty)
                 #expect(model.workerDeniedTools.isEmpty)
                 #expect(model.error == nil)

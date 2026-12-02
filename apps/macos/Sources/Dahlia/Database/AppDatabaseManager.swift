@@ -355,6 +355,11 @@ final class AppDatabaseManager: Sendable {
         migrator.registerMigration("v73_agentTimers") { db in
             try AgentTimerMigration.migrate(in: db)
         }
+        migrator.registerMigration("v74_artifacts") { db in
+            try ArtifactRecord.createTable(in: db)
+            try ArtifactPageRecord.createTable(in: db)
+            try MeetingArtifactRecord.createTable(in: db)
+        }
         return migrator
     }()
 

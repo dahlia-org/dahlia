@@ -9,6 +9,7 @@ enum WindowID {
     /// The stored value keeps its old name so macOS restores open chat windows.
     static let chat = "codex-chat"
     static let canvas = "meeting-canvas"
+    static let slides = "slides"
 }
 
 private enum MainWindowMetrics {
@@ -277,6 +278,28 @@ struct DahliaApp: App {
                     MeetingCanvasWindowView(meetingID: meetingID, dbQueue: appDatabase?.dbQueue)
                 } else {
                     ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
+                }
+            }
+            .environment(mainWindowNavigation)
+            .dahliaAppearance()
+            .dahliaSimpleWindowStyle()
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: MeetingCanvasWindowView.defaultSize.width, height: MeetingCanvasWindowView.defaultSize.height)
+        .defaultWindowPlacement { _, context in
+            WindowPlacement(size: MeetingCanvasWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
+        }
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .dahliaSettingsCommands(mainWindowNavigation)
+
+        // The same default size as the Canvas window: its 16:9 content area fits one page exactly.
+        WindowGroup(L10n.slides, id: WindowID.slides, for: UUID.self) { $artifactID in
+            Group {
+                if let artifactID {
+                    SlidesWindowView(artifactID: artifactID, dbQueue: appDatabase?.dbQueue)
+                } else {
+                    ContentUnavailableView(L10n.slidesUnavailable, systemImage: "rectangle.on.rectangle.slash")
                 }
             }
             .environment(mainWindowNavigation)

@@ -110,7 +110,7 @@ The Notes / ノート tab (Cmd+2) of a Meeting is a document you can write in du
 sent to the summary when the summary is generated, so write the goal, background, or correct names there first.
 Notes stay on the Mac and are not available through MCP.
 
-Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas.
+Meeting tabs: Cmd+1 Summary, Cmd+2 Notes, Cmd+3 Screenshots, Cmd+4 Transcript, Cmd+5 Canvas, Cmd+6 Artifacts.
 
 ## Canvas
 
@@ -154,6 +154,31 @@ delete it with Delete Canvas… / キャンバスを削除… in the Meeting's a
 stay. An AI still following the Meeting starts a new Canvas with its next update. Canvas updates need no approval in
 any approval mode. Links in the Canvas open in your browser; HTML blocks never run scripts or load anything from the
 network.
+
+## Slides
+
+Artifacts are a beta: turn on Settings → General → Beta Features → Artifacts / アーティファクト to show the Artifacts page,
+Recent Artifacts on the Workspace page, and the Meeting's Artifacts tab. The MCP tools and slides windows work either way.
+Transferring a Workspace's contents before deleting it also transfers its slides, preserving page links and Meeting links.
+Slides / スライド are decks an AI writes in pages, apart from the Canvas: ask in chat (an AI with Dahlia MCP write access, or
+an agent, writes them with `update_slides`). The page notation is desk-tools `slides/v1`. Slides belong to a Workspace and
+can be linked to several of its Meetings; deleting a Meeting removes only its link. If nothing tells the AI which
+Workspace to use, it asks you first.
+- Click the Workspace name at the top left of the main area to open the Workspace page: the five most recently updated
+  Meetings, Artifacts / アーティファクト, and Projects. Show all opens the Artifacts page or the Projects page.
+- The Artifacts / アーティファクト page lists the Workspace's slides, newest first, with page counts, and can be searched.
+  Click a row to open it in a separate window. The row's … menu has Open, Copy Slides Link / スライドのリンクをコピー, and
+  Delete Slides… / スライドを削除…, which removes every page and meeting link after confirmation and cannot be undone;
+  images used on the pages stay. There is no button to create slides; ask in chat.
+- A Meeting's Artifacts / アーティファクト tab (Cmd+6) lists the slides linked to that Meeting the same way.
+- The window shows one page at a time, scaled to fit the window; ← and → go back and forward, and links to other pages
+  jump there. It opens at the same size as the Canvas window (1440 × 810 pt page area). The header reads
+  `Dahlia Slides - {title}`, shows the page number, and has the link button. It follows updates while open.
+- Links use `dahlia://artifacts/{artifact_id}` (`art_…` public ID, or UUID) and open the window from chat or another app; the
+  MCP response includes `slides_url`. Slides updates need no approval in any approval mode.
+- Pages are drawn as HTML, so a deck built from the same pages with desk-tools in Google Slides can wrap text slightly
+  differently. Images are http(s) URLs or desk-tools `asset:` paths for now and show as outlined placeholders.
+  Vertical bar charts with an explicit height scale down as a whole when their heading, legend, data and labels need more space.
 
 ## Summaries
 
@@ -231,7 +256,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   recording. If that process stops responding for 2 seconds while shown, the conversation reloads; reasoning, tools,
   and other sections you opened close again.
 - Chat replies show Markdown tables, which scroll sideways when wide, and fenced code blocks with a copy button.
-  Raw HTML in a reply appears as text. Web and mail links open in their default app and Canvas links in Dahlia.
+  Raw HTML in a reply appears as text. Web and mail links open in their default app and Canvas and slides links in Dahlia.
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
@@ -451,7 +476,7 @@ requested summaries remain available.
 ## Shortcuts
 
 Cmd+, Settings · Cmd+N new Meeting · Cmd+Shift+R record · Cmd+F search · Cmd+B sidebar · Cmd+[ / Cmd+] back and
-forward · Cmd+1–5 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat.
+forward · Cmd+1–6 Meeting tabs · Ctrl+1–3 Meetings, Projects, Chat · ← / → pages in a slides window.
 
 ## Troubleshooting
 

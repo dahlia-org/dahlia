@@ -1461,6 +1461,30 @@ enum L10n { // swiftlint:disable:this type_body_length
     static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
     static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
     static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
+    static var slides: String { String(localized: "slides", bundle: bundle) }
+    static var slidesWindow: String { String(localized: "slides.window", bundle: bundle) }
+    static var copySlidesLink: String { String(localized: "slides.copyLink", bundle: bundle) }
+    static var slidesUnavailable: String { String(localized: "slides.unavailable", bundle: bundle) }
+    static var artifacts: String { String(localized: "artifacts", bundle: bundle) }
+    static var artifactsBeta: String { String(localized: "artifacts.beta", bundle: bundle) }
+    static var artifactsBetaDescription: String { String(localized: "artifacts.beta.description", bundle: bundle) }
+    static var betaFeatures: String { String(localized: "settings.beta", bundle: bundle) }
+    static var recentArtifacts: String { String(localized: "artifacts.recent", bundle: bundle) }
+    static var searchArtifacts: String { String(localized: "artifacts.search", bundle: bundle) }
+    static var artifactOptions: String { String(localized: "artifacts.options", bundle: bundle) }
+    static var noArtifactsYet: String { String(localized: "artifacts.empty", bundle: bundle) }
+    static var noArtifactsDescription: String { String(localized: "artifacts.empty.description", bundle: bundle) }
+    static var noArtifactsMatchFilter: String { String(localized: "artifacts.noMatch", bundle: bundle) }
+    static var noMeetingArtifacts: String { String(localized: "artifacts.meeting.empty", bundle: bundle) }
+    static var pages: String { String(localized: "artifacts.pages", bundle: bundle) }
+    static var untitledSlides: String { String(localized: "slides.untitled", bundle: bundle) }
+    static var deleteSlides: String { String(localized: "slides.delete", bundle: bundle) }
+    static var deleteSlidesConfirmation: String { String(localized: "slides.delete.confirmation", bundle: bundle) }
+    static var deleteSlidesWarning: String { String(localized: "slides.delete.warning", bundle: bundle) }
+    static func slidesPageCount(_ count: Int) -> String {
+        String(format: String(localized: "slides.pageCount", bundle: bundle), locale: .current, count)
+    }
+
     static var noCanvasYet: String { String(localized: "canvas.empty.title", bundle: bundle) }
     static var noCanvasDescription: String { String(localized: "canvas.empty.description", bundle: bundle) }
     static var createCanvas: String { String(localized: "canvas.create", bundle: bundle) }
