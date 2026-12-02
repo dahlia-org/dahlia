@@ -1,8 +1,9 @@
-# Page patterns
+# Examples
 
-Common Canvas pages, each with a complete `update_meeting_canvas` call. They are examples of applying `design.md`, not
-templates to fill: choose the form from what this meeting says, and drop any section that has nothing in it. Each
-example is the first call; later calls upsert only the blocks that changed.
+How the principles in `SKILL.md` and `design.md` played out on a few meetings, each as a first `update_meeting_canvas`
+call with the reasoning from what the meeting said to the form chosen. They are illustrations, not templates: a real
+meeting has its own shape, so never reuse a section, block id, or form because it appears here. Read the reasoning,
+then decide from the meeting in front of you.
 
 ## From a pile of boxes to a page
 
@@ -21,14 +22,17 @@ A typical first draft: every point in its own card, laid out in a grid, each wit
 ```
 
 Nothing stands out, the card heads only name categories, and the owner and due date are cut off from what they belong
-to. The same content as a page: the open point first, one table for the work, the settled decision as plain text.
+to. The same content as a page: the open point first, then the path to the cut-over as a picture, each step with its
+owner and state. The decision and the action items are steps on that path, so they need no block of their own.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
   {"title": "データ基盤移行 定例"},
   {"upsert": {"id": "now", "type": "card", "head": "残っている論点", "text": "切り戻し手順がまだ決まっていない。12/8 までに決めないと 12/15 の切り替えに間に合わない。", "tone": "caution"}},
-  {"upsert": {"id": "decisions", "type": "text", "text": "**決まったこと**\n- 12/15 に本番を切り替える"}},
-  {"upsert": {"id": "actions", "type": "table", "rows": [["やること", "担当", "期限"], ["切り戻し手順の案を出す", "佐藤", "12/8"], ["切り替え当日の連絡網を作る", "田中", "12/10"]]}}
+  {"upsert": {"id": "path", "type": "row", "arrows": true, "items": [
+    {"type": "card", "head": "12/8 切り戻し手順", "text": "佐藤・**未確定**", "tone": "caution"},
+    {"type": "card", "head": "12/10 当日の連絡網", "text": "田中"},
+    {"type": "card", "head": "12/15 本番切り替え", "text": "決定", "tone": "positive"}]}}
 ]}
 ```
 
@@ -42,16 +46,22 @@ its equal spacing shows order, not elapsed time.
 {"meeting_id": "mtg_...", "operations": [
   {"title": "四半期計画レビュー"},
   {"upsert": {"id": "now", "type": "card", "head": "いまの論点", "text": "採用計画を 2 名から 4 名に増やすか。予算の上限が論点。", "tone": "accent"}},
-  {"upsert": {"id": "agenda", "type": "list", "items": ["前回の宿題（済）", "売上見込み（済）", "**採用計画**（いまここ）", "来期の重点", "次回まで"]}},
+  {"upsert": {"id": "agenda", "type": "row", "arrows": true, "items": [
+    {"type": "label", "text": "前回の宿題 済", "tone": "muted"},
+    {"type": "label", "text": "売上見込み 済", "tone": "muted"},
+    {"type": "label", "text": "採用計画", "tone": "accent"},
+    {"type": "label", "text": "来期の重点"},
+    {"type": "label", "text": "次回まで"}]}},
   {"upsert": {"id": "decisions", "type": "text", "text": "**決まったこと**\n- 売上見込みは **4.2 億円** で据え置く"}},
   {"upsert": {"id": "actions", "type": "table", "rows": [["やること", "担当", "期限"], ["採用費の内訳を出す", "山本", "来週月曜"]]}},
   {"upsert": {"id": "open", "type": "text", "text": "**未決**\n- 来期の重点を 2 つに絞るか 3 つにするか", "tone": "muted"}}
 ]}
 ```
 
-Text has no strikethrough or colors inside a line, so write the state of each agenda item in words. When a topic closes, move
-its result into `decisions` or `actions`, and upsert `now` with the next topic. When the meeting ends, replace `now`
-with the conclusion, without the accent if nothing is open.
+This agenda had an order, so it became steps joined by arrows, and where the meeting is reads as a position, not a
+word. Its topics were plain; a topic with a shape of its own (a proposed setup, a hand-off between teams, a question
+with several points) would have earned a picture of its own. As topics closed, their results moved into decisions or
+actions and the focal point moved on; when the talk changed direction, the page was rebuilt rather than extended.
 
 ## A decision between options
 
@@ -68,13 +78,15 @@ rows. Bold only the cell that decided it.
 ]}
 ```
 
-When it is decided, upsert `question` without the tone and with the result ("B に決定。連携は情シスが 12 月中に作る"),
-and upsert `status` with `positive` ("決定") or delete it.
+Once it was decided, the question became the result ("B に決定。連携は情シスが 12 月中に作る") without the accent, and
+the status label went away.
 
 ## A status meeting
 
-Numbers first, in a row of stats, because they answer "how are we doing" at a glance. Then one table with a status
-column in words; only the late item gets attention, as the risk card.
+Numbers first, in a row of stats, because they answer "how are we doing" at a glance. Then a status board: one `box`
+per state, one short card per workstream, and an arrow where one waits on another. Each workstream appears once, in
+the box of its state, so the page does not need separate tables of open points and progress; only the late item gets
+a tone and a card of its own.
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
@@ -83,24 +95,69 @@ column in words; only the late item gets attention, as the risk card.
     {"type": "stat", "value": "3", "unit": "/ 5", "label": "予定どおりの作業"},
     {"type": "stat", "value": "18", "unit": "日", "label": "本番まで"},
     {"type": "stat", "value": "2", "unit": "件", "label": "未解決の課題"}]}},
-  {"upsert": {"id": "streams", "type": "table", "rows": [["作業", "状況", "メモ"], ["設計", "完了", ""], ["データ移行", "**遅れ 1 週**", "旧システムの文字コード"], ["権限設定", "予定どおり", ""], ["テスト", "予定どおり", "移行待ちで開始できない部分あり"], ["研修", "未着手", "1 月から"]]}},
-  {"upsert": {"id": "risk", "type": "card", "head": "データ移行の遅れ", "text": "文字コードの変換を外部に頼むかを金曜までに決める。遅れが 2 週になると本番日がずれる。", "tone": "caution"}}
+  {"upsert": {"id": "board", "type": "frame", "items": [
+    {"type": "box", "head": "完了", "col": 1, "row": 1, "rowspan": 2},
+    {"type": "box", "head": "進行中", "col": 2, "row": 1, "rowspan": 2},
+    {"type": "box", "head": "待ち・未着手", "col": 3, "row": 1, "rowspan": 2},
+    {"type": "box", "head": "今回の新規", "col": 4, "row": 1, "rowspan": 2, "dash": true},
+    {"type": "card", "id": "design", "head": "設計", "text": "11/20 完了", "col": 1, "row": 1},
+    {"type": "card", "id": "migration", "head": "データ移行", "text": "**遅れ 1 週**", "col": 2, "row": 1, "tone": "caution"},
+    {"type": "card", "id": "roles", "head": "権限設定", "text": "予定どおり", "col": 2, "row": 2},
+    {"type": "card", "id": "test", "head": "テスト", "text": "一部は移行待ち", "col": 3, "row": 1},
+    {"type": "card", "id": "training", "head": "研修", "text": "1 月から", "col": 3, "row": 2},
+    {"type": "card", "id": "vendor", "head": "変換の外部委託", "text": "金曜までに判断", "col": 4, "row": 1},
+    {"type": "arrow", "from": "migration", "to": "test", "label": "待ち", "dash": true}]}},
+  {"upsert": {"id": "risk", "type": "card", "head": "データ移行の遅れ", "text": "旧システムの文字コードの変換に時間がかかっている。遅れが 2 週になると本番日がずれる。", "tone": "caution"}}
 ]}
 ```
 
-For progress against a total per workstream, horizontal `bars` with `"max": 100` replace the table; keep the table when
-the notes matter. When the dates are the point, a `gantt` shows each workstream's plan against today (`charts.md`).
+As states changed, cards moved between boxes that kept their order. Had the dates been the point, the same
+workstreams would have read better against today on a `gantt`; had progress been the point, as `bars`. With many more
+workstreams, the detail would go only to those that changed or need a decision, and the rest stay in the summary.
+
+## An issue under discussion
+
+When the meeting spends its time on one question ("can we show these logs to that team?"), the points it breaks into
+are the picture: the question on top, the angles it splits into below, and each concrete point under its angle with
+its state. A `table` of points with a column of sentences says the same thing and shows none of the structure.
+
+```json
+{"meeting_id": "mtg_...", "operations": [
+  {"title": "AI ツールの利用ログの閲覧ルール"},
+  {"upsert": {"id": "issue", "type": "frame", "items": [
+    {"type": "card", "id": "q", "head": "決めること", "text": "利用ログを、誰がどこまで見てよいか", "col": 1, "row": 1, "colspan": 4, "align": "center", "tone": "accent"},
+    {"type": "card", "id": "work", "head": "業務の軸", "text": "業務の記録として扱えるか", "col": 1, "row": 2, "colspan": 2},
+    {"type": "card", "id": "person", "head": "個人の軸", "text": "本人は見られると思っていない", "col": 3, "row": 2, "colspan": 2},
+    {"type": "card", "id": "secret", "head": "通信の秘密", "text": "該当するか法務に確認", "col": 1, "row": 3, "tone": "caution"},
+    {"type": "card", "id": "viewer", "head": "見られる人", "text": "まず管理者だけ（案）", "col": 2, "row": 3},
+    {"type": "card", "id": "consent", "head": "同意", "text": "取るか、周知で足りるか", "col": 3, "row": 3, "tone": "caution"},
+    {"type": "card", "id": "use", "head": "用途", "text": "監査ログと同じ申請制（案）", "col": 4, "row": 3},
+    {"type": "arrow", "from": "q", "to": "work", "route": "bent"},
+    {"type": "arrow", "from": "q", "to": "person", "route": "bent"},
+    {"type": "arrow", "from": "work", "to": "secret", "route": "bent"},
+    {"type": "arrow", "from": "work", "to": "viewer", "route": "bent"},
+    {"type": "arrow", "from": "person", "to": "consent", "route": "bent"},
+    {"type": "arrow", "from": "person", "to": "use", "route": "bent"}]}},
+  {"upsert": {"id": "next", "type": "text", "text": "**次の一手**　ログの中身を確かめてから、Slack で再相談する。"}}
+]}
+```
+
+`caution` marks the points still open; a point that became agreed lost its tone and said so in its text.
 
 ## A customer conversation
 
-Their situation in plain text, their issues in a table so each issue keeps its impact, and a `frame` when the
-current data flow or hand-off is the point (`diagrams.md`). Next steps carry an owner on each side.
+Their current way of working was the picture: who does what, through which system, and where it hurts. The pain
+points sit on the steps where they happen, so they needed no separate table. The next steps really had owners and
+dates, so they stayed a table. A flow that branched or crossed teams would have needed a `frame` (`diagrams.md`).
 
 ```json
 {"meeting_id": "mtg_...", "operations": [
   {"title": "株式会社サンプル 現状ヒアリング"},
-  {"upsert": {"id": "situation", "type": "text", "text": "営業 40 名の商談データを、月末に経理が手作業で集計している。集計に毎月 **3 日** かかる。"}},
-  {"upsert": {"id": "issues", "type": "table", "rows": [["課題", "影響", "いまの対応"], ["月末の手集計", "経理 2 名が 3 日拘束", "Excel のマクロ"], ["商談データの重複", "売上見込みが合わない", "目視で確認"]]}},
+  {"upsert": {"id": "today", "type": "row", "arrows": true, "items": [
+    {"type": "card", "icon": "lucide:users", "head": "営業 40 名", "text": "商談を入力"},
+    {"type": "card", "icon": "lucide:database", "head": "Salesforce", "text": "商談が重複する", "tone": "caution"},
+    {"type": "card", "icon": "lucide:sheet", "head": "経理 2 名", "text": "手集計に **毎月 3 日**", "tone": "caution"},
+    {"type": "card", "icon": "lucide:chart-line", "head": "売上見込み", "text": "数字が合わない"}]}},
   {"upsert": {"id": "next", "type": "table", "rows": [["次にやること", "担当", "期限"], ["集計表のサンプルを共有", "先方 鈴木様", "来週"], ["連携案をまとめる", "当社 高橋", "再来週"]]}},
   {"upsert": {"id": "unknown", "type": "text", "text": "**確認できていないこと**\n- 基幹システムの API の有無", "tone": "muted"}}
 ]}
@@ -108,8 +165,8 @@ current data flow or hand-off is the point (`diagrams.md`). Next steps carry an 
 
 ## Ideas and brainstorming
 
-Themes really are peers here, so a grid of cards, one per theme, fits. Use the matrix recipe once the group starts to
-rank the ideas.
+Themes really were peers here, so a grid of cards, one per theme, fit. Once the group started to rank the ideas, two
+axes would have said more (the matrix recipe).
 
 ```json
 {"meeting_id": "mtg_...", "operations": [

@@ -1,7 +1,7 @@
 # Canvas design
 
-How a Canvas should look, and why. The patterns in `patterns.md` and the recipes in `html-recipes.md` apply these
-principles; when a page is not covered by them, decide from the principles here.
+How a Canvas renders, and what follows from that for how it should look. The examples in `patterns.md` and the
+recipes in `html-recipes.md` apply these principles; decide every page from the principles, not from the examples.
 
 ## How the page renders
 
@@ -36,57 +36,60 @@ Knowing what the app draws explains most of the rules below.
 
 ## Principles
 
-1. **Start from what the reader must get, then pick the form.** For each part of the page, write the one sentence it says
-   ("we chose plan B because of cost", "two of five workstreams are late"). Then choose the form a first-time reader gets
-   fastest: one number, a table, a timeline, a flow, plain text. A box is the right form only when the content really is a
-   separate unit. Do not start from a fixed set of cards and fill them.
-2. **One focal point.** Decide what the user should see first and give emphasis only to that: put it first, give it the
-   only `accent` tone, or make it a `stat`. Emphasis is relative; every additional tone, card, or bold word weakens it.
-   Quiet what competes before making the focal point louder.
+The purpose principles are in `SKILL.md`: explain with structure, not text; find the shape of the content; one focal
+point; each fact once. These follow from them for how a page looks.
+
+1. **For each part, know the one thing it says before picking its form.** "We chose plan B because of cost", "two of
+   five workstreams are late", "the logs go through the gateway". Then choose the form a first-time reader gets
+   fastest. A box is right only when the content really is a separate unit.
+2. **Emphasis is relative.** Give it to the focal point only: put it first, give it the only `accent` tone, or make it a
+   `stat`. Every additional tone, card, or bold word weakens it; quiet what competes before making the focal point louder.
 3. **Same role, same look; different role, clearly different.** Peers (three options, four KPIs) get the same component
    side by side. Things with different roles must not be laid out as identical boxes in a grid just to fill the width.
-4. **Group by order and space before boxes.** Related lines belong in one block, not one card each. A section of plain
-   bullets in `text` groups as well as a `list` does, without adding another box.
+4. **Group by position and space before boxes.** Related things belong together in one block; nearness, alignment, and
+   order group them without adding another box.
 5. **Use the smallest difference that works.** Prefer bold in text over a tone, a tone over a new block, one marked cell
    over a colored table. Most blocks need no tone.
-6. **The point survives a glance.** The user glances at the Canvas while listening. In about three seconds they should get
-   where the meeting is and what was decided. Put the conclusion or current focus at the top, details below.
 
-## Choosing the form
+## What each form conveys
 
-| What you want to show | Form |
+A vocabulary, not a mapping: combine forms, and choose by what the reader must get from that part of the page.
+
+| Form | What it conveys |
 | --- | --- |
-| The current topic, the question on the table, or the conclusion | one `card` with `tone: accent` at the top, or `text` when it is a single sentence |
-| A few real numbers (counts, amounts, dates left) | `stat`, two to four in a `row` |
-| Items with two or more attributes (action items with owner and due date, risks with impact, terms with meaning) | `table` |
-| A comparison of options against criteria | `table`, options as columns, criteria as rows; bold the chosen option or the deciding cell |
-| A plain set of points with no attributes | `text` with `- ` bullets, or a `card` with a head and bullets when it needs to stand apart |
-| A sequence (agenda progress, steps, incident timeline) | `list` (numbered marks), or the timeline recipe for connected, equally spaced steps with timestamp labels; compare durations in a table with explicit start, end, and elapsed time |
-| A schedule over weeks or months (plan, migration, who does what when) | `gantt` (`charts.md`) |
-| Numbers to compare (per month, per team, plan against actual) | `bars` (`charts.md`); a single ratio can be a `stat` with `unit: "%"` |
-| A system architecture, data flow, request path, or who hands what to whom | a `row` with `arrows` for a straight sequence of up to about 5 steps, otherwise a `frame` (`diagrams.md`) |
-| Positioning on two axes (impact vs. effort, urgency vs. importance) | the matrix recipe |
-| Proportions or progress against a total | `bars` with `"max": 100` and `"horizontal": true` |
-| Status of the whole meeting or a section ("合意済み", "要確認") | one `label` |
-| Commands, queries, or configuration that came up | `code` |
+| `frame` (cards, labels, `box`, `arrow`; `diagrams.md`) | Parts and how they connect or group: who hands what to whom, a system, a question and its branches, items gathered by state |
+| `row` with `"arrows": true` | A straight sequence of a few steps, and where in it we are |
+| `gantt` (`charts.md`) | When things happen, against today |
+| `bars` (`charts.md`) | Amounts compared; with `"max": 100` and `"horizontal": true`, progress against a total |
+| the matrix recipe (`html-recipes.md`) | Position on two axes |
+| the timeline recipe (`html-recipes.md`) | Events in order with timestamp labels, equally spaced (order, not elapsed time) |
+| `stat` | One real number that matters (a count, an amount, days left) |
+| `table` | Rows that truly share columns: an owner and a due date per task, criteria per option, a meaning per term |
+| `list` | Points with a mark or number beside each |
+| `text` | A sentence or a few plain points, with no surface |
+| `card` | One separate unit that must stand apart |
+| `label` | A state word ("合意済み", "要確認") |
+| `code` | Commands, queries, or configuration that came up |
 
-## Habits that make a Canvas a pile of boxes
+## Signs a page tells instead of explains
 
-When you find one of these, ask whether it helps this page; remove it if it does not.
+When you find one of these, ask whether it helps this page; change it if it does not.
 
-- Every point in its own `card`, each with a one-line text. Merge them into one `text`, `list`, or `table`.
-- A `grid` of cards with different roles (decisions, risks, next steps) side by side. Stack them, in the order the reader
-  needs them, or turn them into one table.
+- A page of tables and paragraphs, one under another, often holding the same items again from another side (status,
+  open points, decisions). Ask what shape those items have together, and show it once.
+- A table with a column of full sentences (`内容`, `ここまでの話`). It is a paragraph in a grid.
+- Every point in its own `card`, each with a one-line text.
+- A `grid` of cards with different roles (decisions, risks, next steps) side by side.
 - A `tone` on every block, or a category color legend (risks always orange, decisions always green). Color then means
   nothing, and nothing stands out. Keep `positive`, `caution`, and `critical` for states that changed or need attention.
-- `stat` for something that is not a number ("Status: OK", "Owner: Sato"). Use `label` or a table cell.
+- `stat` for something that is not a number ("Status: OK", "Owner: Sato").
 - A head that restates what the content already shows ("Summary", "Details", "Information").
-- The same fact in two blocks, such as a decision both in `now` and in `decisions`. Move it when it is settled.
-- Boxes and `→` characters drawn in `html`, or a `row` of cards without `arrows`, to show a flow. Use `arrows` or a
-  `frame`, whose arrows attach to the boxes.
+- The same fact in two blocks, such as a decision both in `now` and in `decisions`.
+- Boxes and `→` characters drawn in `html`, or a `row` of cards without `arrows`, to show a flow. Arrows in `row` and
+  `frame` attach to the boxes.
 - Emoji, uppercase English headings ("KEY POINTS"), long dashes, and empty phrases ("seamless", "next-generation").
-- Long paragraphs that retell the conversation. Write your own short summary; detail lives in the transcript.
-- Blocks left behind with nothing current in them. Delete them.
+- Long paragraphs that retell the conversation.
+- Blocks left behind with nothing current in them.
 
 ## Keeping it readable as it grows
 
@@ -95,7 +98,7 @@ When you find one of these, ask whether it helps this page; remove it if it does
   break pages between top-level blocks.
 - Aim for about 4 to 10 top-level blocks. When a section grows past about 8 items, summarize or split it, and move
   settled items down or out.
-- Keep the order stable during a meeting so the user's eye finds the same section in the same place. Move a block only
-  when its importance changes, such as a closed topic moving below the open ones.
+- Between rebuilds, keep the order stable so the user's eye finds the same part in the same place. Move a block only
+  when its importance changes, such as a closed topic moving below the open ones. When the structure itself stops
+  fitting, rebuild the page (`SKILL.md`, Update it) rather than stacking more blocks on it.
 - When a block changes form (a list that now needs owners), upsert it with the same `id` and the new type.
-- Write in the meeting's language. Keep names, products, and numbers exact; mark guesses as unconfirmed.

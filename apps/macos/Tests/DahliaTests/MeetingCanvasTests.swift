@@ -366,7 +366,7 @@ import WebKit
                     count += 1
                 }
             }
-            #expect(count == 15)
+            #expect(count == 16)
         }
 
         @Test
