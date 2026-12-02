@@ -106,6 +106,29 @@
             """) as? Bool == true)
         }
 
+        @Test(arguments: [0.5, 1.0])
+        func compactBarOnlyChartsStayAboveTheirCaption(height: Double) async throws {
+            let body: [String: Any] = ["title": "Compact bars", "body": [["type": "stack", "gap": 0, "items": [
+                ["type": "bars", "h": height, "items": [["A", 3]]],
+                ["type": "text", "text": "Caption", "align": "center"],
+            ]]]]
+            let harness = Harness()
+            defer { harness.stop() }
+            #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
+            try await harness.apply(order: ["one"], pages: [["id": "one", "body": body]], reset: true)
+            #expect(try await harness.evaluate("""
+            (() => {
+                const chart = document.querySelector('.bars');
+                const bounds = chart.getBoundingClientRect();
+                const caption = chart.nextElementSibling.getBoundingClientRect();
+                const content = [...chart.querySelectorAll('.bar, .name, .value')].map(node => node.getBoundingClientRect());
+                return Math.abs(bounds.height - \(height * 72)) < 1 && !chart.querySelector('.line-band')
+                    && chart.querySelector('.bar').getBoundingClientRect().height > 0
+                    && content.every(r => r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1 && r.bottom <= caption.top + 1);
+            })()
+            """) as? Bool == true)
+        }
+
         @Test(arguments: [1.0, 1.25, 1.5], [false, true])
         func compactComboChartsPreserveBothDataSeries(height: Double, labelled: Bool) async throws {
             var trend: [String: Any] = ["values": [2, 5]]

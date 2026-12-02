@@ -117,8 +117,9 @@ svg.arrows { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible;
 .page .vertical .plot { display: flex; height: 180px; padding-top: 16px; box-sizing: border-box; }
 /* Share the authored height after fixed labels. Protect actual data, not just padding and the axis rule. */
 .page .vertical.sized-chart { gap: 0; }
-/* 16px value-label space + 1px axis rule + 8px of bars. */
-.page .vertical.sized-chart > .plot { flex: 3 1 25px; min-height: 25px; }
+.page .vertical.sized-chart > .plot { flex: 1 1 180px; min-height: 16px; }
+/* Combo charts protect 16px value-label space + 1px axis rule + 8px of bars. */
+.page .vertical.sized-chart:has(> .line-band) > .plot { flex: 3 1 25px; min-height: 25px; }
 /* Prefer 8px of trend beyond the 22px/6px insets; compact charts may yield down to 1px. */
 .page .vertical.sized-chart > .line-band { flex: 1 1 36px; min-height: 29px; }
 .page .vertical.sized-chart > .legend, .page .vertical.sized-chart > .bars-label, .page .vertical.sized-chart > .names { flex: none; }
