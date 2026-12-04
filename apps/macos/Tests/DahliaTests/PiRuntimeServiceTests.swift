@@ -218,7 +218,7 @@ import os
             }
         }
 
-        @Test
+        @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://old.cloud.databricks.com")!)]))
         func substituteSkipsFailedModelsAndSignedOutProviders() async {
             let pi = Self.runtime(models: [
                 TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-haiku-5-5"),
@@ -250,20 +250,37 @@ import os
             #expect(nothingLeft == nil)
         }
 
-        @Test
+        @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://old.cloud.databricks.com")!)]))
         func imageSubstituteResolvesAliasesAmongImageModels() async {
             let pi = Self.runtime(models: [
                 TestPiTransport.model(provider: "openai", id: "shared", input: ["text"]),
                 TestPiTransport.model(provider: "old.cloud.databricks.com", id: "shared"),
                 TestPiTransport.model(provider: "old.cloud.databricks.com", id: "other"),
-                TestPiTransport.model(provider: "available.cloud.databricks.com", id: "usable"),
+                TestPiTransport.model(provider: "openai", id: "gpt-test"),
             ], summary: [])
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
 
             let substitute = await pi.service.substituteModel(
                 for: [.init(model: "shared", signInFailed: true)], requiresImageInput: true
             )
-            #expect(substitute == "available.cloud.databricks.com/usable")
+            #expect(substitute == "openai/gpt-test")
+        }
+
+        @Test(
+            .providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]),
+            arguments: [false, true], [false, true]
+        )
+        func automaticSubstituteStaysWithinAccountProviders(requiresImages: Bool, hasOwnCandidate: Bool) async {
+            let pi = Self.runtime(models: [
+                TestPiTransport.model(provider: "own.cloud.databricks.com", id: "saved"),
+                TestPiTransport.model(provider: "legacy.cloud.databricks.com", id: "unselected"),
+            ] + (hasOwnCandidate ? [TestPiTransport.model(provider: "openai", id: "gpt-test")] : []), summary: [])
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+
+            let substitute = await pi.service.substituteModel(
+                for: [.init(model: "own.cloud.databricks.com/saved", signInFailed: true)], requiresImageInput: requiresImages
+            )
+            #expect(substitute == (hasOwnCandidate ? "openai/gpt-test" : nil))
         }
 
         struct TokenFailure: Error, Equatable {}

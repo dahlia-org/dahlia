@@ -830,7 +830,7 @@ actor PiRuntimeService {
         return try Self.jsonObjectText(result.get())
     }
 
-    /// A model to run instead of saved ones that could not run: the first listed, on the account's own providers first,
+    /// A model to run instead of saved ones that could not run: the first listed on the account's own providers,
     /// that is none of them and on no provider whose sign-in failed. The saved settings stay as they are.
     func substituteModel(for failures: [GenerationModelFallback.Failure], requiresImageInput: Bool) async -> String? {
         guard let listedModels = try? await models() else { return nil }
@@ -839,10 +839,11 @@ actor PiRuntimeService {
             GenerationModelFallback.Failure(model: Self.matchingModel($0.model, in: models)?.model ?? $0.model, signInFailed: $0.signInFailed)
         }
         let signedOut = Set(failures.filter(\.signInFailed).map { $0.model.prefix { $0 != "/" } })
-        return Self.ownProvidersFirst(models.filter { model in
-            !failures.contains { $0.model == model.model }
+        return models.first { model in
+            PiProviderConfiguration.isOwnProvider(model.model.prefix { $0 != "/" })
+                && !failures.contains { $0.model == model.model }
                 && !signedOut.contains(model.model.prefix { $0 != "/" })
-        }, \.first)?.model
+        }?.model
     }
 
     /// Matches a `provider/id` reference exactly, or a Codex-era bare model name by its ID suffix

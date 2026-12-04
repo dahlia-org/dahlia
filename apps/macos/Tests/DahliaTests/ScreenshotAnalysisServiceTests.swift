@@ -8,12 +8,15 @@ import Foundation
 
     @MainActor
     struct ScreenshotAnalysisServiceTests {
-        @Test
-        func invalidCaptionUsesTheConfiguredFallbackWithTheSameImage() async throws {
+        @Test(arguments: ["openai", "legacy.cloud.databricks.com"])
+        func invalidCaptionUsesTheConfiguredFallbackWithTheSameImage(fallbackProvider: String) async throws {
             let screenshotID = UUID.v7()
             let log = TestPiTransportLog()
             let pi = TestPiRuntime.generating(
-                models: ["primary", "fallback"].map { TestPiTransport.model(provider: "openai", id: $0) },
+                models: [
+                    TestPiTransport.model(provider: "openai", id: "primary"),
+                    TestPiTransport.model(provider: fallbackProvider, id: "fallback"),
+                ],
                 replyForModel: { model in
                     let caption = model == "openai/primary" ? "   " : "A chart"
                     return #"{"screenshots":[{"screenshot_id":"\#(screenshotID)","ocr_text":"Revenue","caption":"\#(caption)"}]}"#
@@ -25,12 +28,12 @@ import Foundation
                     imageData: Data([1]),
                     mimeType: "image/png",
                     model: "openai/primary",
-                    fallbackModel: "openai/fallback"
+                    fallbackModel: "\(fallbackProvider)/fallback"
                 ),
             ])
 
             #expect(result.first?.caption == "A chart")
-            #expect(pi.argument(after: "--model") == "openai/fallback")
+            #expect(pi.argument(after: "--model") == "\(fallbackProvider)/fallback")
             #expect(pi.argument(after: "--thinking") == "low")
             let transports = log.all
             try #require(transports.count == 3)
