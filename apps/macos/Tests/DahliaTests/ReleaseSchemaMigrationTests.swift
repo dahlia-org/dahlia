@@ -7,7 +7,7 @@
     @testable import Dahlia
 
     struct ReleaseSchemaMigrationTests {
-        /// Migration identifiers shipped through v2.0.0, in registration order.
+        /// Migration identifiers shipped through v2.0.3, in registration order.
         /// Release preparation appends newly shipped identifiers. Never edit existing entries to make this pass:
         /// a mismatch means a shipped migration was renamed, reordered, or removed.
         private static let shippedMigrationIdentifiers = [
@@ -42,6 +42,7 @@
             "v71_meetingCanvases",
             "v72_agentTaskSettlement",
             "v73_agentTimers",
+            "v74_artifacts",
         ]
 
         @Test
