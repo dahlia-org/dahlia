@@ -255,7 +255,7 @@ import Synchronization
                     ),
                 ],
                 now: Date(timeIntervalSince1970: 1_776_384_000),
-                daysAhead: 7
+                until: Date(timeIntervalSince1970: 1_776_384_000 + 7 * 86400)
             )
 
             let queryItemsByRequest = try requestRecorder.requests.map { request in
@@ -266,6 +266,39 @@ import Synchronization
             // The Databricks connection proxy forwards only the last of repeated query parameters.
             #expect(queryItemsByRequest.allSatisfy { !$0.contains { $0.name == "eventTypes" } })
             #expect(events.map(\.platformId) == ["meeting", "ooo", "untyped"])
+        }
+
+        @Test func liveRangeKeepsTheLastHourAcrossSpringDST() async throws {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+            let from = try Date("2027-03-01T12:00:00-08:00", strategy: .iso8601)
+            let to = from.addingTimeInterval(14 * 86400)
+            let response = Data(
+                #"{"items":[{"id":"last-hour","start":{"dateTime":"2027-03-15T12:30:00-07:00"},"end":{"dateTime":"2027-03-15T12:45:00-07:00"}}]}"#
+                    .utf8
+            )
+            let recorder = RequestRecorderURLProtocol(responseBodiesByPageToken: ["": response])
+            let host = "dst-\(UUID().uuidString.lowercased()).example"
+            let transport = makeRecordingSession(recorder: recorder, host: host)
+            defer {
+                transport.invalidateAndCancel()
+                RecordingURLProtocol.recorders.withLock { $0[host] = nil }
+            }
+            let client = GoogleCalendarAPIClient(session: transport, calendar: calendar)
+            let events = try await client.fetchUpcomingEvents(
+                session: GoogleSession(
+                    account: .init(id: "1", displayName: "Test", email: "test@example.com"),
+                    accessToken: "token",
+                    grantedScopes: GoogleOAuthScope.calendar,
+                    apiBaseURL: #require(URL(string: "https://\(host)/"))
+                ),
+                calendars: [.init(id: "primary", title: "Primary", colorHex: nil, isPrimary: true)],
+                now: from, until: to
+            )
+            let request = try #require(recorder.requests.first?.url)
+            let query = try #require(URLComponents(url: request, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(query.first { $0.name == "timeMax" }?.value == to.ISO8601Format())
+            #expect(events.map(\.platformId) == ["last-hour"])
         }
 
         @Test

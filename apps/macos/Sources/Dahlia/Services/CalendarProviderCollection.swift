@@ -9,8 +9,11 @@ protocol CalendarConnectionStore: CalendarEventSourceStore {
     var state: CalendarConnectionState { get }
     var lastErrorMessage: String? { get }
     var hasFetchedEvents: Bool { get }
+    var readRevision: UInt64 { get }
     var connectionStatePublisher: AnyPublisher<CalendarConnectionState, Never> { get }
     func setActive(_ active: Bool)
+    /// Reads the selected calendars for any range now, without changing the projection.
+    func events(from start: Date, to end: Date) async throws -> [CalendarEvent]
 }
 
 @MainActor
@@ -30,6 +33,7 @@ final class CalendarProviderCollection: ObservableObject, CalendarEventSourceSto
     private var subscriptions: [String: Set<AnyCancellable>] = [:]
     private var observers: Set<AnyCancellable> = []
     private var catalogRevision = 0
+    private var readGeneration = 0
     private var didLoadCatalog = false
     private var isActive = false
     private let defaults: UserDefaults
@@ -74,6 +78,7 @@ final class CalendarProviderCollection: ObservableObject, CalendarEventSourceSto
     func reloadConnections() async {
         guard isActive else { return }
         catalogRevision += 1
+        readGeneration += 1
         let revision = catalogRevision
         do {
             let catalog = try await loadConnections()
@@ -117,6 +122,7 @@ final class CalendarProviderCollection: ObservableObject, CalendarEventSourceSto
 
     func setEnabled(_ enabled: Bool, for id: String) {
         guard let store = stores[id] else { return }
+        readGeneration += 1
         if enabled { enabledIDs.insert(id) } else { enabledIDs.remove(id) }
         defaults.set(Array(enabledIDs).sorted(), forKey: Self.enabledConnectionsKey)
         store.setActive(enabled)
@@ -140,6 +146,31 @@ final class CalendarProviderCollection: ObservableObject, CalendarEventSourceSto
     var hasLoadedConnection: Bool { enabledIDs.contains { states[$0] == .loaded } }
     var successfullyLoadedProviderIDs: Set<String> {
         catalogError == nil ? Set(enabledIDs.filter { states[$0] == .loaded && stores[$0]?.hasFetchedEvents == true }) : []
+    }
+
+    struct ReadRevision: Equatable {
+        var generation: Int
+        var stores: [String: UInt64]
+    }
+
+    var readRevision: ReadRevision {
+        ReadRevision(generation: readGeneration, stores: Dictionary(uniqueKeysWithValues: enabledIDs.compactMap { id in
+            stores[id].map { (id, $0.readRevision) }
+        }))
+    }
+
+    /// Reads each enabled connection now, independently of the display cache's last refresh.
+    func events(from start: Date, to end: Date) async -> (events: [CalendarEvent], providers: Set<String>) {
+        let revision = readRevision
+        var result: (events: [CalendarEvent], providers: Set<String>) = ([], [])
+        for id in enabledIDs.sorted() {
+            guard !Task.isCancelled, revision == readRevision else { return ([], []) }
+            guard let events = try? await stores[id]?.events(from: start, to: end) else { continue }
+            result.events += events.map { $0.scoped(to: id) }
+            result.providers.insert(id)
+        }
+        guard !Task.isCancelled, revision == readRevision else { return ([], []) }
+        return result
     }
 
     var loadedEvents: [CalendarEvent] {

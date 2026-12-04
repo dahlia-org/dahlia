@@ -102,6 +102,75 @@ import GRDB
             #expect(AgentCalendarSnapshot.current(enabledSources: [.google], providers: collection).selectedProviders?.isEmpty == true)
         }
 
+        @Test func liveReadAttemptsProvidersWhoseDisplayRefreshFailed() async throws {
+            let provider = connection()
+            let store = Store(events: [event("live")], state: .failed)
+            store.hasFetchedEvents = false
+            let collection = CalendarProviderCollection(
+                defaults: defaults(enabling: [provider]),
+                observesChanges: false,
+                loadConnections: { [provider] },
+                makeStore: { _ in store }
+            )
+            await collection.activateAfterAccountMigration()
+            let snapshot = AgentCalendarSnapshot.current(enabledSources: [.google], providers: collection)
+            #expect(snapshot.successfulProviders.isEmpty)
+            let fetch = try #require(snapshot.fetchEvents)
+            let result = await fetch(Date(timeIntervalSince1970: 0), Date(timeIntervalSince1970: 3000))
+            #expect(result.events.map(\.platformId) == ["live"])
+            #expect(result.providers == [provider.id])
+            #expect(collection.successfullyLoadedProviderIDs.isEmpty)
+        }
+
+        @Test(arguments: ["disable", "delete", "reenable", "cancel"])
+        func liveReadRejectsResultsAfterConnectionChanges(change: String) async {
+            let provider = connection()
+            let store = Store(events: [event("stale")])
+            store.blocksReads = true
+            var catalog = [provider]
+            let collection = CalendarProviderCollection(
+                defaults: defaults(enabling: [provider]),
+                observesChanges: false,
+                loadConnections: { catalog },
+                makeStore: { _ in store }
+            )
+            await collection.activateAfterAccountMigration()
+            let read = Task { await collection.events(from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 3000)) }
+            await store.waitUntilReadStarts()
+            if change == "delete" {
+                catalog = []
+                await collection.reloadConnections()
+            } else if change == "cancel" {
+                read.cancel()
+            } else {
+                collection.setEnabled(false, for: provider.id)
+                if change == "reenable" { collection.setEnabled(true, for: provider.id) }
+            }
+            store.finishRead()
+            let result = await read.value
+            #expect(result.events.isEmpty && result.providers.isEmpty)
+        }
+
+        @Test func liveReadRejectsAnEarlierProvidersResultWhenItsSelectionChanges() async {
+            let catalog = [connection(), connection()].sorted { $0.id < $1.id }
+            let first = Store(events: [event("first")])
+            let last = Store(events: [event("last")])
+            last.blocksReads = true
+            let collection = CalendarProviderCollection(
+                defaults: defaults(enabling: catalog),
+                observesChanges: false,
+                loadConnections: { catalog },
+                makeStore: { $0.id == catalog[0].id ? first : last }
+            )
+            await collection.activateAfterAccountMigration()
+            let read = Task { await collection.events(from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 3000)) }
+            await last.waitUntilReadStarts()
+            first.readRevision += 1
+            last.finishRead()
+            let result = await read.value
+            #expect(result.events.isEmpty && result.providers.isEmpty)
+        }
+
         @Test
         func displayMergesProviderRostersWhileLinkedMeetingsKeepOneLiveCopy() async throws {
             let catalog = [connection(), connection()]
@@ -404,8 +473,12 @@ import GRDB
         @Published var upcomingEvents: [CalendarEvent]
         var lastErrorMessage: String? { state == .failed ? "Failed" : nil }
         var hasFetchedEvents = true
+        var readRevision: UInt64 = 0
         var active = true
         var refreshCount = 0
+        var blocksReads = false
+        private var readStarted: CheckedContinuation<Void, Never>?
+        private var pendingRead: CheckedContinuation<Void, Never>?
         let blocksRefresh: Bool
         private var started: CheckedContinuation<Void, Never>?
         private var pending: CheckedContinuation<CalendarConnectionState, Never>?
@@ -421,6 +494,28 @@ import GRDB
         }
 
         func setActive(_ active: Bool) { self.active = active }
+        func events(from start: Date, to end: Date) async throws -> [CalendarEvent] {
+            let events = upcomingEvents.filter { $0.startDate < end && $0.endDate > start }
+            if blocksReads {
+                await withCheckedContinuation { continuation in
+                    pendingRead = continuation
+                    readStarted?.resume()
+                    readStarted = nil
+                }
+            }
+            return events
+        }
+
+        func waitUntilReadStarts() async {
+            if pendingRead != nil { return }
+            await withCheckedContinuation { readStarted = $0 }
+        }
+
+        func finishRead() {
+            pendingRead?.resume()
+            pendingRead = nil
+        }
+
         func refreshIfNeeded(force _: Bool) async {
             refreshCount += 1
             if blocksRefresh {

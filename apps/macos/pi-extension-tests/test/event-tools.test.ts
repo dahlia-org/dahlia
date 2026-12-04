@@ -218,7 +218,7 @@ test('calendar replies show the preview for approval and carry only its revision
     return { success: true };
   }, async (_ctx, _name, payload) => { approvals.push(payload); });
   const respond = registered.find(tool => tool.name === 'calendar_event_respond');
-  const input = { provider: 'MacOSCalendar', event_id: 'invite', response: 'accepted' };
+  const input = { provider: 'MacOSCalendar', event_id: 'invite', event_start: event.start, response: 'accepted' };
   const refused = await respond.execute('call', input, undefined, undefined, {});
   assert.equal(refused.isError, true);
   assert.equal(approvals.length, 0);

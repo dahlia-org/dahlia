@@ -14,7 +14,10 @@ import Foundation
             let first = CalendarProviderConnection(provider: .google(connectionID: .v7()), service: .googleCalendar, displayName: "First")
             let second = CalendarProviderConnection(provider: .databricks(connectionID: .v7()), service: .googleCalendar, displayName: "Second")
             defaults.set("[\"one\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).google.\(first.provider.connectionID.uuidString)")
-            defaults.set("[\"two\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).databricks.\(second.provider.connectionID.uuidString)")
+            defaults.set(
+                "[\"two\"]",
+                forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).databricks.\(second.provider.connectionID.uuidString)"
+            )
             defaults.set([first.id], forKey: CalendarProviderCollection.enabledConnectionsKey)
             let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [first, second] }) {
                 GoogleCalendarStore(
@@ -1582,7 +1585,7 @@ private func calendarEvent(id: String, calendarID: String = "primary") -> Calend
 }
 
 @MainActor
-private final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
+final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
     var isConfigured: Bool
     private let previousSignInResult: Bool
     var suspendsPreviousSignIn = false
@@ -1682,37 +1685,7 @@ private final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
 }
 
 @MainActor
-private final class MockGoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
-    private let calendarsResult: Result<[CalendarListItem], Error>
-    private let eventsResult: Result<[CalendarEvent], Error>
-    private(set) var fetchEventsCallCount = 0
-
-    init(
-        calendars: [CalendarListItem] = [],
-        events: [CalendarEvent] = [],
-        eventsResult: Result<[CalendarEvent], Error>? = nil
-    ) {
-        calendarsResult = .success(calendars)
-        self.eventsResult = eventsResult ?? .success(events)
-    }
-
-    func fetchCalendarList(session _: GoogleSession) async throws -> [CalendarListItem] {
-        try calendarsResult.get()
-    }
-
-    func fetchUpcomingEvents(
-        session _: GoogleSession,
-        calendars _: [CalendarListItem],
-        now _: Date,
-        daysAhead _: Int
-    ) async throws -> [CalendarEvent] {
-        fetchEventsCallCount += 1
-        return try eventsResult.get()
-    }
-}
-
-@MainActor
-private final class ControllableGoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
+final class ControllableGoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
     private let initialEvents: [CalendarEvent]
     var suspendsCalendarList: Bool
     var suspendsAllEvents = false
@@ -1744,7 +1717,7 @@ private final class ControllableGoogleCalendarAPIClient: GoogleCalendarAPIClient
         session _: GoogleSession,
         calendars: [CalendarListItem],
         now _: Date,
-        daysAhead _: Int
+        until _: Date
     ) async throws -> [CalendarEvent] {
         fetchEventsCallCount += 1
         eventCalendars.append(calendars)
