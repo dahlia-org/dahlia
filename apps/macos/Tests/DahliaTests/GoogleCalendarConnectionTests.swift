@@ -101,7 +101,7 @@ import Foundation
             session _: GoogleSession,
             calendars: [CalendarListItem],
             now: Date,
-            daysAhead _: Int
+            until _: Date
         ) async throws -> [CalendarEvent] {
             if suspends {
                 await withCheckedContinuation { continuation in

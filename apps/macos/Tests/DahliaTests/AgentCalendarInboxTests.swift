@@ -129,7 +129,9 @@
                 )
             }
             try service.dbQueue.write { db in
-                for original in originals { try original.insert(db) }
+                for original in originals {
+                    try original.insert(db)
+                }
             }
             switch edit {
             case "disable": source.enabled = false
@@ -140,10 +142,10 @@
             }
             try service.saveSource(source, now: now)
             let retained = originals.filter { $0.occurredAt <= now || $0.handledAt != nil || $0.sourceID == nil }
-            #expect(Set(try service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
+            #expect(try Set(service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
             // Always-on was paused until after the old due time; a failed provider refresh must not revive a reservation.
             try service.reconcileCalendar(.init(selectedProviders: ["provider-a"]), now: now.addingTimeInterval(7200))
-            #expect(Set(try service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
+            #expect(try Set(service.recentEvents().map(\.id)) == Set(retained.map(\.id)))
         }
 
         @Test(arguments: [false, true], [(0, false), (0, true), (40, false), (40, true)])
@@ -210,8 +212,12 @@
                 return event
             }
             let short = AgentInboxService.agendaNote(L10n.agentCalendarDailyAgenda, "Check.", Array(events.prefix(2)), showsDate: false, calendar)
-            #expect(short == [L10n.agentCalendarDailyAgenda(2), "- \(L10n.agentCalendarAllDay) \(events[0].title)",
-                              "- 08:10 \(events[1].title)", "Check."].joined(separator: "\n"))
+            #expect(short == [
+                L10n.agentCalendarDailyAgenda(2),
+                "- \(L10n.agentCalendarAllDay) \(events[0].title)",
+                "- 08:10 \(events[1].title)",
+                "Check.",
+            ].joined(separator: "\n"))
             let long = AgentInboxService.agendaNote(L10n.agentCalendarWeeklyAgenda, "Check.", events.reversed(), showsDate: true, calendar)
             #expect(long.count <= AgentInboxService.noteLimit && long.hasPrefix(L10n.agentCalendarWeeklyAgenda(40)))
             #expect(long.contains("- 1/15 \(L10n.agentCalendarAllDay) \(events[0].title)\n- 1/15 08:10 \(events[1].title)"))
@@ -254,7 +260,10 @@
         @Test(arguments: [false, true])
         func deselectedProvidersCancelSignalsWhileFetchFailuresRetainThem(disabled: Bool) throws {
             let (service, _) = try service()
-            try service.reconcileCalendar(.init(events: [event(start: now.addingTimeInterval(4 * 3600))], successfulProviders: ["provider-a"]), now: now)
+            try service.reconcileCalendar(
+                .init(events: [event(start: now.addingTimeInterval(4 * 3600))], successfulProviders: ["provider-a"]),
+                now: now
+            )
             #expect(try service.recentEvents().count == 1)
             try service.reconcileCalendar(.init(selectedProviders: disabled ? [] : ["provider-a"]), now: now.addingTimeInterval(3 * 3600))
             #expect(try service.recentEvents().count == (disabled ? 0 : 1))
@@ -424,7 +433,7 @@
             try service.reconcileCalendar(snapshot, now: at.addingTimeInterval(-60), calendar: tokyo)
             #expect(try service.recentEvents().isEmpty)
             try service.reconcileCalendar(snapshot, now: at, calendar: tokyo)
-            #expect(Set(try service.recentEvents().compactMap(\.key)) == ["daily:2027-01-18", "weekly:2027-W03"])
+            #expect(try Set(service.recentEvents().compactMap(\.key)) == ["daily:2027-01-18", "weekly:2027-W03"])
         }
 
         @Test func pausedSourceReconcilesEligibilityWithoutIssuingSignals() throws {
@@ -589,6 +598,42 @@
                 .allows("schedule"))
         }
 
+        @Test func calendarReadsQueryTheCalendarsBeyondTheCachedWeek() async throws {
+            let future = event("future", start: now.addingTimeInterval(40 * 86400))
+            let failed = event("failed", provider: "provider-b", start: now.addingTimeInterval(40 * 86400))
+            var snapshot = AgentCalendarSnapshot(
+                successfulProviders: ["provider-a", "provider-b"],
+                providers: [.init(id: "provider-a", name: "Work"), .init(id: "provider-b", name: "Home")]
+            )
+            // The cache holds nothing for that week; provider-b fails to load at the call.
+            snapshot.fetchEvents = { start, end in
+                ([future, failed].filter { $0.startDate < end && $0.endDate > start }, ["provider-a"])
+            }
+            let chat = PiChatService(calendarSnapshot: { [snapshot] in snapshot })
+            let from = now.addingTimeInterval(35 * 86400)
+            let range: [String: JSONValue] = [
+                "from": .string(from.ISO8601Format()), "to": .string(from.addingTimeInterval(14 * 86400).ISO8601Format()),
+            ]
+            let list = try await chat.calendarTool("calendar_event_list", args: range, now: now).objectValue
+            #expect(list?["events"]?.arrayValue?.map { $0.objectValue?["event_id"] } == [.string("future")])
+            #expect(list?["providers"]?.arrayValue?.map { $0.objectValue?["loaded"] } == [.bool(true), .bool(false)])
+            let busy = try await chat.calendarTool("calendar_freebusy_query", args: range, now: now).objectValue?["busy"]?.arrayValue
+            #expect(busy?.count == 1)
+            // Without `to`, the range is 14 days: the event ten days after `from` is listed.
+            let tenDaysBefore = future.startDate.addingTimeInterval(-10 * 86400).ISO8601Format()
+            let byDefault = try await chat.calendarTool("calendar_event_list", args: ["from": .string(tenDaysBefore)], now: now).objectValue
+            #expect(byDefault?["events"]?.arrayValue?.count == 1)
+            let got = try await chat.calendarTool("calendar_event_get", args: [
+                "provider": .string("provider-a"), "event_id": .string("future"), "start": .string(future.startDate.ISO8601Format()),
+            ], now: now)
+            #expect(got.objectValue?["event"]?.objectValue?["event_id"] == .string("future"))
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await chat.calendarTool("calendar_event_list", args: [
+                    "from": .string(from.ISO8601Format()), "to": .string(from.addingTimeInterval(32 * 86400).ISO8601Format()),
+                ], now: now)
+            }
+        }
+
         @Test func freeEventsStayListedWithoutBlockingTime() async throws {
             let snapshot = AgentCalendarSnapshot(events: [
                 event("free", start: now.addingTimeInterval(900), isFree: true),
@@ -729,6 +774,28 @@
             }
         }
 
+        @Test(arguments: ["calendar_event_update", "calendar_event_delete", "calendar_event_respond"])
+        func futureMovedOccurrenceWritesCarryTheListedStart(tool: String) async throws {
+            let listedStart = now.addingTimeInterval(40 * 86400)
+            let future = event("series::1800000000", start: listedStart)
+            let writer = CalendarWriterSpy(event: future)
+            let apple = CalendarEventPlatform.macOSCalendar
+            let chat = PiChatService(calendarSnapshot: { .init(providers: [.init(
+                id: apple, name: "Apple Calendar",
+                calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
+            )]) }, calendarWriter: writer)
+            let replacementStart = listedStart.addingTimeInterval(3600)
+            let args: [String: JSONValue] = [
+                "provider": .string(apple), "event_id": .string(future.platformId),
+                "event_start": .string(listedStart.ISO8601Format()), "start": .string(replacementStart.ISO8601Format()),
+                "response": .string("accepted"),
+            ]
+            let preview = try await chat.calendarTool(tool, args: args, checkOnly: true)
+            _ = try await chat.calendarTool(tool, args: args, approvedRevision: preview.objectValue?["revision"]?.stringValue)
+            #expect(await writer.lookupStarts == [listedStart, listedStart])
+            if tool == "calendar_event_update" { #expect(await writer.savedStart == replacementStart) }
+        }
+
         @Test func calendarReplyRejectsChangesOutsideTheCompactPreview() async throws {
             let notes = String(repeating: "a", count: 2000)
             let original = event(description: notes + " old", location: "Room A")
@@ -813,6 +880,8 @@
     private actor CalendarWriterSpy: AgentCalendarWriting {
         var event: CalendarEvent
         var calls: [String] = []
+        var lookupStarts: [Date?] = []
+        var savedStart: Date?
 
         init(event: CalendarEvent) { self.event = event }
 
@@ -823,33 +892,40 @@
             return .init(id: calendarID ?? "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)
         }
 
-        func event(_: String, start _: Date?, in _: Set<String>) -> CalendarEvent { event }
+        func event(_: String, start: Date?, in _: Set<String>) -> CalendarEvent {
+            lookupStarts.append(start)
+            return event
+        }
 
         func save(
             _ change: AgentCalendarChange,
             eventID: String?,
-            start _: Date?,
+            start: Date?,
             calendarID _: String?,
             in calendarIDs: Set<String>,
             validate: @Sendable () throws -> Void
         ) throws -> CalendarEvent {
             try validate()
+            lookupStarts.append(start)
+            savedStart = change.start
             calls.append("save \(eventID ?? "nil") \(change.title ?? "") \(calendarIDs.sorted())")
             return event
         }
 
-        func delete(_ eventID: String, start _: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
+        func delete(_ eventID: String, start: Date?, in calendarIDs: Set<String>, validate: @Sendable () throws -> Void) throws {
             try validate()
+            lookupStarts.append(start)
             calls.append("delete \(eventID) \(calendarIDs.sorted())")
         }
 
         func respond(
             _ eventID: String,
-            start _: Date?,
+            start: Date?,
             status: CalendarEvent.ResponseStatus,
             in calendarIDs: Set<String>,
             commit: (@Sendable (String) throws -> Void)?
         ) throws -> (event: CalendarEvent, revision: String) {
+            lookupStarts.append(start)
             let revision = try AgentCalendarInvitationRevision(event: event).token()
             if let commit {
                 try commit(revision)

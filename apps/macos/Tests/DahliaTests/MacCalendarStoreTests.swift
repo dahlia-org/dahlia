@@ -11,12 +11,77 @@ import Foundation
         @Test func settingsCatalogReadsSavedMacSelectionWithoutRequestingAccess() {
             let defaults = isolatedUserDefaults()
             defaults.set("[\"mac-selected\"]", forKey: MacCalendarStore.selectedCalendarIDsKey)
-            let store = MacCalendarStore(eventStoreProvider: MockMacCalendarEventStore(authorizationStatus: .denied),
-                                         userDefaults: defaults, storeChangedNotification: nil)
+            let store = MacCalendarStore(
+                eventStoreProvider: MockMacCalendarEventStore(authorizationStatus: .denied),
+                userDefaults: defaults,
+                storeChangedNotification: nil
+            )
             let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [] })
             let result = SettingsCatalog.calendarSelection(providers: providers, macIDs: store.selectedCalendarIDs, macEnabled: false)
             #expect(result.objectValue?["macOS"]?.objectValue?["selectedCalendarIDs"] == .array([.string("mac-selected")]))
             #expect(!store.isAuthorized)
+        }
+
+        @Test func liveReadRecoversFromProjectionFailureAndKeepsExactRange() async throws {
+            let provider = MockMacCalendarEventStore(
+                authorizationStatus: .fullAccess,
+                calendars: [primaryCalendar],
+                eventsResult: .failure(CalendarRefreshTestError.requestFailed)
+            )
+            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            await store.refreshIfNeeded()
+            #expect(store.state == .failed && !store.hasFetchedEvents)
+            await provider.setEventsResult(.success([fixtureEvent]))
+            let from = try Date("2027-03-01T12:00:00-08:00", strategy: .iso8601)
+            let to = from.addingTimeInterval(14 * 86400)
+            let events = try await store.events(from: from, to: to)
+            #expect(events == [fixtureEvent])
+            #expect(await provider.requestedEnd == to)
+            #expect(store.state == .failed && store.upcomingEvents.isEmpty)
+        }
+
+        @Test(arguments: [false, true])
+        func liveReadDoesNotReportUnresolvedSelectedCalendarsAsEmpty(savedSelection: Bool) async throws {
+            let defaults = isolatedUserDefaults()
+            defaults.set(savedSelection ? "[\"\(primaryCalendar.id)\"]" : "[]", forKey: MacCalendarStore.selectedCalendarIDsKey)
+            let provider = MockMacCalendarEventStore(authorizationStatus: .fullAccess, calendars: [primaryCalendar], events: [fixtureEvent])
+            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: defaults, storeChangedNotification: nil)
+            #expect(store.isAuthorized && store.availableCalendars.isEmpty)
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400))
+            }
+            #expect(await provider.snapshot().fetchEventsCallCount == 0)
+            await store.refreshIfNeeded()
+            #expect(try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) == [fixtureEvent])
+        }
+
+        @Test func liveReadSurvivesARoutineProjectionRefresh() async throws {
+            let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
+            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            await store.refreshIfNeeded()
+            let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
+            await provider.waitUntilBlockedEventFetchStarts()
+            await store.refreshIfNeeded(force: true)
+            await provider.resumeBlockedEventFetch()
+            let events = try await read.value
+            #expect(Set(events.map(\.calendarID)) == store.selectedCalendarIDs)
+        }
+
+        @Test(arguments: ["selection", "permission"])
+        func liveReadDiscardsResultsAfterScopeChanges(change: String) async throws {
+            let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
+            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            await store.refreshIfNeeded()
+            let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
+            await provider.waitUntilBlockedEventFetchStarts()
+            if change == "selection" {
+                await store.setCalendarSelection([])?.value
+            } else {
+                await provider.revokeAuthorization()
+                await store.refreshIfNeeded(force: true)
+            }
+            await provider.resumeBlockedEventFetch()
+            await #expect(throws: CancellationError.self) { try await read.value }
         }
 
         @Test
@@ -79,7 +144,7 @@ import Foundation
         }
 
         @Test
-        func previouslyInitializedEmptySelectionRequiresCalendarSelection() async {
+        func previouslyInitializedEmptySelectionRequiresCalendarSelection() async throws {
             let defaults = isolatedUserDefaults()
             defaults.set(true, forKey: MacCalendarStore.didInitializeSelectionKey)
             let provider = MockMacCalendarEventStore(
@@ -102,6 +167,7 @@ import Foundation
             let providerSnapshot = await provider.snapshot()
 
             #expect(store.state == .needsCalendarSelection)
+            #expect(try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)).isEmpty)
             #expect(store.selectedCalendarIDs.isEmpty)
             #expect(store.upcomingEvents.isEmpty)
             #expect(providerSnapshot.fetchCalendarsCallCount == 1)
@@ -404,6 +470,7 @@ import Foundation
         private(set) var fetchCalendarsCallCount = 0
         private(set) var fetchEventsCallCount = 0
         private(set) var requestedCalendars: [CalendarListItem] = []
+        private(set) var requestedEnd: Date?
 
         init(
             authorizationStatus: MacCalendarAuthorizationStatus,
@@ -435,11 +502,14 @@ import Foundation
             return try calendarsResult.get()
         }
 
-        func fetchUpcomingEvents(calendars: [CalendarListItem], now _: Date, daysAhead _: Int) throws -> [CalendarEvent] {
+        func fetchUpcomingEvents(calendars: [CalendarListItem], now _: Date, until end: Date) throws -> [CalendarEvent] {
             fetchEventsCallCount += 1
             requestedCalendars = calendars
+            requestedEnd = end
             return try eventsResult.get()
         }
+
+        func setEventsResult(_ result: Result<[CalendarEvent], Error>) { eventsResult = result }
 
         func snapshot() -> Snapshot {
             Snapshot(
@@ -453,6 +523,7 @@ import Foundation
 
     private actor OverlappingMacCalendarEventStore: MacCalendarEventStoreProviding {
         nonisolated let initialAuthorizationStatus: MacCalendarAuthorizationStatus = .fullAccess
+        private var currentAuthorizationStatus: MacCalendarAuthorizationStatus = .fullAccess
         private let blockedFetchNumber: Int
         private let failedFetchNumber: Int?
         private var fetchCount = 0
@@ -465,9 +536,9 @@ import Foundation
             self.failedFetchNumber = failedFetchNumber
         }
 
-        func authorizationStatus() -> MacCalendarAuthorizationStatus {
-            .fullAccess
-        }
+        func authorizationStatus() -> MacCalendarAuthorizationStatus { currentAuthorizationStatus }
+
+        func revokeAuthorization() { currentAuthorizationStatus = .denied }
 
         func requestFullAccessToEvents() async throws -> Bool {
             true
@@ -480,7 +551,7 @@ import Foundation
         func fetchUpcomingEvents(
             calendars: [CalendarListItem],
             now _: Date,
-            daysAhead _: Int
+            until _: Date
         ) async throws -> [CalendarEvent] {
             fetchCount += 1
             if fetchCount == failedFetchNumber {

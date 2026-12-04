@@ -73,7 +73,7 @@ protocol GoogleCalendarAPIClientProviding: AnyObject {
         session: GoogleSession,
         calendars: [CalendarListItem],
         now: Date,
-        daysAhead: Int
+        until intervalEnd: Date
     ) async throws -> [CalendarEvent]
 }
 
@@ -127,9 +127,8 @@ final class GoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
         session googleSession: GoogleSession,
         calendars: [CalendarListItem],
         now: Date,
-        daysAhead: Int = 7
+        until intervalEnd: Date
     ) async throws -> [CalendarEvent] {
-        let intervalEnd = calendar.date(byAdding: .day, value: daysAhead, to: now) ?? now
         let calendarRef = calendar
 
         let fetchResults = try await withThrowingTaskGroup(

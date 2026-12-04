@@ -255,7 +255,7 @@ import Synchronization
                     ),
                 ],
                 now: Date(timeIntervalSince1970: 1_776_384_000),
-                daysAhead: 7
+                until: Date(timeIntervalSince1970: 1_776_384_000 + 7 * 86400)
             )
 
             let queryItemsByRequest = try requestRecorder.requests.map { request in
@@ -266,6 +266,92 @@ import Synchronization
             // The Databricks connection proxy forwards only the last of repeated query parameters.
             #expect(queryItemsByRequest.allSatisfy { !$0.contains { $0.name == "eventTypes" } })
             #expect(events.map(\.platformId) == ["meeting", "ooo", "untyped"])
+        }
+
+        @Test func liveRangeKeepsTheLastHourAcrossSpringDST() async throws {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+            let from = try Date("2027-03-01T12:00:00-08:00", strategy: .iso8601)
+            let to = from.addingTimeInterval(14 * 86400)
+            let response = Data(
+                #"{"items":[{"id":"last-hour","start":{"dateTime":"2027-03-15T12:30:00-07:00"},"end":{"dateTime":"2027-03-15T12:45:00-07:00"}}]}"#
+                    .utf8
+            )
+            let recorder = RequestRecorderURLProtocol(responseBodiesByPageToken: ["": response])
+            let host = "dst-\(UUID().uuidString.lowercased()).example"
+            let transport = makeRecordingSession(recorder: recorder, host: host)
+            defer {
+                transport.invalidateAndCancel()
+                RecordingURLProtocol.recorders.withLock { $0[host] = nil }
+            }
+            let client = GoogleCalendarAPIClient(session: transport, calendar: calendar)
+            let events = try await client.fetchUpcomingEvents(
+                session: GoogleSession(
+                    account: .init(id: "1", displayName: "Test", email: "test@example.com"),
+                    accessToken: "token",
+                    grantedScopes: GoogleOAuthScope.calendar,
+                    apiBaseURL: #require(URL(string: "https://\(host)/"))
+                ),
+                calendars: [.init(id: "primary", title: "Primary", colorHex: nil, isPrimary: true)],
+                now: from, until: to
+            )
+            let request = try #require(recorder.requests.first?.url)
+            let query = try #require(URLComponents(url: request, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(query.first { $0.name == "timeMax" }?.value == to.ISO8601Format())
+            #expect(events.map(\.platformId) == ["last-hour"])
+        }
+
+        @Test(arguments: ["Asia/Tokyo", "America/Los_Angeles", "Etc/GMT+12"])
+        func listedAllDayDetailsResolveAcrossCalendarTimeZones(clientZone: String) async throws {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: clientZone))
+            let sourceOffset = switch clientZone {
+            case "Asia/Tokyo": "-08:00"
+            case "Etc/GMT+12": "+14:00"
+            default: "+09:00"
+            }
+            let sourceStart = try Date("2030-02-01T00:00:00\(sourceOffset)", strategy: .iso8601)
+            let sourceEnd = try Date("2030-02-02T00:00:00\(sourceOffset)", strategy: .iso8601)
+            let response = Data(#"{"items":[{"id":"all-day","start":{"date":"2030-02-01"},"end":{"date":"2030-02-02"}}]}"#.utf8)
+            let recorder = RequestRecorderURLProtocol(
+                responseBodiesByPageToken: ["": response],
+                eventInterval: DateInterval(start: sourceStart, end: sourceEnd)
+            )
+            let host = "all-day-\(UUID().uuidString.lowercased()).example"
+            let transport = makeRecordingSession(recorder: recorder, host: host)
+            defer {
+                transport.invalidateAndCancel()
+                RecordingURLProtocol.recorders.withLock { $0[host] = nil }
+            }
+            let client = GoogleCalendarAPIClient(session: transport, calendar: calendar)
+            let session = try GoogleSession(
+                account: .init(id: "1", displayName: "Test", email: "test@example.com"),
+                accessToken: "token",
+                grantedScopes: GoogleOAuthScope.calendar,
+                apiBaseURL: #require(URL(string: "https://\(host)/"))
+            )
+            let provider = "google-test"
+            var snapshot = AgentCalendarSnapshot(providers: [.init(id: provider, name: "Calendar")])
+            snapshot.fetchEvents = { @MainActor from, to in
+                guard let events = try? await client.fetchUpcomingEvents(
+                    session: session, calendars: [.init(id: "primary", title: "Primary", colorHex: nil, isPrimary: true)],
+                    now: from, until: to
+                ) else { return ([], []) }
+                return (events.map { $0.scoped(to: provider) }, [provider])
+            }
+            let chat = PiChatService(calendarSnapshot: { [snapshot] in snapshot })
+            let list = try await chat.calendarTool("calendar_event_list", args: [
+                "from": .string("2030-01-31T00:00:00Z"), "to": .string("2030-02-03T00:00:00Z"),
+            ])
+            let event = try #require(list.objectValue?["events"]?.arrayValue?.first?.objectValue)
+            let listedStart = try #require(event["start"]?.stringValue)
+            let details = try await chat.calendarTool("calendar_event_get", args: [
+                "provider": .string(provider), "event_id": .string("all-day"), "start": .string(listedStart),
+                "calendar_id": #require(event["calendar_id"]),
+            ])
+            #expect(details.objectValue?["event"]?.objectValue?["event_id"] == .string("all-day"))
+            #expect(details.objectValue?["event"]?.objectValue?["all_day"] == .bool(true))
+            #expect(recorder.requests.count == 2)
         }
 
         @Test
@@ -552,10 +638,12 @@ private final class RequestRecorderURLProtocol: @unchecked Sendable {
     private var storedRequests: [URLRequest] = []
     private let responseBodiesByPageToken: [String: Data]
     private let eventBody: Data?
+    private let eventInterval: DateInterval?
 
-    init(responseBodiesByPageToken: [String: Data], eventBody: Data? = nil) {
+    init(responseBodiesByPageToken: [String: Data], eventBody: Data? = nil, eventInterval: DateInterval? = nil) {
         self.responseBodiesByPageToken = responseBodiesByPageToken
         self.eventBody = eventBody
+        self.eventInterval = eventInterval
     }
 
     var requests: [URLRequest] {
@@ -565,6 +653,14 @@ private final class RequestRecorderURLProtocol: @unchecked Sendable {
     /// Records the request and returns the body for its `pageToken`, or for the first page when it has none.
     func record(_ request: URLRequest) -> Data {
         lock.withLock { storedRequests.append(request) }
+        if request.url?.path.hasSuffix("/events") == true, let eventInterval {
+            let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+            let from = query.first { $0.name == "timeMin" }?.value.flatMap { try? Date($0, strategy: .iso8601) }
+            let to = query.first { $0.name == "timeMax" }?.value.flatMap { try? Date($0, strategy: .iso8601) }
+            guard let from, let to, from < eventInterval.end, to > eventInterval.start else {
+                return Data(#"{"items":[]}"#.utf8)
+            }
+        }
         if request.url?.path.hasSuffix("/events") == true, let eventBody { return eventBody }
         let pageToken = request.url
             .flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems }?

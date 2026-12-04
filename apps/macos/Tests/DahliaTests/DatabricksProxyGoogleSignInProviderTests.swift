@@ -606,7 +606,7 @@ import Synchronization
             session _: GoogleSession,
             calendars _: [CalendarListItem],
             now _: Date,
-            daysAhead _: Int
+            until _: Date
         ) async throws -> [CalendarEvent] { [] }
     }
 

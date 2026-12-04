@@ -161,6 +161,10 @@ test('calendar tools carry the agreed names and bridge every call to Dahlia', as
   assert.equal(registered.length, 7);
   const listed = await registered[0].execute('', { from: 'now' }, undefined, undefined, {});
   const refused = await registered[5].execute('', { provider: 'p', event_id: 'e' }, undefined, undefined, {});
+  const detailArgs = { provider: 'p', event_id: 'e', calendar_id: 'c', start: '2030-01-01T00:00:00Z' };
+  assert.ok((calendarTools[1].parameters as any).properties.calendar_id);
+  await registered[1].execute('', detailArgs, undefined, undefined, {});
+  assert.deepEqual(calls[2], { name: 'calendarTool', args: { name: 'calendar_event_get', args: detailArgs } });
   assert.deepEqual(calls[0], { name: 'calendarTool', args: { name: 'calendar_event_list', args: { from: 'now' } } });
   assert.equal(listed.isError, undefined);
   assert.equal(refused.isError, true);
@@ -218,7 +222,7 @@ test('calendar replies show the preview for approval and carry only its revision
     return { success: true };
   }, async (_ctx, _name, payload) => { approvals.push(payload); });
   const respond = registered.find(tool => tool.name === 'calendar_event_respond');
-  const input = { provider: 'MacOSCalendar', event_id: 'invite', response: 'accepted' };
+  const input = { provider: 'MacOSCalendar', event_id: 'invite', event_start: event.start, response: 'accepted' };
   const refused = await respond.execute('call', input, undefined, undefined, {});
   assert.equal(refused.isError, true);
   assert.equal(approvals.length, 0);

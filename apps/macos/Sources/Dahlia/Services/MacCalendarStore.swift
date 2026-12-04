@@ -22,7 +22,7 @@ protocol MacCalendarEventStoreProviding: Sendable {
     func authorizationStatus() async -> MacCalendarAuthorizationStatus
     func requestFullAccessToEvents() async throws -> Bool
     func fetchCalendarList() async throws -> [CalendarListItem]
-    func fetchUpcomingEvents(calendars: [CalendarListItem], now: Date, daysAhead: Int) async throws -> [CalendarEvent]
+    func fetchUpcomingEvents(calendars: [CalendarListItem], now: Date, until intervalEnd: Date) async throws -> [CalendarEvent]
 }
 
 /// The fields an agent sets on an Apple Calendar event; nil leaves a field as it is.
@@ -91,6 +91,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
 
     @Published private(set) var state: State
     @Published private(set) var availableCalendars: [CalendarListItem] = []
+    private var hasLoadedCalendarMetadata = false
     @Published private(set) var upcomingEvents: [CalendarEvent] = []
     @Published private(set) var lastErrorMessage: String?
     @Published private(set) var selectedCalendarIDs: Set<String>
@@ -114,6 +115,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
 
     private var lastRefreshAt: Date?
     private var storeChangedTask: Task<Void, Never>?
+    private var readRevision: UInt64 = 0
     private var refreshGeneration: UInt64 = 0
     private var refreshTask: Task<Void, Never>?
     private var refreshTaskID: UUID?
@@ -190,6 +192,21 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
         refreshTaskID = nil
     }
 
+    /// Reads the selected calendars for any range now, without changing the refreshed projection.
+    func events(from start: Date, to end: Date) async throws -> [CalendarEvent] {
+        guard isAuthorized else { throw CancellationError() }
+        let revision = readRevision
+        let calendars = availableCalendars.filter { selectedCalendarIDs.contains($0.id) }
+        guard hasLoadedCalendarMetadata, Set(calendars.map(\.id)) == selectedCalendarIDs else {
+            throw AgentInboxService.Failure(message: "The selected calendar list has not loaded. Try again once it finishes.")
+        }
+        guard !calendars.isEmpty else { return [] }
+        let events = try await eventStoreProvider.fetchUpcomingEvents(calendars: calendars, now: start, until: end)
+        try Task.checkCancellation()
+        guard revision == readRevision else { throw CancellationError() }
+        return events
+    }
+
     private func performRefresh(force: Bool) async {
         guard await prepareRefresh(force: force) else { return }
 
@@ -203,6 +220,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
             if availableCalendars != calendars { availableCalendars = calendars }
             initializeSelectionIfNeeded()
             pruneSelectedCalendars()
+            hasLoadedCalendarMetadata = true
 
             guard !selectedCalendarIDs.isEmpty else {
                 if !upcomingEvents.isEmpty { upcomingEvents = [] }
@@ -213,10 +231,11 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
             }
 
             let selectedCalendars = availableCalendars.filter { selectedCalendarIDs.contains($0.id) }
+            let refreshStart = now()
             let events = try await eventStoreProvider.fetchUpcomingEvents(
                 calendars: selectedCalendars,
-                now: now(),
-                daysAhead: daysAhead
+                now: refreshStart,
+                until: Calendar.current.date(byAdding: .day, value: daysAhead, to: refreshStart) ?? refreshStart
             )
             try Task.checkCancellation()
             guard isCurrentRefresh(generation) else { return }
@@ -319,6 +338,8 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     }
 
     private func clearRuntimeState() {
+        readRevision &+= 1
+        hasLoadedCalendarMetadata = false
         if !availableCalendars.isEmpty { availableCalendars = [] }
         if !upcomingEvents.isEmpty { upcomingEvents = [] }
         lastRefreshAt = nil
@@ -338,6 +359,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
             availableIDs.isEmpty ? ids : ids.intersection(availableIDs)
         }
         guard selectedCalendarIDs != filtered else { return }
+        readRevision &+= 1
         selectedCalendarIDs = filtered
         Self.persistSelectedCalendarIDs(filtered, to: userDefaults)
     }
@@ -397,12 +419,10 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
 actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalendarWriting {
     nonisolated let initialAuthorizationStatus: MacCalendarAuthorizationStatus
     private var eventStore: EKEventStore?
-    private let calendar: Calendar
 
-    init(eventStore: EKEventStore? = nil, calendar: Calendar = .current) {
+    init(eventStore: EKEventStore? = nil) {
         self.initialAuthorizationStatus = Self.currentAuthorizationStatus()
         self.eventStore = eventStore
-        self.calendar = calendar
     }
 
     func authorizationStatus() -> MacCalendarAuthorizationStatus {
@@ -444,10 +464,9 @@ actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, AgentCalend
             }
     }
 
-    func fetchUpcomingEvents(calendars: [CalendarListItem], now: Date, daysAhead: Int) throws -> [CalendarEvent] {
+    func fetchUpcomingEvents(calendars: [CalendarListItem], now: Date, until intervalEnd: Date) throws -> [CalendarEvent] {
         try Task.checkCancellation()
         let eventStore = resolvedEventStore()
-        let intervalEnd = calendar.date(byAdding: .day, value: daysAhead, to: now) ?? now
         let selectedCalendars = calendars.compactMap { eventStore.calendar(withIdentifier: $0.id) }
         guard !selectedCalendars.isEmpty else { return [] }
 
