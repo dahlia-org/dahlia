@@ -324,11 +324,11 @@ import Synchronization
                 RecordingURLProtocol.recorders.withLock { $0[host] = nil }
             }
             let client = GoogleCalendarAPIClient(session: transport, calendar: calendar)
-            let session = GoogleSession(
+            let session = try GoogleSession(
                 account: .init(id: "1", displayName: "Test", email: "test@example.com"),
                 accessToken: "token",
                 grantedScopes: GoogleOAuthScope.calendar,
-                apiBaseURL: try #require(URL(string: "https://\(host)/"))
+                apiBaseURL: #require(URL(string: "https://\(host)/"))
             )
             let provider = "google-test"
             var snapshot = AgentCalendarSnapshot(providers: [.init(id: provider, name: "Calendar")])
@@ -347,6 +347,7 @@ import Synchronization
             let listedStart = try #require(event["start"]?.stringValue)
             let details = try await chat.calendarTool("calendar_event_get", args: [
                 "provider": .string(provider), "event_id": .string("all-day"), "start": .string(listedStart),
+                "calendar_id": #require(event["calendar_id"]),
             ])
             #expect(details.objectValue?["event"]?.objectValue?["event_id"] == .string("all-day"))
             #expect(details.objectValue?["event"]?.objectValue?["all_day"] == .bool(true))

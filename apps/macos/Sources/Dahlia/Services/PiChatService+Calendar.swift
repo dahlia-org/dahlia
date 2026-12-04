@@ -162,10 +162,18 @@ extension PiChatService {
                 "notice": notice,
             ])
         case "calendar_event_get":
-            guard let event = snapshot.events.first(where: {
+            var matches = snapshot.events.filter {
                 AgentCalendarSnapshot.provider(for: $0) == text("provider") && $0.platformId == text("event_id")
-            }) else {
-                throw AgentInboxService.Failure(message: "No such event. Pass its start from calendar_event_list, or list the events again.")
+                    && (text("calendar_id") == nil || $0.calendarID == text("calendar_id"))
+            }
+            if matches.count > 1, let start = try date("start") {
+                matches = matches.filter { abs($0.startDate.timeIntervalSince(start)) < 1 }
+            }
+            guard matches.count == 1, let event = matches.first else {
+                throw AgentInboxService
+                    .Failure(
+                        message: "Event missing or ambiguous. Pass its calendar_id and start from calendar_event_list, or list the events again."
+                    )
             }
             return .object(["success": .bool(true), "event": Self.calendarEventValue(event, full: true), "notice": notice])
         case "calendar_freebusy_query":
