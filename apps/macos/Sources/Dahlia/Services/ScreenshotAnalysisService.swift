@@ -82,7 +82,11 @@ actor ScreenshotAnalysisService: ScreenshotAnalyzing {
         try Task.checkCancellation()
         let inputs = try await Self.agentInputs(for: screenshots)
         let model = if let model = screenshots[0].model { model } else { try await Self.defaultModel(in: runtime.models()) }
-        return try await GenerationModelFallback.run(model: model, fallbackModel: screenshots[0].fallbackModel) { model in
+        let runtime = runtime
+        return try await GenerationModelFallback.run(
+            model: model, fallbackModel: screenshots[0].fallbackModel,
+            substitute: { await runtime.substituteModel(for: $0, requiresImageInput: true) }
+        ) { model in
             let response = try await self.runtime.generate(.init(
                 model: model,
                 requiresExactModel: true,

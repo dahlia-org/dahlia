@@ -201,10 +201,69 @@ import os
             await #expect(throws: PiRuntimeError.notLoggedIn) {
                 _ = try await unauthorized.service.generate(Self.request(inputs: [.text("x")]))
             }
+            // A reply that names its provider names the sign-in to fix.
+            let signedOut = Self.runtime(summary: [
+                TestPiTransport.assistantEnd(
+                    "", stopReason: "error", errorMessage: "No API key for old.cloud.databricks.com/system.ai.claude-haiku-5-5",
+                    provider: "old.cloud.databricks.com"
+                ),
+                TestPiTransport.settled(),
+            ])
+            await #expect(throws: PiRuntimeError.providerSignInRequired("old.cloud.databricks.com")) {
+                _ = try await signedOut.service.generate(Self.request(inputs: [.text("x")]))
+            }
             let truncated = Self.runtime(summary: [TestPiTransport.assistantEnd(#"{"a":"#, stopReason: "length"), TestPiTransport.settled()])
             await #expect(throws: PiRuntimeError.turnFailed("length")) {
                 _ = try await truncated.service.generate(Self.request(inputs: [.text("x")]))
             }
+        }
+
+        @Test
+        func substituteSkipsFailedModelsAndSignedOutProviders() async {
+            let pi = Self.runtime(models: [
+                TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-haiku-5-5"),
+                TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-sonnet-5-5"),
+                TestPiTransport.model(provider: "openai", id: "gpt-test"),
+            ], summary: [])
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+
+            let afterSignOut = await pi.service.substituteModel(
+                for: [.init(model: "old.cloud.databricks.com/system.ai.claude-haiku-5-5", signInFailed: true)], requiresImageInput: false
+            )
+            #expect(afterSignOut == "openai/gpt-test")
+            // An unlisted model rules out only itself; its provider's other models stay.
+            let afterUnlisted = await pi.service.substituteModel(
+                for: [
+                    .init(model: "old.cloud.databricks.com/system.ai.claude-haiku-5-5", signInFailed: false),
+                    .init(model: "openai/gpt-test", signInFailed: true),
+                ],
+                requiresImageInput: false
+            )
+            #expect(afterUnlisted == "old.cloud.databricks.com/system.ai.claude-sonnet-5-5")
+            let nothingLeft = await pi.service.substituteModel(
+                for: [
+                    .init(model: "old.cloud.databricks.com/system.ai.claude-haiku-5-5", signInFailed: true),
+                    .init(model: "openai/gpt-test", signInFailed: true),
+                ],
+                requiresImageInput: false
+            )
+            #expect(nothingLeft == nil)
+        }
+
+        @Test
+        func imageSubstituteResolvesAliasesAmongImageModels() async {
+            let pi = Self.runtime(models: [
+                TestPiTransport.model(provider: "openai", id: "shared", input: ["text"]),
+                TestPiTransport.model(provider: "old.cloud.databricks.com", id: "shared"),
+                TestPiTransport.model(provider: "old.cloud.databricks.com", id: "other"),
+                TestPiTransport.model(provider: "available.cloud.databricks.com", id: "usable"),
+            ], summary: [])
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+
+            let substitute = await pi.service.substituteModel(
+                for: [.init(model: "shared", signInFailed: true)], requiresImageInput: true
+            )
+            #expect(substitute == "available.cloud.databricks.com/usable")
         }
 
         struct TokenFailure: Error, Equatable {}

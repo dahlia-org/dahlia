@@ -6,6 +6,9 @@ enum PiRuntimeError: LocalizedError, Equatable {
     case piCommandNotFound(String?)
     case launchFailed(String)
     case notLoggedIn
+    /// A model's provider (its Pi provider ID) answered as signed out, such as a sign-in kept from before an upgrade or
+    /// a connection signed out since the model was chosen.
+    case providerSignInRequired(String)
     case loginFailed(String?)
     case loginPageCouldNotOpen
     case processExited(String?)
@@ -26,6 +29,8 @@ enum PiRuntimeError: LocalizedError, Equatable {
         case let .piCommandNotFound(path): path.map(L10n.piExecutableNotFound) ?? L10n.piCommandNotFound
         case let .launchFailed(detail): L10n.piLaunchFailed(detail)
         case .notLoggedIn: L10n.piNotLoggedIn
+        case let .providerSignInRequired(provider):
+            L10n.piProviderSignInRequired(PiSubscription(rawValue: provider)?.displayName ?? provider)
         case let .loginFailed(detail): detail.map(L10n.piLoginFailed) ?? L10n.piLoginFailedWithoutDetail
         case .loginPageCouldNotOpen: L10n.piLoginPageCouldNotOpen
         case let .processExited(detail):

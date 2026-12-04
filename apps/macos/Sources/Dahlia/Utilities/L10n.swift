@@ -2627,6 +2627,10 @@ enum L10n { // swiftlint:disable:this type_body_length
         bundle: bundle
     ) }
     static var piInvalidResponse: String { String(localized: "Pi returned an invalid response.", bundle: bundle) }
+    static func piProviderSignInRequired(_ provider: String) -> String { String(
+        localized: "The model's provider \(provider) is not signed in. Sign in again under Settings > Providers, or choose another model.",
+        bundle: bundle
+    ) }
     static func piRequestFailed(_ detail: String) -> String { String(
         localized: "Pi request failed: \(detail)",
         bundle: bundle

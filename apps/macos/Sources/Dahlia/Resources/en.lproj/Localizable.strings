@@ -1175,6 +1175,7 @@
 "Pi exited unexpectedly: %@" = "Pi exited unexpectedly: %@";
 "Pi did not respond in time (%@). Try again." = "Pi did not respond in time (%@). Try again.";
 "Pi returned an invalid response." = "Pi returned an invalid response.";
+"The model's provider %@ is not signed in. Sign in again under Settings > Providers, or choose another model." = "The model's provider %@ is not signed in. Sign in again under Settings > Providers, or choose another model.";
 "Pi request failed: %@" = "Pi request failed: %@";
 "Pi could not complete the request." = "Pi could not complete the request.";
 "Pi generation was interrupted." = "Pi generation was interrupted.";

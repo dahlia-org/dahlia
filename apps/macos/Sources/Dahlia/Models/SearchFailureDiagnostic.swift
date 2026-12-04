@@ -24,7 +24,8 @@ struct SearchFailureDiagnostic: Hashable, Sendable {
         case let error as PiRuntimeError:
             switch error {
             case .turnInterrupted, .backendResetForSafety: return nil
-            case .notLoggedIn, .loginFailed, .loginPageCouldNotOpen, .providerAuthenticationFailed: reason = .authentication
+            case .notLoggedIn, .providerSignInRequired, .loginFailed, .loginPageCouldNotOpen, .providerAuthenticationFailed:
+                reason = .authentication
             case .requestedModelUnavailable: reason = .modelUnavailable
             case .helperNotBundled, .piCommandNotFound: reason = .helperUnavailable
             case .launchFailed: reason = .launchFailed

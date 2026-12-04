@@ -39,6 +39,53 @@ import Foundation
             #expect(primary["images"] == fallback["images"])
         }
 
+        @Test(arguments: [
+            "old.cloud.databricks.com/system.ai.claude-haiku-5-5", "gone.cloud.databricks.com/system.ai.claude-haiku-5-5", "claude-haiku-5-5",
+        ])
+        func unusableSavedModelRunsOnAnotherProvidersModel(saved: String) async throws {
+            // A model chosen before an upgrade or a sign-out: listed with a signed-out provider, or no longer listed.
+            let screenshotID = UUID.v7()
+            let pi = TestPiRuntime.generating(
+                models: [
+                    TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-haiku-5-5"),
+                    TestPiTransport.model(provider: "openai", id: "gpt-6-luna"),
+                ],
+                messageForModel: { model in
+                    model?.hasPrefix("old.cloud.databricks.com/") == true
+                        ? TestPiTransport.assistantEnd(
+                            "", stopReason: "error", errorMessage: "No API key for \(model ?? "")", provider: "old.cloud.databricks.com"
+                        )
+                        : TestPiTransport.assistantEnd(
+                            #"{"screenshots":[{"screenshot_id":"\#(screenshotID)","ocr_text":"Revenue","caption":"A chart"}]}"#
+                        )
+                }
+            )
+            let result = try await ScreenshotAnalysisService(runtime: pi.service).analyze([
+                .init(id: screenshotID, imageData: Data([1]), mimeType: "image/png", model: saved),
+            ])
+
+            #expect(result.first?.caption == "A chart")
+            #expect(pi.argument(after: "--model") == "openai/gpt-6-luna")
+        }
+
+        @Test
+        func everySignedOutProviderSurfacesItsName() async {
+            let pi = TestPiRuntime.generating(
+                models: [TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-haiku-5-5")],
+                messageForModel: { _ in
+                    TestPiTransport.assistantEnd("", stopReason: "error", errorMessage: "401 Unauthorized", provider: "old.cloud.databricks.com")
+                }
+            )
+            await #expect(throws: PiRuntimeError.providerSignInRequired("old.cloud.databricks.com")) {
+                _ = try await ScreenshotAnalysisService(runtime: pi.service).analyze([
+                    .init(
+                        id: .v7(), imageData: Data([1]), mimeType: "image/png",
+                        model: "old.cloud.databricks.com/system.ai.claude-haiku-5-5"
+                    ),
+                ])
+            }
+        }
+
         @Test
         func analysisAndSummarySendStoredImageBytes() async throws {
             let context = try #require(CGContext(

@@ -114,13 +114,14 @@ actor TestPiTransport: AgentTransport {
         .object(["type": .string("response"), "id": id, "success": .bool(true), "data": data])
     }
 
-    static func assistantEnd(_ text: String, stopReason: String = "stop", errorMessage: String? = nil) -> JSONValue {
+    static func assistantEnd(_ text: String, stopReason: String = "stop", errorMessage: String? = nil, provider: String? = nil) -> JSONValue {
         var message: [String: JSONValue] = [
             "role": .string("assistant"),
             "content": .array([.object(["type": .string("text"), "text": .string(text)])]),
             "stopReason": .string(stopReason),
         ]
         if let errorMessage { message["errorMessage"] = .string(errorMessage) }
+        if let provider { message["provider"] = .string(provider) }
         return .object(["type": .string("message_end"), "message": .object(message)])
     }
 
@@ -309,6 +310,15 @@ extension TestPiRuntime {
         replyForModel: @escaping @Sendable (String?) -> String,
         log: TestPiTransportLog = TestPiTransportLog()
     ) -> TestPiRuntime {
+        generating(models: models, messageForModel: { TestPiTransport.assistantEnd(replyForModel($0)) }, log: log)
+    }
+
+    /// Answers each structured generation with the `message_end` its model gets, such as a provider's sign-in error.
+    static func generating(
+        models: [JSONValue],
+        messageForModel: @escaping @Sendable (String?) -> JSONValue,
+        log: TestPiTransportLog = TestPiTransportLog()
+    ) -> TestPiRuntime {
         TestPiRuntime { options in
             let model = options.arguments.firstIndex(of: "--model").map { options.arguments[$0 + 1] }
             let transport = if options.mode == .control {
@@ -317,7 +327,7 @@ extension TestPiRuntime {
                 TestPiTransport { command in
                     guard let id = command["id"] else { return [] }
                     guard command["type"]?.stringValue == "prompt" else { return [TestPiTransport.response(id: id)] }
-                    return [TestPiTransport.response(id: id), TestPiTransport.assistantEnd(replyForModel(model)), TestPiTransport.settled()]
+                    return [TestPiTransport.response(id: id), messageForModel(model), TestPiTransport.settled()]
                 }
             }
             log.append(transport)

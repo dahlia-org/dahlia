@@ -1175,6 +1175,7 @@
 "Pi exited unexpectedly: %@" = "Pi が予期せず終了しました: %@";
 "Pi did not respond in time (%@). Try again." = "Pi から時間内に応答がありませんでした（%@）。再試行してください。";
 "Pi returned an invalid response." = "Pi から不正な応答が返されました。";
+"The model's provider %@ is not signed in. Sign in again under Settings > Providers, or choose another model." = "モデルのプロバイダー「%@」にサインインしていません。設定の「プロバイダー」でサインインし直すか、別のモデルを選んでください。";
 "Pi request failed: %@" = "Pi リクエストに失敗しました: %@";
 "Pi could not complete the request." = "Pi がリクエストを完了できませんでした。";
 "Pi generation was interrupted." = "Pi の生成が中断されました。";

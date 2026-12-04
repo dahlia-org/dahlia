@@ -1061,7 +1061,8 @@ private extension BackgroundJobWorker {
         if error is AIConfigurationError { return true }
         guard let error = error as? PiRuntimeError else { return false }
         return switch error {
-        case .helperNotBundled, .piCommandNotFound, .notLoggedIn, .providerAuthenticationFailed, .requestedModelUnavailable:
+        case .helperNotBundled, .piCommandNotFound, .notLoggedIn, .providerSignInRequired, .providerAuthenticationFailed,
+             .requestedModelUnavailable:
             true
         default:
             false

@@ -253,6 +253,8 @@ actor PiChatService: ChatServicing {
         var run: ChatRunRecord
         var messageIndex = 0
         var lastError: String?
+        /// The provider of the reply that failed, which names a failed sign-in.
+        var lastErrorProvider: String?
         var pendingApprovals: [String: CheckedContinuation<ChatApprovalDecision, Never>] = [:]
         /// Set by a stop, so a tool of this turn that is waiting on other threads returns at once.
         var stopRequested = false
@@ -1327,6 +1329,7 @@ actor PiChatService: ChatServicing {
             turn.broadcast.activity = nil
             turn.lastError = message["stopReason"]?.stringValue == "error"
                 ? message["errorMessage"]?.stringValue ?? "" : nil
+            turn.lastErrorProvider = message["provider"]?.stringValue
             turn.messageIndex += 1
         case "agent_settled", "dahlia_prompt_handled", "compaction_end":
             let status = object["aborted"]?.boolValue == true ? "interrupted" : turn.lastError != nil || bridgeError != nil ? "failed" : "idle"
@@ -1345,7 +1348,7 @@ actor PiChatService: ChatServicing {
                 if let bridgeError {
                     turn.broadcast.finish(throwing: bridgeError)
                 } else if PiRuntimeService.isAuthenticationFailure(error) {
-                    turn.broadcast.finish(throwing: PiRuntimeError.notLoggedIn)
+                    turn.broadcast.finish(throwing: PiRuntimeService.signInError(provider: turn.lastErrorProvider))
                 } else {
                     turn.broadcast.yield(.failed(message: error.nilIfBlank))
                     turn.broadcast.finish()

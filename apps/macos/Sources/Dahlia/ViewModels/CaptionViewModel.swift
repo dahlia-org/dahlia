@@ -4907,7 +4907,8 @@ final class CaptionViewModel: ObservableObject {
         if let configurationError = error as? AIConfigurationError, case .accountNotReady = configurationError { return false }
         guard let error = error as? PiRuntimeError else { return true }
         return switch error {
-        case .helperNotBundled, .piCommandNotFound, .notLoggedIn, .providerAuthenticationFailed, .requestTimedOut, .turnInterrupted:
+        case .helperNotBundled, .piCommandNotFound, .notLoggedIn, .providerSignInRequired, .providerAuthenticationFailed, .requestTimedOut,
+             .turnInterrupted:
             false
         default:
             true

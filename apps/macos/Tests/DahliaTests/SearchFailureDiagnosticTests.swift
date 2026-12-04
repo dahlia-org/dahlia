@@ -12,6 +12,7 @@ import Synchronization
         func diagnosticDropsPrivateDetailsAndUsesFixedCategories() throws {
             let cases: [(any Error, SearchFailureDiagnostic.Reason)] = [
                 (PiRuntimeError.notLoggedIn, .authentication),
+                (PiRuntimeError.providerSignInRequired("private.host"), .authentication),
                 (PiRuntimeError.providerAuthenticationFailed("private-token"), .authentication),
                 (PiRuntimeError.requestedModelUnavailable("private-model"), .modelUnavailable),
                 (PiRuntimeError.piCommandNotFound("/private/path"), .helperUnavailable),
