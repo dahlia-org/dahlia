@@ -403,7 +403,8 @@ The agent's own tools are fixed and are not configured here.
 
 Agents and chats can also read calendar events, invitation status, and when the user is busy, from the
 calendars turned on in Settings. They read the calendars when asked, for any range of up to 31 days, including
-weeks or months ahead (14 days by default). For a moved repeating event, pass its listed current start as
+weeks or months ahead (14 days by default). Pass an event's listed `start` to read its details, including
+all-day events on calendars in other time zones. For a moved repeating event, pass its listed current start as
 `event_start` when changing, deleting, or answering it; an update's `start` is the new time. Busy-time queries exclude all-day, declined, and explicitly free events. In Apple
 Calendar, they can create, change, and delete events, and accept, decline, or tentatively accept invitations, under
 the thread's approval method. Google calendars are read-only. To let Dahlia change a Google calendar's events or

@@ -115,6 +115,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
 
     private var lastRefreshAt: Date?
     private var storeChangedTask: Task<Void, Never>?
+    private var readRevision: UInt64 = 0
     private var refreshGeneration: UInt64 = 0
     private var refreshTask: Task<Void, Never>?
     private var refreshTaskID: UUID?
@@ -194,7 +195,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     /// Reads the selected calendars for any range now, without changing the refreshed projection.
     func events(from start: Date, to end: Date) async throws -> [CalendarEvent] {
         guard isAuthorized else { throw CancellationError() }
-        let generation = refreshGeneration
+        let revision = readRevision
         let calendars = availableCalendars.filter { selectedCalendarIDs.contains($0.id) }
         guard hasLoadedCalendarMetadata, Set(calendars.map(\.id)) == selectedCalendarIDs else {
             throw AgentInboxService.Failure(message: "The selected calendar list has not loaded. Try again once it finishes.")
@@ -202,7 +203,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
         guard !calendars.isEmpty else { return [] }
         let events = try await eventStoreProvider.fetchUpcomingEvents(calendars: calendars, now: start, until: end)
         try Task.checkCancellation()
-        guard isCurrentRefresh(generation) else { throw CancellationError() }
+        guard revision == readRevision else { throw CancellationError() }
         return events
     }
 
@@ -337,6 +338,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
     }
 
     private func clearRuntimeState() {
+        readRevision &+= 1
         hasLoadedCalendarMetadata = false
         if !availableCalendars.isEmpty { availableCalendars = [] }
         if !upcomingEvents.isEmpty { upcomingEvents = [] }
@@ -357,6 +359,7 @@ final class MacCalendarStore: ObservableObject, CalendarEventSourceStore {
             availableIDs.isEmpty ? ids : ids.intersection(availableIDs)
         }
         guard selectedCalendarIDs != filtered else { return }
+        readRevision &+= 1
         selectedCalendarIDs = filtered
         Self.persistSelectedCalendarIDs(filtered, to: userDefaults)
     }

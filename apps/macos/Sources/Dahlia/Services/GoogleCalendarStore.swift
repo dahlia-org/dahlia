@@ -63,7 +63,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
     private let daysAhead: Int
     private let presentingWindowProvider: @MainActor () -> NSWindow?
     private var currentSession: GoogleSession?
-    var readRevision: UInt64 { refreshGeneration }
+    private(set) var readRevision: UInt64 = 0
     var hasFetchedEvents: Bool { lastRefreshAt != nil && state == .loaded }
 
     private var lastRefreshAt: Date?
@@ -165,7 +165,11 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
 
     /// Startup constructs the store before the account migration copies its saved calendar selection.
     func reloadSelectedCalendarsAfterMigration() {
-        selectedCalendarIDs = Self.loadSelectedCalendarIDs(from: userDefaults, provider: currentProvider, scoped: configuredProvider != nil)
+        let ids = Self.loadSelectedCalendarIDs(from: userDefaults, provider: currentProvider, scoped: configuredProvider != nil)
+        if selectedCalendarIDs != ids {
+            readRevision &+= 1
+            selectedCalendarIDs = ids
+        }
     }
 
     private func restoreSessionIfNeeded(startedByRefreshTask: Bool) async {
@@ -296,9 +300,9 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
     /// Reads the selected calendars for any range now, without changing the refreshed projection or its cache.
     func events(from start: Date, to end: Date) async throws -> [CalendarEvent] {
         guard isActive, isConfigured, isAuthorized, !isDisconnecting else { throw GoogleCalendarAPIError.invalidResponse }
-        let generation = refreshGeneration
+        let revision = readRevision
         guard let session = try await signInProvider.refreshCurrentSession() else { throw GoogleCalendarAPIError.invalidResponse }
-        guard isCurrentRefresh(generation), currentSession?.account.id == session.account.id else { throw CancellationError() }
+        guard revision == readRevision, currentSession?.account.id == session.account.id else { throw CancellationError() }
         let calendars = availableCalendars.filter { selectedCalendarIDs.contains($0.id) }
         guard hasLoadedCalendarMetadata, Set(calendars.map(\.id)) == selectedCalendarIDs else {
             throw AgentInboxService.Failure(message: "The selected calendar list has not loaded. Try again once it finishes.")
@@ -306,7 +310,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
         guard !calendars.isEmpty else { return [] }
         let events = try await apiClient.fetchUpcomingEvents(session: session, calendars: calendars, now: start, until: end)
         try Task.checkCancellation()
-        guard isCurrentRefresh(generation) else { throw CancellationError() }
+        guard revision == readRevision else { throw CancellationError() }
         return events
     }
 
@@ -394,6 +398,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
         if lastErrorMessage != nil { lastErrorMessage = nil }
 
         guard session.hasScopes(GoogleOAuthScope.calendar) else {
+            readRevision &+= 1
             hasLoadedCalendarMetadata = false
             if !availableCalendars.isEmpty { availableCalendars = [] }
             if !upcomingEvents.isEmpty { upcomingEvents = [] }
@@ -452,6 +457,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
             && currentSession?.account.id == session.account.id
         let identityChanged = !canReuseProjection
         if identityChanged {
+            readRevision &+= 1
             hasLoadedCalendarMetadata = false
             beginLoading()
             availableCalendars = []
@@ -525,6 +531,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
     }
 
     private func clearRuntimeState(clearSelection: Bool) {
+        readRevision &+= 1
         hasLoadedCalendarMetadata = false
         invalidateCurrentRefresh()
         if clearSelection { writeEventsCache(nil) }
@@ -576,6 +583,7 @@ final class GoogleCalendarStore: ObservableObject, CalendarConnectionStore {
             availableIDs.isEmpty ? ids : ids.intersection(availableIDs)
         }
         guard selectedCalendarIDs != filtered else { return }
+        readRevision &+= 1
         selectedCalendarIDs = filtered
         Self.persistSelectedCalendarIDs(filtered, to: userDefaults, provider: provider ?? currentProvider, scoped: configuredProvider != nil)
     }

@@ -278,7 +278,9 @@ extension PiChatService {
     nonisolated static func calendarReadRange(_ name: String, args: [String: JSONValue], now: Date) throws -> (from: Date, to: Date)? {
         switch name {
         case "calendar_event_list", "calendar_freebusy_query": try calendarRange(args, now: now)
-        case "calendar_event_get": try calendarDate(args["start"]).map { ($0, $0.addingTimeInterval(1)) }
+        case "calendar_event_get":
+            // Google brackets all-day events in the source calendar's zone; the listed date uses the Mac's zone.
+            try calendarDate(args["start"]).map { ($0.addingTimeInterval(-2 * 86400), $0.addingTimeInterval(2 * 86400)) }
         default: nil
         }
     }

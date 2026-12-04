@@ -51,7 +51,29 @@ import Foundation
             #expect(try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) == (savedSelection ? [fixtureEvent] : []))
         }
 
-        @Test func liveReadDiscardsResultsAfterSelectionChanges() async throws {
+        @Test func liveReadSurvivesARoutineProjectionRefresh() async throws {
+            let defaults = liveReadDefaults()
+            defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
+            let api = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let store = GoogleCalendarStore(
+                signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
+                apiClient: api,
+                userDefaults: defaults,
+                now: { fixtureNow }
+            )
+            await store.restoreSessionIfNeeded()
+            let revision = store.readRevision
+            let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
+            try #require(await pollUntil { api.fetchEventsCallCount == 2 })
+            api.returnsAllEventsImmediately = true
+            await store.refreshIfNeeded(force: true)
+            #expect(store.readRevision == revision)
+            api.resumePendingRequest(at: 0, with: [fixtureEvent])
+            #expect(try await read.value == [fixtureEvent])
+        }
+
+        @Test(arguments: ["selection", "disable", "disconnect"])
+        func liveReadDiscardsResultsAfterScopeChanges(change: String) async throws {
             let defaults = liveReadDefaults()
             defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
             let api = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
@@ -64,7 +86,11 @@ import Foundation
             await store.restoreSessionIfNeeded()
             let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
             try #require(await pollUntil { api.fetchEventsCallCount == 2 })
-            store.setCalendarSelection([])
+            switch change {
+            case "selection": store.setCalendarSelection([])
+            case "disable": store.setActive(false)
+            default: await store.disconnect()
+            }
             api.resumePendingRequest(at: 0, with: [fixtureEvent])
             await #expect(throws: CancellationError.self) { try await read.value }
         }

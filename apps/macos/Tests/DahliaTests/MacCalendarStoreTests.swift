@@ -55,16 +55,33 @@ import Foundation
             #expect(try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) == [fixtureEvent])
         }
 
-        @Test func liveReadDiscardsResultsAfterSelectionChanges() async throws {
+        @Test func liveReadSurvivesARoutineProjectionRefresh() async throws {
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
             let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
             await store.refreshIfNeeded()
             let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
             await provider.waitUntilBlockedEventFetchStarts()
-            let refresh = store.setCalendarSelection([])
+            await store.refreshIfNeeded(force: true)
+            await provider.resumeBlockedEventFetch()
+            let events = try await read.value
+            #expect(Set(events.map(\.calendarID)) == store.selectedCalendarIDs)
+        }
+
+        @Test(arguments: ["selection", "permission"])
+        func liveReadDiscardsResultsAfterScopeChanges(change: String) async throws {
+            let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
+            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            await store.refreshIfNeeded()
+            let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
+            await provider.waitUntilBlockedEventFetchStarts()
+            if change == "selection" {
+                await store.setCalendarSelection([])?.value
+            } else {
+                await provider.revokeAuthorization()
+                await store.refreshIfNeeded(force: true)
+            }
             await provider.resumeBlockedEventFetch()
             await #expect(throws: CancellationError.self) { try await read.value }
-            await refresh?.value
         }
 
         @Test
@@ -506,6 +523,7 @@ import Foundation
 
     private actor OverlappingMacCalendarEventStore: MacCalendarEventStoreProviding {
         nonisolated let initialAuthorizationStatus: MacCalendarAuthorizationStatus = .fullAccess
+        private var currentAuthorizationStatus: MacCalendarAuthorizationStatus = .fullAccess
         private let blockedFetchNumber: Int
         private let failedFetchNumber: Int?
         private var fetchCount = 0
@@ -518,9 +536,9 @@ import Foundation
             self.failedFetchNumber = failedFetchNumber
         }
 
-        func authorizationStatus() -> MacCalendarAuthorizationStatus {
-            .fullAccess
-        }
+        func authorizationStatus() -> MacCalendarAuthorizationStatus { currentAuthorizationStatus }
+
+        func revokeAuthorization() { currentAuthorizationStatus = .denied }
 
         func requestFullAccessToEvents() async throws -> Bool {
             true
