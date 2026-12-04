@@ -830,6 +830,22 @@ actor PiRuntimeService {
         return try Self.jsonObjectText(result.get())
     }
 
+    /// A model to run instead of saved ones that could not run: the first listed on the account's own providers,
+    /// that is none of them and on no provider whose sign-in failed. The saved settings stay as they are.
+    func substituteModel(for failures: [GenerationModelFallback.Failure], requiresImageInput: Bool) async -> String? {
+        guard let listedModels = try? await models() else { return nil }
+        let models = listedModels.filter { !requiresImageInput || $0.supportsImages }
+        let failures = failures.map {
+            GenerationModelFallback.Failure(model: Self.matchingModel($0.model, in: models)?.model ?? $0.model, signInFailed: $0.signInFailed)
+        }
+        let signedOut = Set(failures.filter(\.signInFailed).map { $0.model.prefix { $0 != "/" } })
+        return models.first { model in
+            PiProviderConfiguration.isOwnProvider(model.model.prefix { $0 != "/" })
+                && !failures.contains { $0.model == model.model }
+                && !signedOut.contains(model.model.prefix { $0 != "/" })
+        }?.model
+    }
+
     /// Matches a `provider/id` reference exactly, or a Codex-era bare model name by its ID suffix
     /// (`gpt-6-luna` → `openai/gpt-6-luna` or `…/system.ai.gpt-6-luna`). An exact-model request whose model is
     /// missing fails as unavailable; any other request falls back to the first suitable model.
@@ -935,7 +951,7 @@ actor PiRuntimeService {
             throw CancellationError()
         case "error":
             let detail = message["errorMessage"]?.stringValue
-            if isAuthenticationFailure(detail) { throw PiRuntimeError.notLoggedIn }
+            if isAuthenticationFailure(detail) { throw signInError(provider: message["provider"]?.stringValue) }
             throw PiRuntimeError.turnFailed(detail)
         default:
             throw PiRuntimeError.turnFailed(message["stopReason"]?.stringValue)
@@ -946,6 +962,11 @@ actor PiRuntimeService {
         }.joined()
         guard allowEmpty || text.nilIfBlank != nil else { throw PiRuntimeError.emptyResponse }
         return text
+    }
+
+    /// Names the provider that answered as signed out, when Pi says which.
+    nonisolated static func signInError(provider: String?) -> PiRuntimeError {
+        provider?.nilIfBlank.map(PiRuntimeError.providerSignInRequired) ?? .notLoggedIn
     }
 
     /// An HTTP 401 or Pi's missing-credential message; a bare "401" inside other numbers does not count.

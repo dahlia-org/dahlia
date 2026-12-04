@@ -41,6 +41,26 @@ import Foundation
             #expect(pi.argument(after: "--thinking") == "medium")
         }
 
+        @Test(arguments: ["old.cloud.databricks.com/system.ai.claude-haiku-5-5", "claude-haiku-5-5"])
+        func signedOutImageModelSelectsWithAnotherProvidersModel(saved: String) async throws {
+            let candidates = try Self.screenshots(2)
+            var settings = Self.settings()
+            settings.imageAnalysis.model = saved
+            let pi = TestPiRuntime.generating(
+                models: [TestPiTransport.model(provider: "old.cloud.databricks.com", id: "system.ai.claude-haiku-5-5")] + Self.models,
+                messageForModel: { model in
+                    model?.hasPrefix("old.cloud.databricks.com/") == true
+                        ? TestPiTransport.assistantEnd("", stopReason: "error", errorMessage: "401", provider: "old.cloud.databricks.com")
+                        : TestPiTransport.assistantEnd(#"{"indices":[2]}"#)
+                }
+            )
+
+            let selected = try await SummaryScreenshotSelection.select(candidates, settings: settings, runtime: pi.service)
+
+            #expect(selected.map(\.id) == [candidates[1].id])
+            #expect(pi.argument(after: "--model") == "openai/other")
+        }
+
         private static func screenshots(_ count: Int) throws -> [MeetingScreenshotRecord] {
             let context = try #require(CGContext(
                 data: nil, width: 1568, height: 980, bitsPerComponent: 8, bytesPerRow: 0,

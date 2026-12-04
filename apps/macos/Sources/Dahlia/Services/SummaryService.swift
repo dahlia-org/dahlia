@@ -62,7 +62,8 @@ enum SummaryService {
             screenshots: screenshots
         )
         var document = try await GenerationModelFallback.run(
-            model: selected?.model ?? generationSettings.modelID, fallbackModel: fallbackModel
+            model: selected?.model ?? generationSettings.modelID, fallbackModel: fallbackModel,
+            substitute: { await runtime.substituteModel(for: $0, requiresImageInput: false) }
         ) { model in
             let selected = model.flatMap { PiRuntimeService.matchingModel($0, in: models) }
             let effort = selected?.supportedReasoningEfforts.contains { $0.reasoningEffort == generationSettings.reasoningEffort } == true

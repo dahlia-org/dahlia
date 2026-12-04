@@ -71,7 +71,10 @@ enum SummaryScreenshotSelection {
             try await ScreenshotAnalysisService.defaultModel(in: runtime.models())
         }
         let selectionInputs = inputs
-        return try await GenerationModelFallback.run(model: model, fallbackModel: settings.imageAnalysis.fallbackModel) { model in
+        return try await GenerationModelFallback.run(
+            model: model, fallbackModel: settings.imageAnalysis.fallbackModel,
+            substitute: { await runtime.substituteModel(for: $0, requiresImageInput: true) }
+        ) { model in
             let response = try await runtime.generate(.init(
                 model: model,
                 requiresExactModel: true,

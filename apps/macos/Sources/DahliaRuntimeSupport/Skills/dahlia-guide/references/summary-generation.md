@@ -13,7 +13,11 @@ Desktop app. Summaries the Web starts on a Dahlia Server are processed there wit
    updates the Meeting's name and description, and exports it to the Workspace folder when one is set.
 
 The summary model, its reasoning effort, the detail level, and the output language come from the summary settings in
-effect when the job was queued. A fallback model, when configured, is tried if the primary model fails.
+effect when the job was queued. A fallback model, when configured, is tried if the primary model fails. When neither
+saved model can run, because it is no longer listed or its provider answers as signed out (for example a model chosen
+before an upgrade, or on a provider account signed out since), the summary runs once on the first available untried model
+on the app account's own providers whose sign-in has not failed and records that model; the setting is not changed.
+A provider sign-in error names the provider to sign in to again under Settings > Providers.
 
 ## Inputs
 
@@ -51,6 +55,11 @@ showed shared material, and the summary is written without images.
 
 The image analysis switch controls background OCR and captions for search. Summary screenshot selection runs even
 when that switch is off; turning it off does not bypass selection.
+
+Selection and background OCR and captions treat the image-analysis model and its fallback as the summary treats its
+models: when neither can run, they run once on the first available image model on the app account's own providers,
+excluding failed models and providers whose sign-in failed, without changing the setting. If none can, background
+analysis waits without using up its attempts. A provider sign-in error names the provider to sign in to again.
 
 The summary model may embed only screenshots it was given, as `image` blocks placed at the closest timestamp.
 
