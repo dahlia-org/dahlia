@@ -10,7 +10,6 @@ final class PiRuntimeContextStore: Sendable {
         var generation = 0
         var isConfigured = false
         var isActivating = false
-        var credentialCleanupID: UUID?
         var providers: [String: ProviderAccount] = [:]
     }
 
@@ -64,40 +63,21 @@ final class PiRuntimeContextStore: Sendable {
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
-    func beginCredentialCleanup() -> UUID {
-        let id = UUID()
-        state.withLock {
-            $0.generation += 1
-            $0.credentialCleanupID = id
-        }
-        return id
-    }
-
-    func endCredentialCleanup(_ id: UUID) {
-        let ended = state.withLock {
-            guard $0.credentialCleanupID == id else { return false }
-            $0.credentialCleanupID = nil
-            return true
-        }
-        if ended { NotificationCenter.default.post(name: Self.didChange, object: nil) }
-    }
-
-    /// Cleanup's own connection may start after configuration is written; consumers wait until cleanup finishes too.
-    func waitUntilActive(duringCredentialCleanup: Bool = false) async throws {
+    /// Waits while the configuration is being written; throws when it is not ready.
+    func waitUntilActive() async throws {
         let changes = NotificationCenter.default.notifications(named: Self.didChange)
         try Task.checkCancellation()
-        if try isActive(duringCredentialCleanup: duringCredentialCleanup) { return }
+        if try isActive() { return }
         for await _ in changes {
             try Task.checkCancellation()
-            if try isActive(duringCredentialCleanup: duringCredentialCleanup) { return }
+            if try isActive() { return }
         }
         throw CancellationError()
     }
 
-    private func isActive(duringCredentialCleanup: Bool) throws -> Bool {
+    private func isActive() throws -> Bool {
         let current = state.withLock { $0 }
         guard !current.isActivating else { return false }
-        guard duringCredentialCleanup || current.credentialCleanupID == nil else { return false }
         guard current.isConfigured else { throw AIConfigurationError.accountNotReady }
         return true
     }

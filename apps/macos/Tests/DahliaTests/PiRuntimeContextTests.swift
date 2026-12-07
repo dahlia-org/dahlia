@@ -5,23 +5,6 @@ import Testing
 
 @MainActor
 struct PiRuntimeContextTests {
-    @Test
-    func olderCleanupCannotReleaseANewerReadinessGate() async throws {
-        let store = PiRuntimeContextStore()
-        store.apply()
-        let first = store.beginCredentialCleanup()
-        let generation = store.configuration.generation
-        let second = store.beginCredentialCleanup()
-        #expect(store.configuration.generation > generation)
-        store.endCredentialCleanup(first)
-        try await store.waitUntilActive(duringCredentialCleanup: true)
-        await #expect(throws: PiRuntimeError.requestTimedOut("Pi")) {
-            try await PiRPCConnection.withTimeout(.milliseconds(50)) { try await store.waitUntilActive() }
-        }
-        store.endCredentialCleanup(second)
-        try await store.waitUntilActive()
-    }
-
     @Test(arguments: [false, true])
     func selectedProviderWaitsForActivationResult(fails: Bool) async {
         let pi = TestPiRuntime { _ in TestPiTransport() }

@@ -24,6 +24,7 @@ import { mcpEventTools } from "./pi-mcp-events/index.ts";
 import { deniedToolPattern } from "./worker-tools.ts";
 import { registerSessionSlim } from "./session-slim.ts";
 import { filterTraceUserText } from "./otel-input.ts";
+import { useBridgedCredentials } from "./bridged-auth.ts";
 
 const env = process.env;
 const mode = env.DAHLIA_PI_MODE ?? "control";
@@ -123,7 +124,8 @@ export default async function (pi: any) {
   // A bridged provider's credential is Dahlia's token, resolved for each use: every model request, and every request
   // of an MCP whose mcp.json entry names the provider in `auth.provider`. Its models come from models.json.
   let bridgeContext: any;
-  pi.on("session_start", (_event: any, ctx: any) => {
+  pi.on("session_start", async (_event: any, ctx: any) => {
+    await useBridgedCredentials(ctx.modelRegistry.runtime, bridgedProviders);
     bridgeContext = ctx;
   });
   for (const provider of bridgedProviders) {
@@ -132,7 +134,8 @@ export default async function (pi: any) {
       auth: {
         apiKey: {
           name: provider,
-          // Pi checks availability (model listing) before the session starts; no request is sent with this value.
+          // Availability runs before RPC accepts token requests; it must not resolve a credential.
+          check: async () => ({ source: "Dahlia", type: "api_key" }),
           resolve: async () => ({ auth: { apiKey: bridgeContext ? await bridge(bridgeContext, "token", { provider }) : "unresolved" } }),
         },
       },

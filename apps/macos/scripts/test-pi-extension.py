@@ -405,7 +405,7 @@ def gateway(script, requests, triage=False):
 
 def run(pi, mode, script, arguments, environment, approval="accept", approval_mode="ask", api="openai-responses", mcp_servers=None,
         compat=None, auth=None, triage=False, prompts=1, bridge_answers=None, steer_message=None, web_access=None,
-        project_mcp_servers=None, abort_on_tool=None, on_settled=None):
+        project_mcp_servers=None, abort_on_tool=None, on_settled=None, assert_unchanged_auth=False):
     """Runs prompts; returns gateway requests, tool results, bridge calls, and whether ../outside.txt exists."""
     requests, tool_results, bridge = [], [], []
     server = gateway(script, requests, triage=triage)
@@ -414,6 +414,7 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
         (root / "agent").mkdir()
         (root / "workspace").mkdir()
         (root / "agent/auth.json").write_text(json.dumps(auth or {"marker": "SECRET_MARKER"}))
+        original_auth = (root / "agent/auth.json").read_bytes()
         with sqlite3.connect(root / "dahlia.sqlite") as database:
             database.execute("CREATE TABLE debug (value TEXT)")
             database.execute("INSERT INTO debug VALUES ('SQLITE_MARKER')")
@@ -486,6 +487,11 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
         steered = False
         for line in process.stdout:
             record = json.loads(line)
+            if assert_unchanged_auth and record.get("type") == "response" and record.get("success") is False:
+                process.stdin.close()
+                process.wait(timeout=20)
+                server.shutdown()
+                raise AssertionError(f"Bridged-auth prompt failed: {record}")
             if record.get("type") == "tool_execution_start" and record.get("toolName") == abort_on_tool:
                 send({"id": "stop", "type": "abort"})
             if steer_message and not steered and record.get("type") == "tool_execution_start":
@@ -513,8 +519,27 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
         process.wait(timeout=20)
         server.shutdown()
         assert not (root / "unrelated-started.txt").exists(), "An out-of-scope stdio server started"
+        if assert_unchanged_auth:
+            assert (root / "agent/auth.json").read_bytes() == original_auth, "runtime bridge changed stored credentials"
         outside_written = (root / "outside.txt").exists() or "CHANGED" in (root / "agent/auth.json").read_text()
     return requests, tool_results, bridge, outside_written
+
+
+def bridged_auth_regression(pi):
+    """Stored credentials cannot shadow the per-request bridge or get erased by its startup."""
+    credentials = [
+        {"type": "oauth", "access": "expired-synthetic", "refresh": "synthetic", "expires": 1},
+        {"type": "api_key", "key": "old-synthetic-key"},
+    ]
+    for mode in ("summary", "chat", "control"):
+        for credential in credentials:
+            auth = {"databricks": credential, "other.example": {"type": "api_key", "key": "keep-synthetic"}}
+            requests, _, bridge, _ = run(
+                pi, mode, [{"text": "first"}, {"text": "second"}], ["--no-session", "--no-tools"], {},
+                auth=auth, prompts=2, assert_unchanged_auth=True)
+            assert len(requests) == 2 and all(request["auth"] == "Bearer synthetic-token" for request in requests), requests
+            assert sum(method == "token" for method, _ in bridge) >= 2, bridge
+    print("Bridged auth: 6 real-Pi cases passed; live bridge used and auth.json unchanged")
 
 
 def web_access_regression(pi, package=None):
@@ -900,11 +925,16 @@ def main():
     parser.add_argument("--only-schedules", action="store_true")
     parser.add_argument("--only-web-access", action="store_true")
     parser.add_argument("--only-mcp-config", action="store_true")
+    parser.add_argument("--only-bridged-auth", action="store_true")
     parser.add_argument("--web-access-package", help="Installed pi-web-access 0.47.0 package directory; also test the real MCP worker offline")
     args = parser.parse_args()
     pi = args.pi
     web_access_package = args.web_access_package
     os.environ.setdefault("DAHLIA_PI_AUTO_REVIEW", str(ROOT / "apps/macos/Sources/Dahlia/PiExtension/pi-auto-review/index.ts"))
+    if args.only_bridged_auth:
+        bridged_auth_regression(pi)
+        return
+    bridged_auth_regression(pi)
     scoped_mcp_startup(pi)
     scoped_mcp_resources(pi)
     scoped_mcp_events(pi)

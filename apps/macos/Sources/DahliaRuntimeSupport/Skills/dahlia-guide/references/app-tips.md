@@ -258,9 +258,9 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 - Chat / チャット (Ctrl+3) talks to Dahlia AI, which runs on Pi. Sign in under Accounts > Providers (ChatGPT, Claude,
   Databricks, Unity Gateway, Google).
-- A Databricks provider account uses the app's sign-in for that workspace. At startup and after provider account
-  changes, Dahlia clears an older Pi sign-in for the same host before new AI work starts, preserving other hosts and subscriptions. If Pi is
-  unavailable, cleanup retries at the next startup or provider change; make Pi available before retrying.
+- A Databricks provider account uses the app's sign-in for that workspace, even if Pi retains an older sign-in for
+  the same host. This override lives only in the Pi process; stored Pi sign-ins remain available when a workspace
+  is used as a standalone Unity Gateway after removing its provider account.
 - The chat conversation is drawn in a separate WebKit process, so a long or fast reply never freezes the app or a
   recording. If that process stops responding for 2 seconds while shown, the conversation reloads; reasoning, tools,
   and other sections you opened close again.
