@@ -1093,6 +1093,19 @@ extension DahliaMCPServer {
                 "workspace": workspaceSchema,
                 "text_content": textContentSchema,
                 "meeting": meetingMetadataSchema,
+                "attendees": [
+                    "type": "array",
+                    "description": "Invited people on the linked calendar event, as saved when the event was read. Omitted "
+                        + "when the meeting has no calendar event; empty when the event has no other people. The calendar "
+                        + "owner is not listed.",
+                    "items": objectSchema(
+                        properties: [
+                            "email": ["type": "string"],
+                            "display_name": ["type": "string"],
+                        ],
+                        required: ["email"]
+                    ),
+                ],
                 "summary": ["type": "string", "description": "Readable Markdown. Returned for summary_format markdown."],
                 "structured_summary": summaryDocumentSchema,
                 "summary_version": ["type": "string", "description": "Returned with structured_summary."],
@@ -1734,8 +1747,8 @@ extension DahliaMCPServer {
         [
             "name": "get_meetings",
             "title": "Get meetings",
-            "description": "Get metadata and the summary of 1 to \(maximumMeetingCount) meetings, in request order, across "
-                + "workspaces. The summary is readable Markdown that keeps transcript and screenshot references. Use "
+            "description": "Get metadata, calendar attendees, and the summary of 1 to \(maximumMeetingCount) meetings, in "
+                + "request order, across workspaces. The summary is readable Markdown that keeps transcript and screenshot references. Use "
                 + "summary_format structured only for a meeting you will correct with update_meeting_summary; it returns "
                 + "structured_summary and summary_version instead of Markdown. IDs that cannot be returned are listed in "
                 + "errors and do not stop the others. If a response is too large, request fewer meetings.",

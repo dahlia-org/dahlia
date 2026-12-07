@@ -880,6 +880,12 @@ import ImageIO
                 ])
             }
             #expect(try store.queryMeetings(MeetingQuery(attendee: "ELODIE@example")).meetings.map(\.id) == [fixture.firstMeetingID])
+            let elodie = MeetingAttendee(email: "elodie@example.com", displayName: "Élodie Straße")
+            #expect(try store.meeting(id: fixture.firstMeetingID).attendees == [elodie])
+            #expect(try store.meeting(id: fixture.secondMeetingID).attendees?.isEmpty == true)
+            #expect(try store.meeting(id: fixture.recurringMeetingID).attendees == [
+                MeetingAttendee(email: "hanako@example.com", displayName: "山田 花子 Élodie Straße"),
+            ])
             let page = try store.queryMeetings(MeetingQuery(limit: 1))
             let cursor = try #require(page.nextCursor)
             #expect(throws: MeetingAccessError.invalidCursor) {
@@ -893,6 +899,7 @@ import ImageIO
                     .save(meetingId: fixture.recurringMeetingID, in: db)
             }
             #expect(try store.queryMeetings(MeetingQuery(attendee: "花子")).meetings.isEmpty)
+            #expect(try store.meeting(id: fixture.recurringMeetingID).attendees == nil)
         }
 
         @Test
@@ -1362,15 +1369,21 @@ import ImageIO
             """#))
             let queryResult = try #require(queryCall["result"] as? [String: Any])
             #expect(queryResult["isError"] as? Bool == false)
-            #expect((queryResult["structuredContent"] as? [String: Any])?["meetings"] != nil)
+            let queriedMeetings = try #require((queryResult["structuredContent"] as? [String: Any])?["meetings"] as? [[String: Any]])
+            #expect(queriedMeetings.allSatisfy { $0["attendees"] == nil })
 
             let meetingCall = try Self.json(server.handleInternalTestLine(#"""
             {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_meetings","arguments":{"meeting_ids":["\#(fixture
-                .firstMeetingID.uuidString)"]}}}
+                .firstMeetingID.uuidString)","\#(fixture.recurringMeetingID.uuidString)"]}}}
             """#))
-            let meetingContent = (((meetingCall["result"] as? [String: Any])?["structuredContent"] as? [String: Any])?["meetings"]
-                as? [[String: Any]])?.first
+            let meetingContents = try #require((((meetingCall["result"] as? [String: Any])?["structuredContent"] as? [String: Any])?[
+                "meetings"
+            ] as? [[String: Any]]))
+            let meetingContent = meetingContents.first
             #expect((meetingContent?["summary"] as? String)?.contains("[Transcript 00:00:15]") == true)
+            #expect((meetingContent?["attendees"] as? [Any])?.isEmpty == true)
+            let recurringAttendees = try #require(meetingContents.last?["attendees"] as? [[String: String]])
+            #expect(recurringAttendees == [["email": "hanako@example.com", "display_name": "山田 花子 Élodie Straße"]])
             let structuredCall = try Self.json(server.handleInternalTestLine(#"""
             {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_meetings","arguments":{"meeting_ids":["\#(fixture
                 .firstMeetingID.uuidString)"],"summary_format":"structured"}}}
