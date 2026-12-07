@@ -1,3 +1,4 @@
+import AppKit
 import DahliaRuntimeSupport
 import Foundation
 import GRDB
@@ -90,6 +91,29 @@ import GRDB
             let pages = try #require(read["pages"] as? [[String: Any]])
             #expect(pages[0]["body"] == nil && (pages[1]["body"] as? [String: Any])?["title"] as? String == "Two")
             #expect(read["title"] as? String == "Weekly")
+        }
+
+        @Test
+        func imageSnapshotKeepsBodiesAndOrderFromOneRevision() throws {
+            let fixture = try Fixture()
+            let store = try MeetingAccessStore(databaseURL: fixture.databaseURL, workspaceID: fixture.workspaceA, allowsWrites: true)
+            let created = try store.updateSlides(artifactID: nil, meetingID: fixture.meetingA, operations: [
+                .object(["insert": .array([.object(["title": .string("A")]), .object(["title": .string("B")])])]),
+            ])
+            let first = created.insertedPageIDs[0], second = created.insertedPageIDs[1]
+            let snapshot = try store.slides(artifactID: created.state.id, pageIDs: nil)
+            _ = try store.updateSlides(artifactID: created.state.id, meetingID: nil, operations: [
+                .object(["move": .string(TypeID.encode(second, as: .page)), "before": .string(TypeID.encode(first, as: .page))]),
+                .object(["insert": .array([.object(["title": .string("C")])])]),
+                .object(["delete": .string(TypeID.encode(first, as: .page))]),
+            ])
+            let current = try store.slides(artifactID: created.state.id, pageIDs: nil)
+            #expect(snapshot.pages.map(\.id) == [first, second])
+            #expect(snapshot.pages.map { $0.body?.objectValue?["title"]?.stringValue } == ["A", "B"])
+            #expect(current.pages.first?.id == second)
+            #expect(current.pages.map { $0.body?.objectValue?["title"]?.stringValue } == ["B", "C"])
+            #expect(current.revision > snapshot.revision)
+            #expect(try store.slides(artifactID: created.state.id, pageIDs: []).pages.allSatisfy { $0.body == nil })
         }
 
         @Test
@@ -188,6 +212,57 @@ import GRDB
         }
 
         @Test
+        func pagesSavedByDahlia203StayAndTheArtifactStaysWritable() throws {
+            let fixture = try Fixture()
+            let artifact = UUID.v7()
+            let saved = #"{"title":"a","body":[{"type":"card","head":"b","text":"c","fill":"RED_SOFT"}]}"#
+            try fixture.manager.dbQueue.write { db in
+                try ArtifactRecord(
+                    id: artifact, workspaceId: fixture.workspaceA, kind: "slides", apiVersion: "slides/v1", title: "Old",
+                    header: #"{"theme":"navy"}"#, revision: 1, createdAt: .now, updatedAt: .now
+                ).insert(db)
+                try ArtifactPageRecord(id: .v7(), artifactId: artifact, position: 0, body: saved, revision: 1, updatedAt: .now).insert(db)
+            }
+            let server = try fixture.server()
+            let id = TypeID.encode(artifact, as: .artifact)
+            let old = ["title": "old", "body": [["type": "card", "head": "x", "text": "y"]]] as [String: Any]
+            let rejected = try Self.call(server, "update_slides", ["artifact_id": id, "operations": [["insert": [old]]]])
+            #expect(Self.errorCode(rejected) == "invalid_input")
+            let page = ["title": "new", "body": [["type": "card", "title": "x", "text": "y", "fill": "ACCENT_SOFT"]]] as [String: Any]
+            let operations: [[String: Any]] = [["insert": [page]], ["header": ["theme": "white"]]]
+            #expect(try Self.call(server, "update_slides", ["artifact_id": id, "operations": operations])["isError"] as? Bool == false)
+            let pages = try #require(Self.content(Self.call(server, "get_slides", ["artifact_id": id]))["pages"] as? [[String: Any]])
+            #expect(pages.count == 2)
+            let body = try fixture.manager.dbQueue.read { db in
+                try String.fetchOne(db, sql: "SELECT body FROM artifact_pages WHERE artifactId = ? ORDER BY position LIMIT 1", arguments: [artifact])
+            }
+            #expect(body == saved)
+        }
+
+        /// The helper answers on its worker thread while the main thread renders, as `dahlia-mcp` does.
+        @Test
+        func imageShowsOnePageAsTheWindowDrawsIt() throws {
+            let fixture = try Fixture()
+            let server = try fixture.server()
+            server.slidesPageURL = Bundle.appModule.url(forResource: "slides-surface", withExtension: "html")
+            let created = try Self.content(Self.call(server, "update_slides", [
+                "meeting_id": Self.mtg(fixture.meetingA),
+                "operations": [["insert": [Self.page("Cover"), ["title": "流れを 1 本にする", "body": [["type": "card", "title": "a", "text": "b", "fill": "PANEL"]]]]]],
+            ]))
+            let artifactID = try #require(created["artifact_id"] as? String)
+            let second = try #require((created["inserted_page_ids"] as? [String])?.last)
+            let result = try Self.call(server, "get_slides_image", ["artifact_id": artifactID, "page_id": second])
+            let image = try #require((result["content"] as? [[String: Any]])?.last, "\(result)")
+            #expect(image["type"] as? String == "image" && image["mimeType"] as? String == "image/webp", "\(result)")
+            let pixels = try #require(NSBitmapImageRep(data: Data(base64Encoded: image["data"] as? String ?? "") ?? Data()))
+            #expect(pixels.pixelsWide == 1920 && pixels.pixelsHigh == 1080)
+            let colors = Set((0 ..< 40).map { pixels.colorAt(x: 1920 * $0 / 40, y: 300) })
+            #expect(colors.count > 1)
+            let missing = try Self.call(server, "get_slides_image", ["artifact_id": artifactID, "page_id": TypeID.encode(.v7(), as: .page)])
+            #expect(Self.errorCode(missing) == "invalid_input")
+        }
+
+        @Test
         func readsWorkWithoutWriteAccessAndWritesStayInScope() throws {
             let fixture = try Fixture()
             let created = try Self.content(Self.call(fixture.server(), "update_slides", [
@@ -196,7 +271,7 @@ import GRDB
             let artifactID = try #require(created["artifact_id"] as? String)
             let readOnly = try fixture.server(allowsWrites: false)
             let names = try MeetingCanvasMCPTests.toolNames(readOnly)
-            #expect(names.isSuperset(of: ["list_slides", "get_slides"]) && !names.contains("update_slides"))
+            #expect(names.isSuperset(of: ["list_slides", "get_slides", "get_slides_image"]) && !names.contains("update_slides"))
             #expect(try Self.call(readOnly, "get_slides", ["artifact_id": artifactID])["isError"] as? Bool == false)
             let grouped = try Self.content(Self.call(readOnly, "list_slides", [:]))
             #expect((grouped["workspaces"] as? [Any])?.count == 2)
@@ -266,13 +341,6 @@ import GRDB
         }
 
         @Test
-        func pagesFitTheWholeView() {
-            #expect(SlidesWebSurface.zoom(for: CGSize(width: 1440, height: 810)) == 1.5)
-            #expect(SlidesWebSurface.zoom(for: CGSize(width: 1920, height: 540)) == 1)
-            #expect(SlidesWebSurface.zoom(for: CGSize(width: 480, height: 1000)) == 0.5)
-        }
-
-        @Test
         func modelsReadPagesInOrderAndListOnlyLinkedSlidesForAMeeting() async throws {
             let fixture = try SlidesArtifactTests.Fixture()
             let server = try fixture.server()
@@ -293,7 +361,7 @@ import GRDB
             model.show(artifactID: artifactID, dbQueue: fixture.manager.dbQueue)
             #expect(await pollUntil { model.isLoaded })
             let deck = try #require(model.deck)
-            #expect(deck.title == "Deck" && deck.theme == "blue")
+            #expect(deck.title == "Deck" && deck.header == .object(["theme": .string("blue")]))
             #expect(deck.pages.map { TypeID.encode($0.id, as: .page) } == [pages[1], pages[0]])
 
             let all = SlidesListModel()

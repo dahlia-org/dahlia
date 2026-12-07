@@ -28,6 +28,32 @@ extension DahliaMCPServer {
                 return id
             }
             return try slidesResult(slidesObject(store.slides(artifactID: requiredUUID(arguments, key: "artifact_id"), pageIDs: pageIDs)))
+        case "get_slides_image":
+            try validate(arguments, allowedKeys: ["artifact_id", "page_id", "format"])
+            let formatName = try string(arguments, key: "format") ?? CanvasImageRenderer.Format.webp.rawValue
+            guard let format = CanvasImageRenderer.Format(rawValue: formatName) else {
+                throw ParameterError("format must be one of \(CanvasImageRenderer.Format.allCases.map(\.rawValue))")
+            }
+            let artifactID = try requiredUUID(arguments, key: "artifact_id"), pageID = try requiredUUID(arguments, key: "page_id")
+            // The whole deck builds, so page numbers and links match the window.
+            let state = try store.slides(artifactID: artifactID, pageIDs: nil)
+            guard let index = state.pages.firstIndex(where: { $0.id == pageID }) else {
+                throw SlidesNotationError(message: "page_id: no page of this artifact has this id")
+            }
+            let image = try SlidesImageRenderer.renderBlocking(state, pageIndex: index, format: format, pageURL: slidesPageURL)
+            let object: [String: Any] = [
+                "artifact_id": artifactID.uuidString.lowercased(), "page_id": pageID.uuidString.lowercased(), "revision": state.revision,
+                "width": image.width, "height": image.height, "scale": image.scale, "mime_type": image.mimeType,
+            ]
+            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            return [
+                "content": [
+                    ["type": "text", "text": String(decoding: data, as: UTF8.self)],
+                    ["type": "image", "data": image.data.base64EncodedString(), "mimeType": image.mimeType],
+                ],
+                "structuredContent": object,
+                "isError": false,
+            ]
         default:
             try validate(arguments, allowedKeys: ["artifact_id", "meeting_id", "operations"])
             guard let operations = arguments["operations"] as? [Any], !operations.isEmpty else {
@@ -155,6 +181,40 @@ extension DahliaMCPServer {
                 "outputSchema": slidesOutputSchema,
                 "annotations": annotations,
             ],
+            [
+                "name": "get_slides_image",
+                "title": "Get slides image",
+                "description": "See one slides page as the user sees it: an image (WebP by default) of the page Dahlia draws in the slides "
+                    + "window with kumu and its bundled fonts (960 × 540 px, 2x). Use it after update_slides to check each changed "
+                    + "page: text cut off or overflowing, crowded or empty areas, crossing arrows, unreadable contrast. A page that "
+                    + "cannot be built shows its error. Rendering takes about a second.",
+                "inputSchema": [
+                    "type": "object",
+                    "properties": [
+                        "artifact_id": idSchema(.artifact),
+                        "page_id": idSchema(.page),
+                        "format": [
+                            "type": "string", "enum": CanvasImageRenderer.Format.allCases.map(\.rawValue), "default": "webp",
+                            "description": "Image format. webp is smallest; use jpeg or png only for a client that cannot read WebP.",
+                        ],
+                    ],
+                    "required": ["artifact_id", "page_id"],
+                    "additionalProperties": false,
+                ],
+                "outputSchema": objectSchema(
+                    properties: [
+                        "artifact_id": idSchema(.artifact),
+                        "page_id": idSchema(.page),
+                        "revision": ["type": "integer", "minimum": 1],
+                        "width": ["type": "integer"],
+                        "height": ["type": "integer"],
+                        "scale": ["type": "number", "description": "Image pixels per page px."],
+                        "mime_type": ["type": "string"],
+                    ],
+                    required: ["artifact_id", "page_id", "revision", "width", "height", "scale", "mime_type"]
+                ),
+                "annotations": annotations,
+            ],
         ]
     }
 
@@ -171,12 +231,16 @@ extension DahliaMCPServer {
                 + "page_id} replaces a page body and moves it when a place is given; {\"move\": page_id, \"after\"|\"before\": "
                 + "page_id}; {\"delete\": page_id}; {\"title\": text}; {\"header\": {\"theme\": name, \"authorNotes\": [text]}} "
                 + "replaces the header; {\"link_meeting\": meeting_id} and {\"unlink_meeting\": meeting_id} for meetings of the "
-                + "same Workspace. A page is a desk-tools slides/v1 page file without apiVersion and kind: type page (title, "
-                + "lead, kicker, body, band, source, speakerNotes), cover (title, kicker, sub), divider (num, title, sub), or "
-                + "slide (bg, foot, body, source). body components are text, label, card, list, stat, table, code, image, icon, "
-                + "num, gantt, bars, row, stack, grid, and frame (with box and arrow inside), with slides/v1 keys, including "
-                + "sizes and positions in inches and theme color names. raw is not accepted. Images are http or https URLs or "
-                + "asset: paths for now. Link to another page with [name](#page_id); pages inserted in this call can be linked "
+                + "same Workspace. A page is a kumu slides/v1 page file without apiVersion and kind; colors are named by role "
+                + "(TEXT, BACKGROUND, PANEL, ACCENT, …). Types: page (title, lead, kicker, body, takeaway, source, speakerNotes), "
+                + "cover (title, kicker, subtitle, speaker), divider (num, title, subtitle), or blank (backgroundColor, footer, body, "
+                + "source). body components are text, tag, card, list, stat, table, code, image, icon, num, gantt, bars, row, stack, "
+                + "grid, and frame (with box and arrow inside), including sizes and positions in inches. Every page is checked by "
+                + "kumu, the same build the slides window and get_slides_image draw with; an error names the place and the "
+                + "allowed values. Pages saved by Dahlia 2.0.3 use older key names and show their error until rewritten with "
+                + "update (the error names each new key). raw is not accepted. Images are http or https URLs or asset: paths for "
+                + "now and are drawn as frames; icons are Tabler icons only (tabler:database). The slides skill "
+                + "has the components and how to write good pages. Link to another page with [name](#page_id); pages inserted in this call can be linked "
                 + "or used as a place only in a later call, and broken_links lists links whose page does not exist yet. "
                 + "Limits: \(SlidesArtifact.maximumOperations) operations per call (each inserted page counts), "
                 + "\(SlidesArtifact.maximumPages) pages, \(SlidesArtifact.maximumPageBytes / 1024) KiB per page. An invalid "

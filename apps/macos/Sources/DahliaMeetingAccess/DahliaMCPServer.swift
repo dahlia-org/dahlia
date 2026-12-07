@@ -23,6 +23,8 @@ public final class DahliaMCPServer {
     var eventRetryRange: ClosedRange<TimeInterval> = 1 ... 30
     /// The Canvas page `get_meeting_canvas_image` draws with.
     public var canvasPageURL = CanvasImageRenderer.defaultPageURL
+    /// The slides page `get_slides_image` draws with.
+    public var slidesPageURL = SlidesImageRenderer.defaultPageURL
     lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval, retryRange: eventRetryRange)
 
     public init(
@@ -498,7 +500,7 @@ public final class DahliaMCPServer {
                 store.updateMeetingCanvas(meetingID: meetingID, operations: JSONDecoder().decode([JSONValue].self, from: data)),
                 includesCanvas: false
             )
-        case "list_slides", "get_slides", "update_slides":
+        case "list_slides", "get_slides", "get_slides_image", "update_slides":
             return try executeSlidesTool(named: name, arguments: arguments)
         default:
             throw ParameterError("Unknown tool: \(name)")

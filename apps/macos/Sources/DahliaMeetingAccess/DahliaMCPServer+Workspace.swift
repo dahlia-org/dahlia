@@ -95,6 +95,7 @@ extension DahliaMCPServer {
             "get_meeting_canvas": ("meeting_id", "meetings"),
             "get_meeting_canvas_image": ("meeting_id", "meetings"),
             "get_slides": ("artifact_id", "artifacts"),
+            "get_slides_image": ("artifact_id", "artifacts"),
             "list_slides": ("meeting_id", "meetings"),
             "get_project": ("project_id", "projects"),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
@@ -251,6 +252,7 @@ extension DahliaMCPServer {
         let server = DahliaMCPServer(store: store.scoped(to: workspaceID))
         server.transcriptWaitTimeout = transcriptWaitTimeout
         server.canvasPageURL = canvasPageURL
+        server.slidesPageURL = slidesPageURL
         return try server.executeScopedTool(named: name, arguments: arguments)
     }
 

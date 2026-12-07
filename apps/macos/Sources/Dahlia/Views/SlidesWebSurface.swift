@@ -1,4 +1,5 @@
 import AppKit
+import DahliaMeetingAccess
 import DahliaRuntimeSupport
 import SwiftUI
 import WebKit
@@ -12,7 +13,7 @@ struct SlidesSurfaceUpdate: Encodable, Sendable {
 
     let reset: Bool
     let title: String
-    let theme: JSONValue
+    let header: JSONValue
     let order: [String]
     let pages: [Page]
 
@@ -35,22 +36,8 @@ struct SlidesWebSurface: NSViewRepresentable {
     /// The shown page (0-based) and the page count, as the page reports them.
     var onPage: (Int, Int) -> Void = { _, _ in }
 
-    /// A 16:9 slide: 13.333 × 7.5 in at 1 in = 72 px, the same page width as the Canvas.
-    static let pageSize = CGSize(width: CanvasWebSurface.pageWidth, height: CanvasWebSurface.pageWidth * 9 / 16)
-
-    /// The whole page always fits the view, so it grows and shrinks with the window.
-    static func zoom(for size: CGSize) -> CGFloat {
-        min(size.width / pageSize.width, size.height / pageSize.height)
-    }
-
-    /// Page zoom lays the page out again at the new scale, so text stays sharp and links stay clickable.
+    /// kumu's viewer fits the page to the view, so it grows and shrinks with the window.
     final class WebView: WKWebView {
-        override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
-            guard newSize.width > 0, newSize.height > 0 else { return }
-            pageZoom = SlidesWebSurface.zoom(for: newSize)
-        }
-
         /// The arrow keys turn pages, so the page takes the keyboard when the window opens.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -60,11 +47,20 @@ struct SlidesWebSurface: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
-    func makeNSView(context: Context) -> WKWebView {
+    /// The slides page's files, and element fullscreen for the viewer's fullscreen button and F key.
+    static func configuration(coordinator: Coordinator) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.userContentController.add(context.coordinator, name: "slides")
-        let view = WebView(frame: .zero, configuration: configuration)
+        configuration.preferences.isElementFullscreenEnabled = true
+        configuration.userContentController.add(coordinator, name: "slides")
+        if let directory = Bundle.appModule.url(forResource: "slides-surface", withExtension: "html")?.deletingLastPathComponent() {
+            configuration.setURLSchemeHandler(SlidesFileSchemeHandler(directory: directory), forURLScheme: SlidesFileSchemeHandler.scheme)
+        }
+        return configuration
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let view = WebView(frame: .zero, configuration: Self.configuration(coordinator: context.coordinator))
         view.navigationDelegate = context.coordinator
         view.setValue(false, forKey: "drawsBackground")
         context.coordinator.view = view
@@ -96,14 +92,14 @@ struct SlidesWebSurface: NSViewRepresentable {
         private struct Snapshot: Equatable {
             let contentID: UUID
             let title: String
-            let theme: String?
+            let header: JSONValue
             let order: [UUID]
             let revisions: [UUID: Int]
 
             init(_ parent: SlidesWebSurface) {
                 contentID = parent.contentID
                 title = parent.deck.title
-                theme = parent.deck.theme
+                header = parent.deck.header
                 order = parent.deck.pages.map(\.id)
                 revisions = Dictionary(parent.deck.pages.map { ($0.id, $0.revision) }) { first, _ in first }
             }
@@ -136,7 +132,7 @@ struct SlidesWebSurface: NSViewRepresentable {
             let reset = sent?.contentID != snapshot.contentID
             let changed = parent.deck.pages.filter { reset || sent?.revisions[$0.id] != $0.revision }
             let update = SlidesSurfaceUpdate(
-                reset: reset, title: snapshot.title, theme: snapshot.theme.map(JSONValue.string) ?? .null,
+                reset: reset, title: snapshot.title, header: snapshot.header,
                 order: snapshot.order.map { TypeID.encode($0, as: .page) },
                 pages: changed.map { .init(id: TypeID.encode($0.id, as: .page), body: $0.body) }
             )

@@ -12,7 +12,8 @@ struct SlidesDeck: Equatable {
     }
 
     let title: String
-    let theme: String?
+    /// `theme` and `authorNotes`.
+    let header: JSONValue
     let pages: [Page]
 }
 
@@ -84,7 +85,7 @@ final class SlidesArtifactModel: ObservableObject {
         let pages = try ArtifactPageRecord.filter(Column("artifactId") == artifactID)
             .order(Column("position"), Column("id")).fetchAll(db)
             .map { try SlidesDeck.Page(id: $0.id, revision: $0.revision, body: decoder.decode(JSONValue.self, from: Data($0.body.utf8))) }
-        return SlidesDeck(title: artifact.title, theme: header.objectValue?["theme"]?.stringValue, pages: pages)
+        return SlidesDeck(title: artifact.title, header: header, pages: pages)
     }
 
     private func stopObserving() {

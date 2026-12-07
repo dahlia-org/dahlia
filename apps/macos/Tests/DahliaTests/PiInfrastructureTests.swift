@@ -12,7 +12,7 @@ import Foundation
         func presetSkillsAreBundledInAgentSkills() {
             let urls = PiBundle.presetSkillURLs()
             #expect(urls.map(\.lastPathComponent) == [
-                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "summary-editor",
+                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "slides", "summary-editor",
                 "skill-creator",
             ])
             for url in urls {

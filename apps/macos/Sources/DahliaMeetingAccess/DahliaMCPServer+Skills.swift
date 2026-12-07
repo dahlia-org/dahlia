@@ -6,7 +6,7 @@ import Foundation
 struct DahliaMCPSkill {
     static let extensionID = "io.modelcontextprotocol/skills"
     /// Skills whose workflow ends in a write tool; read-only servers do not offer them.
-    private static let writeOnlyNames: Set = ["meeting-canvas", "summary-editor"]
+    private static let writeOnlyNames: Set = ["meeting-canvas", "slides", "summary-editor"]
 
     struct File {
         let uri: String

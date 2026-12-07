@@ -3,7 +3,7 @@
 対象: Desktop（macOS アプリ）と local MCP（`dahlia-mcp`）。採択: 2026-12-02（ユーザーと詰めた[計画](../../plans/2026-12-02-artifacts-slides.md)）。
 Server、Private Web、Electron は対象外。
 
-AI がページで区切って書く成果物。記法は desk-tools の `slides/v1` に揃え、Dahlia は HTML で描く。録音中に描き足す
+AI がページで区切って書く成果物。記法と描画は [kumu](https://github.com/mats16/kumu) に揃える。録音中に描き足す
 [ミーティング Canvas](meeting-canvas.md) とは、保存・tool・表示を分ける。
 
 ## 所有と ID
@@ -15,12 +15,17 @@ AI がページで区切って書く成果物。記法は desk-tools の `slides
 
 ## 記法
 
-- 1 ページは、desk-tools のページのファイルから `apiVersion` と `kind` を外したもの。ページの ID は本文の外に持つ。
-- 検証は desk-tools が生成する JSON Schema（`DahliaRuntimeSupport/Resources/SlidesSchema.json`、生成した版を同じ場所に記録）と、
-  schema の外で desk-tools の build が止まる、ページの中で決まる構造の規則。規則の一致は、desk-tools の判定付きの適合の見本で確かめる。
-  schema と見本は `apps/macos/scripts/generate-slides-schema.py` で作り直す。見た目の lint は写さない。
+- 1 ページは、kumu の `slides/v1` のページのファイルから `apiVersion` と `kind` を外したもの。色は使い方の名前で書く。
+  ページの ID は本文の外に持つ。`artifacts.apiVersion` はいつも `slides/v1`。
+- Dahlia 2.0.3 が保存したページ（旧い色名とキー）は変換しない。組めないページとして kumu の指摘（新しいキーの名前）を出し、
+  AI が `update` で書き直す（2026-12-07 ユーザー決定: 後方互換は要らない）。
+- 検証は kumu の組み立てそのもの。`packages/ui` が kumu から作る `DahliaRuntimeSupport/Resources/slides-check.global.js` を
+  JavaScriptCore で動かし、ページを header（テーマと `authorNotes`）と一緒に 1 枚のデッキとして組む。組めなければ kumu の
+  指摘を場所付きで返す。ほかのページへのリンクは文字に戻してから組む。見た目の lint は行わない。
+- 1 ページずつ検査するので、ほかのページを読む部品（`spotlight` の `base`、`code` の `src`）は組めない。
 - `raw`（Google Slides 向けの引数）と、HTML を直接書ける部品は受け付けない。
 - 画像は当面 http / https の URL と `asset:` のパスだけを受け付ける。
+- アイコンは同梱の Tabler（Iconify の `tabler:` のセット）の名前だけを受け付ける。ほかのセットと知らない名前は場所付きで拒否する。
 - 部品の `id`（矢印の端など）はページの中の名前で、ページ全体で引く。
 
 ## MCP
@@ -29,8 +34,10 @@ AI がページで区切って書く成果物。記法は desk-tools の `slides
 | --- | --- |
 | `list_slides` | Workspace の artifact を更新の新しい順に返す（既定 50 件、上限 100）。`meeting_id` でその会議に紐づいたものに絞る |
 | `get_slides` | 題、header、revision、ページの ID と revision の並び、紐づいた会議。`page_ids` のページだけ本文を返す |
+| `get_slides_image` | 1 ページを、スライドのウィンドウと同じ描画で画像（既定 WebP、960 × 540 px の 2 倍）にする |
 | `update_slides` | 操作を 1 transaction で順に適用する。`--write` のときだけ公開する |
 
+- 書き方は同梱 skill の `slides` が持つ（kumu の `kumu-slides` skill を Dahlia の tool 向けに直したもの）。
 - 読み取りの tool は読み取り専用の `dahlia-mcp` でも使える。Workspace は `artifact_id` か `meeting_id` から引き、MCP の範囲の外は not_found。
 - `update_slides` は `artifact_id` を省くと作る。作るときは `workspace_id` か `meeting_id` が要り、`meeting_id` ならその会議に紐づける。
 - 操作は `insert`（ページの配列。ID は Dahlia が発行して `inserted_page_ids` で返す）、`update`（本文を丸ごと置き換え）、`move`、
@@ -50,14 +57,20 @@ AI がページで区切って書く成果物。記法は desk-tools の `slides
 
 - スライドは独立ウィンドウで開く。既定の大きさは Canvas の独立ウィンドウと同じ（ページの表示領域 1440 × 810 pt、小さい画面では収まる
   大きさ）。ヘッダーは `Dahlia Slides - {題}`、ページ番号、リンクのコピー。
-- 1 ページずつ表示し、→ で次、← で前のページへ送る（端で止まる）。ページへのリンクを押すとそのページへ送る。
-- ページは 960 × 540 px（13.333 × 7.5 in、1 in = 72 px）で、ウィンドウに収まるよう縦横の小さい方の倍率で拡大縮小する
-  （`WKWebView.pageZoom`）。余白は中央に寄せる。ページはテーマの色で描き、ライト／ダークに追従しない。
+- 表示は kumu のビューアー（`mountViewer`）。1 ページずつ表示し、→・Space・PageDown で次、←・PageUp で前のページへ送る（端で止まる）。
+  ページの左右 30% のクリック、横の払いでも送る。ページへのリンクを押すとそのページへ送る。左下の操作パネル（ページ番号、前後、ノート、
+  レーザー・ペン、全画面）はマウスを重ねたときとキーボードで来たときだけ出す。N でスピーカーノートを出し、F でページだけを全画面に
+  する（WKWebView の要素の全画面を有効にしている）。
+- ページは 960 × 540 px（13.333 × 7.5 in、1 in = 72 px）で、ビューアーがウィンドウに収まる大きさに縮めて中央に置く。地は暗い灰色。
+  ページはテーマの色で描き、ライト／ダークに追従しない。
 - 開いている間は helper の通知とローカル DB の変更で読み直し、revision の変わったページとテーマの変更だけを描き直す。表示中のページは
   ID で保ち、消えたら同じ位置に、最後のページを見ていて末尾にページが足されたら新しい最後のページへ進む。
-- 描画は WebContent プロセスの `WKWebView`（`websiteDataStore = .nonPersistent()`）。外部からは読み込まず、http / https のリンクを
-  押したときだけ既定のブラウザで開く。URL と `asset:` の画像は描かず、枠を出す。
-- 高さを指定した縦棒グラフは、見出し・凡例・折れ線・ラベルを含めて枠内に収める。必要な高さが指定を超える場合は、グラフ全体を同じ比率で縮小する。
+- 描画は WebContent プロセスの `WKWebView`（`websiteDataStore = .nonPersistent()`）で、kumu の `compileDeck` と `createRenderer` が
+  ページを SVG にする。kumu は読み込んだ書体の字幅を測って行を決める。書体は同梱の Noto Sans JP・Cascadia Mono の 400・700（OFL、
+  Google Fonts の TTF を WOFF2 にしたもの、`Resources/Documents`）を `dahlia-slides://file/…` から `FontFace` で渡し、Google Fonts には
+  繋がない（`webFonts: false`）。アイコンは同梱の Tabler（`slides-icons.json`）から SVG にして描き、Iconify には繋がない。
+  http / https のリンクを押したときだけ既定のブラウザで開く。URL と `asset:` の画像は描かず、枠を出す。
+- 組めないページは kumu の指摘を出し、ほかのページは描く。
 - 入口: メインエリアの左上の Workspace 名から、Workspace のページを開く。Workspace のページは、更新の新しい会議・アーティファクト・
   Project を 5 件ずつ並べ、「すべて表示」でアーティファクトのページと Project のページへ進む。アーティファクトのページは Workspace の
   スライドを更新の新しい順に並べ（題、ページ数、更新日時、検索）、行を押すとウィンドウを開く。行の「…」に「開く」「スライドのリンクを
@@ -77,11 +90,8 @@ AI がページで区切って書く成果物。記法は desk-tools の `slides
 
 ## 未適合・未検証
 
-- 未実装: ファイルとスクリーンショットからの画像の取り込み、desk-tools への書き出し、同梱 skill。計画の段階 3・4。
-- 未検証: 実アプリでの表示（各テーマ、ページ送り、拡大縮小、録音中の更新）と、desk-tools で組んだ Google Slides との見た目の差。
-- 未適合: desk-tools の build が止まる規則のうち、`gantt` と `bars` の中身の検査と、文字の高さや幅の見積もりに頼るもの
-  （`frame` からのはみ出し、矢印の端の形と重なり、`bent` のつながり、狭すぎる `row`）は写していない。これらは desk-tools で組むときに止まる。
-- 未検証: 実モデルが tool の説明だけで slides/v1 のページを書けるか。
+- 未実装: ファイルとスクリーンショットからの画像の取り込み、Google Slides への書き出し。計画の段階 3・4。
+- 未検証: 実アプリでの表示（各テーマ、ページ送り、拡大縮小、録音中の更新）と、実モデルが skill と tool の説明で kumu のページを書けるか。
 
 ## 却下した案
 
@@ -89,3 +99,9 @@ AI がページで区切って書く成果物。記法は desk-tools の `slides
 - `apiVersion` で種類を見分ける: 記法の版を上げると判定が崩れるため。
 - 定義をファイルに置く: 書き込みの検証と transaction を通らず、DB を正本にする原則に反するため。
 - AI が付けるページの ID（`p1` など）: ID は Dahlia が UUIDv7 で発行する（2026-12-02 ユーザー決定）。
+- kumu の JavaScript と書体を CDN（esm.sh・Google Fonts）から読む: CSP を開き、版の固定・改ざん・オフラインの扱いが増える。
+  JavaScript は約 280 KB、書体は WOFF2 で約 4.8 MB、Tabler のアイコンは約 2.3 MB で、同梱で足りる（2026-12-04、2026-12-07 ユーザー決定）。
+- Iconify のほかのセットも描く: アイコンを外から読むか、セットごとに数 MB を同梱することになる。kumu の勧める Tabler の 1 セットに絞る。
+- desk-tools の JSON Schema と build の規則を Swift に写す: kumu の版を上げるたびに写し直しがずれる。kumu を JavaScriptCore で動かせば同じ判定になる。
+- 2.0.3 のページを kumu の形に変換する: 変わったキーが多く（`head`→`title`、`band`→`takeaway`、bars の `hot` を items へ など）、
+  ベータ機能の旧データのために変換器を持つ価値がない（2026-12-07 ユーザー決定）。

@@ -36,6 +36,21 @@ import GRDB
         }
 
         @Test
+        func remappingPageLinksIncludesNestedAreaContent() throws {
+            let original = UUID.v7(), replacement = UUID.v7()
+            let oldID = TypeID.encode(original, as: .page), newID = TypeID.encode(replacement, as: .page)
+            let unknown = "page_00000000000000000000000000"
+            let body = #"{"title":"Areas","pageLayout":"image-left","areas":{"image":[{"type":"stack","items":[{"type":"text","text":"[local](#\#(oldID)) [missing](#\#(unknown))"},{"type":"code","code":"[literal](#\#(oldID))"}]}]}}"#
+            let page = try JSONDecoder().decode(JSONValue.self, from: Data(body.utf8))
+            #expect(SlidesNotation.pageLinks(in: page).sorted() == [oldID, unknown].sorted())
+            let remapped = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [original.databaseValue: replacement.databaseValue])
+            let restored = try JSONDecoder().decode(JSONValue.self, from: Data(remapped.utf8))
+            #expect(SlidesNotation.pageLinks(in: restored).sorted() == [newID, unknown].sorted())
+            let items = try #require(restored.objectValue?["areas"]?.objectValue?["image"]?.arrayValue?.first?.objectValue?["items"]?.arrayValue)
+            #expect(items[1].objectValue?["code"] == .string("[literal](#\(oldID))"))
+        }
+
+        @Test
         func mixedRestorePreservesSkippedWorkspacesAndSharedTags() async throws {
             let fixture = try BatchAudioTestFixture(name: "MultiWorkspace", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
