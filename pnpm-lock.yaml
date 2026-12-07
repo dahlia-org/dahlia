@@ -315,6 +315,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.6.2
         version: 1.6.2(hono@4.13.0)(zod@4.4.3)
+      '@mats16/kumu':
+        specifier: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz
+        version: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz
       '@tiptap/core':
         specifier: 3.31.3
         version: 3.31.3(@tiptap/pm@3.31.3)
@@ -373,6 +376,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.8.0(jiti@2.7.0))
+      '@iconify-json/tabler':
+        specifier: 1.2.49
+        version: 1.2.49
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
@@ -1394,6 +1400,12 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
+  '@iconify-json/tabler@1.2.49':
+    resolution: {integrity: sha512-vcMsNoJUwvAMpAhkdpz0p8f7t6ch9AqZ3RkOGiLxuMkck4QoJxoJvyhVw5Mb5EB7laFltHCfjaWOtkD7IQghEw==}
+
+  '@iconify/types@2.0.0':
+    resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
+
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -1778,6 +1790,12 @@ packages:
     engines: {node: '>=22.13.0'}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
+
+  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz':
+    resolution: {integrity: sha512-Dpk8FkkTQBIhucPhrgDBV4NYUvKHGanhHpmian8LQCXni/AOO2P7gPJjCNTlN0QonTwM/fHJe3oFwKHdzsxcmA==, tarball: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz}
+    version: 0.3.2
+    engines: {node: '>=24'}
+    hasBin: true
 
   '@modelcontextprotocol/core@2.0.0':
     resolution: {integrity: sha512-pJCEwGG7Lfr/+PQp9ZTwKXNeO5wzbfKL7H3MYpCorM4oFBoQrdjnBgEoqG+RjhsvS1FKrDbKux+M1HhlnGWqcA==}
@@ -6517,6 +6535,12 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
+  '@iconify-json/tabler@1.2.49':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify/types@2.0.0': {}
+
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.2':
@@ -6844,6 +6868,8 @@ snapshots:
       json-schema-to-zod: 2.8.1
       zod: 4.4.3
       zod-from-json-schema: 0.5.6
+
+  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz': {}
 
   '@modelcontextprotocol/core@2.0.0':
     dependencies:

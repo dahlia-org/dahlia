@@ -54,7 +54,7 @@ Server の未公開 baseline は最終 schema に直接更新する。既存 DB 
 
 Documents 同期の capability と request protocol はともに v3 とする（2026-10-02 ユーザー承認）。Yjs 文書の schema は v2 で、`SharedDocument.schemaVersion` は 2 とする。旧 Notes の平文取り込みは v2 で生成する。domain 同期の `sync.version` は [同期](sync.md) に従う。
 
-TypeScript のコア・エディタ・資材生成は `packages/ui` が所有する（[依存管理](../monorepo/dependencies.md) はアプリ単位を維持し、生成資材を共有する）。依存は `yjs`、`@tiptap/core`、`@tiptap/react`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/extension-collaboration`、`@tiptap/extension-unique-id`、`@tiptap/y-tiptap` で、バージョンを固定する。同梱ライセンスと生成物の再現性を検査する。ミーティング Canvas のページは Lucide のアイコン（`lucide`、版を固定）を同梱する（2026-11-30 ユーザー承認）。AI チャットの会話のページは Markdown の解析に `markdown-it`（版を固定）を同梱する（2026-12-01 ユーザー承認）。collaboration 関連ライブラリは bundle と同梱ライセンスから外れる。package.json / lockfile からの依存削除は別途承認まで行わない。
+TypeScript のコア・エディタ・資材生成は `packages/ui` が所有する（[依存管理](../monorepo/dependencies.md) はアプリ単位を維持し、生成資材を共有する）。依存は `yjs`、`@tiptap/core`、`@tiptap/react`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/extension-collaboration`、`@tiptap/extension-unique-id`、`@tiptap/y-tiptap` で、バージョンを固定する。同梱ライセンスと生成物の再現性を検査する。ミーティング Canvas のページは Lucide のアイコン（`lucide`、版を固定）を同梱する（2026-11-30 ユーザー承認）。AI チャットの会話のページは Markdown の解析に `markdown-it`（版を固定）を同梱する（2026-12-01 ユーザー承認）。スライドのページは描画と保存時の検査に `@mats16/kumu`（kumu の Release の tarball、版を固定。2026-12-07 に dslides から移行）を同梱し、その中の BudouX の許諾を補う。書体は Noto Sans JP と Cascadia Mono の 400・700（OFL、WOFF2）をアプリに同梱し、ネットから読まない（2026-12-04 ユーザー承認、WOFF2 は 2026-12-07）。アイコンは `@iconify-json/tabler`（Tabler Icons、MIT、版を固定）の形を同梱する（2026-12-07 ユーザー承認）。collaboration 関連ライブラリは bundle と同梱ライセンスから外れる。package.json / lockfile からの依存削除は別途承認まで行わない。
 
 ## 既存決定との関係と範囲
 

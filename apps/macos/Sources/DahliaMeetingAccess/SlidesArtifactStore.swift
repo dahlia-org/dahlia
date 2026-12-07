@@ -71,10 +71,12 @@ public extension MeetingAccessStore {
         }
     }
 
-    func slides(artifactID: UUID, pageIDs: [UUID]) throws -> SlidesArtifactState {
+    /// `nil` includes every body in the same read snapshot, for rendering; an empty array includes no bodies.
+    func slides(artifactID: UUID, pageIDs: [UUID]?) throws -> SlidesArtifactState {
         try database.read { db in
             try requireArtifactTables(in: db)
             let stored = try storedSlides(artifactID: artifactID, in: db)
+            let pageIDs = pageIDs ?? stored.pages.map(\.id)
             let known = Set(stored.pages.map(\.id))
             if let index = pageIDs.firstIndex(where: { !known.contains($0) }) {
                 throw SlidesNotationError(message: "page_ids[\(index)]: no page of this artifact has this id")
@@ -83,24 +85,45 @@ public extension MeetingAccessStore {
         }
     }
 
-    /// Applies the operations in one short transaction. Without `artifactID` the first call creates the artifact,
-    /// linked to `meetingID` when given.
+    /// Compiles before taking the writer, then saves the complete update atomically if its snapshot is still current.
     func updateSlides(artifactID: UUID?, meetingID: UUID?, operations: [JSONValue]) throws -> SlidesUpdateResult {
+        try saveSlidesUpdate(prepareSlidesUpdate(artifactID: artifactID, meetingID: meetingID, operations: operations))
+    }
+
+    internal func prepareSlidesUpdate(artifactID: UUID?, meetingID: UUID?, operations: [JSONValue]) throws -> PreparedSlidesUpdate {
+        try requireWriteAccess()
+        let original = try database.read { db in
+            try requireArtifactTables(in: db)
+            return try artifactID.map { try storedSlides(artifactID: $0, in: db) } ?? StoredSlides(
+                id: workspaceUUIDv7(), title: "", header: .object([:]), revision: 0, pages: [], meetingIDs: [], updatedAt: .now
+            )
+        }
+        var deck = original
+        if artifactID == nil, let meetingID { deck.meetingIDs = [meetingID] }
+        let check = try SlidesBuildCheck()
+        let inserted = try deck.apply(operations, check: check, makeID: workspaceUUIDv7) { meetingID in
+            try database.read { db in try requireArtifactMeeting(meetingID, in: db) }
+        }
+        return PreparedSlidesUpdate(original: original, deck: deck, inserted: inserted)
+    }
+
+    internal func saveSlidesUpdate(_ prepared: PreparedSlidesUpdate) throws -> SlidesUpdateResult {
         try requireWriteAccess()
         let result = try database.write { db in
             try requireArtifactTables(in: db)
-            let original = try artifactID.map { try storedSlides(artifactID: $0, in: db) } ?? StoredSlides(
-                id: workspaceUUIDv7(), title: "", header: .object([:]), revision: 0, pages: [], meetingIDs: [], updatedAt: .now
-            )
-            var deck = original
-            if artifactID == nil, let meetingID {
-                try requireArtifactMeeting(meetingID, in: db)
-                deck.meetingIDs = [meetingID]
+            let original = prepared.original
+            if original.revision > 0 {
+                guard try storedSlides(artifactID: original.id, in: db) == original else {
+                    throw MeetingAccessError.slidesRevisionConflict
+                }
             }
-            let inserted = try deck.apply(operations, makeID: workspaceUUIDv7) { try requireArtifactMeeting($0, in: db) }
+            let deck = prepared.deck
+            for meetingID in deck.meetingIDs {
+                try requireArtifactMeeting(meetingID, in: db)
+            }
             try save(deck, replacing: original, in: db)
             let saved = try storedSlides(artifactID: deck.id, in: db)
-            return SlidesUpdateResult(state: saved.state(bodies: []), insertedPageIDs: inserted, brokenLinks: deck.brokenLinks)
+            return SlidesUpdateResult(state: saved.state(bodies: []), insertedPageIDs: prepared.inserted, brokenLinks: deck.brokenLinks)
         }
         DahliaArtifactChangeNotification.post(artifactID: result.state.id, workspaceID: workspaceID)
         return result
@@ -228,7 +251,9 @@ private struct StoredSlides: Equatable {
     }
 
     /// Returns the IDs `insert` created. `requireMeeting` checks a meeting belongs to this Workspace.
-    mutating func apply(_ operations: [JSONValue], makeID: () -> UUID, requireMeeting: (UUID) throws -> Void) throws -> [UUID] {
+    mutating func apply(
+        _ operations: [JSONValue], check: SlidesBuildCheck, makeID: () -> UUID, requireMeeting: (UUID) throws -> Void
+    ) throws -> [UUID] {
         let count = operations.reduce(0) { $0 + ($1.objectValue?["insert"]?.arrayValue?.count ?? 1) }
         guard !operations.isEmpty, count <= SlidesArtifact.maximumOperations else {
             throw SlidesNotationError(
@@ -237,7 +262,7 @@ private struct StoredSlides: Equatable {
         }
         var inserted: [UUID] = []
         for (index, operation) in operations.enumerated() {
-            try apply(operation, at: "operations[\(index)]", inserted: &inserted, makeID: makeID, requireMeeting: requireMeeting)
+            try apply(operation, at: "operations[\(index)]", inserted: &inserted, check: check, makeID: makeID, requireMeeting: requireMeeting)
         }
         guard pages.count <= SlidesArtifact.maximumPages else {
             throw SlidesNotationError(message: "The artifact would have more than \(SlidesArtifact.maximumPages) pages")
@@ -247,7 +272,12 @@ private struct StoredSlides: Equatable {
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private mutating func apply(
-        _ operation: JSONValue, at path: String, inserted: inout [UUID], makeID: () -> UUID, requireMeeting: (UUID) throws -> Void
+        _ operation: JSONValue,
+        at path: String,
+        inserted: inout [UUID],
+        check: SlidesBuildCheck,
+        makeID: () -> UUID,
+        requireMeeting: (UUID) throws -> Void
     ) throws {
         guard let object = operation.objectValue, let name = [
             "insert",
@@ -276,7 +306,7 @@ private struct StoredSlides: Equatable {
                   !bodies.isEmpty else { throw SlidesNotationError(message: "\(path).insert: must be a non-empty array of pages") }
             let ids = bodies.map { _ in makeID() }
             for (offset, body) in bodies.enumerated() {
-                try Self.validate(body, at: "\(path).insert[\(offset)]")
+                try validate(body, check: check, at: "\(path).insert[\(offset)]")
             }
             let position = try anchorPosition(object, at: path, moving: nil) ?? pages.endIndex
             pages.insert(contentsOf: zip(ids, bodies).map { Page(id: $0, revision: 0, body: $1) }, at: position)
@@ -289,7 +319,7 @@ private struct StoredSlides: Equatable {
             guard let index = pages.firstIndex(where: { $0.id == id }) else {
                 throw SlidesNotationError(message: "\(path).update.id: no page of this artifact has this id")
             }
-            try Self.validate(.object(body), at: "\(path).update")
+            try validate(.object(body), check: check, at: "\(path).update")
             pages[index].body = .object(body)
             try move(id, object, at: path)
         case "move":
@@ -307,7 +337,7 @@ private struct StoredSlides: Equatable {
             }
             self.title = title
         case "header":
-            try SlidesNotation.validateHeader(value, at: "\(path).header")
+            try SlidesNotation.validateHeader(value, check: check, at: "\(path).header")
             header = value
         default:
             guard let string = value.stringValue, let meetingID = try? TypeID.decode(string, as: .meeting) else {
@@ -345,8 +375,8 @@ private struct StoredSlides: Equatable {
         return id
     }
 
-    private static func validate(_ body: JSONValue, at path: String) throws {
-        try SlidesNotation.validatePage(body, at: path)
+    private func validate(_ body: JSONValue, check: SlidesBuildCheck, at path: String) throws {
+        try SlidesNotation.validatePage(body, header: header, check: check, at: path)
         for source in SlidesNotation.imageSources(in: body) {
             let value = source.value.lowercased()
             // shortcut: images from files and screenshots arrive with the image import (plan stage 3); until then only URLs and desk-tools assets.
@@ -358,4 +388,10 @@ private struct StoredSlides: Equatable {
             throw SlidesNotationError(message: "\(path): a page must be at most \(SlidesArtifact.maximumPageBytes) bytes")
         }
     }
+}
+
+struct PreparedSlidesUpdate {
+    fileprivate let original: StoredSlides
+    fileprivate let deck: StoredSlides
+    fileprivate let inserted: [UUID]
 }

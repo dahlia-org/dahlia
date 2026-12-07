@@ -545,6 +545,7 @@
       "page_ids": "array:id:page",
       "meeting_ids": "array:id:meeting",
       "inserted_page_ids": "array:id:page",
+      "page_id": "id:page",
       "artifacts": "array:mcpArtifact",
       "pages": "array:mcpArtifactPage",
       "broken_links": "array:mcpArtifactLink"
@@ -570,6 +571,7 @@
       "screenshot_ids": "array:id:attachment",
       "expected_project_id": "id:project",
       "artifact_id": "id:artifact",
+      "page_id": "id:page",
       "page_ids": "array:id:page"
     },
     "error": {

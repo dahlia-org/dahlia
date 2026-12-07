@@ -1598,7 +1598,7 @@ actor PiChatService: ChatServicing {
         case .development: ["/usr/bin/env", "\(DahliaApplicationSupport.profileEnvironmentKey)=development", executableURL.path]
         }
         return launch + [
-            "--write",
+            "--write", "--app-internal",
             "--telemetry-origin", "codexChat",
         ]
     }

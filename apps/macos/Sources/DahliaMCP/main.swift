@@ -17,6 +17,7 @@ do {
 let configuredAccountScope = options.accountScope
 let configuredWorkspaceID = options.workspaceID
 let configuredAllowsWrites = options.allowsWrites
+let configuredIsAppInternal = options.isAppInternal
 let configuredTelemetryOrigin = options.telemetryOrigin
 let usageTelemetryClient: MCPUsageTelemetryClient? = if configuredTelemetryOrigin != nil {
     MCPUsageTelemetryClient()
@@ -31,11 +32,14 @@ runMCPStandardIOWorker {
             let store = try MeetingAccessStore(workspaceID: workspaceID, allowsWrites: configuredAllowsWrites)
             server = DahliaMCPServer(
                 store: store,
+                isAppInternal: configuredIsAppInternal,
                 telemetryOrigin: configuredTelemetryOrigin,
                 usageTelemetryReporter: { event in usageTelemetryClient?.record(event) }
             )
         } else {
-            server = try DahliaMCPServer(accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites)
+            server = try DahliaMCPServer(
+                accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites, isAppInternal: configuredIsAppInternal
+            )
         }
         while let line = readLine() {
             if let response = server.handleLine(line) { server.emit(response) }

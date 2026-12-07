@@ -57,6 +57,7 @@ extension DahliaMCPServer {
     }
 
     func executeTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
+        guard isAppInternal || !Self.slidesToolNames.contains(name) else { throw ParameterError("Unknown tool: \(name)") }
         if name == "list_workspaces" {
             try validate(arguments, allowedKeys: [])
             return try toolResult(["workspaces": workspaces()])
@@ -95,6 +96,7 @@ extension DahliaMCPServer {
             "get_meeting_canvas": ("meeting_id", "meetings"),
             "get_meeting_canvas_image": ("meeting_id", "meetings"),
             "get_slides": ("artifact_id", "artifacts"),
+            "get_slides_image": ("artifact_id", "artifacts"),
             "list_slides": ("meeting_id", "meetings"),
             "get_project": ("project_id", "projects"),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
@@ -248,14 +250,17 @@ extension DahliaMCPServer {
     }
 
     private func scopedRead(name: String, arguments: [String: Any], workspaceID: UUID) throws -> [String: Any] {
-        let server = DahliaMCPServer(store: store.scoped(to: workspaceID))
+        let server = DahliaMCPServer(store: store.scoped(to: workspaceID), isAppInternal: isAppInternal)
         server.transcriptWaitTimeout = transcriptWaitTimeout
         server.canvasPageURL = canvasPageURL
+        server.slidesPageURL = slidesPageURL
         return try server.executeScopedTool(named: name, arguments: arguments)
     }
 
     var workspaceToolDefinitions: [[String: Any]] {
-        let reads = (Self.readOnlyToolDefinitions + (store.allowsWrites ? Self.writeToolDefinitions : [])).map { definition in
+        let reads = (Self.readOnlyToolDefinitions + (store.allowsWrites ? Self.writeToolDefinitions : [])).filter { definition in
+            isAppInternal || !Self.slidesToolNames.contains(definition["name"] as? String ?? "")
+        }.map { definition in
             var definition = definition
             var schema = definition["inputSchema"] as? [String: Any] ?? [:]
             var properties = schema["properties"] as? [String: Any] ?? [:]

@@ -9,10 +9,17 @@ import Foundation
     @MainActor
     struct PiInfrastructureTests {
         @Test
+        func builtInMCPLaunchEnablesInternalSlideSurface() {
+            let command = PiChatService.mcpCommand(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
+            #expect(command.contains("--app-internal"))
+        }
+
+        @Test
         func presetSkillsAreBundledInAgentSkills() {
             let urls = PiBundle.presetSkillURLs()
             #expect(urls.map(\.lastPathComponent) == [
-                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "summary-editor",
+                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "slides",
+                "summary-editor",
                 "skill-creator",
             ])
             for url in urls {

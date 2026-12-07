@@ -12,6 +12,7 @@ public final class DahliaMCPServer {
 
     let store: MeetingAccessStore
     let workspaceScope: UUID?
+    let isAppInternal: Bool
     private let telemetryOrigin: MCPUsageTelemetryEvent.Origin?
     private let usageTelemetryReporter: (MCPUsageTelemetryEvent) -> Void
     private var initialized = false
@@ -23,14 +24,18 @@ public final class DahliaMCPServer {
     var eventRetryRange: ClosedRange<TimeInterval> = 1 ... 30
     /// The Canvas page `get_meeting_canvas_image` draws with.
     public var canvasPageURL = CanvasImageRenderer.defaultPageURL
+    /// The slides page `get_slides_image` draws with.
+    public var slidesPageURL = SlidesImageRenderer.defaultPageURL
     lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval, retryRange: eventRetryRange)
 
     public init(
         store: MeetingAccessStore,
+        isAppInternal: Bool = false,
         telemetryOrigin: MCPUsageTelemetryEvent.Origin? = nil,
         usageTelemetryReporter: @escaping (MCPUsageTelemetryEvent) -> Void = { _ in }
     ) {
         self.store = store
+        self.isAppInternal = isAppInternal
         workspaceScope = store.workspaceID
         self.telemetryOrigin = telemetryOrigin
         self.usageTelemetryReporter = usageTelemetryReporter
@@ -41,6 +46,7 @@ public final class DahliaMCPServer {
         workspaceID: UUID? = nil,
         accountScope: MCPAccountScope? = nil,
         allowsWrites: Bool = false,
+        isAppInternal: Bool = false,
         textResolver: (@Sendable (UUID, TextBrokerRequest) throws -> Data)? = nil
     ) throws {
         guard accountScope == nil || workspaceID == nil else { throw MCPAccountScope.Failure.conflictingScopes }
@@ -53,6 +59,7 @@ public final class DahliaMCPServer {
         )
         try store.database.read { db in try accountScope?.validate(in: db) }
         workspaceScope = workspaceID
+        self.isAppInternal = isAppInternal
         telemetryOrigin = nil
         usageTelemetryReporter = { _ in }
     }
@@ -498,7 +505,7 @@ public final class DahliaMCPServer {
                 store.updateMeetingCanvas(meetingID: meetingID, operations: JSONDecoder().decode([JSONValue].self, from: data)),
                 includesCanvas: false
             )
-        case "list_slides", "get_slides", "update_slides":
+        case "list_slides", "get_slides", "get_slides_image", "update_slides":
             return try executeSlidesTool(named: name, arguments: arguments)
         default:
             throw ParameterError("Unknown tool: \(name)")

@@ -5,6 +5,7 @@ public struct MCPCommandLineOptions {
     public private(set) var workspaceID: UUID?
     public private(set) var accountScope: MCPAccountScope?
     public private(set) var allowsWrites = false
+    public private(set) var isAppInternal = false
     public private(set) var telemetryOrigin: MCPUsageTelemetryEvent.Origin?
 
     public init(arguments: [String]) throws {
@@ -27,6 +28,10 @@ public struct MCPCommandLineOptions {
             case "--write":
                 guard !allowsWrites else { throw Failure.message("--write may only be specified once") }
                 allowsWrites = true
+                index += 1
+            case "--app-internal":
+                guard !isAppInternal else { throw Failure.message("--app-internal may only be specified once") }
+                isAppInternal = true
                 index += 1
             case "--telemetry-origin":
                 guard telemetryOrigin == nil, index + 1 < arguments.count,

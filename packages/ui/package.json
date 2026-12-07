@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.2",
+    "@mats16/kumu": "https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz",
     "@tiptap/core": "3.31.3",
     "@tiptap/extension-unique-id": "3.31.3",
     "@tiptap/pm": "3.31.3",
@@ -51,6 +52,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@iconify-json/tabler": "1.2.49",
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",

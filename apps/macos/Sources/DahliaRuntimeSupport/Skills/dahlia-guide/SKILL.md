@@ -22,7 +22,7 @@ Answer questions about Dahlia's behavior and usage from the references, not from
 3. When the user's data matters, look at it with the Dahlia tools first: for example `get_meetings` for a summary or
    `query_screenshots` with a `meeting_id` to see what was captured.
 4. Combine with the other Dahlia skills when the answer is an action: `summary-editor` to correct a summary,
-   `projects-optimizer` to organize Projects, `meeting-search` to find Meetings.
+   `projects-optimizer` to organize Projects, `meeting-search` to find Meetings, `slides` to write slides.
 5. For a setting, call `settings_search` first when you have it: it gives the current value, the label the user sees,
    and whether you may change it. Without it (as an external AI), read `references/settings.md`; the tool's answer
    wins when they differ. Change a setting with `settings_set` only when the user asks, and tell them when it applies.

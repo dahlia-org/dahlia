@@ -158,10 +158,11 @@ network.
 ## Slides
 
 Artifacts are a beta: turn on Settings → General → Beta Features → Artifacts / アーティファクト to show the Artifacts page,
-Recent Artifacts on the Workspace page, and the Meeting's Artifacts tab. The MCP tools and slides windows work either way.
+Recent Artifacts on the Workspace page, and the Meeting's Artifacts tab. The built-in AI tools and slides windows work either way.
 Transferring a Workspace's contents before deleting it also transfers its slides, preserving page links and Meeting links.
 Slides / スライド are decks an AI writes in pages, apart from the Canvas: ask in chat (an AI with Dahlia MCP write access, or
-an agent, writes them with `update_slides`). The page notation is desk-tools `slides/v1`. Slides belong to a Workspace and
+an agent, writes them with `update_slides`; the bundled `slides` skill describes how). The page notation is kumu
+`slides/v1` (colors named by role). Slides belong to a Workspace and
 can be linked to several of its Meetings; deleting a Meeting removes only its link. If nothing tells the AI which
 Workspace to use, it asks you first.
 - Click the Workspace name at the top left of the main area to open the Workspace page: the five most recently updated
@@ -171,14 +172,19 @@ Workspace to use, it asks you first.
   Delete Slides… / スライドを削除…, which removes every page and meeting link after confirmation and cannot be undone;
   images used on the pages stay. There is no button to create slides; ask in chat.
 - A Meeting's Artifacts / アーティファクト tab (Cmd+6) lists the slides linked to that Meeting the same way.
-- The window shows one page at a time, scaled to fit the window; ← and → go back and forward, and links to other pages
-  jump there. It opens at the same size as the Canvas window (1440 × 810 pt page area). The header reads
+- The window shows one page at a time, scaled to fit the window. ← and → (also Space, Page Up/Down) go back and forward,
+  and so do clicks on the left or right 30% of the page and horizontal swipes; links to other pages jump there. Hover over
+  the bottom left for the controls (page number, previous and next, speaker notes, laser and pen, full screen); N shows the
+  notes, and F shows the page alone in full screen (Esc or F returns). It opens at the same size as the Canvas window (1440 × 810 pt page area). The header reads
   `Dahlia Slides - {title}`, shows the page number, and has the link button. It follows updates while open.
 - Links use `dahlia://artifacts/{artifact_id}` (`art_…` public ID, or UUID) and open the window from chat or another app; the
   MCP response includes `slides_url`. Slides updates need no approval in any approval mode.
-- Pages are drawn as HTML, so a deck built from the same pages with desk-tools in Google Slides can wrap text slightly
-  differently. Images are http(s) URLs or desk-tools `asset:` paths for now and show as outlined placeholders.
-  Vertical bar charts with an explicit height scale down as a whole when their heading, legend, data and labels need more space.
+- Pages are drawn by kumu with its bundled fonts (Noto Sans JP, Cascadia Mono), so lines break as they do when kumu
+  builds the same pages in Google Slides. A page kumu cannot build shows its error instead (pages saved by Dahlia 2.0.3
+  show which keys changed until an AI rewrites them); the other pages still show. Images are http(s) URLs or `asset:`
+  paths for now and show as outlined placeholders. Icons are the bundled Tabler set (`tabler:` names).
+- Slide tools and the `slides` skill are available only to Dahlia’s built-in chat and agents. External MCP clients, including Claude, cannot discover or call them.
+- An AI checks its pages with `get_slides_image`, which returns the page drawn the same way as an image.
 
 ## Summaries
 

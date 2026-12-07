@@ -117,16 +117,21 @@ public enum CanvasImageRenderer {
             .intersection(view.bounds)
 
         let factor = min(scale, maximumPixelHeight / target.height)
+        return try await snapshot(view, rect: target, factor: factor, format: format)
+    }
+
+    /// The view's rect at `factor` image pixels per page px, redrawn at a fixed size so every Mac returns the same image.
+    static func snapshot(_ view: WKWebView, rect target: NSRect, factor: CGFloat, format: Format) async throws -> Snapshot {
         let snapshot = WKSnapshotConfiguration()
         snapshot.rect = target
         snapshot.snapshotWidth = NSNumber(value: Double(target.width * factor))
         let image = try await view.takeSnapshot(configuration: snapshot)
-        // The snapshot's pixels follow the screen's backing scale; redraw at a fixed size so every Mac returns the same image.
+        // The snapshot's pixels follow the screen's backing scale.
         let width = Int((target.width * factor).rounded()), height = Int((target.height * factor).rounded())
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw RenderError("The Canvas could not be drawn.") }
+        ), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw RenderError("The page could not be drawn.") }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         context.imageInterpolation = .high
@@ -138,11 +143,11 @@ public enum CanvasImageRenderer {
         case .png: bitmap.representation(using: .png, properties: [:])
         }
         // WebP falls back to JPEG for an image beyond its maximum size; the MIME type follows the bytes.
-        guard let data, let mimeType = ImageEncoder.mimeType(for: data) else { throw RenderError("The Canvas could not be drawn.") }
+        guard let data, let mimeType = ImageEncoder.mimeType(for: data) else { throw RenderError("The page could not be drawn.") }
         return Snapshot(data: data, mimeType: mimeType, width: width, height: height, scale: Double(factor))
     }
 
-    private static func measure<Value>(_ view: WKWebView, script: String, arguments: [String: Any]) async throws -> Value {
+    static func measure<Value>(_ view: WKWebView, script: String, arguments: [String: Any]) async throws -> Value {
         guard let value = try await view.callAsyncJavaScript(script, arguments: arguments, contentWorld: .page) as? Value else {
             throw RenderError("The Canvas could not be drawn.")
         }
@@ -150,7 +155,7 @@ public enum CanvasImageRenderer {
     }
 
     /// Waits for the bundled page and, like the Canvas tab, lets nothing else load in the view.
-    @MainActor private final class Loader: NSObject, WKNavigationDelegate {
+    @MainActor final class Loader: NSObject, WKNavigationDelegate {
         private var continuation: CheckedContinuation<Void, any Error>?
 
         func load(_ url: URL, in view: WKWebView) async throws {
