@@ -8,6 +8,8 @@
 
 Calendar参加者の自動取得は維持するが、人物identityやWorkspaceとの関連を作らない。Desktopの`calendar_events.attendees_json`にemailとnullableな表示名をイベント単位で保存し、`meetings.calendar_event.attendees`としてServerへ同期する。人物だけを対象に、現在ユーザーを除外し、正規化 email（trim・小文字化・ASCII 検証を共通 RuntimeSupport で行う）で重複排除する。
 
+Local MCPの`get_meetings`は、`attendee`検索と同じスナップショット（同期済みの値があればそれ、なければ`calendar_events.attendees_json`）を`attendees: [{email, display_name}]`としてそのまま返し、名寄せや組織推定をしない。
+
 wireで`attendees`を省略した更新は既存値を維持し、空配列は参加者を消去する。`calendarEvent: null`はスナップショット全体を消去する。暗号化Workspaceでは`calendar_event`全体を`encrypted_payload`へ格納し、DB列をマスクする。
 
 参加者の取得は meeting 保存後に行い、録音では capture 成功後に行う。取得に失敗しても成功済みの meeting を rollback せず、録音開始を止めない。過去 meeting・全 calendar の自動 backfill はしない。

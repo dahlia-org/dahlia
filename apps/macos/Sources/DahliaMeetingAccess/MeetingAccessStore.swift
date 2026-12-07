@@ -408,6 +408,19 @@ public final class MeetingAccessStore: Sendable {
         }
     }
 
+    /// The synchronized snapshot wins over this Mac's calendar row, so a meeting synced from another device keeps its attendees.
+    private static let attendeesSQL = """
+    CASE WHEN meetings.calendarSyncMetadata IS NOT NULL
+         THEN json_extract(CAST(meetings.calendarSyncMetadata AS TEXT), '$.calendarEvent.attendees')
+         ELSE calendar_events.attendees_json END
+    """
+
+    private static let snakeCaseDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
     private func meetingQueryComponents(_ query: MeetingQuery, cursor: MeetingCursor?, in db: Database) throws -> QueryComponents {
         var components = QueryComponents(predicates: ["meetings.workspace_id = ?"], arguments: [workspaceID])
         let trimmedQuery = query.query?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -443,11 +456,7 @@ public final class MeetingAccessStore: Sendable {
             })
             components.predicates.append("""
             EXISTS (
-                SELECT 1 FROM json_each(
-                    CASE WHEN meetings.calendarSyncMetadata IS NOT NULL
-                         THEN json_extract(CAST(meetings.calendarSyncMetadata AS TEXT), '$.calendarEvent.attendees')
-                         ELSE calendar_events.attendees_json END
-                ) AS attendee
+                SELECT 1 FROM json_each(\(Self.attendeesSQL)) AS attendee
                 WHERE dahlia_attendee_contains(attendee.value ->> 'email', ?)
                    OR dahlia_attendee_contains(attendee.value ->> 'display_name', ?)
             )
@@ -599,9 +608,12 @@ public final class MeetingAccessStore: Sendable {
             } catch {
                 throw MeetingAccessError.invalidSummaryDocument
             }
+            let attendeesJSON: String? = row["attendeesJson"]
             return try MeetingDetail(
                 workspace: workspace,
                 meeting: Self.metadata(from: row),
+                // Synced snapshots come from other clients; one malformed value must not hide the meeting.
+                attendees: attendeesJSON.flatMap { try? Self.snakeCaseDecoder.decode([MeetingAttendee].self, from: Data($0.utf8)) },
                 summary: summary,
                 structuredSummary: structuredSummary,
                 summaryVersion: document.map(Self.summaryDocumentVersion),
@@ -1096,6 +1108,7 @@ extension MeetingAccessStore {
                 meetings.calendar_event_ical_uid AS icalUid,
                 meetings.calendar_event_recurrence_id AS recurrenceId,
                 calendar_events.title AS calendarTitle,
+                \(Self.attendeesSQL) AS attendeesJson,
                 meetings.status,
                 EXISTS(SELECT 1 FROM recording_sessions rs WHERE rs.meetingId = meetings.id AND rs.endedAt IS NULL) AS isRecording,
                 meetings.duration,
