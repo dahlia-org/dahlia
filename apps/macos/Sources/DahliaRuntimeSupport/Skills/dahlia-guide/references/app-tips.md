@@ -158,7 +158,7 @@ network.
 ## Slides
 
 Artifacts are a beta: turn on Settings → General → Beta Features → Artifacts / アーティファクト to show the Artifacts page,
-Recent Artifacts on the Workspace page, and the Meeting's Artifacts tab. The MCP tools and slides windows work either way.
+Recent Artifacts on the Workspace page, and the Meeting's Artifacts tab. The built-in AI tools and slides windows work either way.
 Transferring a Workspace's contents before deleting it also transfers its slides, preserving page links and Meeting links.
 Slides / スライド are decks an AI writes in pages, apart from the Canvas: ask in chat (an AI with Dahlia MCP write access, or
 an agent, writes them with `update_slides`; the bundled `slides` skill describes how). The page notation is kumu
@@ -183,6 +183,7 @@ Workspace to use, it asks you first.
   builds the same pages in Google Slides. A page kumu cannot build shows its error instead (pages saved by Dahlia 2.0.3
   show which keys changed until an AI rewrites them); the other pages still show. Images are http(s) URLs or `asset:`
   paths for now and show as outlined placeholders. Icons are the bundled Tabler set (`tabler:` names).
+- Slide tools and the `slides` skill are available only to Dahlia’s built-in chat and agents. External MCP clients, including Claude, cannot discover or call them.
 - An AI checks its pages with `get_slides_image`, which returns the page drawn the same way as an image.
 
 ## Summaries

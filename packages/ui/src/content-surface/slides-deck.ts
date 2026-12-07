@@ -11,7 +11,7 @@ const MARKUP = /\\([\\*`[\]<{}])|\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\{(\d+(?:\.\d+)
 
 export function withoutBrokenLinks(text: string, pages: ReadonlySet<string>): string {
   return text.replace(MARKUP, (run: string, _escape: string, accent: string, bold: string, size: string, sized: string, _code: string, label: string, url: string) => {
-    if (url?.startsWith("#page_") && !pages.has(url.slice(1))) return label;
+    if (url?.startsWith("#") && !pages.has(url.slice(1))) return label;
     if (accent) return `***${withoutBrokenLinks(accent, pages)}***`;
     if (bold) return `**${withoutBrokenLinks(bold, pages)}**`;
     if (sized) return `{${size}:${withoutBrokenLinks(sized, pages)}}`;
@@ -77,17 +77,21 @@ const pageOf = (d: Diagnostic): string | undefined => /^\/?(page_[0-9a-z]{26})\.
 /** A page that cannot be built shows its error instead, so one bad page does not hide the rest of the deck. */
 export async function compileSlides(source: SlidesSource): Promise<Compiled & { failed: Map<string, string> }> {
   const failed = new Map<string, string>();
-  for (;;) {
+  const compile = async () => {
     const replaced = new Map([...failed].map(([id, message]) => [id, { title: "このページを描けません", body: [{ type: "text", text: message.replace(/[\\*`[\]<{}]/g, "\\$&") }] }]));
     const { deck, files } = deckInput(source, replaced);
-    const compiled = await compileDeck(deck, { copyright: "", files });
-    if (compiled.presentation) return { ...compiled, failed };
-    const error = compiled.diagnostics.find((d) => d.severity === "error");
-    const id = error && pageOf(error);
-    // Stop when the deck itself (theme, notes) cannot be built, or the error page would not build either.
-    if (!error || !id || failed.has(id)) return { ...compiled, failed };
-    failed.set(id, error.message);
+    return compileDeck(deck, { copyright: "", files });
+  };
+  let compiled = await compile();
+  if (!compiled.presentation && compiled.diagnostics.some((d) => d.severity === "error" && pageOf(d))) {
+    // Inspect each page once instead of rebuilding the entire deck after every bad page.
+    for (const id of source.order) {
+      const error = await checkPage(source.header, source.bodies.get(id) ?? {});
+      if (error) failed.set(id, error);
+    }
+    if (failed.size) compiled = await compile();
   }
+  return { ...compiled, failed };
 }
 
 /** Checks one page as kumu builds it; the app runs this in JavaScriptCore before saving. Returns the error or null. */

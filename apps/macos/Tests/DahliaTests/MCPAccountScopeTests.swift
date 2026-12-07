@@ -15,6 +15,8 @@ import GRDB
             #expect(defaults.accountScope == nil)
             #expect(defaults.workspaceID == nil)
             #expect(!defaults.allowsWrites)
+            #expect(!defaults.isAppInternal)
+            #expect(try MCPCommandLineOptions(arguments: ["--app-internal"]).isAppInternal)
             let local = try MCPCommandLineOptions(arguments: ["--account", "local", "--write"])
             #expect(local.accountScope == .local)
             #expect(local.allowsWrites)
@@ -31,7 +33,7 @@ import GRDB
         @Test(arguments: [
             ["--account"], ["--account", ""], ["--account", "invalid"],
             ["--account", "local", "--account", "local"],
-            ["--workspace"], ["--write", "--write"], ["--unknown"],
+            ["--workspace"], ["--write", "--write"], ["--app-internal", "--app-internal"], ["--unknown"],
         ])
         func rejectsMalformedOrRepeatedOptions(arguments: [String]) {
             #expect(throws: (any Error).self) { try MCPCommandLineOptions(arguments: arguments) }

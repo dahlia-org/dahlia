@@ -51,6 +51,22 @@ describe("slides surface", () => {
     expect(compiled.failed.get(A)).toMatch(/head: title に変わった/);
   });
 
+  it("keeps legacy fragment labels visible without hiding valid pages", async () => {
+    const body = { title: "Legacy link", body: [{ type: "text", text: "[Summary](#summary)" }] };
+    const compiled = await compileSlides({ title: "t", header: {}, order: [A, B], bodies: new Map([[A, body], [B, { title: "Valid", body: [] }]]) });
+    expect(compiled.presentation?.slides).toHaveLength(2);
+    expect(compiled.failed.size).toBe(0);
+    expect(body.body[0]!.text).toBe("[Summary](#summary)");
+  });
+
+  it("isolates every invalid page in a large deck while keeping valid pages", async () => {
+    const order = Array.from({ length: 200 }, (_, i) => `page_${i.toString().padStart(26, "0")}`);
+    const bodies = new Map(order.map((id, i) => [id, i % 2 ? { title: "Valid" } : { title: "Invalid", body: [{ type: "card", head: "old" }] }]));
+    const compiled = await compileSlides({ title: "t", header: {}, order, bodies });
+    expect(compiled.presentation?.slides).toHaveLength(200);
+    expect(compiled.failed.size).toBe(100);
+  });
+
   it("checks one page as kumu builds it", async () => {
     expect(await checkPage({}, { title: "ok", body: [{ type: "text", text: `[x](#${B})` }] })).toBeNull();
     expect(await checkPage({}, { title: "bad", body: [{ type: "card", text: "x", fill: "BLUE" }] })).toMatch(/^page\.body\[0\]\.fill: /);

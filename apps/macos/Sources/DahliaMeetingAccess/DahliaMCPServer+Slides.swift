@@ -2,6 +2,10 @@ import DahliaRuntimeSupport
 import Foundation
 
 extension DahliaMCPServer {
+    static var slidesToolNames: Set<String> {
+        Set((slidesReadToolDefinitions + [slidesWriteToolDefinition]).compactMap { $0["name"] as? String })
+    }
+
     func executeSlidesTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
         switch name {
         case "list_slides":

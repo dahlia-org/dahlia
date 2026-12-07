@@ -1,6 +1,6 @@
 # スライド（artifacts）
 
-対象: Desktop（macOS アプリ）と local MCP（`dahlia-mcp`）。採択: 2026-12-02（ユーザーと詰めた[計画](../../plans/2026-12-02-artifacts-slides.md)）。
+対象: Desktop（macOS アプリ）と内蔵 AI 用の local MCP（`dahlia-mcp`）。採択: 2026-12-02（ユーザーと詰めた[計画](../../plans/2026-12-02-artifacts-slides.md)）。
 Server、Private Web、Electron は対象外。
 
 AI がページで区切って書く成果物。記法と描画は [kumu](https://github.com/mats16/kumu) に揃える。録音中に描き足す
@@ -30,6 +30,9 @@ AI がページで区切って書く成果物。記法と描画は [kumu](https:
 
 ## MCP
 
+スライドの tool と専用 skill は内蔵チャット・エージェントだけに公開する。内蔵 AI の起動にだけ `--app-internal` を渡す。
+外部の Claude などに登録する通常の接続では、`--write` の有無によらず tool・skill・関連 resource を一覧から除き、名前や URI を直接指定しても拒否する。
+
 | tool | 動作 |
 | --- | --- |
 | `list_slides` | Workspace の artifact を更新の新しい順に返す（既定 50 件、上限 100）。`meeting_id` でその会議に紐づいたものに絞る |
@@ -39,6 +42,7 @@ AI がページで区切って書く成果物。記法と描画は [kumu](https:
 
 - 書き方は同梱 skill の `slides` が持つ（kumu の `kumu-slides` skill を Dahlia の tool 向けに直したもの）。
 - 読み取りの tool は読み取り専用の `dahlia-mcp` でも使える。Workspace は `artifact_id` か `meeting_id` から引き、MCP の範囲の外は not_found。
+- ページの組み立て検証は DB の書き込みトランザクションの外で行う。保存時に読み取った状態と照合し、同時編集や削除があれば競合として拒否する。会議への紐づけも保存時に再確認する。
 - `update_slides` は `artifact_id` を省くと作る。作るときは `workspace_id` か `meeting_id` が要り、`meeting_id` ならその会議に紐づける。
 - 操作は `insert`（ページの配列。ID は Dahlia が発行して `inserted_page_ids` で返す）、`update`（本文を丸ごと置き換え）、`move`、
   `delete`、`title`、`header`（`theme` と `authorNotes`）、`link_meeting`、`unlink_meeting`。`after` / `before` でページの場所を指す。

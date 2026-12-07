@@ -57,6 +57,7 @@ extension DahliaMCPServer {
     }
 
     func executeTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
+        guard isAppInternal || !Self.slidesToolNames.contains(name) else { throw ParameterError("Unknown tool: \(name)") }
         if name == "list_workspaces" {
             try validate(arguments, allowedKeys: [])
             return try toolResult(["workspaces": workspaces()])
@@ -249,7 +250,7 @@ extension DahliaMCPServer {
     }
 
     private func scopedRead(name: String, arguments: [String: Any], workspaceID: UUID) throws -> [String: Any] {
-        let server = DahliaMCPServer(store: store.scoped(to: workspaceID))
+        let server = DahliaMCPServer(store: store.scoped(to: workspaceID), isAppInternal: isAppInternal)
         server.transcriptWaitTimeout = transcriptWaitTimeout
         server.canvasPageURL = canvasPageURL
         server.slidesPageURL = slidesPageURL
@@ -257,7 +258,9 @@ extension DahliaMCPServer {
     }
 
     var workspaceToolDefinitions: [[String: Any]] {
-        let reads = (Self.readOnlyToolDefinitions + (store.allowsWrites ? Self.writeToolDefinitions : [])).map { definition in
+        let reads = (Self.readOnlyToolDefinitions + (store.allowsWrites ? Self.writeToolDefinitions : [])).filter { definition in
+            isAppInternal || !Self.slidesToolNames.contains(definition["name"] as? String ?? "")
+        }.map { definition in
             var definition = definition
             var schema = definition["inputSchema"] as? [String: Any] ?? [:]
             var properties = schema["properties"] as? [String: Any] ?? [:]

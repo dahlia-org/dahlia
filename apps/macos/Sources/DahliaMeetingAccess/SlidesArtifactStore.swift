@@ -85,26 +85,45 @@ public extension MeetingAccessStore {
         }
     }
 
-    /// Applies the operations in one short transaction. Without `artifactID` the first call creates the artifact,
-    /// linked to `meetingID` when given.
+    /// Compiles before taking the writer, then saves the complete update atomically if its snapshot is still current.
     func updateSlides(artifactID: UUID?, meetingID: UUID?, operations: [JSONValue]) throws -> SlidesUpdateResult {
+        try saveSlidesUpdate(prepareSlidesUpdate(artifactID: artifactID, meetingID: meetingID, operations: operations))
+    }
+
+    internal func prepareSlidesUpdate(artifactID: UUID?, meetingID: UUID?, operations: [JSONValue]) throws -> PreparedSlidesUpdate {
         try requireWriteAccess()
-        // Loaded before the transaction, which the recording's writes wait on.
-        let check = try SlidesBuildCheck()
-        let result = try database.write { db in
+        let original = try database.read { db in
             try requireArtifactTables(in: db)
-            let original = try artifactID.map { try storedSlides(artifactID: $0, in: db) } ?? StoredSlides(
+            return try artifactID.map { try storedSlides(artifactID: $0, in: db) } ?? StoredSlides(
                 id: workspaceUUIDv7(), title: "", header: .object([:]), revision: 0, pages: [], meetingIDs: [], updatedAt: .now
             )
-            var deck = original
-            if artifactID == nil, let meetingID {
-                try requireArtifactMeeting(meetingID, in: db)
-                deck.meetingIDs = [meetingID]
+        }
+        var deck = original
+        if artifactID == nil, let meetingID { deck.meetingIDs = [meetingID] }
+        let check = try SlidesBuildCheck()
+        let inserted = try deck.apply(operations, check: check, makeID: workspaceUUIDv7) { meetingID in
+            try database.read { db in try requireArtifactMeeting(meetingID, in: db) }
+        }
+        return PreparedSlidesUpdate(original: original, deck: deck, inserted: inserted)
+    }
+
+    internal func saveSlidesUpdate(_ prepared: PreparedSlidesUpdate) throws -> SlidesUpdateResult {
+        try requireWriteAccess()
+        let result = try database.write { db in
+            try requireArtifactTables(in: db)
+            let original = prepared.original
+            if original.revision > 0 {
+                guard try storedSlides(artifactID: original.id, in: db) == original else {
+                    throw MeetingAccessError.slidesRevisionConflict
+                }
             }
-            let inserted = try deck.apply(operations, check: check, makeID: workspaceUUIDv7) { try requireArtifactMeeting($0, in: db) }
+            let deck = prepared.deck
+            for meetingID in deck.meetingIDs {
+                try requireArtifactMeeting(meetingID, in: db)
+            }
             try save(deck, replacing: original, in: db)
             let saved = try storedSlides(artifactID: deck.id, in: db)
-            return SlidesUpdateResult(state: saved.state(bodies: []), insertedPageIDs: inserted, brokenLinks: deck.brokenLinks)
+            return SlidesUpdateResult(state: saved.state(bodies: []), insertedPageIDs: prepared.inserted, brokenLinks: deck.brokenLinks)
         }
         DahliaArtifactChangeNotification.post(artifactID: result.state.id, workspaceID: workspaceID)
         return result
@@ -369,4 +388,10 @@ private struct StoredSlides: Equatable {
             throw SlidesNotationError(message: "\(path): a page must be at most \(SlidesArtifact.maximumPageBytes) bytes")
         }
     }
+}
+
+struct PreparedSlidesUpdate {
+    fileprivate let original: StoredSlides
+    fileprivate let deck: StoredSlides
+    fileprivate let inserted: [UUID]
 }

@@ -30,7 +30,7 @@ Keys of a body page:
 - `takeaway`: the conclusion in a dark band at the bottom. `"text"` or `{"text": …, "subtitle": …}`. Leave it out if it only repeats the title.
 - `source`: source line (markup allowed). Add it, with a link when there is one, to every page that shows numbers.
 - `authorNotes`: list of strings, kept with the page for the author. They are not shown on the page. Use them for facts taken off the page and caveats.
-- `speakerNotes`: notes for the speaker. Dahlia does not show them yet, so do not rely on them for anything the user must see.
+- `speakerNotes`: notes for the speaker. Press N or use the notes control to show them. Keep anything the audience must see on the slide itself.
 
 Not for now: `pageLayout`, `areas`, and `background` (they take images, which are not drawn yet).
 
@@ -127,7 +127,7 @@ A link to a page that does not exist is not rejected. Its page id and target app
 
 ## Notes
 
-- `speakerNotes` is part of the notation, but nothing in Dahlia shows it yet. Do not rely on it for anything the user must see.
+- `speakerNotes` appears with N or the notes control in the slides window. Keep audience-required content on the slide itself.
 - `authorNotes` (page and header) is kept for the author. Use it for what the page leaves out.
 
 ## Writing rules

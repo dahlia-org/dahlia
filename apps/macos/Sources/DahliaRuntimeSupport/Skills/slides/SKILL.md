@@ -53,3 +53,5 @@ Limits: 50 operations per call (each inserted page counts), 1 MiB of arguments, 
 - You cannot delete an artifact. Delete pages only when the user asks.
 
 The notation and the authoring guidance follow kumu 0.3.2 (MIT, mats16/kumu).
+
+If an update reports a conflict, read the slides again and reapply the intended edits to the current pages. Validation runs before saving; a concurrent edit is never overwritten.

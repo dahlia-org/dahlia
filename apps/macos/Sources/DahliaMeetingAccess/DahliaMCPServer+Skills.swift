@@ -86,7 +86,9 @@ struct DahliaMCPSkill {
 
 extension DahliaMCPServer {
     var skills: [DahliaMCPSkill] {
-        DahliaMCPSkill.all.filter { store.allowsWrites || !$0.requiresWrites }
+        DahliaMCPSkill.all.filter {
+            (store.allowsWrites || !$0.requiresWrites) && (isAppInternal || $0.name != "slides")
+        }
     }
 
     func skill(_ params: Any?) -> DahliaMCPSkill? {

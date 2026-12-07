@@ -35,7 +35,7 @@ import GRDB
             }
 
             func server(allowsWrites: Bool = true, workspaceID: UUID? = nil) throws -> DahliaMCPServer {
-                let server = try DahliaMCPServer(databaseURL: databaseURL, workspaceID: workspaceID, allowsWrites: allowsWrites)
+                let server = try DahliaMCPServer(databaseURL: databaseURL, workspaceID: workspaceID, allowsWrites: allowsWrites, isAppInternal: true)
                 _ = server.handleLine(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
                 return server
             }
@@ -67,6 +67,80 @@ import GRDB
 
         static func revisions(_ content: [String: Any]) -> [Int] {
             (content["pages"] as? [[String: Any]])?.compactMap { $0["revision"] as? Int } ?? []
+        }
+
+        @Test(arguments: [false, true], [false, true])
+        func externalMCPHidesSlidesAndRejectsDirectAccess(allowsWrites: Bool, scoped: Bool) throws {
+            let fixture = try Fixture()
+            let server = try DahliaMCPServer(
+                databaseURL: fixture.databaseURL, workspaceID: scoped ? fixture.workspaceA : nil, allowsWrites: allowsWrites
+            )
+            _ = server.handleLine(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            func rpc(_ method: String, _ arguments: [String: Any] = [:], modern: Bool = false) throws -> [String: Any] {
+                var params = arguments
+                if modern {
+                    params["_meta"] = [
+                        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientCapabilities": [:],
+                    ] as [String: Any]
+                }
+                let data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": method, "params": params])
+                let reply = try #require(server.handleLine(String(decoding: data, as: UTF8.self)))
+                return try #require(JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any])
+            }
+            for modern in [false, true] {
+                let list = try #require(rpc("tools/list", modern: modern)["result"] as? [String: Any])
+                let tools = try #require(list["tools"] as? [[String: Any]])
+                #expect(tools.contains { $0["name"] as? String == "get_meeting_canvas" })
+                #expect(!tools.contains { ($0["name"] as? String)?.contains("slides") == true })
+                for name in ["list_slides", "get_slides", "get_slides_image", "update_slides"] {
+                    let reply = try rpc("tools/call", ["name": name, "arguments": [:]], modern: modern)
+                    #expect((reply["error"] as? [String: Any])?["code"] as? Int == -32602)
+                }
+                let resources = try #require(rpc("resources/list", modern: modern)["result"] as? [String: Any])
+                #expect(!String(describing: resources).contains("skill://dahlia/slides/"))
+                for path in ["SKILL.md", "references/authoring.md", "references/components.md"] {
+                    let reply = try rpc("resources/read", ["uri": "skill://dahlia/slides/\(path)"], modern: modern)
+                    #expect(reply["error"] != nil)
+                }
+            }
+            let skills = try #require(rpc("skills/list", modern: true)["result"] as? [String: Any])
+            #expect(!String(describing: skills).contains("skill://dahlia/slides/"))
+            #expect(try rpc("skills/get", ["uri": "skill://dahlia/slides/SKILL.md"], modern: true)["error"] != nil)
+            let discovery = try rpc("server/discover", modern: true)
+            #expect(!String(describing: discovery).contains("skill://dahlia/slides/"))
+        }
+
+        @Test
+        func internalMCPExposesSlideToolsAndSkill() throws {
+            let fixture = try Fixture()
+            let server = try fixture.server()
+            #expect(server.skills.contains { $0.name == "slides" })
+            let names = Set(server.workspaceToolDefinitions.compactMap { $0["name"] as? String })
+            #expect(DahliaMCPServer.slidesToolNames.isSubset(of: names))
+            let external = try MCPCommandLineOptions(arguments: ["--write", "--telemetry-origin", "codexChat"])
+            #expect(!external.isAppInternal)
+        }
+
+        @Test
+        func preparedUpdateDoesNotOverwriteConcurrentEditsOrDeletedMeetings() throws {
+            let fixture = try Fixture()
+            let store = try MeetingAccessStore(databaseURL: fixture.databaseURL, workspaceID: fixture.workspaceA, allowsWrites: true)
+            let created = try store.updateSlides(artifactID: nil, meetingID: fixture.meetingA, operations: [.object(["title": .string("Initial")])])
+            let prepared = try store.prepareSlidesUpdate(
+                artifactID: created.state.id, meetingID: nil, operations: [.object(["insert": .array([.object(["title": .string("Prepared")])])])]
+            )
+            _ = try store.updateSlides(artifactID: created.state.id, meetingID: nil, operations: [.object(["title": .string("Concurrent")])])
+            #expect(throws: MeetingAccessError.slidesRevisionConflict) { try store.saveSlidesUpdate(prepared) }
+            let saved = try store.slides(artifactID: created.state.id, pageIDs: nil)
+            #expect(saved.title == "Concurrent" && saved.pages.isEmpty && saved.revision == 2)
+
+            let newDeck = try store.prepareSlidesUpdate(
+                artifactID: nil, meetingID: fixture.meetingA2, operations: [.object(["title": .string("Deleted meeting")])]
+            )
+            try fixture.manager.dbQueue.write { db in try db.execute(sql: "DELETE FROM meetings WHERE id = ?", arguments: [fixture.meetingA2]) }
+            #expect(throws: MeetingAccessError.meetingNotFound) { try store.saveSlidesUpdate(newDeck) }
+            #expect(try store.listSlides(meetingID: nil, limit: 100).count == 1)
         }
 
         @Test
@@ -133,7 +207,11 @@ import GRDB
 
             let updated = try Self.content(Self.call(server, "update_slides", [
                 "artifact_id": artifactID,
-                "operations": [["update": ["id": pageB, "title": "B2"], "after": pageC], ["delete": pageA], ["insert": [Self.page("D")], "after": pageB]],
+                "operations": [
+                    ["update": ["id": pageB, "title": "B2"], "after": pageC],
+                    ["delete": pageA],
+                    ["insert": [Self.page("D")], "after": pageB],
+                ],
             ]))
             let pageD = try #require((updated["inserted_page_ids"] as? [String])?.first)
             #expect(Self.pageIDs(updated) == [pageC, pageB, pageD] && Self.revisions(updated) == [1, 2, 1])
@@ -162,7 +240,11 @@ import GRDB
             #expect(Self.errorCode(outside) == "not_found")
             let linked = try Self.content(Self.call(server, "update_slides", [
                 "artifact_id": artifactID,
-                "operations": [["link_meeting": Self.mtg(fixture.meetingA)], ["link_meeting": Self.mtg(fixture.meetingA2)], ["unlink_meeting": Self.mtg(fixture.meetingB)]],
+                "operations": [
+                    ["link_meeting": Self.mtg(fixture.meetingA)],
+                    ["link_meeting": Self.mtg(fixture.meetingA2)],
+                    ["unlink_meeting": Self.mtg(fixture.meetingB)],
+                ],
             ]))
             #expect(Set(linked["meeting_ids"] as? [String] ?? []) == [Self.mtg(fixture.meetingA), Self.mtg(fixture.meetingA2)])
 
@@ -247,7 +329,10 @@ import GRDB
             server.slidesPageURL = Bundle.appModule.url(forResource: "slides-surface", withExtension: "html")
             let created = try Self.content(Self.call(server, "update_slides", [
                 "meeting_id": Self.mtg(fixture.meetingA),
-                "operations": [["insert": [Self.page("Cover"), ["title": "流れを 1 本にする", "body": [["type": "card", "title": "a", "text": "b", "fill": "PANEL"]]]]]],
+                "operations": [["insert": [
+                    Self.page("Cover"),
+                    ["title": "流れを 1 本にする", "body": [["type": "card", "title": "a", "text": "b", "fill": "PANEL"]]],
+                ]]],
             ]))
             let artifactID = try #require(created["artifact_id"] as? String)
             let second = try #require((created["inserted_page_ids"] as? [String])?.last)
@@ -346,7 +431,11 @@ import GRDB
             let server = try fixture.server()
             let created = try SlidesArtifactTests.content(SlidesArtifactTests.call(server, "update_slides", [
                 "meeting_id": SlidesArtifactTests.mtg(fixture.meetingA),
-                "operations": [["title": "Deck"], ["header": ["theme": "blue"]], ["insert": [SlidesArtifactTests.page("A"), SlidesArtifactTests.page("B")]]],
+                "operations": [
+                    ["title": "Deck"],
+                    ["header": ["theme": "blue"]],
+                    ["insert": [SlidesArtifactTests.page("A"), SlidesArtifactTests.page("B")]],
+                ],
             ]))
             let artifactID = try TypeID.decode(#require(created["artifact_id"] as? String), as: .artifact)
             let pages = try #require(created["inserted_page_ids"] as? [String])
@@ -380,7 +469,7 @@ import GRDB
         }
 
         @Test
-        func workspacePagesBelongToTheProjectsSectionAndKeepHistory() async {
+        func workspacePagesBelongToTheProjectsSectionAndKeepHistory() {
             let navigation = MainWindowNavigation(openMainWindow: {})
             for location in [MainWindowLocation.workspaceHome, .artifacts] {
                 #expect(location.section == .projects && !location.isWorkspaceIndependent)
