@@ -136,6 +136,8 @@ public struct MeetingMetadata: Codable, Sendable, Equatable {
 public struct MeetingDetail: Codable, Sendable, Equatable {
     public let workspace: ScopedWorkspace
     public let meeting: MeetingMetadata
+    /// 連携した Calendar 予定の参加者スナップショット。予定がなければ nil、人がいなければ空配列。
+    public var attendees: [MeetingAttendee]?
     /// 読むための Markdown。`summary_format: structured` では返さない。
     public var summary: String?
     /// `update_meeting_summary` が受け取る構造化した要約。`summary_format: structured` のときだけ返す。
@@ -143,6 +145,11 @@ public struct MeetingDetail: Codable, Sendable, Equatable {
     /// `update_meeting_summary` に渡す compare-and-swap 用の版。`structuredSummary` と組で返す。
     public var summaryVersion: String?
     public var textContent: TextContentAvailability?
+}
+
+public struct MeetingAttendee: Codable, Sendable, Equatable {
+    public let email: String
+    public let displayName: String?
 }
 
 public struct SummaryMutationResult: Codable, Sendable, Equatable {
