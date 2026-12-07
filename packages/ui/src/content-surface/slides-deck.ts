@@ -83,13 +83,21 @@ export async function compileSlides(source: SlidesSource): Promise<Compiled & { 
     return compileDeck(deck, { copyright: "", files });
   };
   let compiled = await compile();
-  if (!compiled.presentation && compiled.diagnostics.some((d) => d.severity === "error" && pageOf(d))) {
-    // Inspect each page once instead of rebuilding the entire deck after every bad page.
-    for (const id of source.order) {
-      const error = await checkPage(source.header, source.bodies.get(id) ?? {});
-      if (error) failed.set(id, error);
+  const pageError = () => compiled.diagnostics.find((d) => d.severity === "error" && pageOf(d));
+  const first = !compiled.presentation && pageError();
+  if (first) {
+    failed.set(pageOf(first)!, first.message);
+    compiled = await compile();
+    const next = !compiled.presentation && pageError();
+    if (next && !failed.has(pageOf(next)!)) {
+      // More than one bad page: inspect each remaining page once, then build the diagnostic deck.
+      for (const id of source.order) {
+        if (failed.has(id)) continue;
+        const error = await checkPage(source.header, source.bodies.get(id) ?? {});
+        if (error) failed.set(id, error);
+      }
+      compiled = await compile();
     }
-    if (failed.size) compiled = await compile();
   }
   return { ...compiled, failed };
 }

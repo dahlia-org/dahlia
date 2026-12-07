@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as compiler from "@mats16/kumu/compile";
 import { iconURL, nextIndex } from "../src/content-surface/slides";
 import { checkPage, compileSlides, deckInput, withoutBrokenLinks } from "../src/content-surface/slides-deck";
+
+vi.mock("@mats16/kumu/compile", { spy: true });
 
 const A = "page_01kbn0000000000000000000a0";
 const B = "page_01kbn0000000000000000000b0";
@@ -57,6 +60,22 @@ describe("slides surface", () => {
     expect(compiled.presentation?.slides).toHaveLength(2);
     expect(compiled.failed.size).toBe(0);
     expect(body.body[0]!.text).toBe("[Summary](#summary)");
+  });
+
+  it("recovers a single invalid page without individually recompiling valid pages", async () => {
+    const compile = vi.mocked(compiler.compileDeck);
+    compile.mockClear();
+    try {
+      const compiled = await compileSlides({ title: "t", header: {}, order: [A, B], bodies: new Map<string, unknown>([
+        [A, { title: "Valid", body: [{ type: "card", title: "Content" }] }],
+        [B, { title: "Invalid", body: [{ type: "card", head: "old" }] }],
+      ]) });
+      expect(compiled.presentation?.slides).toHaveLength(2);
+      expect([...compiled.failed.keys()]).toEqual([B]);
+      expect(compile).toHaveBeenCalledTimes(2);
+    } finally {
+      compile.mockClear();
+    }
   });
 
   it("isolates every invalid page in a large deck while keeping valid pages", async () => {
