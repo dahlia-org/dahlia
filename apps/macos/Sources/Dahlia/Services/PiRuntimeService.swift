@@ -10,6 +10,7 @@ actor PiRuntimeService {
     nonisolated static let loginTimeout = Duration.seconds(600)
 
     static let shared = PiRuntimeService()
+    private static let logger = AppLogger(category: "PiRuntime")
 
     /// Posted when listed models may have changed (sign-in, sign-out, account switch); model pickers reload.
     nonisolated static let modelsDidChange = Notification.Name("DahliaPiModelsDidChange")
@@ -280,7 +281,10 @@ actor PiRuntimeService {
     ) async throws {
         guard !isShuttingDown else { throw CancellationError() }
         if interruptActiveOperations { await closeAll() }
+        // Cleanup opens a control connection, which waits for the context to be active.
         try await applyingContext?()
+        try await removeShadowedCredentials()
+        guard !isShuttingDown else { throw CancellationError() }
         // An activated account lists its gateways again.
         gatewayRefresh = nil
         gatewayListings.removeAll()
@@ -752,6 +756,26 @@ actor PiRuntimeService {
         }
         await close(connection)
         try result.get()
+    }
+
+    /// Removes Pi `auth.json` entries that share a bridged provider account's host; Pi prefers a stored credential over
+    /// a bridged provider's `apiKey` resolver, which otherwise hides the account's models.
+    private func removeShadowedCredentials() async throws {
+        let signedIn = (try? signedInProviderIDs()) ?? []
+        let shadowed = Set(PiProviderConfiguration.bridgedProviderIDs).intersection(signedIn).sorted()
+        guard !shadowed.isEmpty else { return }
+        for providerID in shadowed {
+            try Task.checkCancellation()
+            guard !isShuttingDown else { throw CancellationError() }
+            do {
+                try await logout(providerID: providerID)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Best-effort: a missing or failing Pi binary must not block configuration.
+                Self.logger.error("Failed to clear shadowed Pi credential")
+            }
+        }
     }
 
     private func logout(providerID: String) async throws {

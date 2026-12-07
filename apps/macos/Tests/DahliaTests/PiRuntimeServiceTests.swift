@@ -728,6 +728,77 @@ import os
             #expect(saved?.first?.objectValue?["name"] == .string("model-services/system.ai.kimi-k3"))
         }
 
+        @Test(arguments: [false, true])
+        func reloadConfigurationClearsShadowedPiCredentialsDuringActivation(interruptActiveOperations: Bool) async throws {
+            let events = OSAllocatedUnfairLock(initialState: [String]())
+            let pi = TestPiRuntime { _ in
+                TestPiTransport { command in
+                    guard let id = command["id"] else { return [] }
+                    if let message = command["message"]?.stringValue {
+                        events.withLock { $0.append(message) }
+                    }
+                    return [TestPiTransport.response(id: id)]
+                }
+            }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
+            let auth = #"{"gtm-ai-agent.cloud.databricks.com":{"type":"oauth"},"other.cloud.databricks.com":{"type":"oauth"},"openai":{"type":"oauth"}}"#
+            try Data(auth.utf8).write(to: agentURL.appending(path: "auth.json"))
+            let shadowed = try ProviderAccountDirectory.Connection(
+                id: ownConnectionID, workspaceURL: #require(URL(string: "https://gtm-ai-agent.cloud.databricks.com"))
+            )
+
+            pi.contextStore.beginActivation()
+            try await ProviderAccountDirectory.$connections.withValue([shadowed]) {
+                try await PiRPCConnection.withTimeout(.seconds(2)) {
+                    try await pi.service.reloadConfiguration(applyingContext: {
+                        pi.contextStore.apply()
+                        events.withLock { $0.append("applied") }
+                    }, interruptActiveOperations: interruptActiveOperations)
+                }
+            }
+            #expect(events.withLock { $0 } == ["applied", "/dahlia-logout gtm-ai-agent.cloud.databricks.com"])
+            #expect(pi.launches.all.count == 1)
+
+            // When no bridged provider shares a key in auth.json, reloadConfiguration does not launch Pi.
+            let unshadowed = try ProviderAccountDirectory.Connection(
+                id: ownConnectionID, workspaceURL: #require(URL(string: "https://fresh.cloud.databricks.com"))
+            )
+            try await ProviderAccountDirectory.$connections.withValue([unshadowed]) {
+                try await pi.service.reloadConfiguration()
+            }
+            #expect(pi.launches.all.count == 1)
+        }
+
+        @Test
+        func reloadConfigurationStillAppliesContextWhenShadowedCredentialLogoutFails() async throws {
+            let applied = OSAllocatedUnfairLock(initialState: false)
+            let pi = TestPiRuntime { _ in
+                TestPiTransport { command in
+                    guard let id = command["id"] else { return [] }
+                    return [.object(["type": .string("response"), "id": id, "success": .bool(false), "error": .string("Pi failed")])]
+                }
+            }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
+            try Data(#"{"gtm-ai-agent.cloud.databricks.com":{"type":"oauth"}}"#.utf8).write(to: agentURL.appending(path: "auth.json"))
+            let shadowed = try ProviderAccountDirectory.Connection(
+                id: ownConnectionID, workspaceURL: #require(URL(string: "https://gtm-ai-agent.cloud.databricks.com"))
+            )
+
+            pi.contextStore.beginActivation()
+            try await ProviderAccountDirectory.$connections.withValue([shadowed]) {
+                try await PiRPCConnection.withTimeout(.seconds(2)) {
+                    try await pi.service.reloadConfiguration(applyingContext: {
+                        pi.contextStore.apply()
+                        applied.withLock { $0 = true }
+                    })
+                }
+            }
+            #expect(applied.withLock { $0 })
+            #expect(pi.launches.all.count == 1)
+        }
+
         @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
         func modelListingsAndSwitchesNeverWaitForAGateway() async throws {
             let workspaceURL = try #require(URL(string: "https://own.cloud.databricks.com"))
