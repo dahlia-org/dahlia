@@ -106,6 +106,14 @@ actor PiRuntimeService {
         _ options: LaunchOptions,
         chatBridge: ChatBridge? = nil
     ) async throws -> PiRPCConnection {
+        try await connect(options, chatBridge: chatBridge, duringCredentialCleanup: false)
+    }
+
+    private func connect(
+        _ options: LaunchOptions,
+        chatBridge: ChatBridge? = nil,
+        duringCredentialCleanup: Bool
+    ) async throws -> PiRPCConnection {
         guard !isShuttingDown else { throw CancellationError() }
         if options.profile == .review {
             let account = AppAccount.key
@@ -117,7 +125,7 @@ actor PiRuntimeService {
         }
         // Dahlia Bot's thread is not here: the user's own turn there goes on while recording, and its notice turns are not queued.
         if options.profile == .intake, AgentBackgroundActivity.isRecording { throw CancellationError() }
-        try await contextStore.waitUntilActive()
+        try await contextStore.waitUntilActive(duringCredentialCleanup: duringCredentialCleanup)
         let configuration = contextStore.configuration
         let agentURL = try agentLocator.agentURL()
         let providers = configuration.providers
@@ -203,7 +211,7 @@ actor PiRuntimeService {
             // RPC commands are handled only after Pi has loaded models.json and initialized its session.
             _ = try await connection.request("get_state", timeout: Self.controlTimeout)
             try await Self.restoreSessionIfNeeded(connection, needed: resuming, ready: resumeReady)
-            try await contextStore.waitUntilActive()
+            try await contextStore.waitUntilActive(duringCredentialCleanup: duringCredentialCleanup)
             try Task.checkCancellation()
         } catch {
             await close(connection)
@@ -211,7 +219,7 @@ actor PiRuntimeService {
         }
         guard contextStore.configuration.generation == configuration.generation else {
             await close(connection)
-            return try await connect(options, chatBridge: chatBridge)
+            return try await connect(options, chatBridge: chatBridge, duringCredentialCleanup: duringCredentialCleanup)
         }
         return connection
     }
@@ -280,8 +288,10 @@ actor PiRuntimeService {
         interruptActiveOperations: Bool = false
     ) async throws {
         guard !isShuttingDown else { throw CancellationError() }
+        let cleanupID = contextStore.beginCredentialCleanup()
+        defer { contextStore.endCredentialCleanup(cleanupID) }
         if interruptActiveOperations { await closeAll() }
-        // Cleanup opens a control connection, which waits for the context to be active.
+        // Cleanup can use the written context while consumer connections remain gated.
         try await applyingContext?()
         try await removeShadowedCredentials()
         guard !isShuttingDown else { throw CancellationError() }
@@ -761,6 +771,7 @@ actor PiRuntimeService {
     /// Removes Pi `auth.json` entries that share a bridged provider account's host; Pi prefers a stored credential over
     /// a bridged provider's `apiKey` resolver, which otherwise hides the account's models.
     private func removeShadowedCredentials() async throws {
+        let generation = contextStore.configuration.generation
         let signedIn = (try? signedInProviderIDs()) ?? []
         let shadowed = Set(PiProviderConfiguration.bridgedProviderIDs).intersection(signedIn).sorted()
         guard !shadowed.isEmpty else { return }
@@ -768,7 +779,7 @@ actor PiRuntimeService {
             try Task.checkCancellation()
             guard !isShuttingDown else { throw CancellationError() }
             do {
-                try await logout(providerID: providerID)
+                try await logout(providerID: providerID, configurationGeneration: generation)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -778,11 +789,20 @@ actor PiRuntimeService {
         }
     }
 
-    private func logout(providerID: String) async throws {
+    private func logout(providerID: String, configurationGeneration: Int? = nil) async throws {
         let cwd = try agentLocator.agentURL()
-        let connection = try await connect(.init(mode: .control, cwd: cwd, arguments: ["--no-session", "--no-tools"]))
+        let connection = try await connect(
+            .init(mode: .control, cwd: cwd, arguments: ["--no-session", "--no-tools"]),
+            duringCredentialCleanup: configurationGeneration != nil
+        )
+        let contextStore = contextStore
         let result = await Result {
-            try await connection.request("prompt", ["message": .string("/dahlia-logout \(providerID)")], timeout: Self.controlTimeout)
+            if let configurationGeneration {
+                guard contextStore.configuration.generation == configurationGeneration,
+                      PiProviderConfiguration.bridgedProviderIDs.contains(providerID)
+                else { throw CancellationError() }
+            }
+            return try await connection.request("prompt", ["message": .string("/dahlia-logout \(providerID)")], timeout: Self.controlTimeout)
         }
         await close(connection)
         _ = try result.get()

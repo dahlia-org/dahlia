@@ -799,6 +799,79 @@ import os
             #expect(pi.launches.all.count == 1)
         }
 
+        @Test(
+            .providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]),
+            arguments: [Bool?.none, false, true]
+        )
+        func reloadBlocksConsumersUntilCredentialCleanupFinishes(succeeds: Bool?) async throws {
+            let cleanup = TestPiTransport { command in
+                command["type"]?.stringValue == "prompt" ? [] : TestPiTransport.acknowledge(command)
+            }
+            let pi = TestPiRuntime { options in options.mode == .control ? cleanup : TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
+            try Data(#"{"own.cloud.databricks.com":{"type":"oauth"}}"#.utf8).write(to: agentURL.appending(path: "auth.json"))
+            let reload = Task { try await pi.service.reloadConfiguration() }
+            defer { reload.cancel() }
+            let logout = await cleanup.command("prompt")
+            let requestID = try #require(logout["id"])
+
+            await #expect(throws: PiRuntimeError.requestTimedOut("Pi")) {
+                try await PiRPCConnection.withTimeout(.milliseconds(50)) {
+                    try await pi.service.connect(.init(mode: .chat, cwd: pi.rootURL))
+                }
+            }
+            await #expect(throws: PiRuntimeError.requestTimedOut("Pi")) {
+                try await PiRPCConnection.withTimeout(.milliseconds(50)) { try await pi.service.requireConfigured() }
+            }
+            #expect(pi.launches.all.count == 1)
+
+            if let succeeds {
+                await cleanup.emit(.object([
+                    "type": .string("response"), "id": requestID, "success": .bool(succeeds), "error": .string("Pi failed"),
+                ]))
+                try await reload.value
+            } else {
+                reload.cancel()
+                await #expect(throws: CancellationError.self) { try await reload.value }
+            }
+            try await pi.service.requireConfigured()
+            let consumer = try await pi.service.connect(.init(mode: .chat, cwd: pi.rootURL))
+            #expect(pi.launches.all.count == 2)
+            await pi.service.close(consumer)
+        }
+
+        @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
+        func staleCleanupDoesNotLogOutAHostAfterProviderRemoval() async throws {
+            let transports = TestPiTransportLog()
+            let pi = TestPiRuntime { _ in
+                let transport = TestPiTransport(delaysStartup: transports.all.isEmpty)
+                transports.append(transport)
+                return transport
+            }
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
+            try Data(#"{"own.cloud.databricks.com":{"type":"oauth"}}"#.utf8).write(to: agentURL.appending(path: "auth.json"))
+            let reload = Task { try await pi.service.reloadConfiguration() }
+            defer { reload.cancel() }
+            let first = await transports.transport(at: 0)
+            let startup = await first.command("get_state")
+
+            try await ProviderAccountDirectory.$connections.withValue([]) {
+                pi.contextStore.beginActivation()
+                try await pi.service.reloadConfiguration(applyingContext: { pi.contextStore.apply() })
+            }
+            try await first.emit(TestPiTransport.response(id: #require(startup["id"])))
+            await #expect(throws: CancellationError.self) { try await reload.value }
+            #expect(await first.isClosed)
+            #expect(transports.all.count == 2)
+            for transport in transports.all {
+                #expect(await !transport.commands.contains { $0["type"]?.stringValue == "prompt" })
+                #expect(await transport.isClosed)
+            }
+            try await pi.service.requireConfigured()
+        }
+
         @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
         func modelListingsAndSwitchesNeverWaitForAGateway() async throws {
             let workspaceURL = try #require(URL(string: "https://own.cloud.databricks.com"))

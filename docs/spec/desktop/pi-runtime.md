@@ -189,7 +189,7 @@ Databricks は「プロバイダーを追加」のモーダルで選んで追加
 | Databricks | 接続の workspace のホスト名（各モデルが Unity AI Gateway の経路を持つ: Claude は anthropic、GPT は codex、GLM・Kimi は mlflow、Gemini は gemini）。接続ごとに別の provider になり、複数を同時に使える | `provider_accounts` の接続の Desktop OAuth を bridge |
 | Unity Gateway (ホスト名) | 接続がプロバイダーアカウントになる前に追加した workspace のホスト名（経路は Databricks と同じ。モデル名にホスト名の先頭の部分を付ける）。同じホストの接続を追加すると、その接続の bridge が優先される | Pi の OAuth（[Unity AI Gateway の MCP](#unity-ai-gateway-の-mcp)） |
 
-起動時とプロバイダーアカウントの変更時に、bridge するホストと重なる Pi の保存済み認証を削除する。ほかのホストとサブスクリプションの認証は残す。Pi が利用できず削除に失敗しても設定の有効化は完了し、次の起動またはプロバイダー変更時に再試行する。
+起動時とプロバイダーアカウントの変更時に、bridge するホストと重なる Pi の保存済み認証を削除する。新しい AI 処理は掃除の完了を待ち、掃除中に接続が削除・変更された場合は古い設定によるログアウトを送らない。ほかのホストとサブスクリプションの認証は残す。Pi が利用できず削除に失敗しても設定の有効化は完了し、次の起動またはプロバイダー変更時に再試行する。
 
 Databricks のモデル一覧は Unity Catalog の `/api/2.1/unity-catalog/model-services?parent=schemas/system.ai` から作るので、
 Gateway に追加されたモデルはアプリの更新なしで出る。一覧は extension の `/databricks-model-services` が Pi の中で取り（プロバイダーアカウントの
