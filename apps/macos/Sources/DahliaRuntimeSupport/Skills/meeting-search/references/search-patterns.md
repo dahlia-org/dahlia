@@ -26,7 +26,7 @@ when given `meeting_id` without `query`.
 | A series whose occurrence you do not know | `query_meetings` with the calendar title words | Take the `ical_uid` from a hit and switch to the row above |
 | Meetings with a person | `query_meetings` with `attendee` set to the name or email | Add `created_from` for recent ones, or `query` for a topic |
 | Meetings with a company | `query_meetings` with `attendee` set to `@domain` | Also check `query_projects` for the customer's Project and its subprojects |
-| Who attended a Meeting, or when someone was last met | `get_meetings` and read `attendees` (email and display name as saved from the calendar event) | Omitted when the Meeting has no calendar event; the calendar owner is not listed. `query_meetings` does not return attendees |
+| Who was invited to a Meeting | `get_meetings` and read `attendees` (email and display name as saved from the calendar event) | Omitted when the Meeting has no calendar event; the calendar owner is not listed. `query_meetings` does not return attendees. Invitations do not prove attendance; require independent evidence before claiming someone attended or when they were last met |
 | Everything about a customer or project | `query_projects` with the name | `query_meetings` with each `project_id` (root and children), plus dates if the user gave a period |
 | What happened in a period | `query_meetings` with `created_from` / `created_before` and `limit: 100` | Follow every cursor; group by Project or series before reading summaries |
 | Exact quote or who said something | Find candidate Meetings by topic first | `get_meeting_transcript` around the summary's time reference |
