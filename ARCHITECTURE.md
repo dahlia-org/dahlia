@@ -60,7 +60,7 @@ UI の応答性と録音データの保全は別の品質軸として扱う。�
 
 macOS デスクトップアプリ（14 の SwiftPM ターゲット・2 バンドル構成）の設計思想、Layer 0〜4 のモジュールトポロジー、所有権境界、CI ガードレールの正本は [`Desktop Architecture`](docs/architecture/desktop-architecture.md) に置く。要点:
 
-- **依存境界**: `DahliaCapture` は DB / UI / AI / Network に依存しない。`DahliaUI` / `Dahlia` / `DahliaMCPServerLib` は `GRDB` / `DahliaStorage` を import せず、非 UI ターゲットは `SwiftUI` / `AppKit` を import しない。`DahliaAI` は `DahliaCapture` に依存せず、`DahliaMCPServerLib` は `DahliaAI` / `DahliaCapture` / `DahliaCalendar` に依存しない。
+- **依存境界**: `DahliaCapture` は DB / UI / AI / Network に依存しない。`DahliaUI` / `Dahlia` / `DahliaMCPServerLib` は `GRDB` / `DahliaStorage` を import しない。SwiftUI の画面は `DahliaUI` と `Dahlia` に置き、MCP の Canvas / Slides 画像描画は `DahliaMCPServerLib` が AppKit / WebKit で行う。`DahliaAI` は `DahliaCapture` に依存せず、`DahliaMCPServerLib` は `DahliaAI` / `DahliaCapture` / `DahliaCalendar` に依存しない。
 - **永続化と起動**: `DahliaStorage` が `ReadDatabase` / `WriteDatabase` capability、Frozen Migration、内部専用 Record、`ScreenshotFileStore` を所有し、Layer 2 の各機能 Store が SQL を扱う。実行ターゲット `Dahlia`（`AppBootstrap` → `PreparedAppDatabase` → `AppContainer` → `AppLifecycleCoordinator` / `ShutdownCoordinator`）が起動・グラフ構築・終了 drain・`ResourceLocator` 注入を単一所有する。
 - **UI と WebView**: `DahliaUI` は `Features/`・`DesignSystem/`・`Composition/` で構成し、型付き Scope・`@Observable`・型付き `PreferencesStore` / `PreferencesAccess`・5 系統共通ホスト `DahliaWebSurfaceHost` を使う。
 - **安全な親削除**: 録音音声を持つ Meeting / Workspace / Project の削除は `RecordingAudioDeletion` が清掃計画を永続化し、原本を元パスに保ったまま MainActor 外で DB commit した後にボリューム・ファイル・親経路の同一性を確認して清掃する。

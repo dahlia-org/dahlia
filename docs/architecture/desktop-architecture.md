@@ -69,7 +69,7 @@ Layer 0: Shared Kernel & 共有リソースバンドル
         depends on: libwebp
 ```
 
-非 UI ターゲットはすべて `SwiftUI` と `AppKit` を import しない。`Combine` は Sparkle の KVO 境界（`CheckForUpdatesViewModel.swift`）を除き全ターゲットで禁止する。
+Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts / Calendar / AI と検索 benchmark は `SwiftUI` と `AppKit` を import しない。`DahliaMCPServerLib` の Canvas / Slides 画像レンダラーは AppKit / WebKit を使い、SwiftUI には依存しない。`Combine` は Sparkle の KVO 境界（`CheckForUpdatesViewModel.swift`）を除き全ターゲットで禁止する。
 
 ### ディレクトリ配置の規則
 
@@ -126,7 +126,7 @@ Layer 0: Shared Kernel & 共有リソースバンドル
 ### テストの層別配置
 
 - 単体テストは対象コードと同じ層の `*Tests` ターゲット（`DahliaFoundationTests`, `DahliaStorageTests`, `DahliaDomainTests`, `DahliaCaptureTests`, `DahliaRecordingWorkflowTests`, `DahliaProviderAccountsTests`, `DahliaCalendarTests`, `DahliaAITests`, `DahliaMCPServerTests`, `DahliaUITests`）へ置く。
-- 層別テストは所有ターゲットとその依存先だけを import でき、上位層や実行ターゲット `Dahlia` を import しない。
+- 層別テストは所有ターゲットとその推移的依存先を import できる。`DahliaUITests` は UI と MCP の画像描画を結合検証するため `DahliaMCPServerLib` も import できる。それ以外の上位層や実行ターゲット `Dahlia` は import しない。
 - `DahliaTests` には E2E、起動・終了、`ReleaseSchemaMigrationTests`、パッケージ・バンドル統合テストだけを置き、テストファイル総数の 20% 以下を維持する。
 
 ## CI ガードレール

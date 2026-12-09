@@ -61,6 +61,9 @@ Markdown は markdown-it で解析する。生の HTML は文字として表示�
 - 未検証: UI sink 停止中の保存進行、同時刻 pagination、世代変更、flush failure、停止順序。
 - 未検証: ライブ字幕とライブ文字起こしの応答性は、録音を伴うため実機で計測していない。
 - 未検証: 極端に長い応答が並ぶ会話を開いた直後の WebContent での初回 layout 時間は計測していない。
+- 未検証: 合成 DB（1 スレッド 30 万 Item・3 万 run、ほか 200 スレッド）で、復旧・fresh session 境界・`recentRequests`・学習 snapshot の 4 クエリを Swift から実行したとき、それぞれ 10 ms 未満になるか。SQLite の VM 命令数の検査は、Swift 経由の実時間の計測とは分ける。
+- 未検証: リリース済み DB の使い捨てコピーを現行 schema へ更新した後の、`./scripts/run-dev.sh` のアプリでの録音・検索・チャットの一続きの動作と、Workspace / Meeting のカスケード削除時間。ユーザーが利用中の DB は検証に使わない。
+- 未検証: 大規模 DB での全文検索（FTS）の規模特性と SwiftUI の描画負荷、背景の FTS ジョブの滞留がスキーマに起因するか。
 
 ## 却下した案
 
