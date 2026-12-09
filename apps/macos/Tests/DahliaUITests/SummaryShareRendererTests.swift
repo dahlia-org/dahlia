@@ -1,7 +1,6 @@
 import AppKit
 import DahliaStorage
 import Foundation
-@testable import Dahlia
 @testable import DahliaFoundation
 @testable import DahliaUI
 

@@ -1,8 +1,6 @@
 import AppKit
 import DahliaFoundation
 import Testing
-@testable import Dahlia
-@testable import DahliaUI
 
 struct ProjectIconTests {
     @Test

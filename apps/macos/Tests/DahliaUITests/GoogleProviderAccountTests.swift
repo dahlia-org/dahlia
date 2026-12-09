@@ -8,7 +8,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

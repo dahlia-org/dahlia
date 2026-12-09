@@ -3,7 +3,6 @@
     import DahliaAI
     import DahliaFoundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -66,7 +65,7 @@
         @Test
         func providerBrandAssetsAreBundledAndReadable() throws {
             for resource in ["ProviderGoogle", "ProviderAnthropic"] {
-                let image = try #require(ResourceLocator.application.image(forResource: resource))
+                let image = try #require(ResourceLocator.testApplication.image(forResource: resource))
                 #expect(image.size.width > 0 && image.size.height > 0)
             }
         }

@@ -3,7 +3,6 @@ import DahliaFoundation
 #if canImport(Testing)
     import AppKit
     import Testing
-    @testable import Dahlia
 
     @MainActor
     @Suite(.serialized)

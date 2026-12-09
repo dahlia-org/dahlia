@@ -3,7 +3,6 @@
 #if canImport(Testing)
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

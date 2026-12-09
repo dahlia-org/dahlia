@@ -1,9 +1,6 @@
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 
@@ -102,23 +99,32 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let launches = TestPiRuntime.LaunchLog()
             let runtime = PiRuntimeService(
+                adapters: PiRuntimeAdapters(
+                    launcher: { options, _ in
+                        launches.append(options)
+                        if afterLaunch {
+                            let transport = TestPiTransport(delaysStartup: true)
+                            Task {
+                                let command = await transport.command("get_state")
+                                guard let id = command["id"] else { return }
+                                await transport.emit(.object([
+                                    "type": .string("response"), "id": id, "success": .bool(false), "error": .string("Startup failed"),
+                                ]))
+                            }
+                            return transport
+                        }
+                        throw PiRuntimeError.processExited(nil)
+                    },
+                    tracing: TestPiTracing(),
+                    prepareTracing: { _ in nil },
+                    allowsBackgroundActivity: { _ in true },
+                    resourceURL: { try PiBundle.resourceURL($0, resources: .testApplication) },
+                    presetSkillURLs: { PiBundle.presetSkillURLs(resources: .testApplication) },
+                    removeSecrets: {}
+                ), resources: .testApplication,
                 directory: TestProviderAccounts.directory,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
-                configurationReadiness: { true }, launcher: { options, _ in
-                    launches.append(options)
-                    if afterLaunch {
-                        let transport = TestPiTransport(delaysStartup: true)
-                        Task {
-                            let command = await transport.command("get_state")
-                            guard let id = command["id"] else { return }
-                            await transport.emit(.object([
-                                "type": .string("response"), "id": id, "success": .bool(false), "error": .string("Startup failed"),
-                            ]))
-                        }
-                        return transport
-                    }
-                    throw PiRuntimeError.processExited(nil)
-                }
+                configurationReadiness: { true }, tokenResolver: { _ in "test-token" }
             )
             await #expect(throws: PiRuntimeError.self) {
                 _ = try await runtime.connect(.init(mode: .control, cwd: pi.rootURL, privateAppendedSystemPrompt: "Private"))

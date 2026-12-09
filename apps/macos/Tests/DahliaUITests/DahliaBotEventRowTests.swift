@@ -4,7 +4,6 @@ import DahliaStorage
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

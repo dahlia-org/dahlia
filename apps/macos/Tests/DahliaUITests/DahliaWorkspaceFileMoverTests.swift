@@ -1,5 +1,6 @@
 import Foundation
 @testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

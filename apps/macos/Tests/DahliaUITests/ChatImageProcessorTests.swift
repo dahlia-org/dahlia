@@ -2,7 +2,6 @@ import CoreGraphics
 import DahliaFoundation
 import Foundation
 import ImageIO
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)

@@ -1,9 +1,6 @@
-import DahliaAI
 import DahliaFoundation
 import Foundation
 import Synchronization
-@testable import Dahlia
-@testable import DahliaUI
 
 #if canImport(Testing)
     /// Answers each test's requests by host, so suites running in parallel never share handlers or logs.

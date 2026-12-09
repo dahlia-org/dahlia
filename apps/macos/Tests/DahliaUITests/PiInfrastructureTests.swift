@@ -1,7 +1,6 @@
 import CryptoKit
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -19,7 +18,7 @@ import Foundation
 
         @Test
         func presetSkillsAreBundledInAgentSkills() {
-            let urls = PiBundle.presetSkillURLs(resources: .application)
+            let urls = PiBundle.presetSkillURLs(resources: .testApplication)
             #expect(urls.map(\.lastPathComponent) == [
                 "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "slides",
                 "summary-editor",
@@ -31,7 +30,7 @@ import Foundation
                 #expect(FileManager.default.fileExists(atPath: url.appending(path: "SKILL.md").path))
             }
             // Intake's skill is bundled beside them but is not a chat preset.
-            let intake = PiBundle.intakeSkillURL(resources: .application)
+            let intake = PiBundle.intakeSkillURL(resources: .testApplication)
             #expect(intake.map { FileManager.default.fileExists(atPath: $0.appending(path: "SKILL.md").path) } == true)
             #expect(!urls.contains { $0.lastPathComponent == "intake" })
         }
@@ -561,7 +560,11 @@ import Foundation
             let own = try #require(URL(string: "https://own.cloud.databricks.com"))
             let added = try AgentMCPProvider(workspaceURL: #require(URL(string: "https://dbc-1.cloud.databricks.com")))
 
-            let models = try PiProviderConfiguration.databricksModels(resources: .application, workspaceURL: added.workspaceURL, providerID: added.id)
+            let models = try PiProviderConfiguration.databricksModels(
+                resources: .testApplication,
+                workspaceURL: added.workspaceURL,
+                providerID: added.id
+            )
             let opus = try #require(models.first { $0.id == "system.ai.claude-opus-5-5" })
             // Pi and the saved switches name the model by the workspace; pickers tell the gateways apart by its host.
             #expect(opus.reference == "dbc-1.cloud.databricks.com/system.ai.claude-opus-5-5")
@@ -610,7 +613,7 @@ import Foundation
             let onByDefault = own.filter(\.isOnByDefault).map(\.id)
             #expect(onByDefault == ["system.ai.claude-opus-5-5"])
             let added = try PiProviderConfiguration.databricksModels(
-                resources: .application,
+                resources: .testApplication,
                 workspaceURL: workspaceURL,
                 services: services,
                 providerID: "example.cloud.databricks.com"
@@ -632,10 +635,10 @@ import Foundation
                 "supported_api_types": .array([.string("anthropic/v1/messages")]),
             ])]
 
-            try PiProviderConfiguration.saveGatewayServices(haiku, providerID: "databricks", agentURL: agentURL, resources: .application)
+            try PiProviderConfiguration.saveGatewayServices(haiku, providerID: "databricks", agentURL: agentURL, resources: .testApplication)
             // A sign-in that cannot browse system.ai answers with no model, or only with services no template routes
             // (embeddings); the account keeps the models it had.
-            try PiProviderConfiguration.saveGatewayServices([], providerID: "databricks", agentURL: agentURL, resources: .application)
+            try PiProviderConfiguration.saveGatewayServices([], providerID: "databricks", agentURL: agentURL, resources: .testApplication)
             try PiProviderConfiguration.saveGatewayServices(
                 [.object([
                     "name": .string("model-services/system.ai.gte-large-en"),
@@ -643,7 +646,7 @@ import Foundation
                 ])],
                 providerID: "databricks",
                 agentURL: agentURL,
-                resources: .application
+                resources: .testApplication
             )
             #expect(PiProviderConfiguration.gatewayServices(agentURL: agentURL) == ["databricks": haiku])
         }
@@ -676,7 +679,7 @@ import Foundation
             #expect(PiProviderConfiguration.effectiveChoices(choices, for: models)["databricks/system.ai.claude-haiku-5-5"] == true)
             // An added workspace may keep every model off.
             let added = try PiProviderConfiguration.databricksModels(
-                resources: .application,
+                resources: .testApplication,
                 workspaceURL: workspaceURL,
                 services: [service("claude-haiku-5-5", "anthropic/v1/messages")],
                 providerID: "example.cloud.databricks.com"
@@ -694,7 +697,7 @@ import Foundation
 
         @Test
         func emptyCatalogDoesNotReplaceSavedEffort() {
-            let catalog = AIModelCatalog(service: PiRuntimeService())
+            let catalog = AIModelCatalog(service: TestPiRuntime { _ in TestPiTransport() }.service)
             #expect(catalog.resolvedEffort(current: "high", modelID: "missing") == nil)
         }
 

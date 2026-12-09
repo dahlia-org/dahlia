@@ -7,7 +7,6 @@ import Dispatch
 import Foundation
 import GRDB
 import os
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaFoundation
 @testable import DahliaUI
@@ -27,10 +26,10 @@ import os
         @Test
         func errorMessageShowsOnlyOnTheMeetingItConcernsUntilDismissed() {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -58,10 +57,10 @@ import os
             usesMenuBar: Bool
         ) throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -82,10 +81,10 @@ import os
         @Test
         func failedRecordingStartCancelsMeetingWindowSelectionBeforePlainRetry() async throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -116,10 +115,10 @@ import os
         @Test
         func recordingStartReservationRejectsMeetingCreationAndDraftMaterialization() async throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             let event = CalendarEvent(
@@ -177,10 +176,10 @@ import os
                 ]
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -202,10 +201,10 @@ import os
         @Test
         func explicitMicrophoneSelectionPinsCaptureDevice() {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [MicrophoneDevice(id: 101, name: "USB Mic")] },
                 defaultInputDeviceIDProvider: { AudioDeviceID(202) }
             )
@@ -218,10 +217,10 @@ import os
         @Test
         func inputVolumeControlTargetsOnlyTheSelectedBuiltInMicrophone() async {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: {
                     [
                         MicrophoneDevice(id: 101, name: "MacBook Pro Microphone", isBuiltIn: true),
@@ -251,10 +250,10 @@ import os
                 ]
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -275,10 +274,10 @@ import os
                 devices: [MicrophoneDevice(id: 101, name: "USB Mic")]
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -345,10 +344,10 @@ import os
             settings.liveSubtitleTranslationTargetLanguage = "en"
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.isListening = true
             #expect(viewModel.showsTranscriptTranslations)
@@ -387,10 +386,10 @@ import os
         @Test
         func selectingActiveRecordingMeetingKeepsLiveTranscriptStore() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let dbQueue = try DatabaseQueue(path: ":memory:")
             let meetingId = UUID.v7()
@@ -424,10 +423,10 @@ import os
         @Test
         func currentMeetingHasTranscriptSegmentsTracksStoreContents() {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let segment = TranscriptSegment(
                 startTime: Date(),
@@ -448,10 +447,10 @@ import os
         @Test
         func structuredActionItemsCountAsDisplayableSummaryContent() {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.summaries.currentSummaryDocument = SummaryDocument(
                 title: "",
@@ -477,10 +476,10 @@ import os
         func commandsAreDisabledWhileFinalizingRecording() {
             let viewModel = summaryReadyViewModel()
             let freshViewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
 
             #expect(viewModel.summaries.canGenerateSummary)
@@ -524,10 +523,10 @@ import os
             let database = try AppDatabaseManager(path: ":memory:")
             let meetingId = UUID.v7()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = WorkspaceRecord(
                 id: .v7(),
@@ -618,10 +617,10 @@ import os
 
         private func summaryReadyViewModel() -> RecordingStore {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let segment = TranscriptSegment(
                 startTime: Date(),
@@ -640,10 +639,10 @@ import os
         @Test
         func beginDraftMeetingDoesNotPersistMeetingRecord() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             let event = CalendarEvent(
@@ -693,10 +692,10 @@ import os
         @Test
         func clearCurrentMeetingDiscardsDraftMeeting() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let event = CalendarEvent(
                 id: "primary::event-1",
@@ -727,10 +726,10 @@ import os
         @Test
         func projectNavigationPreservesDraftMeeting() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let event = CalendarEvent(
                 id: "primary::event-1",
@@ -762,10 +761,10 @@ import os
         @Test
         func failedQuickRecordingPreservesDraftMeeting() async throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -851,10 +850,10 @@ import os
         @Test
         func materializeDraftMeetingWithoutExportFolderPersistsMeetingAndCalendarEvent() async throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceId = UUID.v7()
@@ -925,10 +924,10 @@ import os
         @Test
         func updatingWorkspaceExportFolderRefreshesDraftProjectURL() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             viewModel.details.beginDraftMeeting(
@@ -948,10 +947,10 @@ import os
         @Test
         func removingWorkspaceExportFolderRefreshesNavigatedRecordingContext() throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             let recordingMeetingID = UUID.v7()
@@ -983,10 +982,10 @@ import os
         @Test
         func materializeDraftMeetingPersistsMacCalendarEventPlatform() async throws {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceId = UUID.v7()

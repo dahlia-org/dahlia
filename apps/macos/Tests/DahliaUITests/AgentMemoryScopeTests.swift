@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     /// The memory every chat shares and each agent's own notes: who may change which, by whole entry, and moves between them.

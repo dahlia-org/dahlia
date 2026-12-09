@@ -1,7 +1,6 @@
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaFoundation
@@ -98,7 +97,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -162,7 +161,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -227,7 +226,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = {
@@ -356,7 +355,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -391,7 +390,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -429,7 +428,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let project = ProjectRecord(
@@ -470,7 +469,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -505,7 +504,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let first = Self.makeMeeting(workspaceID: workspace.id)
@@ -546,7 +545,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -589,7 +588,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -633,7 +632,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -683,7 +682,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
@@ -739,7 +738,7 @@ import GRDB
             let database = try AppDatabaseManager(path: url.path)
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             await searchIndexer.drain()
             try database.close()
@@ -756,7 +755,7 @@ import GRDB
             defer { try? queue.close() }
             let worker = BackgroundJobWorker(
                 dbQueue: queue,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await blocker.writeWithoutTransaction { try $0.execute(sql: "BEGIN EXCLUSIVE") }
             await worker.drain()
@@ -778,7 +777,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let targetID = UUID.v7()
             try await database.dbQueue.write { db in
@@ -823,7 +822,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let event = Self.makeCalendarEvent()
@@ -863,7 +862,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = Self.makeWorkspace()
             let firstRoot = ProjectRecord(
@@ -1082,7 +1081,7 @@ import GRDB
 
             let indexer = BackgroundJobWorker(
                 dbQueue: queue,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             await indexer.drain()
             let result = try await SearchQueryService.searchMeetingSidebarPage(

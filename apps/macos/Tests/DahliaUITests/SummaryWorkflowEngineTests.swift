@@ -3,7 +3,6 @@ import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -36,7 +35,7 @@ import GRDB
             let (submissions, accepted) = AsyncStream.makeStream(of: Task<Void, any Error>.self)
             defer { accepted.finish() }
             let workflow = SummaryWorkflowCoordinator(
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { input in
                     #expect(!summaryRunnerIsOnMainThread())
                     #expect(!hasSavedGeneration)
@@ -75,7 +74,7 @@ import GRDB
         func cancellationAfterSummaryCommitDoesNotBecomeAnExportFailure() async throws {
             let fixture = try BatchAudioTestFixture(name: "CancelledSummaryExport", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
-            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.testApplication.url(
                 forResource: "document-core",
                 withExtension: "global.js"
             )) { _ in
@@ -102,7 +101,7 @@ import GRDB
             let fixture = try BatchAudioTestFixture(name: "UnobservedSummaryStages", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
             try FileManager.default.createDirectory(at: fixture.workspaceURL, withIntermediateDirectories: true)
-            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.testApplication.url(
                 forResource: "document-core",
                 withExtension: "global.js"
             )) { _ in
@@ -147,7 +146,7 @@ import GRDB
             try MeetingWriteStore(database: fixture.database.dbQueue).applyGeneratedSummary(
                 toMeetingId: fixture.meeting.id, document: edited, tags: []
             )
-            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.testApplication.url(
                 forResource: "document-core",
                 withExtension: "global.js"
             )) { _ in

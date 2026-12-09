@@ -5,7 +5,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
     @testable import DahliaUI
 
@@ -176,7 +175,7 @@ import DahliaStorage
 
         private func coordinator(_ deliveries: Deliveries) -> LiveCanvasCoordinator {
             let coordinator = LiveCanvasCoordinator(
-                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 queueRun: { try await deliveries.queue(thread: $0, input: $1, delivery: $2) },
                 runStatus: { await deliveries.status($0) },
                 withdrawRuns: { await deliveries.withdraw($0) }

@@ -2,7 +2,6 @@ import DahliaAI
 import DahliaRecordingWorkflow
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaFoundation
 @testable import DahliaUI
@@ -18,8 +17,8 @@ import GRDB
             defer { fixture.removeFiles() }
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { input in
                     .init(
                         document: SummaryDocument(title: "Generated", sections: []),
@@ -50,8 +49,8 @@ import GRDB
             let runner = BlockingSummaryRunner()
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run,
                 usageTelemetryReporter: { events.append($0) }
             )
@@ -107,9 +106,9 @@ import GRDB
             )
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { events.append($0) }
             )
             viewModel.registerPendingBatchSummaryForTesting(

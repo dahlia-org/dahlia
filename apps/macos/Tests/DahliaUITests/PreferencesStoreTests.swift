@@ -3,7 +3,6 @@ import DahliaFoundation
     import Foundation
     import Observation
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
     @testable import DahliaUI
 

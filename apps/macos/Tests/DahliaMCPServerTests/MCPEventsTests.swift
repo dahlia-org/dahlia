@@ -3,11 +3,8 @@ import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaMCPServerLib
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 

@@ -6,7 +6,6 @@ import DahliaStorage
     import DahliaFoundation
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ChatFreshSessionTests {

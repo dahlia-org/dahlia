@@ -2,7 +2,6 @@ import DahliaAI
 import DahliaFoundation
 import Foundation
 import os
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaUI
 
@@ -24,10 +23,10 @@ import os
             defer { settings.automaticScreenshotSelectsMeetingWindow = previousValue }
             settings.automaticScreenshotSelectsMeetingWindow = true
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -203,10 +202,10 @@ import os
                 workspace: workspace
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )

@@ -1,0 +1,1 @@
+../Support/BatchAudioTestFixture+Recording.swift

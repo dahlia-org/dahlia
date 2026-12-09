@@ -6,7 +6,6 @@ import DahliaStorage
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -43,7 +42,10 @@ import DahliaStorage
                     direct: AgentMCPDirectConfiguration(isEnabled: false, command: "slack-mcp")
                 ),
             ])
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.servers = DahliaBotPanelModel.sourceServers(in: settings, providers: [first, second])
             #expect(model.servers == ["local_slack", "first_slack", "custom_slack", "second_slack"])
             model.edit(nil)
@@ -63,7 +65,10 @@ import DahliaStorage
                 intervalMinutes: 15, allowedSenders: "[]", enabled: true, createdAt: .now, updatedAt: .now,
                 connectionID: #require(settings.connectionID(for: "existing"))
             )
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.sources = [source]
             model.loadConnectors(settings, providers: [provider])
             #expect(model.servers.isEmpty)
@@ -71,7 +76,10 @@ import DahliaStorage
         }
 
         @Test func existingSourceLabelRejectsReplacedOrUnavailableConnections() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             let source = AgentSourceRecord(
                 id: "source", agentID: "agent", name: "Slack", server: "slack", instructions: "Read mentions",
                 intervalMinutes: 15, allowedSenders: "[]", enabled: true, createdAt: .now, updatedAt: .now,
@@ -90,7 +98,10 @@ import DahliaStorage
         }
 
         @Test func sourceGroupLabelsDoNotDependOnTheFirstConnector() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.servers = ["work_gmail", "work_outlook", "custom_slack"]
             model.services = ["work_gmail": "system.ai.gmail", "work_outlook": "team.outlook", "custom_slack": "team.slack"]
             #expect(model.serverGroups == [["work_gmail", "work_outlook"], ["custom_slack"]])
@@ -101,13 +112,19 @@ import DahliaStorage
         }
 
         @Test func sourceGroupsPutMailBeforeSlack() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.servers = ["custom_slack", "jira", "work_gmail"]
             #expect(model.serverGroups == [["work_gmail"], ["custom_slack"], ["jira"]])
         }
 
         @Test func eventSourceGroupsSlackServersAndStartsFromTheTopOne() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.servers = ["gmail", "work-slack", "jira", "connector_9"]
             model.services = ["connector_9": "system.ai.slack", "jira": "system.ai.atlassian"]
             #expect(model.serverGroups == [["gmail"], ["work-slack", "connector_9"], ["jira"]])

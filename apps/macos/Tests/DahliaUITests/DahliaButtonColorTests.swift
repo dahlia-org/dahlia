@@ -2,7 +2,6 @@
 #if canImport(Testing)
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     struct DahliaButtonColorTests {
         /// A new dynamic `NSColor` per call never compares equal, so every button and switch reported a changed style on each

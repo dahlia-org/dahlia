@@ -5,7 +5,6 @@
     import Observation
     import Testing
     import UserNotifications
-    @testable import Dahlia
 
     @MainActor
     struct MeetingNotificationResponseTests {

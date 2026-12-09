@@ -3,7 +3,6 @@
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -11,7 +10,7 @@
         @Test(arguments: [CGSize(width: 720, height: 520), CGSize(width: 1120, height: 740)])
         func templatePanesStayInsideTheWindow(size: CGSize) {
             let host = NSHostingView(rootView: AgentTemplateGalleryView(
-                model: AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                model: AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 servers: []
             ))
             host.frame = NSRect(origin: .zero, size: size)

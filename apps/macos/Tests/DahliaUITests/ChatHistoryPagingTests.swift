@@ -5,7 +5,6 @@ import DahliaStorage
     import DahliaAI
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ChatHistoryPagingTests {

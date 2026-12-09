@@ -5,7 +5,6 @@ import Foundation
 import GRDB
 import SwiftUI
 import WebKit
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaMCPServerLib
 @testable import DahliaUI
@@ -330,7 +329,7 @@ import WebKit
         func bundledIconNamesMatchTheIconData() throws {
             #expect(MeetingCanvas.iconNames.count > 1000)
             #expect(MeetingCanvas.iconNames.isSuperset(of: ["database", "cloud-upload", "circle-check", "server", "arrow-down-0-1"]))
-            let icons = try #require(ResourceLocator.application.url(forResource: "canvas-icons.global", withExtension: "js"))
+            let icons = try #require(ResourceLocator.testApplication.url(forResource: "canvas-icons.global", withExtension: "js"))
             #expect(try String(contentsOf: icons, encoding: .utf8).contains("dahliaCanvasIcons"))
         }
 
@@ -757,7 +756,7 @@ import WebKit
 
         @Test
         func navigationLoadsOnlyThePageAndOpensClickedWebLinksInTheBrowser() throws {
-            let page = try #require(ResourceLocator.application.url(forResource: "canvas-surface", withExtension: "html"))
+            let page = try #require(ResourceLocator.testApplication.url(forResource: "canvas-surface", withExtension: "html"))
             let web = try #require(URL(string: "https://example.com/doc"))
             func decision(_ url: URL?, main: Bool = true, click: Bool = true) -> CanvasWebSurface.NavigationDecision {
                 CanvasWebSurface.decision(url: url, isMainFrame: main, isLinkClick: click)
@@ -1056,7 +1055,7 @@ import WebKit
             )
             let webView: WKWebView
             let probe = Probe()
-            let coordinator = CanvasWebSurface(resources: .application, contentID: UUID(), canvas: MeetingCanvas()).makeCoordinator()
+            let coordinator = CanvasWebSurface(resources: .testApplication, contentID: UUID(), canvas: MeetingCanvas()).makeCoordinator()
             let meetingID = UUID()
 
             init() {
@@ -1073,7 +1072,7 @@ import WebKit
             }
 
             func show(_ canvas: MeetingCanvas) {
-                coordinator.parent = CanvasWebSurface(resources: .application, contentID: meetingID, canvas: canvas)
+                coordinator.parent = CanvasWebSurface(resources: .testApplication, contentID: meetingID, canvas: canvas)
                 coordinator.send()
             }
 

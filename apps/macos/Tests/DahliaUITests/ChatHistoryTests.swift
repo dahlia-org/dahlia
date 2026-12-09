@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct ChatHistoryTests {
@@ -166,7 +165,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             await searchIndexer.drain()
@@ -281,7 +280,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { try workspace.insert($0) }
@@ -311,7 +310,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Search", createdAt: .now, lastOpenedAt: .now)
             let otherWorkspace = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: .now, lastOpenedAt: .now)
@@ -373,7 +372,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             var ordinary = thread()
@@ -417,7 +416,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Filters", createdAt: .now, lastOpenedAt: .now)
             let parent = ProjectRecord(id: .v7(), workspaceId: workspace.id, path: "Parent", createdAt: .now)

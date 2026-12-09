@@ -3,7 +3,6 @@
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct MainSidebarAccountMenuTests {

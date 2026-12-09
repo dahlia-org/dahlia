@@ -8,7 +8,6 @@ import Synchronization
 @testable import DahliaFoundation
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

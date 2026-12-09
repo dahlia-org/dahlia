@@ -4,7 +4,6 @@ import DahliaStorage
 import Foundation
 import Synchronization
 import Testing
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI

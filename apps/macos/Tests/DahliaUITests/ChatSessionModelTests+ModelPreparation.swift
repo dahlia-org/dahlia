@@ -1,6 +1,5 @@
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     extension ChatSessionModelTests {

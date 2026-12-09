@@ -4,7 +4,6 @@
     import DahliaFoundation
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct OmnigentServiceTests {

@@ -3,7 +3,6 @@ import DahliaFoundation
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -39,7 +38,7 @@ import DahliaFoundation
             "MeetingServiceGoogleMeet", "MeetingServiceZoom", "MeetingServiceTeams",
         ])
         func bundledAppIconsCanBeLoaded(name: String) throws {
-            let image = try #require(ResourceLocator.application.image(forResource: name))
+            let image = try #require(ResourceLocator.testApplication.image(forResource: name))
             #expect(image.isValid)
         }
 

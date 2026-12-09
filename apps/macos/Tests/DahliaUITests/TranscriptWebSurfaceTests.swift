@@ -4,7 +4,6 @@ import DahliaFoundation
     import AppKit
     import Testing
     import WebKit
-    @testable import Dahlia
 
     @MainActor
     struct TranscriptWebSurfaceTests {
@@ -537,7 +536,7 @@ import DahliaFoundation
                 onRequestPage: @escaping @MainActor (TranscriptWebSurface.Edge) -> Void = { _ in }
             ) -> TranscriptWebSurface {
                 TranscriptWebSurface(
-                    resourceLocator: .application,
+                    resourceLocator: .testApplication,
                     contentID: contentID,
                     segments: segments,
                     recordingSessions: [],

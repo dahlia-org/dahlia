@@ -1,0 +1,1 @@
+../Support/TestScreenshotImageFixture.swift

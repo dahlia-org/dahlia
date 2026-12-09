@@ -7,7 +7,6 @@ import DahliaStorage
     import GRDB
     import os
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct SkillCuratorTests {
@@ -427,7 +426,7 @@ import DahliaStorage
         }
 
         @Test func upstreamCuratorPromptIsVendoredUnchanged() {
-            #expect(AgentLearningText.count(HermesLearning(resources: .application).prompts["curator_review_prompt"] ?? "") == 10300)
+            #expect(AgentLearningText.count(HermesLearning(resources: .testApplication).prompts["curator_review_prompt"] ?? "") == 10300)
         }
 
         @Test func housekeepingRunsEachChoreOnItsOwnTicks() {

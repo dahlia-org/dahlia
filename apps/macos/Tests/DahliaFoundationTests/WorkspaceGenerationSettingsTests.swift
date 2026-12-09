@@ -1,10 +1,7 @@
 import DahliaFoundation
 #if canImport(Testing)
     import Foundation
-    import GRDB
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     @MainActor
     struct WorkspaceGenerationSettingsTests {

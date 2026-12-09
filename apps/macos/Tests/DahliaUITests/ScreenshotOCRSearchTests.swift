@@ -3,7 +3,6 @@ import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI

@@ -2,7 +2,6 @@ import DahliaFoundation
 import Foundation
 import Observation
 import Synchronization
-@testable import Dahlia
 @testable import DahliaCalendar
 @testable import DahliaDomain
 @testable import DahliaUI

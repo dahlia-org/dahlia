@@ -7,7 +7,6 @@ import DahliaStorage
     import GRDB
     import Synchronization
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

@@ -7,7 +7,6 @@ import DahliaStorage
     import GRDB
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     extension NativeUIInteractionTests {
@@ -90,8 +89,8 @@ import DahliaStorage
                 let saveGate = SaveGate()
                 defer { Task { await saveGate.release() } }
                 let model = DahliaBotPanelModel(
-                    service: ChatSessionEngine(runtime: PiRuntimeService()),
-                    runtime: PiRuntimeService(),
+                    service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                    runtime: TestPiRuntime { _ in TestPiTransport() }.service,
                     loadAgent: { try await service.agent($0) },
                     saveWorkerDeniedTools: {
                         await saveGate.wait()
@@ -102,7 +101,7 @@ import DahliaStorage
                 try await model.refreshSettings()
                 let host = NSHostingView(rootView: WorkerSettings(
                     model: model,
-                    agents: AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
+                    agents: AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
                 ))
                 host.frame = CGRect(x: 0, y: 0, width: 520, height: 640)
                 let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)

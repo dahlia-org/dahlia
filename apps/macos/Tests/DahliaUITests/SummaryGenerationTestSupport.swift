@@ -4,7 +4,6 @@ import Foundation
 import GRDB
 import Observation
 import Synchronization
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaFoundation

@@ -1,11 +1,8 @@
 import CoreGraphics
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 
@@ -207,7 +204,7 @@ import Foundation
 
         @Test
         func rejectsMultipleScreenshots() async {
-            let analyzer = ScreenshotAnalysisService(runtime: PiRuntimeService())
+            let analyzer = ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
 
             await #expect(throws: ScreenshotAnalysisError.invalidBatchSize) {
                 _ = try await analyzer.analyze([

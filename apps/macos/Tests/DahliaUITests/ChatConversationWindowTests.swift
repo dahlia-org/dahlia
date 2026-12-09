@@ -4,7 +4,6 @@ import DahliaFoundation
     import DahliaAI
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ChatConversationWindowTests {

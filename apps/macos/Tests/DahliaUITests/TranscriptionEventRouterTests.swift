@@ -9,7 +9,6 @@ import GRDB
 
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct TranscriptionEventRouterTests {

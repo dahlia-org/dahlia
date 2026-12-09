@@ -4,7 +4,6 @@ import Foundation
 import GRDB
 import Observation
 import Synchronization
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaFoundation
@@ -22,8 +21,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
@@ -95,8 +94,8 @@ import Synchronization
                 try local.save(sessionID: localID, in: db)
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { _ in
                     Issue.record("Failed processing must require explicit retry")
                     throw CancellationError()
@@ -128,9 +127,9 @@ import Synchronization
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
@@ -139,9 +138,9 @@ import Synchronization
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
 
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
@@ -183,8 +182,8 @@ import Synchronization
             }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await viewModel.batch.presentManualBatchTranscription(
@@ -199,9 +198,9 @@ import Synchronization
                     && !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id)
             })
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             #expect(restarted.summaries.summaryGenerationJobs.count == 1)
@@ -223,8 +222,8 @@ import Synchronization
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { _ in
                     Issue.record("Preparation failure must not start generation")
                     throw CancellationError()
@@ -238,9 +237,9 @@ import Synchronization
             viewModel.summaries.dismissSummaryGenerationJob(processing.id)
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
@@ -259,9 +258,9 @@ import Synchronization
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
@@ -284,9 +283,9 @@ import Synchronization
             viewModel.summaries.dismissSummaryGenerationJob(job.id)
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
@@ -305,9 +304,9 @@ import Synchronization
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             try await dbQueue.write { db in
@@ -353,9 +352,9 @@ import Synchronization
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
@@ -377,9 +376,9 @@ import Synchronization
             viewModel.summaries.dismissSummaryGenerationJob(job.id)
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
@@ -404,17 +403,17 @@ import Synchronization
                 )
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             viewModel.summaries.dismissSummaryGenerationJob(processing.id)
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             let restarted = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             await fixture.select(fixture.first, in: restarted, note: "")
@@ -429,8 +428,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
@@ -469,8 +468,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
@@ -510,8 +509,8 @@ import Synchronization
             }
             let before = try await fixture.database.dbQueue.read { try MeetingRecord.fetchOne($0, key: fixture.first.id)?.updatedAt }
             let retryModel = restarting ? RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             ) : viewModel
             if restarting { try await retryModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore) }
@@ -564,8 +563,8 @@ import Synchronization
             )
             var generationCalls = 0
             let restored = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { @MainActor _ in generationCalls += 1
                     return saved
                 }
@@ -589,8 +588,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note", usesExportFolder: false)
@@ -611,8 +610,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
@@ -634,8 +633,8 @@ import Synchronization
             let runner = BlockingSummaryRunner()
             let loader = BlockingSummaryDocumentLoader()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run,
                 summaryDocumentLoader: loader.load
             )
@@ -669,9 +668,9 @@ import Synchronization
                 try SummaryExportRecord.setURL(url, meetingId: meetingId, type: .dahliaArtifact, in: db)
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             #expect(await waitUntil { viewModel.summaries.currentSummaryDocument?.title == document.title })
@@ -685,8 +684,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let project = try fixture.insertProject(name: "Selected", description: "Selected context")
@@ -711,8 +710,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let recordingStartedAt = fixture.first.createdAt.addingTimeInterval(600)
@@ -744,8 +743,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let project = try fixture.insertProject(name: "Original", description: "")
@@ -778,8 +777,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let project = try fixture.insertProject(name: "Project", description: "")
@@ -819,9 +818,9 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let sessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
 
@@ -842,8 +841,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
@@ -860,8 +859,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let project = try fixture.insertProject(name: "Batch", description: "Batch context")
@@ -911,8 +910,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let meetingIDs: Set<UUID> = [fixture.first.id, fixture.second.id]
@@ -952,8 +951,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let meetingIDs: Set<UUID> = [fixture.first.id, fixture.second.id]
@@ -988,8 +987,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let options = SummaryGenerationOptions(
@@ -1036,8 +1035,8 @@ import Synchronization
                 try workspace.update(db)
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run,
                 summaryJobSleeper: sleeper.sleep
             )
@@ -1087,8 +1086,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let options = SummaryGenerationOptions(
@@ -1129,8 +1128,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let manualOptions = SummaryGenerationOptions(
@@ -1213,8 +1212,8 @@ import Synchronization
             )
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let options = SummaryGenerationOptions(
@@ -1282,8 +1281,8 @@ import Synchronization
             )
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let eventOptions = SummaryGenerationOptions(
@@ -1435,9 +1434,9 @@ import Synchronization
         @Test
         func completedBatchWithoutSummaryRequestDoesNotRetainSessionID() async {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
 
             await viewModel.batch.handleBatchTranscriptionUpdate(.init(
@@ -1454,8 +1453,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let sessionID = UUID.v7()
@@ -1492,8 +1491,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let firstSessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
@@ -1556,9 +1555,9 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let missingMeetingID = UUID.v7()
             let sessionID = UUID.v7()
@@ -1596,8 +1595,8 @@ import Synchronization
             }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let project = try original.insertProject(name: "Original Project", description: "Original context")
@@ -1664,8 +1663,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             let options = SummaryGenerationOptions(exportOptions: .init(exportsToWorkspace: false), detailLevel: .concise)
@@ -1714,8 +1713,8 @@ import Synchronization
                 } == (cancelSecond && sessionID == sessionIDs.last ? .cancelled : .succeeded))
             }
             let restored = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: runner.run
             )
             try await restored.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)

@@ -2,7 +2,6 @@
 #if canImport(Testing)
     import CoreGraphics
     import Testing
-    @testable import Dahlia
 
     struct ChatAddPanelLayoutTests {
         @Test

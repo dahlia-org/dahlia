@@ -9,8 +9,6 @@ import DahliaStorage
     import Foundation
     import os
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     struct TranscriptionEventPipelineTests {
         @Test

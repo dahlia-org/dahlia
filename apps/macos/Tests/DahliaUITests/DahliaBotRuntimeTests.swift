@@ -9,7 +9,6 @@ import DahliaStorage
     import GRDB
     import Synchronization
     import Testing
-    @testable import Dahlia
 
     extension AlwaysOnRuntimeTests {
         @Suite(.timeLimit(.minutes(1)))

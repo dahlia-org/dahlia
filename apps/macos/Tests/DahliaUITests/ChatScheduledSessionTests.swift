@@ -3,7 +3,6 @@ import DahliaStorage
 #if canImport(Testing)
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     extension ChatSessionModelTests {

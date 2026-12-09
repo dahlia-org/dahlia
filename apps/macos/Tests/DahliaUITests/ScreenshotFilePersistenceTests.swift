@@ -8,7 +8,6 @@ import DahliaStorage
     import Synchronization
     import Testing
     import UniformTypeIdentifiers
-    @testable import Dahlia
     @testable import DahliaDomain
 
     @MainActor

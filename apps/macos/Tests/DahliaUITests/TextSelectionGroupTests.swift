@@ -4,7 +4,6 @@
     import DahliaFoundation
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct TextSelectionGroupTests {

@@ -1,10 +1,8 @@
 import DahliaFoundation
 import DahliaStorage
 import Foundation
-@testable import Dahlia
 @testable import DahliaDomain
-@testable import DahliaUI
-
+@testable import DahliaMCPServerLib
 #if canImport(Testing)
     import Testing
 

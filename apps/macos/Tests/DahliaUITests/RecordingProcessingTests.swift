@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
     @testable import DahliaUI
 
@@ -41,10 +40,10 @@ import DahliaStorage
             let expected = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: testSettings.preferences.defaults))
                 .generationSettings(outputLanguage: .en)
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.supportedLocales = [Locale(identifier: "en-US"), Locale(identifier: "fr-FR")]
             let processing = viewModel.processingSnapshot(

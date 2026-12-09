@@ -1,16 +1,8 @@
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaDomain
-@testable import DahliaUI
 
 enum TestChatFixtures {
-    @MainActor
-    static func appSettings() -> AppSettings {
-        let defaults = UserDefaults(suiteName: "TestCodexChatFixtures.\(UUID().uuidString)")!
-        return AppSettings(generalDefaults: defaults)
-    }
-
     static let liveTranscriptContext = """
     <context>
       Live mode is enabled. You are receiving finalized live transcription from Dahlia.

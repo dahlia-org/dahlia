@@ -1,6 +1,5 @@
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -11,7 +10,7 @@ import Foundation
     struct PiPackageServiceTests {
         @Test
         func autoReviewIsBundled() throws {
-            #expect(try FileManager.default.fileExists(atPath: AgentAutoReviewSettings.entryURL(resources: .application).path))
+            #expect(try FileManager.default.fileExists(atPath: AgentAutoReviewSettings.entryURL(resources: .testApplication).path))
         }
 
         @Test(arguments: [
@@ -57,22 +56,22 @@ import Foundation
 
         @Test
         func mcpElicitationIsBundled() throws {
-            let entry = try AgentMCPElicitationSettings.entryURL(resources: .application)
+            let entry = try AgentMCPElicitationSettings.entryURL(resources: .testApplication)
             #expect(FileManager.default.fileExists(atPath: entry.path))
-            let package = try PiBundle.resourceURL(AgentMCPElicitationSettings.packageName, resources: .application)
+            let package = try PiBundle.resourceURL(AgentMCPElicitationSettings.packageName, resources: .testApplication)
             #expect(FileManager.default.fileExists(atPath: package.appending(path: "package.json").path))
         }
 
         @Test
         func mcpEventsIsBundled() throws {
-            let package = try PiBundle.resourceURL("pi-mcp-events", resources: .application)
+            let package = try PiBundle.resourceURL("pi-mcp-events", resources: .testApplication)
             #expect(FileManager.default.fileExists(atPath: package.appending(path: "package.json").path))
             #expect(FileManager.default.fileExists(atPath: package.appending(path: "index.ts").path))
         }
 
         @Test
         func sessionSlimIsBundledWithItsCodecs() throws {
-            let package = try PiBundle.resourceURL("pi-session-slim", resources: .application)
+            let package = try PiBundle.resourceURL("pi-session-slim", resources: .testApplication)
             for file in ["index.js", "webp.mjs", "codec/pkg/squoosh_png_bg.wasm", "codec/enc/webp_enc.wasm", "codec/dec/webp_dec.wasm"] {
                 #expect(FileManager.default.fileExists(atPath: package.appending(path: file).path), "\(file)")
             }

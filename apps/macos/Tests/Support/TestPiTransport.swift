@@ -1,9 +1,7 @@
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
-@testable import DahliaUI
 
 /// A scripted `pi --mode rpc` process. `reply` returns the records Pi would write after each command.
 actor TestPiTransport: AgentTransport {
@@ -201,6 +199,7 @@ struct TestPiRuntime {
     }
 
     init(
+        directory: ProviderAccountDirectory? = nil,
         preferences: PreferencesAccess = PreferencesAccess(),
         tokenResolver: @escaping PiRuntimeService.TokenResolver = { _ in "test-token" },
         modelChoices: @escaping @Sendable () -> [String: Bool] = {
@@ -214,40 +213,47 @@ struct TestPiRuntime {
         },
         gatewayWorkspaces: @escaping @Sendable () -> [AgentMCPProvider] = { [] },
         contextStore: PiRuntimeContextStore? = nil,
-        collector: OTelCollector = .shared,
+        tracing: any PiRuntimeTracing = TestPiTracing(),
+        prepareTracing: @escaping @Sendable (PiRuntimeService.LaunchOptions) async -> PiRuntimeTraceLaunch? = { _ in nil },
         allowsBackgroundActivity: (@Sendable (PiRuntimeService.LaunchOptions) async -> Bool)? = nil,
         transport: @escaping @Sendable (PiRuntimeService.LaunchOptions) -> TestPiTransport
     ) {
         let rootURL = FileManager.default.temporaryDirectory
             .appending(path: "dahlia-pi-test-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let directory = TestProviderAccounts.directory
+        let directory = directory ?? TestProviderAccounts.directory
         let contextStore = contextStore ?? PiRuntimeContextStore()
         contextStore.apply(providers: TestProviderAccounts.connections.map { .databricks(connectionID: $0.id) }, directory: directory)
         let launches = LaunchLog()
         self.rootURL = rootURL
         self.launches = launches
         self.contextStore = contextStore
+        let launcher: PiRuntimeService.Launcher = { options, _ in
+            launches.append(options)
+            // Fake Pi creates the resume header that a later process needs, without touching user history.
+            if let sessionIndex = options.arguments.firstIndex(of: "--session-id"),
+               let directoryIndex = options.arguments.firstIndex(of: "--session-dir") {
+                let id = options.arguments[sessionIndex + 1]
+                let directory = URL(filePath: options.arguments[directoryIndex + 1])
+                let header: JSONValue = .object(["type": .string("session"), "id": .string(id), "cwd": .string(options.cwd.path)])
+                try JSONEncoder().encode(header).write(to: directory.appending(path: "test_\(id).jsonl"))
+            }
+            return transport(options)
+        }
         service = PiRuntimeService(
+            adapters: PiRuntimeAdapters(
+                launcher: launcher, tracing: tracing, prepareTracing: prepareTracing,
+                allowsBackgroundActivity: allowsBackgroundActivity ??
+                    { AgentLearningRuntimePolicy.permitsBackgroundActivity($0, defaults: preferences) },
+                resourceURL: { try PiBundle.resourceURL($0, resources: .testApplication) },
+                presetSkillURLs: { PiBundle.presetSkillURLs(resources: .testApplication) },
+                removeSecrets: { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: preferences) }
+            ), resources: .testApplication,
             directory: directory,
             agentLocator: PiAgentDirectoryLocator(applicationSupportURL: rootURL),
             preferences: preferences,
             contextStore: contextStore,
             configurationReadiness: { true },
-            launcher: { options, _ in
-                launches.append(options)
-                // Fake Pi creates the resume header that a later process needs, without touching user history.
-                if let sessionIndex = options.arguments.firstIndex(of: "--session-id"),
-                   let directoryIndex = options.arguments.firstIndex(of: "--session-dir") {
-                    let id = options.arguments[sessionIndex + 1]
-                    let directory = URL(filePath: options.arguments[directoryIndex + 1])
-                    let header: JSONValue = .object(["type": .string("session"), "id": .string(id), "cwd": .string(options.cwd.path)])
-                    try JSONEncoder().encode(header).write(to: directory.appending(path: "test_\(id).jsonl"))
-                }
-                return transport(options)
-            },
-            collector: collector,
             tokenResolver: tokenResolver,
-            allowsBackgroundActivity: allowsBackgroundActivity,
             modelChoices: modelChoices,
             gatewayWorkspaces: gatewayWorkspaces
         )
@@ -350,4 +356,10 @@ extension TestPiRuntime {
         let argument = arguments[index + 1]
         return ["--system-prompt", "--append-system-prompt"].contains(flag) ? launches.promptText(for: argument) : argument
     }
+}
+
+struct TestPiTracing: PiRuntimeTracing {
+    func revoke(_: String) async {}
+    func isCurrentChatLaunch(secret _: String?) async -> Bool { true }
+    func isCurrentTraceGeneration(_: UUID) async -> Bool { true }
 }

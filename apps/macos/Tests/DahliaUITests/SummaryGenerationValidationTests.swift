@@ -1,6 +1,5 @@
 import DahliaFoundation
 import Foundation
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -59,8 +58,8 @@ import Foundation
             ))
             var calls = 0
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { @MainActor input in
                     calls += 1
                     let document = try SummaryService.generatedDocument(

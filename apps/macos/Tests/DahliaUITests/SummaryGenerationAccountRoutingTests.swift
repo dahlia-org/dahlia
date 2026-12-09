@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -19,8 +18,8 @@ import DahliaStorage
             _ = try attachServerAccount(to: fixture)
             var generationCalls = 0
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { @MainActor _ in
                     generationCalls += 1
                     throw CancellationError()

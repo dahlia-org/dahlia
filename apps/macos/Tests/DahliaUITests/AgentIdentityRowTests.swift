@@ -6,7 +6,6 @@ import DahliaStorage
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     /// AppKit focus and event handling are shared even by offscreen WebViews; serialize these suites together.
     @Suite(.serialized)

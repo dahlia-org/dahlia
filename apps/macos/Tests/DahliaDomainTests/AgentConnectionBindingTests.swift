@@ -3,8 +3,6 @@ import DahliaFoundation
 #if canImport(Testing)
     import Foundation
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     struct AgentConnectionBindingTests {
         private func settings() throws -> AgentMCPSettings {

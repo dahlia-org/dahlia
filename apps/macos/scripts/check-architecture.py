@@ -134,6 +134,49 @@ def module_violations(root):
                     yield f"{path.relative_to(root)}: {target} must not import {imported}"
 
 
+def test_allowed_modules(target):
+    owner = target.removesuffix("Tests")
+    if owner == "DahliaMCPServer":
+        owner = "DahliaMCPServerLib"
+    allowed = {owner}
+    if owner == "DahliaUI":
+        allowed.add("DahliaMCPServerLib")  # UI-to-MCP integration fixtures.
+    pending = list(allowed)
+    while pending:
+        for dependency in MODULE_DEPENDENCIES.get(pending.pop(), set()) - allowed:
+            allowed.add(dependency)
+            pending.append(dependency)
+    return allowed
+
+
+def test_layer_violations(root):
+    """Unit suites may import their owner and its dependencies, never the executable."""
+    tests = root / "apps/macos/Tests"
+    for directory in sorted(tests.glob("Dahlia*Tests")):
+        if directory.name == "DahliaTests":
+            continue
+        allowed = test_allowed_modules(directory.name)
+        for path in sorted(directory.rglob("*.swift")):
+            for imported in sorted(set(IMPORT.findall(path.read_text()))):
+                if imported.startswith("Dahlia") and imported not in allowed:
+                    yield f"{path.relative_to(root)}: {directory.name} must not import {imported}"
+    manifest = root / "Package.swift"
+    if manifest.exists():
+        for target, declaration in re.findall(
+                r'\.testTarget\(\s*name:\s*"([^"]+)"\s*,\s*dependencies:\s*\[([^\]]*)\]',
+                manifest.read_text(), re.DOTALL):
+            if target == "DahliaTests":
+                continue
+            local_names = re.sub(r'\.product\([^)]*\)', '', declaration)
+            for dependency in sorted(set(re.findall(r'"([^"]+)"', local_names)) - test_allowed_modules(target)):
+                yield f"Package.swift: {target} must not depend on {dependency}"
+    suites = [path for directory in tests.glob("Dahlia*Tests")
+              for path in directory.glob("*.swift") if not path.is_symlink()]
+    integration = sum(path.parent.name == "DahliaTests" for path in suites)
+    if suites and integration / len(suites) > 0.2:
+        yield f"DahliaTests contains {integration}/{len(suites)} test files; keep integration concentration at 20% or below"
+
+
 def inventory(root):
     result = {name: {} for name in RULES}
     for path in sorted((root / "apps/macos/Sources").rglob("*.swift")):
@@ -205,7 +248,7 @@ def cluster_violations(current, limits):
 def main():
     baseline = json.loads(BASELINE.read_text())
     failures = (list(violations(inventory(ROOT), baseline)) + list(module_violations(ROOT))
-                + list(target_violations(ROOT)) + list(layout_violations(ROOT))
+                + list(target_violations(ROOT)) + list(test_layer_violations(ROOT)) + list(layout_violations(ROOT))
                 + list(cluster_violations(cluster_inventory(ROOT), json.loads(CLUSTER_LIMITS.read_text()))))
     if failures:
         print("\n".join(failures), file=sys.stderr)

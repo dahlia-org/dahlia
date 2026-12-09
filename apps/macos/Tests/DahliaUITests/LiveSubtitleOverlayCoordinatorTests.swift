@@ -4,7 +4,6 @@ import Foundation
 
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -18,10 +17,10 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -65,10 +64,10 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -97,10 +96,10 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -146,10 +145,10 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -205,10 +204,10 @@ import Foundation
             settings.liveSubtitleSourceMode = .includeMicrophone
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )

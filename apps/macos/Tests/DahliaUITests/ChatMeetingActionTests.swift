@@ -7,7 +7,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ChatMeetingActionTests {

@@ -4,7 +4,6 @@
     import DahliaFoundation
     import Testing
     import WebKit
-    @testable import Dahlia
     @testable import DahliaDomain
 
     extension NativeUIInteractionTests {
@@ -25,7 +24,7 @@
                         SlidesDeck.Page(id: UUID.v7(), revision: 1, body: .object(["title": .string(title)]))
                     }
                     harness.coordinator.parent = SlidesWebSurface(
-                        resources: .application,
+                        resources: .testApplication,
                         contentID: UUID.v7(),
                         deck: SlidesDeck(
                             title: title,
@@ -203,7 +202,7 @@
             @MainActor private final class Harness {
                 let webView: WKWebView
                 let coordinator = SlidesWebSurface(
-                    resources: .application,
+                    resources: .testApplication,
                     contentID: UUID(),
                     deck: SlidesDeck(title: "", header: .object([:]), pages: [])
                 ).makeCoordinator()

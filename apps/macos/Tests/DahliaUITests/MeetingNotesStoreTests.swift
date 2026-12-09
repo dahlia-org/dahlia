@@ -4,7 +4,6 @@ import DahliaFoundation
     import DahliaStorage
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct MeetingNotesStoreTests {

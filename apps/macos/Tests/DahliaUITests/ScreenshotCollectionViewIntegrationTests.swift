@@ -3,7 +3,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import SwiftUI
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)

@@ -2,11 +2,8 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import Synchronization
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 
@@ -20,7 +17,7 @@ import Synchronization
             }
             let gate = GenerationGate(meetingID: first.meeting.id, fails: failsFirst)
             let coordinator = SummaryWorkflowCoordinator(
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { try await gate.generate($0) }
             )
             let firstJob = Task { try await coordinator.execute(request: request(first), sessionID: nil, jobID: .v7()) }
@@ -81,7 +78,7 @@ import Synchronization
             }
             let gate = GenerationGate(meetingID: fixture.meeting.id, fails: false)
             let coordinator = SummaryWorkflowCoordinator(
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { try await gate.generate($0) }
             )
             let submission = try await coordinator.submit(request: request, sessionID: fixture.session.id, jobID: jobID)

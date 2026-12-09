@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaFoundation
 import DahliaRecordingWorkflow
 import DahliaStorage
@@ -212,7 +213,10 @@ import GRDB
                 ).insert(db)
                 try transcript.insert(db)
             }
-            await fixture.searchIndexer.drain()
+            await BackgroundJobWorker(
+                dbQueue: fixture.database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
+            ).drain()
 
             let service = BackupService(
                 dbQueue: fixture.database.dbQueue,

@@ -2,7 +2,6 @@ import AppKit
 import DahliaFoundation
 import DahliaProviderAccounts
 import Foundation
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaUI
 

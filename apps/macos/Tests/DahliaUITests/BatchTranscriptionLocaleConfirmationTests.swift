@@ -4,7 +4,6 @@ import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaUI
 
@@ -27,10 +26,10 @@ import GRDB
                 try #require(try WorkspaceRecord.fetchOne(db, key: batch.meeting.workspaceId))
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "fr_FR"), Locale(identifier: "ja_JP")]
             let processing = viewModel.processingSnapshot(
@@ -90,10 +89,10 @@ import GRDB
                 }
             }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "ja_JP")]
             await viewModel.batch.presentBatchTranscriptionConfirmation(
@@ -123,10 +122,10 @@ import GRDB
             )
             defer { batch.removeFiles() }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             if capturesProcessing {
                 let workspace = try await batch.database.dbQueue.read { db in
@@ -236,10 +235,10 @@ import GRDB
             }
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: secondSession.id,

@@ -5,7 +5,6 @@ import DahliaStorage
     import AppKit
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct SetupTourTests {
@@ -350,14 +349,14 @@ import DahliaStorage
         @Test
         func providerLogosAreBundledAndLoadable() throws {
             for name in ["ProviderOpenAI", "ProviderDatabricks"] {
-                let url = try #require(ResourceLocator.application.url(forResource: name, withExtension: "svg"))
+                let url = try #require(ResourceLocator.testApplication.url(forResource: name, withExtension: "svg"))
                 #expect(NSImage(contentsOf: url) != nil)
             }
         }
 
         @Test
         func googleCalendarLogoIsBundledAndLoadable() throws {
-            let url = try #require(ResourceLocator.application.url(forResource: "IntegrationGoogleCalendar", withExtension: "png"))
+            let url = try #require(ResourceLocator.testApplication.url(forResource: "IntegrationGoogleCalendar", withExtension: "png"))
             #expect(NSImage(contentsOf: url) != nil)
         }
 

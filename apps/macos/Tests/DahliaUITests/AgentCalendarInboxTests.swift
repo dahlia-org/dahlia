@@ -10,7 +10,6 @@ import DahliaStorage
     import GRDB
     import Synchronization
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct AgentCalendarInboxTests {
@@ -581,7 +580,7 @@ import DahliaStorage
             let snapshot = AgentCalendarSnapshot(
                 events: [event(), later], successfulProviders: ["provider-a"], providers: [.init(id: "provider-a", name: "Work")]
             )
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { snapshot })
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { snapshot })
             let list = try await chat.calendarTool("calendar_event_list", args: [:], now: now).objectValue
             #expect(list?["events"]?.arrayValue?.first?.objectValue?["response_status"] == .string("tentative"))
             let provider = list?["providers"]?.arrayValue?.first?.objectValue
@@ -615,7 +614,7 @@ import DahliaStorage
             snapshot.fetchEvents = { start, end in
                 ([future, failed].filter { $0.startDate < end && $0.endDate > start }, ["provider-a"])
             }
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { [snapshot] in snapshot })
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { [snapshot] in snapshot })
             let from = now.addingTimeInterval(35 * 86400)
             let range: [String: JSONValue] = [
                 "from": .string(from.ISO8601Format()), "to": .string(from.addingTimeInterval(14 * 86400).ISO8601Format()),
@@ -645,7 +644,7 @@ import DahliaStorage
                 event("free", start: now.addingTimeInterval(900), isFree: true),
                 event("overlap", start: now.addingTimeInterval(4500), isFree: true), event(),
             ], successfulProviders: ["provider-a"])
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { snapshot })
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { snapshot })
             let list = try await chat.calendarTool("calendar_event_list", args: [:], now: now)
             #expect(list.objectValue?["events"]?.arrayValue?.count == 3)
             let busy = try await chat.calendarTool("calendar_freebusy_query", args: [:], now: now)
@@ -694,7 +693,11 @@ import DahliaStorage
                     calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
                 ),
             ])
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { snapshot }, calendarWriter: writer)
+            let chat = ChatSessionEngine(
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                calendarSnapshot: { snapshot },
+                calendarWriter: writer
+            )
             // A Google provider, signed in directly or through Databricks, is read-only.
             await #expect(throws: AgentInboxService.Failure.self) {
                 try await chat.calendarTool("calendar_event_delete", args: ["provider": .string("provider-a"), "event_id": .string("event")])
@@ -766,7 +769,7 @@ import DahliaStorage
                 "save nil Lunch [\"home\"]", "save event Moved [\"home\"]", "delete event [\"home\"]", "respond event declined [\"home\"]",
             ])
             // Without a selected Apple calendar nothing is writable.
-            let readOnly = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { .init(providers: [.init(
+            let readOnly = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { .init(providers: [.init(
                 id: apple, name: "Apple Calendar", calendars: [.init(id: "subscribed", title: "Holidays", colorHex: nil, isPrimary: false)]
             )]) }, calendarWriter: writer)
             let listed = try await readOnly.calendarTool("calendar_event_list", args: [:])
@@ -775,7 +778,7 @@ import DahliaStorage
                 try await readOnly.calendarTool("calendar_event_create", args: createArgs, checkOnly: true)
             }
             let none = ChatSessionEngine(
-                runtime: PiRuntimeService(),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
                 calendarSnapshot: { .init(providers: [.init(id: apple, name: "Apple Calendar")]) },
                 calendarWriter: writer
             )
@@ -790,7 +793,7 @@ import DahliaStorage
             let future = event("series::1800000000", start: listedStart)
             let writer = CalendarWriterSpy(event: future)
             let apple = CalendarEventPlatform.macOSCalendar
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { .init(providers: [.init(
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { .init(providers: [.init(
                 id: apple, name: "Apple Calendar",
                 calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
             )]) }, calendarWriter: writer)
@@ -811,7 +814,7 @@ import DahliaStorage
             let original = event(description: notes + " old", location: "Room A")
             let writer = CalendarWriterSpy(event: original)
             let apple = CalendarEventPlatform.macOSCalendar
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { .init(providers: [.init(
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { .init(providers: [.init(
                 id: apple, name: "Apple Calendar",
                 calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
             )]) }, calendarWriter: writer)
@@ -853,7 +856,10 @@ import DahliaStorage
         }
 
         @Test @MainActor func nativeCalendarSelectionDoesNotReserveAnMCPServerName() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             model.servers = ["calendar"]
             model.services = ["calendar": "system.ai.gmail"]
             model.edit(nil)

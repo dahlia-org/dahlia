@@ -2,7 +2,6 @@
 #if canImport(Testing)
     import Foundation
     import Testing
-    @testable import Dahlia
 
     extension MainWindowNavigationTests {
         @Test

@@ -5,7 +5,6 @@ import DahliaStorage
     import Foundation
     import Testing
     import UniformTypeIdentifiers
-    @testable import Dahlia
     @testable import DahliaFoundation
     @testable import DahliaUI
 

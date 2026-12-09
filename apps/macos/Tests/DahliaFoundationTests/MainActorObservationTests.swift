@@ -3,8 +3,6 @@
     import Foundation
     import Observation
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     @MainActor
     struct MainActorObservationTests {

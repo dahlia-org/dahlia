@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct AgentSourcePromptTests {
@@ -45,7 +44,10 @@ import DahliaStorage
         }
 
         @MainActor @Test func slackDropsSendersAndMailKeepsItsDomains() {
-            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service
+            )
             var draft = DahliaBotPanelModel.Draft(allowedSenders: "a@example.com", allowedDomains: " @Example.com, ", service: "slack")
             #expect(model.draftSource(draft).allowedSenders == "[]")
             draft.service = "mail"

@@ -2,7 +2,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -59,7 +58,7 @@ import GRDB
                 database: database,
                 searchIndexer: BackgroundJobWorker(
                     dbQueue: database.dataStore,
-                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
                 ),
                 failureReporter: { _ in }
             )
@@ -130,7 +129,7 @@ import GRDB
                 database: database,
                 searchIndexer: BackgroundJobWorker(
                     dbQueue: database.dataStore,
-                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
                 ),
                 failureReporter: { _ in }
             )

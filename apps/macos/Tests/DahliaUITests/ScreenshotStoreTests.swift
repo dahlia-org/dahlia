@@ -5,7 +5,6 @@ import DahliaStorage
 import Foundation
 import Observation
 import os
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)
@@ -65,13 +64,13 @@ import os
         @Test
         func screenshotProjectionDoesNotPublishThroughCaptionViewModel() {
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] },
                     defaultInputDeviceIDProvider: { nil }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let captionViewModelChangeCount = OSAllocatedUnfairLock(initialState: 0)
             let screenshotStoreChangeCount = OSAllocatedUnfairLock(initialState: 0)

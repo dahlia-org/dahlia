@@ -8,7 +8,6 @@ import DahliaStorage
     import SQLite3
     import Synchronization
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct ChatHistoryScalingTests {
@@ -119,7 +118,7 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let queue = database.dbQueue
             let store = ChatThreadStore(dbQueue: queue)

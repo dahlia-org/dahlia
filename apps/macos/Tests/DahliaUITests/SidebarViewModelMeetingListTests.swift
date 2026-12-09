@@ -2,7 +2,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -703,7 +702,7 @@ import GRDB
             manager = try AppDatabaseManager(path: ":memory:")
             searchIndexer = BackgroundJobWorker(
                 dbQueue: manager.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let workspaceURL = FileManager.default.temporaryDirectory
                 .appending(path: "dahlia-sidebar-view-model-\(UUID.v7())", directoryHint: .isDirectory)

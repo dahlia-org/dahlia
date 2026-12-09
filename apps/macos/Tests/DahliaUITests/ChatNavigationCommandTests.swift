@@ -3,7 +3,6 @@
     import DahliaStorage
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor

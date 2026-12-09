@@ -2,13 +2,11 @@ import DahliaCapture
 import DahliaFoundation
 import DahliaRecordingWorkflow
 import DahliaStorage
-@testable import DahliaUI
 #if canImport(Testing)
     import Foundation
     import GRDB
     import os
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
 
     @MainActor

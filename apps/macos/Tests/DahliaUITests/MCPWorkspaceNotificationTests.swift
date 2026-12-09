@@ -1,6 +1,5 @@
 import DahliaStorage
 import Foundation
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaFoundation
 @testable import DahliaUI

@@ -4,7 +4,6 @@ import DahliaStorage
 import Foundation
 import GRDB
 import Observation
-@testable import Dahlia
 @testable import DahliaCalendar
 @testable import DahliaDomain
 @testable import DahliaUI

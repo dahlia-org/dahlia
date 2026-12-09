@@ -3,11 +3,10 @@
     import DahliaDomain
     import DahliaFoundation
     import Foundation
-    @testable import Dahlia
 
     extension AgentMemoryService {
         init(dbQueue: any WriteDatabase) {
-            self.init(database: dbQueue, validateContent: HermesLearning(resources: .application).validate)
+            self.init(database: dbQueue, validateContent: HermesLearning(resources: .testApplication).validate)
         }
     }
 
@@ -16,7 +15,7 @@
             self.init(
                 database: dbQueue,
                 presetSkillNames: Set(PiBundle.presetSkillNames),
-                validateContent: HermesLearning(resources: .application).validate
+                validateContent: HermesLearning(resources: .testApplication).validate
             )
         }
     }
@@ -28,10 +27,10 @@
     }
 
     extension ChatThreadStore {
-        var memory: AgentMemoryService { memory(validateContent: HermesLearning(resources: .application).validate) }
+        var memory: AgentMemoryService { memory(validateContent: HermesLearning(resources: .testApplication).validate) }
         var skills: AgentSkillService { skills(
             presetSkillNames: Set(PiBundle.presetSkillNames),
-            validateContent: HermesLearning(resources: .application).validate
+            validateContent: HermesLearning(resources: .testApplication).validate
         ) }
     }
 

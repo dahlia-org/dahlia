@@ -3,7 +3,6 @@ import DahliaCapture
 import DahliaRecordingWorkflow
 import Foundation
 import os
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)

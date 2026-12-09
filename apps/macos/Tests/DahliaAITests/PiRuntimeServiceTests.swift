@@ -1,11 +1,8 @@
 import DahliaFoundation
 import Foundation
 import os
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 
@@ -121,7 +118,7 @@ import os
             #expect(launch.arguments.contains("--no-tools"))
             #expect(launch.arguments.contains("--no-session"))
             #expect(launch.arguments.contains("--skill"))
-            let creator = try #require(PiBundle.presetSkillURLs(resources: .application).first { $0.lastPathComponent == "skill-creator" })
+            let creator = try #require(PiBundle.presetSkillURLs(resources: .testApplication).first { $0.lastPathComponent == "skill-creator" })
             #expect(launch.arguments.contains(creator.path))
             #expect(FileManager.default.fileExists(atPath: creator.appending(path: "SKILL.md").path))
             #expect(await transport.isClosed)
@@ -784,7 +781,7 @@ import os
             try PiProviderConfiguration.write(
                 PiProviderConfiguration.databricksProviders(
                     PiProviderConfiguration.databricksModels(
-                        resources: .application,
+                        resources: .testApplication,
                         workspaceURL: workspaceURL,
                         providerID: "own.cloud.databricks.com",
                         isProviderAccount: true
@@ -799,7 +796,7 @@ import os
             try PiProviderConfiguration.saveGatewayServices([.object([
                 "name": .string("model-services/system.ai.claude-opus-6"),
                 "supported_api_types": .array([.string("anthropic/v1/messages")]),
-            ])], providerID: "own.cloud.databricks.com", agentURL: agentURL, resources: .application)
+            ])], providerID: "own.cloud.databricks.com", agentURL: agentURL, resources: .testApplication)
 
             #expect(try await pi.service.models().map(\.model) == ["own.cloud.databricks.com/system.ai.claude-haiku-5-5"])
             try await pi.service.applyGatewayModelChoices()

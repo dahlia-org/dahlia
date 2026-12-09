@@ -2,7 +2,6 @@
 #if canImport(Testing)
     import AppKit
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct SplitViewWidthSyncViewTests {

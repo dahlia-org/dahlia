@@ -11,7 +11,6 @@ import DahliaStorage
     import os
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
     @testable import DahliaFoundation
 
@@ -698,15 +697,15 @@ import DahliaStorage
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: RecordingSessionController(
                     captureFactory: FakeAudioCaptureFactory(probe: probe, failingSource: .system),
                     recognitionFactory: FakeRecognitionFactory(probe: probe),
                     batchRecordingFactory: FakeBatchFactory(probe: probe)
                 ),
                 audioHardwareQueryService: preflight.service(),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -799,9 +798,9 @@ import DahliaStorage
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -842,11 +841,11 @@ import DahliaStorage
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: preflight.service(),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -911,14 +910,14 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -971,14 +970,14 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
@@ -1040,14 +1039,14 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
@@ -1094,14 +1093,14 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -1155,14 +1154,14 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .device(42)

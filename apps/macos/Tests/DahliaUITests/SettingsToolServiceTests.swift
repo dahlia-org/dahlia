@@ -5,7 +5,6 @@ import DahliaStorage
     import DahliaFoundation
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -86,8 +85,8 @@ import DahliaStorage
                 access: .agent(read: { .string($0.language ?? "") }, write: { $0.language = $1.stringValue?.nilIfBlank })
             )
             return SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.theme", .choice(["light", "dark"]), values: values), entry(
                         "test.flag",
@@ -248,8 +247,8 @@ import DahliaStorage
             values.values["test.fallback"] = .string("model-two")
             let available = [Self.model("model-one"), Self.model("model-two")]
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: false), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
@@ -286,8 +285,8 @@ import DahliaStorage
             values.values["test.effort"] = .string("low")
             let available = [Self.model("model-one"), Self.model("model-two")]
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: false), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
@@ -328,8 +327,8 @@ import DahliaStorage
             values.values["test.fallback"] = .string("provider/model-two")
             let available = [Self.model("provider/model-one", images: true), Self.model("provider/model-two", images: true)]
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: images), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: images), values: values),
@@ -352,8 +351,8 @@ import DahliaStorage
             values.values["test.fallback"] = .string("")
             let available = [Self.model("text/model-one"), Self.model("image/model-one", images: true)]
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: true), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
@@ -376,8 +375,8 @@ import DahliaStorage
             values.values["test.fallback"] = .string("image/one")
             let available = ["image/one", "image/two", "image/three"].map { Self.model($0, images: true) }
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: true), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
@@ -424,8 +423,8 @@ import DahliaStorage
             values.values[companion] = value
             let available = [Self.model("model-one"), Self.model("model-two", efforts: ["high"])]
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [
                     entry("test.model", .model(images: false), values: values),
                     entry(companion, kind, values: values),
@@ -452,8 +451,8 @@ import DahliaStorage
                 kind: setting.kind, defaultValue: nil, rule: nil, applies: "", title: setting.title, access: setting.access
             )
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [setting],
                 agents: { [] },
                 workspaceID: { target },
@@ -501,8 +500,8 @@ import DahliaStorage
             var selected: AgentSettingsView.Tab?
             let entry = try #require(catalog.entries.first { $0.id == "agents.webSearch" })
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [entry],
                 show: { entry, _ in selected = entry.agentTab }
             )
@@ -517,8 +516,8 @@ import DahliaStorage
             let modelEntry = entry("test.model", .model(images: false), values: values)
             let available = Self.model("provider/model-one")
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [modelEntry, effort],
                 models: { [available] },
                 agents: { [] },
@@ -558,8 +557,8 @@ import DahliaStorage
             let gate = Gate()
             let language = try #require(catalog.entries.first { $0.id == "agent.language" })
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: [language],
                 agents: { await agents.records() },
                 changeAgent: { _, update in
@@ -583,8 +582,8 @@ import DahliaStorage
             let first = AgentRecord(id: "a", name: "A", directory: "a", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now)
             let second = AgentRecord(id: "b", name: "B", directory: "b", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now)
             let tool = SettingsToolService(
-                runtime: PiRuntimeService(),
-                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 catalog: catalog.entries.filter { ["agent.intakeModel", "agent.intakeEffort"].contains($0.id) },
                 models: { [Self.model("high-model", efforts: ["high"]), Self.model("low-model", efforts: ["low"])] },
                 agents: { [first, second] },

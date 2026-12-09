@@ -2,7 +2,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -63,7 +62,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let meeting = try Self.insertMeeting(in: database.dbQueue)
             let service = SearchDictionaryService(database: database, directory: directory)
@@ -112,7 +111,7 @@ import GRDB
             let database = try AppDatabaseManager(path: directory.appending(path: "test.sqlite").path, usesDatabasePool: true)
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             defer { try? database.close() }
             _ = try Self.insertMeeting(in: database.dbQueue)
@@ -160,7 +159,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let before = try Self.indexState(in: database.dbQueue)
             await #expect(throws: DatabaseError.self) {
@@ -191,7 +190,7 @@ import GRDB
             let database = try AppDatabaseManager(path: ":memory:")
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             _ = try Self.insertMeeting(in: database.dbQueue)
             await searchIndexer.drain()
@@ -263,7 +262,7 @@ import GRDB
             let database = try AppDatabaseManager(path: root.appending(path: "test.sqlite").path)
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: database.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             defer { try? database.close() }
             let legacy = root.appending(path: "SearchDictionaries")

@@ -3,8 +3,6 @@ import DahliaCapture
     import CoreAudio
     import os
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     struct AudioHardwareQueryServiceTests {
         @Test

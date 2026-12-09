@@ -7,7 +7,6 @@ import DahliaStorage
     import SwiftUI
     import Testing
     import UniformTypeIdentifiers
-    @testable import Dahlia
 
     @MainActor
     struct ScreenshotOverlayViewTests {

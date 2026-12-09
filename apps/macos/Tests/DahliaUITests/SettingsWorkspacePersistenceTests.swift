@@ -8,7 +8,6 @@ import DahliaStorage
     import GRDB
     import os
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -46,8 +45,8 @@ import DahliaStorage
 
             func tool() -> SettingsToolService {
                 SettingsToolService(
-                    runtime: PiRuntimeService(),
-                    chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                    runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                    chat: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                     catalog: [SettingsCatalog.workspaceOutputLanguage { model }],
                     agents: { [] },
                     workspaceID: { model.workspaceID },

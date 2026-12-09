@@ -7,7 +7,6 @@ import DahliaStorage
     import DahliaFoundation
     import Testing
     import WebKit
-    @testable import Dahlia
 
     @MainActor
     struct ChatWebSurfaceTests {
@@ -413,7 +412,7 @@ import DahliaStorage
             let coordinator: ChatWebSurface.Coordinator
 
             init(reordersToolKeys: Bool = false) {
-                coordinator = ChatWebSurface(resourceLocator: .application, contentID: "chat", rows: []).makeCoordinator()
+                coordinator = ChatWebSurface(resourceLocator: .testApplication, contentID: "chat", rows: []).makeCoordinator()
                 // Frame-controlled tests must not trigger the visible-page watchdog.
                 coordinator.isDisplayed = { false }
                 window.isReleasedWhenClosed = false
@@ -471,7 +470,7 @@ import DahliaStorage
                 onAction: @escaping @MainActor (ChatWebSurface.Action) -> Void = { _ in }
             ) {
                 coordinator.parent = ChatWebSurface(
-                    resourceLocator: .application,
+                    resourceLocator: .testApplication,
                     contentID: "chat",
                     rows: rows,
                     images: images,

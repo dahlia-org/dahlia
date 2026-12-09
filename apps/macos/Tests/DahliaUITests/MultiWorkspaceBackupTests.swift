@@ -2,7 +2,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -105,7 +104,10 @@ import GRDB
             }
             try ChatThreadStore(dbQueue: fixture.database.dbQueue)
                 .appendItems(threadID: "00000000-0000-7000-8000-000000000001", items: [ChatHistoryCodec.user([.text("searchable")])])
-            await fixture.searchIndexer.drain()
+            await BackgroundJobWorker(
+                dbQueue: fixture.database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
+            ).drain()
             let service = BackupService(dbQueue: fixture.database.dbQueue, applicationSupportURL: fixture.testRootURL)
             let selected: Set<UUID> = [fixture.meeting.workspaceId, second.workspace.id, skipped.workspace.id]
             let generation = try await service.createGeneration(workspaceIds: selected)
@@ -145,7 +147,7 @@ import GRDB
             let result = try AppDatabaseManager(path: databaseURL.path)
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: result.dbQueue,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             try await result.dbQueue.read { db throws in
                 #expect(try WorkspaceRecord.fetchCount(db) == 5)

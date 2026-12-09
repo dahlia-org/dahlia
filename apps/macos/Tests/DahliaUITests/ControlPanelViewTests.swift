@@ -6,7 +6,6 @@ import DahliaAI
     import Observation
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ControlPanelViewTests {
@@ -14,9 +13,9 @@ import DahliaAI
         func preservesSelectedTabWhenDetailViewIsRecreatedForAnotherMeeting(selectedTab: DetailTab) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let sidebarViewModel = SidebarViewModel(settings: AppSettings())
             let navigation = MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {})

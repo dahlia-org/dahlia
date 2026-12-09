@@ -2,7 +2,6 @@ import AppKit
 import DahliaFoundation
 import Foundation
 import Observation
-@testable import Dahlia
 @testable import DahliaCalendar
 @testable import DahliaDomain
 @testable import DahliaProviderAccounts

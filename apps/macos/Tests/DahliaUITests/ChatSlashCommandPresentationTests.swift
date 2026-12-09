@@ -5,7 +5,6 @@ import DahliaFoundation
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     @MainActor
     @Suite(.serialized)

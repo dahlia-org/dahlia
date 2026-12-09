@@ -3,7 +3,6 @@
     import Observation
     import os
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct RecordingAudioLevelStoreTests {

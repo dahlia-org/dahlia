@@ -5,7 +5,6 @@ import DahliaAI
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
 
     @MainActor
@@ -22,9 +21,9 @@ import DahliaAI
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let summary = viewModel.summaries
             let job = SummaryGenerationJob(id: processing.id, meetingId: fixture.first.id, meetingName: "Meeting")

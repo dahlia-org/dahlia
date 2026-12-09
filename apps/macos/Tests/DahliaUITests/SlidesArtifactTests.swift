@@ -3,7 +3,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaMCPServerLib
 @testable import DahliaUI
@@ -329,7 +328,7 @@ import GRDB
         func imageShowsOnePageAsTheWindowDrawsIt() throws {
             let fixture = try Fixture()
             let server = try fixture.server()
-            server.slidesPageURL = ResourceLocator.application.url(forResource: "slides-surface", withExtension: "html")
+            server.slidesPageURL = ResourceLocator.testApplication.url(forResource: "slides-surface", withExtension: "html")
             let created = try Self.content(Self.call(server, "update_slides", [
                 "meeting_id": Self.mtg(fixture.meetingA),
                 "operations": [["insert": [

@@ -3,7 +3,6 @@ import DahliaStorage
 import Foundation
 import GRDB
 import ImageIO
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaFoundation
@@ -1975,7 +1974,7 @@ import ImageIO
             manager = try AppDatabaseManager.migratedFile(path: databaseURL.path)
             searchIndexer = BackgroundJobWorker(
                 dbQueue: manager.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             let createdAt = Date(timeIntervalSince1970: 1_800_000_000)
             let sessionID = UUID.v7()

@@ -7,7 +7,6 @@ import DahliaStorage
     import GRDB
     import os
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct PiLearningRuntimeTests {
@@ -56,7 +55,7 @@ import DahliaStorage
                 items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("machine statement")])],
                 runID: machine.id
             )
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, historyStore: store)
             try await chat.enqueueReview(user, account: "synthetic")
             let job = try await store.dbQueue.read { db in
                 try #require(try AgentReviewRecord.fetchOne(db, sql: "SELECT * FROM agent_reviews"))
@@ -107,7 +106,7 @@ import DahliaStorage
                 snapshot: "saved", model: nil, effort: "medium", status: "running", createdAt: .now
             )
             try await store.dbQueue.write { try job.insert($0) }
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, historyStore: store)
             try await chat.learning.finishReview(job, status: status)
             let run = try await store.dbQueue.read { db in
                 try #require(try AgentSystemRunRecord.fetchOne(db))
@@ -182,7 +181,7 @@ import DahliaStorage
             try store.appendItems(
                 threadID: thread, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])], runID: run.id
             )
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, historyStore: store)
             try await chat.enqueueReview(run, account: account)
             try await chat.enqueueReview(run, account: account)
             let jobs = try await store.dbQueue.read { try AgentReviewRecord.fetchAll($0) }
@@ -245,7 +244,7 @@ import DahliaStorage
             let queued = legacy
             try await store.dbQueue.write { try queued.insert($0) }
             try append("user", "AFTER_SNAPSHOT")
-            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, historyStore: store)
             if kind == "combined" {
                 try await chat.learning.splitCombinedReview(legacy)
                 legacy = try await store.dbQueue.read {

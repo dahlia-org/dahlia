@@ -15,6 +15,44 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_unused_test_target_dependencies_cannot_weaken_layers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Package.swift").write_text(
+                '.testTarget(name: "DahliaFoundationTests", dependencies: ["DahliaFoundation", "DahliaUI"])')
+            self.assertEqual(len(list(policy.test_layer_violations(root))), 1)
+            (root / "Package.swift").write_text(
+                '.testTarget(name: "DahliaUITests", dependencies: ["DahliaUI", "DahliaMCPServerLib"])')
+            self.assertEqual(list(policy.test_layer_violations(root)), [])
+
+    def test_unit_suites_cannot_import_a_higher_layer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / "apps/macos/Tests/DahliaFoundationTests"
+            directory.mkdir(parents=True)
+            source = directory / "Example.swift"
+            source.write_text("@testable import DahliaFoundation\n@testable import DahliaUI")
+            self.assertEqual(len(list(policy.test_layer_violations(root))), 1)
+            source.write_text("@testable import DahliaFoundation")
+            self.assertEqual(list(policy.test_layer_violations(root)), [])
+
+    def test_shared_links_do_not_dilute_integration_concentration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tests = root / "apps/macos/Tests"
+            integration = tests / "DahliaTests"
+            unit = tests / "DahliaFoundationTests"
+            integration.mkdir(parents=True)
+            unit.mkdir()
+            source = integration / "Integration.swift"
+            source.write_text("")
+            for index in range(4):
+                (unit / f"Unit{index}.swift").write_text("")
+            (unit / "Support.swift").symlink_to(source)
+            self.assertEqual(list(policy.test_layer_violations(root)), [])
+            (unit / "Unit0.swift").unlink()
+            self.assertEqual(len(list(policy.test_layer_violations(root))), 1)
+
     def test_extension_moves_cannot_bypass_cluster_limit(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

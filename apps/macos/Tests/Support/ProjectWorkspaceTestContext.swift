@@ -1,0 +1,16 @@
+import DahliaFoundation
+import DahliaStorage
+import Foundation
+@testable import DahliaDomain
+
+#if canImport(Testing)
+    struct ProjectWorkspaceTestContext {
+        let rootURL: URL
+        let workspaceURL: URL
+        let trashURL: URL
+        let database: AppDatabaseManager
+        let repository: any WriteDatabase
+        let workspace: WorkspaceRecord
+        let service: ProjectWorkspaceService
+    }
+#endif

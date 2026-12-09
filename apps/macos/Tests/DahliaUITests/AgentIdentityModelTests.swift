@@ -6,7 +6,6 @@ import DahliaStorage
     import DahliaFoundation
     import Foundation
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct AgentIdentityModelTests {
@@ -82,7 +81,7 @@ import DahliaStorage
 
         @Test
         func windowOwnerReusesEachAgentsIdentityAcrossNavigation() {
-            let owner = AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
+            let owner = AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
             let original = agent()
             let first = owner.identity(for: original)
             let other = owner.identity(for: agent("Other"))

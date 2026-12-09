@@ -3,7 +3,6 @@
 #if canImport(Testing)
     import SwiftUI
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct ChatWindowViewTests {

@@ -2,7 +2,6 @@ import DahliaFoundation
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -83,7 +82,7 @@ import GRDB
             let result = try AppDatabaseManager(path: databaseURL.path)
             let searchIndexer = BackgroundJobWorker(
                 dbQueue: result.dbQueue,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             defer { try? result.close() }
             try await result.dbQueue.read { db throws in

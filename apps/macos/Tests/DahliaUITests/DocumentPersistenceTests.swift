@@ -7,7 +7,6 @@ import DahliaStorage
     import GRDB
     import Synchronization
     import Testing
-    @testable import Dahlia
 
     struct DocumentPersistenceTests {
         private struct SchemaFixture: Decodable {
@@ -24,7 +23,7 @@ import DahliaStorage
         }
 
         private func schemaFixture() throws -> SchemaFixture {
-            let url = try #require(Bundle.module.url(forResource: "documents", withExtension: "json", subdirectory: "Fixtures"))
+            let url = ResourceLocator.testFixtureURL("documents.json")
             return try JSONDecoder().decode(SchemaFixture.self, from: Data(contentsOf: url))
         }
 
@@ -39,11 +38,11 @@ import DahliaStorage
             }
             let first = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let second = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             _ = try await first.prepare(meetingID: meetingID)
             _ = try await second.prepare(meetingID: meetingID)
@@ -54,7 +53,7 @@ import DahliaStorage
             let secondText = try await second.materialize(meetingID: meetingID).projection.text
             let restartedText = try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: meetingID).projection.text
             #expect(firstText == "# literal\r\n")
             #expect(secondText == firstText && restartedText == firstText)
@@ -91,7 +90,7 @@ import DahliaStorage
             }
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let first = try await persistence.recoveryPage(meetingID: meetingID)
             #expect(first.records.count == 100 && first.previews.values.allSatisfy { $0.count == 2000 })
@@ -122,7 +121,7 @@ import DahliaStorage
             }
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let recovery = #"[{"id":"block-1","type":"paragraph","text":"日確定本語"}]"#
             await #expect(throws: (any Error).self) {
@@ -134,7 +133,7 @@ import DahliaStorage
             try await persistence.append(meetingID: meetingID, update: fixture.lateUpdate, local: true, recovery: recovery)
             let restarted = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let (records, text) = try await restarted.recoveries(meetingID: meetingID)
             let record = try #require(records.first)
@@ -161,7 +160,7 @@ import DahliaStorage
             }
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             try await persistence.append(meetingID: meetingID, update: fixture.retainedDeletionUpdate, local: true)
             #expect(try await persistence.materialize(meetingID: meetingID).purged == false)
@@ -170,7 +169,7 @@ import DahliaStorage
 
             let restarted = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             #expect(try await restarted.materialize(documentID: documentID).projection.text.contains("Unrelated edit"))
             #expect(try await restarted.recoveries(meetingID: meetingID).0.count == 1)
@@ -200,7 +199,7 @@ import DahliaStorage
             }
             let result = try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: meetingID, compact: true)
             #expect(result.purged == true)
             #expect(result.projection.text == "# literal\r\n")
@@ -259,7 +258,7 @@ import DahliaStorage
             try AppDatabaseManager.migrator.migrate(queue)
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             #expect(try await persistence.prepare(meetingID: meetingID).projection.text == legacy)
             #expect(try await persistence.prepare(meetingID: meetingID).projection.text == legacy)
@@ -275,7 +274,7 @@ import DahliaStorage
             let (queue, _, id) = try seed()
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let text = String(repeating: "語", count: 1_600_000)
             let update = try await persistence.legacyImport(text: text)
@@ -296,7 +295,7 @@ import DahliaStorage
             try seedQueue.reader.backup(to: source.dbQueue.writer)
             let persistence = DocumentPersistence(
                 dbQueue: source.dbQueue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let update = try await persistence.legacyImport(text: "portable edits")
             try await persistence.append(meetingID: meetingID, update: update, local: true)
@@ -330,13 +329,13 @@ import DahliaStorage
             #expect(try await destination.read { try DocumentRecord.notes(in: $0, meetingID: restoredID)?.meetingId } == restoredID)
             #expect(try await DocumentPersistence(
                 dbQueue: destination,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: restoredID).projection.text == "portable edits")
             let general = try #require(try await destination.read { try DocumentRecord.filter(Column("kind") == "general").fetchOne($0) })
             #expect(general.id != generalID && general.meetingId == nil && general.workspaceId == workspace.id && general.title == "Independent")
             #expect(try await DocumentPersistence(
                 dbQueue: destination,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(documentID: general.id).projection.text == "portable edits")
             #expect(try await destination.read { try DocumentRecord.notes(in: $0, meetingID: restoredID)?.id } != restoredID)
         }
@@ -392,7 +391,7 @@ import DahliaStorage
             let other = UUID.v7(), generalID = UUID.v7()
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let state = try await persistence.legacyImport(text: "general")
             try await queue.write { db in
@@ -482,7 +481,7 @@ import DahliaStorage
             }
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let model = DocumentEditorModel(
                 persistence: persistence, meetingID: draft ? nil : meetingID,
@@ -497,7 +496,7 @@ import DahliaStorage
             #expect(model.error.isEmpty)
             #expect(model.editorGeneration == 1)
             #expect(!model.needsEditorRecovery)
-            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let restored = try await worker.process(DocumentCoreCommand(checkpoint: model.checkpoint))
             #expect(restored.projection.text == "accepted before WebContent terminated")
@@ -517,7 +516,7 @@ import DahliaStorage
             }
             let persistence = DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             )
             let model = DocumentEditorModel(persistence: persistence, meetingID: meetingID, resolveMeeting: { nil })
             await model.load()
@@ -542,7 +541,7 @@ import DahliaStorage
         @Test func obsoleteLoadFailureCannotOverwriteReopenedEditor() async throws {
             let queue = try AppDatabaseManager(path: ":memory:").dbQueue
             let model = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),
@@ -574,7 +573,7 @@ import DahliaStorage
         func detachedLoadDoesNotRestartEditorSynchronization(cancelLoad: Bool) async throws {
             let queue = try AppDatabaseManager(path: ":memory:").dbQueue
             let model = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),
@@ -616,7 +615,7 @@ import DahliaStorage
                 }
             }
             let model = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),
@@ -632,7 +631,7 @@ import DahliaStorage
             if !oversized {
                 try await queue.write { try $0.execute(sql: "DROP TRIGGER fail_conversion") }
                 let reopened = DocumentEditorModel(
-                    persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                    persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                         forResource: "document-core",
                         withExtension: "global.js"
                     )),
@@ -644,7 +643,7 @@ import DahliaStorage
                 #expect(reopened.legacyText.isEmpty)
                 #expect(try await DocumentPersistence(
                     dbQueue: queue,
-                    coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
                 ).materialize(meetingID: meetingID).projection.text == text)
                 reopened.stop()
                 try await reopened.finishLocalSaves()
@@ -659,7 +658,7 @@ import DahliaStorage
             let model = DocumentEditorModel(
                 persistence: DocumentPersistence(
                     dbQueue: queue,
-                    coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
                 ), meetingID: nil, orphan: .init(
                     workspaceID: workspace.id,
                     meetingID: draftID,
@@ -668,7 +667,7 @@ import DahliaStorage
                 resolveMeeting: { resolved.withLock { $0 } ? draftID : nil }
             )
             await model.load()
-            let core = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
+            let core = DocumentCoreWorker(scriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js"))
             defer { core.stop() }
             let first = try await core.process(DocumentCoreCommand(text: "Before resolution"))
             model.accept(first.update)
@@ -681,7 +680,7 @@ import DahliaStorage
             try await model.finishLocalSaves()
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: draftID).projection.text == "Before resolution")
             let second = try await core.process(DocumentCoreCommand(checkpoint: first.checkpoint, text: "After resolution", vector: first.vector))
             model.accept(second.update)
@@ -691,7 +690,7 @@ import DahliaStorage
             try await model.finishLocalSaves()
             let text = try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: draftID).projection.text
             #expect(text == "Before resolution\nAfter resolution\nContinued")
             #expect(model.error.isEmpty)
@@ -714,7 +713,7 @@ import DahliaStorage
             let model = DocumentEditorModel(
                 persistence: DocumentPersistence(
                     dbQueue: queue,
-                    coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
                 ),
                 meetingID: nil,
                 orphan: .init(workspaceID: workspace.id, meetingID: draftID, name: "Draft"),
@@ -724,7 +723,7 @@ import DahliaStorage
             try await model.accept(
                 DocumentPersistence(
                     dbQueue: queue,
-                    coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
                 )
                 .legacyImport(text: "unmaterialized draft input"),
                 recovery: #"[{"id":"purged","type":"paragraph","text":"日確定本語"}]"#
@@ -740,12 +739,12 @@ import DahliaStorage
             #expect(try await queue.read { try DocumentRecord.fetchCount($0) } == 0)
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).archives(workspaceID: workspace.id).first?.2
                 .contains("unmaterialized draft input") == true)
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).archives(workspaceID: workspace.id).first?.2.contains("日確定本語") == true)
         }
 
@@ -758,7 +757,7 @@ import DahliaStorage
                 try MeetingRecord(id: meetingID, workspaceId: workspace.id, name: "Deleted", createdAt: .now, updatedAt: .now).insert(db)
             }
             let model = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),
@@ -770,7 +769,7 @@ import DahliaStorage
             _ = try await queue.write { try WorkspaceRecord.deleteOne($0, key: workspace.id) }
             try await model.accept(DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).legacyImport(text: "late edit"))
             try await model.finishLocalSaves()
             #expect(model.error.isEmpty)
@@ -791,7 +790,7 @@ import DahliaStorage
                     )
             }
             let model = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),
@@ -802,7 +801,7 @@ import DahliaStorage
             try await model.accept(
                 DocumentPersistence(
                     dbQueue: queue,
-                    coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
                 )
                 .legacyImport(text: "retained after failure"),
                 recovery: #"[{"id":"purged","type":"paragraph","text":"日確定本語"}]"#
@@ -814,15 +813,15 @@ import DahliaStorage
             try await DocumentEditorModel.finishLocalSaves(databaseID: queue.identity)
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).materialize(meetingID: meetingID).projection.text == "retained after failure")
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
-                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
+                coreScriptURL: ResourceLocator.testApplication.url(forResource: "document-core", withExtension: "global.js")
             ).recoveries(meetingID: meetingID).1.values.contains("日確定本語"))
             let lease = try #require(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: queue.identity))
             let blocked = DocumentEditorModel(
-                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
+                persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.testApplication.url(
                     forResource: "document-core",
                     withExtension: "global.js"
                 )),

@@ -2,7 +2,6 @@ import DahliaAI
 import DahliaFoundation
 import Foundation
 import Synchronization
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaUI
 
@@ -18,8 +17,8 @@ import Synchronization
             let started = Mutex(false)
             var events: [UsageTelemetryEvent] = []
             let model = RecordingFeatureComposition.makeStore(
-                resources: .application,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .testApplication,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 summaryGenerationRunner: { _ in
                     started.withLock { $0 = true }
                     try await Task.sleep(for: .seconds(3600))

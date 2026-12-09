@@ -4,7 +4,6 @@ import Foundation
 import GRDB
 import SQLite3
 import Synchronization
-@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 @testable import DahliaUI
@@ -617,7 +616,7 @@ import Synchronization
             manager = try AppDatabaseManager(path: ":memory:")
             searchIndexer = BackgroundJobWorker(
                 dbQueue: manager.dataStore,
-                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             workspace = WorkspaceRecord(
                 id: .v7(),

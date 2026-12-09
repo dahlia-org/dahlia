@@ -4,7 +4,6 @@ import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
-@testable import Dahlia
 @testable import DahliaDomain
 @testable import DahliaUI
 
@@ -200,10 +199,10 @@ import GRDB
             defer { testSettings.currentWorkspace = previousWorkspace }
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.details.beginDraftMeeting(
                 from: seriesEvent(startDate: currentStart, recurrenceId: "20260416T090000Z"),
@@ -248,10 +247,10 @@ import GRDB
             defer { testSettings.currentWorkspace = previousWorkspace }
 
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             viewModel.details.beginDraftMeeting(
                 from: seriesEvent(startDate: currentStart, recurrenceId: "20260416T090000Z"),

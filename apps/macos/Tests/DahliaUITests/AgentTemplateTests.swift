@@ -2,7 +2,6 @@
 @testable import DahliaUI
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
 
     struct AgentTemplateTests {
         /// A template fills the New agent sheet, so it must save as is, and its agent must get all of its SOUL.md.

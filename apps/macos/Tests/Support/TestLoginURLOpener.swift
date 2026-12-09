@@ -1,5 +1,4 @@
 import Foundation
-@testable import Dahlia
 @testable import DahliaUI
 
 @MainActor

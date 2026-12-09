@@ -4,7 +4,6 @@ import DahliaAI
     import DahliaCapture
     import Foundation
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     @MainActor
@@ -13,9 +12,9 @@ import DahliaAI
         func restorePreparationBlocksRecordingReservationUntilCancelled() throws {
             let fixture = try SettingsCatalogFixture()
             let settings = fixture.settings
-            let runtime = PiRuntimeService()
+            let runtime = TestPiRuntime { _ in TestPiTransport() }.service
             let model = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: runtime)),
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -33,13 +32,13 @@ import DahliaAI
         func composedFeaturesDoNotRetainRecordingAfterRelease() throws {
             let fixture = try SettingsCatalogFixture()
             var model: RecordingStore? = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: fixture.settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             weak var recording = model
             let details = try #require(model?.details)
@@ -61,13 +60,13 @@ import DahliaAI
             defaults.set("en-US", forKey: AppPreferences.liveSubtitleLocaleUserDefaultsKey)
             let settings = AppSettings(appearanceDefaults: defaults, generalDefaults: defaults)
             let model = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: settings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
                 ),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
             )
             #expect(model.transcriptionLocale == "en-US")
             #expect(model.liveSubtitleLocale == "en-US")

@@ -6,8 +6,6 @@ import GRDB
 @testable import DahliaDomain
 #if canImport(Testing)
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     @MainActor
     struct WorkspaceSyncProjectHierarchyTests {

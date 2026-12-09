@@ -1,5 +1,4 @@
 @preconcurrency import AppKit
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)

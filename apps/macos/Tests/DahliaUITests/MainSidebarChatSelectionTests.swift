@@ -1,7 +1,6 @@
 #if canImport(Testing)
     import AppKit
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct MainSidebarChatSelectionTests {

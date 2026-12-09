@@ -172,47 +172,47 @@ let package = Package(
         ),
         .testTarget(
             name: "DahliaStorageTests",
-            dependencies: ["DahliaStorage", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            dependencies: ["DahliaFoundation", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaStorageTests"
         ),
         .testTarget(
             name: "DahliaDomainTests",
-            dependencies: ["DahliaDomain", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaDomainTests"
         ),
         .testTarget(
             name: "DahliaProviderAccountsTests",
-            dependencies: ["DahliaProviderAccounts", "DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaProviderAccountsTests"
         ),
         .testTarget(
             name: "DahliaRecordingWorkflowTests",
-            dependencies: ["DahliaRecordingWorkflow", "DahliaDomain", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            dependencies: ["DahliaCapture", "DahliaDomain", "DahliaFoundation", "DahliaRecordingWorkflow", "DahliaStorage", "DahliaAEC3", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaRecordingWorkflowTests"
         ),
         .testTarget(
             name: "DahliaCalendarTests",
-            dependencies: ["DahliaCalendar", "DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaCalendar", "DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts"],
             path: "apps/macos/Tests/DahliaCalendarTests"
         ),
         .testTarget(
             name: "DahliaMCPServerTests",
-            dependencies: ["DahliaMCPServerLib", "DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaMCPServerLib", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaMCPServerTests"
         ),
         .testTarget(
             name: "DahliaUITests",
-            dependencies: ["DahliaUI", "DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaAI", "DahliaCalendar", "DahliaCapture", "DahliaDomain", "DahliaFoundation", "DahliaMCPServerLib", "DahliaProviderAccounts", "DahliaRecordingWorkflow", "DahliaStorage", "DahliaUI", "DahliaAEC3", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaUITests"
         ),
         .testTarget(
             name: "DahliaAITests",
-            dependencies: ["DahliaAI", "DahliaFoundation"],
+            dependencies: ["DahliaAI", "DahliaDomain", "DahliaFoundation", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Tests/DahliaAITests"
         ),
         .testTarget(
             name: "DahliaCaptureTests",
-            dependencies: ["DahliaCapture", "DahliaFoundation"],
+            dependencies: ["DahliaCapture", "DahliaFoundation", "DahliaAEC3"],
             path: "apps/macos/Tests/DahliaCaptureTests"
         ),
         .testTarget(

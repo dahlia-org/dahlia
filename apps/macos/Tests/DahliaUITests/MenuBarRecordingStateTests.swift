@@ -7,7 +7,6 @@ import DahliaFoundation
     import Foundation
     import os
     import Testing
-    @testable import Dahlia
 
     @MainActor
     struct MenuBarRecordingStateTests {
@@ -63,10 +62,10 @@ import DahliaFoundation
         func reflectsRelevantChangesFromCaptionViewModel() async {
             let microphone = MicrophoneDevice(id: 42, name: "Test Microphone")
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [microphone] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -96,10 +95,10 @@ import DahliaFoundation
                 )
             )
             let viewModel = RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { input.withLock(\.devices) },
                 defaultInputDeviceIDProvider: { input.withLock(\.defaultDeviceID) }
             )
@@ -130,10 +129,10 @@ import DahliaFoundation
 
         private func makeViewModel() -> RecordingStore {
             RecordingFeatureComposition.makeStore(
-                resources: .application,
+                resources: .testApplication,
                 settings: testSettings,
-                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
-                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)),
+                summaryGenerationRunner: SummaryService.runner(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )

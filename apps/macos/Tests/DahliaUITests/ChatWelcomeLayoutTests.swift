@@ -5,7 +5,6 @@ import DahliaFoundation
     import AppKit
     import SwiftUI
     import Testing
-    @testable import Dahlia
     @testable import DahliaDomain
 
     @MainActor
@@ -27,7 +26,7 @@ import DahliaFoundation
                 contentMaxWidth: nil,
                 isSidePanel: isSidePanel
             )
-            .environment(LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())))
+            .environment(LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)))
             .environment(MainWindowOpener())
             .environment(fixture.settings)
             .environment(fixture.settings.preferences)
@@ -71,7 +70,7 @@ import DahliaFoundation
                 reservesSidebarToggle: false, reservesWindowControls: false, headerLeadingInset: 0,
                 contentMaxWidth: contentWidth.maxWidth
             )
-            .environment(LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())))
+            .environment(LiveCanvasCoordinator(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)))
             .environment(MainWindowOpener())
             .environment(fixture.settings)
             .environment(fixture.settings.preferences)

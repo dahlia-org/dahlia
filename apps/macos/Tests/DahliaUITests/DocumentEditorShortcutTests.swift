@@ -3,7 +3,6 @@
     import AppKit
     import Testing
     import WebKit
-    @testable import Dahlia
 
     @MainActor
     struct DocumentEditorShortcutTests {
@@ -58,7 +57,7 @@
 
         private func parent(editable: Bool) -> DocumentWebEditor {
             DocumentWebEditor(
-                resources: .application,
+                resources: .testApplication,
                 checkpoint: "",
                 receivedUpdate: "",
                 receivedVector: "",

@@ -2,7 +2,6 @@ import AppKit
 import DahliaFoundation
 import Foundation
 import SwiftUI
-@testable import Dahlia
 @testable import DahliaUI
 
 #if canImport(Testing)

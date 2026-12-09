@@ -6,7 +6,6 @@ import DahliaStorage
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
     @testable import DahliaUI
 
     struct AgentTimerTests {
@@ -285,7 +284,7 @@ import DahliaStorage
                 ).insert(db)
             }
             let chat = ChatSessionEngine(
-                runtime: PiRuntimeService(),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
                 calendarSnapshot: { AgentCalendarSnapshot(events: [], successfulProviders: []) }
             )
             try await chat.configureHistory(dbQueue: inbox.dbQueue)
