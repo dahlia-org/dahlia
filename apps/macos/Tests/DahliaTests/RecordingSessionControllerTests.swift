@@ -698,6 +698,7 @@ import DahliaStorage
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: RecordingSessionController(
                     captureFactory: FakeAudioCaptureFactory(probe: probe, failingSource: .system),
@@ -798,6 +799,7 @@ import DahliaStorage
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
@@ -840,6 +842,7 @@ import DahliaStorage
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: preflight.service(),
@@ -908,6 +911,7 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -967,6 +971,7 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -1035,6 +1040,7 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -1088,6 +1094,7 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -1148,6 +1155,7 @@ import DahliaStorage
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(

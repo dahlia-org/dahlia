@@ -93,6 +93,7 @@ extension ControlPanelView {
                 .frame(maxWidth: .infinity)
                 .zIndex(1)
                 CanvasWebSurface(
+                    resources: resources,
                     contentID: meetingID,
                     canvas: MeetingCanvas(blocks: canvas.blocks)
                 )

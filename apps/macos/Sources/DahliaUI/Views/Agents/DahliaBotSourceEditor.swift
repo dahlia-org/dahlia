@@ -6,6 +6,7 @@ import SwiftUI
 /// Adds or changes one event source, as a card over the window. It asks only where to read from and what to read; the
 /// rest starts from what most people want, and the name and senders wait under Advanced.
 package struct DahliaBotSourceEditor: View {
+    @Environment(\.resourceLocator) private var resources
     @Bindable var model: DahliaBotPanelModel
     @State private var isConfirmingDelete = false
 
@@ -235,7 +236,7 @@ package struct DahliaBotSourceEditor: View {
     private func groupLabel(_ server: String) -> some View {
         let group = model.group(server)
         let image = group == "mail" ? Image(systemName: "envelope") : AgentMCPServiceLogo
-            .image(for: group == "slack" ? "slack" : model.services[server] ?? server)
+            .image(for: group == "slack" ? "slack" : model.services[server] ?? server, resources: resources)
         return HStack(spacing: 8) {
             image.resizable().scaledToFit().frame(width: 20, height: 20).accessibilityHidden(true)
             Text(model.groupDisplayName(server)).lineLimit(1)
@@ -244,7 +245,7 @@ package struct DahliaBotSourceEditor: View {
 
     private func serverLabel(_ server: String) -> some View {
         HStack(spacing: 8) {
-            AgentMCPServiceLogo.image(for: model.services[server] ?? server)
+            AgentMCPServiceLogo.image(for: model.services[server] ?? server, resources: resources)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 20, height: 20)

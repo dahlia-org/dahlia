@@ -59,6 +59,7 @@ package final class MeetingDetailStore {
         }
     }
 
+    let resources: ResourceLocator
     let settings: AppSettings
     package let notes: MeetingNotesStore
     package let summaries: SummaryWorkflowStore
@@ -68,6 +69,7 @@ package final class MeetingDetailStore {
     let actions: Actions
 
     package init(
+        resources: ResourceLocator = .unavailable,
         settings: AppSettings,
         notes: MeetingNotesStore,
         summaries: SummaryWorkflowStore,
@@ -76,6 +78,7 @@ package final class MeetingDetailStore {
         context: @escaping @MainActor () -> Context,
         actions: Actions
     ) {
+        self.resources = resources
         self.settings = settings
         self.notes = notes
         self.summaries = summaries
@@ -139,7 +142,7 @@ package final class MeetingDetailStore {
             documentPersistence = currentDbQueue.map {
                 DocumentPersistence(
                     dbQueue: $0,
-                    coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js")
+                    coreScriptURL: resources.url(forResource: "document-core", withExtension: "global.js")
                 )
             }
         }

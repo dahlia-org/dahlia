@@ -8,6 +8,7 @@ import SwiftUI
 /// connections, workspaces added before every connection was a provider account, and Google. Pages that use a
 /// capability (models, MCP, calendar) choose among these; signing in and out happens here.
 package struct ProviderAccountsSettingsView: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(MainWindowNavigation.self) private var navigation
     @Environment(WorkspaceAISettingsModel.self) private var workspaceSettings
     @State private var mcp: AgentMCPSettingsModel
@@ -147,7 +148,11 @@ package struct ProviderAccountsSettingsView: View {
     // MARK: Rows
 
     private func subscriptionRow(_ controller: PiSubscriptionController) -> some View {
-        AgentProviderRow(title: controller.subscription.displayName, icon: controller.subscription.logo, uses: [L10n.agentProviderModels]) {
+        AgentProviderRow(
+            title: controller.subscription.displayName,
+            icon: controller.subscription.logo(resources: resources),
+            uses: [L10n.agentProviderModels]
+        ) {
             if controller.isSigningOut {
                 ProgressView().controlSize(.small)
             } else {
@@ -163,7 +168,7 @@ package struct ProviderAccountsSettingsView: View {
     private func databricksRow(_ connection: DatabricksConnection) -> some View {
         AgentProviderRow(
             title: connection.displayName,
-            icon: .databricksLogo,
+            icon: .databricksLogo(resources: resources),
             uses: [L10n.agentProviderModels, L10n.mcp, L10n.calendar, L10n.agentProviderStorage]
         ) {
             Text(connection.hostName).foregroundStyle(.secondary)
@@ -191,7 +196,11 @@ package struct ProviderAccountsSettingsView: View {
 
     /// Signing in again makes it a provider account, which keeps its host, servers, and models.
     private func earlierWorkspaceRow(_ provider: AgentMCPProvider) -> some View {
-        AgentProviderRow(title: L10n.unityGatewayHost(provider.host), icon: .databricksLogo, uses: [L10n.agentProviderModels, L10n.mcp]) {
+        AgentProviderRow(
+            title: L10n.unityGatewayHost(provider.host),
+            icon: .databricksLogo(resources: resources),
+            uses: [L10n.agentProviderModels, L10n.mcp]
+        ) {
             Text(L10n.providerAccountSignInToKeep).foregroundStyle(.secondary)
             AgentProviderActions {
                 Button(L10n.signInAgain) {
@@ -204,7 +213,7 @@ package struct ProviderAccountsSettingsView: View {
     }
 
     private func googleRow(_ google: GoogleProviderAccountController) -> some View {
-        AgentProviderRow(title: google.displayName, icon: .googleLogo, uses: [L10n.calendar, L10n.agentProviderStorage]) {
+        AgentProviderRow(title: google.displayName, icon: .googleLogo(resources: resources), uses: [L10n.calendar, L10n.agentProviderStorage]) {
             Text(google.isDisconnectPending ? L10n.googleProviderDisconnectPending : google.account?.email.nilIfBlank ?? L10n
                 .providerAccountSignInToKeep)
                 .foregroundStyle(.secondary)

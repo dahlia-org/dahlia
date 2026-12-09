@@ -40,9 +40,9 @@ package final class PiFileAccessSettingsModel {
         }
     }
 
-    package func refreshDefaults(workingDirectory: String) async {
+    package func refreshDefaults(workingDirectory: String, resources: ResourceLocator) async {
         do {
-            let paths = try await Self.readDefaultAccess(workingDirectory: workingDirectory)
+            let paths = try await Self.readDefaultAccess(resources: resources, workingDirectory: workingDirectory)
             guard !Task.isCancelled else { return }
             defaultAccess = paths
         } catch {
@@ -107,10 +107,11 @@ package final class PiFileAccessSettingsModel {
     }
 
     @concurrent
-    private nonisolated static func readDefaultAccess(workingDirectory: String) async throws -> PiSandbox.DefaultFileAccess {
+    private nonisolated static func readDefaultAccess(resources: ResourceLocator, workingDirectory: String) async throws -> PiSandbox
+        .DefaultFileAccess {
         let path = workingDirectory.trimmingCharacters(in: .whitespaces).nilIfBlank ?? PiWorkingDirectory.defaultPath
         let cwd = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
-        return try PiSandbox.defaultFileAccess(cwd: cwd, agentURL: PiAgentDirectoryLocator().agentURL())
+        return try PiSandbox.defaultFileAccess(resources: resources, cwd: cwd, agentURL: PiAgentDirectoryLocator().agentURL())
 
     }
 

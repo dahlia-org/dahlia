@@ -1,13 +1,15 @@
 import AppKit
+import DahliaFoundation
 
 package extension AgentAvatar {
     @MainActor private static var images: [String: NSImage] = [:]
 
-    @MainActor static func image(_ avatar: String) -> NSImage? {
+    @MainActor static func image(_ avatar: String, resources: ResourceLocator) -> NSImage? {
         let id = mascotID(avatar)
-        if let image = images[id] { return image }
-        let image = Bundle.appModule.url(forResource: "AgentMascot" + id, withExtension: "webp").flatMap(NSImage.init(contentsOf:))
-        images[id] = image
+        let cacheKey = (resources.bundle?.bundleURL.path ?? "") + ":" + id
+        if let image = images[cacheKey] { return image }
+        let image = resources.url(forResource: "AgentMascot" + id, withExtension: "webp").flatMap(NSImage.init(contentsOf:))
+        images[cacheKey] = image
         return image
     }
 }

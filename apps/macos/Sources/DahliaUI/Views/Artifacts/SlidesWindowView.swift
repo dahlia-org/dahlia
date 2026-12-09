@@ -4,6 +4,7 @@ import SwiftUI
 
 /// One slides artifact, one page at a time; ← and → turn pages and the page scales with the window.
 package struct SlidesWindowView: View {
+    @Environment(\.resourceLocator) private var resources
     package let artifactID: UUID
     package let store: ArtifactPresentationStore?
     @State private var model = SlidesArtifactModel()
@@ -36,7 +37,7 @@ package struct SlidesWindowView: View {
             Divider()
                 .frame(height: 1)
             if let deck = model.deck {
-                SlidesWebSurface(contentID: artifactID, deck: deck) { page = $1 == 0 ? nil : ($0, $1) }
+                SlidesWebSurface(resources: resources, contentID: artifactID, deck: deck) { page = $1 == 0 ? nil : ($0, $1) }
             } else if model.isLoaded {
                 ContentUnavailableView(L10n.slidesUnavailable, systemImage: "rectangle.on.rectangle.slash")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

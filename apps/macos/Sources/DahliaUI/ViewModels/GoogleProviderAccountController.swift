@@ -22,6 +22,7 @@ package final class GoogleProviderAccountController: Identifiable {
     private var observer: GoogleAuthSessionObserver?
 
     package init(
+        resources: ResourceLocator = .unavailable,
         preferences: PreferencesStore? = nil,
         id: UUID = .v7(),
         registeredAccount: GoogleProviderAccount? = nil,
@@ -32,7 +33,7 @@ package final class GoogleProviderAccountController: Identifiable {
         self.registeredAccount = registeredAccount
         self.worker = worker
         let provider = signInProvider ?? GoogleSignInAdapter(
-            callbackPage: { OAuthCallbackPage.html(succeeded: $0) },
+            callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) },
             preferences: preferences,
             accountID: self.id,
             expectedAccountID: registeredAccount?.account.id

@@ -17,7 +17,7 @@ extension PiRuntimeService: AgentLearningRuntime {
         }
     }
 
-    package nonisolated func learningPrompts() -> [String: String] { HermesLearning.prompts }
+    package nonisolated func learningPrompts() -> [String: String] { learning.prompts }
     package nonisolated func reportLearningError(_ error: any Error, source: String) {
         FeatureErrorReporter.capture(error, context: ["source": source])
     }

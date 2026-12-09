@@ -4,7 +4,7 @@ import DahliaFoundation
 import Foundation
 
 extension PiRuntimeService: AgentOrchestrationRuntime {
-    package nonisolated func intakeSkillURL() -> URL? { PiBundle.intakeSkillURL() }
+    package nonisolated func intakeSkillURL() -> URL? { PiBundle.intakeSkillURL(resources: resources) }
     package nonisolated func prepareIntakeMCP(agentURL: URL) throws {
         try PiProviderConfiguration.writeMCPServers([:], agentURL: agentURL)
     }

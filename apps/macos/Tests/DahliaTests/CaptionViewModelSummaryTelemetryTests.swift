@@ -18,6 +18,7 @@ import GRDB
             defer { fixture.removeFiles() }
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { input in
                     .init(
@@ -49,6 +50,7 @@ import GRDB
             let runner = BlockingSummaryRunner()
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: runner.run,
                 usageTelemetryReporter: { events.append($0) }
@@ -105,6 +107,7 @@ import GRDB
             )
             var events: [UsageTelemetryEvent] = []
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { events.append($0) }

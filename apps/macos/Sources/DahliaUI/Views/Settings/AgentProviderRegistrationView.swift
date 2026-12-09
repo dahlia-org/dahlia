@@ -7,6 +7,7 @@ import SwiftUI
 /// workspace URL, Google's disclosure) expands in place with its own sign-in button. The setup tour embeds the list
 /// for one capability; it stays open after a sign-in and marks the providers already added.
 package struct AgentProviderRegistrationView: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(AppSettings.self) private var settings
     package enum Kind: Hashable, Identifiable {
         case subscription(PiSubscription)
@@ -300,9 +301,9 @@ package struct AgentProviderRegistrationView: View {
 
     private func image(for kind: Kind) -> Image {
         switch kind {
-        case let .subscription(subscription): subscription.logo
-        case .google: .googleLogo
-        case .databricks: .databricksLogo
+        case let .subscription(subscription): subscription.logo(resources: resources)
+        case .google: .googleLogo(resources: resources)
+        case .databricks: .databricksLogo(resources: resources)
         }
     }
 

@@ -48,7 +48,8 @@
 
         static func databricksModels(workspaceURL: URL, services: [JSONValue]? = nil) throws -> [DatabricksModel] {
             try databricksModels(
-                workspaceURL: workspaceURL, services: services, providerID: legacyDatabricksProviderID, isProviderAccount: true
+                resources: .application, workspaceURL: workspaceURL, services: services, providerID: legacyDatabricksProviderID,
+                isProviderAccount: true
             )
         }
 

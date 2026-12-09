@@ -20,7 +20,7 @@ import Synchronization
             }
             let gate = GenerationGate(meetingID: first.meeting.id, fails: failsFirst)
             let coordinator = SummaryWorkflowCoordinator(
-                coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { try await gate.generate($0) }
             )
             let firstJob = Task { try await coordinator.execute(request: request(first), sessionID: nil, jobID: .v7()) }
@@ -81,7 +81,7 @@ import Synchronization
             }
             let gate = GenerationGate(meetingID: fixture.meeting.id, fails: false)
             let coordinator = SummaryWorkflowCoordinator(
-                coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { try await gate.generate($0) }
             )
             let submission = try await coordinator.submit(request: request, sessionID: fixture.session.id, jobID: jobID)

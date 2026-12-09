@@ -18,7 +18,9 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
@@ -63,7 +65,9 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
@@ -93,7 +97,9 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
@@ -140,7 +146,9 @@ import Foundation
             settings.liveSubtitleOverlayEnabled = true
 
             let viewModel = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
@@ -197,7 +205,9 @@ import Foundation
             settings.liveSubtitleSourceMode = .includeMicrophone
 
             let viewModel = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }

@@ -3,6 +3,7 @@ import DahliaFoundation
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
 @testable import DahliaUI
 
 #if canImport(Testing)

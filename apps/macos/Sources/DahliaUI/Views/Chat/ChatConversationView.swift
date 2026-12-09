@@ -27,6 +27,7 @@ package struct ChatConversationPageContext {
 /// The conversation of a chat, drawn by `ChatWebSurface`. This view gathers what the rows need (related threads and
 /// their approvals) and carries out what the page asks for.
 package struct ChatConversationView: View {
+    @Environment(\.resourceLocator) private var resources
     package let conversationID: ChatSessionID
     @Bindable var session: ChatSessionModel
     package let showsStandaloneThinking: Bool
@@ -94,6 +95,7 @@ package struct ChatConversationView: View {
                 .padding(.vertical, 6)
             }
             ChatWebSurface(
+                resourceLocator: resources,
                 contentID: PageID(conversation: conversationID, revision: window.revision),
                 rows: rows(from: visibleMessages, pageContext: pageContext, showsThinking: range.upperBound == messages.count),
                 images: Dictionary(visibleMessages.flatMap(\.images).map { ($0.id, $0) }) { first, _ in first },

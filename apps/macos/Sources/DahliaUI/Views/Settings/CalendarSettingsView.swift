@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Calendar providers and Mac-wide event filters. The setup tour shows only source setup.
 package struct CalendarSettingsView: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(PiApplicationServices.self) private var pi
     package enum Tab: String, CaseIterable, Identifiable {
         case sources
@@ -84,7 +85,8 @@ package struct CalendarSettingsView: View {
                     if let store = providers.stores[connection.id] as? GoogleCalendarStore {
                         providerRow(
                             id: connection.id, title: connection.displayName,
-                            icon: connection.provider.databricksConnectionID == nil ? CalendarSource.google.choiceCardImage : .databricksLogo,
+                            icon: connection.provider.databricksConnectionID == nil ? CalendarSource.google
+                                .choiceCardImage(resources: resources) : .databricksLogo(resources: resources),
                             isOn: providerBinding(connection.id)
                         ) {
                             if providers.enabledIDs.contains(connection.id) {

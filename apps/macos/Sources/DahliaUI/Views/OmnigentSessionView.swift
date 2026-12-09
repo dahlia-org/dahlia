@@ -7,6 +7,7 @@ import SwiftUI
 
 /// An Omnigent session's conversation in the main area, read-only and kept current over SSE.
 package struct OmnigentSessionView: View {
+    @Environment(\.resourceLocator) private var resources
     @Preference(UIPreferenceKeys.chatContentWidth) private var chatContentWidth = ContentWidth.chatDefault
     package let headerLeadingInset: CGFloat
     @State private var model: OmnigentSessionModel
@@ -46,6 +47,7 @@ package struct OmnigentSessionView: View {
             }
 
             ChatWebSurface(
+                resourceLocator: resources,
                 contentID: model.sessionID,
                 rows: rows,
                 baseSize: DahliaTypography.baseSize,
@@ -99,10 +101,11 @@ package struct OmnigentSessionView: View {
 
 /// Omnigent's starfish mark, at the size of the text beside it.
 package struct OmnigentLogo: View {
-    package static let image = Bundle.appModule.image(forResource: "IntegrationOmnigent").map { Image(nsImage: $0) }
+    @Environment(\.resourceLocator) private var resources
+    package static func image(resources: ResourceLocator) -> Image? { resources.image(forResource: "IntegrationOmnigent").map { Image(nsImage: $0) } }
 
     package var body: some View {
-        if let image = Self.image {
+        if let image = Self.image(resources: resources) {
             image
                 .resizable()
                 .scaledToFit()

@@ -5,6 +5,7 @@ import SwiftUI
 
 /// ミーティング未選択時に表示するカレンダーの予定一覧。
 package struct CalendarScheduleView: View {
+    @Environment(\.resourceLocator) private var resources
     @Preference(UIPreferenceKeys.mainContentWidth) private var mainContentWidth = ContentWidth.mainDefault
     @Environment(AppSettings.self) private var settings
     @Environment(CalendarSourceCoordinator.self) private var calendarSourceCoordinator
@@ -28,7 +29,7 @@ package struct CalendarScheduleView: View {
 
                     ForEach(CalendarSource.allCases.filter(settings.values.isCalendarSourceEnabled)) { source in
                         Button(action: source.openCalendarApp) {
-                            source.choiceCardImage
+                            source.choiceCardImage(resources: resources)
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 20, height: 20)
@@ -327,13 +328,15 @@ package struct CalendarScheduleView: View {
 
 extension CalendarSource {
     /// Cache the loose PNG using the bundle's AppKit resource lookup.
-    @MainActor private static let googleCalendarImage: Image = Bundle.appModule.image(forResource: "IntegrationGoogleCalendar")
+    @MainActor private static func googleCalendarImage(resources: ResourceLocator) -> Image { resources
+        .image(forResource: "IntegrationGoogleCalendar")
         .map { Image(nsImage: $0).renderingMode(.original) } ?? Image(systemName: "calendar")
+    }
 
-    @MainActor var choiceCardImage: Image {
+    @MainActor func choiceCardImage(resources: ResourceLocator) -> Image {
         switch self {
         case .google:
-            Self.googleCalendarImage
+            Self.googleCalendarImage(resources: resources)
         case .macOS:
             Image(systemName: "calendar")
         }

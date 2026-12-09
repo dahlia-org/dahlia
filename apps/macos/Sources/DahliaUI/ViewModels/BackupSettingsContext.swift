@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import DahliaProviderAccounts
 
 /// Prepared backup feature owners; the view receives no persistence connection.
@@ -16,9 +17,9 @@ package struct BackupSettingsContext {
 }
 
 package extension SidebarViewModel {
-    func backupSettings(oauth: DatabricksOAuthService, restoreState: BackupRestoreState) -> BackupSettingsContext {
+    func backupSettings(resources: ResourceLocator, oauth: DatabricksOAuthService, restoreState: BackupRestoreState) -> BackupSettingsContext {
         BackupSettingsContext(
-            storage: BackupStorageModel(repository: dbQueue.map { MeetingRepository(dbQueue: $0) }, oauth: oauth),
+            storage: BackupStorageModel(resources: resources, repository: dbQueue.map { MeetingRepository(dbQueue: $0) }, oauth: oauth),
             model: BackupSettingsViewModel(dbQueue: dbQueue, restoreState: restoreState),
             isAvailable: dbQueue != nil
         )

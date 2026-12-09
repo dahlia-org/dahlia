@@ -20,6 +20,7 @@ import GRDB
         @Test
         func emptyDraftDoesNotPersistMeetingRecord() throws {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -41,6 +42,7 @@ import GRDB
         @Test
         func noteMaterializesDraftBeforeNavigation() async throws {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -89,6 +91,7 @@ import GRDB
         @Test
         func consecutiveDraftMaterializationsAreDeliveredWithoutLoss() async throws {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -129,6 +132,7 @@ import GRDB
         @Test
         func clearingANoteBeforeTheFirstSaveCompletesDoesNotRestoreItsOldText() async throws {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -153,6 +157,7 @@ import GRDB
         @Test
         func draftPreservesActiveRecordingContext() async throws {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -208,6 +213,7 @@ import GRDB
         @Test
         func finalizationRejectsDraftWithoutClearingSelection() {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -251,6 +257,7 @@ import GRDB
             sidebarViewModel.setAppDatabase(database)
             defer { sidebarViewModel.setAppDatabase(nil) }
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -290,6 +297,7 @@ import GRDB
         func restoresCalendarDraftWithIdentityMetadataAndNote() throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

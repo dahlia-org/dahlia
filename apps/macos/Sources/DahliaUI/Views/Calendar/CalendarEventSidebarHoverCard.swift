@@ -82,11 +82,12 @@ package struct CalendarEventSidebarHoverCard: View {
 
 /// The brand icon of the service that hosts a meeting link; other links show a video symbol.
 package struct MeetingLinkServiceLogo: View {
+    @Environment(\.resourceLocator) private var resources
     package let conferenceURL: URL
 
     package var body: some View {
         if let resource = MeetingLinkService(conferenceURL: conferenceURL)?.logoResource,
-           let image = Bundle.appModule.image(forResource: resource) {
+           let image = resources.image(forResource: resource) {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()

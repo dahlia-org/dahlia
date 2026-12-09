@@ -36,16 +36,6 @@ public enum CanvasImageRenderer {
     static let scale: CGFloat = 2
     static let maximumPixelHeight: CGFloat = 7680
 
-    /// The bundled page in the app's resource bundle, which the app (Contents/MacOS) and its MCP helper
-    /// (Contents/Helpers) share in Contents/Resources; a `swift build` puts the bundle beside the executables.
-    public nonisolated static var defaultPageURL: URL? {
-        guard let directory = Bundle.main.executableURL?.deletingLastPathComponent() else { return nil }
-        return [directory.deletingLastPathComponent().appending(path: "Resources"), directory].lazy
-            .compactMap { Bundle(url: $0.appending(path: "Dahlia_Dahlia.bundle")) }
-            .compactMap { $0.url(forResource: "canvas-surface", withExtension: "html") }
-            .first
-    }
-
     /// For the MCP helper's worker thread, which answers each request synchronously while the main thread runs WebKit.
     public nonisolated static func renderBlocking(
         _ canvas: MeetingCanvas, blockID: String?, format: Format = .webp, pageURL: URL?

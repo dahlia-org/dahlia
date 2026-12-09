@@ -2,6 +2,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct AgentSkillDetailView: View {
+    @Environment(\.resourceLocator) private var resources
     package let skill: ChatSlashCommand
     package let onClose: () -> Void
     @State private var content: String?
@@ -22,6 +23,7 @@ package struct AgentSkillDetailView: View {
                     if let content {
                         // The page scrolls the skill itself and lays it out outside the app's MainActor.
                         ChatWebSurface(
+                            resourceLocator: resources,
                             contentID: skill.id,
                             rows: [.assistant(.init(id: "skill", markdown: content, reasoningTitle: "", tools: []))],
                             baseSize: DahliaTypography.baseSize

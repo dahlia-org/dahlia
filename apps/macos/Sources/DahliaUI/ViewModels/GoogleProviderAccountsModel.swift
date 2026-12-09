@@ -10,6 +10,7 @@ package final class GoogleProviderAccountsModel {
     package private(set) var accounts: [GoogleProviderAccount] = []
     package private(set) var controllers: [GoogleProviderAccountController] = []
     package private(set) var errorMessage: String?
+    private let resources: ResourceLocator
     private let preferences: PreferencesStore
     private let worker: GoogleProviderAccountWorker
     private let directory: ProviderAccountDirectory
@@ -18,11 +19,13 @@ package final class GoogleProviderAccountsModel {
     private var observer: MainActorNotificationObservation<GoogleAccountsChanged>?
 
     package init(
+        resources: ResourceLocator = .unavailable,
         preferences: PreferencesStore? = nil,
         worker: GoogleProviderAccountWorker = GoogleProviderAccountWorker(),
         directory: ProviderAccountDirectory = ProviderAccountDirectory(),
         signInProvider: (@MainActor (UUID) -> any GoogleSignInProviding)? = nil
     ) {
+        self.resources = resources
         self.preferences = preferences ?? PreferencesStore()
         self.worker = worker
         self.directory = directory
@@ -61,6 +64,7 @@ package final class GoogleProviderAccountsModel {
 
     private func makeController(id: UUID, account: GoogleProviderAccount? = nil) -> GoogleProviderAccountController {
         GoogleProviderAccountController(
+            resources: resources,
             preferences: preferences,
             id: id,
             registeredAccount: account,

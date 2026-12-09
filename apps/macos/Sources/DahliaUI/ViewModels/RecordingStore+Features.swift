@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
 package extension RecordingStore {
     func makeMeetingDetailStore() -> MeetingDetailStore {
         MeetingDetailStore(
+            resources: resources,
             settings: settings, notes: notes, summaries: summaries, screenshotCapture: screenshotCapture, batch: batch,
             context: { [weak self] in
                 guard let self else { return .init() }

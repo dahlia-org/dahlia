@@ -66,7 +66,7 @@
         @Test
         func providerBrandAssetsAreBundledAndReadable() throws {
             for resource in ["ProviderGoogle", "ProviderAnthropic"] {
-                let image = try #require(Bundle.appModule.image(forResource: resource))
+                let image = try #require(ResourceLocator.application.image(forResource: resource))
                 #expect(image.size.width > 0 && image.size.height > 0)
             }
         }

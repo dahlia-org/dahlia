@@ -868,9 +868,9 @@ import Synchronization
             let launch = try #require(fixture.pi.launches.all.first { $0.mode == .chat })
             #expect(launch.arguments.contains("--no-session"))
             #expect(launch.arguments.contains("--skill"))
-            let creator = try #require(PiBundle.presetSkillURLs().first { $0.lastPathComponent == "skill-creator" })
+            let creator = try #require(PiBundle.presetSkillURLs(resources: .application).first { $0.lastPathComponent == "skill-creator" })
             #expect(launch.arguments.contains(creator.path))
-            #expect(try launch.arguments.contains(AgentMCPElicitationSettings.entryURL().path))
+            #expect(try launch.arguments.contains(AgentMCPElicitationSettings.entryURL(resources: .application).path))
             #expect(await fixture.chatTransport.isClosed)
             #expect(await fixture.chatTransport.commands.allSatisfy { ["get_state", "get_commands"].contains($0["type"]?.stringValue ?? "") })
         }
@@ -1056,7 +1056,7 @@ import Synchronization
                 ))
             let work = fixture.pi.rootURL.appending(path: "work")
             #expect(launch.cwd == work)
-            #expect(try launch.arguments.contains(AgentMCPElicitationSettings.entryURL().path))
+            #expect(try launch.arguments.contains(AgentMCPElicitationSettings.entryURL(resources: .application).path))
             #expect(launch.environment["DAHLIA_PI_MCP_COMMAND"]?.contains("--account") == false)
             // Commands and file tools run under Seatbelt, confined to the working folder.
             #expect(launch.fileAccess.grants.isEmpty)

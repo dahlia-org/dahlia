@@ -213,7 +213,8 @@ import DahliaStorage
                 #expect(launch.profile == .intake && launch.arguments.contains("event_record,mcp__gmail__*"))
                 // The procedure comes from the bundled skill, which the request names first.
                 let skill = try #require(launch.arguments.firstIndex(of: "--skill").map { launch.arguments[$0 + 1] })
-                #expect(skill == PiBundle.intakeSkillURL()?.path && FileManager.default.fileExists(atPath: skill + "/SKILL.md"))
+                #expect(skill == PiBundle.intakeSkillURL(resources: .application)?.path && FileManager.default
+                    .fileExists(atPath: skill + "/SKILL.md"))
                 var prompts: [String] = []
                 for transport in fixture.transports.all {
                     prompts += await transport.commands.filter { $0["type"]?.stringValue == "prompt" }.compactMap { $0["message"]?.stringValue }

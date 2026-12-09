@@ -3,6 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct AgentBreadcrumbList: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(MainWindowNavigation.self) private var navigation
     @Environment(PiApplicationServices.self) private var pi
     @Environment(BreadcrumbHoverSession.self) private var hoverSession
@@ -16,7 +17,7 @@ package struct AgentBreadcrumbList: View {
             ForEach(agents) { agent in
                 MainSidebarAccountMenuRow(
                     title: agent.name,
-                    image: AgentAvatar.image(agent.avatar).map { Image(nsImage: $0) },
+                    image: AgentAvatar.image(agent.avatar, resources: resources).map { Image(nsImage: $0) },
                     showsHelp: false
                 ) {
                     hoverSession.dismissAll()

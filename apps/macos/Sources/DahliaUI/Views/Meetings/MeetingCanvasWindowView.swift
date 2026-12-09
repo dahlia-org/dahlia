@@ -3,6 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct MeetingCanvasWindowView: View {
+    @Environment(\.resourceLocator) private var resources
     /// The Canvas opens at its maximum zoom; the header is additional window content.
     package static let defaultSize: CGSize = {
         let width = CanvasWebSurface.pageWidth * CanvasWebSurface.maximumZoom
@@ -39,6 +40,7 @@ package struct MeetingCanvasWindowView: View {
                 .frame(height: 1)
             if let canvas = model.canvas {
                 CanvasWebSurface(
+                    resources: resources,
                     contentID: meetingID,
                     canvas: canvas
                 )

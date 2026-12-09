@@ -18,6 +18,7 @@ import Synchronization
             let started = Mutex(false)
             var events: [UsageTelemetryEvent] = []
             let model = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { _ in
                     started.withLock { $0 = true }

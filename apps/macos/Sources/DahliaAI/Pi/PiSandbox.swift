@@ -1,4 +1,3 @@
-import DahliaAI
 import DahliaDomain
 import DahliaFoundation
 import Foundation
@@ -31,10 +30,10 @@ package enum PiSandbox {
     }
 
     /// User-visible defaults. System exceptions and protected runtime/data rules still take precedence.
-    package nonisolated static func defaultFileAccess(cwd: URL, agentURL: URL) -> DefaultFileAccess {
+    package nonisolated static func defaultFileAccess(resources: ResourceLocator, cwd: URL, agentURL: URL) -> DefaultFileAccess {
         let writable = [cwd, temporaryDirectory]
         let readOnly = [agentURL.appending(path: "skills"), piTemporaryDirectory, agentURL.appending(path: "npm"), agentURL.appending(path: "git")]
-            + PiBundle.presetSkillURLs()
+            + PiBundle.presetSkillURLs(resources: resources)
         let database = MeetingAccessStore.defaultDatabaseURL.path
         let files = [database, database + "-wal", database + "-shm"]
         // Keep the displayed system directories aligned with pi.sb; individual device files are omitted.
@@ -70,7 +69,7 @@ package enum PiSandbox {
         .appending(path: "dahlia-pi", directoryHint: .isDirectory)
 
     /// Web extraction never needs the chat's files, host home, sign-ins, or user-selected file grants.
-    package nonisolated static func webCommand(agentURL: URL, nodeExecutableURL: URL) throws -> [String] {
+    package nonisolated static func webCommand(resources: ResourceLocator, agentURL: URL, nodeExecutableURL: URL) throws -> [String] {
         let scratch = agentURL.appending(path: "web-access-runtime", directoryHint: .isDirectory)
         try PiAgentDirectoryLocator.createPrivateDirectory(scratch)
         let parameters = [
@@ -79,12 +78,13 @@ package enum PiSandbox {
             "NODE": realPath(nodeExecutableURL),
             "NODE_RUNTIME": installRoot(of: nodeExecutableURL),
         ]
-        return try ["/usr/bin/sandbox-exec", "-f", PiBundle.resourceURL("web-access.sb").path]
+        return try ["/usr/bin/sandbox-exec", "-f", PiBundle.resourceURL("web-access.sb", resources: resources).path]
             + parameters.sorted { $0.key < $1.key }.flatMap { ["-D", "\($0.key)=\($0.value)"] }
     }
 
     /// The command prefix that runs a command under the profile.
     package nonisolated static func command(
+        resources: ResourceLocator,
         cwd: URL,
         agentURL: URL,
         piExecutableURL: URL,
@@ -98,14 +98,14 @@ package enum PiSandbox {
         try validateSkillsSearchPath(agentURL: agentURL, searchPath: searchPath, cwd: cwd)
         try PiAgentDirectoryLocator.createPrivateDirectory(temporaryDirectory)
         try PiAgentDirectoryLocator.createPrivateDirectory(piTemporaryDirectory)
-        let skills = PiBundle.appSkillsDirectoryURL
+        let skills = PiBundle.appSkillsDirectoryURL(resources: resources)
         let sharedSkills = DahliaBundledSkills.rootURL
         let parameters: KeyValuePairs = try [
             "WORK": realPath(cwd),
             "TMP": realPath(temporaryDirectory),
             "PI_TMP": realPath(piTemporaryDirectory),
             "PI": installRoot(of: piExecutableURL),
-            "RESOURCES": realPath(PiBundle.resourceURL("dahlia.ts").deletingLastPathComponent().deletingLastPathComponent()),
+            "RESOURCES": realPath(PiBundle.resourceURL("dahlia.ts", resources: resources).deletingLastPathComponent().deletingLastPathComponent()),
             "AGENT": realPath(agentURL),
             "SKILLS": skills.map(realPath) ?? "/var/empty/no-skills",
             "SHARED_SKILLS": sharedSkills.map(realPath) ?? "/var/empty/no-skills",
@@ -137,7 +137,7 @@ package enum PiSandbox {
             arguments += ["-D", "\(parameter)=\(path)"]
             shellRules.append("(deny file-write* (subpath (param \"\(parameter)\")))")
         }
-        var profile = try String(contentsOf: PiBundle.resourceURL("pi.sb"), encoding: .utf8)
+        var profile = try String(contentsOf: PiBundle.resourceURL("pi.sb", resources: resources), encoding: .utf8)
             .replacingOccurrences(of: "; ADDITIONAL_FILE_ACCESS", with: rules.joined(separator: "\n"))
             .replacingOccurrences(of: "; SHELL_STARTUP_PROTECTION", with: shellRules.joined(separator: "\n"))
         switch executionProfile {

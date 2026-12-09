@@ -7,6 +7,7 @@ import Foundation
 
 extension PiRuntimeService {
     init(
+        resources: ResourceLocator = .application,
         directory: ProviderAccountDirectory? = nil,
         agentLocator: PiAgentDirectoryLocator = PiAgentDirectoryLocator(),
         preferences: PreferencesAccess = PreferencesAccess(),
@@ -25,7 +26,15 @@ extension PiRuntimeService {
         self.init(
             adapters: PiRuntimeAdapters(
                 launcher: launcher ?? { options, agentURL in
-                    try preferences.withDefaults { try Self.launchPi(options, agentURL: agentURL, defaults: $0, directory: directory) }
+                    try preferences.withDefaults { defaults in
+                        try Self.launchPi(
+                            options,
+                            agentURL: agentURL,
+                            defaults: defaults,
+                            directory: directory,
+                            resources: resources
+                        )
+                    }
                 },
                 tracing: collector,
                 prepareTracing: prepareTelemetry ?? { options in
@@ -37,11 +46,11 @@ extension PiRuntimeService {
                 allowsBackgroundActivity: allowsBackgroundActivity ?? { options in
                     preferences.withDefaults { AgentLearningSettings.permitsBackgroundActivity(options, defaults: $0) }
                 },
-                resourceURL: PiBundle.resourceURL,
-                presetSkillURLs: PiBundle.presetSkillURLs,
+                resourceURL: { try PiBundle.resourceURL($0, resources: resources) },
+                presetSkillURLs: { PiBundle.presetSkillURLs(resources: resources) },
                 removeSecrets: { preferences.withDefaults { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: $0) } }
             ),
-            directory: directory, agentLocator: agentLocator, preferences: preferences, contextStore: contextStore,
+            resources: resources, directory: directory, agentLocator: agentLocator, preferences: preferences, contextStore: contextStore,
             configurationReadiness: configurationReadiness, tokenResolver: tokenResolver ?? { try await Self.resolveToken($0, oauth: oauth) },
             modelChoices: modelChoices, gatewayWorkspaces: gatewayWorkspaces
         )
@@ -63,16 +72,17 @@ extension PiRuntimeService {
         _ options: LaunchOptions,
         agentURL: URL,
         defaults: UserDefaults,
-        directory: ProviderAccountDirectory
+        directory: ProviderAccountDirectory,
+        resources: ResourceLocator = .application
     ) throws -> any AgentTransport {
         let executableURL = try PiBundle.executableURL(defaults: defaults)
         let environment = try launchEnvironment(
             options, agentURL: agentURL, executableURL: executableURL,
-            launch: PiLaunchSettings.load(defaults: defaults), directory: directory
+            launch: PiLaunchSettings.load(defaults: defaults), directory: directory, resources: resources
         )
         let arguments = try [
             "--mode", "rpc",
-            "--no-extensions", "-e", PiBundle.resourceURL("dahlia.ts").path,
+            "--no-extensions", "-e", PiBundle.resourceURL("dahlia.ts", resources: resources).path,
             "--no-skills", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve",
         ] + options.arguments
         let command = PiBundle.processCommand(executableURL, arguments, environment: environment)
@@ -91,8 +101,9 @@ extension PiRuntimeService {
         executableURL: URL,
         launch: PiLaunchSettings,
         directory: ProviderAccountDirectory = ProviderAccountDirectory(),
+        resources: ResourceLocator = .application,
         secret: (String) -> String? = { KeychainService.load(key: $0) },
-        autoReviewEntryURL: () throws -> URL = AgentAutoReviewSettings.entryURL
+        autoReviewEntryURL: (() throws -> URL)? = nil
     ) throws -> [String: String] {
         // Provider keys in Dahlia's own environment must not override the account's sign-in or reach model-run commands.
         var environment = ProcessInfo.processInfo.environment.filter { key, _ in
@@ -106,7 +117,7 @@ extension PiRuntimeService {
         environment["PI_SKIP_VERSION_CHECK"] = "1"
         environment["PI_TELEMETRY"] = "0"
         environment["DAHLIA_PI_MODE"] = options.mode.rawValue
-        environment["DAHLIA_PI_AUTO_REVIEW"] = try? autoReviewEntryURL().path
+        environment["DAHLIA_PI_AUTO_REVIEW"] = try? (autoReviewEntryURL ?? { try AgentAutoReviewSettings.entryURL(resources: resources) })().path
         environment["DAHLIA_PI_BRIDGED_PROVIDERS"] = PiProviderConfiguration.bridgedProviderIDs(in: directory).joined(separator: ",")
         if options.environment["OTEL_EXPORTER_OTLP_ENDPOINT"] != nil {
             // pi-otel-exporter must reach only the OTel collector: inherited or user OTel settings, such as a
@@ -130,6 +141,7 @@ extension PiRuntimeService {
             }
             environment["DAHLIA_PI_SANDBOX"] = try String(decoding: JSONEncoder().encode(
                 PiSandbox.command(
+                    resources: resources,
                     cwd: options.cwd, agentURL: agentURL, piExecutableURL: executableURL,
                     fileAccess: options.fileAccess, profile: options.profile, searchPath: searchPath, environment: environment
                 )
@@ -148,7 +160,7 @@ extension PiRuntimeService {
                 }
                 environment["DAHLIA_PI_WEB_NODE"] = PiSandbox.realPath(node)
                 environment["DAHLIA_PI_WEB_SANDBOX"] = try String(decoding: JSONEncoder().encode(
-                    PiSandbox.webCommand(agentURL: agentURL, nodeExecutableURL: node)
+                    PiSandbox.webCommand(resources: resources, agentURL: agentURL, nodeExecutableURL: node)
                 ), as: UTF8.self)
             }
         }

@@ -168,6 +168,7 @@ package struct AppPresentation {
         .environment(container.workspaceSettings)
         .environment(container.tracingSettings)
         .environment(container.pi)
+        .environment(\.resourceLocator, container.pi.runtime.resources)
         .environment(container.settings.preferences)
         .environment(container.calendarProviders)
         .environment(container.macCalendar)
@@ -193,6 +194,7 @@ package struct AppPresentation {
         .environment(container.workspaceSettings)
         .environment(container.tracingSettings)
         .environment(container.pi)
+        .environment(\.resourceLocator, container.pi.runtime.resources)
         .environment(container.settings.preferences)
         .environment(container.calendarProviders)
         .environment(container.macCalendar)
@@ -216,6 +218,7 @@ package struct AppPresentation {
         .environment(container.workspaceSettings)
         .environment(container.tracingSettings)
         .environment(container.pi)
+        .environment(\.resourceLocator, container.pi.runtime.resources)
         .environment(container.settings.preferences)
     }
 

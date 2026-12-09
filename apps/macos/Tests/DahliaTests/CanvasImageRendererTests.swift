@@ -10,7 +10,7 @@ import Foundation
     import Testing
 
     struct CanvasImageRendererTests {
-        static let pageURL = Bundle.appModule.url(forResource: "canvas-surface", withExtension: "html")
+        static let pageURL = ResourceLocator.application.url(forResource: "canvas-surface", withExtension: "html")
         nonisolated(unsafe) static let operations: [[String: Any]] = [
             ["title": "Plan"],
             ["upsert": ["id": "intro", "type": "text", "text": "**Goal**: ship it"]],

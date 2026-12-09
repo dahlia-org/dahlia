@@ -1,4 +1,3 @@
-import DahliaAI
 import DahliaDomain
 import DahliaFoundation
 import DahliaProviderAccounts
@@ -84,7 +83,7 @@ package enum OmnigentService {
         preferences.remove(for: PreferenceKey<Bool>(legacyEnabledKey(AppAccount.key)))
     }
 
-    package static func sessions(connectionID: UUID, oauth: DatabricksOAuthService = .browser()) async throws -> [Session] {
+    package static func sessions(connectionID: UUID, oauth: DatabricksOAuthService) async throws -> [Session] {
         struct Page: Decodable { let data: [Session] }
         let data = try await request(connectionID, path: "v1/sessions", query: ["limit": "30", "sort_by": "updated_at"], oauth: oauth)
         return try JSONDecoder().decode(Page.self, from: data).data
@@ -150,7 +149,7 @@ package enum OmnigentService {
     }
 
     /// A message item's text; tool calls and resource events are not messages.
-    nonisolated static func message(_ item: JSONValue) -> Message? {
+    package nonisolated static func message(_ item: JSONValue) -> Message? {
         guard let item = item.objectValue, item["type"]?.stringValue == "message", let id = item["id"]?.stringValue else { return nil }
         let text = (item["content"]?.arrayValue ?? []).compactMap { $0.objectValue?["text"]?.stringValue }.joined(separator: "\n")
         return Message(id: id, role: item["role"]?.stringValue ?? "assistant", text: text)
@@ -162,7 +161,7 @@ package enum OmnigentService {
     }
 
     /// The session's title, status, and latest messages.
-    package static func snapshot(connectionID: UUID, sessionID: String, oauth: DatabricksOAuthService = .browser()) async throws -> Snapshot {
+    package static func snapshot(connectionID: UUID, sessionID: String, oauth: DatabricksOAuthService) async throws -> Snapshot {
         guard isValidSessionID(sessionID) else { throw PiRuntimeError.rpcError(code: nil, message: "Invalid session_id") }
         async let session = json(connectionID, path: "v1/sessions/\(sessionID)", oauth: oauth)
         // shortcut: only the newest 200 items (messages, tool calls, and events); add paging when long sessions need older messages.
@@ -173,10 +172,10 @@ package enum OmnigentService {
 
     /// The session's live SSE events (`data:` payloads), until the server ends the stream. It replays nothing:
     /// the server sends a heartbeat once subscribed, after which a snapshot misses no event.
-    static func events(
+    package static func events(
         connectionID: UUID,
         sessionID: String,
-        oauth: DatabricksOAuthService = .browser()
+        oauth: DatabricksOAuthService
     ) async throws -> AsyncThrowingStream<JSONValue, any Error> {
         guard isValidSessionID(sessionID) else { throw PiRuntimeError.rpcError(code: nil, message: "Invalid session_id") }
         // The server sends a heartbeat every 15 seconds, so a quiet minute means a dead connection.
@@ -202,11 +201,11 @@ package enum OmnigentService {
         }
     }
 
-    static func tool(
+    package static func tool(
         _ method: String,
         arguments args: [String: JSONValue],
         connectionID: UUID,
-        oauth: DatabricksOAuthService = .browser()
+        oauth: DatabricksOAuthService
     ) async throws -> JSONValue {
         let connection = try await oauth.connection(id: connectionID)
         func url(_ id: String) -> JSONValue {
@@ -275,7 +274,7 @@ package enum OmnigentService {
         query: [String: String] = [:],
         body: JSONValue? = nil,
         timeout: TimeInterval = 30,
-        oauth: DatabricksOAuthService = .browser()
+        oauth: DatabricksOAuthService
     ) async throws -> JSONValue {
         try await JSONDecoder().decode(
             JSONValue.self,
@@ -290,7 +289,7 @@ package enum OmnigentService {
         query: [String: String] = [:],
         body: JSONValue? = nil,
         timeout: TimeInterval = 30,
-        oauth: DatabricksOAuthService = .browser()
+        oauth: DatabricksOAuthService
     ) async throws -> Data {
         let request = try await urlRequest(connectionID, method: method, path: path, query: query, body: body, timeout: timeout, oauth: oauth)
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -306,7 +305,7 @@ package enum OmnigentService {
         query: [String: String] = [:],
         body: JSONValue? = nil,
         timeout: TimeInterval = 30,
-        oauth: DatabricksOAuthService = .browser()
+        oauth: DatabricksOAuthService
     ) async throws -> URLRequest {
         let service = oauth
         let connection = try await service.connection(id: connectionID)

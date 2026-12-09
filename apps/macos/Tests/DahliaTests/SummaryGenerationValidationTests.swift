@@ -59,6 +59,7 @@ import Foundation
             ))
             var calls = 0
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { @MainActor input in
                     calls += 1

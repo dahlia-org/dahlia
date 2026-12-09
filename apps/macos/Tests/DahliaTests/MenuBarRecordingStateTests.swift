@@ -63,7 +63,9 @@ import DahliaFoundation
         func reflectsRelevantChangesFromCaptionViewModel() async {
             let microphone = MicrophoneDevice(id: 42, name: "Test Microphone")
             let viewModel = RecordingStore(
-                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [microphone] },
                 defaultInputDeviceIDProvider: { nil }
@@ -94,7 +96,9 @@ import DahliaFoundation
                 )
             )
             let viewModel = RecordingStore(
-                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { input.withLock(\.devices) },
                 defaultInputDeviceIDProvider: { input.withLock(\.defaultDeviceID) }
@@ -126,7 +130,9 @@ import DahliaFoundation
 
         private func makeViewModel() -> RecordingStore {
             RecordingStore(
-                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }

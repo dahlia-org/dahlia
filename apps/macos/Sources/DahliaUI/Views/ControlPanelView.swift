@@ -36,6 +36,7 @@ package enum DetailTab: String, CaseIterable, Identifiable {
 
 /// メインコントロールウィンドウ（議事録ビュー）。
 package struct ControlPanelView: View {
+    @Environment(\.resourceLocator) var resources
     var liveCanvas: LiveCanvasCoordinator { viewModel.liveCanvas }
     @Preference(UIPreferenceKeys.mainContentWidth) var mainContentWidth = ContentWidth.mainDefault
     @Bindable var viewModel: RecordingStore

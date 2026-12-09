@@ -20,9 +20,9 @@ public final class DahliaMCPServer {
     var eventHeartbeatRange = 5000 ... 60000
     var eventRetryRange: ClosedRange<TimeInterval> = 1 ... 30
     /// The Canvas page `get_meeting_canvas_image` draws with.
-    public var canvasPageURL = CanvasImageRenderer.defaultPageURL
+    public var canvasPageURL: URL?
     /// The slides page `get_slides_image` draws with.
-    public var slidesPageURL = SlidesImageRenderer.defaultPageURL
+    public var slidesPageURL: URL?
     lazy var eventStreams = MCPEventStreams(store: store, emit: emit, pollInterval: eventPollInterval, retryRange: eventRetryRange)
 
     public init(

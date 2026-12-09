@@ -205,6 +205,7 @@ package struct ModesMap: View {
 }
 
 package struct DahliaMCPExplainer: View {
+    @Environment(\.resourceLocator) private var resources
     package let onOpenSettings: () -> Void
 
     package var body: some View {
@@ -263,7 +264,7 @@ package struct DahliaMCPExplainer: View {
     }
 
     private var mcpLogo: Image {
-        if let icon = Bundle.appModule.image(forResource: "MCPLogo") {
+        if let icon = resources.image(forResource: "MCPLogo") {
             Image(nsImage: icon).renderingMode(.template)
         } else {
             Image(systemName: "point.3.connected.trianglepath.dotted")

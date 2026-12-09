@@ -413,7 +413,7 @@ import DahliaStorage
             let coordinator: ChatWebSurface.Coordinator
 
             init(reordersToolKeys: Bool = false) {
-                coordinator = ChatWebSurface(contentID: "chat", rows: []).makeCoordinator()
+                coordinator = ChatWebSurface(resourceLocator: .application, contentID: "chat", rows: []).makeCoordinator()
                 // Frame-controlled tests must not trigger the visible-page watchdog.
                 coordinator.isDisplayed = { false }
                 window.isReleasedWhenClosed = false
@@ -470,7 +470,14 @@ import DahliaStorage
                 language: String = L10n.languageCode,
                 onAction: @escaping @MainActor (ChatWebSurface.Action) -> Void = { _ in }
             ) {
-                coordinator.parent = ChatWebSurface(contentID: "chat", rows: rows, images: images, language: language, onAction: onAction)
+                coordinator.parent = ChatWebSurface(
+                    resourceLocator: .application,
+                    contentID: "chat",
+                    rows: rows,
+                    images: images,
+                    language: language,
+                    onAction: onAction
+                )
                 coordinator.resources.images = images
                 coordinator.contentDidChange()
             }

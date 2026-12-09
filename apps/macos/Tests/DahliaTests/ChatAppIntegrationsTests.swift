@@ -1,3 +1,4 @@
+import DahliaFoundation
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -38,7 +39,7 @@
             "MeetingServiceGoogleMeet", "MeetingServiceZoom", "MeetingServiceTeams",
         ])
         func bundledAppIconsCanBeLoaded(name: String) throws {
-            let image = try #require(Bundle.appModule.image(forResource: name))
+            let image = try #require(ResourceLocator.application.image(forResource: name))
             #expect(image.isValid)
         }
 

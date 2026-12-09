@@ -6,6 +6,7 @@ import Foundation
 
 package extension CalendarProviderCollection {
     convenience init(
+        resources: ResourceLocator = .unavailable,
         directory: ProviderAccountDirectory? = nil,
         defaults: UserDefaults? = nil,
         observesChanges: Bool = true,
@@ -14,12 +15,12 @@ package extension CalendarProviderCollection {
         makeStore: (@MainActor (CalendarProviderConnection) -> (any CalendarConnectionStore)?)? = nil,
         oauth: DatabricksOAuthService? = nil
     ) {
-        let oauth = oauth ?? .browser(accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
+        let oauth = oauth ?? .browser(resources: resources, accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
         let preferences = defaults.map { PreferencesStore(defaults: $0) } ?? PreferencesStore()
         self.init(
             preferences: preferences, observesChanges: observesChanges, notificationCenter: notificationCenter,
             loadConnections: loadConnections ?? { try await Self.registeredConnections(oauth: oauth) },
-            makeStore: makeStore ?? { Self.defaultStore($0, preferences: preferences, oauth: oauth) }
+            makeStore: makeStore ?? { Self.defaultStore($0, resources: resources, preferences: preferences, oauth: oauth) }
         )
     }
 
@@ -34,6 +35,7 @@ package extension CalendarProviderCollection {
 
     static func defaultStore(
         _ connection: CalendarProviderConnection,
+        resources: ResourceLocator = .unavailable,
         preferences: PreferencesStore,
         oauth: DatabricksOAuthService = .browser()
     ) -> (any CalendarConnectionStore)? {
@@ -46,6 +48,7 @@ package extension CalendarProviderCollection {
         return GoogleCalendarStore(
             directory: oauth.directory,
             signInProvider: DatabricksProxyGoogleSignInProvider(
+                resources: resources,
                 provider: route,
                 oauth: oauth,
                 userDefaults: preferences.defaults

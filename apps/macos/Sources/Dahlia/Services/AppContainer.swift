@@ -59,7 +59,7 @@ final class AppContainer: AppPresentationServices {
         providerAccounts.configure(prepared.database.dataStore)
         providerAccounts.directory.setDatabricksConnections(prepared.providerConnections)
         self.providerAccounts = providerAccounts
-        let databricksOAuth = DatabricksOAuthService.browser(accounts: providerAccounts, preferences: preferences.access)
+        let databricksOAuth = DatabricksOAuthService.browser(resources: .application, accounts: providerAccounts, preferences: preferences.access)
         self.databricksOAuth = databricksOAuth
         let imageProvider = ScreenshotContentProvider(errorReporter: ErrorReportingService())
         self.imageProvider = imageProvider
@@ -98,10 +98,15 @@ final class AppContainer: AppPresentationServices {
             preferences: preferences, updateLocalization: L10n.setLanguage
         )
         let googleAccounts = GoogleProviderAccountsModel(
+            resources: .application,
             preferences: preferences,
-            worker: GoogleProviderAccountWorker(storage: .local(database: providerAccounts.current), pendingDisconnects: {
-                await preferences.read { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: $0) }
-            }), directory: providerAccounts.directory
+            worker: GoogleProviderAccountWorker(
+                storage: .local(database: providerAccounts.current),
+                pendingDisconnects: {
+                    await preferences.read { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: $0) }
+                }
+            ),
+            directory: providerAccounts.directory
         )
         self.googleAccounts = googleAccounts
         let windowOpener = MainWindowOpener()
@@ -118,7 +123,14 @@ final class AppContainer: AppPresentationServices {
         let calendarProviders = CalendarProviderCollection(
             preferences: settings.preferences,
             loadConnections: { try await CalendarProviderCollection.registeredConnections(oauth: databricksOAuth) },
-            makeStore: { CalendarProviderCollection.defaultStore($0, preferences: settings.preferences, oauth: databricksOAuth) }
+            makeStore: { connection in
+                CalendarProviderCollection.defaultStore(
+                    connection,
+                    resources: .application,
+                    preferences: settings.preferences,
+                    oauth: databricksOAuth
+                )
+            }
         )
         let macCalendar = MacCalendarStore(preferences: settings.preferences, reportError: {
             ErrorReportingService.capture($0, context: ["source": "macCalendar"])
@@ -138,6 +150,7 @@ final class AppContainer: AppPresentationServices {
         settings.applyAppearance()
         let updateController = AppUpdateController()
         let viewModel = RecordingStore(
+            resources: .application,
             settings: settings, liveCanvas: liveCanvas, recordingActivity: runtime.contextStore.recordingActivity,
             imageLoader: imageLoader, openMainWindow: { windowOpener.openMainWindow() },
             recordingSessionController: RecordingSessionController(

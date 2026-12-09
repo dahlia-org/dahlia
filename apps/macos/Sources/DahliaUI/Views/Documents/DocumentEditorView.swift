@@ -4,6 +4,7 @@ import SwiftUI
 import WebKit
 
 package struct DocumentEditorView: View {
+    @Environment(\.resourceLocator) private var resources
     @State private var contentHeight: CGFloat = 280
     @State private var model: DocumentEditorModel
     package let editable: Bool
@@ -38,6 +39,7 @@ package struct DocumentEditorView: View {
             }
             if model.ready {
                 DocumentWebEditor(
+                    resources: resources,
                     checkpoint: model.checkpoint,
                     receivedUpdate: model.receivedUpdate,
                     receivedVector: model.receivedVector,

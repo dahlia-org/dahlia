@@ -8,6 +8,7 @@ package extension ProviderAccount {
     /// The account's storage, or nil when it offers none.
     @MainActor
     func storage(
+        resources: ResourceLocator = .unavailable,
         repository: MeetingRepository? = nil,
         preferences: PreferencesStore? = nil,
         oauth: DatabricksOAuthService = .browser()
@@ -17,7 +18,7 @@ package extension ProviderAccount {
             let expected = oauth.directory.googleConnections().first { $0.id == id }?.account.id
             return try await GoogleDriveStorage(
                 accountID: id, signIn: GoogleSignInAdapter(
-                    callbackPage: { OAuthCallbackPage.html(succeeded: $0) },
+                    callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) },
                     preferences: preferences,
                     accountID: id,
                     expectedAccountID: expected
@@ -104,6 +105,7 @@ package final class BackupStorageModel {
     private var providerObservers: [GoogleAuthSessionObserver] = []
 
     package init(
+        resources: ResourceLocator = .unavailable,
         defaults: UserDefaults? = nil,
         repository: MeetingRepository? = nil,
         oauth: DatabricksOAuthService = .browser(),
@@ -115,7 +117,9 @@ package final class BackupStorageModel {
         self.preferences = PreferencesAccess(defaults: defaults)
         self.repository = repository
         let preferences = PreferencesStore(defaults: defaults)
-        self.makeStorage = makeStorage ?? { try await $0.storage(repository: repository, preferences: preferences, oauth: oauth) }
+        self
+            .makeStorage = makeStorage ??
+            { try await $0.storage(resources: resources, repository: repository, preferences: preferences, oauth: oauth) }
         destination = BackupStorageDestination.current(preferences: self.preferences, directory: oauth.directory)
         observeAuthorization()
         providerObservers = providerChangeNotifications.map { name in

@@ -2,6 +2,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatAppIntegrationsView: View {
+    @Environment(\.resourceLocator) private var resources
     package let onOpenSettings: () -> Void
     package let onDismiss: () -> Void
 
@@ -44,7 +45,7 @@ package struct ChatAppIntegrationsView: View {
         let names = ["IntegrationSlack", "IntegrationGmail", "IntegrationGoogleDrive", "IntegrationGitHub", "IntegrationAtlassian"]
         return HStack(spacing: 8) {
             ForEach(names.prefix(limit), id: \.self) { name in
-                if let icon = Bundle.appModule.image(forResource: name) {
+                if let icon = resources.image(forResource: name) {
                     Image(nsImage: icon)
                         .renderingMode(name == "IntegrationGitHub" ? .template : .original)
                         .resizable()

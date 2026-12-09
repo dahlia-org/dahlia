@@ -9,6 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE = Path(__file__).with_name("architecture-allowlist.json")
 RULES = {
+    "app-resource-discovery": (re.compile(r"\bBundle\s*\.\s*appModule\b|Dahlia_Dahlia\.bundle"),
+                               "receive app resources from the executable through ResourceLocator"),
     "navigation-view": (re.compile(r"\bAnyView\b"),
                         "retain typed destinations in window navigation; construct views at the host"),
     "app-storage": (re.compile(r"@AppStorage\b"),
@@ -56,7 +58,7 @@ FORBIDDEN_IMPORTS = {
     "DahliaAI": {"GRDB", "GRDBSQLite", "SwiftUI", "AppKit", "DahliaStorage", "DahliaCapture", "Sentry", "TelemetryDeck", "Sparkle"},
     "DahliaCalendar": {"AppKit", "Combine", "GRDB", "GRDBSQLite", "SwiftUI", "WhisperKit", "Sentry", "TelemetryDeck", "Sparkle"},
     "DahliaWebSupport": {"GRDB", "GRDBSQLite", "DahliaStorage", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
-    "DahliaMCPServerLib": {"GRDB", "GRDBSQLite", "DahliaStorage", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaMCPServerLib": {"GRDB", "GRDBSQLite", "DahliaStorage", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
     "DahliaSearchRankingBenchmark": {"AppKit", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
 }
 # Combine is reserved for the SwiftUI event adapter and Sparkle's KVO boundary.
@@ -130,6 +132,8 @@ def inventory(root):
         relative = path.relative_to(root).as_posix()
         source = path.read_text()
         for name, (pattern, _) in RULES.items():
+            if name == "app-resource-discovery" and relative.startswith(("apps/macos/Sources/Dahlia/", "apps/macos/Sources/DahliaMCP/")):
+                continue
             if name == "default-preferences" and (
                     relative in {"apps/macos/Sources/DahliaFoundation/Platform/PreferencesStore.swift",
                                  "apps/macos/Sources/DahliaFoundation/Platform/PreferencesAccess.swift"}

@@ -35,6 +35,7 @@ import GRDB
             defer { batch.removeFiles() }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -65,6 +66,7 @@ import GRDB
         @Test
         func offscreenBatchUpdatesSignalProjectionChangesWithoutSignalingProgress() async {
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -108,6 +110,7 @@ import GRDB
             defer { batch.removeFiles() }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -214,6 +217,7 @@ import GRDB
             }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

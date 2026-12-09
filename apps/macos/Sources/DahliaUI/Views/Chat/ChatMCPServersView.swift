@@ -4,6 +4,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatMCPServersView: View {
+    @Environment(\.resourceLocator) private var resources
     package let settings: AgentMCPSettings
     package let onOpenSettings: () -> Void
 
@@ -28,7 +29,7 @@ package struct ChatMCPServersView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(servers) { server in
                             HStack(spacing: 8) {
-                                AgentMCPServiceLogo.image(for: server.service)
+                                AgentMCPServiceLogo.image(for: server.service, resources: resources)
                                     .resizable()
                                     .scaledToFit()
                                     .frame(width: 16, height: 16)

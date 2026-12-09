@@ -25,7 +25,13 @@
                         SlidesDeck.Page(id: UUID.v7(), revision: 1, body: .object(["title": .string(title)]))
                     }
                     harness.coordinator.parent = SlidesWebSurface(
-                        contentID: UUID.v7(), deck: SlidesDeck(title: title, header: .object([:]), pages: pages),
+                        resources: .application,
+                        contentID: UUID.v7(),
+                        deck: SlidesDeck(
+                            title: title,
+                            header: .object([:]),
+                            pages: pages
+                        ),
                         onPage: { _, count in counts.append(count) }
                     )
                     harness.coordinator.send()
@@ -196,7 +202,11 @@
 
             @MainActor private final class Harness {
                 let webView: WKWebView
-                let coordinator = SlidesWebSurface(contentID: UUID(), deck: SlidesDeck(title: "", header: .object([:]), pages: [])).makeCoordinator()
+                let coordinator = SlidesWebSurface(
+                    resources: .application,
+                    contentID: UUID(),
+                    deck: SlidesDeck(title: "", header: .object([:]), pages: [])
+                ).makeCoordinator()
                 var pageCount = -1
                 var pageIndex = -1
 

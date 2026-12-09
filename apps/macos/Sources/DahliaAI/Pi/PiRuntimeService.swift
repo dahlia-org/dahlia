@@ -65,6 +65,8 @@ package actor PiRuntimeService {
     /// Native-only provenance: overwritten at RPC ingress, never trusted from a Pi payload.
     package nonisolated static let traceGenerationKey = "_dahlia_otel_generation"
 
+    package nonisolated let resources: ResourceLocator
+    package nonisolated let learning: HermesLearning
     package nonisolated let directory: ProviderAccountDirectory
     package nonisolated let preferences: PreferencesAccess
     let agentLocator: PiAgentDirectoryLocator
@@ -98,6 +100,7 @@ package actor PiRuntimeService {
 
     package init(
         adapters: PiRuntimeAdapters,
+        resources: ResourceLocator = .unavailable,
         directory: ProviderAccountDirectory,
         agentLocator: PiAgentDirectoryLocator = PiAgentDirectoryLocator(),
         preferences: PreferencesAccess = PreferencesAccess(),
@@ -107,6 +110,8 @@ package actor PiRuntimeService {
         modelChoices: (@Sendable () -> [String: Bool])? = nil,
         gatewayWorkspaces: (@Sendable () -> [AgentMCPProvider])? = nil
     ) {
+        self.resources = resources
+        self.learning = HermesLearning(resources: resources)
         self.agentLocator = agentLocator
         self.directory = directory
         self.preferences = preferences

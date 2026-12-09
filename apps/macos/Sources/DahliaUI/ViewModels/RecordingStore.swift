@@ -271,7 +271,10 @@ package final class RecordingStore {
         recordingContext?.dbQueue ?? currentDbQueue
     }
 
+    package let resources: ResourceLocator
+
     package init(
+        resources: ResourceLocator = .unavailable,
         settings: AppSettings = AppSettings(),
         liveCanvas: LiveCanvasCoordinator,
         recordingActivity: RecordingActivitySource = RecordingActivitySource(),
@@ -295,10 +298,11 @@ package final class RecordingStore {
             ApplicationDiagnostics.record(event)
         }
     ) {
+        self.resources = resources
         self.recordingActivity = recordingActivity
         self.screenshotImageLoader = imageLoader
         self.summaryWorkflow = SummaryWorkflowCoordinator(
-            coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"),
+            coreScriptURL: resources.url(forResource: "document-core", withExtension: "global.js"),
             contentProvider: imageLoader.contentProvider,
             preferences: settings.preferences.access,
             generate: summaryGenerationRunner
@@ -339,13 +343,14 @@ package final class RecordingStore {
     }
 
     package convenience init(
+        resources: ResourceLocator = .unavailable,
         settings: AppSettings = AppSettings(),
         liveCanvas: LiveCanvasCoordinator,
         summaryGenerationRunner: @escaping SummaryGenerationRunner,
         availableInputDevicesProvider: @escaping @Sendable () -> [MicrophoneDevice],
         defaultInputDeviceIDProvider: @escaping @Sendable () -> AudioDeviceID?
     ) {
-        self.init(settings: settings, liveCanvas: liveCanvas, audioHardwareQueryService: AudioHardwareQueryService(
+        self.init(resources: resources, settings: settings, liveCanvas: liveCanvas, audioHardwareQueryService: AudioHardwareQueryService(
             availableInputDevicesProvider: availableInputDevicesProvider,
             defaultInputDeviceIDProvider: defaultInputDeviceIDProvider
         ), summaryGenerationRunner: summaryGenerationRunner)

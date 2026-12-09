@@ -15,6 +15,7 @@ import DahliaAI
             let settings = fixture.settings
             let runtime = PiRuntimeService()
             let model = RecordingStore(
+                resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: runtime)),
                 audioHardwareQueryService: AudioHardwareQueryService(
@@ -37,7 +38,9 @@ import DahliaAI
             defaults.set("en-US", forKey: AppPreferences.liveSubtitleLocaleUserDefaultsKey)
             let settings = AppSettings(appearanceDefaults: defaults, generalDefaults: defaults)
             let model = RecordingStore(
-                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                resources: .application,
+                settings: settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
                 ),

@@ -28,6 +28,7 @@ import Synchronization
             )
             try await batch.database.dbQueue.write { db in try previous.save(sessionID: batch.session.id, in: db) }
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { _ in
                     Issue.record("A stale confirmation must not generate a summary")
@@ -94,6 +95,7 @@ import Synchronization
             }
             var recoveredState: BackupPreflightItem.State?
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -138,6 +140,7 @@ import Synchronization
             await retention.refreshExpiredAudio()
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -215,6 +218,7 @@ import Synchronization
                 """)
             }
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -256,6 +260,7 @@ import Synchronization
             defer { batch.removeFiles() }
             try await batch.recordMicrophoneAudio()
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -306,6 +311,7 @@ import Synchronization
             try await markBatchFailed(batch)
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -351,6 +357,7 @@ import Synchronization
             try await markBatchFailed(batch)
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -391,6 +398,7 @@ import Synchronization
             }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -447,6 +455,7 @@ import Synchronization
             }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -501,6 +510,7 @@ import Synchronization
             }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
@@ -561,6 +571,7 @@ import Synchronization
             }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )

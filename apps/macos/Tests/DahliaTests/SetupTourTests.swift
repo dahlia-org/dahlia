@@ -350,14 +350,14 @@ import DahliaStorage
         @Test
         func providerLogosAreBundledAndLoadable() throws {
             for name in ["ProviderOpenAI", "ProviderDatabricks"] {
-                let url = try #require(Bundle.appModule.url(forResource: name, withExtension: "svg"))
+                let url = try #require(ResourceLocator.application.url(forResource: name, withExtension: "svg"))
                 #expect(NSImage(contentsOf: url) != nil)
             }
         }
 
         @Test
         func googleCalendarLogoIsBundledAndLoadable() throws {
-            let url = try #require(Bundle.appModule.url(forResource: "IntegrationGoogleCalendar", withExtension: "png"))
+            let url = try #require(ResourceLocator.application.url(forResource: "IntegrationGoogleCalendar", withExtension: "png"))
             #expect(NSImage(contentsOf: url) != nil)
         }
 

@@ -3,6 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct TranscriptTabView<Header: View>: View {
+    @Environment(\.resourceLocator) private var resources
     @Preference(UIPreferenceKeys.mainContentWidth) private var mainContentWidth = ContentWidth.mainDefault
     @Bindable var store: TranscriptStore
     package let showsTranslatedText: Bool
@@ -38,6 +39,7 @@ package struct TranscriptTabView<Header: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 TranscriptWebSurface(
+                    resourceLocator: resources,
                     contentID: store.contentID,
                     segments: store.segments,
                     recordingSessions: store.recordingSessions,

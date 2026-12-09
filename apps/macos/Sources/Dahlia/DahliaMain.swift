@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaUI
 
 /// Starts the app, or runs `--install-pi` without opening it so `pi update` can call Dahlia.

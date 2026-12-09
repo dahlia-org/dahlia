@@ -8,6 +8,7 @@ import WebKit
 /// `presented`（その更新を描いたフレーム）が届くまで次を送らない。待つ間の変更は次の差分にまとまるので、未送信が積み上がらない。
 /// 表示中に 2 秒返らないか WebContent が落ちたら、読み込み直して全行を送り直す。
 struct TranscriptWebSurface: NSViewRepresentable {
+    var resourceLocator: ResourceLocator = .unavailable
     enum Edge: String {
         case top
         case bottom
@@ -164,7 +165,7 @@ struct TranscriptWebSurface: NSViewRepresentable {
         }
 
         func load() {
-            guard let view, let url = Bundle.appModule.url(forResource: "transcript-surface", withExtension: "html") else { return }
+            guard let view, let url = parent.resourceLocator.url(forResource: "transcript-surface", withExtension: "html") else { return }
             isReady = false
             sentMaxWidth = nil
             needsReset = true

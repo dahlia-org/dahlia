@@ -12,6 +12,7 @@ import WebKit
 /// answer for 2 seconds while shown, or WebContent ends, it loads again and gets every row. The rows are a projection of
 /// the session, so nothing is lost; only which disclosures were open is.
 struct ChatWebSurface: NSViewRepresentable {
+    var resourceLocator: ResourceLocator = .unavailable
     @Environment(MainWindowOpener.self) private var windowOpener
     /// Serves attached images and agent avatars to the page.
     nonisolated static let scheme = ChatWebRow.resourceScheme
@@ -88,7 +89,7 @@ struct ChatWebSurface: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: ChatWebSurface
         weak var view: WKWebView?
-        let resources = Resources()
+        let resources: Resources
         var openURL: @MainActor (URL) -> Void = { url in
             NSWorkspace.shared.open(url)
         }
@@ -119,10 +120,11 @@ struct ChatWebSurface: NSViewRepresentable {
 
         init(parent: ChatWebSurface) {
             self.parent = parent
+            self.resources = Resources(resourceLocator: parent.resourceLocator)
         }
 
         func load() {
-            guard let view, let url = Bundle.appModule.url(forResource: "chat-surface", withExtension: "html") else { return }
+            guard let view, let url = parent.resourceLocator.url(forResource: "chat-surface", withExtension: "html") else { return }
             isReady = false
             needsReset = true
             inFlight = nil
@@ -288,6 +290,10 @@ struct ChatWebSurface: NSViewRepresentable {
     /// Answers `dahlia-chat://image/<id>` from the attachments in memory and `dahlia-chat://avatar/<mascot>` from the
     /// bundled mascots, read off the MainActor.
     @MainActor final class Resources: NSObject, WKURLSchemeHandler {
+        let resourceLocator: ResourceLocator
+
+        init(resourceLocator: ResourceLocator = .unavailable) { self.resourceLocator = resourceLocator }
+
         var images: [UUID: ChatImageAttachment] = [:]
         private var stopped: Set<ObjectIdentifier> = []
 
@@ -303,7 +309,7 @@ struct ChatWebSurface: NSViewRepresentable {
                 respond(task, url: url, data: image.data, mimeType: image.mimeType)
             case "avatar":
                 guard AgentAvatar.mascots.contains(name),
-                      let file = Bundle.appModule.url(forResource: "AgentMascot" + name, withExtension: "webp") else {
+                      let file = resourceLocator.url(forResource: "AgentMascot" + name, withExtension: "webp") else {
                     return task.didFailWithError(URLError(.fileDoesNotExist))
                 }
                 Task {

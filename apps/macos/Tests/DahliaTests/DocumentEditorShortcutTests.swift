@@ -58,8 +58,15 @@
 
         private func parent(editable: Bool) -> DocumentWebEditor {
             DocumentWebEditor(
-                checkpoint: "", receivedUpdate: "", receivedVector: "", editable: editable,
-                onUpdate: { _, _ in }, onError: { _ in }, onFocus: { _ in }, onAttachFlush: { _ in }
+                resources: .application,
+                checkpoint: "",
+                receivedUpdate: "",
+                receivedVector: "",
+                editable: editable,
+                onUpdate: { _, _ in },
+                onError: { _ in },
+                onFocus: { _ in },
+                onAttachFlush: { _ in }
             )
         }
 

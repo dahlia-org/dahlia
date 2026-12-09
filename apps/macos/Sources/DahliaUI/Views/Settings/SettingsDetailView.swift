@@ -119,7 +119,11 @@ package struct SettingsDetailView: View {
             StorageSettingsView()
         case .backups:
             BackupSettingsView(
-                context: sidebarViewModel.backupSettings(oauth: workspaceSettings.databricksService, restoreState: appSettings.restoreState),
+                context: sidebarViewModel.backupSettings(
+                    resources: pi.runtime.resources,
+                    oauth: workspaceSettings.databricksService,
+                    restoreState: appSettings.restoreState
+                ),
                 captionViewModel: captionViewModel,
                 onShowUnprocessedRecordings: onShowUnprocessedRecordings
             )

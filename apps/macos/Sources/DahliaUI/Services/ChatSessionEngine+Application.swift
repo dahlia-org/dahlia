@@ -34,7 +34,7 @@ package extension ChatSessionEngine {
                 learning: runtime, orchestration: runtime,
                 continuesAfterRestart: { runtime.preferences.withDefaults { AppPreferences.continuesChatsAfterRestart($0) } },
                 resolveMCPExecutable: { try DahliaMCPBundle.executableURL() },
-                validateLearningContent: HermesLearning.validate, presetSkillNames: Set(PiBundle.presetSkillNames),
+                validateLearningContent: runtime.learning.validate, presetSkillNames: Set(PiBundle.presetSkillNames),
                 screenshotsDirectory: ScreenshotStorageLocation.directory,
                 reportError: { error, source in FeatureErrorReporter.capture(error, context: ["source": source]) },
                 executeOmnigent: { try await OmnigentService.tool($0, arguments: $1, connectionID: $2, oauth: databricksOAuth) }

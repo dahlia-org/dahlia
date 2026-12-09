@@ -1,4 +1,3 @@
-import DahliaAI
 import DahliaDomain
 import DahliaFoundation
 import Foundation
@@ -58,8 +57,8 @@ package enum PiBundle {
         return (PiInstaller.bunURL, [executable.path] + arguments, environment.merging(["BUN_INSTALL": PiInstaller.directoryURL.path]) { $1 })
     }
 
-    package nonisolated static func resourceURL(_ name: String) throws -> URL {
-        guard let url = Bundle.appModule.url(forResource: name, withExtension: nil, subdirectory: "PiExtension") else {
+    package nonisolated static func resourceURL(_ name: String, resources: ResourceLocator) throws -> URL {
+        guard let url = resources.url(forResource: name, withExtension: nil, subdirectory: "PiExtension") else {
             throw PiRuntimeError.helperNotBundled
         }
         return url
@@ -70,18 +69,18 @@ package enum PiBundle {
     package nonisolated static let presetSkillNames = DahliaBundledSkills.names + ["skill-creator"]
 
     /// The app-only skills directory, which the chat sandbox reads alongside the shared skills.
-    package nonisolated static var appSkillsDirectoryURL: URL? {
-        Bundle.appModule.url(forResource: "AgentSkills", withExtension: nil)
+    package nonisolated static func appSkillsDirectoryURL(resources: ResourceLocator) -> URL? {
+        resources.url(forResource: "AgentSkills", withExtension: nil)
     }
 
     /// Intake's own procedure. It is not a chat preset: only intake runs load it, and only through `/skill:intake`.
-    package nonisolated static func intakeSkillURL() -> URL? {
-        Bundle.appModule.url(forResource: "intake", withExtension: nil, subdirectory: "AgentSkills")
+    package nonisolated static func intakeSkillURL(resources: ResourceLocator) -> URL? {
+        resources.url(forResource: "intake", withExtension: nil, subdirectory: "AgentSkills")
     }
 
-    package nonisolated static func presetSkillURLs() -> [URL] {
+    package nonisolated static func presetSkillURLs(resources: ResourceLocator) -> [URL] {
         presetSkillNames.compactMap {
-            Bundle.appModule.url(forResource: $0, withExtension: nil, subdirectory: "AgentSkills")
+            resources.url(forResource: $0, withExtension: nil, subdirectory: "AgentSkills")
                 ?? DahliaBundledSkills.url(named: $0)
         }
     }

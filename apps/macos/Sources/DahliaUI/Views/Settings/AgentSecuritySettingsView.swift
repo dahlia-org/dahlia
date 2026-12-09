@@ -5,6 +5,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct AgentSecuritySettingsView: View {
+    @Environment(\.resourceLocator) private var resources
     @State private var model: PiFileAccessSettingsModel
     @Preference private var workingDirectory: String
 
@@ -85,7 +86,7 @@ package struct AgentSecuritySettingsView: View {
         }
         .formStyle(.grouped)
         .font(.dahliaBody)
-        .task(id: workingDirectory) { await model.refreshDefaults(workingDirectory: workingDirectory) }
+        .task(id: workingDirectory) { await model.refreshDefaults(workingDirectory: workingDirectory, resources: resources) }
     }
 
     private func defaultAccessRow(_ grant: PiFileAccessSettings.Grant) -> some View {

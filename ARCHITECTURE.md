@@ -59,7 +59,7 @@ UI の応答性と録音データの保全は別の品質軸として扱う。�
 ### Desktop module boundaries
 
 Desktop の共有型・レンダラー・日英ローカライズ・同梱 Skills は `DahliaFoundation` に置く。アプリと
-`Contents/Helpers/dahlia-mcp` は同じ Foundation リソースバンドルを読む。アプリ固有リソースとの 2 バンドル構成を維持する。
+`Contents/Helpers/dahlia-mcp` は同じ Foundation リソースバンドルを読む。アプリ固有リソースとの 2 バンドル構成を維持する。`Dahlia` と `dahlia-mcp` の実行ターゲットが配布位置を解決し、Foundation の不変値 `ResourceLocator` または個別 URL を下位のサービスと画面へ注入する。下位モジュールはアプリバンドルを探索しない。
 
 単一アカウント移行後の旧Piディレクトリと廃止設定は、移行済みデータと競合する内容も含め、旧Application Supportルートの `MigrationArchive/SingleAccount` へ退避してから実行時の場所から除く。退避先はディレクトリ `0700`・設定アーカイブ `0600` とし、Keychainと現在のプロバイダー設定は残す。後片付けの失敗は記録して次の起動で再試行し、移行済みアプリの利用を妨げない。
 
@@ -68,7 +68,7 @@ Desktop の共有型・レンダラー・日英ローカライズ・同梱 Skill
 MCP adapter は DB 接続を受け取らず、Domain の問い合わせ・変更 API を使う。検索・画像解析ワーカーの起動と停止は
 DB の初期化から分離し、アプリの composition root が所有する。`DahliaAI.BackgroundJobWorker` は解析の並行実行・停止・再試行を、`DahliaDomain.SearchIndexStore` はジョブのリース・取得・解放と索引トランザクションを所有する。ワーカーへ DB 接続を渡さず、画像解析サービスと設定・診断 adapter を注入する。チャット索引は Foundation の文脈コーデックで表示対象本文を取り出す。画像解析結果の `file_text_bodies` への反映と検索 projection の更新は `ScreenshotWriteStore` が同じトランザクションで行い、削除済み・利用不能・stale な画像へ解析結果を書き戻さない。
 
-`DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバックはAI側、バンドルからのカタログ読込はアプリadapterが所有する。
+`DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバック、Pi のインストール・パッケージ操作・Sandbox プロファイル生成はAI側が所有する。同梱カタログ・学習用プロンプト・検証規則は、実行ターゲットから渡されたリソースで解決する。検証規則が欠落した学習内容は保存しない。
 
 `DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有しない。AppKitの使用は、ProviderAccountsの `GoogleSignInAdapter` / `DatabricksProxyGoogleSignInProvider` / `DatabricksOAuthService` によるブラウザー認証と提示・復帰、Calendarの `GoogleCalendarStore` による提示ウィンドウの受渡しと `EventKitMacCalendarEventStore` による色変換だけに限定する。認証adapterは呼出元のウィンドウを使い、画面を構築しない。色は文字列へ変換して公開する。これら5ファイル以外のAppKit importは依存検査で拒否する。
 
@@ -78,7 +78,7 @@ DB の初期化から分離し、アプリの composition root が所有する�
 
 `DahliaUI` は native Views、表示モデル、Feature Stores、画面操作サービスと全5系統のWebViewを所有する。UI と app、RecordingWorkflow、MCP は GRDB / Storage を import せず、SQL と監視クエリは Domain Store が所有する。UI が受け渡す `AppDataStore` はSQLを公開しない接続capabilityであり、表示専用モデルには機能別Storeを渡す。アプリの構成ルートは `AppPresentationServices` を実装し、同じ設定・Pi Runtime・録音Storeを画面へ渡す。更新UIは `AppUpdating` 経由で app の Sparkle adapter を呼ぶ。復元準備フラグは同じグラフの `BackupRestoreState` を録音とバックアップで共有する。
 
-WebViewは非永続構成・外観・後始末を共有する。Transcript / Chatは共通watchdog、Canvas / Slidesは1件ずつの描画受付と共通watchdogを使う。非表示時はフレームを待たず、再読込は古い完了通知を無効にする。Notesの編集はネイティブへ即時に渡し、WebContent終了時は受理済み編集を保存してから通常文書・下書きの保存状態を再構築する。保存失敗時は未保存編集を保持して再試行し、古いcheckpointへ置換しない。全5系統の受信bridgeは `WebSurfaceMessage` が型と入力値を検証する。UI と MCP のローカルファイル scheme adapter は `DahliaWebSupport` で共有する。リソースは app / Foundation の2バンドルに保持し、UIの `Bundle.appModule` adapter は SwiftPM test runner と配布アプリから同じ app 所有バンドルを解決する。各機能のbridge・フロー制御・クラッシュ回復は機能側が所有する。
+WebViewは非永続構成・外観・後始末を共有する。Transcript / Chatは共通watchdog、Canvas / Slidesは1件ずつの描画受付と共通watchdogを使う。非表示時はフレームを待たず、再読込は古い完了通知を無効にする。Notesの編集はネイティブへ即時に渡し、WebContent終了時は受理済み編集を保存してから通常文書・下書きの保存状態を再構築する。保存失敗時は未保存編集を保持して再試行し、古いcheckpointへ置換しない。全5系統の受信bridgeは `WebSurfaceMessage` が型と入力値を検証する。UI と MCP のローカルファイル scheme adapter は `DahliaWebSupport` で共有する。リソースは app / Foundation の2バンドルに保持し、アプリ所有の `ResourceLocator` を画面の environment とサービスの initializer に渡す。独立ウィンドウも同じリソースを使う。各機能のbridge・フロー制御・クラッシュ回復は機能側が所有する。
 
 Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Workspace・Agent・provider の永続設定は Domain Store、secret は Credential Store が所有する。Views の `@Preference` も同じ保存と無効化を使う。ViewModelは生のUserDefaultsを保持せず、同じsuiteを読む `PreferencesAccess` の型付きキーと機能設定APIを使う。既存serializerは下層の設定オーナーに保持し、旧値の補正と削除済みproviderの拒否を維持する。Pi モデル変更、provider 一覧・選択、アカウント設定変更は型付きNotificationCenterメッセージで伝える。OS・認証・プロセス間の通知adapterは境界に限定し、同期登録とサインアウト時の無効化順序を維持する。
 

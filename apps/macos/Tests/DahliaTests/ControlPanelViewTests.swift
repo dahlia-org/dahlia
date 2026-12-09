@@ -14,6 +14,7 @@ import DahliaAI
         func preservesSelectedTabWhenDetailViewIsRecreatedForAnotherMeeting(selectedTab: DetailTab) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )

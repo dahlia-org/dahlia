@@ -6,6 +6,7 @@ import SwiftUI
 /// The backup destination as a dropdown whose rows show the provider's logo, its name, and where backups go.
 /// A native menu cannot show a logo and a second line, so this opens a popover list instead.
 package struct BackupDestinationPicker: View {
+    @Environment(\.resourceLocator) private var resources
     package let repository: MeetingRepository?
     package let oauth: DatabricksOAuthService
     package let options: [BackupStorageOption]
@@ -73,8 +74,8 @@ package struct BackupDestinationPicker: View {
 
     private func icon(_ option: BackupStorageOption?) -> Image {
         switch option?.account {
-        case .google: .googleLogo
-        case .databricks: .databricksLogo
+        case .google: .googleLogo(resources: resources)
+        case .databricks: .databricksLogo(resources: resources)
         case nil: Image(systemName: "laptopcomputer")
         }
     }

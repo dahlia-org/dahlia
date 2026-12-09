@@ -15,6 +15,28 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_only_the_executable_resolves_its_own_resource_bundle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for target in ["Dahlia", "DahliaUI", "DahliaAI", "DahliaFoundation"]:
+                path = root / "apps/macos/Sources" / target / "Resources.swift"
+                path.parent.mkdir(parents=True)
+                path.write_text('let bundle = Bundle.appModule; let name = "Dahlia_Dahlia.bundle"')
+            files = policy.inventory(root)["app-resource-discovery"]
+            self.assertEqual(len(files), 3)
+            self.assertTrue(all(count == 2 for count in files.values()))
+            library = root / "apps/macos/Sources/DahliaUI/Resources.swift"
+            library.write_text('let url = resources.url(forResource: "chat-surface", withExtension: "html")')
+            self.assertEqual(len(policy.inventory(root)["app-resource-discovery"]), 2)
+
+    def test_mcp_server_library_cannot_import_ui(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/DahliaMCPServerLib/Service.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text("import SwiftUI\nimport DahliaUI\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 2)
+
     def test_combine_is_limited_to_two_native_adapters(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -124,6 +146,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
             current = policy.inventory(root)
             path = view.relative_to(root).as_posix()
             self.assertEqual(current, {
+                "app-resource-discovery": {},
                 "navigation-view": {}, "app-storage": {}, "default-preferences": {}, "viewmodel-defaults": {},
                 "view-grdb": {path: 3}, "shared": {path: 1}, "observation": {path: 2},
             })

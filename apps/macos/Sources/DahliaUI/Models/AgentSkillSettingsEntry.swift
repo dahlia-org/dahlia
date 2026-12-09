@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaDomain
 import DahliaFoundation
 import Foundation
@@ -24,7 +25,11 @@ package struct AgentSkillSettingsEntry: Identifiable, Sendable {
             try Task.checkCancellation()
             let skill = catalog[name]
             let file = skill?.skillFileURL.map { URL(filePath: resolvePath($0)) }
-            return Self(name: name, skill: skill, provenance: .of(name: name, file: file, root: root))
+            return Self(
+                name: name,
+                skill: skill,
+                provenance: .of(name: name, file: file, root: root, presetSkillNames: Set(PiBundle.presetSkillNames))
+            )
         }
     }
 

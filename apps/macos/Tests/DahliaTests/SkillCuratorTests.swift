@@ -427,7 +427,7 @@ import DahliaStorage
         }
 
         @Test func upstreamCuratorPromptIsVendoredUnchanged() {
-            #expect(AgentLearningText.count(HermesLearning.prompts["curator_review_prompt"] ?? "") == 10300)
+            #expect(AgentLearningText.count(HermesLearning(resources: .application).prompts["curator_review_prompt"] ?? "") == 10300)
         }
 
         @Test func housekeepingRunsEachChoreOnItsOwnTicks() {

@@ -5,6 +5,7 @@ import SwiftUI
 /// Where each storage provider keeps Dahlia's files. Folders and volumes have fixed names, so this page only shows them;
 /// the one setting, a Databricks catalog and schema, is offered only while it is missing.
 package struct StorageSettingsView: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(MainWindowNavigation.self) private var navigation
     @Environment(WorkspaceAISettingsModel.self) private var workspaceSettings
     @Environment(GoogleProviderAccountsModel.self) private var googleAccounts
@@ -13,7 +14,7 @@ package struct StorageSettingsView: View {
         Form {
             Section {
                 ForEach(googleAccounts.controllers) { google in
-                    StorageLocationRow(title: google.displayName, icon: .googleLogo, accountID: google.id) {
+                    StorageLocationRow(title: google.displayName, icon: .googleLogo(resources: resources), accountID: google.id) {
                         try await ProviderAccount.google(connectionID: google.id)
                             .storageLocationDescription(
                                 repository: workspaceSettings.providerAccounts.repository(),
@@ -22,7 +23,7 @@ package struct StorageSettingsView: View {
                     }
                 }
                 ForEach(workspaceSettings.databricksConnections) { connection in
-                    StorageLocationRow(title: connection.displayName, icon: .databricksLogo, accountID: connection.id) {
+                    StorageLocationRow(title: connection.displayName, icon: .databricksLogo(resources: resources), accountID: connection.id) {
                         try await ProviderAccount.databricks(connectionID: connection.id)
                             .storageLocationDescription(
                                 repository: workspaceSettings.providerAccounts.repository(),

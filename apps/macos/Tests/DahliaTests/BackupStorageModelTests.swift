@@ -338,6 +338,7 @@ import GRDB
                 model: backup,
                 storage: storage,
                 captionViewModel: RecordingStore(
+                    resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                     availableInputDevicesProvider: { [] },
@@ -384,6 +385,7 @@ import GRDB
                 model: backup,
                 storage: storage,
                 captionViewModel: RecordingStore(
+                    resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                     availableInputDevicesProvider: { [] },
@@ -423,6 +425,7 @@ import GRDB
                 model: backup,
                 storage: storage,
                 captionViewModel: RecordingStore(
+                    resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                     availableInputDevicesProvider: { [] },

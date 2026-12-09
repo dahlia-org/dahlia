@@ -384,6 +384,7 @@ private struct AgentEnvironmentVariableRow: View {
 /// the subscriptions signed in to (Local Account), and the Databricks workspaces signed in to for MCP servers.
 /// The models each provider offers, to turn on or off. Signing in and out of a provider is on the Providers page.
 struct AgentProviderSection<Models: View, SubscriptionModels: View>: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(WorkspaceAISettingsModel.self) private var workspaceAISettings
     package let model: AgentMCPSettingsModel
     package let subscriptions: [PiSubscriptionController]
@@ -415,7 +416,7 @@ struct AgentProviderSection<Models: View, SubscriptionModels: View>: View {
                 } label: {
                     AgentProviderRow(
                         title: controller.subscription.displayName,
-                        icon: controller.subscription.logo,
+                        icon: controller.subscription.logo(resources: resources),
                         uses: [L10n.agentProviderModels]
                     ) {
                         Text(L10n.agentEnabledCount(subscriptionEnabledCount(controller))).foregroundStyle(.secondary)
@@ -470,7 +471,7 @@ struct AgentProviderSection<Models: View, SubscriptionModels: View>: View {
         } label: {
             AgentProviderRow(
                 title: connection(of: provider)?.displayName ?? L10n.unityGatewayHost(provider.host),
-                icon: .databricksLogo,
+                icon: .databricksLogo(resources: resources),
                 uses: [L10n.agentProviderModels, L10n.mcp]
             ) {
                 if let count = enabledCount(provider) {
@@ -556,10 +557,10 @@ package struct AgentProviderActions<Content: View>: View {
 }
 
 package extension PiSubscription {
-    var logo: Image {
+    @MainActor func logo(resources: ResourceLocator) -> Image {
         switch self {
-        case .openai: .openAILogo
-        case .anthropic: .anthropicLogo
+        case .openai: .openAILogo(resources: resources)
+        case .anthropic: .anthropicLogo(resources: resources)
         }
     }
 }

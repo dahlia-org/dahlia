@@ -118,6 +118,7 @@ package actor PiRuntimeContextCoordinator {
             let providerID = AgentMCPProvider.id(for: workspaceURL)
             return try PiProviderConfiguration.databricksProviders(
                 PiProviderConfiguration.databricksModels(
+                    resources: service.resources,
                     workspaceURL: workspaceURL,
                     services: PiProviderConfiguration.gatewayServices(agentURL: agentURL)[providerID],
                     providerID: providerID,

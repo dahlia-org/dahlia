@@ -15,6 +15,10 @@ import Foundation
 /// `#!/usr/bin/env node` and macOS has no Node, so Dahlia runs it with Bun (`PiBundle.processCommand`). The npm package
 /// keeps Pi's modules unbundled, so extensions such as pi-mcp-elicitation can load Pi's MCP runtime.
 package enum PiInstaller {
+    package static func reportInstallationFailure(_ failure: PiInstallError) {
+        ApplicationDiagnostics.capture(failure, context: failure.diagnosticContext)
+    }
+
     /// `Dahlia --install-pi [version]` installs a release from the command line.
     package static let commandLineFlag = "--install-pi"
     private static let installerAPIURL = URL(string: "https://pi.dev/api/installer/releases")!
@@ -112,7 +116,7 @@ package enum PiInstaller {
         session: URLSession = .shared,
         registry: String? = nil,
         preferences: PreferencesAccess = PreferencesAccess(),
-        reportFailure: @Sendable (PiInstallError) -> Void = FeatureErrorReporter.capturePiInstallation
+        reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws -> Release {
         let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
         if let version { return Release(version: version.hasPrefix("v") ? String(version.dropFirst()) : version) }
@@ -139,7 +143,7 @@ package enum PiInstaller {
         environment: [String: String]? = nil,
         registry: String? = nil,
         preferences: PreferencesAccess = PreferencesAccess(),
-        reportFailure: @Sendable (PiInstallError) -> Void = FeatureErrorReporter.capturePiInstallation
+        reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws {
         let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
         let environment = environment ?? preferences.withDefaults { installEnvironment(defaults: $0) }
@@ -324,7 +328,7 @@ package enum PiInstaller {
         environment: [String: String]? = nil,
         registry: String? = nil,
         preferences: PreferencesAccess = PreferencesAccess(),
-        reportFailure: @Sendable (PiInstallError) -> Void = FeatureErrorReporter.capturePiInstallation
+        reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws -> String {
         let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
         let environment = environment ?? preferences.withDefaults { installEnvironment(defaults: $0) }

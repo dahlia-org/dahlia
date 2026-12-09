@@ -1,4 +1,5 @@
 import DahliaProviderAccounts
+@testable import DahliaAI
 @testable import DahliaDomain
 #if canImport(Testing)
     import Foundation

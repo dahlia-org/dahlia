@@ -537,10 +537,19 @@ import DahliaFoundation
                 onRequestPage: @escaping @MainActor (TranscriptWebSurface.Edge) -> Void = { _ in }
             ) -> TranscriptWebSurface {
                 TranscriptWebSurface(
-                    contentID: contentID, segments: segments, recordingSessions: [], timeBase: Date(timeIntervalSince1970: 0),
-                    showsTranslatedText: showsTranslatedText, hasEarlier: hasEarlier, hasLater: hasLater, baseSize: baseSize, maxWidth: maxWidth,
+                    resourceLocator: .application,
+                    contentID: contentID,
+                    segments: segments,
+                    recordingSessions: [],
+                    timeBase: Date(timeIntervalSince1970: 0),
+                    showsTranslatedText: showsTranslatedText,
+                    hasEarlier: hasEarlier,
+                    hasLater: hasLater,
+                    baseSize: baseSize,
+                    maxWidth: maxWidth,
                     scrollRequest: scrollRequest,
-                    onRequestPage: onRequestPage, onFollowChange: onFollowChange
+                    onRequestPage: onRequestPage,
+                    onFollowChange: onFollowChange
                 )
             }
         }

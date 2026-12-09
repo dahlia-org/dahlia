@@ -5,6 +5,7 @@ import Foundation
 
 package extension DatabricksProxyGoogleSignInProvider {
     convenience init(
+        resources: ResourceLocator = .unavailable,
         directory: ProviderAccountDirectory? = nil,
         provider: GoogleCalendarProvider? = nil,
         direct: (any GoogleSignInProviding)? = nil,
@@ -15,13 +16,13 @@ package extension DatabricksProxyGoogleSignInProvider {
         userDefaults: UserDefaults? = nil,
         connectionChangeNotification: Notification.Name = .databricksConnectionDidChange
     ) {
-        let oauth = oauth ?? .browser(accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
+        let oauth = oauth ?? .browser(resources: resources, accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
         let preferences = userDefaults.map { PreferencesStore(defaults: $0) } ?? PreferencesStore()
         self.init(
             provider: provider, direct: direct,
             directProviderFactory: directProviderFactory ?? {
                 GoogleSignInAdapter(
-                    callbackPage: { OAuthCallbackPage.html(succeeded: $0) }, preferences: preferences,
+                    callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) }, preferences: preferences,
                     accountID: $0.id, expectedAccountID: $0.account.id
                 )
             },

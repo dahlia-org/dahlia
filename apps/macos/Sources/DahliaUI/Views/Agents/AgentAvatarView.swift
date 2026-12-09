@@ -4,6 +4,7 @@ import SwiftUI
 /// An agent's mascot on a rounded tile of its color. As Orca draws it, the picture fills the tile and the tile's corners
 /// cut it: each mascot is drawn to run off its square's edges.
 package struct AgentAvatarView: View {
+    @Environment(\.resourceLocator) private var resources
     package let avatar: String
     package let color: String
     package let size: CGFloat
@@ -13,7 +14,7 @@ package struct AgentAvatarView: View {
     package var body: some View {
         Color(hex: color)
             .overlay {
-                if let image = AgentAvatar.image(avatar) { Image(nsImage: image).resizable().interpolation(.high) }
+                if let image = AgentAvatar.image(avatar, resources: resources) { Image(nsImage: image).resizable().interpolation(.high) }
             }
             .frame(width: size, height: size)
             .clipShape(.rect(cornerRadius: Self.cornerRadius(size), style: .continuous))

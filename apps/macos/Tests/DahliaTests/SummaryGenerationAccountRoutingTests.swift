@@ -19,6 +19,7 @@ import DahliaStorage
             _ = try attachServerAccount(to: fixture)
             var generationCalls = 0
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { @MainActor _ in
                     generationCalls += 1

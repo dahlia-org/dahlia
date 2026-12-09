@@ -65,6 +65,7 @@ import os
         @Test
         func screenshotProjectionDoesNotPublishThroughCaptionViewModel() {
             let viewModel = RecordingStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] },

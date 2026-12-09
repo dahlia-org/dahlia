@@ -200,6 +200,7 @@ import GRDB
             defer { testSettings.currentWorkspace = previousWorkspace }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -247,6 +248,7 @@ import GRDB
             defer { testSettings.currentWorkspace = previousWorkspace }
 
             let viewModel = RecordingStore(
+                resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

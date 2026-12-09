@@ -36,7 +36,7 @@ import GRDB
             let (submissions, accepted) = AsyncStream.makeStream(of: Task<Void, any Error>.self)
             defer { accepted.finish() }
             let workflow = SummaryWorkflowCoordinator(
-                coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"),
+                coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"),
                 generate: { input in
                     #expect(!summaryRunnerIsOnMainThread())
                     #expect(!hasSavedGeneration)
@@ -75,7 +75,10 @@ import GRDB
         func cancellationAfterSummaryCommitDoesNotBecomeAnExportFailure() async throws {
             let fixture = try BatchAudioTestFixture(name: "CancelledSummaryExport", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
-            let engine = SummaryWorkflowEngine(coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js")) { _ in
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+                forResource: "document-core",
+                withExtension: "global.js"
+            )) { _ in
                 throw CancellationError()
             }
             let execution = Task {
@@ -99,7 +102,10 @@ import GRDB
             let fixture = try BatchAudioTestFixture(name: "UnobservedSummaryStages", endedAt: .now, batchCompletedAt: .now)
             defer { fixture.removeFiles() }
             try FileManager.default.createDirectory(at: fixture.workspaceURL, withIntermediateDirectories: true)
-            let engine = SummaryWorkflowEngine(coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js")) { _ in
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+                forResource: "document-core",
+                withExtension: "global.js"
+            )) { _ in
                 throw CancellationError()
             }
             let (events, continuation) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .bufferingNewest(8))
@@ -141,7 +147,10 @@ import GRDB
             try MeetingWriteStore(database: fixture.database.dbQueue).applyGeneratedSummary(
                 toMeetingId: fixture.meeting.id, document: edited, tags: []
             )
-            let engine = SummaryWorkflowEngine(coreScriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js")) { _ in
+            let engine = SummaryWorkflowEngine(coreScriptURL: ResourceLocator.application.url(
+                forResource: "document-core",
+                withExtension: "global.js"
+            )) { _ in
                 throw CancellationError()
             }
             await #expect(throws: TextContentError.changed) {

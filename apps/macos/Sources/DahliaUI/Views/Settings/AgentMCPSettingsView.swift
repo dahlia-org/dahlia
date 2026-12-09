@@ -5,6 +5,7 @@ import SwiftUI
 
 /// The account's MCP catalog, grouped by provider.
 package struct AgentMCPSettingsView: View {
+    @Environment(\.resourceLocator) private var resources
     package let model: AgentMCPSettingsModel
     package let onAdd: (AgentMCPProvider) -> Void
     /// Opens the direct server modal: nil adds one, a server edits it.
@@ -46,7 +47,7 @@ package struct AgentMCPSettingsView: View {
                             .padding(.top, 12)
                     } label: {
                         HStack(spacing: 8) {
-                            Image.databricksLogo.resizable().scaledToFit().frame(width: 16, height: 16)
+                            Image.databricksLogo(resources: resources).resizable().scaledToFit().frame(width: 16, height: 16)
                                 .accessibilityHidden(true)
                             Text(L10n.unityGatewayHost(provider.host)).font(.dahliaHeadline)
                             Spacer()
@@ -90,7 +91,7 @@ package struct AgentMCPSettingsView: View {
             ForEach(model.directServers.filter { matchesQuery($0.name, comment: $0.direct?.endpoint) }) { server in
                 AgentMCPServiceCard(
                     name: server.name, comment: server.direct?.endpoint ?? "",
-                    icon: AgentMCPServiceLogo.image(for: server.name),
+                    icon: AgentMCPServiceLogo.image(for: server.name, resources: resources),
                     isEnabled: Binding { server.direct?.isEnabled == true } set: { model.setDirectServer(server, enabled: $0) }
                 ) {
                     Button(L10n.edit, systemImage: "pencil") { onEditDirect(server) }
@@ -146,7 +147,7 @@ package struct AgentMCPSettingsView: View {
             if let connectionID = omnigentConnection(of: provider), matchesQuery(L10n.omnigent, comment: L10n.omnigentEnabledHelp) {
                 AgentMCPServiceCard(
                     name: L10n.omnigent, comment: L10n.omnigentEnabledHelp,
-                    icon: AgentMCPServiceLogo.image(for: L10n.omnigent), isEnabled: omnigentEnabled(connectionID)
+                    icon: AgentMCPServiceLogo.image(for: L10n.omnigent, resources: resources), isEnabled: omnigentEnabled(connectionID)
                 ) {
                     EmptyView()
                 }
@@ -173,7 +174,7 @@ package struct AgentMCPSettingsView: View {
         return AgentMCPServiceCard(
             name: AgentMCPServer.displayName(for: service),
             comment: model.comment(for: service, of: provider) ?? service,
-            icon: AgentMCPServiceLogo.image(for: service), isEnabled: enabled(service, of: provider),
+            icon: AgentMCPServiceLogo.image(for: service, resources: resources), isEnabled: enabled(service, of: provider),
             // Another server took the plain name, so this one is told apart by its own.
             alias: server.flatMap { $0.name == AgentMCPSettings.baseName(for: service) ? nil : $0.name }
         ) {

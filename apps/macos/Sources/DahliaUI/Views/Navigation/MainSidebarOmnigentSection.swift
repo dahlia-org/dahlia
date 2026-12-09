@@ -1,9 +1,11 @@
+import DahliaAI
 import DahliaFoundation
 import SwiftUI
 
 /// The Databricks workspace's Omnigent sessions in the Chat sidebar's `List`, shown for the connection Omnigent is on for.
 /// A row opens the session's conversation in the main area.
 package struct MainSidebarOmnigentSection: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(WorkspaceAISettingsModel.self) private var workspaceSettings
     package let connectionID: UUID
     package let selectedSessionID: String?
@@ -25,7 +27,7 @@ package struct MainSidebarOmnigentSection: View {
             title: L10n.omnigent,
             isExpanded: isExpanded,
             onToggleExpansion: { isExpanded.toggle() },
-            icon: OmnigentLogo.image,
+            icon: OmnigentLogo.image(resources: resources),
             addButtonTitle: L10n.omnigentRefresh,
             addButtonSystemImage: "arrow.clockwise",
             canAdd: !isLoading,

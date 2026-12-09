@@ -7,6 +7,7 @@ import SwiftUI
 /// comes first; its settings (event sources, `SOUL.md`, its name and picture, deleting it) sit apart,
 /// behind the header's switch. Its model belongs to the window, which shows the editors over everything.
 package struct DahliaBotPanelView: View {
+    @Environment(\.resourceLocator) private var resources
     @Environment(PiApplicationServices.self) var pi
     package typealias Tab = DahliaBotPanelModel.Tab
 
@@ -203,7 +204,7 @@ package struct DahliaBotPanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 (source.kind == "calendar" ? Image(systemName: "calendar") : AgentMCPServiceLogo
-                    .image(for: model.services[source.server] ?? source.server))
+                    .image(for: model.services[source.server] ?? source.server, resources: resources))
                     .resizable()
                     .scaledToFit()
                     .frame(width: 24, height: 24)
@@ -251,7 +252,7 @@ package struct DahliaBotPanelView: View {
         if event.sourceID == nil, event.key?.hasPrefix("timer:") == true { return Image(systemName: "repeat") }
         guard let source = model.sources.first(where: { $0.id == event.sourceID }) else { return Image(systemName: "person.crop.circle") }
         if source.kind == "calendar" { return Image(systemName: "calendar") }
-        return AgentMCPServiceLogo.image(for: model.services[source.server] ?? source.server)
+        return AgentMCPServiceLogo.image(for: model.services[source.server] ?? source.server, resources: resources)
     }
 }
 

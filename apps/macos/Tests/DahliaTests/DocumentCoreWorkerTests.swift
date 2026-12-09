@@ -20,7 +20,7 @@ import DahliaStorage
             }
             let url = try #require(Bundle.module.url(forResource: "documents", withExtension: "json", subdirectory: "Fixtures"))
             let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             await #expect(throws: DocumentCoreError.unsupportedSchema) {
                 try await worker.process(DocumentCoreCommand(checkpoint: fixture.v1.checkpoint))
@@ -36,7 +36,7 @@ import DahliaStorage
             struct Fixture: Decodable { let deletionUpdate: String }
             let url = try #require(Bundle.module.url(forResource: "documents", withExtension: "json", subdirectory: "Fixtures"))
             let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let retained = try await worker.process(DocumentCoreCommand(checkpoint: fixture.deletionUpdate, purgeBefore: -1))
             let purged = try await worker.process(DocumentCoreCommand(checkpoint: retained.checkpoint, purgeBefore: 1))
@@ -47,7 +47,7 @@ import DahliaStorage
         }
 
         @Test func groupsLargeLiteralImportsWithoutChangingLineEndings() async throws {
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let text = String(repeating: "a\r\n", count: 6000)
             let result = try await worker.process(DocumentCoreCommand(text: text))
@@ -56,7 +56,7 @@ import DahliaStorage
         }
 
         @Test func literalImportAndReopen() async throws {
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let legacy = "# literal\r\n\n日本語\n"
             let imported = try await worker.process(DocumentCoreCommand(text: legacy))
@@ -68,7 +68,7 @@ import DahliaStorage
         }
 
         @Test func duplicateUpdateDoesNotDuplicateText() async throws {
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let seed = try await worker.process(DocumentCoreCommand(text: "memo"))
             let replayed = try await worker.process(DocumentCoreCommand(updates: [seed.update, seed.update]))
@@ -84,7 +84,7 @@ import DahliaStorage
             }
             let url = try #require(Bundle.module.url(forResource: "documents", withExtension: "json", subdirectory: "Fixtures"))
             let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
-            let worker = DocumentCoreWorker(scriptURL: Bundle.appModule.url(forResource: "document-core", withExtension: "global.js"))
+            let worker = DocumentCoreWorker(scriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js"))
             defer { worker.stop() }
             let result = try await worker.process(DocumentCoreCommand(checkpoint: fixture.checkpoint, updates: fixture.updates))
             #expect(result.projection.text == fixture.text)

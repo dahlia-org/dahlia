@@ -16,7 +16,7 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: root) }
             let agent = root.appending(path: "agent")
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
-            _ = try PiSandbox.webCommand(agentURL: agent, nodeExecutableURL: URL(fileURLWithPath: "/bin/sh"))
+            _ = try PiSandbox.webCommand(resources: .application, agentURL: agent, nodeExecutableURL: URL(fileURLWithPath: "/bin/sh"))
             let scratch = agent.appending(path: "web-access-runtime")
             let clone = scratch.appending(path: "repository")
             try FileManager.default.createDirectory(at: clone, withIntermediateDirectories: true)
@@ -35,7 +35,11 @@ import Foundation
             try Data("public-readme".utf8).write(to: clone.appending(path: "README.txt"))
 
             func run(_ arguments: [String]) throws -> Int32 {
-                let command = try PiSandbox.webCommand(agentURL: agent, nodeExecutableURL: URL(fileURLWithPath: arguments[0]))
+                let command = try PiSandbox.webCommand(
+                    resources: .application,
+                    agentURL: agent,
+                    nodeExecutableURL: URL(fileURLWithPath: arguments[0])
+                )
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: command[0])
                 process.arguments = Array(command.dropFirst()) + arguments
@@ -66,7 +70,7 @@ import Foundation
         func defaultAccessGroupsKeepDahliaDataLimitedToImagesAndDatabaseFiles() {
             let work = URL(fileURLWithPath: "/example/work")
             let agent = URL(fileURLWithPath: "/example/accounts/local/pi")
-            let access = PiSandbox.defaultFileAccess(cwd: work, agentURL: agent)
+            let access = PiSandbox.defaultFileAccess(resources: .application, cwd: work, agentURL: agent)
             #expect(access.resources.contains { $0.path == work.path && $0.access == .readWrite })
             #expect(access.resources.contains { $0.path == agent.appending(path: "skills").path && $0.access == .readOnly })
             let directories = access.data.filter(\.isDirectory)
@@ -86,7 +90,11 @@ import Foundation
             let agent = root.appending(path: "agent")
             #expect(throws: PiRuntimeError.launchFailed(L10n.agentSkillsPathConflict)) {
                 try PiSandbox.command(
-                    cwd: agent, agentURL: agent, piExecutableURL: URL(fileURLWithPath: "/usr/bin/true"), searchPath: entry
+                    resources: .application,
+                    cwd: agent,
+                    agentURL: agent,
+                    piExecutableURL: URL(fileURLWithPath: "/usr/bin/true"),
+                    searchPath: entry
                 )
             }
         }
@@ -172,7 +180,7 @@ import Foundation
             let agent = root.appending(path: "agent")
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
-            let skills = PiBundle.presetSkillURLs().map { PiSandbox.realPath($0.appending(path: "SKILL.md")) }
+            let skills = PiBundle.presetSkillURLs(resources: .application).map { PiSandbox.realPath($0.appending(path: "SKILL.md")) }
             #expect(skills.contains { $0.contains("/AgentSkills/") })
             #expect(skills.contains { $0.contains("/Skills/") && !$0.contains("/AgentSkills/") })
             for skill in skills {
@@ -216,6 +224,7 @@ import Foundation
         ) throws -> Int32 {
             let sandbox = try support.map {
                 try PiSandbox.command(
+                    resources: .application,
                     cwd: cwd,
                     agentURL: agent,
                     piExecutableURL: pi,
@@ -226,7 +235,14 @@ import Foundation
                     home: home
                 )
             } ?? PiSandbox.command(
-                cwd: cwd, agentURL: agent, piExecutableURL: pi, fileAccess: fileAccess, profile: profile, environment: environment, home: home
+                resources: .application,
+                cwd: cwd,
+                agentURL: agent,
+                piExecutableURL: pi,
+                fileAccess: fileAccess,
+                profile: profile,
+                environment: environment,
+                home: home
             )
             let parameters = sandbox.map { parameter in
                 if let sharedSkills, parameter.hasPrefix("SHARED_SKILLS=") {

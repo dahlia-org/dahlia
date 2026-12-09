@@ -4,16 +4,16 @@ import DahliaWebSupport
 import SwiftUI
 
 package extension CanvasWebSurface {
-    init(contentID: UUID, canvas: MeetingCanvas) {
-        self.init(contentID: contentID, canvas: canvas, resourceURL: Bundle.appModule.url(forResource: "canvas-surface", withExtension: "html"))
+    init(resources: ResourceLocator, contentID: UUID, canvas: MeetingCanvas) {
+        self.init(contentID: contentID, canvas: canvas, resourceURL: resources.url(forResource: "canvas-surface", withExtension: "html"))
     }
 }
 
 package extension SlidesWebSurface {
-    init(contentID: UUID, deck: SlidesDeck, onPage: @escaping (Int, Int) -> Void = { _, _ in }) {
+    init(resources: ResourceLocator, contentID: UUID, deck: SlidesDeck, onPage: @escaping (Int, Int) -> Void = { _, _ in }) {
         self.init(
             contentID: contentID, deck: deck,
-            resourceURL: Bundle.appModule.url(forResource: "slides-surface", withExtension: "html"),
+            resourceURL: resources.url(forResource: "slides-surface", withExtension: "html"),
             schemeHandler: { SlidesFileSchemeHandler(directory: $0) }, onPage: onPage
         )
     }
@@ -21,6 +21,7 @@ package extension SlidesWebSurface {
 
 package extension DocumentWebEditor {
     init(
+        resources: ResourceLocator,
         checkpoint: String,
         receivedUpdate: String,
         receivedVector: String,
@@ -33,7 +34,7 @@ package extension DocumentWebEditor {
         onHeight: (@MainActor (CGFloat) -> Void)? = nil
     ) {
         self.init(
-            resourceURL: Bundle.appModule.url(forResource: "document-editor", withExtension: "html"),
+            resourceURL: resources.url(forResource: "document-editor", withExtension: "html"),
             checkpoint: checkpoint, receivedUpdate: receivedUpdate, receivedVector: receivedVector, editable: editable,
             onUpdate: onUpdate, onError: onError, onFocus: onFocus, onAttachFlush: onAttachFlush,
             onProcessTermination: onProcessTermination, onHeight: onHeight
