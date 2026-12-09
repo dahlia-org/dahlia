@@ -23,6 +23,26 @@ import DahliaStorage
         return URL(filePath: String(decoding: path.prefix(Int(count)).map { UInt8(bitPattern: $0) }, as: UTF8.self))
     }
 
+    /// Deliberately ignores cancellation so a timed-out request still occupies its resolver slot.
+    private actor BrokerResolutionGate {
+        private var isOpen = false
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            guard !isOpen else { return }
+            await withCheckedContinuation { waiters.append($0) }
+        }
+
+        func release() {
+            isOpen = true
+            let pending = waiters
+            waiters.removeAll()
+            for waiter in pending {
+                waiter.resume()
+            }
+        }
+    }
+
     @MainActor
     struct DahliaImageBrokerTests {
         @Test
@@ -138,6 +158,42 @@ import DahliaStorage
             broker.stop()
             #expect(await iterator.next() == "cancelled")
             await #expect(throws: (any Error).self) { try await client.value }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func timedOutResolversKeepTheirAdmissionSlotsUntilTheyFinish() async throws {
+            let root = URL(filePath: "/tmp/dahlia-image-bound-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let socket = root.appending(path: "image.sock")
+            let gate = BrokerResolutionGate()
+            let starts = Mutex(0)
+            let (events, continuation) = AsyncStream.makeStream(of: Int.self)
+            defer { continuation.finish() }
+            let broker = DahliaImageBrokerServer(helperURL: brokerTestExecutableURL(), imageDeadline: .milliseconds(30)) { _ in
+                let ordinal = starts.withLock { $0 += 1
+                    return $0
+                }
+                continuation.yield(ordinal)
+                await gate.wait()
+                return Data([1])
+            }
+            try broker.start(socketURL: socket)
+            defer { broker.stop() }
+            let request = DahliaImageBrokerProtocol.Request(workspaceId: .v7(), meetingId: .v7(), screenshotId: .v7())
+            var iterator = events.makeAsyncIterator()
+            for ordinal in 1 ... 2 {
+                let client = Task {
+                    try await withBrokerClientThread { try DahliaImageBrokerProtocol.requestImage(request, socketURL: socket) }
+                }
+                #expect(await iterator.next() == ordinal)
+                await #expect(throws: (any Error).self) { try await client.value }
+            }
+            await #expect(throws: (any Error).self) {
+                try await withBrokerClientThread { try DahliaImageBrokerProtocol.requestImage(request, socketURL: socket) }
+            }
+            #expect(starts.withLock { $0 } == 2)
+            await gate.release()
+            await broker.stopAndWait()
         }
 
         @Test(arguments: ["offline", "authorizationRequired", "incomplete"])

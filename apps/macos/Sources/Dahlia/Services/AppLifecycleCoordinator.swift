@@ -101,8 +101,8 @@ final class AppLifecycleCoordinator {
         await calendarSources.stop()
         await chat.stopRecordingActivityObservation()
         await runtime.shutdown()
+        await imageBroker?.stopAndWait()
         await imageProvider.stop()
-        imageBroker?.stop()
         await searchIndexer?.stop()
     }
 

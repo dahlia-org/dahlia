@@ -453,7 +453,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 4: 実測ベースの God Object 解体・型安全化・IPC 改善
 
-**先行対応済み**: 全体テストで異常終了した子プロセスの stderr 取りこぼしを確認した。`AgentProcessTransport` がチャンクごとに Task を作ると EOF が本文の前に actor へ届くため、DispatchIO の直列コールバック内で最大16 KiBの末尾と終了状態を同期して保持する方式へ変更した。待ち時間は延長していない。64 KiB以上の stderr の末尾保持を回帰テストへ追加し、transport の15 tests と全体3,517 tests が通過した。その他の God Object / IPC 再設計は未完了。
+**先行対応済み**: 全体テストで異常終了した子プロセスの stderr 取りこぼしを確認した。`AgentProcessTransport` がチャンクごとに Task を作ると EOF が本文の前に actor へ届くため、DispatchIO の直列コールバック内で最大16 KiBの末尾と終了状態を同期して保持する方式へ変更した。待ち時間は延長していない。64 KiB以上の stderr の末尾保持を回帰テストへ追加し、transport の15 tests と全体3,517 tests が通過した。画像 broker は DispatchSource / DispatchIO と所有する resolver Task へ変更した。同時2件の枠はタイムアウト後の未完了処理にも適用し、終了時は resolver を待ってから provider を止める。転送・信頼する helper・全文取得・終了・タイムアウト後の入場制限を含む10 tests / 2 suites と lint が通過した。Chat / 録音 / MCP の責務分割は未完了。
 
 - **目的**: Phase 0 の計測結果を踏まえ、共有 Actor 競合・SwiftUI 再評価・MCP 動的辞書・IPC 同期スレッド待機を改善する。
 - **具体的な変更**:
