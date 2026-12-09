@@ -8,7 +8,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE = Path(__file__).with_name("architecture-allowlist.json")
+CLUSTER_LIMITS = Path(__file__).with_name("architecture-cluster-limits.json")
+DEFAULT_CLUSTER_LIMIT = 1200
 RULES = {
+    "raw-preferences": (re.compile(r"\.(?:string|bool|integer|double|float|object|data|array|stringArray|dictionary|url)\s*\(\s*forKey\s*:|"
+                                    r"\.removeObject\s*\(\s*forKey\s*:|\.dictionaryRepresentation\s*\(|"
+                                    r"\.set\s*\([^\n]*\bforKey\s*:|\bwithDefaults\b"),
+                        "use typed PreferencesAccess keys; raw defaults belong to the platform adapter"),
     "meeting-repository": (re.compile(r"\bMeetingRepository\b"),
                            "call feature stores instead of recreating the compatibility facade"),
     "app-data-store": (re.compile(r"\bAppDataStore\b"),
@@ -134,6 +140,10 @@ def inventory(root):
         relative = path.relative_to(root).as_posix()
         source = path.read_text()
         for name, (pattern, _) in RULES.items():
+            if name == "raw-preferences" and relative.startswith((
+                    "apps/macos/Sources/DahliaFoundation/Platform/",
+                    "apps/macos/Sources/DahliaStorage/Migrations/Frozen/")):
+                continue
             if name == "app-resource-discovery" and relative.startswith(("apps/macos/Sources/Dahlia/", "apps/macos/Sources/DahliaMCP/")):
                 continue
             if name == "default-preferences" and (
@@ -173,10 +183,30 @@ def layout_violations(root):
             yield f"{path.relative_to(root)}: place UI code in a feature, DesignSystem, or Composition"
 
 
+def cluster_inventory(root):
+    """Count a primary file and every +Extension file together, across feature directories."""
+    clusters = {}
+    for path in sorted((root / "apps/macos/Sources").rglob("*.swift")):
+        relative = path.relative_to(root / "apps/macos/Sources")
+        if "Frozen" in relative.parts:
+            continue
+        key = relative.parts[0] + "/" + path.stem.split("+", 1)[0]
+        clusters[key] = clusters.get(key, 0) + len(path.read_text().splitlines())
+    return clusters
+
+
+def cluster_violations(current, limits):
+    for name, lines in sorted(current.items()):
+        limit = limits.get(name, DEFAULT_CLUSTER_LIMIT)
+        if lines > limit:
+            yield f"{name}: type file cluster has {lines} lines (limit {limit}); extract a responsibility instead of another extension"
+
+
 def main():
     baseline = json.loads(BASELINE.read_text())
     failures = (list(violations(inventory(ROOT), baseline)) + list(module_violations(ROOT))
-                + list(target_violations(ROOT)) + list(layout_violations(ROOT)))
+                + list(target_violations(ROOT)) + list(layout_violations(ROOT))
+                + list(cluster_violations(cluster_inventory(ROOT), json.loads(CLUSTER_LIMITS.read_text()))))
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

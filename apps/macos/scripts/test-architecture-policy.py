@@ -15,6 +15,35 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_extension_moves_cannot_bypass_cluster_limit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, lines in [("Feature/Owner.swift", 700), ("Other/Owner+Work.swift", 501)]:
+                path = root / "apps/macos/Sources/DahliaUI" / name
+                path.parent.mkdir(parents=True)
+                path.write_text("// line\n" * lines)
+            current = policy.cluster_inventory(root)
+            self.assertEqual(current, {"DahliaUI/Owner": 1201})
+            self.assertEqual(len(list(policy.cluster_violations(current, {}))), 1)
+            self.assertEqual(list(policy.cluster_violations(current, {"DahliaUI/Owner": 1201})), [])
+            self.assertEqual(len(list(policy.cluster_violations({"DahliaUI/Owner": 1202}, {"DahliaUI/Owner": 1201}))), 1)
+
+    def test_raw_preferences_are_confined_to_platform_and_frozen_migrations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for directory in ["DahliaUI/Features/Settings", "DahliaDomain/Settings",
+                              "DahliaFoundation/Platform", "DahliaStorage/Migrations/Frozen"]:
+                path = root / "apps/macos/Sources" / directory / "Settings.swift"
+                path.parent.mkdir(parents=True)
+                path.write_text('defaults.string(forKey: "key")\ndefaults.set(true, forKey: "key")\n'
+                                'access.withDefaults { $0.bool(forKey: "key") }')
+            files = policy.inventory(root)["raw-preferences"]
+            self.assertEqual(len(files), 2)
+            self.assertEqual(set(files.values()), {4})
+            for relative in files:
+                (root / relative).write_text('access.string(for: PreferenceKey("key"))')
+            self.assertEqual(policy.inventory(root)["raw-preferences"], {})
+
     def test_domain_code_has_an_explicit_feature_owner(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -204,6 +233,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
             current = policy.inventory(root)
             path = view.relative_to(root).as_posix()
             self.assertEqual(current, {
+            "raw-preferences": {},
                 "meeting-repository": {},
                 "app-data-store": {},
                 "app-resource-discovery": {},
