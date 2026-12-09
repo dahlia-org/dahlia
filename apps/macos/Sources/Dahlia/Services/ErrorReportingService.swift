@@ -1,8 +1,15 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaUI
 import Foundation
 @preconcurrency import Sentry
 
 /// Sentry を用いたエラー報告サービス。
-enum ErrorReportingService {
+struct ErrorReportingService: ErrorReporting {
+    func capture(_ error: any Error, source: String) {
+        Self.capture(error, context: ["source": source])
+    }
+
     private static let allowedSources: Set = [
         "additionalMeetingRowsObservation",
         "backupRestoreAudioCleanup",
@@ -48,6 +55,7 @@ enum ErrorReportingService {
         "selectedMeetingObservation",
         "searchIndexing",
         "screenshotAnalysis",
+        "singleAccountLegacyCleanup",
         "startListening",
         "startTranscriptionPersistence",
         "stopRecordingSession",

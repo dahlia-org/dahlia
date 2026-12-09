@@ -1,6 +1,10 @@
+import DahliaFoundation
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaCapture
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -143,7 +147,7 @@ import GRDB
                 cropsToSharedContent: false,
                 meetingID: .v7(),
                 sessionID: .v7(),
-                dbQueue: DatabaseQueue(),
+                dbQueue: AppDataStore(writer: DatabaseQueue()),
                 onPersisted: { _ in },
                 onFailure: { _ in }
             )

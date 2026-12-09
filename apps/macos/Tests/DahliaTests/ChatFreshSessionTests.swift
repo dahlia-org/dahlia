@@ -1,5 +1,9 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
@@ -552,12 +556,12 @@
             let pi: TestPiRuntime
             let log: TestPiTransportLog
             let store: ChatThreadStore
-            let chat: PiChatService
+            let chat: ChatSessionEngine
             let threadID: String
             let sessions: URL
 
-            func reopenedChat() -> PiChatService {
-                PiChatService(
+            func reopenedChat() -> ChatSessionEngine {
+                ChatSessionEngine(
                     runtime: pi.service, historyStore: store,
                     workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
                     agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL),
@@ -599,7 +603,7 @@
                 return transport
             }
             let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
-            let chat = PiChatService(
+            let chat = ChatSessionEngine(
                 runtime: pi.service,
                 historyStore: store,
                 workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
@@ -654,7 +658,7 @@
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
             await fixture.chat.unsubscribe(threadID: fixture.threadID)
-            let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
+            let file = try #require(try PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
             let original = try Data(contentsOf: file)
             let previous = try fixture.store.freshSessionSequence(threadID: fixture.threadID)
             let pending = file.appendingPathExtension("clearing.\(previous)")
@@ -681,7 +685,7 @@
         func freshTurnPersistsANewPiSessionAndLeavesOldFilesUntouched() async throws {
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
-            let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
+            let file = try #require(try PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
             let original = try Data(contentsOf: file)
             let archive = URL(fileURLWithPath: file.path + ".zst")
             try Data("archive".utf8).write(to: archive)
@@ -716,13 +720,13 @@
         func freshTurnThatNeverStartsKeepsTheEarlierSession() async throws {
             let fixture = try await Self.fixture()
             try await fixture.turn("before")
-            let file = try #require(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
+            let file = try #require(try PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions))
             // A read-only thread fails before the new binding and opening message are saved.
             try await fixture.store.dbQueue.write { db in
                 try db.execute(sql: "UPDATE chat_threads SET scheduleID = 'schedule' WHERE id = ?", arguments: [fixture.threadID])
             }
             await #expect(throws: (any Error).self) { try await fixture.turn("after", fresh: true) }
-            #expect(PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions) == file)
+            #expect(try PiChatSessionFiles.file(id: fixture.threadID, in: fixture.sessions) == file)
             #expect(!FileManager.default.fileExists(atPath: file.appendingPathExtension("-1.cleared").path))
             #expect(try fixture.store.hasAssistantReply(threadID: fixture.threadID))
             #expect(try fixture.store.piSessionID(threadID: fixture.threadID) == fixture.threadID)

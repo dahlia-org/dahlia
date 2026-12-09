@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Check the ratchet with disposable Swift source trees."""
+
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+
+spec = importlib.util.spec_from_file_location("architecture", Path(__file__).with_name("check-architecture.py"))
+policy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(policy)
+
+
+class ArchitecturePolicyTests(unittest.TestCase):
+    def test_combine_is_limited_to_two_native_adapters(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in policy.IMPORT_EXCEPTIONS["Combine"]:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("import Combine\n")
+            self.assertEqual(list(policy.module_violations(root)), [])
+            for target in policy.MODULE_DEPENDENCIES:
+                directory = policy.SOURCE_DIRECTORIES.get(target, f"apps/macos/Sources/{target}")
+                path = root / directory / "Feature.swift"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("import Combine\n")
+            self.assertEqual(len(list(policy.module_violations(root))), len(policy.MODULE_DEPENDENCIES))
+
+    def test_appkit_is_limited_to_native_auth_and_calendar_adapters(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in policy.IMPORT_EXCEPTIONS["AppKit"]:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("import AppKit\n")
+            self.assertEqual(list(policy.module_violations(root)), [])
+            for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
+                path = root / "apps/macos/Sources" / target / "Core.swift"
+                path.write_text("import AppKit\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 2)
+            adapter = root / "apps/macos/Sources/DahliaProviderAccounts/GoogleSignInAdapter.swift"
+            adapter.write_text("import AppKit\nimport GRDB\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 3)
+
+    def test_benchmark_has_its_own_source_and_manifest_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "Tools/SearchRankingBenchmark/main.swift"
+            source.parent.mkdir(parents=True)
+            source.write_text("import DahliaDomain\nimport DahliaStorage\nimport GRDB\n")
+            manifest = root / "Package.swift"
+            manifest.write_text('''
+                .executableTarget(name: "DahliaSearchRankingBenchmark", dependencies: ["DahliaDomain", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")]),
+            ''')
+            self.assertEqual(list(policy.module_violations(root)), [])
+            self.assertEqual(list(policy.target_violations(root)), [])
+            source.write_text("import DahliaUI\nimport AppKit\n")
+            manifest.write_text('''
+                .executableTarget(name: "DahliaSearchRankingBenchmark", dependencies: ["DahliaUI", .product(name: "Sentry", package: "sentry-cocoa")]),
+            ''')
+            self.assertEqual(len(list(policy.module_violations(root))), 2)
+            self.assertEqual(len(list(policy.target_violations(root))), 2)
+
+    def test_view_models_and_ui_features_cannot_hide_grdb_outside_views(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in ["Dahlia/ViewModels/Meeting.swift", "DahliaUI/Features/Chat.swift"]:
+                path = root / "apps/macos/Sources" / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("import GRDB\n")
+            self.assertEqual(len(list(policy.violations(policy.inventory(root), {}))), 2)
+
+    def test_view_models_cannot_retain_raw_preference_storage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/DahliaUI/ViewModels/Settings.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text("private let defaults: UserDefaults\n")
+            self.assertEqual(len(list(policy.violations(policy.inventory(root), {}))), 1)
+            path.write_text("private let preferences: PreferencesAccess\ninit(defaults: UserDefaults) {}\n")
+            self.assertEqual(list(policy.violations(policy.inventory(root), {})), [])
+
+    def test_manifest_rejects_unused_persistence_dependencies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = root / "Package.swift"
+            manifest.write_text('''
+                .target(name: "DahliaUI", dependencies: ["DahliaDomain", "DahliaStorage"]),
+                .target(name: "DahliaRecordingWorkflow", dependencies: ["DahliaCapture", .product(name: "GRDB", package: "GRDB.swift")]),
+                .target(name: "DahliaMCPServerLib", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
+            ''')
+            failures = list(policy.target_violations(root))
+            self.assertEqual(len(failures), 3)
+            self.assertTrue(any("DahliaUI must not depend on DahliaStorage" in failure for failure in failures))
+            manifest.write_text('''
+                .target(name: "DahliaUI", dependencies: ["DahliaAI", "DahliaCalendar", "DahliaRecordingWorkflow", "DahliaCapture", "DahliaProviderAccounts", "DahliaDomain", "DahliaFoundation"]),
+                .target(name: "DahliaRecordingWorkflow", dependencies: ["DahliaCapture", "DahliaDomain", "DahliaFoundation"]),
+                .target(name: "DahliaMCPServerLib", dependencies: ["DahliaDomain", "DahliaFoundation"]),
+            ''')
+            self.assertEqual(list(policy.target_violations(root)), [])
+
+    def test_existing_debt_cannot_increase_or_move_to_another_file(self):
+        baseline = {"shared": {"Existing.swift": 1}}
+        self.assertEqual(list(policy.violations({"shared": {"Existing.swift": 1}}, baseline)), [])
+        self.assertEqual(list(policy.violations({"shared": {}}, baseline)), [])
+        self.assertEqual(len(list(policy.violations({"shared": {"Existing.swift": 2}}, baseline))), 1)
+        self.assertEqual(len(list(policy.violations({"shared": {"New.swift": 1}}, baseline))), 1)
+
+    def test_scans_all_targets_and_nested_views(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = root / "apps/macos/Sources"
+            view = sources / "DahliaUI/Views/Meetings/Detail.swift"
+            view.parent.mkdir(parents=True)
+            view.write_text("@preconcurrency import GRDB\ninternal import GRDB\nimport struct GRDB.Database\nclass State: ObservableObject {\n"
+                            " @Published var title = \"\"\n static\n let shared = State()\n}\n")
+            store = sources / "DahliaDomain/Store.swift"
+            store.parent.mkdir(parents=True)
+            store.write_text("import GRDB\n@Observable class State {}\n")
+            current = policy.inventory(root)
+            path = view.relative_to(root).as_posix()
+            self.assertEqual(current, {
+                "navigation-view": {}, "app-storage": {}, "default-preferences": {}, "viewmodel-defaults": {},
+                "view-grdb": {path: 3}, "shared": {path: 1}, "observation": {path: 2},
+            })
+            self.assertEqual(len(list(policy.violations(current, {}))), 3)
+
+    def test_window_navigation_retains_destinations_instead_of_erased_views(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/Dahlia/Utilities/MainWindowNavigation.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text("var modal: AnyView?\n")
+            self.assertEqual(len(list(policy.violations(policy.inventory(root), {}))), 1)
+            path.write_text("var modal: SettingsModalPresentation?\n")
+            self.assertEqual(list(policy.violations(policy.inventory(root), {})), [])
+
+    def test_app_cannot_reintroduce_raw_database_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = root / "apps/macos/Sources/Dahlia/Root.swift"
+            app.parent.mkdir(parents=True)
+            app.write_text("import GRDB\nimport DahliaStorage\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 2)
+            (root / "Package.swift").write_text('''
+                .executableTarget(name: "Dahlia", dependencies: ["DahliaUI", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")]),
+            ''')
+            self.assertEqual(len(list(policy.target_violations(root))), 2)
+            app.write_text("import DahliaDomain\nimport DahliaUI\n")
+            (root / "Package.swift").write_text('''
+                .executableTarget(name: "Dahlia", dependencies: ["DahliaUI", "DahliaDomain", .product(name: "Sentry", package: "sentry-cocoa")]),
+            ''')
+            self.assertEqual(list(policy.module_violations(root)), [])
+            self.assertEqual(list(policy.target_violations(root)), [])
+
+    def test_shared_targets_cannot_import_higher_layers_or_ui(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = root / "apps/macos/Sources"
+            foundation = sources / "DahliaFoundation/Model.swift"
+            foundation.parent.mkdir(parents=True)
+            foundation.write_text("import Foundation\nimport DahliaDomain\n")
+            storage = sources / "DahliaStorage/Record.swift"
+            storage.parent.mkdir(parents=True)
+            storage.write_text("import DahliaFoundation\npublic import SwiftUI\n")
+            domain = sources / "DahliaDomain/Query.swift"
+            domain.parent.mkdir(parents=True)
+            domain.write_text("import GRDB\nimport struct DahliaCapture.Configuration\n")
+            failures = list(policy.module_violations(root))
+            self.assertEqual(len(failures), 3)
+            self.assertIn("must not import DahliaDomain", failures[0])
+            self.assertTrue(any("must not import SwiftUI" in failure for failure in failures))
+            self.assertTrue(any("must not import DahliaCapture" in failure for failure in failures))
+            foundation.write_text("import Foundation\n")
+            storage.write_text("import GRDB\nimport DahliaFoundation\n")
+            domain.write_text("import DahliaStorage\nimport DahliaFoundation\n")
+            self.assertEqual(list(policy.module_violations(root)), [])
+
+    def test_new_app_storage_cannot_bypass_preferences(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/Dahlia/Views/Settings.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text('@AppStorage("key") var value = false\n')
+            self.assertEqual(len(list(policy.violations(policy.inventory(root), {}))), 1)
+            path.write_text('@Preference("key") var value = false\n')
+            self.assertEqual(list(policy.violations(policy.inventory(root), {})), [])
+
+    def test_default_preferences_stay_at_the_boundary_and_frozen_migrations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = root / "apps/macos/Sources"
+            for relative in ["DahliaUI/Views/Settings.swift", "DahliaAI/Service.swift"]:
+                path = sources / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('let defaults = UserDefaults.standard\n'
+                                'init(defaults: UserDefaults = .standard) {}\n'
+                                'let suite = UserDefaults(suiteName: "other")\n')
+            for relative in ["DahliaDomain/PreferencesStore.swift", "DahliaDomain/PreferencesAccess.swift",
+                             "DahliaStorage/Migrations/Frozen/ReleasedMigration.swift"]:
+                path = sources / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('init(defaults: UserDefaults = .standard) {}\n')
+            current = policy.inventory(root)
+            self.assertEqual(len(current["default-preferences"]), 2)
+            self.assertEqual(sum(current["default-preferences"].values()), 6)
+            self.assertEqual(len(list(policy.violations(current, {}))), 2)
+
+    def test_capture_cannot_import_database_or_application_layers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            capture = root / "apps/macos/Sources/DahliaCapture/Capture.swift"
+            capture.parent.mkdir(parents=True)
+            capture.write_text("import GRDB\nimport DahliaStorage\nimport DahliaAI\nimport SwiftUI\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 4)
+            capture.write_text("import Foundation\nimport AVFoundation\nimport DahliaFoundation\nimport DahliaAEC3\nimport WhisperKit\n")
+            self.assertEqual(list(policy.module_violations(root)), [])
+
+    def test_calendar_and_provider_implementations_cannot_reach_app_or_database(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
+                path = root / "apps/macos/Sources" / target / "Service.swift"
+                path.parent.mkdir(parents=True)
+                path.write_text("import GRDB\nimport DahliaStorage\nimport Dahlia\nimport SwiftUI\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 8)
+            for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
+                path = root / "apps/macos/Sources" / target / "Service.swift"
+                path.write_text("import Foundation\nimport DahliaDomain\nimport DahliaFoundation\n")
+            self.assertEqual(list(policy.module_violations(root)), [])
+            calendar = root / "apps/macos/Sources/DahliaCalendar/Service.swift"
+            calendar.write_text("import Combine\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

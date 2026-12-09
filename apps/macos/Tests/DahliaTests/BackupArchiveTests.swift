@@ -1,5 +1,8 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -91,7 +94,9 @@ import Foundation
                 #expect(throws: (any Error).self) { try BackupArchive.withExtracted(at: archive, scratchDirectory: scratch) { _, _ in } }
                 #expect(throws: (any Error).self) { try BackupArchive.verify(at: archive, matches: created) }
             } else {
-                #expect(throws: BackupServiceError.invalidBackup) { try BackupArchive.withExtracted(at: archive, scratchDirectory: scratch) { _, _ in } }
+                #expect(throws: BackupServiceError.invalidBackup) {
+                    try BackupArchive.withExtracted(at: archive, scratchDirectory: scratch) { _, _ in }
+                }
                 #expect(try Data(contentsOf: root.appending(path: "outside")) == Data([1]))
             }
         }

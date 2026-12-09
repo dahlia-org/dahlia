@@ -1,8 +1,14 @@
 @preconcurrency import AVFoundation
-import DahliaMeetingAccess
+import DahliaAI
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -10,6 +16,11 @@ import GRDB
     @MainActor
     @Suite(.serialized)
     struct CaptionViewModelBatchUpdateTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         private struct Fixture {
             let batch: BatchAudioTestFixture
             let recordingMeeting: MeetingRecord
@@ -23,46 +34,54 @@ import GRDB
             let batch = prepared.batch
             defer { batch.removeFiles() }
 
-            let viewModel = CaptionViewModel()
-            viewModel.loadMeeting(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
 
             #expect(await waitUntil {
-                viewModel.batchTranscriptionState == .awaitingConfirmation(sessionId: batch.session.id)
+                viewModel.batch.batchTranscriptionState == .awaitingConfirmation(sessionId: batch.session.id)
             })
 
             _ = try completeBatchSessionAndInsertSegment(batch: batch)
-            await viewModel.handleBatchTranscriptionUpdate(
+            await viewModel.batch.handleBatchTranscriptionUpdate(
                 BatchTranscriptionUpdate(
                     meetingId: batch.meeting.id,
                     state: .completed(sessionId: batch.session.id)
                 )
             )
 
-            #expect(viewModel.batchTranscriptionState == nil)
+            #expect(viewModel.batch.batchTranscriptionState == nil)
         }
 
         @Test
         func offscreenBatchUpdatesSignalProjectionChangesWithoutSignalingProgress() async {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let meetingId = UUID()
             let sessionId = UUID()
-            let initialToken = viewModel.offscreenBatchTranscriptionChangeToken
+            let initialToken = viewModel.batch.offscreenBatchTranscriptionChangeToken
 
-            await viewModel.handleBatchTranscriptionUpdate(
+            await viewModel.batch.handleBatchTranscriptionUpdate(
                 BatchTranscriptionUpdate(
                     meetingId: meetingId,
                     state: .running(sessionId: sessionId)
                 )
             )
-            #expect(viewModel.offscreenBatchTranscriptionChangeToken == initialToken &+ 1)
+            #expect(viewModel.batch.offscreenBatchTranscriptionChangeToken == initialToken &+ 1)
 
-            await viewModel.handleBatchTranscriptionUpdate(
+            await viewModel.batch.handleBatchTranscriptionUpdate(
                 BatchTranscriptionUpdate(
                     meetingId: meetingId,
                     state: .running(
@@ -71,15 +90,15 @@ import GRDB
                     )
                 )
             )
-            #expect(viewModel.offscreenBatchTranscriptionChangeToken == initialToken &+ 1)
+            #expect(viewModel.batch.offscreenBatchTranscriptionChangeToken == initialToken &+ 1)
 
-            await viewModel.handleBatchTranscriptionUpdate(
+            await viewModel.batch.handleBatchTranscriptionUpdate(
                 BatchTranscriptionUpdate(
                     meetingId: meetingId,
                     state: .completed(sessionId: sessionId)
                 )
             )
-            #expect(viewModel.offscreenBatchTranscriptionChangeToken == initialToken &+ 2)
+            #expect(viewModel.batch.offscreenBatchTranscriptionChangeToken == initialToken &+ 2)
         }
 
         @Test
@@ -88,52 +107,56 @@ import GRDB
             let batch = prepared.batch
             defer { batch.removeFiles() }
 
-            let viewModel = CaptionViewModel()
-            viewModel.loadMeeting(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.loadMeeting(
                 prepared.recordingMeeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                viewModel.store.segments.contains(where: { $0.id == prepared.recordingSegment.id })
+                viewModel.details.store.segments.contains(where: { $0.id == prepared.recordingSegment.id })
             })
 
             viewModel.isListening = true
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                viewModel.store.segments.contains(where: { $0.id == prepared.visibleSegment.id })
+                viewModel.details.store.segments.contains(where: { $0.id == prepared.visibleSegment.id })
             })
             #expect(viewModel.recordingMeetingId == prepared.recordingMeeting.id)
             #expect(viewModel.isViewingOtherWhileRecording)
 
             let completedSegment = try completeBatchSessionAndInsertSegment(batch: batch)
-            await viewModel.handleBatchTranscriptionUpdate(
+            await viewModel.batch.handleBatchTranscriptionUpdate(
                 BatchTranscriptionUpdate(
                     meetingId: batch.meeting.id,
                     state: .completed(sessionId: batch.session.id)
                 )
             )
 
-            #expect(viewModel.store.segments.contains(where: { $0.id == completedSegment.id }))
-            #expect(viewModel.currentMeetingId == batch.meeting.id)
+            #expect(viewModel.details.store.segments.contains(where: { $0.id == completedSegment.id }))
+            #expect(viewModel.details.currentMeetingId == batch.meeting.id)
             #expect(viewModel.recordingMeetingId == prepared.recordingMeeting.id)
         }
 
         @Test
         // This regression test exercises the complete failed-batch recovery lifecycle.
-        // swiftlint:disable:next function_body_length
+
         func discardingFailedBatchCancelsPendingSummaryGeneration() async throws {
-            let previouslyGeneratesSummary = AppSettings.shared.generateSummaryAfterBatchTranscription
-            AppSettings.shared.generateSummaryAfterBatchTranscription = true
-            defer { AppSettings.shared.generateSummaryAfterBatchTranscription = previouslyGeneratesSummary }
+            let previouslyGeneratesSummary = testSettings.generateSummaryAfterBatchTranscription
+            testSettings.generateSummaryAfterBatchTranscription = true
+            defer { testSettings.generateSummaryAfterBatchTranscription = previouslyGeneratesSummary }
 
             let batch = try BatchAudioTestFixture(
                 name: "discard-cancels-summary",
@@ -143,7 +166,7 @@ import GRDB
             )
             defer { batch.removeFiles() }
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: batch.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 meetingId: batch.meeting.id,
                 recordingSessionId: batch.session.id,
@@ -190,55 +213,59 @@ import GRDB
                 try existingSegment.insert(db)
             }
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                viewModel.batchTranscriptionState == .awaitingConfirmation(sessionId: batch.session.id)
+                viewModel.batch.batchTranscriptionState == .awaitingConfirmation(sessionId: batch.session.id)
             })
 
-            viewModel.pendingBatchTranscriptionConfirmation = BatchTranscriptionConfirmation(
+            viewModel.batch.pendingBatchTranscriptionConfirmation = BatchTranscriptionConfirmation(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
                 suggestedLocaleIdentifier: "ja_JP"
             )
-            viewModel.confirmBatchTranscription(
+            viewModel.batch.confirmBatchTranscription(
                 languageSelection: .manual(localeIdentifier: "ja_JP"),
                 generatesSummary: false,
                 summaryGenerationOptions: .manual
             )
             #expect(await waitUntil {
-                if case .failed = viewModel.batchTranscriptionState {
+                if case .failed = viewModel.batch.batchTranscriptionState {
                     true
                 } else {
                     false
                 }
             })
 
-            viewModel.discardFailedBatchTranscription()
-            #expect(await waitUntil { viewModel.batchTranscriptionState == nil })
+            viewModel.batch.discardFailedBatchTranscription()
+            #expect(await waitUntil { viewModel.batch.batchTranscriptionState == nil })
 
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                viewModel.store.segments.contains(where: { $0.id == existingSegment.id })
+                viewModel.details.store.segments.contains(where: { $0.id == existingSegment.id })
             })
-            #expect(!viewModel.requestShowSummaryTab)
+            #expect(!viewModel.summaries.requestShowSummaryTab)
         }
 
         private func makeFixture(name: String) throws -> Fixture {
@@ -333,7 +360,7 @@ import GRDB
                 captureFailureMessage: captureFailure
             )
 
-            let message = CaptionViewModel.stoppedBatchRecordingFailureMessage(
+            let message = BatchTranscriptionStore.stoppedBatchRecordingFailureMessage(
                 stopResult: stopResult,
                 persistenceResult: .success
             )
@@ -351,7 +378,7 @@ import GRDB
                 captureFailureMessage: nil
             )
 
-            let message = CaptionViewModel.stoppedBatchRecordingFailureMessage(
+            let message = BatchTranscriptionStore.stoppedBatchRecordingFailureMessage(
                 stopResult: stopResult,
                 persistenceResult: .success
             )

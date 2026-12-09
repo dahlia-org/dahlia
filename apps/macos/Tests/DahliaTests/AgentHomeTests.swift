@@ -1,7 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaAI
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AgentHomeTests {
         private func agent(_ name: String = "Super Agent") -> AgentRecord {

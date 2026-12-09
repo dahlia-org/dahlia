@@ -1,7 +1,11 @@
+import DahliaFoundation
 import Foundation
 import GRDB
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -57,17 +61,22 @@ import Synchronization
         @Test
         func indexFailuresAreReportedOncePerWorker() async throws {
             let diagnostics = Mutex<[SearchFailureDiagnostic]>([])
-            let database = try AppDatabaseManager(path: ":memory:", searchFailureReporter: { diagnostic in
-                diagnostics.withLock { $0.append(diagnostic) }
-            })
+            let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService()),
+                failureReporter: { diagnostic in
+                    diagnostics.withLock { $0.append(diagnostic) }
+                }
+            )
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET analyzerConfigurationHash = 'mismatch' WHERE indexKind = 'fts'")
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'pending' WHERE indexKind = 'fts'")
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let reported = diagnostics.withLock { $0 }
             #expect(reported.count == 1)
             #expect(reported.first?.operation == .indexing)

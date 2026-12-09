@@ -1,53 +1,212 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
 
+    @MainActor
     struct SettingsCatalogTests {
+        private let fixture: SettingsCatalogFixture
+        private var catalog: SettingsCatalog { fixture.catalog }
+
+        init() throws { fixture = try SettingsCatalogFixture() }
+
+        private func read(_ id: String) throws -> JSONValue {
+            let entry = try #require(catalog.entries.first { $0.id == id })
+            guard case let .main(read, _) = entry.access else {
+                throw SettingsToolError("Expected an in-memory setting")
+            }
+            return read()
+        }
+
+        @Test func catalogReadsInjectedSettingsAndLegacyLearningFallbacks() throws {
+            fixture.defaults.set(false, forKey: AgentLearningSettings.legacyReviewKey(AppAccount.key))
+            fixture.defaults.set("legacy-review", forKey: "agentReviewModel.\(AppAccount.key)")
+            fixture.defaults.set(24, forKey: SkillCuratorSettings.intervalKey(AppAccount.key))
+            fixture.settings.automaticScreenshotIntervalSeconds = 30
+            fixture.settings.chatModelID = "private-chat"
+            #expect(try read("meetings.screenshotInterval") == .number(30))
+            #expect(try read("agents.memoryReview") == .bool(false))
+            #expect(try read("agents.skillReview") == .bool(false))
+            #expect(try read("agents.memoryModel") == .string("legacy-review"))
+            #expect(try read("agents.curatorInterval") == .number(24))
+            #expect(try read("agents.chatModel").objectValue?["withoutWorkspace"] == .string("private-chat"))
+            fixture.defaults.set(false, forKey: AgentLearningSettings.memoryKey(AppAccount.key))
+            fixture.defaults.set(true, forKey: AgentLearningSettings.memoryReviewKey(AppAccount.key))
+            #expect(try read("agents.memoryReview") == .bool(false))
+        }
+
+        @Test func catalogWritesTheInjectedSuiteAndRetainsItsStorageTypes() throws {
+            let other = try SettingsCatalogFixture()
+            let entry = try #require(catalog.entries.first { $0.id == "appearance.textSize" })
+            guard case let .main(_, write?) = entry.access else { throw SettingsToolError("Expected a writer") }
+            let value = try #require(DahliaTypography.baseSizeOptions.first)
+            try write(.number(Double(value)))
+            #expect(fixture.defaults.object(forKey: DahliaTypography.baseSizeUserDefaultsKey) as? Int == value)
+            #expect(other.defaults.object(forKey: DahliaTypography.baseSizeUserDefaultsKey) == nil)
+            let toggle = try #require(catalog.entries.first { $0.id == "calendar.allDay" })
+            guard case let .main(_, set?) = toggle.access else { throw SettingsToolError("Expected a writer") }
+            try set(.bool(true))
+            #expect(fixture.settings.includesAllDayCalendarEvents)
+            #expect(!other.settings.includesAllDayCalendarEvents)
+        }
+
+        @Test func catalogReadsAndWritesTheInjectedSummaryOwner() throws {
+            let entry = try #require(catalog.entries.first { $0.id == "summary.model" })
+            guard case let .main(read, write?) = entry.access else { throw SettingsToolError("Expected a writer") }
+            fixture.workspaceSettings.activate(workspace: WorkspaceRecord(
+                id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now
+            ))
+            defer { fixture.workspaceSettings.clear() }
+            try write(.string("test-model"))
+            #expect(read() == .string("test-model"))
+            #expect(fixture.workspaceSettings.summaryModelID == "test-model")
+        }
+
+        private var destinations: [(SettingsCategory, [String])] { [
+            (.appearance, [
+                "appearance.theme",
+                "appearance.language",
+                "appearance.textSize",
+                "appearance.chatWidth",
+                "appearance.mainWidth",
+                "appearance.sidebarStyle",
+                "appearance.menuBar.todayEvents",
+                "appearance.menuBar.eventTitle",
+                "appearance.menuBar.countdown",
+            ]),
+            (.general, [
+                "appearance.languageScope",
+                "appearance.enabledLanguages",
+                "general.audioRetention",
+                "meetings.meetingDetection",
+                "meetings.echoCancellation",
+                "meetings.stallTimeout",
+                "meetings.microphoneNotifications",
+                "meetings.calendarNotifications",
+                "meetings.notificationPresentation",
+                "general.artifactsBeta",
+            ]),
+            (.calendar, [
+                "calendar.sources",
+                "calendar.selection",
+                "calendar.allDay",
+                "calendar.withoutOtherAttendees",
+                "calendar.withoutMeetingURL",
+                "calendar.unconfirmed",
+                "calendar.declined",
+                "calendar.outOfOffice",
+            ]),
+            (.meetingLinks, ["meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack"]),
+            (.meetings, [
+                "summary.style",
+                "summary.model",
+                "summary.reasoningEffort",
+                "summary.imageModel",
+                "summary.imageAnalysis",
+                "summary.imageFallbackModel",
+                "summary.fallbackModel",
+                "summary.detailLevel",
+                "summary.export",
+                "workspace.automaticProcessing",
+                "workspace.liveTranscriptDraft",
+                "meetings.transcriptionLanguage",
+                "meetings.automaticLanguageDetection",
+                "meetings.automaticStop",
+                "meetings.liveSubtitles",
+                "meetings.liveSubtitleLanguage",
+                "meetings.subtitleTranslation",
+                "meetings.subtitleTranslationLanguage",
+                "meetings.subtitleSource",
+                "meetings.subtitleSegments",
+                "meetings.screenshotInterval",
+                "meetings.adaptiveScreenshots",
+                "meetings.screenshotThreshold",
+                "meetings.screenshotSharedRegion",
+                "meetings.screenshotCrop",
+                "meetings.screenshotWindow",
+            ]),
+            (.workspace, ["workspace.outputLanguage"]),
+            (.backups, ["backups.destination"]),
+            (.memory, ["agents.memory", "agents.memoryReview", "agents.memoryInterval", "agents.memoryModel", "agents.memoryEffort"]),
+            (
+                .agents,
+                [
+                    "agents.webSearch",
+                    "summary.customInstructions",
+                    "agents.customInstructions",
+                    "agents.autoReviewModel",
+                    "agents.autoReviewTriage",
+                    "agents.fileAccess",
+                    "agents.workingDirectory",
+                    "agents.environment",
+                    "agents.managedPi",
+                    "agents.deliveryMode",
+                    "agents.continueAfterRestart",
+                    "agents.registry",
+                    "agents.packages",
+                ]
+            ),
+            (
+                .skills,
+                [
+                    "agents.skillReview",
+                    "agents.skillInterval",
+                    "agents.skillModel",
+                    "agents.skillEffort",
+                    "agents.curator",
+                    "agents.curatorInterval",
+                    "agents.curatorArchive",
+                    "agents.curatorConsolidate",
+                    "agents.curatorModel",
+                    "agents.curatorEffort",
+                ]
+            ),
+            (.modelProvider, ["agents.modelVisibility"]),
+            (.profile, ["agents.profilePath"]),
+            (.tracing, ["tracing.content", "tracing.destination"]),
+            (.search, ["search.ranking"]),
+            (.providers, ["providers.accounts"]),
+        ] }
+
         /// Inventory destinations against their owning controls, including hidden tabs and processing steps.
         @MainActor @Test func everySettingsDestinationShowsItsControlFromPreviousTabs() throws {
             let suite = "SettingsCatalogNavigation.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
-            let pages: [(SettingsCategory, [String])] = [
-                (.appearance, ["appearance.theme", "appearance.language", "appearance.textSize", "appearance.chatWidth", "appearance.mainWidth",
-                               "appearance.sidebarStyle", "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown"]),
-                (.general, ["appearance.languageScope", "appearance.enabledLanguages", "general.audioRetention", "meetings.meetingDetection",
-                            "meetings.echoCancellation", "meetings.stallTimeout", "meetings.microphoneNotifications", "meetings.calendarNotifications",
-                            "meetings.notificationPresentation", "general.artifactsBeta"]),
-                (.calendar, ["calendar.sources", "calendar.selection", "calendar.allDay", "calendar.withoutOtherAttendees",
-                             "calendar.withoutMeetingURL", "calendar.unconfirmed", "calendar.declined", "calendar.outOfOffice"]),
-                (.meetingLinks, ["meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack"]),
-                (.meetings, ["summary.style", "summary.model", "summary.reasoningEffort", "summary.imageModel", "summary.imageAnalysis",
-                             "summary.imageFallbackModel", "summary.fallbackModel", "summary.detailLevel", "summary.export",
-                             "workspace.automaticProcessing", "workspace.liveTranscriptDraft", "meetings.transcriptionLanguage",
-                             "meetings.automaticLanguageDetection", "meetings.automaticStop", "meetings.liveSubtitles", "meetings.liveSubtitleLanguage",
-                             "meetings.subtitleTranslation", "meetings.subtitleTranslationLanguage", "meetings.subtitleSource", "meetings.subtitleSegments",
-                             "meetings.screenshotInterval", "meetings.adaptiveScreenshots", "meetings.screenshotThreshold", "meetings.screenshotSharedRegion",
-                             "meetings.screenshotCrop", "meetings.screenshotWindow"]),
-                (.workspace, ["workspace.outputLanguage"]),
-                (.backups, ["backups.destination"]),
-                (.memory, ["agents.memory", "agents.memoryReview", "agents.memoryInterval", "agents.memoryModel", "agents.memoryEffort"]),
-                (.agents, ["agents.webSearch", "summary.customInstructions", "agents.customInstructions", "agents.autoReviewModel", "agents.autoReviewTriage",
-                           "agents.fileAccess", "agents.workingDirectory", "agents.environment", "agents.managedPi", "agents.deliveryMode",
-                           "agents.continueAfterRestart", "agents.registry", "agents.packages"]),
-                (.skills, ["agents.skillReview", "agents.skillInterval", "agents.skillModel", "agents.skillEffort", "agents.curator", "agents.curatorInterval",
-                           "agents.curatorArchive", "agents.curatorConsolidate", "agents.curatorModel", "agents.curatorEffort"]),
-                (.modelProvider, ["agents.modelVisibility"]),
-                (.profile, ["agents.profilePath"]),
-                (.tracing, ["tracing.content", "tracing.destination"]),
-                (.search, ["search.ranking"]),
-                (.providers, ["providers.accounts"]),
+            let pages = destinations
+            let manualIDs: Set = [
+                "meetings.liveCanvas",
+                "summary.afterTranscription",
+                "workspace.processingLocation",
+                "agents.chatModel",
+                "agents.chatEffort",
+                "agents.approvalMethod",
             ]
-            let manualIDs: Set<String> = ["meetings.liveCanvas", "summary.afterTranscription", "workspace.processingLocation", "agents.chatModel", "agents.chatEffort", "agents.approvalMethod"]
-            let panelIDs: Set<String> = ["agent.language", "agent.intakeModel", "agent.intakeEffort", "agent.unattendedModel", "agent.unattendedEffort",
-                                         "agent.smartRouting", "agent.workerApproval", "agent.workerDeniedTools"]
+            let panelIDs: Set = [
+                "agent.language",
+                "agent.intakeModel",
+                "agent.intakeEffort",
+                "agent.unattendedModel",
+                "agent.unattendedEffort",
+                "agent.smartRouting",
+                "agent.workerApproval",
+                "agent.workerDeniedTools",
+            ]
             let expectedIDs = Set(pages.flatMap(\.1)).union(manualIDs).union(panelIDs)
-            #expect(expectedIDs == Set(SettingsCatalog.entries.map(\.id)))
-            for entry in SettingsCatalog.entries where manualIDs.contains(entry.id) { #expect(entry.manualInstructions != nil) }
-            for entry in SettingsCatalog.entries where panelIDs.contains(entry.id) { #expect(entry.page == nil) }
-            let entries = Dictionary(uniqueKeysWithValues: SettingsCatalog.entries.map { ($0.id, $0) })
+            #expect(expectedIDs == Set(catalog.entries.map(\.id)))
+            for entry in catalog.entries where manualIDs.contains(entry.id) {
+                #expect(entry.manualInstructions != nil)
+            }
+            for entry in catalog.entries where panelIDs.contains(entry.id) {
+                #expect(entry.page == nil)
+            }
+            let entries = Dictionary(uniqueKeysWithValues: catalog.entries.map { ($0.id, $0) })
             for (category, ids) in pages {
                 for id in ids {
                     let entry = try #require(entries[id])
@@ -56,33 +215,45 @@
                         navigation.agentSettingsTab = .security
                         navigation.calendarTab = .eventDisplay
                         navigation.meetingProcessingSelection = .workspace
-                        entry.openSettings(in: navigation)
+                        SettingsUIRouter.open(entry, in: navigation)
                         #expect(navigation.isShowingSettings)
                         #expect(navigation.settingsCategory == category, "\(id)")
                         if category == .appearance {
                             #expect(navigation.appearanceTab == (id.hasPrefix("appearance.menuBar.") ? .menuBar : .general), "\(id)")
                         }
                         if category == .calendar {
-                            #expect(navigation.calendarTab == (["calendar.sources", "calendar.selection"].contains(id) ? .sources : .eventDisplay), "\(id)")
+                            #expect(
+                                navigation.calendarTab == (["calendar.sources", "calendar.selection"].contains(id) ? .sources : .eventDisplay),
+                                "\(id)"
+                            )
                         }
                         if category == .agents {
                             let packages = ["agents.webSearch", "agents.autoReviewModel", "agents.autoReviewTriage", "agents.packages"]
                             let security = ["agents.fileAccess", "agents.workingDirectory"]
-                            #expect(navigation.agentSettingsTab == (packages.contains(id) ? .packages : security.contains(id) ? .security : .general), "\(id)")
+                            #expect(
+                                navigation.agentSettingsTab == (packages.contains(id) ? .packages : security.contains(id) ? .security : .general),
+                                "\(id)"
+                            )
                         }
                         if category == .meetings {
-                            let expected: MeetingProcessingFlow.Node
-                            if ["summary.imageModel", "summary.imageAnalysis", "summary.imageFallbackModel"].contains(id) {
-                                expected = .imageAnalysis
+                            let expected: MeetingProcessingFlow
+                                .Node = if ["summary.imageModel", "summary.imageAnalysis", "summary.imageFallbackModel"].contains(id) {
+                                .imageAnalysis
                             } else if id.hasPrefix("meetings.screenshot") || id == "meetings.adaptiveScreenshots" {
-                                expected = .screenshots
-                            } else if id.hasPrefix("meetings.subtitle") || id.hasPrefix("meetings.liveSubtitle") || id == "workspace.liveTranscriptDraft" {
-                                expected = .liveTranscription
-                            } else if ["meetings.transcriptionLanguage", "meetings.automaticLanguageDetection", "meetings.automaticStop",
-                                       "summary.export", "workspace.automaticProcessing"].contains(id) {
-                                expected = .transcription
+                                .screenshots
+                            } else if id.hasPrefix("meetings.subtitle") || id
+                                .hasPrefix("meetings.liveSubtitle") || id == "workspace.liveTranscriptDraft" {
+                                .liveTranscription
+                            } else if [
+                                "meetings.transcriptionLanguage",
+                                "meetings.automaticLanguageDetection",
+                                "meetings.automaticStop",
+                                "summary.export",
+                                "workspace.automaticProcessing",
+                            ].contains(id) {
+                                .transcription
                             } else {
-                                expected = .summary
+                                .summary
                             }
                             #expect(navigation.meetingProcessingSelection == expected, "\(id)")
                         }
@@ -93,7 +264,7 @@
 
         /// Widening what AI may change is a review decision: each new ID must meet the catalog's conditions.
         @Test func aiChangesOnlyTheReviewedSettings() {
-            let changeable = SettingsCatalog.entries.filter(\.isChangeable).map(\.id)
+            let changeable = catalog.entries.filter(\.isChangeable).map(\.id)
             #expect(changeable == [
                 "appearance.theme", "appearance.language", "appearance.textSize", "appearance.chatWidth", "appearance.mainWidth",
                 "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown",
@@ -108,14 +279,14 @@
         }
 
         @Test func connectionInspectionIsOutsideTheSettingsCatalog() {
-            let ids = Set(SettingsCatalog.entries.map(\.id))
+            let ids = Set(catalog.entries.map(\.id))
             #expect(!ids.contains("agents.connectors"))
             #expect(!ids.contains { $0.lowercased().contains("omnigent") })
         }
 
         @Test func everyReadOnlySettingSaysWhyAndHasNoWriter() {
-            #expect(Set(SettingsCatalog.entries.map(\.id)).count == SettingsCatalog.entries.count)
-            for entry in SettingsCatalog.entries {
+            #expect(Set(catalog.entries.map(\.id)).count == catalog.entries.count)
+            for entry in catalog.entries {
                 switch entry.access {
                 case let .main(_, write): #expect((write == nil) == (entry.rule != nil), "\(entry.id)")
                 case let .agent(_, write): #expect((write == nil) == (entry.rule != nil), "\(entry.id)")
@@ -123,7 +294,7 @@
                 case .loaded: #expect(entry.rule != nil, "\(entry.id)")
                 }
             }
-            let rules = Dictionary(uniqueKeysWithValues: SettingsCatalog.entries.map { ($0.id, $0.rule) })
+            let rules = Dictionary(uniqueKeysWithValues: catalog.entries.map { ($0.id, $0.rule) })
             #expect(rules["general.audioRetention"] == .irreversible)
             #expect(rules["meetings.liveSubtitles"] == .recording)
             #expect(rules["meetings.liveCanvas"] == .sideEffect)
@@ -148,13 +319,19 @@
         }
 
         @Test func appSettingsStorageHasAnExplicitCatalogOrStateDisposition() throws {
-            let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/Dahlia/Models/AppSettings.swift")
-                .standardizedFileURL
-            let source = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "final class AppSettings")[1]
-                .components(separatedBy: "extension UserDefaults")[0]
-            let declarations = [#/static let (\w*Key)\s*=/#, #/@AppStorage\("([^"]+)"\)/#]
-                .flatMap { expression in source.matches(of: expression).map { String($0.output.1) } }
-            let ids = Set(SettingsCatalog.entries.map(\.id))
+            let directory = URL(filePath: #filePath).deletingLastPathComponent()
+                .appending(path: "../../Sources/DahliaDomain").standardizedFileURL
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                .filter {
+                    ($0.lastPathComponent.hasPrefix("AppPreferences") || $0.lastPathComponent == "PreferenceKeys.swift") && $0
+                        .pathExtension == "swift"
+                }
+            #expect(files.count > 1)
+            let source = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
+            let declarations = Set(source.matches(of: #/static let (\w*Key)\s*=/#).map { String($0.output.1) })
+                .union(source.matches(of: #/PreferenceKey<\w+>\("([^"]+)"/#).map { String($0.output.1) })
+            #expect(declarations.count >= 50)
+            let ids = Set(catalog.entries.map(\.id))
             for key in declarations {
                 let disposition = try #require(SettingsCatalog.appSettingsInventory[key], "Missing catalog inventory: \(key)")
                 #expect(disposition.hasPrefix("state:") || ids.contains(disposition), "\(key): \(disposition)")
@@ -165,9 +342,9 @@
         /// `DAHLIA_UPDATE_SETTINGS_REFERENCE=1 swift test --filter SettingsCatalogTests`.
         @Test func guideReferenceMatchesTheCatalog() throws {
             let url = URL(filePath: #filePath).deletingLastPathComponent().appending(
-                path: "../../Sources/DahliaRuntimeSupport/Skills/dahlia-guide/references/settings.md"
+                path: "../../Sources/DahliaFoundation/Skills/dahlia-guide/references/settings.md"
             ).standardizedFileURL
-            let generated = SettingsCatalog.referenceMarkdown()
+            let generated = catalog.referenceMarkdown()
             if ProcessInfo.processInfo.environment["DAHLIA_UPDATE_SETTINGS_REFERENCE"] == "1" {
                 try generated.write(to: url, atomically: true, encoding: .utf8)
             }

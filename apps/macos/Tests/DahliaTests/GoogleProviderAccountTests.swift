@@ -1,9 +1,15 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
     import AppKit
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct GoogleProviderAccountTests {
@@ -15,8 +21,8 @@
         func registeredGoogleRowsPersistIndependentlyAndPreserveOtherProviders() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let databricks = DatabricksConnection(id: .v7(), host: "https://workspace.example")
-            try DatabricksOAuthStorage.local(database: { database.dbQueue }).saveConnections([databricks])
-            let worker = GoogleProviderAccountWorker(storage: .local(database: { database.dbQueue }), pendingDisconnects: { [] })
+            try DatabricksOAuthStorage.local(database: { database.dataStore }).saveConnections([databricks])
+            let worker = GoogleProviderAccountWorker(storage: .local(database: { database.dataStore }), pendingDisconnects: { [] })
             var first = account("first@example.com")
             let second = account("second@example.com")
             try await worker.save(first)
@@ -32,8 +38,8 @@
             try await worker.remove(first.id)
             await model.activate()
             #expect(await pollUntil { model.accounts == [second] })
-            #expect(try DatabricksOAuthStorage.local(database: { database.dbQueue }).loadConnections() == [databricks])
-            #expect(try await database.dbQueue.read { try DahliaAccountConnectionRecord.fetchCount($0) } == 2)
+            #expect(try DatabricksOAuthStorage.local(database: { database.dataStore }).loadConnections() == [databricks])
+            #expect(try await database.dbQueue.read { try ProviderAccountRecord.fetchCount($0) } == 2)
         }
 
         @Test
@@ -43,22 +49,44 @@
             let suite = "RegisteredGoogleChoice.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            ProviderAccountDirectory.$googleAccounts.withValue([]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+            TestProviderAccounts.$googleAccounts.withValue([]) {
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
                 GoogleCalendarProvider.save(.google(accountID: first.id), defaults: defaults)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
             }
-            ProviderAccountDirectory.$googleAccounts.withValue([first, second]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .google(accountID: first.id))
+            TestProviderAccounts.$googleAccounts.withValue([first, second]) {
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .google(accountID: first.id))
                 GoogleCalendarProvider.save(.google(accountID: second.id), defaults: defaults)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .google(accountID: second.id))
-                #expect(ProviderAccountDirectory.accounts.contains(.google(connectionID: first.id)))
+                #expect(GoogleCalendarProvider
+                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .google(accountID: second.id))
+                #expect(TestProviderAccounts.directory.accounts.contains(.google(connectionID: first.id)))
                 #expect(ProviderAccount.google(connectionID: first.id).capabilities == [.calendar, .storage])
-                #expect(!PiProviderConfiguration.bridgedProviderIDs.contains(ProviderAccount.google(connectionID: first.id).piProviderID))
+                #expect(!PiProviderConfiguration.bridgedProviderIDs(in: TestProviderAccounts.directory)
+                    .contains(TestProviderAccounts.directory.piProviderID(for: .google(connectionID: first.id))))
             }
-            ProviderAccountDirectory.$googleAccounts.withValue([first]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+            TestProviderAccounts.$googleAccounts.withValue([first]) {
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
             }
+        }
+
+        @Test
+        @MainActor
+        func pendingDisconnectReadsOnlyTheInjectedPreferences() throws {
+            let suite = "GooglePendingPreferences.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let preferences = PreferencesStore(defaults: defaults)
+            let first = UUID.v7()
+            let second = UUID.v7()
+            let adapter = GoogleSignInAdapter(preferences: preferences, accountID: first)
+            let other = GoogleSignInAdapter(preferences: preferences, accountID: second)
+            let key = GoogleSignInAdapter.disconnectPendingUserDefaultsKey(for: .calendar.forAccount(first))
+            #expect(!adapter.isDisconnectPending)
+            preferences.set(true, for: key)
+            #expect(adapter.isDisconnectPending)
+            #expect(!other.isDisconnectPending)
+            preferences.remove(for: key)
+            #expect(!adapter.isDisconnectPending)
         }
 
         @Test
@@ -102,10 +130,11 @@
             let suite = "RoutedGoogleAccounts.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            try await ProviderAccountDirectory.$googleAccounts.withValue([first, second]) {
+            try await TestProviderAccounts.$googleAccounts.withValue([first, second]) {
                 let firstSignIn = RegisteredGoogleSignIn(account: first.account)
                 let secondSignIn = RegisteredGoogleSignIn(account: second.account)
                 let calendar = DatabricksProxyGoogleSignInProvider(
+                    directory: TestProviderAccounts.directory,
                     directProviderFactory: { $0.id == first.id ? firstSignIn : secondSignIn }, userDefaults: defaults,
                     connectionChangeNotification: Notification.Name("UnusedGoogleConnection.\(UUID())")
                 )

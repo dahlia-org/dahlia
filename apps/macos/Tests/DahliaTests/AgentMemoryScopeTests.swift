@@ -1,9 +1,12 @@
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     /// The memory every chat shares and each agent's own notes: who may change which, by whole entry, and moves between them.
     struct AgentMemoryScopeTests {
@@ -13,7 +16,7 @@
 
             init(agents: [String] = ["writer", "other"]) throws {
                 db = try AppDatabaseManager(path: ":memory:").dbQueue
-                service = AgentMemoryService(dbQueue: db)
+                service = AgentMemoryService(dbQueue: AppDataStore(writer: db))
                 try db.write { db in
                     for agent in agents {
                         try db.execute(sql: """
@@ -341,7 +344,7 @@
                 """, arguments: [UUID.v7().uuidString, Date.now, Date.now])
             }
             try AppDatabaseManager.migrator.migrate(queue)
-            let service = AgentMemoryService(dbQueue: queue)
+            let service = AgentMemoryService(dbQueue: AppDataStore(writer: queue))
             #expect(try service.entries(account: "local").map(\.content) == ["User prefers Japanese"])
             #expect(try service.entries(account: "local").first?.agentID == nil)
             #expect(try queue.read { try AppDatabaseManager.hasExpectedCurrentSchema($0) })
@@ -365,14 +368,14 @@
             try run("user", "USER_SAID")
             try run("thread", "TASK_READ_MAIL")
             let memory = try #require(try store.dbQueue.read {
-                try PiChatService.reviewConversation(threadID: thread, after: -1, userOnly: true, db: $0)
+                try AgentLearningStore.reviewConversation(threadID: thread, after: -1, userOnly: true, db: $0)
             })
             #expect(memory.conversation.contains("USER_SAID") && !memory.conversation.contains("TASK_READ_MAIL"))
             // The task's items are passed over, not left to be read again.
             #expect(memory.throughSeq == 1 && memory.isComplete)
-            let skill = try store.dbQueue.read { try PiChatService.reviewConversation(threadID: thread, after: -1, db: $0) }
+            let skill = try store.dbQueue.read { try AgentLearningStore.reviewConversation(threadID: thread, after: -1, db: $0) }
             #expect(skill?.conversation.contains("TASK_READ_MAIL") == true)
-            #expect(try store.dbQueue.read { try PiChatService.reviewConversation(threadID: thread, after: 0, userOnly: true, db: $0) } == nil)
+            #expect(try store.dbQueue.read { try AgentLearningStore.reviewConversation(threadID: thread, after: 0, userOnly: true, db: $0) } == nil)
         }
     }
 #endif

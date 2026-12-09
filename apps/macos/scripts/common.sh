@@ -118,7 +118,8 @@ validate_telemetrydeck_adapter() {
         return 1
     fi
 
-    if ! grep -Eq 'Task\.detached\(priority: \.utility\)' "$adapter_path"; then
+    if ! grep -Eq 'Task\(priority: \.utility\)' "$adapter_path" \
+        || ! grep -Eq '@concurrent' "$adapter_path"; then
         echo "error: TelemetryDeck initialization must stay on the background utility task" >&2
         return 1
     fi

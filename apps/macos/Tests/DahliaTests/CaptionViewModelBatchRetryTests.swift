@@ -1,13 +1,74 @@
+import DahliaAI
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct CaptionViewModelBatchRetryTests {
+        @Test
+        func anOpenConfirmationCannotReplaceARetriedJob() async throws {
+            let batch = try BatchAudioTestFixture(name: "stale-open-confirmation", endedAt: .now)
+            defer { batch.removeFiles() }
+            try await batch.recordMicrophoneAudio()
+            let previous = RecordingProcessing(
+                id: .v7(), automatic: false, liveDraft: false, localeIdentifier: "ja_JP", method: .transcript,
+                options: .manual,
+                generationSettings: .init(modelID: "saved", reasoningEffort: "low", detailLevelInstruction: "detail", languageDisplayName: "English"),
+                stage: .recorded
+            )
+            try await batch.database.dbQueue.write { db in try previous.save(sessionID: batch.session.id, in: db) }
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { _ in
+                    Issue.record("A stale confirmation must not generate a summary")
+                    throw CancellationError()
+                }
+            )
+            let coordinator = BatchTranscriptionCoordinator(
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue), managedRootURL: batch.managedRootURL,
+                speechRecognizer: TestBatchSpeechRecognizer(), supportedLocalesProvider: { testSupportedSpeechLocales }
+            ) { _ in }
+            viewModel.setBatchTranscriptionCoordinatorForTesting(coordinator)
+            await viewModel.batch.presentManualBatchTranscription(
+                sessionId: batch.session.id,
+                meetingId: batch.meeting.id,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+            )
+            #expect(viewModel.batch.pendingBatchTranscriptionConfirmation?.processingJobID == previous.id)
+            var replacement = previous
+            replacement.prepareRetry()
+            let retried = replacement
+            try await batch.database.dbQueue.write { db in try retried.save(sessionID: batch.session.id, in: db) }
+
+            viewModel.batch.confirmBatchTranscription(
+                languageSelection: .manual(localeIdentifier: "ja_JP"),
+                generatesSummary: true,
+                summaryGenerationOptions: .manual
+            )
+
+            #expect(await waitUntil { viewModel.batch.pendingBatchTranscriptionConfirmation != nil })
+            let saved = try #require(try await batch.database.dbQueue.read { db in
+                try RecordingProcessing.load(sessionID: batch.session.id, in: db)
+            })
+            #expect(saved.id == retried.id)
+            #expect(saved.stage == retried.stage)
+            #expect(saved.generationSettings == retried.generationSettings)
+            #expect(try await batch.database.dbQueue.read { db in
+                try RecordingSessionRecord.fetchOne(db, key: batch.session.id)?.batchLastAttemptAt
+            } == nil)
+            try await coordinator.shutdown()
+        }
+
         @Test
         func startupRecoveryRefreshesOffscreenUnprocessedRecordings() async throws {
             let batch = try BatchAudioTestFixture(
@@ -32,10 +93,13 @@ import Synchronization
                 """)
             }
             var recoveredState: BackupPreflightItem.State?
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
 
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL
             ) {
                 recoveredState = try? await BackupService(dbQueue: batch.database.dbQueue)
@@ -44,16 +108,16 @@ import Synchronization
                     .state
             }
 
-            #expect(await waitUntil { viewModel.batchTranscriptionRecoveryAlert != nil })
+            #expect(await waitUntil { viewModel.batch.batchTranscriptionRecoveryAlert != nil })
             #expect(recoveredState == nil)
             try await batch.database.dbQueue.write { db in
                 try db.execute(sql: "DROP TRIGGER fail_startup_batch_recovery")
             }
 
-            viewModel.retryBatchTranscriptionRecovery()
+            viewModel.batch.retryBatchTranscriptionRecovery()
 
             #expect(await waitUntil { recoveredState == .interrupted })
-            #expect(viewModel.batchTranscriptionRecoveryAlert == nil)
+            #expect(viewModel.batch.batchTranscriptionRecoveryAlert == nil)
         }
 
         @Test
@@ -67,30 +131,33 @@ import Synchronization
             defer { batch.removeFiles() }
             try await batch.recordMicrophoneAudio()
             let retention = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 audioRetentionPeriod: .oneDay
             ) { _ in }
             await retention.refreshExpiredAudio()
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
-            #expect(await waitUntil { viewModel.canRetranscribeBatchAudio })
+            #expect(await waitUntil { viewModel.batch.canRetranscribeBatchAudio })
 
-            viewModel.presentBatchRetranscriptionConfirmation()
+            viewModel.batch.presentBatchRetranscriptionConfirmation()
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.isRetranscription)
             #expect(confirmation.sessionId == batch.session.id)
             guard case let .retranscription(sessionIds) = confirmation.purpose else {
@@ -147,30 +214,33 @@ import Synchronization
                 END
                 """)
             }
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            await viewModel.presentManualBatchTranscription(
+            await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: batch.database.dbQueue
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
 
             let selectedOptions = SummaryGenerationOptions(
                 exportOptions: .manual,
                 detailLevel: .eventSession
             )
-            viewModel.confirmBatchTranscription(
+            viewModel.batch.confirmBatchTranscription(
                 languageSelection: .manual(localeIdentifier: "ja_JP"),
                 generatesSummary: false,
                 summaryGenerationOptions: selectedOptions
             )
 
             #expect(await waitUntil {
-                guard let confirmation = viewModel.pendingBatchTranscriptionConfirmation else { return false }
+                guard let confirmation = viewModel.batch.pendingBatchTranscriptionConfirmation else { return false }
                 return !confirmation.initiallyGeneratesSummary
                     && confirmation.summaryGenerationOptions == selectedOptions
             })
@@ -185,36 +255,39 @@ import Synchronization
             )
             defer { batch.removeFiles() }
             try await batch.recordMicrophoneAudio()
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
 
             viewModel.isListening = true
-            await viewModel.presentManualBatchTranscription(
+            await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: batch.database.dbQueue
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
-            #expect(viewModel.pendingBatchTranscriptionConfirmation == nil)
+            #expect(viewModel.batch.pendingBatchTranscriptionConfirmation == nil)
 
             viewModel.isListening = false
-            await viewModel.presentManualBatchTranscription(
+            await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: batch.database.dbQueue
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
-            #expect(viewModel.pendingBatchTranscriptionConfirmation != nil)
+            #expect(viewModel.batch.pendingBatchTranscriptionConfirmation != nil)
 
             viewModel.isListening = true
-            viewModel.confirmBatchTranscription(
+            viewModel.batch.confirmBatchTranscription(
                 languageSelection: .manual(localeIdentifier: "ja_JP"),
                 generatesSummary: false,
                 summaryGenerationOptions: .manual
             )
-            #expect(viewModel.pendingBatchTranscriptionConfirmation != nil)
+            #expect(viewModel.batch.pendingBatchTranscriptionConfirmation != nil)
             let session = try await batch.database.dbQueue.read { db in
                 try #require(try RecordingSessionRecord.fetchOne(db, key: batch.session.id))
             }
@@ -232,32 +305,35 @@ import Synchronization
             try await batch.recordMicrophoneAudio()
             try await markBatchFailed(batch)
 
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.supportedLocales = [Locale(identifier: "en_GB"), Locale(identifier: "ja_JP")]
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                if case .failed = viewModel.batchTranscriptionState {
-                    viewModel.canRetranscribeBatchAudio
+                if case .failed = viewModel.batch.batchTranscriptionState {
+                    viewModel.batch.canRetranscribeBatchAudio
                 } else {
                     false
                 }
             })
-            #expect(viewModel.batchTranscriptionFailureMessage == L10n.batchLanguageDetectionFailed)
+            #expect(viewModel.batch.batchTranscriptionFailureMessage == L10n.batchLanguageDetectionFailed)
 
-            viewModel.presentAvailableBatchRetranscription()
+            viewModel.batch.presentAvailableBatchRetranscription()
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.sessionId == batch.session.id)
             #expect(confirmation.initialLanguageSelection == .automatic)
             #expect(confirmation.automaticLanguageCandidateSnapshot?.identifierSet == ["en", "ja"])
@@ -274,21 +350,24 @@ import Synchronization
             try await batch.recordMicrophoneAudio()
             try await markBatchFailed(batch)
 
-            let viewModel = CaptionViewModel()
-            viewModel.loadMeeting(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
-            #expect(await waitUntil { viewModel.canRetranscribeBatchAudio })
+            #expect(await waitUntil { viewModel.batch.canRetranscribeBatchAudio })
 
-            viewModel.discardFailedBatchTranscription()
+            viewModel.batch.discardFailedBatchTranscription()
 
-            #expect(await waitUntil { viewModel.batchTranscriptionState == nil })
-            #expect(viewModel.retranscribableBatchSessionIds.isEmpty)
-            #expect(!viewModel.canRetranscribeBatchAudio)
+            #expect(await waitUntil { viewModel.batch.batchTranscriptionState == nil })
+            #expect(viewModel.batch.retranscribableBatchSessionIds.isEmpty)
+            #expect(!viewModel.batch.canRetranscribeBatchAudio)
         }
 
         @Test
@@ -311,36 +390,39 @@ import Synchronization
                 try session.update(db)
             }
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                if case .retranscriptionFailed = viewModel.batchTranscriptionState {
-                    viewModel.canRetranscribeBatchAudio
+                if case .retranscriptionFailed = viewModel.batch.batchTranscriptionState {
+                    viewModel.batch.canRetranscribeBatchAudio
                 } else {
                     false
                 }
             })
 
-            viewModel.presentAvailableBatchRetranscription()
-            #expect(await waitUntil { viewModel.pendingBatchTranscriptionConfirmation != nil })
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            viewModel.batch.presentAvailableBatchRetranscription()
+            #expect(await waitUntil { viewModel.batch.pendingBatchTranscriptionConfirmation != nil })
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.isRetranscription)
-            viewModel.pendingBatchTranscriptionConfirmation = nil
+            viewModel.batch.pendingBatchTranscriptionConfirmation = nil
 
-            viewModel.cancelFailedBatchRetranscription()
-            #expect(await waitUntil { viewModel.batchTranscriptionState == nil })
-            #expect(viewModel.canRetranscribeBatchAudio)
+            viewModel.batch.cancelFailedBatchRetranscription()
+            #expect(await waitUntil { viewModel.batch.batchTranscriptionState == nil })
+            #expect(viewModel.batch.canRetranscribeBatchAudio)
         }
 
         @Test
@@ -364,37 +446,40 @@ import Synchronization
                 try session.update(db)
             }
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                viewModel.batchTranscriptionState == .interrupted(
+                viewModel.batch.batchTranscriptionState == .interrupted(
                     sessionId: batch.session.id,
                     isRetranscription: true
-                ) && viewModel.canRetranscribeBatchAudio
+                ) && viewModel.batch.canRetranscribeBatchAudio
             })
 
-            viewModel.presentAvailableBatchRetranscription()
+            viewModel.batch.presentAvailableBatchRetranscription()
 
-            #expect(await waitUntil { viewModel.pendingBatchTranscriptionConfirmation != nil })
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            #expect(await waitUntil { viewModel.batch.pendingBatchTranscriptionConfirmation != nil })
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.isRetranscription)
             #expect(confirmation.sessionId == batch.session.id)
-            viewModel.pendingBatchTranscriptionConfirmation = nil
+            viewModel.batch.pendingBatchTranscriptionConfirmation = nil
 
-            viewModel.cancelFailedBatchRetranscription()
+            viewModel.batch.cancelFailedBatchRetranscription()
 
-            #expect(await waitUntil { viewModel.batchTranscriptionState == nil })
+            #expect(await waitUntil { viewModel.batch.batchTranscriptionState == nil })
         }
 
         @Test
@@ -415,23 +500,26 @@ import Synchronization
                 try segment.update(db)
             }
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                if case .failed = viewModel.batchTranscriptionState { true } else { false }
+                if case .failed = viewModel.batch.batchTranscriptionState { true } else { false }
             })
-            #expect(!viewModel.canRetranscribeBatchAudio)
+            #expect(!viewModel.batch.canRetranscribeBatchAudio)
         }
 
         @Test
@@ -472,26 +560,29 @@ import Synchronization
                 try unavailableSession.insert(db)
             }
 
-            let viewModel = CaptionViewModel()
-            viewModel.configureBatchTranscription(
-                dbQueue: batch.database.dbQueue,
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.batch.configureBatchTranscription(
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
             )
             #expect(await waitUntil {
-                if case .retranscriptionFailed = viewModel.batchTranscriptionState { true } else { false }
+                if case .retranscriptionFailed = viewModel.batch.batchTranscriptionState { true } else { false }
             })
 
-            #expect(!viewModel.canRetranscribeBatchAudio)
-            viewModel.presentAvailableBatchRetranscription()
-            #expect(viewModel.pendingBatchTranscriptionConfirmation == nil)
+            #expect(!viewModel.batch.canRetranscribeBatchAudio)
+            viewModel.batch.presentAvailableBatchRetranscription()
+            #expect(viewModel.batch.pendingBatchTranscriptionConfirmation == nil)
         }
 
         private func markBatchFailed(_ batch: BatchAudioTestFixture) async throws {

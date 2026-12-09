@@ -1,5 +1,8 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -67,7 +70,9 @@ import Foundation
             let pi = TestPiRuntime { _ in
                 TestPiTransport(onClose: {
                     closing.continuation.yield(())
-                    for await _ in resume.stream { break }
+                    for await _ in resume.stream {
+                        break
+                    }
                 }, reply: TestPiTransport.acknowledge)
             }
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
@@ -82,7 +87,9 @@ import Foundation
             let firstClose = Task {
                 if bulk { await pi.service.shutdown() } else { await pi.service.close(connection) }
             }
-            for await _ in closing.stream { break }
+            for await _ in closing.stream {
+                break
+            }
             await pi.service.shutdown()
             #expect(paths.allSatisfy { !FileManager.default.fileExists(atPath: $0) })
             resume.continuation.yield(())
@@ -95,6 +102,7 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let launches = TestPiRuntime.LaunchLog()
             let runtime = PiRuntimeService(
+                directory: TestProviderAccounts.directory,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
                 configurationReadiness: { true }, launcher: { options, _ in
                     launches.append(options)

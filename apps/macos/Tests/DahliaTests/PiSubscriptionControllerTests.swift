@@ -1,7 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaAI
+import DahliaFoundation
 import Foundation
 import os
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

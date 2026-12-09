@@ -1,13 +1,20 @@
 @preconcurrency import AVFoundation
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     struct BatchAudioTestFixture {
         let database: AppDatabaseManager
+        let searchIndexer: BackgroundJobWorker
         let testRootURL: URL
         let managedRootURL: URL
         let workspaceURL: URL
@@ -23,6 +30,10 @@ import GRDB
             batchCompletedAt: Date? = nil
         ) throws {
             database = try AppDatabaseManager(path: ":memory:")
+            searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             testRootURL = FileManager.default.temporaryDirectory
                 .appending(path: "dahlia-\(name)-test-\(UUID.v7().uuidString)", directoryHint: .isDirectory)
             managedRootURL = testRootURL.appending(path: "Managed", directoryHint: .isDirectory)
@@ -65,7 +76,7 @@ import GRDB
 
         func recordMicrophoneAudio(localeIdentifier: String = "ja_JP") async throws {
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: database.dbQueue),
                 managedRootURL: managedRootURL,
                 meetingId: meeting.id,
                 recordingSessionId: session.id,

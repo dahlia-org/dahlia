@@ -91,8 +91,10 @@ exec /usr/bin/sqlite3 "$@"
     executable = root / ".build/debug/Dahlia"
     write(executable, "#!/bin/bash\nexit 0\n", True)
     write(root / ".build/debug/dahlia-mcp", "#!/bin/bash\nexit 0\n", True)
-    for name in ("Dahlia_Dahlia.bundle", "Dahlia_DahliaRuntimeSupport.bundle", "TelemetryDeck_TelemetryDeck.bundle"):
+    for name in ("Dahlia_Dahlia.bundle", "Dahlia_DahliaFoundation.bundle", "TelemetryDeck_TelemetryDeck.bundle"):
         write(root / ".build/debug" / name / "resource", "resource")
+    for locale in ("en", "ja"):
+        write(root / ".build/debug/Dahlia_DahliaFoundation.bundle" / f"{locale}.lproj/Localizable.strings", '"shared" = "value";')
     for name in ("argmax-oss-swift/LICENSE", "argmax-oss-swift/NOTICES", "SwiftSDK/LICENSE",
                  "libwebp-Xcode/LICENSE", "libwebp-Xcode/libwebp/COPYING",
                  "libwebp-Xcode/libwebp/PATENTS", "libwebp-Xcode/libwebp/AUTHORS"):
@@ -124,6 +126,10 @@ exec /usr/bin/sqlite3 "$@"
     calls = run("Assembling")
     assert "sips" in calls, "first build must assemble assets"
     assert calls.count("--build-system native") == 2, "run-dev must avoid Swift Build's XCFramework header collision"
+    for locale in ("en", "ja"):
+        assert (root / "Dahlia.app/Contents/Resources" / f"{locale}.lproj/Localizable.strings").is_file()
+        assert (root / "Dahlia.app/Contents/Resources/Dahlia_DahliaFoundation.bundle" / f"{locale}.lproj/Localizable.strings").is_file()
+    assert "Dahlia_DahliaFoundation.bundle" in calls, "shared resource bundle must be signed"
     calls = run("Reusing signed")
     assert "--force" not in calls and "sips" not in calls
     assert "--verify --deep --strict" in calls, "cache hits must still verify the signed app"
@@ -135,6 +141,7 @@ exec /usr/bin/sqlite3 "$@"
 
     for name, content in (
         ("Resources/en.lproj/Localizable.strings", "changed"),
+        (".build/debug/Dahlia_DahliaFoundation.bundle/en.lproj/Localizable.strings", "changed shared strings"),
         ("apps/macos/Sources/Dahlia/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png", "changed"),
     ):
         write(root / name, content)

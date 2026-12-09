@@ -1,4 +1,5 @@
-import DahliaMeetingAccess
+import DahliaDomain
+import DahliaMCPServerLib
 import Foundation
 @preconcurrency import TelemetryDeck
 
@@ -8,18 +9,19 @@ final class MCPUsageTelemetryClient: @unchecked Sendable {
     private var isEnabled = false
 
     init() {
-        Task.detached(priority: .utility) { [weak self] in
-            guard let self, let appID = Self.telemetryAppID() else { return }
-            let configuration = TelemetryDeck.Config(appID: appID)
-            #if DEBUG
-                configuration.testMode = true
-            #endif
-            configuration.defaultParameters = { ["runtime": "mcpHelper"] }
-            TelemetryDeck.initialize(config: configuration)
-            lock.withLock {
-                isEnabled = true
-            }
-        }
+        Task(priority: .utility) { [weak self] in await self?.initialize() }
+    }
+
+    @concurrent
+    private func initialize() async {
+        guard let appID = Self.telemetryAppID() else { return }
+        let configuration = TelemetryDeck.Config(appID: appID)
+        #if DEBUG
+            configuration.testMode = true
+        #endif
+        configuration.defaultParameters = { ["runtime": "mcpHelper"] }
+        TelemetryDeck.initialize(config: configuration)
+        lock.withLock { isEnabled = true }
     }
 
     func record(_ event: MCPUsageTelemetryEvent) {

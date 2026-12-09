@@ -1,6 +1,10 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -48,7 +52,8 @@ import GRDB
                 ])
             }
             try queue.close()
-            #expect(try BackupService.readAndValidateMetadata(at: url, scratchDirectory: url.deletingLastPathComponent()).migrationIdentifier == prior)
+            #expect(try BackupService.readAndValidateMetadata(at: url, scratchDirectory: url.deletingLastPathComponent())
+                .migrationIdentifier == prior)
         }
 
         @Test(arguments: ["v47_orphanedRecordingRecoveryState", "v52_documentsAndSync", "v53_sharedBackgroundJobs"])
@@ -67,7 +72,7 @@ import GRDB
                 createdAt: .now,
                 updatedAt: .now
             )
-            let connection = DahliaAccountConnectionRecord(id: .v7(), origin: "https://test.invalid", clientID: "test", createdAt: .now)
+            let connection = ProviderAccountRecord(id: .v7(), origin: "https://test.invalid", clientID: "test", createdAt: .now, kind: "dahlia")
             try queue.write { db throws in
                 // Before `v57_accountsTable`, accounts were `dahlia_account_connections`.
                 try db.execute(
@@ -77,15 +82,10 @@ import GRDB
                 try workspace.insertIntoLegacySchema(db)
                 try meeting.insert(db)
                 try session.insert(db)
-                try RecordingArchiveRecord(
-                    sessionId: session.id,
-                    meetingId: meeting.id,
-                    workspaceId: workspace.id,
-                    connectionId: connection.id,
-                    preparedJSON: "{}",
-                    state: "failed",
-                    retryAt: .distantFuture
-                ).insert(db)
+                try db.execute(
+                    sql: "INSERT INTO recording_archives(sessionId, meetingId, workspace_id, connectionId, preparedJSON, state, retryAt) VALUES (?, ?, ?, ?, '{}', 'failed', ?)",
+                    arguments: [session.id, meeting.id, workspace.id, connection.id, Date.distantFuture]
+                )
                 try db.execute(sql: """
                 UPDATE \(priorTable) SET generation = 7, attempts = 2, status = 'processing',
                     claimedAt = ?, leaseExpiresAt = ?, captionLanguage = 'ja'

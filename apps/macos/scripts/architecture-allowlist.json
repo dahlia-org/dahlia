@@ -1,0 +1,11 @@
+{
+  "observation": {},
+  "shared": {
+    "apps/macos/Sources/Dahlia/Services/OTelCollector.swift": 1,
+    "apps/macos/Sources/Dahlia/Services/UsageTelemetryService.swift": 1,
+    "apps/macos/Sources/Dahlia/Utilities/MainActorHangMonitor.swift": 1,
+    "apps/macos/Sources/DahliaCapture/Audio/MicrophoneCaptureDiagnostics.swift": 1,
+    "apps/macos/Sources/DahliaFoundation/AppLogger.swift": 1
+  },
+  "view-grdb": {}
+}

@@ -30,25 +30,71 @@ let package = Package(
             path: "Vendor/DahliaLindera.xcframework"
         ),
         .target(
-            name: "DahliaRuntimeSupport",
+            name: "DahliaFoundation",
             dependencies: [.product(name: "libwebp", package: "libwebp-Xcode")],
-            path: "apps/macos/Sources/DahliaRuntimeSupport",
+            path: "apps/macos/Sources/DahliaFoundation",
             resources: [.process("Resources"), .copy("Skills")]
         ),
         .target(
-            name: "DahliaMeetingAccess",
+            name: "DahliaStorage",
             dependencies: [
+                "DahliaFoundation",
                 "DahliaLindera",
-                "DahliaRuntimeSupport",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "GRDBSQLite", package: "GRDB.swift"),
             ],
-            path: "apps/macos/Sources/DahliaMeetingAccess"
+            path: "apps/macos/Sources/DahliaStorage",
+            exclude: ["AGENTS.md", "CLAUDE.md"]
+        ),
+        .target(
+            name: "DahliaDomain",
+            dependencies: [
+                "DahliaFoundation", "DahliaStorage",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "GRDBSQLite", package: "GRDB.swift"),
+            ],
+            path: "apps/macos/Sources/DahliaDomain"
+        ),
+        .target(
+            name: "DahliaCapture",
+            dependencies: ["DahliaFoundation", "DahliaAEC3", .product(name: "WhisperKit", package: "argmax-oss-swift")],
+            path: "apps/macos/Sources/DahliaCapture"
+        ),
+        .target(
+            name: "DahliaRecordingWorkflow",
+            dependencies: ["DahliaCapture", "DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Sources/DahliaRecordingWorkflow"
+        ),
+        .target(
+            name: "DahliaProviderAccounts",
+            dependencies: ["DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Sources/DahliaProviderAccounts"
+        ),
+        .target(
+            name: "DahliaAI",
+            dependencies: ["DahliaDomain", "DahliaProviderAccounts", "DahliaFoundation"],
+            path: "apps/macos/Sources/DahliaAI"
+        ),
+        .target(
+            name: "DahliaCalendar",
+            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts"],
+            path: "apps/macos/Sources/DahliaCalendar"
+        ),
+        .target(
+            name: "DahliaWebSupport",
+            path: "apps/macos/Sources/DahliaWebSupport"
+        ),
+        .target(
+            name: "DahliaMCPServerLib",
+            dependencies: ["DahliaFoundation", "DahliaDomain", "DahliaWebSupport"],
+            path: "apps/macos/Sources/DahliaMCPServerLib"
         ),
         .executableTarget(
             name: "DahliaMCP",
             dependencies: [
-                "DahliaMeetingAccess",
+                "DahliaDomain",
+                "DahliaFoundation",
+                "DahliaMCPServerLib",
                 .product(name: "TelemetryDeck", package: "SwiftSDK"),
             ],
             path: "apps/macos/Sources/DahliaMCP"
@@ -56,22 +102,33 @@ let package = Package(
         .executableTarget(
             name: "DahliaSearchRankingBenchmark",
             dependencies: [
-                "DahliaMeetingAccess",
+                "DahliaDomain",
+                "DahliaStorage",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             path: "Tools/SearchRankingBenchmark"
         ),
+        .target(
+            name: "DahliaUI",
+            dependencies: ["DahliaFoundation", "DahliaDomain", "DahliaAI", "DahliaCapture", "DahliaRecordingWorkflow", "DahliaProviderAccounts", "DahliaCalendar", "DahliaWebSupport"],
+            path: "apps/macos/Sources/DahliaUI",
+            exclude: ["AGENTS.md", "CLAUDE.md"]
+        ),
         .executableTarget(
             name: "Dahlia",
             dependencies: [
-                "DahliaAEC3",
-                "DahliaMeetingAccess",
-                "DahliaRuntimeSupport",
-                .product(name: "GRDB", package: "GRDB.swift"),
+                "DahliaUI",
+                "DahliaCapture",
+                "DahliaRecordingWorkflow",
+                "DahliaProviderAccounts",
+                "DahliaCalendar",
+                "DahliaAI",
+                "DahliaDomain",
+                "DahliaMCPServerLib",
+                "DahliaFoundation",
                 .product(name: "Sentry", package: "sentry-cocoa"),
                 .product(name: "TelemetryDeck", package: "SwiftSDK"),
                 .product(name: "Sparkle", package: "Sparkle"),
-                .product(name: "WhisperKit", package: "argmax-oss-swift"),
             ],
             path: "apps/macos/Sources/Dahlia",
             exclude: [
@@ -88,11 +145,69 @@ let package = Package(
             ]
         ),
         .testTarget(
+            name: "DahliaFoundationTests",
+            dependencies: ["DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaFoundationTests"
+        ),
+        .testTarget(
+            name: "DahliaStorageTests",
+            dependencies: ["DahliaStorage", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            path: "apps/macos/Tests/DahliaStorageTests"
+        ),
+        .testTarget(
+            name: "DahliaDomainTests",
+            dependencies: ["DahliaDomain", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            path: "apps/macos/Tests/DahliaDomainTests"
+        ),
+        .testTarget(
+            name: "DahliaProviderAccountsTests",
+            dependencies: ["DahliaProviderAccounts", "DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaProviderAccountsTests"
+        ),
+        .testTarget(
+            name: "DahliaRecordingWorkflowTests",
+            dependencies: ["DahliaRecordingWorkflow", "DahliaDomain", "DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")],
+            path: "apps/macos/Tests/DahliaRecordingWorkflowTests"
+        ),
+        .testTarget(
+            name: "DahliaCalendarTests",
+            dependencies: ["DahliaCalendar", "DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaCalendarTests"
+        ),
+        .testTarget(
+            name: "DahliaMCPServerTests",
+            dependencies: ["DahliaMCPServerLib", "DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaMCPServerTests"
+        ),
+        .testTarget(
+            name: "DahliaUITests",
+            dependencies: ["DahliaUI", "DahliaDomain", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaUITests"
+        ),
+        .testTarget(
+            name: "DahliaAITests",
+            dependencies: ["DahliaAI", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaAITests"
+        ),
+        .testTarget(
+            name: "DahliaCaptureTests",
+            dependencies: ["DahliaCapture", "DahliaFoundation"],
+            path: "apps/macos/Tests/DahliaCaptureTests"
+        ),
+        .testTarget(
             name: "DahliaTests",
             dependencies: [
                 "Dahlia",
-                "DahliaMeetingAccess",
-                "DahliaRuntimeSupport",
+                "DahliaUI",
+                "DahliaCapture",
+                "DahliaRecordingWorkflow",
+                "DahliaProviderAccounts",
+                "DahliaCalendar",
+                "DahliaAI",
+                "DahliaDomain",
+                "DahliaStorage",
+                "DahliaMCPServerLib",
+                "DahliaFoundation",
                 "DahliaSearchRankingBenchmark",
             ],
             path: "apps/macos/Tests/DahliaTests",

@@ -1,5 +1,9 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -7,7 +11,7 @@ import Foundation
     struct PiPackageServiceTests {
         @Test
         func autoReviewIsBundled() throws {
-            #expect(FileManager.default.fileExists(atPath: try AgentAutoReviewSettings.entryURL().path))
+            #expect(try FileManager.default.fileExists(atPath: AgentAutoReviewSettings.entryURL().path))
         }
 
         @Test(arguments: [
@@ -88,7 +92,7 @@ import Foundation
             try AgentWebAccessSettings.writeDefault(agentURL: agent)
             var configuration = try AgentWebAccessSettings.load(agentURL: agent)
             #expect(configuration == .init(webSearchEnabled: false, apiKeys: ["braveApiKey": "OLD"]))
-            #expect((try json()["webSearch"] as? [String: Any])?["enabled"] as? Bool == false)
+            #expect(try (json()["webSearch"] as? [String: Any])?["enabled"] as? Bool == false)
 
             configuration.webSearchEnabled = true
             configuration.apiKeys = ["braveApiKey": " ", "exaApiKey": " exa-key\n"]
@@ -98,7 +102,8 @@ import Foundation
             #expect(saved["braveApiKey"] == nil && saved["exaApiKey"] as? String == "exa-key" && saved["provider"] as? String == "exa")
             #expect(saved["webSearch"] as? [String: AnyHashable] == ["enabled": true, "allowedProviders": ["exa"]])
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
-            #expect(AgentWebAccessSettings.isPackage(AgentWebAccessSettings.packageSource) && !AgentWebAccessSettings.isPackage("npm:pi-web-access-extra"))
+            #expect(AgentWebAccessSettings.isPackage(AgentWebAccessSettings.packageSource) && !AgentWebAccessSettings
+                .isPackage("npm:pi-web-access-extra"))
         }
 
         @Test(arguments: [true, false], ["webSearch", "sourceCheck"])

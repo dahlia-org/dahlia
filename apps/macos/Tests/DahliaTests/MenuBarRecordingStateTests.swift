@@ -1,3 +1,7 @@
+import DahliaAI
+import DahliaCapture
+import DahliaFoundation
+@testable import DahliaUI
 #if canImport(Testing)
     import CoreAudio
     import Foundation
@@ -7,6 +11,11 @@
 
     @MainActor
     struct MenuBarRecordingStateTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func forwardsMenuSelections() {
             let viewModel = makeViewModel()
@@ -21,12 +30,12 @@
             #expect(!state.isSystemAudioEnabled)
             #expect(!viewModel.isSystemAudioEnabled)
             #expect(state.screenshotCaptureSource == .entireDesktop)
-            #expect(viewModel.screenshotCaptureSource == .entireDesktop)
+            #expect(viewModel.screenshotCapture.screenshotCaptureSource == .entireDesktop)
         }
 
         @Test
         func liveSubtitleLocaleIsIndependentOfFinalTranscription() {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previousValues = (
                 settings.transcriptionLocale,
                 settings.liveSubtitleLocale
@@ -53,7 +62,9 @@
         @Test
         func reflectsRelevantChangesFromCaptionViewModel() async {
             let microphone = MicrophoneDevice(id: 42, name: "Test Microphone")
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [microphone] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -67,7 +78,7 @@
 
             await state.refreshAvailableMicrophones()
             viewModel.filteredLocales = [Locale(identifier: "en-US")]
-            viewModel.availableWindows = [window]
+            viewModel.screenshotCapture.availableWindows = [window]
 
             #expect(state.availableMicrophones == [microphone])
             #expect(state.filteredLocales.map(\.identifier) == ["en-US"])
@@ -82,7 +93,9 @@
                     defaultDeviceID: 1
                 )
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { input.withLock(\.devices) },
                 defaultInputDeviceIDProvider: { input.withLock(\.defaultDeviceID) }
             )
@@ -111,8 +124,10 @@
             #expect(state.canBeginRecording)
         }
 
-        private func makeViewModel() -> CaptionViewModel {
-            CaptionViewModel(
+        private func makeViewModel() -> RecordingStore {
+            RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )

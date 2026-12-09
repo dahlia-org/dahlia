@@ -1,6 +1,9 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 /// A scripted `pi --mode rpc` process. `reply` returns the records Pi would write after each command.
 actor TestPiTransport: AgentTransport {
@@ -198,6 +201,7 @@ struct TestPiRuntime {
     }
 
     init(
+        preferences: PreferencesAccess = PreferencesAccess(),
         tokenResolver: @escaping PiRuntimeService.TokenResolver = { _ in "test-token" },
         modelChoices: @escaping @Sendable () -> [String: Bool] = {
             // Runtime fixtures explicitly enable their synthetic and legacy models, like a user's saved choices.
@@ -211,18 +215,22 @@ struct TestPiRuntime {
         gatewayWorkspaces: @escaping @Sendable () -> [AgentMCPProvider] = { [] },
         contextStore: PiRuntimeContextStore? = nil,
         collector: OTelCollector = .shared,
+        allowsBackgroundActivity: (@Sendable (PiRuntimeService.LaunchOptions) async -> Bool)? = nil,
         transport: @escaping @Sendable (PiRuntimeService.LaunchOptions) -> TestPiTransport
     ) {
         let rootURL = FileManager.default.temporaryDirectory
             .appending(path: "dahlia-pi-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let directory = TestProviderAccounts.directory
         let contextStore = contextStore ?? PiRuntimeContextStore()
-        contextStore.apply(providers: (ProviderAccountDirectory.connections ?? []).map { .databricks(connectionID: $0.id) })
+        contextStore.apply(providers: TestProviderAccounts.connections.map { .databricks(connectionID: $0.id) }, directory: directory)
         let launches = LaunchLog()
         self.rootURL = rootURL
         self.launches = launches
         self.contextStore = contextStore
         service = PiRuntimeService(
+            directory: directory,
             agentLocator: PiAgentDirectoryLocator(applicationSupportURL: rootURL),
+            preferences: preferences,
             contextStore: contextStore,
             configurationReadiness: { true },
             launcher: { options, _ in
@@ -239,6 +247,7 @@ struct TestPiRuntime {
             },
             collector: collector,
             tokenResolver: tokenResolver,
+            allowsBackgroundActivity: allowsBackgroundActivity,
             modelChoices: modelChoices,
             gatewayWorkspaces: gatewayWorkspaces
         )

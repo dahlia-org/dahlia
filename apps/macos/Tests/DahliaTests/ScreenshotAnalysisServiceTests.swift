@@ -1,7 +1,10 @@
 import CoreGraphics
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -130,7 +133,8 @@ import Foundation
                     ScreenshotAnalysisInput(
                         id: .v7(),
                         imageData: Data([1]),
-                        mimeType: "image/png"),
+                        mimeType: "image/png"
+                    ),
                 ])
             }
             preparation.cancel()
@@ -203,18 +207,20 @@ import Foundation
 
         @Test
         func rejectsMultipleScreenshots() async {
-            let analyzer = ScreenshotAnalysisService()
+            let analyzer = ScreenshotAnalysisService(runtime: PiRuntimeService())
 
             await #expect(throws: ScreenshotAnalysisError.invalidBatchSize) {
                 _ = try await analyzer.analyze([
                     ScreenshotAnalysisInput(
                         id: .v7(),
                         imageData: Data([1]),
-                        mimeType: "image/png"),
+                        mimeType: "image/png"
+                    ),
                     ScreenshotAnalysisInput(
                         id: .v7(),
                         imageData: Data([2]),
-                        mimeType: "image/png"),
+                        mimeType: "image/png"
+                    ),
                 ])
             }
         }
@@ -235,7 +241,8 @@ import Foundation
                     ScreenshotAnalysisInput(
                         id: screenshotID,
                         imageData: Data([1]),
-                        mimeType: "image/png"),
+                        mimeType: "image/png"
+                    ),
                 ])
             }
         }

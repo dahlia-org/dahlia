@@ -3,6 +3,7 @@
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct ChatSelectionButtonTests {
@@ -76,7 +77,7 @@
                 ))
                 NSApplication.shared.sendEvent(event)
                 if type == .leftMouseDown {
-                    #expect(!(await pollUntil(timeout: .milliseconds(100)) {
+                    #expect(await !(pollUntil(timeout: .milliseconds(100)) {
                         guard let after = try? snapshot(host, in: panelRegion) else { return false }
                         return after == before
                     }))

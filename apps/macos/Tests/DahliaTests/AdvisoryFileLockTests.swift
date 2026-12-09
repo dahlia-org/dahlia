@@ -1,8 +1,13 @@
 @preconcurrency import AVFoundation
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Darwin
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -37,7 +42,7 @@ import GRDB
             let fixture = try BatchAudioTestFixture(name: "ProcessSessionLease")
             defer { fixture.removeFiles() }
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
@@ -72,7 +77,7 @@ import GRDB
             let leaseURL = partialURL.deletingLastPathComponent().appending(path: ".lease")
             let child = try ChildFlockProcess(lockURL: leaseURL)
             let store = try RecordingAudioStore(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 configuration: testConfiguration
             )

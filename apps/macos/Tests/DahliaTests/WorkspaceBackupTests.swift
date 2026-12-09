@@ -1,8 +1,11 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -78,6 +81,10 @@ import GRDB
                 return
             }
             let result = try AppDatabaseManager(path: databaseURL.path)
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: AppDataStore(writer: result.dbQueue),
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             defer { try? result.close() }
             try await result.dbQueue.read { db throws in
                 #expect(try WorkspaceRecord.fetchCount(db) == (mode == .overwrite ? 2 : 3))
@@ -136,7 +143,7 @@ import GRDB
             #expect(try Data(contentsOf: audioURL) == Data("keep audio".utf8))
             let generations = try await service.listGenerations()
             #expect(generations.filter { $0.metadata?.reason == .beforeRestore }.count == (mode == .overwrite ? 1 : 0))
-            await result.searchIndexer.drain()
+            await searchIndexer.drain()
             let indexedCount = try await result.dbQueue.read { db in
                 try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_documents WHERE workspace_id = ?", arguments: [targetID]) ?? 0
             }
@@ -371,7 +378,7 @@ import GRDB
             await unavailable.refresh()
             #expect(unavailable.workspaces.isEmpty)
             #expect(unavailable.selectedWorkspaceIds.isEmpty)
-            let model = BackupSettingsViewModel(dbQueue: fixture.database.dbQueue, applicationSupportURL: fixture.testRootURL)
+            let model = BackupSettingsViewModel(dbQueue: fixture.database.dataStore, applicationSupportURL: fixture.testRootURL)
             model.selectedWorkspaceIds = [fixture.meeting.workspaceId]
             await model.refresh()
             #expect(model.generations.isEmpty)

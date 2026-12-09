@@ -1,10 +1,14 @@
 import CryptoKit
+import DahliaStorage
 import Foundation
 import GRDB
 import ImageIO
 @testable import Dahlia
-@testable import DahliaMeetingAccess
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 // swiftlint:disable file_length
 #if canImport(Testing)
@@ -44,8 +48,15 @@ import ImageIO
             let skills = try #require(list["skills"] as? [[String: Any]])
             let names = skills.compactMap { ($0["frontmatter"] as? [String: Any])?["name"] as? String }
             #expect(names == (allowsWrites
-                    ? ["dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer",
-                       "summary-editor"]
+                    ? [
+                        "dahlia-guide",
+                        "meeting-canvas",
+                        "meeting-live-follow",
+                        "meeting-reviewer",
+                        "meeting-search",
+                        "projects-optimizer",
+                        "summary-editor",
+                    ]
                     : ["dahlia-guide", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer"]))
 
             for skill in skills {
@@ -782,7 +793,7 @@ import ImageIO
                 }
             }
 
-            #expect(throws: MeetingAccessError.projectFileConflict(sharedSummary.path)) {
+            #expect(throws: MeetingAccessError.projectFileConflict(sharedSummary.lastPathComponent)) {
                 try store.updateProject(
                     id: root.projectID,
                     update: ProjectUpdate(name: "Renamed", expectedRevision: root.revision)
@@ -800,7 +811,7 @@ import ImageIO
         func querySearchesMetadataPaginatesAndNeverCrossesWorkspaces() async throws {
             let fixture = try Fixture()
             let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID)
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
             let firstPage = try store.queryMeetings(MeetingQuery(limit: 2))
             #expect(firstPage.workspace.id == fixture.primaryWorkspaceID)
@@ -851,6 +862,27 @@ import ImageIO
             #expect(try otherStore.queryMeetings(MeetingQuery(query: "secret body")).meetings.isEmpty)
             #expect(throws: MeetingAccessError.invalidCursor) {
                 try otherStore.queryMeetings(MeetingQuery(cursor: cursor))
+            }
+        }
+
+        @Test
+        func appAndMCPUseTheSameMeetingAndScreenshotMatches() async throws {
+            let fixture = try Fixture()
+            await fixture.searchIndexer.drain()
+            for workspaceID in [fixture.primaryWorkspaceID, fixture.otherWorkspaceID] {
+                let store = try fixture.store(workspaceID: workspaceID)
+                for query in ["Roadmap", "planning decisions", "launch-tag", "secret body", "Roadmap planning", "Acme", "missing term", "あいうえお"] {
+                    let app = try await SearchQueryService.searchMeetingSidebarPage(
+                        workspaceId: workspaceID, query: query, limit: 100, dbQueue: fixture.manager.dbQueue
+                    )
+                    let mcp = try store.queryMeetings(MeetingQuery(query: query, limit: 100))
+                    #expect(Set(app.items.map(\.id)) == Set(mcp.meetings.map(\.id)), "query: \(query)")
+                    let appScreenshots = try await SearchQueryService.searchScreenshotPage(
+                        workspaceID: workspaceID, criteria: MeetingSearchCriteria(text: query), limit: 100, dbQueue: fixture.manager.dbQueue
+                    )
+                    let mcpScreenshots = try store.queryScreenshots(ScreenshotTextQuery(query: query, limit: 100))
+                    #expect(appScreenshots.items.map(\.id) == mcpScreenshots.screenshots.map(\.id), "query: \(query)")
+                }
             }
         }
 
@@ -906,7 +938,7 @@ import ImageIO
         func fullTextSearchRejectsFailedOrChangedIndex() async throws {
             let fixture = try Fixture()
             let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID)
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
             let firstPage = try store.queryMeetings(.init(query: "review", limit: 1))
             let cursor = try #require(firstPage.nextCursor)
@@ -1046,7 +1078,7 @@ import ImageIO
 
             let firstPage = try store.listScreenshots(meetingID: fixture.firstMeetingID, limit: 1)
             #expect(firstPage.screenshots.count == 1)
-            #expect(firstPage.searchScope == nil && firstPage.server == nil)
+            #expect(firstPage.searchScope == nil)
             let secondPage = try store.listScreenshots(meetingID: fixture.firstMeetingID, limit: 1, cursor: firstPage.nextCursor)
             #expect(Set((firstPage.screenshots + secondPage.screenshots).map(\.id)) == fixture.primaryScreenshotIDs)
             // Capture order within a meeting.
@@ -1113,7 +1145,7 @@ import ImageIO
         @Test
         func screenshotTextSearchReturnsImagesWithoutMergingMeetings() async throws {
             let fixture = try Fixture()
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             // The match sits past the first 500 characters, so a leading prefix would miss it.
             let fullText = String(repeating: "filler ", count: 100) + "Screenshot-only architecture needle"
             try await fixture.manager.dbQueue.write { db in
@@ -1152,6 +1184,11 @@ import ImageIO
             let screenshots = try store.queryScreenshots(ScreenshotTextQuery(query: "architecture needle"))
             let meetings = try store.queryMeetings(MeetingQuery(query: "architecture needle"))
 
+            let appScreenshots = try await SearchQueryService.searchScreenshotPage(
+                workspaceID: fixture.primaryWorkspaceID,
+                criteria: MeetingSearchCriteria(text: "architecture needle"), limit: 100, dbQueue: fixture.manager.dbQueue
+            )
+            #expect(appScreenshots.items.map(\.id) == screenshots.screenshots.map(\.id))
             #expect(screenshots.screenshots.map(\.id) == [fixture.firstScreenshotID])
             #expect(screenshots.screenshots.first?.meetingID == fixture.firstMeetingID)
             let excerpt = try #require(screenshots.screenshots.first?.detectedText)
@@ -1318,7 +1355,7 @@ import ImageIO
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func mcpProtocolRequiresInitializationAndReportsScopedWorkspaceErrors() throws {
             let fixture = try Fixture()
             let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID)
@@ -1786,7 +1823,7 @@ import ImageIO
         @Test
         func exposesRelationshipKeys() async throws {
             let fixture = try Fixture()
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let server = try DahliaMCPServer(store: fixture.store(workspaceID: fixture.primaryWorkspaceID))
 
             let initialized = try Self.json(server.handleInternalTestLine(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#))
@@ -1901,6 +1938,7 @@ import ImageIO
         let primaryWorkspaceURL: URL
         let otherWorkspaceURL: URL
         let manager: AppDatabaseManager
+        let searchIndexer: BackgroundJobWorker
         let primaryWorkspaceID = UUID.v7()
         let otherWorkspaceID = UUID.v7()
         let primaryProjectID = UUID.v7()
@@ -1935,6 +1973,10 @@ import ImageIO
                 .appending(path: "dahlia-meeting-access-\(UUID.v7().uuidString)")
                 .appendingPathExtension("sqlite")
             manager = try AppDatabaseManager.migratedFile(path: databaseURL.path)
+            searchIndexer = BackgroundJobWorker(
+                dbQueue: manager.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let createdAt = Date(timeIntervalSince1970: 1_800_000_000)
             let sessionID = UUID.v7()
 

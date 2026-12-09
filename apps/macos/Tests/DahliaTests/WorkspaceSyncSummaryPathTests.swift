@@ -1,9 +1,11 @@
 import CoreServices
-import DahliaMeetingAccess
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -42,7 +44,8 @@ import GRDB
             let second = try insertMeeting(
                 project: context.project,
                 summaryRelativePath: "Project/Second.md",
-                repository: context.repository
+                repository: context.repository,
+                database: context.database
             )
             let projectURL = context.workspaceURL.appending(path: "Project", directoryHint: .isDirectory)
             let firstOld = projectURL.appending(path: "First.md")
@@ -78,7 +81,7 @@ import GRDB
             let renamedURL = context.workspaceURL.appending(path: "Project/Renamed.md")
             try Data("Summary".utf8).write(to: originalURL, options: .atomic)
             try FileManager.default.moveItem(at: originalURL, to: renamedURL)
-            try context.repository.dbQueue.write { db in
+            try context.database.dbQueue.write { db in
                 try db.execute(sql: """
                 CREATE TRIGGER fail_summary_path_update
                 BEFORE UPDATE ON summary_exports
@@ -94,7 +97,7 @@ import GRDB
                 paths: [originalURL.path, renamedURL.path],
                 flags: [renameFlag, renameFlag]
             )
-            try context.repository.dbQueue.write { db in
+            try context.database.dbQueue.write { db in
                 try db.execute(sql: "DROP TRIGGER fail_summary_path_update")
             }
             context.syncService.handleEvents(
@@ -177,7 +180,8 @@ import GRDB
             let second = try insertMeeting(
                 project: secondProject,
                 summaryRelativePath: "Second/Summary.md",
-                repository: context.repository
+                repository: context.repository,
+                database: context.database
             )
             let firstOld = context.workspaceURL.appending(path: "First", directoryHint: .isDirectory)
             let secondOld = secondProjectURL
@@ -270,12 +274,13 @@ import GRDB
 
             return TestContext(
                 workspaceURL: workspaceURL,
+                database: manager,
                 repository: repository,
                 project: project,
                 meeting: meeting,
-                syncService: WorkspaceSyncService(
+                syncService: SummaryExportFileWatcher(
                     workspaceURL: workspaceURL,
-                    dbQueue: manager.dbQueue,
+                    dbQueue: manager.dataStore,
                     workspaceId: workspace.id,
                     maximumEventRetryAttempts: maximumEventRetryAttempts
                 )
@@ -285,7 +290,8 @@ import GRDB
         private func insertMeeting(
             project: ProjectRecord,
             summaryRelativePath: String,
-            repository: MeetingRepository
+            repository: MeetingRepository,
+            database: AppDatabaseManager
         ) throws -> MeetingRecord {
             let meeting = MeetingRecord(
                 id: .v7(),
@@ -295,7 +301,7 @@ import GRDB
                 createdAt: .now,
                 updatedAt: .now
             )
-            try repository.dbQueue.write { db in
+            try database.dbQueue.write { db in
                 try meeting.insert(db)
             }
             try repository.upsertSummary(
@@ -315,10 +321,11 @@ import GRDB
 
         private struct TestContext {
             let workspaceURL: URL
+            let database: AppDatabaseManager
             let repository: MeetingRepository
             let project: ProjectRecord
             let meeting: MeetingRecord
-            let syncService: WorkspaceSyncService
+            let syncService: SummaryExportFileWatcher
         }
     }
 #endif

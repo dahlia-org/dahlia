@@ -1,9 +1,13 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ChatHistoryTests {
         @Test
@@ -160,8 +164,12 @@
         @Test
         func indexingChatLeavesTheMeetingSearchRevisionUnchanged() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let store = ChatThreadStore(dbQueue: database.dbQueue)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             func count(_ sql: String) async throws -> Int? {
                 try await database.dbQueue.read { try Int.fetchOne($0, sql: sql) }
             }
@@ -171,7 +179,7 @@
             let record = thread()
             try store.createThread(record, items: [ChatHistoryCodec.user([.text("hello")])])
             try store.updateThread(id: record.id, title: "Renamed")
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(try await count("SELECT COUNT(*) FROM search_chat_documents") == 2)
             #expect(try await count("SELECT COUNT(*) FROM search_chat_documents_fts WHERE search_chat_documents_fts MATCH 'hello'") == 1)
             // Meeting ranks depend on the whole table's statistics, so chat postings never enter it.
@@ -210,10 +218,10 @@
             let databricks = DatabricksConnection(id: .v7(), host: "https://example.cloud.databricks.com")
             let signedOut = thread(accountID: databricks.id.uuidString.lowercased())
             try await database.dbQueue.write { db in
-                try DahliaAccountConnectionRecord(databricks, createdAt: .now).insert(db)
+                try ProviderAccountRecord(databricks, createdAt: .now).insert(db)
             }
             try store.createThread(signedOut)
-            _ = try await database.dbQueue.write { try DahliaAccountConnectionRecord.deleteOne($0, key: databricks.id) }
+            _ = try await database.dbQueue.write { try ProviderAccountRecord.deleteOne($0, key: databricks.id) }
             #expect(try store.thread(id: signedOut.id, accountID: signedOut.accountID).id == signedOut.id)
         }
 
@@ -271,12 +279,16 @@
         @Test
         func backupContainsNoChatRecordsOrSearchPostings() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { try workspace.insert($0) }
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             let record = thread()
             try store.createThread(record, items: [ChatHistoryCodec.user([.text("privatechatsecret")])])
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let root = URL.temporaryDirectory.appending(path: "chat-backup-\(UUID.v7())")
             defer { try? FileManager.default.removeItem(at: root) }
             let generation = try await BackupService(dbQueue: database.dbQueue, applicationSupportURL: root)
@@ -297,6 +309,10 @@
         @Test
         func searchUsesMessageTextAndScopesAndRebuildsChats() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Search", createdAt: .now, lastOpenedAt: .now)
             let otherWorkspace = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { db in try workspace.insert(db)
@@ -318,35 +334,35 @@
                     .object(["type": .string("tool_result"), "result": .string("hiddentooloutput")]),
                 ])
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let queue = database.dbQueue
-            let page = try await MeetingRepository.searchChatPage(
+            let page = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "uniquemessage"),
                 dbQueue: queue
             )
             #expect(Set(page.threads.map(\.id)) == [one.id, other.id])
-            let japanese = try await MeetingRepository.searchChatPage(
+            let japanese = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "日本語"),
                 dbQueue: queue
             )
             #expect(Set(japanese.threads.map(\.id)) == [one.id, other.id])
             for text in ["hiddenreasoning", "hiddentooloutput"] {
-                #expect(try await MeetingRepository.searchChatPage(
+                #expect(try await SearchQueryService.searchChatPage(
                     accountID: "local",
                     criteria: .init(text: text),
                     dbQueue: queue
                 ).threads.isEmpty)
             }
-            try await database.searchIndexer.requestRebuild()
-            #expect(try await MeetingRepository.searchChatPage(
+            try await searchIndexer.requestRebuild()
+            #expect(try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "assistantresponse"),
                 dbQueue: queue
             ).threads.map(\.id).sorted() == [one.id, other.id].sorted())
             try store.deleteThread(id: one.id)
-            #expect(try await MeetingRepository.searchChatPage(
+            #expect(try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "uniquemessage"),
                 dbQueue: queue
@@ -355,6 +371,10 @@
 
         @Test func agentSearchScopesMatchesBeforePagination() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let store = ChatThreadStore(dbQueue: database.dbQueue)
             var ordinary = thread()
             ordinary.title = "scopedneedle"
@@ -371,21 +391,21 @@
                 record.updatedAt = Date(timeIntervalSince1970: Double(index))
                 try store.createThread(record)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             for query in ["", "scopedneedle"] {
-                let first = try await MeetingRepository.searchChatPage(
+                let first = try await SearchQueryService.searchChatPage(
                     accountID: "local", criteria: .init(text: query), limit: 1,
                     callerAgentID: "own", topLevelOnly: true, dbQueue: database.dbQueue
                 )
                 #expect(first.threads.map(\.id) == [own.id])
                 #expect(first.hasMore)
-                let last = try await MeetingRepository.searchChatPage(
+                let last = try await SearchQueryService.searchChatPage(
                     accountID: "local", criteria: .init(text: query), offset: 1, limit: 1,
                     callerAgentID: "own", topLevelOnly: true, dbQueue: database.dbQueue
                 )
                 #expect(last.threads.map(\.id) == [ordinary.id])
                 #expect(!last.hasMore)
-                let unscoped = try await MeetingRepository.searchChatPage(
+                let unscoped = try await SearchQueryService.searchChatPage(
                     accountID: "local", criteria: .init(text: query), dbQueue: database.dbQueue
                 )
                 #expect(Set(unscoped.threads.map(\.id)) == [ordinary.id, own.id, hidden.id, child.id])
@@ -395,6 +415,10 @@
         @Test
         func searchLeavesChatsOutOfProjectAndTagFiltersAndRespectsDates() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Filters", createdAt: .now, lastOpenedAt: .now)
             let parent = ProjectRecord(id: .v7(), workspaceId: workspace.id, path: "Parent", createdAt: .now)
             let child = ProjectRecord(
@@ -415,34 +439,34 @@
             let other = thread()
             try store.createThread(attached, items: [ChatHistoryCodec.user([.text("filterword")])])
             try store.createThread(other, items: [ChatHistoryCodec.user([.text("filterword")])])
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let queue = database.dbQueue
-            let filtered = try await MeetingRepository.searchChatPage(
+            let filtered = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword", projectIDs: [parent.id]),
                 dbQueue: queue
             )
             #expect(filtered.threads.isEmpty)
-            let tagged = try await MeetingRepository.searchChatPage(
+            let tagged = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword", tagIDs: [1]),
                 dbQueue: queue
             )
             #expect(tagged.threads.isEmpty)
-            let future = try await MeetingRepository.searchChatPage(
+            let future = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword", startDate: Date().addingTimeInterval(86400)),
                 dbQueue: queue
             )
             #expect(future.threads.isEmpty)
-            let first = try await MeetingRepository.searchChatPage(
+            let first = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword"),
                 limit: 1,
                 dbQueue: queue
             )
             #expect(first.hasMore)
-            let second = try await MeetingRepository.searchChatPage(
+            let second = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "filterword"),
                 offset: 1,

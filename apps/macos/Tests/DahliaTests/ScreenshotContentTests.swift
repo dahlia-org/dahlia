@@ -1,11 +1,13 @@
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct ScreenshotContentTests {

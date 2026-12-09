@@ -1,14 +1,19 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaAI
+    @testable import DahliaUI
 
     @MainActor
     struct DahliaBotPanelModelTests {
         @Test func openingSettingsSelectsTheTargetAndTabWithoutAView() {
-            let panel = DahliaBotPanelModel()
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             // The root owns this model before the panel's view exists, and across its recreation.
             panel.open(agentID: "first", tab: .settings)
             #expect(panel.agentID == "first" && panel.tab == .settings)
@@ -29,7 +34,11 @@
         }
 
         private func model(_ loader: TaskPageLoader) throws -> DahliaBotPanelModel {
-            let model = DahliaBotPanelModel(loadTasks: { _, limit in try await loader.load(limit: limit) })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadTasks: { _, limit in try await loader.load(limit: limit) }
+            )
             model.agentID = "agent"
             return model
         }
@@ -84,11 +93,15 @@
             } else {
                 registrationWrite = nil
             }
-            let model = DahliaBotPanelModel(loadTasks: { _, limit in try inbox.tasks(limit: limit) })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadTasks: { _, limit in try inbox.tasks(limit: limit) }
+            )
             model.agentID = inbox.agentID
-            let agents = AgentsModel()
-            let observing = Task { await model.observeInbox(in: queue) }
-            let observingCounts = Task { await agents.observeOpenItems(in: queue) }
+            let agents = AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
+            let observing = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
+            let observingCounts = Task { await agents.observeOpenItems(in: AgentInboxService(dbQueue: queue)) }
             defer {
                 observing.cancel()
                 observingCounts.cancel()
@@ -104,7 +117,7 @@
                 _ = try await Task.detached { try inbox.dismiss(itemID: registrationItem.id, revision: registrationItem.revision) }.value
                 #expect(await pollUntil { model.items.isEmpty && agents.openItems[inbox.agentID] == 0 })
             }
-            let observingTasks = Task { await model.observeTasks(in: queue) }
+            let observingTasks = Task { await model.observeTasks(in: AgentInboxService(dbQueue: queue)) }
             defer { observingTasks.cancel() }
 
             let item = try await Task.detached { try inbox.createItem(kind: "report", title: "Saved") }.value
@@ -143,10 +156,14 @@
                 return (queue, AgentInboxService(dbQueue: queue, agentID: agent.id))
             }.value
             let loader = TaskPageLoader(following: [])
-            let model = DahliaBotPanelModel(loadTasks: { _, limit in try await loader.load(limit: limit) })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadTasks: { _, limit in try await loader.load(limit: limit) }
+            )
             model.agentID = inbox.agentID
-            let observing = Task { await model.observeInbox(in: queue) }
-            let observingTasks = Task { await model.observeTasks(in: queue) }
+            let observing = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
+            let observingTasks = Task { await model.observeTasks(in: AgentInboxService(dbQueue: queue)) }
             defer { observing.cancel()
                 observingTasks.cancel()
             }
@@ -166,7 +183,7 @@
             let queue = try await Task.detached { try AppDatabaseManager(path: ":memory:").dbQueue }.value
             let loader = TaskPageLoader(following: [])
             let model = try model(loader)
-            let observing = Task { await model.observeTasks(in: queue) }
+            let observing = Task { await model.observeTasks(in: AgentInboxService(dbQueue: queue)) }
             try #require(await pollUntil { await loader.requestCount == 1 })
             observing.cancel()
             await loader.releaseFirst([task("cancelled")])
@@ -185,16 +202,16 @@
                 }
                 return (queue, inbox)
             }.value
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.agentID = inbox.agentID
-            let first = Task { await model.observeInbox(in: queue) }
+            let first = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
             try #require(await pollUntil { model.items.count == DahliaBotPanelModel.inboxPage && model.hasMoreItems })
             let initialID = model.inboxObservationID
             model.loadMoreItems()
             #expect(model.inboxObservationID != initialID)
             first.cancel()
             await first.value
-            let next = Task { await model.observeInbox(in: queue) }
+            let next = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
             defer { next.cancel() }
             #expect(await pollUntil { model.items.count == DahliaBotPanelModel.inboxPage + 1 && !model.hasMoreItems })
             model.agentID = nil
@@ -208,15 +225,18 @@
             let settings = AgentMCPSettings(providers: [remote, accountProvider], servers: [
                 AgentMCPServer(id: .v7(), name: "slack", providerID: accountProvider.id, service: "system.ai.slack"),
             ])
-            let service = PiChatService(mcpSettings: {
+            let runtime = PiRuntimeService(directory: ProviderAccountDirectory(connections: [account]))
+            let service = ChatSessionEngine(runtime: runtime, mcpSettings: {
                 #expect(!Thread.isMainThread)
                 return settings
             })
-            let snapshot = await ProviderAccountDirectory.$connections.withValue([account]) {
-                await service.loadBotConnectors()
-            }
+            let snapshot = await service.orchestrator.loadBotConnectors()
             #expect(snapshot.providers.map(\.id) == [accountProvider.id, remote.id])
-            let model = DahliaBotPanelModel(loadConnectorSettings: { snapshot })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadConnectorSettings: { snapshot }
+            )
             await model.refreshConnectors()
             #expect(model.servers == ["slack"])
             #expect(model.choiceName("slack") == "slack (account.example.com)")
@@ -225,7 +245,11 @@
         @Test(arguments: [false, true])
         func connectorSnapshotsCannotPublishAfterSwitchingAgents(returnToOriginal: Bool) async throws {
             let loader = PendingConnectorSettings()
-            let model = DahliaBotPanelModel(loadConnectorSettings: { await loader.load() })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadConnectorSettings: { await loader.load() }
+            )
             model.agentID = "A"
             let loading = Task { await model.refreshConnectors() }
             try #require(await pollUntil { await loader.isPending })
@@ -242,6 +266,8 @@
         @Test func switchingAgentsWaitsForSavedModelChoicesAndSavesOnlyTheEditedPair() async throws {
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
                 loadAgent: { try await choices.load($0) },
                 saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) },
                 saveSmartRouting: { try await choices.save($0, smartRouting: $1) },
@@ -304,6 +330,8 @@
         func stalePanelEffortEditPreservesAnExternalModelAndRefreshes(use: AgentSettings.ModelUse) async throws {
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
                 loadAgent: { try await choices.load($0) },
                 saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) }
             )
@@ -328,6 +356,8 @@
         @Test func modelRefreshCannotRevertAChoiceWhoseSaveIsPending() async throws {
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
                 loadAgent: { try await choices.load($0) },
                 saveAgentModel: { try await choices.save($0, use: $1, model: $2.model, effort: $2.effort, expected: $3) }
             )
@@ -346,6 +376,8 @@
         @Test func languageUsesSettingsLoadingAndRejectsAnOlderRefresh() async throws {
             let choices = ModelChoiceFixture()
             let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
                 loadAgent: { try await choices.load($0) },
                 saveLanguage: { try await choices.save($0, language: $1) }
             )
@@ -376,7 +408,11 @@
 
         @Test func failedModelSettingsLoadStaysDisabledAndCanRetry() async throws {
             let choices = ModelChoiceFixture()
-            let model = DahliaBotPanelModel(loadAgent: { try await choices.load($0) })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                loadAgent: { try await choices.load($0) }
+            )
             model.agentID = "B"
             await choices.holdNextLoad()
             let loading = Task { try await model.refreshSettings() }
@@ -484,7 +520,11 @@
         @Test(arguments: [false, true], SelectionChange.allCases)
         func soulSaveCannotPublishAfterSwitchingAgent(fails: Bool, change: SelectionChange) async throws {
             let writer = PendingSoulSave()
-            let model = DahliaBotPanelModel(saveSoulFile: { _, _ in try await writer.save() })
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: PiRuntimeService()),
+                runtime: PiRuntimeService(),
+                saveSoulFile: { _, _ in try await writer.save() }
+            )
             model.agentID = "A"
             model.soulDraft = "A saved guidance"
             let pending = Task { await model.saveSoul() }

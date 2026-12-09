@@ -1,6 +1,11 @@
+import DahliaFoundation
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaProviderAccounts
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -106,13 +111,16 @@ import Synchronization
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let launches = TestPiRuntime.LaunchLog()
             let runtime = PiRuntimeService(
+                directory: TestProviderAccounts.directory,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
                 configurationReadiness: { true }, launcher: { options, _ in
                     launches.append(options)
                     return TestPiTransport()
                 }, collector: collector, prepareTelemetry: { _ in
                     preparing.continuation.yield(())
-                    for await _ in resume.stream { break }
+                    for await _ in resume.stream {
+                        break
+                    }
                     return grant
                 }
             )
@@ -121,7 +129,9 @@ import Synchronization
                     mode: mode, cwd: pi.rootURL, privateSystemPrompt: "Private summary", privateAppendedSystemPrompt: "Private profile"
                 ))
             }
-            for await _ in preparing.stream { break }
+            for await _ in preparing.stream {
+                break
+            }
             if shutdown { await runtime.shutdown() } else { connecting.cancel() }
             resume.continuation.yield(())
             await #expect(throws: CancellationError.self) { _ = try await connecting.value }
@@ -236,7 +246,7 @@ import Synchronization
             await collector.revoke(summary.secret)
             collector.setContent(.userPrompts, isOn: false)
             collector.setContent(.userPrompts, isOn: true)
-            #expect(!(await collector.isCurrentChatLaunch(secret: chat.secret)))
+            #expect(await !(collector.isCurrentChatLaunch(secret: chat.secret)))
             #expect(await collector.receive(.traces, authorization: "Bearer \(chat.secret)", body: Data("old launch".utf8)) == 200)
             let next = try #require(await collector.piLaunch(mode: "chat", profile: "interactive", managedPi: false))
             #expect(await collector.isCurrentChatLaunch(secret: next.secret))
@@ -481,18 +491,18 @@ import Synchronization
         func threadToolsCarryOnlyAW3CTraceparent() {
             let valid = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
             let generation = UUID()
-            let context = PiChatService.traceparent([
+            let context = ChatSessionEngine.traceparent([
                 "traceparent": .string(valid), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
             ])
             #expect(context?.traceparent == valid)
             #expect(context?.generation == generation)
-            #expect(PiChatService.traceparent(["traceparent": .string(valid)]) == nil)
+            #expect(ChatSessionEngine.traceparent(["traceparent": .string(valid)]) == nil)
             for value in ["", "00-xyz", valid + " ", "00-0AF7651916CD43DD8448EB211C80319C-B7AD6B7169203331-01"] {
-                #expect(PiChatService.traceparent([
+                #expect(ChatSessionEngine.traceparent([
                     "traceparent": .string(value), PiRuntimeService.traceGenerationKey: .string(generation.uuidString),
                 ]) == nil)
             }
-            #expect(PiChatService.traceparent([:]) == nil)
+            #expect(ChatSessionEngine.traceparent([:]) == nil)
         }
     }
 

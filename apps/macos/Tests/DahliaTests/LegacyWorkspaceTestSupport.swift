@@ -1,5 +1,8 @@
+import DahliaFoundation
+import DahliaStorage
 import GRDB
 @testable import Dahlia
+@testable import DahliaUI
 
 func insertLegacyWorkspace(_ workspace: WorkspaceRecord, in db: Database) throws {
     let table = try db.tableExists("workspaces") ? "workspaces" : "vaults"

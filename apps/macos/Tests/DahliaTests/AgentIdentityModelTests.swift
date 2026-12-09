@@ -1,5 +1,9 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
@@ -13,12 +17,12 @@
             let store = try await Task.detached {
                 try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
             }.value
-            let service = PiChatService(
+            let service = ChatSessionEngine(
                 runtime: runtime.service, historyStore: store,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
             )
-            let original = try await service.createAgent(name: "Original", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
-            let other = try await service.createAgent(name: "Other", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
+            let original = try await service.orchestrator.createAgent(name: "Original", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
+            let other = try await service.orchestrator.createAgent(name: "Other", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
             let owner = AgentsModel(service: service)
             let identity = owner.identity(for: original)
             identity.name = String(repeating: "x", count: 81)
@@ -78,7 +82,7 @@
 
         @Test
         func windowOwnerReusesEachAgentsIdentityAcrossNavigation() {
-            let owner = AgentsModel()
+            let owner = AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
             let original = agent()
             let first = owner.identity(for: original)
             let other = owner.identity(for: agent("Other"))
@@ -118,7 +122,7 @@
             let model = AgentIdentityModel(agent: saved) { name, avatar, color in
                 attemptedNames.append(name)
                 do {
-                    saved.name = try PiChatService.agentName(name)
+                    saved.name = try AgentOrchestrator.agentName(name)
                     saved.avatar = avatar
                     saved.color = color
                     return (saved, nil)

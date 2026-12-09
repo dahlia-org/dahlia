@@ -1,8 +1,10 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -21,12 +23,12 @@ import GRDB
                 try SummaryContent(meetingId: meetingID, title: "Original", document: original, createdAt: date).insert(db)
             }
             try AppDatabaseManager.migrator.migrate(queue)
-            let page = try await SummaryHistoryService().page(meetingID: meetingID, dbQueue: queue)
+            let page = try await SummaryHistoryStore(database: queue).page(meetingID: meetingID)
             #expect(page.items.map(\.version) == [1])
             #expect(page.currentVersion == 1)
             #expect(page.items.first?.savedAt == date)
             #expect(page.items.first?.metadata?.request.model == "old-model")
-            let loaded = try await SummaryHistoryService().document(meetingID: meetingID, version: 1, dbQueue: queue)
+            let loaded = try await SummaryHistoryStore(database: queue).document(meetingID: meetingID, version: 1)
             #expect(try loaded.databaseJSONString() == original)
             #expect(try await queue.read { try SummaryContent.fetchOne($0, key: meetingID)?.document } == original)
         }
@@ -46,21 +48,21 @@ import GRDB
             try await queue.write { db in
                 try db.execute(sql: "UPDATE summary_bodies SET document = ? WHERE meetingId = ?", arguments: [corrected, meetingID])
             }
-            let service = SummaryHistoryService()
-            let page = try await service.page(meetingID: meetingID, dbQueue: queue)
+            let service = SummaryHistoryStore(database: queue)
+            let page = try await service.page(meetingID: meetingID)
             #expect(page.items.map(\.version) == [3, 2, 1])
             #expect(page.items.map(\.title) == ["Corrected", "Second", "First"])
             #expect(page.items.map { $0.metadata?.request.model } == [nil, "second-model", "first-model"])
-            #expect(try await service.document(meetingID: meetingID, version: 1, dbQueue: queue).title == "First")
+            #expect(try await service.document(meetingID: meetingID, version: 1).title == "First")
             #expect(try await queue.read { try SummaryContent.fetchOne($0, key: meetingID)?.document } == corrected)
             let history = SummaryHistoryModel()
-            await history.load(meetingID: meetingID, dbQueue: queue)
+            await history.load(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             history.selectedVersion = 1
-            await history.select(meetingID: meetingID, dbQueue: queue)
+            await history.select(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(history.document?.title == "First")
             history.selectedVersion = 2
             #expect(history.document == nil)
-            await history.select(meetingID: meetingID, dbQueue: queue)
+            await history.select(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(history.document?.title == "Second")
             history.selectedVersion = nil
             #expect(history.document == nil)
@@ -92,9 +94,9 @@ import GRDB
                     throw Rollback()
                 }
             } catch is Rollback {}
-            let service = SummaryHistoryService()
-            let first = try await service.page(meetingID: meetingID, dbQueue: queue)
-            let next = try await service.page(meetingID: meetingID, dbQueue: queue, before: first.nextCursor)
+            let service = SummaryHistoryStore(database: queue)
+            let first = try await service.page(meetingID: meetingID)
+            let next = try await service.page(meetingID: meetingID, before: first.nextCursor)
             #expect(first.items.map(\.version) == Array((4 ... 23).reversed()))
             #expect(next.items.map(\.version) == [3, 2, 1])
             #expect(next.nextCursor == nil)
@@ -115,21 +117,21 @@ import GRDB
             }
             let history = SummaryHistoryModel()
             history.selectedVersion = 1
-            await history.select(meetingID: meetingID, dbQueue: queue)
-            let promoted = await history.promote(meetingID: meetingID, dbQueue: queue)
+            await history.select(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
+            let promoted = await history.promote(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(promoted == original)
             #expect(history.selectedVersion == nil)
             #expect(!history.isPromoting)
             #expect(history.error == nil)
-            let service = SummaryHistoryService()
+            let service = SummaryHistoryStore(database: queue)
             // Promotion moves the current marker instead of recording the same body again.
-            let page = try await service.page(meetingID: meetingID, dbQueue: queue)
+            let page = try await service.page(meetingID: meetingID)
             #expect(page.items.map(\.version) == [2, 1])
             #expect(page.currentVersion == 1)
             #expect(history.currentVersion == 1)
-            await history.load(meetingID: meetingID, dbQueue: queue)
+            await history.load(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(history.currentVersion == 1)
-            #expect(try await service.document(meetingID: meetingID, version: 2, dbQueue: queue) == current)
+            #expect(try await service.document(meetingID: meetingID, version: 2) == current)
             try await queue.read { db in
                 let summary = try #require(try SummaryContent.fetchOne(db, key: meetingID))
                 #expect(try summary.loadDocument() == original)
@@ -139,19 +141,19 @@ import GRDB
                 #expect(try SummaryExportRecord.filter(Column("meetingId") == meetingID).fetchCount(db) == 0)
                 #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM sync_operations") == 0)
             }
-            try await service.promote(meetingID: meetingID, version: 2, dbQueue: queue)
+            try await service.promote(meetingID: meetingID, version: 2)
             #expect(try await queue.read { try SummaryContent.fetchOne($0, key: meetingID)?.loadDocument() } == current)
             // A later edit becomes a new version even when promotion left an older version current.
-            try await service.promote(meetingID: meetingID, version: 1, dbQueue: queue)
+            try await service.promote(meetingID: meetingID, version: 1)
             let edited = try document("Edited", model: nil).databaseJSONString()
             try await queue.write { db in
                 try db.execute(sql: "UPDATE summary_bodies SET document = ? WHERE meetingId = ?", arguments: [edited, meetingID])
             }
-            let afterEdit = try await service.page(meetingID: meetingID, dbQueue: queue)
+            let afterEdit = try await service.page(meetingID: meetingID)
             #expect(afterEdit.items.map(\.version) == [3, 2, 1])
             #expect(afterEdit.currentVersion == 3)
-            try await service.promote(meetingID: meetingID, version: 2, dbQueue: queue)
-            let reversed = try await service.page(meetingID: meetingID, dbQueue: queue)
+            try await service.promote(meetingID: meetingID, version: 2)
+            let reversed = try await service.page(meetingID: meetingID)
             #expect(reversed.items.map(\.version) == [3, 2, 1])
             #expect(reversed.currentVersion == 2)
         }
@@ -162,15 +164,15 @@ import GRDB
             let meetingID = try seed(queue)
             try await queue.write { try $0.execute(sql: "ALTER TABLE summary_versions RENAME TO unavailable_versions") }
             let history = SummaryHistoryModel()
-            await history.load(meetingID: meetingID, dbQueue: queue)
+            await history.load(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(history.error == nil)
             #expect(history.isUnavailable)
             #expect(!history.isLoading)
-            await history.load(meetingID: meetingID, dbQueue: queue, more: true)
+            await history.load(meetingID: meetingID, store: SummaryHistoryStore(database: queue), more: true)
             #expect(history.error != nil)
             // Retrying the first page after the source recovers clears the unavailable state.
             try await queue.write { try $0.execute(sql: "ALTER TABLE unavailable_versions RENAME TO summary_versions") }
-            await history.load(meetingID: meetingID, dbQueue: queue)
+            await history.load(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             #expect(!history.isUnavailable)
             #expect(history.error == nil)
         }
@@ -189,9 +191,9 @@ import GRDB
                 try SummaryExportRecord.setURL("vault://Current.md", meetingId: meetingID, type: .workspace, in: db)
             }
             await #expect(throws: TextContentError.changed) {
-                try await SummaryHistoryService().promote(meetingID: meetingID, version: 1, dbQueue: queue)
+                try await SummaryHistoryStore(database: queue).promote(meetingID: meetingID, version: 1)
             }
-            let page = try await SummaryHistoryService().page(meetingID: meetingID, dbQueue: queue)
+            let page = try await SummaryHistoryStore(database: queue).page(meetingID: meetingID)
             #expect(page.items.map(\.version) == [2, 1])
             #expect(page.currentVersion == 2)
             try await queue.read { db throws in
@@ -213,11 +215,11 @@ import GRDB
             #expect(try await queue.read { try SummaryContent.fetchOne($0, key: meetingID)?.document } == latest)
             let history = SummaryHistoryModel()
             history.selectedVersion = 1
-            await history.select(meetingID: meetingID, dbQueue: queue)
+            await history.select(meetingID: meetingID, store: SummaryHistoryStore(database: queue))
             try await queue.write { db in
                 try db.execute(sql: "DELETE FROM summaries WHERE meetingId = ?", arguments: [meetingID])
             }
-            #expect(await history.promote(meetingID: meetingID, dbQueue: queue) == nil)
+            #expect(await history.promote(meetingID: meetingID, store: SummaryHistoryStore(database: queue)) == nil)
             #expect(history.selectedVersion == 1)
             #expect(history.document?.title == "Old")
             #expect(history.error != nil)

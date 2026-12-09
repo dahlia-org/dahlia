@@ -1,3 +1,7 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -22,7 +26,7 @@
                     savedNames.append(name)
                     var saved = agent
                     do {
-                        saved.name = try PiChatService.agentName(name)
+                        saved.name = try AgentOrchestrator.agentName(name)
                         saved.avatar = avatar
                         saved.color = color
                         return (saved, nil)

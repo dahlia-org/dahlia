@@ -1,9 +1,13 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct WorkspaceManagementModelTests {
@@ -47,7 +51,7 @@
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
             let source = try #require(await model.createWorkspace(named: "Keep local"))
-            let account = DahliaAccountConnectionRecord(
+            let account = ProviderAccountRecord(
                 DatabricksConnection(id: .v7(), host: "https://new.example.com"), createdAt: .now
             )
             try await database.dbQueue.write { try account.insert($0) }
@@ -56,15 +60,22 @@
             defer { defaults.removePersistentDomain(forName: suite) }
             let settings = WorkspaceAISettingsModel(
                 setupDefaults: defaults, activateRuntime: { _ in },
-                databricksService: DatabricksOAuthService(storage: DatabricksTestStorage().storage)
+                databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
             )
-            settings.configure(dbQueue: database.dbQueue)
+            settings.configure(dbQueue: database.dataStore)
 
             // A Databricks sign-in adds a provider account; the account opens the workspace it already has.
             #expect(await settings.accountWorkspace()?.id == source.id)
             let saved = try await MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspacesAsync()
             #expect(saved.map(\.id) == [source.id])
-            #expect(try await database.dbQueue.read { try UUID.fetchOne($0, sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?", arguments: [source.id]) } == nil)
+            let connectionID = try await database.dbQueue.read { db in
+                try UUID.fetchOne(
+                    db,
+                    sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?",
+                    arguments: [source.id]
+                )
+            }
+            #expect(connectionID == nil)
         }
 
         @Test
@@ -75,9 +86,9 @@
             defer { defaults.removePersistentDomain(forName: suite) }
             let settings = WorkspaceAISettingsModel(
                 setupDefaults: defaults, activateRuntime: { _ in },
-                databricksService: DatabricksOAuthService(storage: DatabricksTestStorage().storage)
+                databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
             )
-            settings.configure(dbQueue: database.dbQueue)
+            settings.configure(dbQueue: database.dataStore)
 
             let created = try #require(await settings.accountWorkspace())
             #expect(created.name == "Default")
@@ -92,7 +103,7 @@
             defer { try? FileManager.default.removeItem(at: folder) }
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
-            let account = DahliaAccountConnectionRecord(
+            let account = ProviderAccountRecord(
                 DatabricksConnection(id: .v7(), host: "https://dbc-1.cloud.databricks.com"), createdAt: .now
             )
             try await database.dbQueue.write { try account.insert($0) }
@@ -100,7 +111,14 @@
             let local = try #require(await model.createWorkspace(at: folder))
 
             #expect(await model.createWorkspace(at: folder)?.id == local.id)
-            #expect(try await database.dbQueue.read { try UUID.fetchOne($0, sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?", arguments: [local.id]) } == nil)
+            let connectionID = try await database.dbQueue.read { db in
+                try UUID.fetchOne(
+                    db,
+                    sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?",
+                    arguments: [local.id]
+                )
+            }
+            #expect(connectionID == nil)
         }
 
         @Test

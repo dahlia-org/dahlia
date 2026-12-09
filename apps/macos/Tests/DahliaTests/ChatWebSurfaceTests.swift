@@ -1,6 +1,10 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Testing
     import WebKit
     @testable import Dahlia
@@ -138,8 +142,8 @@
 
         @Test
         func chatAndAgentPromptsSayRepliesRenderAsCommonMark() {
-            #expect(PiChatService.systemPrompt.contains(PiChatService.markdownRule))
-            #expect(PiChatService.botSystemPrompt(name: "Agent").contains(PiChatService.markdownRule))
+            #expect(ChatPrompts.systemPrompt.contains(ChatPrompts.markdownRule))
+            #expect(ChatSessionEngine.botSystemPrompt(name: "Agent").contains(ChatPrompts.markdownRule))
         }
 
         // MARK: Page

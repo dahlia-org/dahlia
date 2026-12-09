@@ -1,6 +1,11 @@
 import AppKit
+import DahliaFoundation
+import DahliaProviderAccounts
 import Foundation
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -21,8 +26,9 @@ import Foundation
             }
             func store(_ id: UUID) -> GoogleCalendarStore {
                 GoogleCalendarStore(
+                    directory: TestProviderAccounts.directory,
                     signInProvider: SignIn(), provider: .databricks(connectionID: id), initiallyActive: false,
-                    apiClient: Client(), userDefaults: defaults
+                    apiClient: Client(), preferences: PreferencesStore(defaults: defaults)
                 )
             }
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
@@ -44,8 +50,20 @@ import Foundation
             defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).\(kind).\(firstID.uuidString)")
             defaults.set("[\"team\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).\(kind).\(secondID.uuidString)")
             let firstAPI = Client()
-            let first = GoogleCalendarStore(signInProvider: SignIn(), provider: firstRoute, apiClient: firstAPI, userDefaults: defaults)
-            let second = GoogleCalendarStore(signInProvider: SignIn(), provider: secondRoute, apiClient: Client(), userDefaults: defaults)
+            let first = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: SignIn(),
+                provider: firstRoute,
+                apiClient: firstAPI,
+                preferences: PreferencesStore(defaults: defaults)
+            )
+            let second = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: SignIn(),
+                provider: secondRoute,
+                apiClient: Client(),
+                preferences: PreferencesStore(defaults: defaults)
+            )
             await first.restoreSessionIfNeeded()
             await second.restoreSessionIfNeeded()
             #expect(first.selectedCalendarIDs == ["primary"])
@@ -63,11 +81,12 @@ import Foundation
             #expect(second.selectedCalendarIDs == ["team"])
             #expect(second.upcomingEvents.map(\.calendarID) == ["team"])
             let reopened = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: SignIn(),
                 provider: firstRoute,
                 initiallyActive: false,
                 apiClient: Client(),
-                userDefaults: defaults
+                preferences: PreferencesStore(defaults: defaults)
             )
             #expect(reopened.selectedCalendarIDs == ["primary"])
         }

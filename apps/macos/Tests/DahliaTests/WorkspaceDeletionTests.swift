@@ -1,10 +1,12 @@
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct WorkspaceDeletionTests {
@@ -27,7 +29,8 @@
                     try MeetingArtifactRecord(meetingId: fixture.meetingA, artifactId: artifactID, createdAt: .now).insert(db)
                 }
                 if rollsBack {
-                    try db.execute(sql: "CREATE TEMP TRIGGER fail_artifact_transfer BEFORE DELETE ON workspaces BEGIN SELECT RAISE(ABORT, 'test'); END")
+                    try db
+                        .execute(sql: "CREATE TEMP TRIGGER fail_artifact_transfer BEFORE DELETE ON workspaces BEGIN SELECT RAISE(ABORT, 'test'); END")
                 }
             }
             let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
@@ -53,7 +56,7 @@
         }
 
         @Test(arguments: [false, true])
-        func transferPreservesUnavailableContentAndRevisionState(rollsBack: Bool) async throws {
+        func transferPreservesMissingLocalBodies(rollsBack: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let source = WorkspaceRecord(id: .v7(), path: nil, name: "Source", createdAt: .now, lastOpenedAt: .now)
             let destination = WorkspaceRecord(id: .v7(), path: nil, name: "Destination", createdAt: .now, lastOpenedAt: .now)
@@ -62,15 +65,8 @@
                 try source.insert(db)
                 try destination.insert(db)
                 try meeting.insert(db)
-                for entity in ["transcript", "summary"] {
-                    try db.execute(sql: """
-                    INSERT INTO sync_content_state(workspace_id, entity, entityId, complete, contentCount, residentRevision)
-                    VALUES (?, ?, ?, 0, 4, 1)
-                    """, arguments: [source.id, entity, meeting.id])
-                    try db.execute(sql: """
-                    INSERT INTO sync_entity_state(workspace_id, entity, entityId, confirmedRevision) VALUES (?, ?, ?, 2)
-                    """, arguments: [source.id, entity, meeting.id])
-                }
+                try TranscriptSegmentRecord(id: .v7(), meetingId: meeting.id, startTime: .now).insert(db)
+                try SummaryRecord(meetingId: meeting.id, title: "Missing body", createdAt: .now).insert(db)
                 if rollsBack {
                     try db.execute(sql: "CREATE TEMP TRIGGER fail_delete BEFORE DELETE ON workspaces BEGIN SELECT RAISE(ABORT, 'test'); END")
                 }
@@ -86,12 +82,11 @@
                 for entity in [TextContentEntity.transcript, .summary] {
                     let availability = try TextContentAccess.availability(entity: entity, id: meeting.id, in: db)
                     #expect(availability.state == .missing)
-                    #expect(availability.revision == 1 && availability.latestRevision == 2)
+                    #expect(availability.revision == nil && availability.latestRevision == nil)
                     #expect(throws: TextContentError.incomplete) { try TextContentAccess.requireComplete(entity: entity, id: meeting.id, in: db) }
                 }
-                #expect(try UUID.fetchOne(db, sql: "SELECT workspace_id FROM sync_content_state LIMIT 1") == expected)
-                #expect(try UUID.fetchOne(db, sql: "SELECT workspace_id FROM sync_entity_state LIMIT 1") == expected)
-                #expect(try TextContentAccess.transcriptCount(meetingId: meeting.id, in: db) == 4)
+                #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.workspaceId == expected)
+                #expect(try TextContentAccess.transcriptCount(meetingId: meeting.id, in: db) == 1)
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
             }
         }

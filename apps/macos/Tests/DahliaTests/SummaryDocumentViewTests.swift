@@ -1,3 +1,4 @@
+import DahliaStorage
 #if canImport(Testing)
     import AppKit
     import CoreGraphics
@@ -5,7 +6,8 @@
     import Testing
     import UniformTypeIdentifiers
     @testable import Dahlia
-    @testable import DahliaRuntimeSupport
+    @testable import DahliaFoundation
+    @testable import DahliaUI
 
     @MainActor
     struct SummaryDocumentViewTests {

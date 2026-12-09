@@ -1,10 +1,13 @@
+import DahliaRecordingWorkflow
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct TranscriptVersionTests {
@@ -48,7 +51,7 @@
                     meetingId: fixture.meeting.id,
                     workspaceId: fixture.meeting.workspaceId,
                     number: 1,
-                    audioJSON: String(decoding: SyncJSON.encoder.encode(["mic": audio]), as: UTF8.self)
+                    audioJSON: String(decoding: StoredValueJSON.encoder.encode(["mic": audio]), as: UTF8.self)
                 ).insert(db)
             }
             let prepare = {
@@ -206,7 +209,7 @@
                 try TranscriptRecord.beginLive(session, in: db)
             }
             let writer = TranscriptPersistenceWriter(
-                dbQueue: fixture.database.dbQueue,
+                store: TranscriptWriteStore(database: fixture.database.dbQueue),
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
                 persistencePolicy: .streaming
@@ -228,7 +231,7 @@
                 try TranscriptRecord.beginLive(session, in: db)
             }
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 onStateChange: { _ in }
             )

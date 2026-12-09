@@ -1,15 +1,19 @@
+import DahliaAI
+import DahliaCapture
+import DahliaStorage
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     @preconcurrency import AVFoundation
     import Combine
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     import os
     import SwiftUI
     import Testing
     @testable import Dahlia
-    @testable import DahliaRuntimeSupport
+    @testable import DahliaDomain
+    @testable import DahliaFoundation
 
     struct RecordingSessionControllerTests {
         private struct PlanExpectation {
@@ -17,6 +21,29 @@
             let liveSubtitlesEnabled: Bool
             let recognizerCount: Int
             let recorderCount: Int
+        }
+
+        @Test
+        func activityLeaseCoversPreparationCaptureAndFinalization() async throws {
+            let activity = RecordingActivitySource()
+            let probe = RecordingRuntimeProbe()
+            let controller = RecordingSessionController(
+                captureFactory: FakeAudioCaptureFactory(probe: probe),
+                recognitionFactory: FakeRecognitionFactory(probe: probe), recordingActivity: activity
+            )
+            #expect(!activity.current.isActive)
+            try await controller.prepare(.init(
+                sessionId: .v7(), startedAt: .now,
+                plan: .init(finalMode: .realtime, liveSubtitlesEnabled: true),
+                locale: Locale(identifier: "ja_JP"), sources: [.init(source: .microphone)]
+            ), onEvent: { _ in }, onRuntimeFailure: { _, _, _ in })
+            #expect(activity.current.isActive)
+            _ = try await controller.startPrepared()
+            #expect(activity.current.isActive)
+            _ = try await controller.stop()
+            #expect(activity.current.isActive)
+            await controller.completeStop()
+            #expect(!activity.current.isActive)
         }
 
         @Test
@@ -178,8 +205,7 @@
                     ),
                     locale: Locale(identifier: "ja_JP"),
                     sources: [.init(source: .microphone)],
-                    dbQueue: DatabaseQueue(),
-                    meetingId: .v7(),
+
                     batchSampleRate: 16000
                 ),
                 onEvent: { _ in },
@@ -357,8 +383,7 @@
                     ),
                     locale: Locale(identifier: "ja_JP"),
                     sources: [.init(source: .microphone), .init(source: .system)],
-                    dbQueue: DatabaseQueue(),
-                    meetingId: .v7(),
+
                     batchSampleRate: 16000
                 ),
                 onEvent: { _ in },
@@ -563,8 +588,6 @@
                     plan: TranscriptionSessionPlan(finalMode: mode, liveSubtitlesEnabled: true),
                     locale: Locale(identifier: "ja_JP"),
                     sources: sources.map { .init(source: $0) },
-                    dbQueue: mode == .batch ? try DatabaseQueue() : nil,
-                    meetingId: mode == .batch ? .v7() : nil,
                     batchSampleRate: mode == .batch ? 16000 : nil
                 )
             }
@@ -638,8 +661,6 @@
                         .init(source: .microphone, forcesEchoCancellationForExternalMicrophone: forcesExternalMicrophoneEchoCancellation),
                         .init(source: .system),
                     ],
-                    dbQueue: mode == .batch ? try DatabaseQueue() : nil,
-                    meetingId: mode == .batch ? .v7() : nil,
                     batchSampleRate: mode == .batch ? 16000 : nil,
                     batchScheduler: mode == .batch ? scheduler : nil
                 ),
@@ -654,9 +675,7 @@
     }
 
     @MainActor
-    struct RecordingMeetingSyncObservationTests {
-
-    }
+    struct RecordingMeetingSyncObservationTests {}
 
     @MainActor
     struct RecordingStartWarningTests {
@@ -678,13 +697,15 @@
             let probe = RecordingRuntimeProbe()
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: RecordingSessionController(
                     captureFactory: FakeAudioCaptureFactory(probe: probe, failingSource: .system),
                     recognitionFactory: FakeRecognitionFactory(probe: probe),
                     batchRecordingFactory: FakeBatchFactory(probe: probe)
                 ),
                 audioHardwareQueryService: preflight.service(),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -697,21 +718,21 @@
             let navigation = MainWindowNavigation(openMainWindow: {})
             let origin: MainWindowLocation
             if hasDraft {
-                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
-                viewModel.updateDraftMeetingTitle("Keep this draft")
-                origin = .meetingDraft(try #require(viewModel.draftMeeting), noteText: "")
+                viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: nil)
+                viewModel.details.updateDraftMeetingTitle("Keep this draft")
+                origin = try .meetingDraft(#require(viewModel.details.draftMeeting), noteText: "")
             } else {
-                viewModel.currentMeetingId = savedID
+                viewModel.details.currentMeetingId = savedID
                 sidebar.selectMeeting(savedID)
                 origin = .meeting(savedID)
             }
             navigation.resetNavigationHistory(to: .chat)
             navigation.recordNavigation(to: origin)
-            let coordinator = RecordingCoordinator(
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel, sidebarViewModel: sidebar, mainWindowNavigation: navigation,
                 onRecordingDidStart: {}, onRecordingDidStop: {}
             )
-            let originalDraft = viewModel.draftMeeting
+            let originalDraft = viewModel.details.draftMeeting
             let originalSelection = sidebar.selectedMeetingIds
             let showList = {
                 if showsSchedule {
@@ -722,7 +743,7 @@
             }
             let startTask = Task {
                 await viewModel.startListening(
-                    dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                    dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                     projectId: nil, workspaceURL: nil, appendingTo: hasDraft ? nil : savedID
                 )
             }
@@ -744,8 +765,8 @@
             #expect(!showList())
             #expect(navigation.currentLocation == origin)
             #expect(sidebar.selectedMeetingIds == originalSelection)
-            #expect(viewModel.draftMeeting == originalDraft)
-            #expect(viewModel.currentMeetingId == (hasDraft ? nil : savedID))
+            #expect(viewModel.details.draftMeeting == originalDraft)
+            #expect(viewModel.details.currentMeetingId == (hasDraft ? nil : savedID))
             preflight.release.signal()
             await startTask.value
             #expect(!viewModel.isRecordingLifecycleBusy)
@@ -753,7 +774,7 @@
             #expect(viewModel.recordingStartFailures[originalDraft?.id ?? savedID] != nil)
             #expect(navigation.currentLocation == origin)
             #expect(sidebar.selectedMeetingIds == originalSelection)
-            #expect(viewModel.draftMeeting == originalDraft)
+            #expect(viewModel.details.draftMeeting == originalDraft)
             await navigation.goBack(validatingWith: { _ in true }, restoringWith: { _ in })
             #expect(navigation.currentLocation == .chat)
             #expect(!navigation.canGoBack)
@@ -762,8 +783,8 @@
             #expect(showList())
             #expect(navigation.currentLocation == (showsSchedule ? .upcomingSchedule : .unprocessedRecordings))
             #expect(sidebar.selectedMeetingIds.isEmpty)
-            #expect(viewModel.currentMeetingId == nil)
-            #expect(!viewModel.hasDraftMeeting)
+            #expect(viewModel.details.currentMeetingId == nil)
+            #expect(!viewModel.details.hasDraftMeeting)
         }
 
         @Test(arguments: [true, false])
@@ -776,14 +797,17 @@
             let sidebar = SidebarViewModel(settings: settings)
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
-            let viewModel = CaptionViewModel(
-                availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                availableInputDevicesProvider: { [] },
+                defaultInputDeviceIDProvider: { nil }
             )
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
-            viewModel.currentMeetingId = .v7()
-            sidebar.selectMeeting(try #require(viewModel.currentMeetingId))
-            let coordinator = RecordingCoordinator(
+            viewModel.details.currentMeetingId = .v7()
+            try sidebar.selectMeeting(#require(viewModel.details.currentMeetingId))
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel, sidebarViewModel: sidebar,
                 mainWindowNavigation: MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {}),
                 onRecordingDidStart: {}, onRecordingDidStop: {}
@@ -794,7 +818,7 @@
                 coordinator.startNewMeeting()
             }
             #expect(viewModel.isRecordingStartPending)
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
             #expect(sidebar.selectedMeetingIds.isEmpty)
             // Stop at preflight rather than opening live capture in this coordinator setup test.
             viewModel.isSystemAudioEnabled = false
@@ -815,9 +839,11 @@
             )
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: preflight.service(),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
@@ -830,39 +856,39 @@
                 endDate: Date(timeIntervalSince1970: 1_776_387_600),
                 isAllDay: false, conferenceURI: nil
             )
-            viewModel.beginDraftMeeting(from: event, dbQueue: database.dbQueue, workspaceURL: nil)
-            viewModel.updateDraftMeetingTitle("Before preflight")
-            let originalDraft = try #require(viewModel.draftMeeting)
+            viewModel.details.beginDraftMeeting(from: event, dbQueue: database.dataStore, workspaceURL: nil)
+            viewModel.details.updateDraftMeetingTitle("Before preflight")
+            let originalDraft = try #require(viewModel.details.draftMeeting)
             let startTask = Task {
                 await viewModel.startListening(
-                    dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                    dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                     projectId: nil, workspaceURL: nil
                 )
             }
             var preflightIterator = preflight.started.stream.makeAsyncIterator()
             _ = await preflightIterator.next()
             #expect(viewModel.isRecordingStartPending)
-            viewModel.updateDraftMeetingTitle("Renamed during preflight")
-            #expect(viewModel.materializeDraftMeeting() == nil)
+            viewModel.details.updateDraftMeetingTitle("Renamed during preflight")
+            #expect(await viewModel.details.materializeDraftMeeting() == nil)
             switch navigation {
             case "schedule":
-                viewModel.clearCurrentMeeting()
+                viewModel.details.clearCurrentMeeting()
             case "meeting":
-                viewModel.loadMeeting(
-                    .v7(), dbQueue: database.dbQueue, projectURL: nil, projectId: nil, workspaceURL: nil
+                viewModel.details.loadMeeting(
+                    .v7(), dbQueue: database.dataStore, projectURL: nil, projectId: nil, workspaceURL: nil
                 )
             case "draft-history":
-                viewModel.restoreDraftMeeting(originalDraft, noteText: "", dbQueue: database.dbQueue, workspaceURL: nil)
+                viewModel.details.restoreDraftMeeting(originalDraft, noteText: "", dbQueue: database.dataStore, workspaceURL: nil)
             default:
                 break
             }
-            #expect(viewModel.draftMeeting?.id == originalDraft.id)
-            #expect(viewModel.draftMeetingTitle == "Renamed during preflight")
+            #expect(viewModel.details.draftMeeting?.id == originalDraft.id)
+            #expect(viewModel.details.draftMeetingTitle == "Renamed during preflight")
             preflight.release.signal()
             await startTask.value
 
             #expect(viewModel.isListening)
-            let meetingID = try #require(viewModel.currentMeetingId)
+            let meetingID = try #require(viewModel.details.currentMeetingId)
             let meeting = try await database.dbQueue.read { try MeetingRecord.fetchOne($0, key: meetingID) }
             #expect(meeting?.name == "Renamed during preflight")
             #expect(meeting?.calendarEventIcalUid == event.icalUid)
@@ -881,29 +907,31 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
             if hasDraft {
-                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+                viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: nil)
             }
-            let draftID = viewModel.draftMeeting?.id
+            let draftID = viewModel.details.draftMeeting?.id
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil, usesDraftMeeting: usesDraft
             )
 
             #expect(await probe.actions.contains(.captureStart(.system)))
             #expect(!viewModel.isRecordingLifecycleBusy)
-            #expect(viewModel.currentMeetingId == nil)
-            #expect(viewModel.draftMeeting?.id == draftID)
+            #expect(viewModel.details.currentMeetingId == nil)
+            #expect(viewModel.details.draftMeeting?.id == draftID)
             #expect(try await database.dbQueue.read { try MeetingRecord.fetchCount($0) } == 0)
             let errorMeetingID = usesDraft ? draftID : nil
             #expect(viewModel.recordingStartFailures[errorMeetingID] == FakeRuntimeError.captureStart.localizedDescription)
@@ -938,30 +966,32 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
             viewModel.isSystemAudioEnabled = false
-            viewModel.currentMeetingId = firstID
+            viewModel.details.currentMeetingId = firstID
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil, appendingTo: firstID
             )
             let firstFailure = try #require(viewModel.recordingStartFailure)
-            viewModel.clearCurrentMeeting()
-            viewModel.currentMeetingId = secondID
+            viewModel.details.clearCurrentMeeting()
+            viewModel.details.currentMeetingId = secondID
             #expect(viewModel.recordingStartFailure == nil)
             #expect(viewModel.recordingStartFailures[nil] == nil)
             viewModel.dismissRecordingStartFailure()
             #expect(viewModel.recordingStartFailures[firstID] == firstFailure)
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil, appendingTo: secondID
             )
             #expect(viewModel.recordingStartFailure != nil)
@@ -973,18 +1003,18 @@
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil, appendingTo: secondID
             )
             #expect(viewModel.isListening)
             #expect(viewModel.recordingStartFailures[firstID] == firstFailure)
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
-            viewModel.clearCurrentMeeting()
-            viewModel.currentMeetingId = firstID
+            viewModel.details.clearCurrentMeeting()
+            viewModel.details.currentMeetingId = firstID
             #expect(viewModel.recordingStartFailure == firstFailure)
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil, appendingTo: firstID
             )
             #expect(viewModel.isListening)
@@ -1004,31 +1034,33 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = failsDuringCapture ? .device(42) : .none
             viewModel.isSystemAudioEnabled = false
             if hasDraft {
-                viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
+                viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: nil)
             }
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil
             )
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
             #expect(viewModel.recordingStartFailure != nil)
 
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
             viewModel.setErrorMessage("unrelated warning", meetingId: nil)
             await viewModel.startListening(
-                dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id,
+                dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id,
                 projectId: nil, workspaceURL: nil
             )
             #expect(viewModel.isListening)
@@ -1055,24 +1087,25 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .none
             viewModel.isSystemAudioEnabled = true
-            var activity: [Bool] = []
-            let observation = viewModel.recordingActivityPublisher.sink { activity.append($0) }
-            defer { observation.cancel() }
-            #expect(activity == [false])
+            var activity = viewModel.recordingActivity.updates().makeAsyncIterator()
+            #expect(await activity.next() == .idle)
             let reservation = try #require(viewModel.reserveRecordingStart())
-            #expect(activity == [false, true])
+            #expect(viewModel.recordingActivity.current == .active)
+            #expect(await activity.next() == .active)
             await viewModel.startListening(
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 workspaceId: workspace.id,
                 projectId: nil,
@@ -1081,19 +1114,20 @@
             )
             if stop != "start-failure" {
                 #expect(viewModel.isListening)
-                #expect(activity == [false, true])
+                #expect(viewModel.recordingActivity.current == .active)
                 if stop == "fatal" {
                     let fail = try #require(callbacks.unexpectedStops(for: .system).last)
                     fail(FakeRuntimeError.captureStop)
                 } else {
                     viewModel.stopListening()
                     #expect(viewModel.isFinalizingRecording)
-                    #expect(activity == [false, true])
+                    #expect(viewModel.recordingActivity.current == .active)
                 }
                 #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
             }
             #expect(!viewModel.isListening)
-            #expect(activity == [false, true, false])
+            #expect(viewModel.recordingActivity.current == .idle)
+            #expect(await activity.next() == .idle)
             #expect(await controller.snapshot() == nil)
         }
 
@@ -1113,18 +1147,20 @@
                 recognitionFactory: FakeRecognitionFactory(probe: probe, failureMode: .modelPreparation),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil },
                     inputVolumeStateProvider: { _ in nil }, inputVolumeSetter: { _, _ in false }
                 ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { _ in }
             )
             viewModel.microphoneSelection = .device(42)
             viewModel.isSystemAudioEnabled = true
-            viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: nil)
-            await viewModel.startListening(dbQueue: database.dbQueue, projectURL: nil, workspaceId: workspace.id, projectId: nil, workspaceURL: nil)
+            viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: nil)
+            await viewModel.startListening(dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id, projectId: nil, workspaceURL: nil)
 
             #expect(viewModel.isListening)
             #expect(!viewModel.isRecordingAudioSourceActive(.microphone))
@@ -1167,7 +1203,7 @@
     }
 
     private struct RecordingStartBannerFixture: View {
-        @ObservedObject var viewModel: CaptionViewModel
+        @Bindable var viewModel: RecordingStore
         let meetingID: UUID?
 
         var body: some View {
@@ -1491,9 +1527,6 @@
         let probe: RecordingRuntimeProbe
 
         func makeSession(
-            dbQueue _: any DatabaseWriter,
-            managedRootURL _: URL,
-            meetingId _: UUID,
             recordingSessionId _: UUID,
             recordingStartTime _: Date,
             sampleRate _: Double

@@ -63,7 +63,7 @@ disabled_rules:
   - trailing_comma          # SwiftFormat に任せる
   - multiple_closures_with_trailing_closure # SwiftUI の複数 ViewBuilder を優先
   - optional_data_string_conversion # JSONEncoder/Serialization の UTF-8 出力は非失敗で復元する
-  - superfluous_disable_command # ルール閾値の見直しで古い局所抑制を無効化しない
+  - superfluous_disable_command # 凍結した出荷済み migration 本文の既存注釈を保持する
 
 # ルールごとの設定
 line_length:
@@ -74,16 +74,16 @@ line_length:
   ignores_interpolated_strings: true
 
 type_body_length:
-  warning: 2900
-  error: 3000
+  warning: 400
+  error: 400
 
 file_length:
-  warning: 1810
-  error: 2000
+  warning: 600
+  error: 600
 
 function_body_length:
-  warning: 165
-  error: 200
+  warning: 80
+  error: 80
 
 function_parameter_count:
   warning: 9
@@ -133,7 +133,8 @@ large_tuple:
   error: 5
 
 cyclomatic_complexity:
-  warning: 21
-  error: 25
+  warning: 12
+  error: 12
+  ignores_case_statements: true
 
 reporter: xcode

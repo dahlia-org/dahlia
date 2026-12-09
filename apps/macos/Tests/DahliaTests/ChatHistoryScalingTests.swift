@@ -1,11 +1,15 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import SQLite3
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ChatHistoryScalingTests {
         @Test
@@ -91,7 +95,7 @@
                 db.trace { event in queries.withLock { $0.append(event.expandedDescription) } }
             }
             defer { try? queue.writeWithoutTransaction { $0.trace(nil) } }
-            let page = try await MeetingRepository.searchChatPage(
+            let page = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "common rareword"),
                 dbQueue: queue
@@ -113,6 +117,10 @@
         @Test
         func messageIndexingIsIncrementalAndSearchGroupsAcrossMessages() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let queue = database.dbQueue
             let store = ChatThreadStore(dbQueue: queue)
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Search", createdAt: .now, lastOpenedAt: .now)
@@ -125,11 +133,11 @@
                 updatedAt: .now
             )
             try store.createThread(thread, items: [ChatHistoryCodec.user([.text("alpha")]), ChatHistoryCodec.user([.text("beta alpha")])])
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let original = try await queue.read { try Set(Int64.fetchAll($0, sql: "SELECT id FROM search_chat_documents")) }
             #expect(original.count == 3)
             try store.appendItems(threadID: thread.id, items: [ChatHistoryCodec.user([.text("gamma")])])
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             // A new message adds one document and leaves the indexed ones in place.
             let updated = try await queue.read { try Set(Int64.fetchAll($0, sql: "SELECT id FROM search_chat_documents")) }
             #expect(updated.count == 4)
@@ -138,7 +146,7 @@
             #expect(try await queue
                 .read { try Int.fetchOne($0, sql: "SELECT count(*) FROM jobs_background WHERE targetKind IN ('chat', 'chatItem')") } == 0)
             for text in ["alpha", "alpha beta", "titletoken gamma beta", "beta gamma"] {
-                let page = try await MeetingRepository.searchChatPage(
+                let page = try await SearchQueryService.searchChatPage(
                     accountID: "local",
                     criteria: .init(text: text),
                     dbQueue: queue
@@ -147,22 +155,22 @@
                 #expect(!page.hasMore)
             }
             try store.updateThread(id: thread.id, title: "newtitle")
-            await database.searchIndexer.drain()
-            #expect(try await MeetingRepository.searchChatPage(
+            await searchIndexer.drain()
+            #expect(try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "newtitle beta"),
                 dbQueue: queue
             ).threads.count == 1)
-            #expect(try await MeetingRepository.searchChatPage(
+            #expect(try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "titletoken"),
                 dbQueue: queue
             ).threads.isEmpty)
-            try await database.searchIndexer.requestRebuild()
+            try await searchIndexer.requestRebuild()
             #expect(try await queue.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM search_chat_documents") } == 4)
             let betaItem = try #require(store.listItems(threadID: thread.id).first { $0.seq == 1 })
             _ = try await queue.write { try ChatItemRecord.deleteOne($0, key: betaItem.id) }
-            #expect(try await MeetingRepository.searchChatPage(
+            #expect(try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "beta"),
                 dbQueue: queue

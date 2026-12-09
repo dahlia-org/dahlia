@@ -1,12 +1,17 @@
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
-    // swiftlint:disable file_length
+
     @preconcurrency import AVFoundation
     import Foundation
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
-    // swiftlint:disable:next type_body_length
     struct TranscriptionEventPipelineTests {
         @Test
         func eventObserverReceivesEveryFinalizedEventWhenUILaneCompacts() async throws {
@@ -336,7 +341,7 @@
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func uiBacklogCompactsToReloadWhilePersistenceRemainsLossless() async throws {
             let uiGate = AsyncTestGate()
             let persistenceGate = AsyncTestGate()
@@ -586,7 +591,7 @@
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func suspendedUISinkDoesNotBlockAudioAcceptanceOrPersistence() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let rootURL = FileManager.default.temporaryDirectory
@@ -625,7 +630,7 @@
                 try session.insert(db)
             }
             let audioStore = try RecordingAudioStore(
-                dbQueue: database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: database.dbQueue),
                 managedRootURL: rootURL.appending(path: "Managed", directoryHint: .isDirectory),
                 configuration: RecordingAudioStore.Configuration(
                     targetSegmentDuration: .seconds(30),

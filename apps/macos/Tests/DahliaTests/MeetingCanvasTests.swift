@@ -1,11 +1,14 @@
 import AppKit
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 import SwiftUI
 import WebKit
 @testable import Dahlia
-@testable import DahliaMeetingAccess
+@testable import DahliaDomain
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -119,7 +122,7 @@ import WebKit
         ] }
 
         static func values(_ objects: [[String: Any]]) throws -> [JSONValue] {
-            try JSONDecoder().decode(Array<JSONValue>.self, from: JSONSerialization.data(withJSONObject: objects))
+            try JSONDecoder().decode([DahliaFoundation.JSONValue].self, from: JSONSerialization.data(withJSONObject: objects))
         }
 
         static func error(_ operations: [[String: Any]], on canvas: MeetingCanvas = MeetingCanvas()) throws -> String? {
@@ -620,11 +623,11 @@ import WebKit
         func initialMissingCanvasPublishesResolvedAbsenceAfterLoading() async throws {
             let fixture = try MeetingCanvasMCPTests.Fixture()
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(!model.isLoaded)
             #expect(await pollUntil { model.isLoaded })
             #expect(model.isLoaded && model.canvas == nil)
-            model.show(meetingID: fixture.meetingB, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingB, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(!model.isLoaded)
             #expect(await pollUntil { model.isLoaded })
             #expect(model.isLoaded && model.canvas == nil)
@@ -637,7 +640,7 @@ import WebKit
             let main = MeetingCanvasModel()
             let popup = MeetingCanvasModel()
             for model in [main, popup] {
-                model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+                model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
                 #expect(await pollUntil { model.isLoaded })
                 #expect(model.canvas?.blockIDs == ["a"])
             }
@@ -657,7 +660,7 @@ import WebKit
                 ).insert(db)
             }
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             let body = try String(decoding: MeetingCanvas(title: "Recreated").data(), as: UTF8.self)
             // Recreate immediately after DELETE commits, before the writer returns to the deletion task.
@@ -682,7 +685,7 @@ import WebKit
             let fixture = try MeetingCanvasMCPTests.Fixture()
             _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
             try repository.renameMeeting(id: fixture.meetingA, newName: "Renamed")
@@ -707,7 +710,7 @@ import WebKit
             }
             _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.canvas?.blockIDs == ["a"] })
             if parent == "project" {
                 _ = try repository.deleteProjectHierarchy(
@@ -726,7 +729,7 @@ import WebKit
             // Written while the meeting was not shown, as by an agent while the app was closed.
             _ = try MeetingCanvasMCPTests.update(server, fixture.meetingA, [MeetingCanvasMCPTests.label("before")])
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             #expect(model.canvas?.blockIDs == ["before"])
 
@@ -743,9 +746,9 @@ import WebKit
             let fixture = try MeetingCanvasMCPTests.Fixture()
             _ = try MeetingCanvasMCPTests.update(fixture.server(), fixture.meetingA, [MeetingCanvasMCPTests.label("a")])
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             let stale = model.loading
-            model.show(meetingID: fixture.meetingB, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingB, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(model.canvas == nil)
             await stale?.value
             #expect(await pollUntil { model.isLoaded })
@@ -928,8 +931,11 @@ import WebKit
                 defer: false
             )
             window.isReleasedWhenClosed = false
-            let hosting = NSHostingView(rootView: MeetingCanvasWindowView(meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
-                .dahliaSimpleWindowStyle())
+            let hosting = NSHostingView(rootView: MeetingCanvasWindowView(
+                meetingID: fixture.meetingA,
+                store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue)
+            )
+            .dahliaSimpleWindowStyle())
             window.contentView = hosting
             window.setContentSize(MeetingCanvasWindowView.defaultSize)
             window.makeKeyAndOrderFront(nil)

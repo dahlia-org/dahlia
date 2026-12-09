@@ -1,8 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
 #if canImport(Testing)
     import AppKit
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     @Suite(.serialized)

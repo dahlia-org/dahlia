@@ -1,11 +1,13 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     struct SummaryGenerationSourceTests {
         private static let archivedAudioJSON = """

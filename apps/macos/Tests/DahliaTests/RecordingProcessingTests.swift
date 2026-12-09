@@ -1,16 +1,25 @@
+import DahliaAI
+import DahliaRecordingWorkflow
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct RecordingProcessingTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test(arguments: RecordingProcessingMethod.allCases)
         func recordingCapturesWorkspaceDefaultsAndRoutesSummaryByOwnership(method: RecordingProcessingMethod) throws {
-            let appSettings = AppSettings.shared
+            let appSettings = testSettings
             let previous = (
                 appSettings.automaticTranscriptionLanguageDetectionEnabled,
                 appSettings.appLanguageScope,
@@ -29,8 +38,13 @@
             workspace.generationSettings.processing.remote.workflow = method == .audio ? .combined : .transcribeThenSummarize
             workspace.generationSettings.outputLanguage = .en
             workspace.generationSettings.automaticProcessing = false
-            let expected = AccountInferenceSettings(workspace: workspace).generationSettings(outputLanguage: .en)
-            let viewModel = CaptionViewModel()
+            let expected = AccountInferenceSettings(workspace: workspace, defaults: testSettings.preferences.defaults)
+                .generationSettings(outputLanguage: .en)
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.supportedLocales = [Locale(identifier: "en-US"), Locale(identifier: "fr-FR")]
             let processing = viewModel.processingSnapshot(
                 workspace: workspace,
@@ -41,7 +55,7 @@
             var restored = try JSONDecoder().decode(RecordingProcessing.self, from: JSONEncoder().encode(processing))
             restored.prepareRetry()
             #expect(restored.method == .transcript)
-            #expect(restored.usesServerSummary == false)
+            #expect(restored.summaryMode == .local)
             #expect(restored.workspaceSettings == expected)
             #expect(restored.generationSettings.workspacePreferences == expected)
             #expect(!restored.automatic && restored.liveDraft)
@@ -318,6 +332,57 @@
             )
         }
 
+        @Test(arguments: [false, true])
+        func domainSummaryCommitPreservesCapturedAndUnknownProcessingFields(cancelled: Bool) async throws {
+            let fixture = try BatchAudioTestFixture(name: "SummaryDomainCommit", endedAt: .now)
+            defer { fixture.removeFiles() }
+            var processing = Self.processing()
+            processing.stage = cancelled ? .cancelled : .failed
+            processing.error = "Previous attempt"
+            processing.failureDismissed = true
+            let captured = processing
+            try await fixture.database.dbQueue.write { db in
+                try captured.save(sessionID: fixture.session.id, in: db)
+                try db.execute(
+                    sql: "UPDATE recording_sessions SET processingJSON = json_set(processingJSON, '$.futureSettings', json(?)) WHERE id = ?",
+                    arguments: [#"{"keep":[1,2,3]}"#, fixture.session.id]
+                )
+            }
+            let expected = SummaryGenerationExpectation(
+                summaryDocument: nil, transcriptID: nil,
+                recordingSessionID: fixture.session.id, jobID: captured.id
+            )
+            let store = MeetingWriteStore(database: fixture.database.dbQueue)
+            let operation = Task.detached {
+                try store.applyGeneratedSummary(
+                    toMeetingId: fixture.meeting.id,
+                    document: SummaryDocument(title: "Committed", sections: []),
+                    tags: ["one", "one"], expectation: expected
+                )
+            }
+            if cancelled {
+                await #expect(throws: CancellationError.self) { try await operation.value }
+            } else {
+                try await operation.value
+            }
+            try await fixture.database.dbQueue.read { db in
+                let restored = try #require(try RecordingProcessing.load(sessionID: fixture.session.id, in: db))
+                #expect(restored.id == captured.id)
+                #expect(restored.generationSettings == captured.generationSettings)
+                #expect(restored.options == captured.options)
+                #expect(restored.stage == (cancelled ? .cancelled : .saving))
+                #expect(restored.error == (cancelled ? captured.error : nil))
+                #expect(restored.summaryApplied == (cancelled ? nil : true))
+                #expect(restored.failureDismissed == (cancelled ? true : nil))
+                #expect(try String.fetchOne(
+                    db, sql: "SELECT json_extract(processingJSON, '$.futureSettings') FROM recording_sessions WHERE id = ?",
+                    arguments: [fixture.session.id]
+                ) == #"{"keep":[1,2,3]}"#)
+                #expect(try SummaryRecord.fetchCount(db) == (cancelled ? 0 : 1))
+                #expect(try TagRecord.fetchCount(db) == (cancelled ? 0 : 1))
+            }
+        }
+
         private static func processing(
             method: RecordingProcessingMethod = .transcript,
             automatic: Bool = true,
@@ -334,7 +399,8 @@
                     modelID: "saved-model",
                     reasoningEffort: "low",
                     detailLevelInstruction: SummaryDetailLevel.max.instruction,
-                    languageDisplayName: "English"),
+                    languageDisplayName: "English"
+                ),
                 workspaceSettings: workspaceSettings
             )
         }

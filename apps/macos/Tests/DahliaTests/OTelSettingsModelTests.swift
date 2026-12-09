@@ -1,12 +1,48 @@
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaProviderAccounts
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct OTelSettingsModelTests {
+        @Test
+        func stopJoinsTheRefreshAndRejectsItsLateResultWithoutChangingPreferences() async throws {
+            let suite = "OTelSettings-\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let account = ProviderAccount.databricks(connectionID: UUID.v7())
+            OTelDestinationSetting.save(account, defaults: defaults)
+            let gate = LocationGate()
+            let collector = OTelCollector(prepare: { _ in nil })
+            let model = OTelSettingsModel(defaults: defaults, collector: collector, loadOptions: {
+                _ = await gate.load()
+                return [.init(account: account, name: "Late provider")]
+            })
+            model.requestRefresh()
+            await gate.waitUntilLoading()
+            var stopping = false
+            var stopped = false
+            let shutdown = Task {
+                stopping = true
+                await model.stop()
+                stopped = true
+            }
+            #expect(await pollUntil { stopping })
+            #expect(!stopped)
+            gate.resume()
+            await shutdown.value
+            #expect(stopped)
+            #expect(model.options.isEmpty)
+            #expect(model.selection == nil)
+            #expect(await collector.status.account == nil)
+            #expect(OTelDestinationSetting.current(defaults: defaults, accounts: [account]) == account)
+        }
+
         @Test
         func contentSwitchesStartOffAndAreSavedOnThisMac() throws {
             let suite = "OTelSettings-\(UUID())"

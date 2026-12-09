@@ -1,7 +1,9 @@
+import DahliaStorage
 import Foundation
 @testable import Dahlia
-@testable import DahliaMeetingAccess
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

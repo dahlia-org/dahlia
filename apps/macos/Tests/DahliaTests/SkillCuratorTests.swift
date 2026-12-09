@@ -1,10 +1,14 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct SkillCuratorTests {
         private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -13,7 +17,7 @@
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let root = URL(fileURLWithPath: PiSandbox.realPath(FileManager.default.temporaryDirectory)).appending(path: "curator-\(UUID())")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            return (AgentSkillService(dbQueue: db), db, root)
+            return (AgentSkillService(dbQueue: AppDataStore(writer: db)), db, root)
         }
 
         private func skill(_ name: String) -> String {
@@ -97,7 +101,8 @@
             try managed("legacy", daysAgo: 90, db: db, root: root)
             try await db.write { try $0.execute(sql: "UPDATE agent_skill_states SET createdAt=NULL WHERE name='legacy'") }
 
-            // pi-hermes-skills applies the transition rules (pi-extension-tests: hermes-skills.test.ts); Dahlia exports the records and guards each change.
+            // pi-hermes-skills applies the transition rules (pi-extension-tests: hermes-skills.test.ts); Dahlia exports the records and guards each
+            // change.
             let records = try #require(try await service.curatorRecords(account: "a", root: root).objectValue)
             #expect(Set(records.keys) == ["recent", "idle", "old", "fresh-unused", "back", "pinned", "locked", "legacy"])
             #expect(records["back"]?.objectValue?["state"] == .string("stale"))
@@ -410,19 +415,19 @@
                 AgentLearningSettings.memoryReviewKey(account), AgentLearningSettings.memoryKey(account),
             ]
             defer { keys.forEach(defaults.removeObject(forKey:)) }
-            #expect(PiChatService.effectiveReviewKind("combined", account: account) == "combined")
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == "combined")
             defaults.set(false, forKey: AgentLearningSettings.legacyReviewKey(account))
-            #expect(PiChatService.effectiveReviewKind("combined", account: account) == nil)
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == nil)
             defaults.set(true, forKey: AgentLearningSettings.skillReviewKey(account))
-            #expect(PiChatService.effectiveReviewKind("combined", account: account) == "skill")
-            #expect(PiChatService.effectiveReviewKind("memory", account: account) == nil)
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == "skill")
+            #expect(AgentLearningStore.effectiveReviewKind("memory", account: account) == nil)
             defaults.set(true, forKey: AgentLearningSettings.memoryReviewKey(account))
             defaults.set(false, forKey: AgentLearningSettings.memoryKey(account))
-            #expect(PiChatService.effectiveReviewKind("combined", account: account) == "skill")
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == "skill")
         }
 
         @Test func upstreamCuratorPromptIsVendoredUnchanged() {
-            #expect(HermesLearning.count(HermesLearning.prompts["curator_review_prompt"] ?? "") == 10300)
+            #expect(AgentLearningText.count(HermesLearning.prompts["curator_review_prompt"] ?? "") == 10300)
         }
 
         @Test func housekeepingRunsEachChoreOnItsOwnTicks() {

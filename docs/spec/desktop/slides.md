@@ -19,7 +19,7 @@ AI がページで区切って書く成果物。記法と描画は [kumu](https:
   ページの ID は本文の外に持つ。`artifacts.apiVersion` はいつも `slides/v1`。
 - Dahlia 2.0.3 が保存したページ（旧い色名とキー）は変換しない。組めないページとして kumu の指摘（新しいキーの名前）を出し、
   AI が `update` で書き直す（2026-12-07 ユーザー決定: 後方互換は要らない）。
-- 検証は kumu の組み立てそのもの。`packages/ui` が kumu から作る `DahliaRuntimeSupport/Resources/slides-check.global.js` を
+- 検証は kumu の組み立てそのもの。`packages/ui` が kumu から作る `DahliaFoundation/Resources/slides-check.global.js` を
   JavaScriptCore で動かし、ページを header（テーマと `authorNotes`）と一緒に 1 枚のデッキとして組む。組めなければ kumu の
   指摘を場所付きで返す。ほかのページへのリンクは文字に戻してから組む。見た目の lint は行わない。
 - 1 ページずつ検査するので、ほかのページを読む部品（`spotlight` の `base`、`code` の `src`）は組めない。

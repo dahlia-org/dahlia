@@ -25,6 +25,7 @@ Run the targeted suite first. Expand to the full suite for changes with broad ef
 - Use `AppDatabaseManager(path: ":memory:")` for database tests. Never access the user's Application Support database.
 - When a test needs a new database file, open it with `AppDatabaseManager.migratedFile(path:)` so it does not replay every migration. Keep `init(path:)` for tests of initialization, migration, or an existing file.
 - Replace network access, live calendars, Keychain, microphone, system audio, and user settings with fakes, stubs, or temporary storage.
+- Hosted SwiftUI views that use `@Preference` or `dahliaAppearance()` need an injected `PreferencesStore` backed by a disposable UserDefaults suite, just like the app's scene and panel roots.
 - Telemetry tests use a fake client or injected reporter and assert exact event names and allowlisted parameters. Never initialize a live telemetry SDK in tests.
 
 ## Test Design

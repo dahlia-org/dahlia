@@ -1,3 +1,5 @@
+@testable import DahliaAI
+@testable import DahliaUI
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
@@ -21,7 +23,15 @@
         @Test func workerToolsDropWhatAPatternMatches() {
             let all = ["read", "ls", "write", "edit", "bash", "thread_launch", "delegate_task", "mcp__slack__*"]
             #expect(AgentWorkerTools.tools(all, denied: []) == all)
-            #expect(AgentWorkerTools.tools(all, denied: ["mcp__github__*"]) == ["read", "ls", "write", "edit", "bash", "delegate_task", "mcp__slack__*"])
+            #expect(AgentWorkerTools.tools(all, denied: ["mcp__github__*"]) == [
+                "read",
+                "ls",
+                "write",
+                "edit",
+                "bash",
+                "delegate_task",
+                "mcp__slack__*",
+            ])
             #expect(AgentWorkerTools.tools(all, denied: AgentWorkerTools.commands + ["*it*"]) == ["read", "ls", "delegate_task", "mcp__slack__*"])
             #expect(AgentWorkerTools.tools(all, denied: ["mcp__slack__*"]) == ["read", "ls", "write", "edit", "bash", "delegate_task"])
 

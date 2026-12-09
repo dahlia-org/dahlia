@@ -1,4 +1,5 @@
 @testable import Dahlia
+@testable import DahliaUI
 
 @MainActor
 final class FakeLiveSubtitlePresenter: LiveSubtitlePresenting {

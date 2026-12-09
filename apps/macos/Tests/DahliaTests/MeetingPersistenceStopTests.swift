@@ -1,7 +1,11 @@
-import DahliaMeetingAccess
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -16,7 +20,7 @@ import GRDB
             store.recordingStartTime = startDate
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Final segment"
@@ -46,7 +50,7 @@ import GRDB
             store.recordingStartTime = Date(timeIntervalSince1970: 1_776_384_000)
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Persistence failure"
@@ -80,7 +84,7 @@ import GRDB
             store.recordingStartTime = Date(timeIntervalSince1970: 1_776_384_000)
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Termination persistence failure"
@@ -94,7 +98,10 @@ import GRDB
                 END
                 """)
             }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.setFailedPersistenceServiceForTesting(service)
 
             let failureMessage = await viewModel.prepareForTermination()
@@ -149,7 +156,7 @@ import GRDB
             store.loadSegments([legacySegment])
             let service = try await MeetingPersistenceService.createAppending(
                 store: store,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: .now
             )

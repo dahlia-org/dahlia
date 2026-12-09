@@ -1,9 +1,12 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 import os
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -72,7 +75,13 @@ import os
         func workspaceImportDestinationMigrationPreservesV48Data() throws {
             let queue = try DatabaseQueue()
             try DevelopmentSchemaHistory.migrator.migrate(queue, upTo: "v48_independentDocuments")
-            let connection = DahliaAccountConnectionRecord(id: .v7(), origin: "https://migration.example.com", clientID: "test", createdAt: .now)
+            let connection = ProviderAccountRecord(
+                id: .v7(),
+                origin: "https://migration.example.com",
+                clientID: "test",
+                createdAt: .now,
+                kind: "dahlia"
+            )
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Local", createdAt: .now, lastOpenedAt: .now)
             let meeting = MeetingRecord(id: .v7(), workspaceId: workspace.id, name: "Preserved", createdAt: .now, updatedAt: .now)
             try queue.write { db in
@@ -1101,7 +1110,7 @@ import os
 
         @Test
         // This fixture spells out the complete v7 schema and migrated data assertions.
-        // swiftlint:disable:next function_body_length
+
         func existingV7DatabaseBackfillsRecordingSessionsWithoutDataLoss() throws {
             let databaseURL = URL(fileURLWithPath: NSTemporaryDirectory())
                 .appendingPathComponent(UUID().uuidString)

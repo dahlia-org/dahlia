@@ -1,6 +1,10 @@
 import AppKit
+import DahliaFoundation
+import DahliaProviderAccounts
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -9,7 +13,7 @@ import Foundation
     struct GoogleProviderAccountControllerTests {
         private func providerWorker() throws -> GoogleProviderAccountWorker {
             let database = try AppDatabaseManager(path: ":memory:")
-            return GoogleProviderAccountWorker(storage: .local(database: { database.dbQueue }), pendingDisconnects: { [] })
+            return GoogleProviderAccountWorker(storage: .local(database: { database.dataStore }), pendingDisconnects: { [] })
         }
 
         @Test(arguments: [GoogleOAuthScope.base, GoogleOAuthScope.base.union(GoogleOAuthScope.calendar)])

@@ -1,6 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -115,9 +119,10 @@ import Foundation
 
         @Test
         func newTasksUseAutoReviewAndPreserveExplicitSelections() {
-            #expect(ChatSessionModel().selectedApprovalMethod == .autoReview)
+            #expect(ChatSessionModel(service: ChatSessionEngine(runtime: PiRuntimeService())).selectedApprovalMethod == .autoReview)
             for method in ChatApprovalMethod.allCases {
-                #expect(ChatSessionModel(approvalMethod: method).selectedApprovalMethod == method)
+                #expect(ChatSessionModel(approvalMethod: method, service: ChatSessionEngine(runtime: PiRuntimeService()))
+                    .selectedApprovalMethod == method)
             }
         }
 
@@ -433,7 +438,7 @@ import Foundation
 
         @Test
         func composerContentIncludesTextMeetingReferencesAndImages() {
-            let session = ChatSessionModel()
+            let session = ChatSessionModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
 
             #expect(!session.hasComposerContent)
 

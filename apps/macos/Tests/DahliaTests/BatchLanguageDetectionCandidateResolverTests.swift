@@ -1,10 +1,20 @@
+import DahliaCapture
+import DahliaFoundation
 import Foundation
+import WhisperKit
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     struct BatchLanguageDetectionCandidateResolverTests {
+        @Test
+        func persistedLanguageVocabularyMatchesThePinnedRecognitionRuntime() {
+            #expect(WhisperLanguageIdentifier.supportedIdentifiers == Constants.languageCodes)
+        }
+
         @Test
         func allScopeUsesAppleSupportedLanguages() {
             let candidates = BatchLanguageDetectionCandidateResolver.candidates(
@@ -130,7 +140,7 @@ import Foundation
             enabledLocaleIdentifiers: Set<String>,
             expected: TranscriptionLanguageScope
         ) {
-            #expect(AppSettings.resolvedTranscriptionLanguageScope(
+            #expect(AppPreferences.resolvedTranscriptionLanguageScope(
                 storedRawValue: storedRawValue,
                 enabledLocaleIdentifiers: enabledLocaleIdentifiers
             ) == expected)
@@ -141,16 +151,16 @@ import Foundation
             let suite = "AppLanguageSettingsTests-\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            defaults.set("selected", forKey: AppSettings.transcriptionLanguageScopeUserDefaultsKey)
+            defaults.set("selected", forKey: AppPreferences.transcriptionLanguageScopeUserDefaultsKey)
             defaults.set(
                 #"["en_US","zh_Hant_TW","ja_JP"]"#,
                 forKey: "enabledLocaleIdentifiers"
             )
 
-            AppSettings.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: defaults)
 
-            #expect(defaults.string(forKey: AppSettings.appLanguageScopeUserDefaultsKey) == "selected")
-            #expect(AppSettings.enabledLanguageIdentifiers(in: defaults) == ["en", "ja", "zh-Hant"])
+            #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "selected")
+            #expect(AppPreferences.enabledLanguageIdentifiers(in: defaults) == ["en", "ja", "zh-Hant"])
         }
 
         @Test
@@ -160,9 +170,9 @@ import Foundation
             defer { defaults.removePersistentDomain(forName: suite) }
             defaults.set("", forKey: "enabledLocaleIdentifiers")
 
-            AppSettings.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: defaults)
 
-            #expect(defaults.string(forKey: AppSettings.appLanguageScopeUserDefaultsKey) == "all")
+            #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "all")
         }
 
         @Test
@@ -171,10 +181,10 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
 
-            AppSettings.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: defaults)
 
-            #expect(defaults.string(forKey: AppSettings.appLanguageScopeUserDefaultsKey) == "selected")
-            #expect(AppSettings.enabledLanguageIdentifiers(in: defaults) == ["en", "ja"])
+            #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "selected")
+            #expect(AppPreferences.enabledLanguageIdentifiers(in: defaults) == ["en", "ja"])
         }
     }
 #endif

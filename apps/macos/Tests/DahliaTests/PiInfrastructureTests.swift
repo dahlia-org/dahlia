@@ -1,7 +1,10 @@
 import CryptoKit
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -10,7 +13,7 @@ import Foundation
     struct PiInfrastructureTests {
         @Test
         func builtInMCPLaunchEnablesInternalSlideSurface() {
-            let command = PiChatService.mcpCommand(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
+            let command = ChatSessionEngine.mcpCommand(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
             #expect(command.contains("--app-internal"))
         }
 
@@ -687,7 +690,7 @@ import Foundation
 
         @Test
         func emptyCatalogDoesNotReplaceSavedEffort() {
-            let catalog = AIModelCatalog()
+            let catalog = AIModelCatalog(service: PiRuntimeService())
             #expect(catalog.resolvedEffort(current: "high", modelID: "missing") == nil)
         }
 

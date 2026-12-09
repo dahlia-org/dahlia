@@ -1,4 +1,9 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
+    import DahliaAI
     import Foundation
     import GRDB
     import Testing
@@ -15,7 +20,7 @@
             settings.currentWorkspace = origin
             let coordinator = ChatCoordinator(service: service, settings: settings)
             coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: ChatMeetingTarget(
-                workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dbQueue
+                workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dataStore
             ))
             let session = coordinator.dockedSession
             if !failsBeforeMount { #expect(session.isGenerating) }
@@ -39,7 +44,7 @@
             #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
             #expect(session.hasRetryableSubmission)
             #expect(await service.sentTextBlocks.isEmpty)
-            #expect(!(try await service.models(forceRefresh: false)).isEmpty)
+            #expect(try await !(service.models(forceRefresh: false)).isEmpty)
         }
 
         @Test
@@ -132,7 +137,7 @@
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = origin
             let coordinator = ChatCoordinator(service: service, settings: settings)
-            let target = ChatMeetingTarget(workspaceID: origin.id, meetingID: meetingID, dbQueue: database.dbQueue)
+            let target = ChatMeetingTarget(workspaceID: origin.id, meetingID: meetingID, dbQueue: database.dataStore)
             #expect(coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target) == nil)
             let session = coordinator.dockedSession
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
@@ -143,7 +148,7 @@
             try await insertMeeting(id: otherMeetingID, workspace: other, database: otherDatabase)
             settings.currentWorkspace = other
             coordinator.updateCurrentContext(
-                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: otherDatabase.dbQueue
+                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: AppDataStore(writer: otherDatabase.dbQueue)
             )
             try await database.dbQueue.write { db in
                 var meeting = try #require(try MeetingRecord.fetchOne(db, key: meetingID))
@@ -173,7 +178,7 @@
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let target = ChatMeetingTarget(
                 workspaceID: state == "crossWorkspace" ? other.id : origin.id,
-                meetingID: meetingID, dbQueue: database.dbQueue
+                meetingID: meetingID, dbQueue: database.dataStore
             )
             _ = coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
             let session = coordinator.dockedSession
@@ -182,7 +187,7 @@
             try await insertMeeting(id: otherMeetingID, workspace: other, database: database)
             settings.currentWorkspace = other
             coordinator.updateCurrentContext(
-                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: database.dbQueue
+                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: database.dataStore
             )
             try await database.dbQueue.write { db in
                 if state == "deleted" {

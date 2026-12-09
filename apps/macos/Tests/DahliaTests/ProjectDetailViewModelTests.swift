@@ -1,6 +1,10 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -42,11 +46,11 @@ import GRDB
 
             let model = ProjectDetailViewModel()
             let firstLoad = Task {
-                await model.reload(projectIDs: [firstProjectID], workspaceID: workspace.id, dbQueue: database.dbQueue)
+                await model.reload(projectIDs: [firstProjectID], workspaceID: workspace.id, store: WorkspaceReadStore(database: database.dbQueue))
             }
             #expect(await pollUntil { model.isLoadingList })
             let secondLoad = Task {
-                await model.reload(projectIDs: [secondProjectID], workspaceID: workspace.id, dbQueue: database.dbQueue)
+                await model.reload(projectIDs: [secondProjectID], workspaceID: workspace.id, store: WorkspaceReadStore(database: database.dbQueue))
             }
             #expect(await pollUntil { model.isLoadingList && model.listItems.isEmpty })
 
@@ -87,7 +91,7 @@ import GRDB
                 containing: meetingDate,
                 projectIDs: [projectID],
                 workspaceID: workspace.id,
-                dbQueue: database.dbQueue
+                store: WorkspaceReadStore(database: database.dbQueue)
             )
             #expect(model.calendarItems.map(\.meetingName) == ["August meeting"])
 
@@ -96,7 +100,7 @@ import GRDB
                 containing: meetingDate.addingTimeInterval(32 * 24 * 60 * 60),
                 projectIDs: [projectID],
                 workspaceID: workspace.id,
-                dbQueue: invalidDatabase
+                store: WorkspaceReadStore(database: invalidDatabase)
             )
 
             #expect(model.calendarItems.isEmpty)

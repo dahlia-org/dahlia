@@ -1,5 +1,6 @@
 import Testing
 @testable import Dahlia
+@testable import DahliaUI
 
 @Suite("Screenshot search result tile")
 @MainActor

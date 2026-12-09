@@ -1,3 +1,7 @@
+import DahliaAI
+import DahliaFoundation
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import Foundation
     import Testing
@@ -65,7 +69,7 @@
 
         @Test(arguments: ["en", "ja"])
         func genericReadinessGuidanceMatchesModelRecovery(language: String) throws {
-            let path = try #require(Bundle.appModule.path(forResource: language, ofType: "lproj"))
+            let path = try #require(Bundle.dahliaFoundation.path(forResource: language, ofType: "lproj"))
             let localized = try #require(Bundle(path: path))
             let message = localized.localizedString(
                 forKey: "The selected AI account is not ready. Open Accounts and Workspaces in Settings and finish its configuration.",

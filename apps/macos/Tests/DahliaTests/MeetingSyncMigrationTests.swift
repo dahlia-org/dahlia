@@ -1,9 +1,11 @@
+import DahliaFoundation
 #if canImport(Testing)
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct MeetingSyncMigrationTests {

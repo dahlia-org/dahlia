@@ -1,8 +1,11 @@
+import DahliaCapture
+import DahliaFoundation
 #if canImport(Testing)
     @preconcurrency import AVFoundation
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct SelfWaitingRecognitionFactory: ProgressiveRecognitionSessionFactory {
         let probe: RecordingRuntimeProbe

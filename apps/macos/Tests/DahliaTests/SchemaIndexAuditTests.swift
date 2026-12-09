@@ -1,8 +1,10 @@
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     /// Pins two properties of the migrated schema that otherwise regress silently as tables grow.
     struct SchemaIndexAuditTests {

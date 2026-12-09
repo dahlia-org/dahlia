@@ -1,3 +1,6 @@
+import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import Observation
@@ -10,10 +13,13 @@
         @Test(arguments: [DetailTab.notes, .canvas])
         func preservesSelectedTabWhenDetailViewIsRecreatedForAnotherMeeting(selectedTab: DetailTab) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let sidebarViewModel = SidebarViewModel(settings: AppSettings())
             let navigation = MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {})
-            let recordingCoordinator = RecordingCoordinator(
+            let recordingCoordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel,
                 sidebarViewModel: sidebarViewModel,
                 mainWindowNavigation: navigation,
@@ -21,8 +27,8 @@
                 onRecordingDidStop: {}
             )
             let state = ControlPanelViewFixtureState()
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 workspaceURL: FileManager.default.temporaryDirectory
             )
             let hostingView = NSHostingView(rootView: ControlPanelViewFixture(
@@ -30,23 +36,31 @@
                 viewModel: viewModel,
                 sidebarViewModel: sidebarViewModel,
                 recordingCoordinator: recordingCoordinator
-            ).environment(navigation).environment(ChatCoordinator(service: TestChatService(mode: .complete))))
+            ).environment(navigation)
+                .environment(viewModel.settings).environment(viewModel.settings.preferences)
+                .environment(ChatCoordinator(service: TestChatService(mode: .complete))))
             hostingView.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
             // A window-less hosting view has no display cycle, so each poll lays it out itself.
-            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.detailAppearanceCount == 1 })
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded()
+                return state.detailAppearanceCount == 1
+            })
 
             state.showsControlPanel = false
-            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.didShowLoadingPlaceholder })
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded()
+                return state.didShowLoadingPlaceholder
+            })
 
-            viewModel.clearCurrentMeeting()
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.clearCurrentMeeting()
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 workspaceURL: FileManager.default.temporaryDirectory
             )
             state.selectedTab = selectedTab
             state.showsControlPanel = true
 
-            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded(); return state.detailAppearanceCount == 2 })
+            #expect(await pollUntil { hostingView.layoutSubtreeIfNeeded()
+                return state.detailAppearanceCount == 2
+            })
             #expect(state.selectedTab == selectedTab)
         }
     }
@@ -63,9 +77,9 @@
 
     private struct ControlPanelViewFixture: View {
         @Bindable var state: ControlPanelViewFixtureState
-        @ObservedObject var viewModel: CaptionViewModel
+        @Bindable var viewModel: RecordingStore
         let sidebarViewModel: SidebarViewModel
-        let recordingCoordinator: RecordingCoordinator
+        let recordingCoordinator: MeetingLaunchCoordinator
 
         var body: some View {
             if state.showsControlPanel {

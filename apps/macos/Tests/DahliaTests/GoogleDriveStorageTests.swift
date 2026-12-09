@@ -1,6 +1,10 @@
+import DahliaAI
+import DahliaProviderAccounts
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -61,7 +65,10 @@ import Synchronization
                     components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
                     let query = components.queryItems?.first { $0.name == "q" }?.value ?? ""
                     let folders = created.withLock { $0 }
-                    if query.contains("'root' in parents and name = '\(folderName)'"), let id = folders[folderName] { return Self.files([(id, folderName)]) }
+                    if query.contains("'root' in parents and name = '\(folderName)'"), let id = folders[folderName] { return Self.files([(
+                        id,
+                        folderName
+                    )]) }
                     if query.contains("name = 'backup'"), let id = folders["backup"] { return Self.files([(id, "backup")]) }
                     if query.contains("'backupFolder' in parents and mimeType !=") { return Self.files([("uploaded", "Dahlia-copy.tar.gz")]) }
                     return Self.files([])
@@ -78,7 +85,9 @@ import Synchronization
                     return StorageStubURLProtocol.Response(status: 404)
                 }
             }
-            let storage = GoogleDriveStorage(folderName: folderName, baseURL: URL(string: "https://\(host)/")!, session: session) { "drive-token" }
+            let storage = try GoogleDriveStorage(folderName: folderName, baseURL: #require(URL(string: "https://\(host)/")), session: session) {
+                "drive-token"
+            }
             defer {
                 session.invalidateAndCancel()
                 StorageStubURLProtocol.reset(host: host)

@@ -1,7 +1,13 @@
 @preconcurrency import AVFoundation
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -46,7 +52,7 @@ import GRDB
     }
 
     @MainActor
-    // swiftlint:disable:next type_body_length
+
     struct BatchAudioRecordingSessionTests {
         @Test
         func finalizesImmutableSegmentWithIntegrityMetadataAndLocaleRanges() async throws {
@@ -545,7 +551,7 @@ import GRDB
             beforeFinalizationVerification: RecordingAudioStore.BeforeFinalizationVerification? = nil
         ) throws -> BatchAudioRecordingSession {
             try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,

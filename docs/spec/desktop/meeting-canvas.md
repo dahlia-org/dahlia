@@ -16,7 +16,7 @@ AI が会議の内容を、文字ではなく構成で説明する画面。議�
   - `frame` の中の置き場所は `x`・`y`・`w`・`h`（in）ではなく、格子のセル `col`（1〜6）・`row`（1〜12）と `colspan`・`rowspan` で書く。大きさはアプリが決め、2 つの部品が同じセルを使うことはできない。AI は描いた後の画像でしか結果を確かめられず、座標の箱の重なりを書く前に確かめられないためである。
   - `box` は覆うセルを囲み、見出しを `head` に書く（Canvas の追加。見出しの `text` を自由な位置に置けないため）。入れ子にするか離すかで、一部だけ重なる `box` と、部品の一部だけを囲む `box` は拒否する。
   - 印は `num`・`icon`・`image`。`icon` は同梱した Lucide のアイコンを `lucide:<名前>` で書き、ほかの Iconify の集合（`tabler:` など）と未知の名前は拒否する。`image` は `data:image/` の URL だけで、外部から読み込まない。`list` の `gap`、`arrow` の `[x, y]` の端・`offset`・`depth`・`num`・`label_side`・`weight` は持たない。
-  - アイコンの描画データ（`canvas-icons.global.js`）は Canvas のページだけが読む。検証に使う名前の一覧（`DahliaRuntimeSupport/Resources/CanvasIcons.json`）と同じ Lucide の版から、`pnpm --filter @dahlia-ai/ui documents:build` で作る。
+  - アイコンの描画データ（`canvas-icons.global.js`）は Canvas のページだけが読む。検証に使う名前の一覧（`DahliaFoundation/Resources/CanvasIcons.json`）と同じ Lucide の版から、`pnpm --filter @dahlia-ai/ui documents:build` で作る。
   - `text` の `fill`・`line`（塗りや枠の付いた文字）と `shape`、`row` の `valign`、`grid` の `gap` は持たない。`grid` の `cols` は省略でき、既定は 2。
 - `list` の項目は文字か `{head, text, num, image}`。自分の印のない項目は、項目の順に `start`（既定 1）から番号を振る。`head` のある項目は `text` を灰色の補足として下に置く。
 - 旧記法の `head`・`ordered` 付き `list` を保存済みの場合は、見出しと項目の順番・箇条書きを保った `card` として表示する。保存・取得時は旧ブロックを保持し、新しい書き込みには旧キーを受け付けない。
@@ -34,7 +34,7 @@ AI が会議の内容を、文字ではなく構成で説明する画面。議�
 - 色は役割名の `tone`（`accent`・`positive`・`caution`・`critical`・`muted`）だけで、値はシステムの色に従いライト／ダークに追従する。
 - 未知の `type`・キー・tone、必須キーの欠落、型の違い、`id` の重複は、場所（`operations[1].upsert.items[0] (stat)` の形）を付けて拒否する。
 - 上限は Canvas 1 つに 200 ブロックと 1 MiB。
-- 記法の正本は `MeetingCanvas`（`DahliaRuntimeSupport`）で、helper とアプリが同じ検証を使う。
+- 記法の正本は `MeetingCanvas`（`DahliaFoundation`）で、helper とアプリが同じ検証を使う。
 
 ## MCP
 

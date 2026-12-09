@@ -1,19 +1,45 @@
-import Combine
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
+import Observation
+import Synchronization
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct MacCalendarStoreTests {
+        @Test
+        func stoppingRejectsAnInflightRefreshAndKeepsSavedSelection() async {
+            let defaults = isolatedUserDefaults()
+            defaults.set(true, forKey: MacCalendarStore.didInitializeSelectionKey)
+            defaults.set("[\"home\"]", forKey: MacCalendarStore.selectedCalendarIDsKey)
+            let provider = OverlappingMacCalendarEventStore()
+            let store = MacCalendarStore(
+                eventStoreProvider: provider, preferences: PreferencesStore(defaults: defaults),
+                now: { fixtureNow }, storeChangedNotification: nil
+            )
+            let refresh = Task { await store.refreshIfNeeded(force: true) }
+            await provider.waitUntilBlockedEventFetchStarts()
+            store.stop()
+            await provider.resumeBlockedEventFetch()
+            await refresh.value
+            #expect(store.upcomingEvents.isEmpty)
+            #expect(defaults.string(forKey: MacCalendarStore.selectedCalendarIDsKey) == "[\"home\"]")
+            let previous = await provider.eventFetchCount()
+            await store.refreshIfNeeded(force: true)
+            #expect(await provider.eventFetchCount() == previous)
+        }
+
         @Test func settingsCatalogReadsSavedMacSelectionWithoutRequestingAccess() {
             let defaults = isolatedUserDefaults()
             defaults.set("[\"mac-selected\"]", forKey: MacCalendarStore.selectedCalendarIDsKey)
             let store = MacCalendarStore(
                 eventStoreProvider: MockMacCalendarEventStore(authorizationStatus: .denied),
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 storeChangedNotification: nil
             )
             let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [] })
@@ -28,7 +54,11 @@ import Foundation
                 calendars: [primaryCalendar],
                 eventsResult: .failure(CalendarRefreshTestError.requestFailed)
             )
-            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            let store = MacCalendarStore(
+                eventStoreProvider: provider,
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
+                storeChangedNotification: nil
+            )
             await store.refreshIfNeeded()
             #expect(store.state == .failed && !store.hasFetchedEvents)
             await provider.setEventsResult(.success([fixtureEvent]))
@@ -45,9 +75,13 @@ import Foundation
             let defaults = isolatedUserDefaults()
             defaults.set(savedSelection ? "[\"\(primaryCalendar.id)\"]" : "[]", forKey: MacCalendarStore.selectedCalendarIDsKey)
             let provider = MockMacCalendarEventStore(authorizationStatus: .fullAccess, calendars: [primaryCalendar], events: [fixtureEvent])
-            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: defaults, storeChangedNotification: nil)
+            let store = MacCalendarStore(
+                eventStoreProvider: provider,
+                preferences: PreferencesStore(defaults: defaults),
+                storeChangedNotification: nil
+            )
             #expect(store.isAuthorized && store.availableCalendars.isEmpty)
-            await #expect(throws: AgentInboxService.Failure.self) {
+            await #expect(throws: CalendarAccessError.self) {
                 try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400))
             }
             #expect(await provider.snapshot().fetchEventsCallCount == 0)
@@ -57,7 +91,11 @@ import Foundation
 
         @Test func liveReadSurvivesARoutineProjectionRefresh() async throws {
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
-            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            let store = MacCalendarStore(
+                eventStoreProvider: provider,
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
+                storeChangedNotification: nil
+            )
             await store.refreshIfNeeded()
             let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
             await provider.waitUntilBlockedEventFetchStarts()
@@ -70,7 +108,11 @@ import Foundation
         @Test(arguments: ["selection", "permission"])
         func liveReadDiscardsResultsAfterScopeChanges(change: String) async throws {
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
-            let store = MacCalendarStore(eventStoreProvider: provider, userDefaults: isolatedUserDefaults(), storeChangedNotification: nil)
+            let store = MacCalendarStore(
+                eventStoreProvider: provider,
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
+                storeChangedNotification: nil
+            )
             await store.refreshIfNeeded()
             let read = Task { try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400)) }
             await provider.waitUntilBlockedEventFetchStarts()
@@ -88,7 +130,7 @@ import Foundation
         func notDeterminedStoreStartsInNotDeterminedState() {
             let store = MacCalendarStore(
                 eventStoreProvider: MockMacCalendarEventStore(authorizationStatus: .notDetermined),
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 storeChangedNotification: nil
             )
 
@@ -104,7 +146,7 @@ import Foundation
             )
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 storeChangedNotification: nil
             )
 
@@ -126,7 +168,7 @@ import Foundation
             )
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
@@ -154,15 +196,23 @@ import Foundation
             )
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
 
             await store.refreshIfNeeded()
 
-            var publicationCount = 0
-            let cancellable = store.objectWillChange.sink { publicationCount += 1 }
+            let publicationCount = Mutex(0)
+            withObservationTracking {
+                _ = store.state
+                _ = store.selectedCalendarIDs
+                _ = store.upcomingEvents
+                _ = store.availableCalendars
+                _ = store.lastErrorMessage
+            } onChange: {
+                publicationCount.withLock { $0 += 1 }
+            }
             await store.refreshIfNeeded()
             let providerSnapshot = await provider.snapshot()
 
@@ -172,8 +222,7 @@ import Foundation
             #expect(store.upcomingEvents.isEmpty)
             #expect(providerSnapshot.fetchCalendarsCallCount == 1)
             #expect(providerSnapshot.fetchEventsCallCount == 0)
-            #expect(publicationCount == 0)
-            withExtendedLifetime(cancellable) {}
+            #expect(publicationCount.withLock { $0 } == 0)
         }
 
         @Test
@@ -186,7 +235,7 @@ import Foundation
             )
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
@@ -209,7 +258,7 @@ import Foundation
             let provider = OverlappingMacCalendarEventStore()
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
@@ -232,7 +281,7 @@ import Foundation
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
@@ -255,7 +304,7 @@ import Foundation
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 now: { fixtureNow },
                 refreshInterval: 0,
                 storeChangedNotification: nil
@@ -264,7 +313,12 @@ import Foundation
             let initialEvents = store.upcomingEvents
 
             var eventPublicationCount = 0
-            let cancellable = store.$upcomingEvents.dropFirst().sink { _ in eventPublicationCount += 1 }
+            var previousEvents = store.upcomingEvents
+            let cancellable = MainActorObservation(read: { store.upcomingEvents }, receive: { events in
+                if previousEvents != events { eventPublicationCount += 1
+                    previousEvents = events
+                }
+            })
             let firstRefresh = Task { await store.refreshIfNeeded() }
             await provider.waitUntilBlockedEventFetchStarts()
             let coalescedRefresh = Task { await store.refreshIfNeeded() }
@@ -288,7 +342,7 @@ import Foundation
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 2)
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 now: { fixtureNow },
                 refreshInterval: 0,
                 storeChangedNotification: nil
@@ -318,7 +372,7 @@ import Foundation
             )
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )
@@ -334,7 +388,7 @@ import Foundation
             let provider = OverlappingMacCalendarEventStore(blockedFetchNumber: 3, failedFetchNumber: 2)
             let store = MacCalendarStore(
                 eventStoreProvider: provider,
-                userDefaults: isolatedUserDefaults(),
+                preferences: PreferencesStore(defaults: isolatedUserDefaults()),
                 now: { fixtureNow },
                 storeChangedNotification: nil
             )

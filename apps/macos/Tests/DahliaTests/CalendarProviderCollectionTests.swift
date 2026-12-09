@@ -1,13 +1,67 @@
 import Combine
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
+import Observation
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct CalendarProviderCollectionTests {
+        @Test
+        func stopPreservesEnablementAndReactivationReusesTheSameStore() async {
+            let provider = connection()
+            let saved = defaults(enabling: [provider])
+            let store = Store(events: [event("kept")])
+            var creations = 0
+            let collection = CalendarProviderCollection(
+                defaults: saved, observesChanges: false, loadConnections: { [provider] }, makeStore: { _ in
+                    creations += 1
+                    return store
+                }
+            )
+            await collection.activateAfterAccountMigration()
+            collection.stop()
+            #expect(!store.active)
+            #expect(collection.state == .signedOut)
+            #expect(collection.upcomingEvents.isEmpty && collection.loadedEvents.isEmpty)
+            #expect(collection.successfullyLoadedProviderIDs.isEmpty)
+            #expect(saved.stringArray(forKey: CalendarProviderCollection.enabledConnectionsKey) == [provider.id])
+            await collection.refreshIfNeeded(force: true)
+            #expect(store.refreshCount == 0)
+            await collection.activateAfterAccountMigration()
+            #expect(store.active)
+            #expect(creations == 1)
+            #expect(collection.enabledIDs == [provider.id])
+            #expect(collection.upcomingEvents.map(\.title) == ["kept"])
+        }
+
+        @Test
+        func unsupportedServiceRemainsUnconfiguredWithoutCreatingAGoogleStore() async throws {
+            let suite = "UnsupportedCalendar.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let reserved = CalendarProviderConnection(
+                provider: .databricks(connectionID: .v7()), service: .microsoft365, displayName: "Reserved"
+            )
+            defaults.set([reserved.id], forKey: CalendarProviderCollection.enabledConnectionsKey)
+            let collection = CalendarProviderCollection(
+                defaults: defaults, observesChanges: false, loadConnections: { [reserved] }
+            )
+            await collection.activateAfterAccountMigration()
+            #expect(collection.connections == [reserved])
+            #expect(collection.stores.isEmpty)
+            #expect(collection.state == .unconfigured)
+            #expect(collection.enabledIDs == [reserved.id])
+            #expect(collection.loadedEvents.isEmpty)
+        }
+
         @Test(arguments: [false, true])
         func firstLaunchHydratesExistingStoresAfterAccountMigration(explicitlyDisabled: Bool) async throws {
             let original = connection()
@@ -22,7 +76,7 @@ import GRDB
                 JSONEncoder().encode([CalendarAutoRecordingSelection(event: legacy)]),
                 forKey: CalendarAutoRecordingStore.selectionsUserDefaultsKey
             )
-            let reservations = CalendarAutoRecordingStore(userDefaults: defaults)
+            let reservations = CalendarAutoRecordingStore(preferences: PreferencesStore(defaults: defaults))
             let center = NotificationCenter()
             var catalogLoads = 0
             let collection = CalendarProviderCollection(
@@ -122,7 +176,7 @@ import GRDB
             #expect(collection.successfullyLoadedProviderIDs.isEmpty)
         }
 
-        @Test(arguments: ["disable", "delete", "reenable", "cancel"])
+        @Test(arguments: ["disable", "delete", "reenable", "cancel", "stop"])
         func liveReadRejectsResultsAfterConnectionChanges(change: String) async {
             let provider = connection()
             let store = Store(events: [event("stale")])
@@ -140,6 +194,8 @@ import GRDB
             if change == "delete" {
                 catalog = []
                 await collection.reloadConnections()
+            } else if change == "stop" {
+                collection.stop()
             } else if change == "cancel" {
                 read.cancel()
             } else {
@@ -192,7 +248,7 @@ import GRDB
                     calendarEventIcalUid: "shared", calendarEventRecurrenceId: ""
                 ).insert(db)
             }
-            let coordinator = CalendarSourceCoordinator(stores: [collection], dbQueue: database.dbQueue)
+            let coordinator = CalendarSourceCoordinator(stores: [collection], dbQueue: database.dataStore)
             await coordinator.refreshEnabledSources([.google])
             await coordinator.waitForPersistence()
             #expect(collection.upcomingEvents.first?.participants.count == 3)
@@ -292,14 +348,17 @@ import GRDB
                 makeStore: { $0.id == catalog[0].id ? blocked : ready }
             )
             await collection.activateAfterAccountMigration()
-            let coordinator = CalendarSourceCoordinator(stores: [collection], dbQueue: database.dbQueue)
+            let coordinator = CalendarSourceCoordinator(stores: [collection], dbQueue: database.dataStore)
             let refresh = Task { await coordinator.refreshEnabledSources([.google]) }
             await blocked.waitUntilStarted()
             await ready.waitUntilStarted()
             var readinessPublications = 0
-            let token = coordinator.$loadedSources.dropFirst().sink { _ in readinessPublications += 1 }
+            let previous = coordinator.readinessRevision
+            let token = MainActorObservation(read: { coordinator.readinessRevision }, receive: { value in
+                if value > previous { readinessPublications += 1 }
+            })
             ready.replace([event("healthy", title: "fresh")], state: .loaded)
-            #expect(readinessPublications > 0)
+            #expect(await pollUntil { readinessPublications > 0 })
             withExtendedLifetime(token) {}
             #expect(coordinator.events(for: [.google], requiringLoadedSources: true).map(\.title) == ["fresh"])
             #expect(!collection.isLoaded)
@@ -467,10 +526,11 @@ import GRDB
     }
 
     @MainActor
+    @Observable
     private final class Store: CalendarConnectionStore {
         let source: CalendarSource = .google
-        @Published var state: CalendarConnectionState
-        @Published var upcomingEvents: [CalendarEvent]
+        var state: CalendarConnectionState
+        var upcomingEvents: [CalendarEvent]
         var lastErrorMessage: String? { state == .failed ? "Failed" : nil }
         var hasFetchedEvents = true
         var readRevision: UInt64 = 0
@@ -483,9 +543,6 @@ import GRDB
         private var started: CheckedContinuation<Void, Never>?
         private var pending: CheckedContinuation<CalendarConnectionState, Never>?
         var isLoaded: Bool { state == .loaded }
-        var upcomingEventsPublisher: AnyPublisher<[CalendarEvent], Never> { $upcomingEvents.eraseToAnyPublisher() }
-        var statePublisher: AnyPublisher<Bool, Never> { $state.map { $0 == .loaded }.eraseToAnyPublisher() }
-        var connectionStatePublisher: AnyPublisher<CalendarConnectionState, Never> { $state.eraseToAnyPublisher() }
 
         init(events: [CalendarEvent] = [], state: CalendarConnectionState = .loaded, blocksRefresh: Bool = false) {
             self.state = state

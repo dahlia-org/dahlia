@@ -1,9 +1,15 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import CryptoKit
     import Foundation
+    import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     final class DatabricksTestStorage: Sendable {
         struct State {
@@ -57,7 +63,12 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: { _ in throw CancellationError() })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: { _ in throw CancellationError() }
+            )
             let generation = service.storageGeneration(connectionID: connection.id)
             let authorization = try await service.storageAuthorization(connectionID: connection.id)
             #expect(authorization.accessToken == "original")
@@ -85,7 +96,7 @@
                 #expect(removed.id == connection.id)
                 if fails.withLock({ $0 }) { throw CocoaError(.fileWriteNoPermission) }
             }
-            let service = DatabricksOAuthService(storage: storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: storage)
             await #expect(throws: CocoaError.self) { try await service.remove(connectionID: connection.id) }
             #expect(try await service.connections() == [connection])
             fails.withLock { $0 = false }
@@ -95,7 +106,7 @@
 
         @Test
         func aWorkspaceLinkOrABareHostNormalizesToTheWorkspaceOrigin() throws {
-            let service = DatabricksOAuthService(storage: DatabricksOAuthStorage(
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksOAuthStorage(
                 loadConnections: { [] }, saveConnections: { _ in }, loadCredential: { _ in nil }, saveCredential: { _, _ in },
                 deleteCredential: { _ in }
             ))
@@ -126,9 +137,14 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage, authorize: browser { url in
-                URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: browser { url in
+                    URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let controller = DatabricksAccountController(service: service)
             let signIn = Task { await controller.signIn(workspaceURL: Self.host) }
             #expect(await signIn.value == nil)
@@ -144,9 +160,14 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let controller = DatabricksAccountController(service: service)
 
             let id = try #require(await controller.signIn(workspaceURL: Self.host))
@@ -194,16 +215,21 @@
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                let values = query(url)
-                #expect(url.path == (discovery ? "/custom/authorize" : "/oidc/v1/authorize"))
-                #expect(values["scope"] == "offline_access all-apis")
-                #expect(values["code_challenge_method"] == "S256")
-                #expect(values["response_type"] == "code")
-                #expect(values["redirect_uri"] == Self.redirectURI)
-                challenge.withLock { $0 = values["code_challenge"]! }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(values["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    let values = query(url)
+                    #expect(url.path == (discovery ? "/custom/authorize" : "/oidc/v1/authorize"))
+                    #expect(values["scope"] == "offline_access all-apis")
+                    #expect(values["code_challenge_method"] == "S256")
+                    #expect(values["response_type"] == "code")
+                    #expect(values["redirect_uri"] == Self.redirectURI)
+                    challenge.withLock { $0 = values["code_challenge"]! }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(values["state"]!)")!
+                }
+            )
             let connection = try await service.signIn(workspaceURL: Self.host)
             #expect(try await service.accessToken(connectionID: connection.id) == "access")
             #expect(requestCount.withLock { $0 } == 2)
@@ -214,9 +240,14 @@
             let session = makeSession { _ in (404, "") }
             defer { session.invalidateAndCancel() }
             let memory = DatabricksTestStorage()
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { _ in
-                URL(string: "http://127.0.0.1/?code=code&state=wrong")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { _ in
+                    URL(string: "http://127.0.0.1/?code=code&state=wrong")!
+                }
+            )
             await #expect(throws: OAuthError.stateMismatch) {
                 try await service.signIn(workspaceURL: Self.host)
             }
@@ -225,7 +256,7 @@
 
         @Test func connectionsAreDatabricksAccountsInTheDatabase() throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let storage = DatabricksOAuthStorage.local(profile: .development) { database.dbQueue }
+            let storage = DatabricksOAuthStorage.local(profile: .development, database: { database.dataStore })
             // Both rows can get the same millisecond createdAt, so the IDs must already sort in insertion order.
             let ids = [UUID.v7(), UUID.v7()].sorted { $0.uuidString < $1.uuidString }
             let first = DatabricksConnection(id: ids[0], host: Self.host)
@@ -239,13 +270,13 @@
             try storage.saveConnections([second])
             #expect(try storage.loadConnections() == [second])
             // The service and the Calendar proxy each hold a storage of the same database; neither reads a stale list.
-            let other = DatabricksOAuthStorage.local(profile: .development) { database.dbQueue }
+            let other = DatabricksOAuthStorage.local(profile: .development, database: { database.dataStore })
             second.email = "other@example.com"
             try other.saveConnections([second])
             #expect(try storage.loadConnections() == [second])
             try database.dbQueue.read { db throws in
-                #expect(try DahliaAccountConnectionRecord.databricksWorkspaces.fetchAll(db).map(\.clientID) == ["databricks-cli"])
-                #expect(try DahliaAccountConnectionRecord.dahliaServers.fetchCount(db) == 0)
+                #expect(try ProviderAccountRecord.databricksWorkspaces.fetchAll(db).map(\.clientID) == ["databricks-cli"])
+                #expect(try ProviderAccountRecord.filter(Column("kind") == ProviderAccountRecord.dahliaKind).fetchCount(db) == 0)
             }
         }
 
@@ -281,7 +312,7 @@
                 return (200, #"{"access_token":"access-\#(refresh)","token_type":"Bearer","expires_in":3600}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
 
             async let one = service.accessToken(connectionID: first.id)
             async let two = service.accessToken(connectionID: second.id)
@@ -300,7 +331,7 @@
                 return (200, #"{"userName":"me@example.com"}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
             #expect(connection.accountLabel == "workspace")
 
             #expect(try await service.identifiedConnection(id: connection.id)?.accountLabel == "workspace (me@example.com)")
@@ -325,7 +356,7 @@
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: storage)
 
             #expect(try await service.accessToken(connectionID: connection.id) == "old-access")
             #expect(try await service.accessToken(connectionID: connection.id) == "old-access")
@@ -351,7 +382,7 @@
                 return (200, rotates ? Self.token : #"{"access_token":"access","token_type":"Bearer","expires_in":3600}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
             #expect(try await service.accessToken(connectionID: connection.id, forceRefresh: true) == "access")
             #expect(memory.state.withLock { $0.credentials[connection.id]?.refreshToken } == (rotates ? "refresh" : "old-refresh"))
         }
@@ -366,10 +397,15 @@
                 return form(request)["grant_type"] == "refresh_token" ? (400, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             #expect(try await service.accessToken(connectionID: connection.id, forceRefresh: true) == "access")
             #expect(logins.withLock { $0 } == 1)
         }
@@ -383,10 +419,15 @@
                 form(request)["grant_type"] == "refresh_token" ? (400, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             await #expect(throws: Error.self) {
                 try await service.accessToken(connectionID: connection.id, forceRefresh: true, interactive: false)
             }
@@ -414,10 +455,15 @@
                 return (400, "")
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
 
             let unattended = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true, interactive: false) }
             var started = refreshStarted.makeAsyncIterator()
@@ -443,14 +489,19 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                startedContinuation.yield()
-                // Stays in the browser until cancelled; the gate is never opened.
-                for await _ in gate {}
-                try Task.checkCancellation()
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    startedContinuation.yield()
+                    // Stays in the browser until cancelled; the gate is never opened.
+                    for await _ in gate {}
+                    try Task.checkCancellation()
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
 
             let interactive = Task { try await service.accessToken(connectionID: connection.id, loginOnly: true) }
             var started = loginStarted.makeAsyncIterator()
@@ -473,9 +524,14 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let (posts, continuation) = AsyncStream.makeStream(of: Void.self)
             let token = NotificationCenter.default.addObserver(
                 forName: .databricksConnectionDidChange, object: nil, queue: nil
@@ -496,10 +552,15 @@
             }
             let session = makeSession { _ in (200, Self.token) }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { _ in
-                Issue.record("Storage failures must not trigger a browser login")
-                throw CancellationError()
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { _ in
+                    Issue.record("Storage failures must not trigger a browser login")
+                    throw CancellationError()
+                }
+            )
             await #expect(throws: OAuthError.credentialStorageFailed) {
                 try await service.accessToken(connectionID: connection.id, forceRefresh: true)
             }
@@ -522,11 +583,16 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                await gate.wait()
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    await gate.wait()
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let first = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true) }
             let second = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true) }
             var iterator = reads.makeAsyncIterator()
@@ -549,11 +615,16 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                continuation.yield(())
-                await gate.wait() // Deliberately finish even if the caller cancels.
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    continuation.yield(())
+                    await gate.wait() // Deliberately finish even if the caller cancels.
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let task = Task { try await service.accessToken(connectionID: connection.id) }
             var iterator = entered.makeAsyncIterator()
             _ = await iterator.next()
@@ -581,9 +652,14 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, payload)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             await #expect(throws: OAuthError.invalidTokenResponse) {
                 try await service.signIn(workspaceURL: Self.host)
             }
@@ -604,10 +680,15 @@
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                #expect(url.host == "workspace.example.com")
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    #expect(url.host == "workspace.example.com")
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             _ = try await service.signIn(workspaceURL: Self.host)
         }
 
@@ -636,10 +717,15 @@
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage, authorize: browser { _ in
-                Issue.record("Cancelling a waiter must not start browser authentication")
-                throw CancellationError()
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: browser { _ in
+                    Issue.record("Cancelling a waiter must not start browser authentication")
+                    throw CancellationError()
+                }
+            )
             let original = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true) }
             var requestIterator = requests.makeAsyncIterator()
             _ = await requestIterator.next()
@@ -647,6 +733,7 @@
             _ = await readIterator.next()
             let joined = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true) }
             _ = await readIterator.next()
+            #expect(await pollUntil { await service.pendingWaiterCount(connectionID: connection.id) == 2 })
             original.cancel()
             if cancelAll { joined.cancel() }
             await releaseRefresh.release()
@@ -676,15 +763,21 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage, authorize: browser { url in
-                await gate.wait()
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: browser { url in
+                    await gate.wait()
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let original = Task { try await service.accessToken(connectionID: connection.id) }
             var iterator = reads.makeAsyncIterator()
             _ = await iterator.next()
             let joined = Task { try await service.accessToken(connectionID: connection.id) }
             _ = await iterator.next()
+            #expect(await pollUntil { await service.pendingWaiterCount(connectionID: connection.id) == 2 })
             joined.cancel()
             await #expect(throws: CancellationError.self) { try await joined.value }
             #expect(memory.state.withLock { $0.credentials.isEmpty })
@@ -717,10 +810,15 @@
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let refresh = Task { try await service.accessToken(connectionID: connection.id, forceRefresh: true) }
             var requestIterator = requests.makeAsyncIterator()
             _ = await requestIterator.next()
@@ -728,7 +826,8 @@
             _ = await readIterator.next()
             let signIn = Task { try await service.signIn(workspaceURL: Self.host) }
             _ = await readIterator.next() // signIn's existing-connection lookup
-            _ = await readIterator.next() // accessToken joins the pending refresh
+            _ = await readIterator.next() // accessToken reads the connection before joining
+            #expect(await pollUntil { await service.pendingWaiterCount(connectionID: connection.id) == 2 })
             await releaseRefresh.release()
             #expect(try await refresh.value == "access")
             #expect(try await signIn.value == connection)
@@ -761,10 +860,15 @@
                 request.url!.path.contains(".well-known") ? (404, "") : (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(session: session, storage: memory.storage, authorize: browser { url in
-                logins.withLock { $0 += 1 }
-                return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
-            })
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: browser { url in
+                    logins.withLock { $0 += 1 }
+                    return URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
+                }
+            )
             let first = try await service.signIn(workspaceURL: Self.host)
             let second = try await service.signIn(workspaceURL: "https://other.example.com")
             #expect(logins.withLock { $0 } == 2)

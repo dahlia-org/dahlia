@@ -1,32 +1,50 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct DraftMeetingTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func emptyDraftDoesNotPersistMeetingRecord() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
 
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 workspaceURL: URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             )
 
             let meetingCount = try database.dbQueue.read(MeetingRecord.fetchCount)
 
-            #expect(viewModel.hasDraftMeeting)
-            #expect(viewModel.draftMeetingTitle == L10n.newMeeting)
+            #expect(viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.draftMeetingTitle == L10n.newMeeting)
             #expect(meetingCount == 0)
         }
 
         @Test
-        func noteMaterializesDraftBeforeNavigation() throws {
-            let viewModel = CaptionViewModel()
+        func noteMaterializesDraftBeforeNavigation() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             let workspace = WorkspaceRecord(
@@ -36,24 +54,26 @@ import GRDB
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try workspace.insert(db)
             }
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = workspace
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = workspace
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 workspaceURL: workspaceURL
             )
-            let draftID = try #require(viewModel.draftMeeting?.id)
-            viewModel.noteText = "Keep this note"
+            let draftID = try #require(viewModel.details.draftMeeting?.id)
+            viewModel.notes.text = "Keep this note"
 
-            viewModel.clearCurrentMeeting()
+            viewModel.details.clearCurrentMeeting()
+            #expect(await viewModel.details.finishMeetingEdits() == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
             let materialization = try #require(viewModel.consumeDraftMaterializations().first)
 
-            let persisted = try database.dbQueue.read { db in
+            let persisted = try await database.dbQueue.read { db in
                 try (
                     MeetingRecord.fetchCount(db),
                     MeetingNoteRecord.fetchOne(db)?.text,
@@ -67,8 +87,12 @@ import GRDB
         }
 
         @Test
-        func consecutiveDraftMaterializationsAreDeliveredWithoutLoss() throws {
-            let viewModel = CaptionViewModel()
+        func consecutiveDraftMaterializationsAreDeliveredWithoutLoss() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             let workspace = WorkspaceRecord(
@@ -78,35 +102,65 @@ import GRDB
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try workspace.insert(db)
             }
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = workspace
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = workspace
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: workspaceURL)
-            let firstDraftID = try #require(viewModel.draftMeeting?.id)
-            viewModel.noteText = "Persist the first draft"
+            viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: workspaceURL)
+            let firstDraftID = try #require(viewModel.details.draftMeeting?.id)
+            viewModel.notes.text = "Persist the first draft"
 
-            viewModel.beginDraftMeeting(dbQueue: database.dbQueue, workspaceURL: workspaceURL)
-            let secondDraftID = try #require(viewModel.draftMeeting?.id)
-            viewModel.noteText = "Persist the second draft"
-            viewModel.clearCurrentMeeting()
+            viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: workspaceURL)
+            let secondDraftID = try #require(viewModel.details.draftMeeting?.id)
+            viewModel.notes.text = "Persist the second draft"
+            viewModel.details.clearCurrentMeeting()
+            #expect(await viewModel.details.finishMeetingEdits() == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
 
             let materializations = viewModel.consumeDraftMaterializations()
             #expect(materializations.map(\.draftID) == [firstDraftID, secondDraftID])
             #expect(Set(materializations.map(\.meetingID)).count == 2)
-            #expect(try database.dbQueue.read(MeetingRecord.fetchCount) == 2)
+            #expect(try await database.dbQueue.read(MeetingRecord.fetchCount) == 2)
         }
 
         @Test
-        func draftPreservesActiveRecordingContext() throws {
-            let viewModel = CaptionViewModel()
+        func clearingANoteBeforeTheFirstSaveCompletesDoesNotRestoreItsOldText() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            let database = try AppDatabaseManager(path: ":memory:")
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
+            try await database.dbQueue.write { try workspace.insert($0) }
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = workspace
+            defer { testSettings.currentWorkspace = previousWorkspace }
+            viewModel.details.beginDraftMeeting(dbQueue: database.dataStore, workspaceURL: nil)
+            let draft = try #require(viewModel.details.draftMeeting)
+            viewModel.notes.text = "Text erased before saving"
+            viewModel.details.clearCurrentMeeting()
+            viewModel.details.restoreDraftMeeting(draft, noteText: "", dbQueue: database.dataStore, workspaceURL: nil)
+            viewModel.details.clearCurrentMeeting()
+            #expect(await viewModel.details.finishMeetingEdits() == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
+            #expect(try await database.dbQueue.read { try MeetingNoteRecord.fetchOne($0, key: draft.id)?.text.isEmpty } == true)
+        }
+
+        @Test
+        func draftPreservesActiveRecordingContext() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             let workspaceID = UUID.v7()
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try WorkspaceRecord(
                     id: workspaceID,
                     path: workspaceURL.path,
@@ -115,48 +169,54 @@ import GRDB
                     lastOpenedAt: .now
                 ).insert(db)
             }
-            viewModel.createEmptyMeeting(
-                dbQueue: database.dbQueue,
+            await viewModel.details.createEmptyMeeting(
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 workspaceId: workspaceID,
                 projectId: nil,
                 name: "Recording",
                 workspaceURL: workspaceURL
             )
-            let recordingMeetingID = try #require(viewModel.currentMeetingId)
-            let recordingStore = viewModel.store
+            let recordingMeetingID = try #require(viewModel.details.currentMeetingId)
+            let recordingStore = viewModel.details.store
 
             viewModel.isListening = true
-            viewModel.noteText = "Unsaved recording note"
+            viewModel.notes.text = "Unsaved recording note"
 
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 workspaceURL: workspaceURL
             )
 
-            let persistedNote = try database.dbQueue.read { db in
+            #expect(await viewModel.details.finishMeetingEdits() == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
+            let persistedNote = try await database.dbQueue.read { db in
                 try MeetingNoteRecord.fetchOne(db, key: recordingMeetingID)
             }
 
-            #expect(viewModel.hasDraftMeeting)
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.currentMeetingId == nil)
             #expect(viewModel.recordingMeetingId == recordingMeetingID)
             #expect(persistedNote?.text == "Unsaved recording note")
 
-            viewModel.returnToRecordingMeeting()
+            viewModel.details.returnToRecordingMeeting()
 
-            #expect(viewModel.currentMeetingId == recordingMeetingID)
-            #expect(viewModel.store === recordingStore)
+            #expect(viewModel.details.currentMeetingId == recordingMeetingID)
+            #expect(viewModel.details.store === recordingStore)
         }
 
         @Test
         func finalizationRejectsDraftWithoutClearingSelection() {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let sidebarViewModel = SidebarViewModel()
             let selectedMeetingID = UUID.v7()
             sidebarViewModel.selectMeeting(selectedMeetingID)
             viewModel.isFinalizingRecording = true
-            let coordinator = RecordingCoordinator(
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel,
                 sidebarViewModel: sidebarViewModel,
                 mainWindowNavigation: MainWindowNavigation(
@@ -169,7 +229,7 @@ import GRDB
 
             coordinator.createDraftMeeting()
 
-            #expect(!viewModel.hasDraftMeeting)
+            #expect(!viewModel.details.hasDraftMeeting)
             #expect(sidebarViewModel.selectedMeetingId == selectedMeetingID)
         }
 
@@ -190,12 +250,16 @@ import GRDB
             let sidebarViewModel = SidebarViewModel(settings: settings)
             sidebarViewModel.setAppDatabase(database)
             defer { sidebarViewModel.setAppDatabase(nil) }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let navigation = MainWindowNavigation(
                 openMainWindow: {},
                 openMainWindowWithoutActivation: {}
             )
-            let coordinator = RecordingCoordinator(
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel,
                 sidebarViewModel: sidebarViewModel,
                 mainWindowNavigation: navigation,
@@ -211,21 +275,25 @@ import GRDB
 
             coordinator.createDraftMeeting(in: project)
 
-            #expect(viewModel.draftMeeting?.projectId == project.projectId)
-            #expect(viewModel.draftMeeting?.projectName == project.projectName)
-            #expect(viewModel.draftMeeting?.projectURL == workspaceURL.appending(path: project.projectName, directoryHint: .isDirectory))
+            #expect(viewModel.details.draftMeeting?.projectId == project.projectId)
+            #expect(viewModel.details.draftMeeting?.projectName == project.projectName)
+            #expect(viewModel.details.draftMeeting?.projectURL == workspaceURL.appending(path: project.projectName, directoryHint: .isDirectory))
             guard case let .meetingDraft(navigationDraft, noteText) = navigation.currentLocation else {
                 Issue.record("Expected meeting draft navigation")
                 return
             }
-            #expect(navigationDraft == viewModel.draftMeeting)
+            #expect(navigationDraft == viewModel.details.draftMeeting)
             #expect(noteText.isEmpty)
         }
 
         @Test
         func restoresCalendarDraftWithIdentityMetadataAndNote() throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let workspaceURL = FileManager.default.temporaryDirectory
             let event = CalendarEvent(
                 id: "calendar::event",
@@ -249,17 +317,17 @@ import GRDB
                 projectName: "Customer"
             )
 
-            viewModel.restoreDraftMeeting(
+            viewModel.details.restoreDraftMeeting(
                 draft,
                 noteText: "Questions to ask",
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: workspaceURL
             )
 
-            #expect(viewModel.draftMeeting == draft)
-            #expect(viewModel.noteText == "Questions to ask")
-            #expect(viewModel.currentProjectId == draft.projectId)
-            #expect(viewModel.currentProjectName == draft.projectName)
+            #expect(viewModel.details.draftMeeting == draft)
+            #expect(viewModel.notes.text == "Questions to ask")
+            #expect(viewModel.details.currentProjectId == draft.projectId)
+            #expect(viewModel.details.currentProjectName == draft.projectName)
             #expect(try database.dbQueue.read(MeetingRecord.fetchCount) == 0)
         }
     }

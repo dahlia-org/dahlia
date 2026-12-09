@@ -1,8 +1,9 @@
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaMeetingAccess
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -180,7 +181,7 @@ import GRDB
 
         private static func firstSummaryBlockID(
             in detail: MeetingDetail
-        ) throws -> DahliaMeetingAccess.JSONValue {
+        ) throws -> DahliaDomain.JSONValue {
             guard case let .object(document)? = detail.structuredSummary,
                   case let .array(sections)? = document["sections"],
                   case let .object(section)? = sections.first,

@@ -1,6 +1,10 @@
+import DahliaAI
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaProviderAccounts
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

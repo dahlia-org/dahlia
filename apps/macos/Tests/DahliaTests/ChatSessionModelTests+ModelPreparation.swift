@@ -1,6 +1,7 @@
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     extension ChatSessionModelTests {
         @Test(arguments: [false, true], [false, true])
@@ -21,7 +22,7 @@
         }
 
         @Test
-        func recoveredModelCatalogClearsItsConnectionError() async throws {
+        func recoveredModelCatalogClearsItsConnectionError() async {
             let service = TestChatService(mode: .complete, modelErrors: [.invalidProtocolResponse])
             let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
             await session.restore()

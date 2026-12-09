@@ -1,6 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaProviderAccounts
 import Foundation
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -12,9 +16,10 @@ import Foundation
             defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
             let api = MockGoogleCalendarAPIClient(calendars: [primaryCalendar], eventsResult: .failure(CalendarRefreshTestError.requestFailed))
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: api,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow }
             )
             await store.restoreSessionIfNeeded()
@@ -34,15 +39,16 @@ import Foundation
             let api = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent], suspendsCalendarList: true)
             api.returnsAllEventsImmediately = true
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: api,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow }
             )
             let restore = Task { await store.restoreSessionIfNeeded() }
             try #require(await pollUntil { api.fetchCalendarListCallCount == 1 })
             #expect(store.isAuthorized && store.availableCalendars.isEmpty)
-            await #expect(throws: AgentInboxService.Failure.self) {
+            await #expect(throws: CalendarAccessError.self) {
                 try await store.events(from: fixtureNow, to: fixtureNow.addingTimeInterval(14 * 86400))
             }
             #expect(api.fetchEventsCallCount == 0)
@@ -56,9 +62,10 @@ import Foundation
             defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
             let api = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: api,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow }
             )
             await store.restoreSessionIfNeeded()
@@ -78,9 +85,10 @@ import Foundation
             defaults.set("[\"primary\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
             let api = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: api,
-                userDefaults: defaults,
+                preferences: PreferencesStore(defaults: defaults),
                 now: { fixtureNow }
             )
             await store.restoreSessionIfNeeded()

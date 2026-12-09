@@ -1,8 +1,13 @@
 import Combine
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
+import Observation
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -63,18 +68,23 @@ import GRDB
         }
 
         @Test
-        func updatesOnlyWhenASourcePublishesChangedEvents() {
+        func updatesOnlyWhenASourcePublishesChangedEvents() async {
             let originalEvent = event(id: "original", platform: CalendarEventPlatform.googleCalendar)
             let updatedEvent = event(id: "updated", platform: CalendarEventPlatform.googleCalendar)
             let store = FakeCalendarEventSourceStore(source: .google, events: [originalEvent])
             let coordinator = CalendarSourceCoordinator(stores: [store])
             var publicationCount = 0
-            let cancellable = coordinator.$eventsBySource.dropFirst().sink { _ in publicationCount += 1 }
+            var previous = coordinator.eventsBySource
+            let cancellable = MainActorObservation(read: { coordinator.eventsBySource }, receive: { value in
+                if previous != value { publicationCount += 1
+                    previous = value
+                }
+            })
 
             store.replaceEvents([originalEvent])
             store.replaceEvents([updatedEvent])
 
-            #expect(publicationCount == 1)
+            #expect(await pollUntil { publicationCount == 1 })
             #expect(coordinator.events(for: [.google]) == [updatedEvent])
             withExtendedLifetime(cancellable) {}
         }
@@ -95,16 +105,21 @@ import GRDB
         }
 
         @Test
-        func tracksLoadedStateWithoutAnEventChange() {
+        func tracksLoadedStateWithoutAnEventChange() async {
             let store = FakeCalendarEventSourceStore(source: .google, events: [], isLoaded: false)
             let coordinator = CalendarSourceCoordinator(stores: [store])
             var publicationCount = 0
-            let cancellable = coordinator.$loadedSources.dropFirst().sink { _ in publicationCount += 1 }
+            var previous = coordinator.loadedSources
+            let cancellable = MainActorObservation(read: { coordinator.loadedSources }, receive: { value in
+                if previous != value { publicationCount += 1
+                    previous = value
+                }
+            })
 
             store.setLoaded(true)
 
+            #expect(await pollUntil { publicationCount == 1 })
             #expect(coordinator.loadedSources == [.google])
-            #expect(publicationCount == 1)
             withExtendedLifetime(cancellable) {}
         }
 
@@ -124,7 +139,7 @@ import GRDB
                 ).insert(db)
             }
             let store = FakeCalendarEventSourceStore(source: .google, events: [cached], isLoaded: false)
-            let coordinator = CalendarSourceCoordinator(stores: [store], dbQueue: database.dbQueue)
+            let coordinator = CalendarSourceCoordinator(stores: [store], dbQueue: database.dataStore)
             await coordinator.refreshEnabledSources([.google])
             await coordinator.waitForPersistence()
 
@@ -183,17 +198,15 @@ import GRDB
     }
 
     @MainActor
+    @Observable
     private final class FakeCalendarEventSourceStore: CalendarEventSourceStore {
         let source: CalendarSource
-        @Published private(set) var upcomingEvents: [CalendarEvent]
-        @Published private(set) var isLoaded: Bool
+        private(set) var upcomingEvents: [CalendarEvent]
+        private(set) var isLoaded: Bool
         private(set) var refreshCallCount = 0
         private let blocksRefresh: Bool
         private var refreshStartWaiter: CheckedContinuation<Void, Never>?
         private var refreshContinuation: CheckedContinuation<Void, Never>?
-
-        var upcomingEventsPublisher: AnyPublisher<[CalendarEvent], Never> { $upcomingEvents.eraseToAnyPublisher() }
-        var statePublisher: AnyPublisher<Bool, Never> { $isLoaded.eraseToAnyPublisher() }
 
         init(source: CalendarSource, events: [CalendarEvent], isLoaded: Bool = true, blocksRefresh: Bool = false) {
             self.source = source

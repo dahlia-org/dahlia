@@ -1,3 +1,6 @@
+import DahliaFoundation
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -36,7 +39,7 @@
             let settings = AppSettings(generalDefaults: defaults)
             #expect(settings.chatDeliveryMode == .queue)
             settings.chatDeliveryMode = .steer
-            #expect(defaults.string(forKey: AppSettings.chatDeliveryModeUserDefaultsKey) == "steer")
+            #expect(defaults.string(forKey: AppPreferences.chatDeliveryModeUserDefaultsKey) == "steer")
             let restored = AppSettings(generalDefaults: defaults)
             let session = ChatSessionModel(service: TestChatService(mode: .complete), settings: restored)
             #expect(session.deliveryMode == .steer)
@@ -82,7 +85,7 @@
             session.draft = "Follow-up"
             func button(commandPressed: Bool) -> some View {
                 ChatSendButton(session: session, isCommandPressed: commandPressed)
-                    .defaultAppStorage(defaults)
+                    .environment(session.settings.preferences)
                     .environment(\.colorScheme, .light)
                     .frame(width: 60, height: 60)
                     .background(.white)
@@ -95,7 +98,7 @@
             #expect(steer != queue)
             host.rootView = button(commandPressed: false)
             #expect(try snapshot(host).tiffRepresentation == queue)
-            defaults.set("steer", forKey: AppSettings.chatDeliveryModeUserDefaultsKey)
+            defaults.set("steer", forKey: AppPreferences.chatDeliveryModeUserDefaultsKey)
             try #require(await pollUntil { (try? snapshot(host).tiffRepresentation) == steer })
             host.rootView = button(commandPressed: true)
             #expect(try snapshot(host).tiffRepresentation == queue)

@@ -1,6 +1,11 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -32,7 +37,7 @@ import GRDB
                 meetingID: nil,
                 projectID: projectID,
                 draftMeeting: nil,
-                dbQueue: database.dbQueue
+                dbQueue: database.dataStore
             )
 
             #expect(try await provider.currentContext(workspaceID: workspace.id) == .project(
@@ -89,7 +94,7 @@ import GRDB
                 workspaceID: workspace.id,
                 meetingID: meetingID,
                 draftMeeting: nil,
-                dbQueue: database.dbQueue
+                dbQueue: database.dataStore
             )
 
             let initial = try await provider.currentContext(workspaceID: workspace.id)
@@ -136,7 +141,7 @@ import GRDB
                 workspaceID: workspace.id,
                 meetingID: nil,
                 draftMeeting: draft,
-                dbQueue: database.dbQueue
+                dbQueue: database.dataStore
             )
 
             let context = try await provider.currentContext(workspaceID: workspace.id)
@@ -191,7 +196,7 @@ import GRDB
                 workspaceID: activeWorkspace.id,
                 meetingID: UUID.v7(),
                 draftMeeting: nil,
-                dbQueue: database.dbQueue
+                dbQueue: database.dataStore
             )
             await #expect(throws: ChatContextError.selectedMeetingUnavailable) {
                 try await provider.currentContext(workspaceID: activeWorkspace.id)
@@ -201,7 +206,7 @@ import GRDB
                 workspaceID: activeWorkspace.id,
                 meetingID: otherMeetingID,
                 draftMeeting: nil,
-                dbQueue: database.dbQueue
+                dbQueue: database.dataStore
             )
             await #expect(throws: ChatContextError.selectedMeetingUnavailable) {
                 try await provider.currentContext(workspaceID: activeWorkspace.id)

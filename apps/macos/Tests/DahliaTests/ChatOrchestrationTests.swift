@@ -1,14 +1,18 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ChatOrchestrationTests {
         private struct Fixture {
             let runtime: TestPiRuntime
-            let service: PiChatService
+            let service: ChatSessionEngine
             let store: ChatThreadStore
             let transports: TestPiTransportLog
         }
@@ -27,7 +31,7 @@
                 return TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
             }
             let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
-            let service = PiChatService(
+            let service = ChatSessionEngine(
                 runtime: runtime.service,
                 historyStore: store,
                 workingDirectory: PiWorkingDirectory(override: runtime.rootURL.appending(path: "work")),
@@ -142,15 +146,16 @@
             let lease = await fixture.service.acquireThreadLease(threadID: target.id)
             let now = Date(timeIntervalSince1970: 1_700_000_000)
             let root = UUID.v7()
-            let interrupted = ChatRunRecord(
+            let interrupted = try ChatRunRecord(
                 id: root, threadID: target.id, requestedByThreadID: parent.id, rootRunID: root, status: "running",
-                input: try ChatHistoryCodec.encodeInputs([.text("Research the original topic")]),
+                input: ChatHistoryCodec.encodeInputs([.text("Research the original topic")]),
                 effort: "medium", approvalMethod: "ask", createdAt: now.addingTimeInterval(-2)
             )
             if !queuedBeforeManual { _ = try fixture.store.enqueueRun(interrupted) }
             let nextID = UUID.v7()
             let followUp = ChatRunRecord(
-                id: nextID, threadID: target.id, requestedByThreadID: parent.id, rootRunID: nextID, status: "queued", input: "Summarize what you found",
+                id: nextID, threadID: target.id, requestedByThreadID: parent.id, rootRunID: nextID, status: "queued",
+                input: "Summarize what you found",
                 effort: "medium", approvalMethod: "ask", createdAt: now.addingTimeInterval(sameTimestamp ? -2 : -1)
             )
             _ = try fixture.store.enqueueRun(followUp)
@@ -282,8 +287,8 @@
                     createdAt: Date().addingTimeInterval(Double(index - 3))
                 )
                 run.resultExcerpt = "Result \(index)"
-                saved.append(try fixture.store.enqueueRun(run))
-                if index == 1 && !foreignLatest { break }
+                try saved.append(fixture.store.enqueueRun(run))
+                if index == 1, !foreignLatest { break }
             }
             let status = try await fixture.service.threadTool(
                 "task_status", payload: .object(["task_id": .string(child.id)]), threadID: parent.id, processID: session.processID
@@ -837,12 +842,14 @@
             let service = fixture.service
             let parentID = parent.id
             func wait(_ child: String) -> Task<JSONValue, any Error> {
-                Task { try await service.threadTool(
-                    "thread_wait",
-                    payload: .object(["thread_id": .string(child)]),
-                    threadID: parentID,
-                    processID: process
-              ) }
+                Task {
+                    try await service.threadTool(
+                        "thread_wait",
+                        payload: .object(["thread_id": .string(child)]),
+                        threadID: parentID,
+                        processID: process
+                    )
+                }
             }
             let firstWait = wait(children[0])
             #expect(await pollUntil { await fixture.service.waitingParents.contains(parent.id) })

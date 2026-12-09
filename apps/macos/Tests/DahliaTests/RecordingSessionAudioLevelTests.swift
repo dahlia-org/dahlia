@@ -1,3 +1,5 @@
+import DahliaFoundation
+@testable import DahliaCapture
 #if canImport(Testing)
     @preconcurrency import AVFoundation
     import CoreMedia
@@ -6,6 +8,7 @@
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct RecordingSessionAudioLevelTests {
         @Test
@@ -272,9 +275,6 @@
 
     private struct UnusedMeteringBatchFactory: BatchRecordingSessionFactory {
         func makeSession(
-            dbQueue _: any DatabaseWriter,
-            managedRootURL _: URL,
-            meetingId _: UUID,
             recordingSessionId _: UUID,
             recordingStartTime _: Date,
             sampleRate _: Double

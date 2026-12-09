@@ -1,10 +1,44 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
 import Foundation
 import Synchronization
 import Testing
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 @MainActor
 struct PiRuntimeContextTests {
+    @Test(arguments: [false, true])
+    func queuedActivationWaitsWithoutDependingOnAUIModel(fails: Bool) async {
+        let store = PiRuntimeContextStore()
+        store.prepareActivationIfNeeded()
+        var started = false
+        var finished = false
+        var failure: (any Error)?
+        let waiter = Task {
+            started = true
+            defer { finished = true }
+            do { try await store.waitUntilActive() } catch { failure = error }
+        }
+        #expect(await pollUntil { started })
+        #expect(!finished)
+        if fails { store.activationFailed() } else { store.apply() }
+        let completed = await pollUntil { finished }
+        waiter.cancel()
+        await waiter.value
+        #expect(completed)
+        #expect((failure as? AIConfigurationError == .accountNotReady) == fails)
+        if !fails {
+            let generation = store.configuration.generation
+            store.prepareActivationIfNeeded()
+            #expect(store.isConfigured)
+            #expect(store.configuration.generation == generation)
+        }
+    }
+
     @Test(arguments: [false, true])
     func selectedProviderWaitsForActivationResult(fails: Bool) async {
         let pi = TestPiRuntime { _ in TestPiTransport() }
@@ -80,7 +114,7 @@ struct PiRuntimeContextTests {
     func localAccountWritesTheDatabricksGatewaysAndStopsTheRunningPi() async throws {
         let connection = DatabricksConnection(id: UUID(), host: "https://dbc.example.com")
         let memory = DatabricksTestStorage(connection: connection)
-        let databricksClient = DatabricksOAuthService(storage: memory.storage)
+        let databricksClient = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
         let log = TestPiTransportLog()
         let pi = TestPiRuntime { options in
             let transport = options.mode == .control
@@ -109,7 +143,8 @@ struct PiRuntimeContextTests {
         _ = await summary.command("prompt")
 
         // The app's one account uses every Databricks connection, so switching to it writes their gateways.
-        try await ProviderAccountDirectory.$connections.withValue([
+        pi.service.directory.setDatabricksConnections([connection])
+        try await TestProviderAccounts.$connections.withValue([
             .init(id: connection.id, workspaceURL: #require(URL(string: connection.host))),
         ]) {
             try await coordinator.activate()
@@ -131,17 +166,20 @@ struct PiRuntimeContextTests {
         let locator = PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL)
         let coordinator = PiRuntimeContextCoordinator(
             agentLocator: locator,
-            databricksClient: DatabricksOAuthService(storage: DatabricksTestStorage(connection: nil).storage),
+            databricksClient: DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: DatabricksTestStorage(connection: nil).storage
+            ),
             service: pi.service,
             contextStore: pi.contextStore
         )
-        await coordinator.configure(dbQueue: database.dbQueue)
+        await coordinator.configure(dbQueue: database.dataStore)
         let modelsURL = try locator.agentURL().appending(path: "models.json")
         try FileManager.default.createDirectory(at: modelsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"{"providers":{"dahlia":{"baseUrl":"https://offline.dahlia.test/api/v1","models":[{"id":"kept"}]}}}"#.utf8)
             .write(to: modelsURL)
 
-        try await ProviderAccountDirectory.$connections.withValue([]) {
+        try await TestProviderAccounts.$connections.withValue([]) {
             try await coordinator.activate()
         }
 

@@ -1,6 +1,12 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -11,22 +17,25 @@ import GRDB
         func failedBatchTranscriptionFinishesItsRunningTask() async throws {
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let sessionID = UUID.v7()
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID,
                 meetingID: fixture.first.id,
                 options: .manual,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .failed(sessionId: sessionID, message: "speech failed")
             ))
 
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             #expect(job.progress.transcription.failureMessage == "speech failed")
             #expect(job.progress.summaryGeneration.isSkipped)
             #expect(job.isFinished)
@@ -37,23 +46,26 @@ import GRDB
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let firstSessionID = UUID.v7()
             let secondSessionID = UUID.v7()
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: secondSessionID,
                 meetingID: fixture.first.id,
                 options: .manual,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
             viewModel.registerConfirmedBatchSummarySessionsForTesting(
                 anchorSessionID: secondSessionID,
                 sessionIDs: [firstSessionID, secondSessionID]
             )
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .running(
                     sessionId: firstSessionID,
@@ -62,11 +74,11 @@ import GRDB
             ))
             #expect(job.progress.transcriptionProgress == 0.25)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .failed(sessionId: firstSessionID, message: "first failed")
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: secondSessionID)
             ))
@@ -81,30 +93,33 @@ import GRDB
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let firstSessionID = UUID.v7()
             let secondSessionID = UUID.v7()
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: secondSessionID,
                 meetingID: fixture.first.id,
                 options: .manual,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
             viewModel.registerConfirmedBatchSummarySessionsForTesting(
                 anchorSessionID: secondSessionID,
                 sessionIDs: [firstSessionID, secondSessionID]
             )
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: firstSessionID)
             ))
             #expect(job.progress.transcriptionProgress == 0.5)
             #expect(runner.calls.isEmpty)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .running(
                     sessionId: secondSessionID,
@@ -114,7 +129,7 @@ import GRDB
             #expect(job.progress.transcriptionProgress == 0.75)
             #expect(runner.calls.isEmpty)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: secondSessionID)
             ))
@@ -125,7 +140,7 @@ import GRDB
             #expect(!job.progress.transcription.isSkipped)
             #expect(job.progress.transcriptionProgress == nil)
             runner.complete(meetingID: fixture.first.id, title: "Summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test(arguments: [false, true])
@@ -140,9 +155,12 @@ import GRDB
             )
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
-            try #require(viewModel.summaryGenerationJobs.first?.hasFailure == true)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try #require(viewModel.summaries.summaryGenerationJobs.first?.hasFailure == true)
             if deletesMeeting {
                 try await MeetingRepository(dbQueue: dbQueue).deleteMeetingsSafely(
                     ids: [fixture.first.id], managedRootURL: fixture.workspaceURL
@@ -154,8 +172,8 @@ import GRDB
             }
             #expect(try await dbQueue.read { db in try RecordingSessionRecord.exists(db, key: sessionID) } == !deletesMeeting)
 
-            viewModel.dismissSummaryGenerationJob(processing.id)
-            try #require(await pollUntil { viewModel.summaryGenerationJobs.isEmpty })
+            viewModel.summaries.dismissSummaryGenerationJob(processing.id)
+            try #require(await pollUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             #expect(viewModel.errorMessage == nil)
         }
 

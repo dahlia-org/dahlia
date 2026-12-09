@@ -1,10 +1,13 @@
+import DahliaCapture
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct TranscriptActivityTests {
@@ -21,9 +24,9 @@
             info.latestSegmentCreatedAt = nil
             #expect(info.status(at: generated) == "ended")
             let record = try TranscriptRecord(meetingId: .v7(), info: info)
-            let stored = try SyncJSON.decoder.decode([String: DahliaRuntimeSupport.JSONValue].self, from: Data(record.infoJSON.utf8))
+            let stored = try StoredValueJSON.decoder.decode([String: DahliaFoundation.JSONValue].self, from: Data(record.infoJSON.utf8))
             #expect(stored["status"] == nil)
-            let published = try SyncJSON.decoder.decode([String: DahliaRuntimeSupport.JSONValue].self, from: SyncJSON.encoder.encode(info))
+            let published = try StoredValueJSON.decoder.decode([String: DahliaFoundation.JSONValue].self, from: StoredValueJSON.encoder.encode(info))
             #expect(published["status"] == .string("ended"))
         }
 

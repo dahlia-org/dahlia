@@ -1,7 +1,11 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -54,12 +58,18 @@ import GRDB
             await fixture.chatTransport.emit(TestPiTransport.settled())
             #expect(await pollUntil { (try? fixture.store.run(id: run.id)?.status) == "completed" })
             if outcome == "newFinish" {
-                let task = try #require(try await fixture.store.dbQueue.read { try AgentTaskRecord.fetchOne($0, sql: "SELECT * FROM agent_tasks WHERE threadID=?", arguments: [threadID]) })
+                let task = try #require(try await fixture.store.dbQueue.read {
+                    try AgentTaskRecord.fetchOne(
+                        $0,
+                        sql: "SELECT * FROM agent_tasks WHERE threadID=?",
+                        arguments: [threadID]
+                    )
+                })
                 try AgentInboxService(dbQueue: fixture.store.dbQueue, agentID: task.agentID).finishTask(taskID: task.id, status: "done")
             }
             let accepted = outcome == "accepted" || outcome == "newFinish"
-            await fixture.chatTransport.emit(accepted ? TestPiTransport.response(id: try #require(command["id"])) : .object([
-                "type": .string("response"), "id": try #require(command["id"]), "success": .bool(false), "error": .string("Rejected"),
+            try await fixture.chatTransport.emit(accepted ? TestPiTransport.response(id: #require(command["id"])) : .object([
+                "type": .string("response"), "id": #require(command["id"]), "success": .bool(false), "error": .string("Rejected"),
             ]))
             await scheduling.value
             #expect(try (fixture.store.thread(id: threadID, accountID: "local").settledAt != nil)
@@ -80,15 +90,15 @@ import GRDB
                 await fixture.chatTransport.emit(.object(["type": .string("compaction_end"), "reason": .string("manual")]))
                 #expect(await pollUntil { (try? fixture.store.run(id: run.id)?.status) == "completed" })
             }
-            await fixture.chatTransport.emit(deliveryBeforeError ? .object([
-                "type": .string("response"), "id": try #require(command["id"]), "success": .bool(false), "error": .string("Late error"),
-            ]) : TestPiTransport.response(id: try #require(command["id"])))
+            try await fixture.chatTransport.emit(deliveryBeforeError ? .object([
+                "type": .string("response"), "id": #require(command["id"]), "success": .bool(false), "error": .string("Late error"),
+            ]) : TestPiTransport.response(id: #require(command["id"])))
             #expect(await pollUntil { (try? fixture.store.run(id: run.id)?.status) == "completed" })
             #expect(try fixture.store.thread(id: threadID, accountID: "local").settledAt == nil)
             await fixture.chat.closeSession(threadID)
         }
 
-        private func prepare(_ fixture: PiChatServiceTests.Fixture, scenario: String) async throws -> String {
+        private func prepare(_ fixture: ChatSessionEngineTests.Fixture, scenario: String) async throws -> String {
             let thread = try await fixture.chat.startThread(model: nil, effort: "medium")
             let agentID = try await fixture.store.dbQueue.write { db in try AgentRecord.insertForTest(in: db).id }
             let inbox = AgentInboxService(dbQueue: fixture.store.dbQueue, agentID: agentID)
@@ -96,7 +106,9 @@ import GRDB
             let id = UUID.v7()
             _ = try fixture.store.enqueueRun(ChatRunRecord(
                 id: id, threadID: thread.id, rootRunID: id, status: "running",
-                input: ChatHistoryCodec.encodeInputs([.text(scenario == "compact" ? "/compact" : "Original")]), effort: "medium", approvalMethod: "ask", createdAt: .now
+                input: ChatHistoryCodec.encodeInputs([.text(scenario == "compact" ? "/compact" : "Original")]), effort: "medium",
+                approvalMethod: "ask",
+                createdAt: .now
             ))
             try inbox.finishTask(threadID: thread.id, status: "done")
             if scenario != "ordinary" { try fixture.store.appendRecoveryInputs([.text("Follow-up")], runID: id) }
@@ -107,15 +119,18 @@ import GRDB
             return thread.id
         }
 
-        private func fixture(inputReply: @escaping TestPiTransport.Reply = TestPiTransport.acknowledge) throws -> PiChatServiceTests.Fixture {
+        private func fixture(inputReply: @escaping TestPiTransport.Reply = TestPiTransport.acknowledge) throws -> ChatSessionEngineTests.Fixture {
             let transport = TestPiTransport { command in
                 ["prompt", "compact"].contains(command["type"]?.stringValue ?? "") ? inputReply(command) : TestPiTransport.acknowledge(command)
             }
             let pi = TestPiRuntime { options in
-                options.mode == .chat ? transport : TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
+                options.mode == .chat ? transport : TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(
+                    provider: "openai",
+                    id: "gpt-test"
+                )]))
             }
-            let store = ChatThreadStore(dbQueue: try AppDatabaseManager(path: ":memory:").dbQueue)
-            let chat = PiChatService(
+            let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
+            let chat = ChatSessionEngine(
                 runtime: pi.service, historyStore: store,
                 workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL),

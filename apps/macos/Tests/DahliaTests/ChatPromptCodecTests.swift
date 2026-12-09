@@ -1,6 +1,9 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -16,7 +19,7 @@ import Foundation
             for context in contexts {
                 for text in ["テスト", "First line\n\n  Indented line"] {
                     let blocks = ChatPromptCodec.encodeTextBlocks(text: text, context: context)
-                    let inputs = PiChatService.textJoined(blocks.map(AgentInput.text))
+                    let inputs = ChatSessionEngine.textJoined(blocks.map(AgentInput.text))
                     let input = try #require(inputs.first)
                     guard case let .text(prompt) = input else {
                         Issue.record("Expected a text prompt")

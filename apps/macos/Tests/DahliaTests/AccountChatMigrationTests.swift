@@ -1,8 +1,12 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AccountChatMigrationTests {
         @Test

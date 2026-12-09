@@ -50,6 +50,8 @@ Dahlia が追加できるイベントとパラメータは以下だけとする�
 - 内蔵 MCP 利用: terminal tool call の event/user count と、`failed / (completed + failed)`。外部 MCP adoption とは呼ばない。
 - workflow 成功率: best-effort の started/terminal 欠測を避けるため、原則 `completed / (completed + failed)` とする。
 
+機能モジュールは `ApplicationDiagnostics` の型付きイベントと `FeatureErrorReporter` を介して app adapter を呼ぶ。SDK の初期化、許可値検証、匿名化、送信は従来の adapter だけが所有する。診断境界に独自キューや再試行を設けず、配送完了を待たない。
+
 ## Sentry へ送信してよいデータ
 
 Sentry はクラッシュスタック、Dahlia のリリース・ビルド、実装で許可された匿名診断カテゴリと次の短い技術タグだけを扱う。明示的に捕捉する `Error` はその説明文を送らず、`ErrorReportingService` が匿名診断へ置き換える。タグ値は 80 文字以下の英数字と `.`、`-`、`_` のみに制限し、key ごとの許可値もコードで検証する。

@@ -1,8 +1,12 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AlwaysOnAgentMigrationTests {
         @Test func agentsStorePreferencesInAJSONObject() throws {
@@ -24,7 +28,7 @@
         @Test func upgradingProviderAccountsPreservesExistingRows() throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v67_providerAccounts")
-            let provider = DahliaAccountConnectionRecord(
+            let provider = ProviderAccountRecord(
                 DatabricksConnection(id: .v7(), host: "https://dbc-1.cloud.databricks.com", email: "me@example.com"),
                 createdAt: Date(timeIntervalSince1970: 1_700_000_000)
             )
@@ -66,7 +70,7 @@
             try AppDatabaseManager.migrator.migrate(queue)
 
             try queue.read { db throws in
-                #expect(try DahliaAccountConnectionRecord.fetchOne(db, key: provider.id) == provider)
+                #expect(try ProviderAccountRecord.fetchOne(db, key: provider.id) == provider)
                 #expect(try ChatThreadRecord.fetchOne(db, key: thread.id)?.title == thread.title)
                 let run = try #require(try ChatRunRecord.fetchOne(db, key: runID))
                 #expect(run.createdAt == createdAt && run.resultExcerpt == "Existing result" && run.rootRunID == runID)

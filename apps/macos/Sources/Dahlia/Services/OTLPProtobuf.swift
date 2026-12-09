@@ -1,11 +1,8 @@
+import DahliaProviderAccounts
+import DahliaUI
 import Foundation
 
-/// The OTLP signals the OTel collector forwards.
-enum OTLPSignal: String, CaseIterable, Sendable {
-    case traces
-    case logs
-    case metrics
-}
+// The OTLP signals the OTel collector forwards.
 
 /// Writes the few OTLP/protobuf messages the app itself sends (opentelemetry-proto v1): log records and cumulative
 /// integer sums. Two serialized requests of one signal concatenate into one request, as protobuf merges repeated fields.

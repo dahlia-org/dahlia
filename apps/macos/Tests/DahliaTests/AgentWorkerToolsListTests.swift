@@ -1,9 +1,14 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
     import AppKit
     import GRDB
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     extension NativeUIInteractionTests {
         @MainActor
@@ -79,21 +84,26 @@
                 }.value
                 let pi = TestPiRuntime { _ in TestPiTransport { _ in [] } }
                 defer { try? FileManager.default.removeItem(at: pi.rootURL) }
-                let service = PiChatService(runtime: pi.service, historyStore: store)
+                let service = ChatSessionEngine(runtime: pi.service, historyStore: store)
                 let patterns = ["mcp__slack__*", "bash"]
-                if clear { try await service.setAgentWorkerDeniedTools(first.id, patterns) }
+                if clear { try await service.orchestrator.setAgentWorkerDeniedTools(first.id, patterns) }
                 let saveGate = SaveGate()
                 defer { Task { await saveGate.release() } }
                 let model = DahliaBotPanelModel(
+                    service: ChatSessionEngine(runtime: PiRuntimeService()),
+                    runtime: PiRuntimeService(),
                     loadAgent: { try await service.agent($0) },
                     saveWorkerDeniedTools: {
                         await saveGate.wait()
-                        try await service.setAgentWorkerDeniedTools($0, $1)
+                        try await service.orchestrator.setAgentWorkerDeniedTools($0, $1)
                     }
                 )
                 model.agentID = first.id
                 try await model.refreshSettings()
-                let host = NSHostingView(rootView: WorkerSettings(model: model, agents: AgentsModel()))
+                let host = NSHostingView(rootView: WorkerSettings(
+                    model: model,
+                    agents: AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
+                ))
                 host.frame = CGRect(x: 0, y: 0, width: 520, height: 640)
                 let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
@@ -146,7 +156,7 @@
                 let agents: AgentsModel
 
                 var body: some View {
-                    Form { DahliaBotPanelView(model: model, agents: agents).workerToolsSettings }
+                    Form { AgentWorkerToolsSettings(model: model, agentID: model.agentID) }
                         .formStyle(.grouped)
                 }
             }

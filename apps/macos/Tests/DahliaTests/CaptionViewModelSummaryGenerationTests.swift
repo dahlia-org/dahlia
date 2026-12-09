@@ -1,10 +1,14 @@
-import DahliaMeetingAccess
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 import Observation
 import Synchronization
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -17,30 +21,33 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             viewModel.isListening = true
             if batch {
-                await viewModel.handleBatchTranscriptionUpdate(.init(
+                await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                     meetingId: fixture.first.id, state: .recording(sessionId: .v7())
                 ))
             }
             let options = SummaryGenerationOptions(exportOptions: SummaryExportOptions(exportsToWorkspace: false))
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
             if bulk {
-                #expect(viewModel.canRegenerateSummaries(meetingIds: [fixture.first.id, fixture.second.id]))
-                viewModel.triggerManualSummaries(
+                #expect(viewModel.summaries.canRegenerateSummaries(meetingIds: [fixture.first.id, fixture.second.id]))
+                viewModel.summaries.triggerManualSummaries(
                     meetingIds: [fixture.first.id, fixture.second.id],
-                    dbQueue: fixture.database.dbQueue, workspaceURL: nil, options: options
+                    dbQueue: fixture.database.dataStore, workspaceURL: nil, options: options
                 )
             } else {
-                #expect(viewModel.triggerManualSummary(options: options))
+                #expect(viewModel.summaries.triggerManualSummary(options: options))
             }
             try await runner.waitForCallCount(bulk ? 2 : 1)
             let call = try #require(runner.calls.first { $0.meetingID == fixture.first.id })
             #expect(call.transcriptText.contains("first transcript"))
-            #expect(!viewModel.canGenerateSummary)
+            #expect(!viewModel.summaries.canGenerateSummary)
 
             let appended = TranscriptSegment(startTime: .now, text: "later speech", isConfirmed: true, audioSource: "mic")
             try await fixture.database.dbQueue.write { db in
@@ -49,7 +56,7 @@ import Synchronization
             #expect(!call.transcriptText.contains("later speech"))
             runner.complete(meetingID: fixture.first.id, title: "During recording")
             if bulk { runner.complete(meetingID: fixture.second.id, title: "Other meeting") }
-            #expect(await waitUntil { viewModel.summaryGeneratingMeetingIDs.isEmpty })
+            #expect(await waitUntil { viewModel.summaries.summaryGeneratingMeetingIDs.isEmpty })
             #expect(viewModel.isListening)
             #expect(try fixture.summary(for: fixture.first.id)?.loadDocument().title == "During recording")
             let dbQueue = fixture.database.dbQueue
@@ -60,15 +67,14 @@ import Synchronization
                 ).text
             }.value
             #expect(text.contains("later speech"))
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
         }
 
         @Test
-        func corruptRecordingDoesNotBlockLocalRecoveryAndLegacyRemoteFailsForMacRetry() async throws {
+        func corruptRecordingDoesNotBlockLocalRecovery() async throws {
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let invalidID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
-            let remoteID = try fixture.insertRecordingSession(for: fixture.first, offset: 1)
             let localID = try fixture.insertRecordingSession(for: fixture.second, offset: 2)
             let local = RecordingProcessing(
                 id: .v7(),
@@ -85,29 +91,23 @@ import Synchronization
             )
             try await fixture.database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE recording_sessions SET processingJSON = ? WHERE id = ?", arguments: ["invalid-json", invalidID])
-                try db.execute(
-                    sql: "UPDATE recording_sessions SET processingJSON = ? WHERE id = ?",
-                    arguments: [RecordingProcessingTests.releasedProcessingJSON, remoteID]
-                )
                 try local.save(sessionID: localID, in: db)
             }
-            let viewModel = CaptionViewModel(summaryGenerationRunner: { _ in
-                Issue.record("Failed processing must require explicit retry")
-                throw CancellationError()
-            })
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { _ in
+                    Issue.record("Failed processing must require explicit retry")
+                    throw CancellationError()
+                }
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             #expect(viewModel.errorMessage == nil)
-            viewModel.currentMeetingId = fixture.second.id
+            viewModel.details.currentMeetingId = fixture.second.id
             #expect(viewModel.errorMessage == nil)
-            viewModel.currentMeetingId = fixture.first.id
+            viewModel.details.currentMeetingId = fixture.first.id
             #expect(viewModel.errorMessage == L10n.processingDataUnreadable)
-            #expect(viewModel.summaryGenerationJobs.count == 2)
-            #expect(!viewModel.summaryGenerationJobs.contains { !$0.hasFailure })
-            let remote = try #require(try await fixture.database.dbQueue.read { db in
-                try RecordingProcessing.load(sessionID: remoteID, in: db)
-            })
-            #expect(remote.stage == .failed)
-            #expect(remote.error == L10n.legacyProcessingRetryOnMac)
+            #expect(viewModel.summaries.summaryGenerationJobs.count == 1)
+            #expect(!viewModel.summaries.summaryGenerationJobs.contains { !$0.hasFailure })
             #expect(try await fixture.database.dbQueue.read { db in
                 try RecordingSessionRecord.fetchOne(db, key: invalidID)?.processingJSON
             } == "invalid-json")
@@ -125,16 +125,22 @@ import Synchronization
                 transcriptionOnly: transcriptionOnly
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             #expect(job.hasFailure)
-            viewModel.dismissSummaryGenerationJob(job.id)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.isEmpty })
+            viewModel.summaries.dismissSummaryGenerationJob(job.id)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
 
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restarted.summaryGenerationJobs.isEmpty)
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
             var saved = try #require(try await fixture.database.dbQueue.read { db in
                 try RecordingProcessing.load(sessionID: sessionID, in: db)
             })
@@ -151,9 +157,9 @@ import Synchronization
             saved.error = "Retry failure"
             let retried = saved
             try await fixture.database.dbQueue.write { db in try retried.save(sessionID: sessionID, in: db) }
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restarted.summaryGenerationJobs.count == 1)
-            #expect(restarted.summaryGenerationJobs.first?.hasFailure == true)
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restarted.summaries.summaryGenerationJobs.count == 1)
+            #expect(restarted.summaries.summaryGenerationJobs.first?.hasFailure == true)
         }
 
         @Test
@@ -172,20 +178,29 @@ import Synchronization
                 try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
-            await viewModel.presentManualBatchTranscription(
-                sessionId: firstSessionID, meetingId: fixture.first.id, dbQueue: fixture.database.dbQueue
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
+            await viewModel.batch.presentManualBatchTranscription(
+                sessionId: firstSessionID, meetingId: fixture.first.id, dbQueue: fixture.database.dataStore
             )
             try await runner.waitForCallCount(1)
-            #expect(viewModel.summaryGenerationJobs.count == 1)
-            #expect(viewModel.summaryGenerationJobs.first?.meetingId == fixture.first.id)
+            #expect(viewModel.summaries.summaryGenerationJobs.count == 1)
+            #expect(viewModel.summaries.summaryGenerationJobs.first?.meetingId == fixture.first.id)
             runner.fail(meetingID: fixture.first.id)
-            try #require(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restarted.summaryGenerationJobs.count == 1)
-            #expect(restarted.summaryGenerationJobs.first?.meetingId == fixture.first.id)
-            #expect(restarted.summaryGenerationJobs.first?.hasFailure == true)
+            try #require(await waitUntil {
+                viewModel.summaries.summaryGenerationJobs.first?.hasFailure == true
+                    && !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id)
+            })
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restarted.summaries.summaryGenerationJobs.count == 1)
+            #expect(restarted.summaries.summaryGenerationJobs.first?.meetingId == fixture.first.id)
+            #expect(restarted.summaries.summaryGenerationJobs.first?.hasFailure == true)
         }
 
         @Test
@@ -201,20 +216,26 @@ import Synchronization
                 sessionIDs: [sessionID], stage: .transcribing
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel(summaryGenerationRunner: { _ in
-                Issue.record("Preparation failure must not start generation")
-                throw CancellationError()
-            })
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.first?.hasFailure == true })
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { _ in
+                    Issue.record("Preparation failure must not start generation")
+                    throw CancellationError()
+                }
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.first?.hasFailure == true })
             #expect(try await fixture.database.dbQueue.read { db in
                 try RecordingProcessing.load(sessionID: sessionID, in: db)?.stage
             } == .failed)
-            viewModel.dismissSummaryGenerationJob(processing.id)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.isEmpty })
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restarted.summaryGenerationJobs.isEmpty)
+            viewModel.summaries.dismissSummaryGenerationJob(processing.id)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test(arguments: [false, true])
@@ -229,12 +250,15 @@ import Synchronization
             )
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
-                dbQueue: dbQueue, workspaceURL: fixture.workspaceURL, processing: processing
+                dbQueue: AppDataStore(writer: dbQueue), workspaceURL: fixture.workspaceURL, processing: processing
             )
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             let persistedStageAtPublication = Mutex<RecordingProcessing.Stage?>(nil)
             withObservationTracking {
                 _ = job.progress.transcription
@@ -242,17 +266,20 @@ import Synchronization
                 let stage = try? dbQueue.read { db in try RecordingProcessing.load(sessionID: sessionID, in: db)?.stage }
                 persistedStageAtPublication.withLock { $0 = stage }
             }
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: interrupted ? .interrupted(sessionId: sessionID, isRetranscription: false)
                     : .failed(sessionId: sessionID, message: "Batch failed")
             ))
             #expect(persistedStageAtPublication.withLock { $0 } == .failed)
-            viewModel.dismissSummaryGenerationJob(job.id)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.isEmpty })
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
-            #expect(restarted.summaryGenerationJobs.isEmpty)
+            viewModel.summaries.dismissSummaryGenerationJob(job.id)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test(arguments: ["active", "replaced", "writeFailure"], [RecordingProcessing.Stage.failed, .cancelled])
@@ -267,8 +294,11 @@ import Synchronization
             )
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
             try await dbQueue.write { db in
                 var changed = processing
                 switch reason {
@@ -285,15 +315,15 @@ import Synchronization
                     """)
                 }
             }
-            viewModel.dismissSummaryGenerationJob(processing.id)
+            viewModel.summaries.dismissSummaryGenerationJob(processing.id)
             try #require(await waitUntil { viewModel.errorMessages[fixture.first.id] != nil })
-            viewModel.currentMeetingId = fixture.second.id
+            viewModel.details.currentMeetingId = fixture.second.id
             #expect(viewModel.errorMessage == nil)
-            viewModel.currentMeetingId = fixture.first.id
+            viewModel.details.currentMeetingId = fixture.first.id
             #expect(viewModel.errorMessage == L10n.processingFailureDismissalFailed)
-            #expect(viewModel.summaryGenerationJobs.count == 1)
-            #expect(viewModel.summaryGenerationJobs.first?.hasFailure == (stage == .failed))
-            #expect(viewModel.summaryGenerationJobs.first?.isCancelled == (stage == .cancelled))
+            #expect(viewModel.summaries.summaryGenerationJobs.count == 1)
+            #expect(viewModel.summaries.summaryGenerationJobs.first?.hasFailure == (stage == .failed))
+            #expect(viewModel.summaries.summaryGenerationJobs.first?.isCancelled == (stage == .cancelled))
             #expect(try await dbQueue.read { db in
                 try RecordingProcessing.load(sessionID: sessionID, in: db)?.failureDismissed
             } != true)
@@ -311,17 +341,20 @@ import Synchronization
             )
             let dbQueue = fixture.database.dbQueue
             try await dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
-                dbQueue: dbQueue, workspaceURL: fixture.workspaceURL, processing: processing
+                dbQueue: AppDataStore(writer: dbQueue), workspaceURL: fixture.workspaceURL, processing: processing
             )
             let meetingID = fixture.first.id
             try await dbQueue.write { db in
                 try db.execute(sql: "UPDATE meetings SET createdAt = 'invalid-date' WHERE id = ?", arguments: [meetingID])
             }
-            await viewModel.handleBatchTranscriptionUpdate(.init(meetingId: meetingID, state: .completed(sessionId: sessionID)))
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(meetingId: meetingID, state: .completed(sessionId: sessionID)))
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             await job.task?.value
             #expect(job.hasFailure)
             #expect(try await dbQueue.read { db in try RecordingProcessing.load(sessionID: sessionID, in: db)?.stage } == .failed)
@@ -329,11 +362,14 @@ import Synchronization
             try await dbQueue.write { db in
                 try db.execute(sql: "UPDATE meetings SET createdAt = ? WHERE id = ?", arguments: [createdAt, meetingID])
             }
-            viewModel.dismissSummaryGenerationJob(job.id)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.isEmpty })
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
-            #expect(restarted.summaryGenerationJobs.isEmpty)
+            viewModel.summaries.dismissSummaryGenerationJob(job.id)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test
@@ -354,16 +390,22 @@ import Synchronization
                     arguments: ["Retranscription failed", Date.now, sessionID]
                 )
             }
-            let viewModel = CaptionViewModel()
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
-            viewModel.dismissSummaryGenerationJob(processing.id)
-            try #require(await waitUntil { viewModel.summaryGenerationJobs.isEmpty })
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            viewModel.summaries.dismissSummaryGenerationJob(processing.id)
+            try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
             await fixture.select(fixture.first, in: restarted, note: "")
-            #expect(restarted.summaryGenerationJobs.isEmpty)
-            #expect(restarted.batchTranscriptionState == .retranscriptionFailed(sessionId: sessionID, message: "Retranscription failed"))
-            #expect(restarted.batchTranscriptionState?.blocksSummaryGeneration == true)
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
+            #expect(restarted.batch.batchTranscriptionState == .retranscriptionFailed(sessionId: sessionID, message: "Retranscription failed"))
+            #expect(restarted.batch.batchTranscriptionState?.blocksSummaryGeneration == true)
         }
 
         @Test
@@ -371,7 +413,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             let sessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
             let options = SummaryGenerationOptions(exportOptions: .init(exportsToWorkspace: false))
@@ -385,19 +430,19 @@ import Synchronization
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: options,
-                dbQueue: fixture.database.dbQueue, workspaceURL: fixture.workspaceURL,
+                dbQueue: fixture.database.dataStore, workspaceURL: fixture.workspaceURL,
                 generationSettings: processing.generationSettings, processing: processing
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
             try #require(await waitUntil { runner.calls.count == 1 })
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             job.cancel?()
             try #require(await waitUntil { job.isCancelled })
             job.retry?()
             runner.complete(meetingID: fixture.first.id, title: "Cancelled result")
             try #require(await waitUntil { runner.calls.count == 2 })
             runner.complete(meetingID: fixture.first.id, title: "Retried result")
-            try #require(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            try #require(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summary(for: fixture.first.id)?.title == "Retried result")
             #expect(try await fixture.database.dbQueue.read { try RecordingProcessing.load(sessionID: sessionID, in: $0)?.stage } == .succeeded)
         }
@@ -407,7 +452,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             let sessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
             let options = SummaryGenerationOptions(
@@ -424,14 +472,14 @@ import Synchronization
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: options,
-                dbQueue: fixture.database.dbQueue, workspaceURL: fixture.workspaceURL,
+                dbQueue: fixture.database.dataStore, workspaceURL: fixture.workspaceURL,
                 generationSettings: processing.generationSettings, processing: processing
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
             try await runner.waitForCallCount(1)
             runner.complete(meetingID: fixture.first.id, title: "Published")
-            try #require(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            try #require(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             #expect(job.hasFailure)
             #expect(try fixture.summaryPath(for: fixture.first.id) == nil)
             try FileManager.default.removeItem(at: fixture.workspaceURL)
@@ -444,13 +492,16 @@ import Synchronization
                 )
             }
             let before = try await fixture.database.dbQueue.read { try MeetingRecord.fetchOne($0, key: fixture.first.id)?.updatedAt }
-            let retryModel = restarting ? CaptionViewModel(summaryGenerationRunner: runner.run) : viewModel
-            if restarting { try await retryModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue) }
-            let retryJob = try #require(retryModel.summaryGenerationJobs.first)
+            let retryModel = restarting ? RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            ) : viewModel
+            if restarting { try await retryModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore) }
+            let retryJob = try #require(retryModel.summaries.summaryGenerationJobs.first)
             retryJob.retry?()
             try #require(await waitUntil {
-                retryModel.summaryGenerationJobs.contains { $0.id != job.id && $0.isFinished }
-                    && !retryModel.isSummaryGenerating(meetingId: fixture.first.id)
+                retryModel.summaries.summaryGenerationJobs.contains { $0.id != job.id && $0.isFinished }
+                    && !retryModel.summaries.isSummaryGenerating(meetingId: fixture.first.id)
             })
             #expect(runner.calls.count == 1)
             #expect(try (fixture.summaryPath(for: fixture.first.id) != nil) == !edited)
@@ -472,7 +523,11 @@ import Synchronization
                 )
             }
             let screenshotID = UUID.v7()
-            let section = SummarySection(id: UUID.v7(), heading: "Summary", blocks: [.image(screenshotId: screenshotID, caption: SummaryText("Screen"))])
+            let section = SummarySection(
+                id: UUID.v7(),
+                heading: "Summary",
+                blocks: [.image(screenshotId: screenshotID, caption: SummaryText("Screen"))]
+            )
             // Markdown saved by an earlier version that embedded Workspace copies; the restore must re-render it.
             let saved = SummaryService.GeneratedSummary(
                 document: SummaryDocument(title: "Saved", sections: [section]),
@@ -490,16 +545,22 @@ import Synchronization
                 toMeetingId: fixture.first.id, document: saved.document, tags: [], expectation: expected
             )
             var generationCalls = 0
-            let restored = CaptionViewModel(summaryGenerationRunner: { _ in generationCalls += 1
-                return saved
-            })
-            try await restored.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
+            let restored = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { @MainActor _ in generationCalls += 1
+                    return saved
+                }
+            )
+            try await restored.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
             try #require(await waitUntil {
-                (try? fixture.summaryPath(for: fixture.first.id)) != nil && !restored.isSummaryGenerating(meetingId: fixture.first.id)
+                (try? fixture.summaryPath(for: fixture.first.id)) != nil && !restored.summaries.isSummaryGenerating(meetingId: fixture.first.id)
             })
             #expect(generationCalls == 0)
             #expect(try await fixture.database.dbQueue.read { try RecordingProcessing.load(sessionID: sessionID, in: $0)?.stage } == .succeeded)
-            let markdown = try String(contentsOf: fixture.workspaceURL.appending(path: #require(try fixture.summaryPath(for: fixture.first.id))), encoding: .utf8)
+            let markdown = try String(
+                contentsOf: fixture.workspaceURL.appending(path: #require(try fixture.summaryPath(for: fixture.first.id))),
+                encoding: .utf8
+            )
             #expect(!markdown.contains("![[") && markdown.contains("## Summary\n\nScreen"))
         }
 
@@ -508,16 +569,19 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note", usesExportFolder: false)
             _ = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
                 .updateWorkspacePath(id: fixture.workspace.id, path: nil)
 
-            #expect(viewModel.triggerManualSummary(options: .manual))
+            #expect(viewModel.summaries.triggerManualSummary(options: .manual))
             try await runner.waitForCallCount(1)
             runner.complete(meetingID: fixture.first.id, title: "Database only")
 
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summary(for: fixture.first.id)?.loadDocument().title == "Database only")
             #expect(try fixture.summaryPath(for: fixture.first.id) == nil)
         }
@@ -527,16 +591,19 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
 
-            #expect(viewModel.triggerManualSummary(options: .manual))
+            #expect(viewModel.summaries.triggerManualSummary(options: .manual))
             try await runner.waitForCallCount(1)
             _ = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
                 .updateWorkspacePath(id: fixture.workspace.id, path: nil)
             runner.complete(meetingID: fixture.first.id, title: "Database only")
 
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summary(for: fixture.first.id)?.loadDocument().title == "Database only")
             #expect(try fixture.summaryPath(for: fixture.first.id) == nil)
         }
@@ -547,7 +614,8 @@ import Synchronization
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             let loader = BlockingSummaryDocumentLoader()
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: runner.run,
                 summaryDocumentLoader: loader.load
             )
@@ -556,16 +624,16 @@ import Synchronization
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            viewModel.reloadSummaryDocument()
+            viewModel.summaries.reloadSummaryDocument()
             await loader.waitForCall()
 
-            #expect(viewModel.triggerManualSummary(options: options))
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
             runner.complete(meetingID: fixture.first.id, title: "Generated")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
 
             loader.complete(document: SummaryDocument(title: "Stale", sections: []))
-            #expect(await waitUntil { viewModel.currentSummaryDocument?.title == "Generated" })
+            #expect(await waitUntil { viewModel.summaries.currentSummaryDocument?.title == "Generated" })
         }
 
         @Test
@@ -580,9 +648,12 @@ import Synchronization
             try await fixture.database.dbQueue.write { db in
                 try SummaryExportRecord.setURL(url, meetingId: meetingId, type: .dahliaArtifact, in: db)
             }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(await waitUntil { viewModel.currentSummaryDocument?.title == document.title })
+            #expect(await waitUntil { viewModel.summaries.currentSummaryDocument?.title == document.title })
             let exports = try repository.fetchMeetingDetail(id: fixture.first.id).summaryExports
             #expect(exports.first(where: { $0.type == .dahliaArtifact })?.url == url)
         }
@@ -592,21 +663,24 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let project = try fixture.insertProject(name: "Selected", description: "Selected context")
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.assignCurrentMeetingProject(project.id) == nil)
-            viewModel.triggerManualSummary(options: options)
+            #expect(viewModel.details.assignCurrentMeetingProject(project.id) == nil)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
 
             #expect(runner.calls[0].projectName == project.path)
             #expect(runner.calls[0].projectDescription == "Selected context")
             runner.complete(meetingID: fixture.first.id, title: "Summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test
@@ -614,7 +688,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let recordingStartedAt = fixture.first.createdAt.addingTimeInterval(600)
             try await fixture.database.dbQueue.write { db in
                 try db.execute(
@@ -623,9 +700,9 @@ import Synchronization
                 )
             }
 
-            viewModel.triggerManualSummaries(
+            viewModel.summaries.triggerManualSummaries(
                 meetingIds: [fixture.first.id],
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL,
                 options: SummaryGenerationOptions(
                     exportOptions: SummaryExportOptions(exportsToWorkspace: false)
@@ -635,7 +712,7 @@ import Synchronization
 
             #expect(runner.calls[0].recordedAt == recordingStartedAt)
             runner.complete(meetingID: fixture.first.id, title: "Summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test
@@ -643,14 +720,17 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let project = try fixture.insertProject(name: "Original", description: "")
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: true)
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.assignCurrentMeetingProject(project.id) == nil)
-            #expect(viewModel.triggerManualSummary(options: options))
+            #expect(viewModel.details.assignCurrentMeetingProject(project.id) == nil)
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
 
             let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
@@ -658,7 +738,7 @@ import Synchronization
             _ = try service.renameProject(id: project.id, newName: "Renamed")
             runner.complete(meetingID: fixture.first.id, title: "Summary")
 
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summaryPath(for: fixture.first.id) == "Renamed/summary.md")
             #expect(FileManager.default.fileExists(
                 atPath: fixture.workspaceURL.appending(path: "Renamed/summary.md").path
@@ -673,7 +753,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let project = try fixture.insertProject(name: "Project", description: "")
             try fixture.assign(fixture.first, to: project)
             let existingURL = fixture.workspaceURL.appending(path: "Project/Existing.md")
@@ -694,11 +777,11 @@ import Synchronization
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.triggerManualSummary(options: options))
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
             runner.complete(meetingID: fixture.first.id, title: "New summary")
 
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summaryPath(for: fixture.first.id) == "Project/Existing.md")
             #expect(try String(contentsOf: existingURL, encoding: .utf8) == "New summary")
             #expect(!FileManager.default.fileExists(
@@ -710,18 +793,21 @@ import Synchronization
         func batchConfirmationWithoutPersistenceContextDoesNotBlockTranscription() async throws {
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let sessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
 
-            await viewModel.presentBatchTranscriptionConfirmation(
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: sessionID,
                 meetingId: fixture.first.id,
-                dbQueue: fixture.database.dbQueue
+                dbQueue: fixture.database.dataStore
             )
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.projectSelection == .unavailable)
-            #expect(viewModel.assignPendingBatchTranscriptionProject(nil) == nil)
+            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(nil) == nil)
         }
 
         @Test
@@ -729,13 +815,16 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             viewModel.setScreenshotDeletionInProgressForTesting(true)
 
-            #expect(!viewModel.triggerManualSummary(options: .manual))
+            #expect(!viewModel.summaries.triggerManualSummary(options: .manual))
             #expect(runner.calls.isEmpty)
-            #expect(viewModel.summaryGenerationJobs.isEmpty)
+            #expect(viewModel.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test
@@ -743,7 +832,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let project = try fixture.insertProject(name: "Batch", description: "Batch context")
             try fixture.assign(fixture.first, to: project)
             let sessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
@@ -756,12 +848,12 @@ import Synchronization
                 sessionID: sessionID,
                 meetingID: fixture.first.id,
                 options: options,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             let progress = BatchTranscriptionProgress(completedFileCount: 2, totalFileCount: 5)
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .running(sessionId: sessionID, progress: progress)
             ))
@@ -769,20 +861,20 @@ import Synchronization
             #expect(job.progress.transcriptionProgress == 0.4)
             #expect(!job.progress.transcription.isTerminal)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: sessionID)
             ))
             try await runner.waitForCallCount(1)
 
-            #expect(viewModel.summaryGenerationJobs.first?.id == job.id)
+            #expect(viewModel.summaries.summaryGenerationJobs.first?.id == job.id)
             #expect(job.progress.transcription.isTerminal)
             #expect(job.progress.transcriptionProgress == nil)
             #expect(runner.calls[0].projectName == project.path)
             #expect(runner.calls[0].projectDescription == "Batch context")
             #expect(runner.calls[0].settings.detailLevelInstruction == SummaryDetailLevel.eventSession.instruction)
             runner.complete(meetingID: fixture.first.id, title: "Summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test
@@ -790,17 +882,20 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let meetingIDs: Set<UUID> = [fixture.first.id, fixture.second.id]
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false),
                 detailLevel: .standard
             )
 
-            #expect(viewModel.canRegenerateSummaries(meetingIds: meetingIDs))
-            viewModel.triggerManualSummaries(
+            #expect(viewModel.summaries.canRegenerateSummaries(meetingIds: meetingIDs))
+            viewModel.summaries.triggerManualSummaries(
                 meetingIds: meetingIDs,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL,
                 options: options
             )
@@ -810,16 +905,16 @@ import Synchronization
             #expect(runner.calls.allSatisfy {
                 $0.settings.detailLevelInstruction == SummaryDetailLevel.standard.instruction
             })
-            #expect(viewModel.summaryGeneratingMeetingIDs == meetingIDs)
-            #expect(!viewModel.canRegenerateSummaries(meetingIds: meetingIDs))
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.summaries.summaryGeneratingMeetingIDs == meetingIDs)
+            #expect(!viewModel.summaries.canRegenerateSummaries(meetingIds: meetingIDs))
+            #expect(viewModel.details.currentMeetingId == nil)
 
             runner.complete(meetingID: fixture.first.id, title: "First regenerated")
             runner.complete(meetingID: fixture.second.id, title: "Second regenerated")
-            #expect(await waitUntil { viewModel.summaryGeneratingMeetingIDs.isEmpty })
+            #expect(await waitUntil { viewModel.summaries.summaryGeneratingMeetingIDs.isEmpty })
             #expect(try fixture.summary(for: fixture.first.id) != nil)
             #expect(try fixture.summary(for: fixture.second.id) != nil)
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(viewModel.details.currentMeetingId == nil)
         }
 
         @Test
@@ -827,20 +922,23 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let meetingIDs: Set<UUID> = [fixture.first.id, fixture.second.id]
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "first")
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
 
-            #expect(viewModel.canRegenerateSummaries(meetingIds: meetingIDs))
-            viewModel.triggerManualSummaries(
+            #expect(viewModel.summaries.canRegenerateSummaries(meetingIds: meetingIDs))
+            viewModel.summaries.triggerManualSummaries(
                 meetingIds: meetingIDs,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL,
                 options: options
             )
@@ -851,7 +949,7 @@ import Synchronization
 
             runner.complete(meetingID: fixture.first.id, title: "First")
             runner.complete(meetingID: fixture.second.id, title: "Second")
-            #expect(await waitUntil { viewModel.summaryGeneratingMeetingIDs.isEmpty })
+            #expect(await waitUntil { viewModel.summaries.summaryGeneratingMeetingIDs.isEmpty })
         }
 
         @Test
@@ -859,31 +957,34 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "first note")
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
 
             await fixture.select(fixture.second, in: viewModel, note: "second note")
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(2)
 
-            #expect(viewModel.summaryGeneratingMeetingIDs == [fixture.first.id, fixture.second.id])
+            #expect(viewModel.summaries.summaryGeneratingMeetingIDs == [fixture.first.id, fixture.second.id])
             #expect(runner.calls.map(\.meetingID) == [fixture.first.id, fixture.second.id])
             #expect(runner.calls.map(\.noteText) == ["first note", "second note"])
 
             runner.complete(meetingID: fixture.first.id, title: "First summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
-            #expect(viewModel.isSummaryGenerating(meetingId: fixture.second.id))
-            #expect(viewModel.currentSummaryDocument == nil)
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(viewModel.summaries.isSummaryGenerating(meetingId: fixture.second.id))
+            #expect(viewModel.summaries.currentSummaryDocument == nil)
 
             runner.complete(meetingID: fixture.second.id, title: "Second summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.second.id) })
-            #expect(viewModel.currentSummaryDocument?.title == "Second summary")
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.second.id) })
+            #expect(viewModel.summaries.currentSummaryDocument?.title == "Second summary")
 
             let firstStored = try fixture.summary(for: fixture.first.id)
             let secondStored = try fixture.summary(for: fixture.second.id)
@@ -903,7 +1004,8 @@ import Synchronization
                 workspace.generationSettings.local.reasoningEffort = "high"
                 try workspace.update(db)
             }
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: runner.run,
                 summaryJobSleeper: sleeper.sleep
             )
@@ -914,7 +1016,7 @@ import Synchronization
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
 
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
             try await fixture.database.dbQueue.write { db in
                 var workspace = try WorkspaceRecord.fetchOne(db, key: fixture.workspace.id)!
@@ -927,24 +1029,24 @@ import Synchronization
             #expect(runner.calls[0].settings.detailLevelInstruction == SummaryDetailLevel.eventSession.instruction)
 
             runner.fail(meetingID: fixture.first.id)
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
-            let failedJobID = try #require(viewModel.summaryGenerationJobs.first(where: \.hasFailure)?.id)
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
+            let failedJobID = try #require(viewModel.summaries.summaryGenerationJobs.first(where: \.hasFailure)?.id)
 
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(2)
-            #expect(viewModel.summaryGenerationJobs.contains { $0.id == failedJobID })
-            #expect(viewModel.summaryGenerationJobs.count == 2)
+            #expect(viewModel.summaries.summaryGenerationJobs.contains { $0.id == failedJobID })
+            #expect(viewModel.summaries.summaryGenerationJobs.count == 2)
 
             runner.complete(meetingID: fixture.first.id, title: "Recovered")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             try await sleeper.waitUntilSleeping()
-            #expect(viewModel.summaryGenerationJobs.count == 2)
+            #expect(viewModel.summaries.summaryGenerationJobs.count == 2)
             await sleeper.resume()
-            #expect(await waitUntil { viewModel.summaryGenerationJobs.count == 1 })
-            #expect(viewModel.summaryGenerationJobs[0].id == failedJobID)
+            #expect(await waitUntil { viewModel.summaries.summaryGenerationJobs.count == 1 })
+            #expect(viewModel.summaries.summaryGenerationJobs[0].id == failedJobID)
 
-            viewModel.dismissSummaryGenerationJob(failedJobID)
-            #expect(viewModel.summaryGenerationJobs.isEmpty)
+            viewModel.summaries.dismissSummaryGenerationJob(failedJobID)
+            #expect(viewModel.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test
@@ -952,7 +1054,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
@@ -969,12 +1074,12 @@ import Synchronization
                 sessionID: sessionID,
                 meetingID: fixture.first.id,
                 options: options,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL,
                 generationSettings: sourceSettings
             )
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: sessionID)
             ))
@@ -982,7 +1087,7 @@ import Synchronization
 
             #expect(runner.calls[0].settings.modelID == "source-model")
             runner.complete(meetingID: fixture.first.id, title: "Source summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test
@@ -990,7 +1095,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let manualOptions = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
@@ -1003,7 +1111,7 @@ import Synchronization
                 detailLevel: .concise
             )
             await fixture.select(fixture.first, in: viewModel, note: "manual")
-            viewModel.triggerManualSummary(options: manualOptions)
+            viewModel.summaries.triggerManualSummary(options: manualOptions)
             try await runner.waitForCallCount(1)
             await fixture.select(fixture.second, in: viewModel, note: "visible")
 
@@ -1013,17 +1121,17 @@ import Synchronization
                 sessionID: firstSessionID,
                 meetingID: fixture.first.id,
                 options: eventOptions,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: secondSessionID,
                 meetingID: fixture.first.id,
                 options: conciseOptions,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: firstSessionID)
             ))
@@ -1039,7 +1147,7 @@ import Synchronization
                 id: secondSessionID,
                 offset: 60
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: secondSessionID)
             ))
@@ -1050,10 +1158,10 @@ import Synchronization
             #expect(Set(runner.calls[2].recordingSessionIDs) == [firstSessionID, secondSessionID])
             #expect(runner.calls[2].settings.detailLevelInstruction == SummaryDetailLevel.eventSession.instruction)
             runner.complete(meetingID: fixture.first.id, title: "Second automatic")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(runner.calls.count == 3)
-            #expect(viewModel.currentMeetingId == fixture.second.id)
-            #expect(viewModel.currentSummaryDocument == nil)
+            #expect(viewModel.details.currentMeetingId == fixture.second.id)
+            #expect(viewModel.summaries.currentSummaryDocument == nil)
         }
 
         @Test
@@ -1070,7 +1178,10 @@ import Synchronization
                 transcript: "moved transcript"
             )
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
             )
@@ -1078,28 +1189,28 @@ import Synchronization
             let destinationSessionID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
 
             await original.select(original.first, in: viewModel, note: "manual")
-            viewModel.triggerManualSummary(options: options)
+            viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
 
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: originalSessionID,
                 meetingID: original.first.id,
                 options: options,
-                dbQueue: original.database.dbQueue,
+                dbQueue: AppDataStore(writer: original.database.dbQueue),
                 workspaceURL: original.workspaceURL
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: destinationSessionID,
                 meetingID: original.first.id,
                 options: options,
-                dbQueue: destination.database.dbQueue,
+                dbQueue: AppDataStore(writer: destination.database.dbQueue),
                 workspaceURL: destination.workspaceURL
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: originalSessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: destinationSessionID)
             ))
@@ -1113,7 +1224,7 @@ import Synchronization
             #expect(try destination.summary(for: original.first.id) == nil)
 
             runner.complete(meetingID: original.first.id, title: "Destination context")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: original.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: original.first.id) })
             #expect(try original.summary(for: original.first.id)?.loadDocument().title == "Original context")
             #expect(try destination.summary(for: original.first.id)?.loadDocument().title == "Destination context")
         }
@@ -1135,7 +1246,10 @@ import Synchronization
                 try MeetingRepository(dbQueue: destination.database.dbQueue).fetchMeeting(id: original.first.id)
             )
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let eventOptions = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: true),
                 detailLevel: .eventSession
@@ -1153,10 +1267,10 @@ import Synchronization
                 sessionID: activeSessionID,
                 meetingID: original.first.id,
                 options: eventOptions,
-                dbQueue: original.database.dbQueue,
+                dbQueue: AppDataStore(writer: original.database.dbQueue),
                 workspaceURL: original.workspaceURL
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: activeSessionID)
             ))
@@ -1190,52 +1304,60 @@ import Synchronization
                 sessionID: otherContextSessionID,
                 meetingID: original.first.id,
                 options: otherContextOptions,
-                dbQueue: destination.database.dbQueue,
+                dbQueue: AppDataStore(writer: destination.database.dbQueue),
                 workspaceURL: destination.workspaceURL
             )
+            let otherContextJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sameContextSessionID,
                 meetingID: original.first.id,
                 options: sameContextOptions,
-                dbQueue: original.database.dbQueue,
+                dbQueue: AppDataStore(writer: original.database.dbQueue),
                 workspaceURL: original.workspaceURL
             )
+            let sameContextJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: otherMeetingSessionID,
                 meetingID: original.second.id,
                 options: otherContextOptions,
-                dbQueue: original.database.dbQueue,
+                dbQueue: AppDataStore(writer: original.database.dbQueue),
                 workspaceURL: original.workspaceURL
             )
+            let otherMeetingJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: failedSessionID,
                 meetingID: original.first.id,
                 options: otherContextOptions,
-                dbQueue: original.database.dbQueue,
+                dbQueue: AppDataStore(writer: original.database.dbQueue),
                 workspaceURL: original.workspaceURL
             )
-            let failedJobID = try #require(viewModel.summaryGenerationJobs.last?.id)
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            let failedJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .failed(sessionId: failedSessionID, message: "speech failed")
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: otherContextSessionID)
             ))
 
             runner.complete(meetingID: original.first.id, title: "First context")
             try await runner.waitForCallCount(2)
-            let failedJob = try #require(viewModel.summaryGenerationJobs.first { $0.id == failedJobID })
+            let failedJob = try #require(viewModel.summaries.summaryGenerationJobs.first { $0.id == failedJobID })
             #expect(failedJob.isFinished)
             #expect(failedJob.progress.workspaceExport.isSkipped)
             #expect(runner.calls[1].settings.detailLevelInstruction == SummaryDetailLevel.concise.instruction)
-            let otherContextJob = try #require(viewModel.summaryGenerationJobs.first {
-                if case .running = $0.progress.summaryGeneration { true } else { false }
+            try #require(await waitUntil {
+                viewModel.summaries.summaryGenerationJobs.contains { job in
+                    guard job.id == otherContextJobID else { return false }
+                    if case .running = job.progress.summaryGeneration { return true }
+                    return false
+                }
             })
+            let otherContextJob = try #require(viewModel.summaries.summaryGenerationJobs.first { $0.id == otherContextJobID })
             #expect(otherContextJob.progress.workspaceExport.isSkipped)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: sameContextSessionID)
             ))
@@ -1243,32 +1365,45 @@ import Synchronization
             runner.fail(meetingID: original.first.id)
             try await runner.waitForCallCount(3)
             #expect(runner.calls[2].settings.detailLevelInstruction == SummaryDetailLevel.eventSession.instruction)
-            let sameContextJob = try #require(viewModel.summaryGenerationJobs.first {
-                if case .running = $0.progress.summaryGeneration { true } else { false }
+            try #require(await waitUntil {
+                viewModel.summaries.summaryGenerationJobs.contains { job in
+                    guard job.id == sameContextJobID else { return false }
+                    if case .running = job.progress.summaryGeneration { return true }
+                    return false
+                }
             })
+            let sameContextJob = try #require(viewModel.summaries.summaryGenerationJobs.first { $0.id == sameContextJobID })
             #expect(!sameContextJob.progress.workspaceExport.isSkipped)
             runner.fail(meetingID: original.first.id)
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: original.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: original.first.id) })
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.second.id,
                 state: .completed(sessionId: otherMeetingSessionID)
             ))
             try await runner.waitForCallCount(4)
             #expect(runner.calls[3].settings.detailLevelInstruction == SummaryDetailLevel.concise.instruction)
-            let otherMeetingJob = try #require(viewModel.summaryGenerationJobs.first {
-                if case .running = $0.progress.summaryGeneration { true } else { false }
+            try #require(await waitUntil {
+                viewModel.summaries.summaryGenerationJobs.contains { job in
+                    guard job.id == otherMeetingJobID else { return false }
+                    if case .running = job.progress.summaryGeneration { return true }
+                    return false
+                }
             })
+            let otherMeetingJob = try #require(viewModel.summaries.summaryGenerationJobs.first { $0.id == otherMeetingJobID })
             #expect(otherMeetingJob.progress.workspaceExport.isSkipped)
             runner.fail(meetingID: original.second.id)
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: original.second.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: original.second.id) })
         }
 
         @Test
         func completedBatchWithoutSummaryRequestDoesNotRetainSessionID() async {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: .v7(),
                 state: .completed(sessionId: .v7())
             ))
@@ -1281,7 +1416,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let sessionID = UUID.v7()
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
@@ -1290,12 +1428,12 @@ import Synchronization
                 sessionID: sessionID,
                 meetingID: fixture.first.id,
                 options: options,
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
             viewModel.setScreenshotDeletionInProgressForTesting(true)
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: sessionID)
             ))
@@ -1306,7 +1444,7 @@ import Synchronization
             viewModel.setScreenshotDeletionInProgressForTesting(false)
             try await runner.waitForCallCount(1)
             runner.complete(meetingID: fixture.first.id, title: "After deletion")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summary(for: fixture.first.id)?.loadDocument().title == "After deletion")
         }
 
@@ -1315,7 +1453,10 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let firstSessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 0)
             let secondSessionID = try fixture.insertRecordingSession(for: fixture.first, offset: 60)
 
@@ -1326,10 +1467,10 @@ import Synchronization
                     exportOptions: SummaryExportOptions(exportsToWorkspace: true),
                     detailLevel: .eventSession
                 ),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: firstSessionID)
             ))
@@ -1342,35 +1483,43 @@ import Synchronization
                     exportOptions: SummaryExportOptions(exportsToWorkspace: false),
                     detailLevel: .concise
                 ),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: fixture.first.id,
                 state: .completed(sessionId: secondSessionID)
             ))
 
             viewModel.setScreenshotDeletionInProgressForTesting(true)
             runner.complete(meetingID: fixture.first.id, title: "First automatic")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(runner.calls.count == 1)
 
             viewModel.setScreenshotDeletionInProgressForTesting(false)
             try await runner.waitForCallCount(2)
             #expect(runner.calls[1].settings.detailLevelInstruction == SummaryDetailLevel.eventSession.instruction)
-            let job = try #require(viewModel.summaryGenerationJobs.first {
+            #expect(await waitUntil {
+                viewModel.summaries.summaryGenerationJobs.contains {
+                    if case .running = $0.progress.summaryGeneration { true } else { false }
+                }
+            })
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first {
                 if case .running = $0.progress.summaryGeneration { true } else { false }
             })
             #expect(!job.progress.workspaceExport.isSkipped)
             runner.fail(meetingID: fixture.first.id)
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
         }
 
         @Test
         func backgroundPreparationFailureCreatesDismissibleJob() async throws {
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let missingMeetingID = UUID.v7()
             let sessionID = UUID.v7()
             viewModel.registerPendingBatchSummaryForTesting(
@@ -1379,22 +1528,22 @@ import Synchronization
                 options: SummaryGenerationOptions(
                     exportOptions: SummaryExportOptions(exportsToWorkspace: false)
                 ),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceURL: fixture.workspaceURL
             )
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: missingMeetingID,
                 state: .completed(sessionId: sessionID)
             ))
 
-            let failedJob = try #require(viewModel.summaryGenerationJobs.first)
+            let failedJob = try #require(viewModel.summaries.summaryGenerationJobs.first)
             await failedJob.task?.value
             #expect(failedJob.meetingId == missingMeetingID)
             #expect(failedJob.hasFailure)
             #expect(failedJob.isFinished)
-            viewModel.dismissSummaryGenerationJob(failedJob.id)
-            #expect(viewModel.summaryGenerationJobs.isEmpty)
+            viewModel.summaries.dismissSummaryGenerationJob(failedJob.id)
+            #expect(viewModel.summaries.summaryGenerationJobs.isEmpty)
         }
 
         @Test
@@ -1406,7 +1555,10 @@ import Synchronization
                 destination.removeFiles()
             }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let project = try original.insertProject(name: "Original Project", description: "Original context")
             let options = SummaryGenerationOptions(
                 exportOptions: SummaryExportOptions(exportsToWorkspace: false)
@@ -1418,14 +1570,14 @@ import Synchronization
                 workspace.generationSettings.processing.location = .remote
                 try workspace.update(db)
             }
-            await viewModel.presentBatchTranscriptionConfirmation(
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: sessionID,
                 meetingId: original.first.id,
-                dbQueue: original.database.dbQueue
+                dbQueue: AppDataStore(writer: original.database.dbQueue)
             )
 
             await destination.select(destination.first, in: viewModel, note: "destination")
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             try await original.database.dbQueue.write { db in
                 var workspace = try #require(try WorkspaceRecord.fetchOne(db, key: original.workspace.id))
                 workspace.generationSettings.processing.location = .local
@@ -1436,19 +1588,19 @@ import Synchronization
             #expect(projectSelection.selectedProjectId == nil)
             #expect(projectSelection.errorMessage == nil)
 
-            #expect(viewModel.assignPendingBatchTranscriptionProject(.v7()) != nil)
+            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(.v7()) != nil)
             #expect(try original.projectId(for: original.first.id) == nil)
-            #expect(viewModel.assignPendingBatchTranscriptionProject(project.id) == nil)
+            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(project.id) == nil)
             #expect(try original.projectId(for: original.first.id) == project.id)
-            #expect(viewModel.currentMeetingId == destination.first.id)
-            #expect(viewModel.currentProjectId == nil)
+            #expect(viewModel.details.currentMeetingId == destination.first.id)
+            #expect(viewModel.details.currentProjectId == nil)
 
             viewModel.confirmPendingBatchSummaryForTesting(
                 sessionID: sessionID,
                 meetingID: original.first.id,
                 options: options
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: original.first.id,
                 state: .completed(sessionId: sessionID)
             ))
@@ -1458,11 +1610,11 @@ import Synchronization
             #expect(runner.calls[0].projectName == project.path)
             #expect(runner.calls[0].projectDescription == project.description)
             runner.complete(meetingID: original.first.id, title: "Original summary")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: original.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: original.first.id) })
             #expect(try original.summary(for: original.first.id) != nil)
             #expect(try destination.summary(for: original.first.id) == nil)
-            #expect(viewModel.currentMeetingId == destination.first.id)
-            #expect(viewModel.currentSummaryDocument == nil)
+            #expect(viewModel.details.currentMeetingId == destination.first.id)
+            #expect(viewModel.summaries.currentSummaryDocument == nil)
         }
 
         @Test(arguments: [false, true], [false, true])
@@ -1470,10 +1622,13 @@ import Synchronization
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
-            let viewModel = CaptionViewModel(summaryGenerationRunner: runner.run)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
             let options = SummaryGenerationOptions(exportOptions: .init(exportsToWorkspace: false), detailLevel: .concise)
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.triggerManualSummary(options: .init(exportOptions: options.exportOptions, detailLevel: .max)))
+            #expect(viewModel.summaries.triggerManualSummary(options: .init(exportOptions: options.exportOptions, detailLevel: .max)))
             try #require(await waitUntil { runner.calls.count == 1 })
             var sessionIDs: [UUID] = []
             for offset in [0.0, 60.0] {
@@ -1488,16 +1643,16 @@ import Synchronization
                 if !restoring {
                     viewModel.registerPendingBatchSummaryForTesting(
                         sessionID: sessionID, meetingID: fixture.first.id, options: options,
-                        dbQueue: fixture.database.dbQueue, workspaceURL: fixture.workspaceURL,
+                        dbQueue: fixture.database.dataStore, workspaceURL: fixture.workspaceURL,
                         generationSettings: processing.generationSettings, processing: processing
                     )
-                    await viewModel.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
+                    await viewModel.batch.handleBatchTranscriptionUpdate(.init(meetingId: fixture.first.id, state: .completed(sessionId: sessionID)))
                 }
             }
-            if restoring { try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue) }
+            if restoring { try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore) }
             #expect(runner.calls.count == 1)
             if cancelSecond {
-                let cancelledJob = try #require(viewModel.summaryGenerationJobs.first { $0.recordingSessionID == sessionIDs.last })
+                let cancelledJob = try #require(viewModel.summaries.summaryGenerationJobs.first { $0.recordingSessionID == sessionIDs.last })
                 let cancel = try #require(cancelledJob.cancel)
                 cancel()
                 try #require(await waitUntil { cancelledJob.isCancelled })
@@ -1509,17 +1664,20 @@ import Synchronization
                 try #require(await waitUntil { runner.calls.count == 3 })
                 runner.complete(meetingID: fixture.first.id, title: "Second recording")
             }
-            try #require(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            try #require(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(runner.calls.dropFirst().allSatisfy { $0.settings.detailLevelInstruction == SummaryDetailLevel.concise.instruction })
             for sessionID in sessionIDs {
                 #expect(try await fixture.database.dbQueue.read { db in
                     try RecordingProcessing.load(sessionID: sessionID, in: db)?.stage
                 } == (cancelSecond && sessionID == sessionIDs.last ? .cancelled : .succeeded))
             }
-            let restored = CaptionViewModel(summaryGenerationRunner: runner.run)
-            try await restored.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restored.summaryGenerationJobs.count == (cancelSecond ? 1 : 0))
-            let allCancelled = restored.summaryGenerationJobs.allSatisfy(\.isCancelled)
+            let restored = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: runner.run
+            )
+            try await restored.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restored.summaries.summaryGenerationJobs.count == (cancelSecond ? 1 : 0))
+            let allCancelled = restored.summaries.summaryGenerationJobs.allSatisfy(\.isCancelled)
             #expect(allCancelled)
             #expect(runner.calls.count == (cancelSecond ? 2 : 3))
         }
@@ -1530,255 +1688,4 @@ import Synchronization
 
     }
 
-    @MainActor
-    final class BlockingSummaryRunner {
-        struct Call {
-            let meetingID: UUID
-            let transcriptText: String
-            let recordedAt: Date
-            let noteText: String?
-            let projectName: String?
-            let projectDescription: String?
-            let settings: SummaryGenerationSettings
-            let recordingSessionIDs: [UUID]
-        }
-
-        enum TestError: Error {
-            case failed
-        }
-
-        private(set) var calls: [Call] = []
-        private var continuations: [UUID: CheckedContinuation<Result<SummaryService.GeneratedSummary, Error>, Never>] = [:]
-
-        func run(_ input: SummaryGenerationRunnerInput) async throws -> SummaryService.GeneratedSummary {
-            calls.append(Call(
-                meetingID: input.promptContext.meetingId,
-                transcriptText: input.transcriptText,
-                recordedAt: input.promptContext.recordedAt,
-                noteText: input.noteText,
-                projectName: input.promptContext.projectName,
-                projectDescription: input.promptContext.projectDescription,
-                settings: input.generationSettings,
-                recordingSessionIDs: input.recordingSessions.map(\.id)
-            ))
-            let result = await withCheckedContinuation { continuation in
-                continuations[input.promptContext.meetingId] = continuation
-            }
-            return try result.get()
-        }
-
-        func waitForCallCount(_ count: Int) async throws {
-            try #require(await pollUntil { calls.count >= count })
-        }
-
-        func complete(meetingID: UUID, title: String) {
-            continuations.removeValue(forKey: meetingID)?.resume(returning: .success(.init(
-                document: SummaryDocument(title: title, sections: []),
-                fileName: "summary.md",
-                markdown: title
-            )))
-        }
-
-        func fail(meetingID: UUID) {
-            continuations.removeValue(forKey: meetingID)?.resume(returning: .failure(TestError.failed))
-        }
-
-    }
-
-    @MainActor
-    private final class BlockingSummaryDocumentLoader {
-        private var continuation: CheckedContinuation<SummaryDocument?, Never>?
-        private var callWaiter: CheckedContinuation<Void, Never>?
-
-        func load(_: UUID, _: any DatabaseWriter) async throws -> SummaryDocument? {
-            await withCheckedContinuation { continuation in
-                self.continuation = continuation
-                callWaiter?.resume()
-                callWaiter = nil
-            }
-        }
-
-        func waitForCall() async {
-            if continuation != nil { return }
-            await withCheckedContinuation { callWaiter = $0 }
-        }
-
-        func complete(document: SummaryDocument?) {
-            continuation?.resume(returning: document)
-            continuation = nil
-        }
-    }
-
-    private actor ControlledSummaryJobSleeper {
-        private var continuation: CheckedContinuation<Void, Never>?
-
-        func sleep(for _: Duration) async throws {
-            await withCheckedContinuation { continuation in
-                self.continuation = continuation
-            }
-        }
-
-        func waitUntilSleeping() async throws {
-            try #require(await pollUntil { continuation != nil })
-        }
-
-        func resume() {
-            continuation?.resume()
-            continuation = nil
-        }
-    }
-
-    @MainActor
-    final class SummaryGenerationFixture {
-        let database: AppDatabaseManager
-        let workspace: WorkspaceRecord
-        let workspaceURL: URL
-        let first: MeetingRecord
-        let second: MeetingRecord
-
-        init() throws {
-            database = try AppDatabaseManager(path: ":memory:")
-            workspaceURL = FileManager.default.temporaryDirectory
-                .appending(path: "dahlia-summary-vm-\(UUID.v7())", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
-            let now = Date(timeIntervalSince1970: 1_776_384_000)
-            workspace = WorkspaceRecord(id: .v7(), path: workspaceURL.path, name: "Test", createdAt: now, lastOpenedAt: now)
-            first = MeetingRecord(
-                id: .v7(), workspaceId: workspace.id, projectId: nil, name: "First", createdAt: now, updatedAt: now
-            )
-            second = MeetingRecord(
-                id: .v7(),
-                workspaceId: workspace.id,
-                projectId: nil,
-                name: "Second",
-                createdAt: now.addingTimeInterval(60),
-                updatedAt: now.addingTimeInterval(60)
-            )
-            let firstSegment = TranscriptSegment(
-                startTime: now, text: "first transcript", isConfirmed: true, audioSource: "mic"
-            )
-            let secondSegment = TranscriptSegment(
-                startTime: now.addingTimeInterval(60), text: "second transcript", isConfirmed: true, audioSource: "mic"
-            )
-            try database.dbQueue.write { db in
-                try workspace.insert(db)
-                try first.insert(db)
-                try second.insert(db)
-                try TranscriptContent(from: firstSegment, meetingId: first.id).insert(db)
-                try TranscriptContent(from: secondSegment, meetingId: second.id).insert(db)
-            }
-        }
-
-        func select(
-            _ meeting: MeetingRecord,
-            in viewModel: CaptionViewModel,
-            note: String,
-            usesExportFolder: Bool = true
-        ) async {
-            viewModel.loadMeeting(
-                meeting.id,
-                dbQueue: database.dbQueue,
-                projectURL: nil,
-                projectId: nil,
-                workspaceURL: usesExportFolder ? workspaceURL : nil
-            )
-            _ = await pollUntil {
-                viewModel.currentMeetingId == meeting.id
-                    && viewModel.currentMeetingHasTranscriptSegments
-            }
-            viewModel.noteText = note
-        }
-
-        func summary(for meetingID: UUID) throws -> SummaryContent? {
-            try database.dbQueue.read { db in
-                try SummaryContent.fetchOne(db, key: meetingID)
-            }
-        }
-
-        func summaryPath(for meetingID: UUID) throws -> String? {
-            try database.dbQueue.read { db in
-                try SummaryExportRecord.fetchOne(
-                    meetingId: meetingID,
-                    type: .workspace,
-                    in: db
-                )?.workspaceRelativePath
-            }
-        }
-
-        func projectId(for meetingID: UUID) throws -> UUID? {
-            try database.dbQueue.read { db in
-                try MeetingRecord.fetchOne(db, key: meetingID)?.projectId
-            }
-        }
-
-        func insertProject(name: String, description: String) throws -> ProjectRecord {
-            let projectURL = workspaceURL.appending(path: name, directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: projectURL, withIntermediateDirectories: true)
-            let project = ProjectRecord(
-                id: .v7(),
-                workspaceId: workspace.id,
-                path: name,
-                createdAt: first.createdAt,
-                description: description
-            )
-            try database.dbQueue.write { db in try project.insert(db) }
-            return project
-        }
-
-        func assign(_ meeting: MeetingRecord, to project: ProjectRecord) throws {
-            _ = try database.dbQueue.write { db in
-                try MeetingRecord
-                    .filter(key: meeting.id)
-                    .updateAll(db, Column("projectId").set(to: project.id))
-            }
-        }
-
-        func insertRecordingSession(
-            for meeting: MeetingRecord,
-            id: UUID = .v7(),
-            offset: TimeInterval
-        ) throws -> UUID {
-            let startedAt = meeting.createdAt.addingTimeInterval(offset)
-            let session = RecordingSessionRecord(
-                id: id,
-                meetingId: meeting.id,
-                startedAt: startedAt,
-                endedAt: startedAt.addingTimeInterval(30),
-                duration: 30,
-                offsetSeconds: offset,
-                createdAt: startedAt,
-                updatedAt: startedAt,
-                transcriptionMode: .batch,
-                batchCompletedAt: startedAt.addingTimeInterval(30)
-            )
-            try database.dbQueue.write { db in try session.insert(db) }
-            return id
-        }
-
-        func insertMeeting(id: UUID, name: String, transcript: String) throws {
-            let createdAt = Date(timeIntervalSince1970: 1_776_384_120)
-            let meeting = MeetingRecord(
-                id: id,
-                workspaceId: workspace.id,
-                projectId: nil,
-                name: name,
-                createdAt: createdAt,
-                updatedAt: createdAt
-            )
-            let segment = TranscriptSegment(
-                startTime: createdAt,
-                text: transcript,
-                isConfirmed: true,
-                audioSource: "mic"
-            )
-            try database.dbQueue.write { db in
-                try meeting.insert(db)
-                try TranscriptContent(from: segment, meetingId: id).insert(db)
-            }
-        }
-
-        func removeFiles() {
-            try? FileManager.default.removeItem(at: workspaceURL)
-        }
-    }
 #endif

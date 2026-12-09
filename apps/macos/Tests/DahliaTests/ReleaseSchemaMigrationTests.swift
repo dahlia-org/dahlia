@@ -1,13 +1,15 @@
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     struct ReleaseSchemaMigrationTests {
-        /// Migration identifiers shipped through v2.0.3, in registration order.
+        /// Migration identifiers shipped through v2.0.5 (v74), in registration order.
         /// Release preparation appends newly shipped identifiers. Never edit existing entries to make this pass:
         /// a mismatch means a shipped migration was renamed, reordered, or removed.
         private static let shippedMigrationIdentifiers = [
@@ -339,8 +341,8 @@
                 """, arguments: [workspaceID]))
                 #expect(sync["accountConnectionId"] as UUID? == nil && sync["organizationId"] as UUID? == nil)
                 #expect(sync["syncRole"] as String? == nil && sync["syncConfirmedConnectionId"] as UUID? == nil)
-                let connection = try #require(try DahliaAccountConnectionRecord.fetchOne(db, key: connectionID))
-                #expect(connection.kind == DahliaAccountConnectionRecord.dahliaKind)
+                let connection = try #require(try ProviderAccountRecord.fetchOne(db, key: connectionID))
+                #expect(connection.kind == ProviderAccountRecord.dahliaKind)
                 #expect(sync["syncPullErrorJSON"] as String? == nil)
                 #expect(try Int.fetchOne(db, sql: "SELECT syncMutationGeneration FROM workspaces WHERE id = ?", arguments: [workspaceID]) == 0)
                 #expect(try Int.fetchOne(db, sql: "SELECT syncMeetingEventsVersion FROM workspaces WHERE id = ?", arguments: [workspaceID]) == 0)
@@ -510,11 +512,11 @@
                 #expect(workspace.name == "Preserved" && workspace.chatModelID == "model")
                 #expect(try UUID.fetchOne(db, sql: "SELECT accountConnectionId FROM workspaces WHERE id = ?", arguments: [id]) == nil)
                 #expect(try UUID.fetchOne(db, sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?", arguments: [id]) == nil)
-                let connection = try #require(try DahliaAccountConnectionRecord.fetchOne(db, key: connectionID))
-                #expect(connection.origin == "https://server.example.com" && connection.kind == DahliaAccountConnectionRecord.dahliaKind)
+                let connection = try #require(try ProviderAccountRecord.fetchOne(db, key: connectionID))
+                #expect(connection.origin == "https://server.example.com" && connection.kind == ProviderAccountRecord.dahliaKind)
                 try Self.expectNoReferenceToTheConnectionsTable(in: db)
                 // Inserting a workspace checks its foreign keys, which failed while they named the old table.
-                let databricks = DahliaAccountConnectionRecord(
+                let databricks = ProviderAccountRecord(
                     DatabricksConnection(id: .v7(), host: "https://dbc-1.cloud.databricks.com"), createdAt: .now
                 )
                 try databricks.insert(db)
@@ -611,7 +613,8 @@
             try ChatThreadStore(dbQueue: queue).interruptQueuedRun(runID)
             try queue.read { db in
                 let task = try #require(try AgentTaskRecord.fetchOne(db, key: taskID))
-                #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil && task.settleRequestID == nil)
+                #expect(task.status == "done" && task.instructions == "Keep instructions" && task.settleRequestedAt == nil && task
+                    .settleRequestID == nil)
                 #expect(try ChatThreadRecord.fetchOne(db, key: threadID)?.settledAt == nil)
                 #expect(try Int64.fetchOne(db, sql: "SELECT revision FROM chat_settled_state WHERE id=1") == 0)
                 #expect(try ChatRunRecord.fetchOne(db, key: runID)?.recoverySteerFinishID == nil)
@@ -677,7 +680,7 @@
         func providerAccountsMigrationKeepsConnectionsAndTheirReferences() throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v66_skillCurator")
-            let databricks = DahliaAccountConnectionRecord(
+            let databricks = ProviderAccountRecord(
                 DatabricksConnection(id: .v7(), host: "https://dbc-1.cloud.databricks.com", email: "me@example.com"),
                 createdAt: .now
             )
@@ -697,8 +700,8 @@
 
             try queue.write { db in
                 #expect(try !db.tableExists("accounts"))
-                let connection = try #require(try DahliaAccountConnectionRecord.fetchOne(db, key: databricks.id))
-                #expect(connection.origin == databricks.origin && connection.kind == DahliaAccountConnectionRecord.databricksKind)
+                let connection = try #require(try ProviderAccountRecord.fetchOne(db, key: databricks.id))
+                #expect(connection.origin == databricks.origin && connection.kind == ProviderAccountRecord.databricksKind)
                 #expect(connection.email == "me@example.com" && connection.name == nil)
                 #expect(try UUID
                     .fetchOne(db, sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?", arguments: [workspaceID]) == databricks.id)
@@ -708,8 +711,8 @@
                 var named = connection
                 named.name = "Work"
                 try named.update(db)
-                #expect(try DahliaAccountConnectionRecord.fetchOne(db, key: databricks.id)?.name == "Work")
-                _ = try DahliaAccountConnectionRecord.deleteOne(db, key: databricks.id)
+                #expect(try ProviderAccountRecord.fetchOne(db, key: databricks.id)?.name == "Work")
+                _ = try ProviderAccountRecord.deleteOne(db, key: databricks.id)
                 #expect(try UUID.fetchOne(db, sql: "SELECT databricksConnectionId FROM workspaces WHERE id = ?", arguments: [workspaceID]) == nil)
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
             }
@@ -723,8 +726,9 @@
         func screenshotTextMigrationCleansOnlyLocalAccountControlCharacters() throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v55_serverContentRetention")
-            let connection = DahliaAccountConnectionRecord(
-                id: .v7(), origin: "https://server.example.com", clientID: "desktop", createdAt: .now
+            let connection = ProviderAccountRecord(
+                id: .v7(), origin: "https://server.example.com", clientID: "desktop", createdAt: .now,
+                kind: "dahlia"
             )
             let local = WorkspaceRecord(id: .v7(), path: nil, name: "Local", createdAt: .now, lastOpenedAt: .now)
             let server = WorkspaceRecord(id: .v7(), path: nil, name: "Server", createdAt: .now, lastOpenedAt: .now)

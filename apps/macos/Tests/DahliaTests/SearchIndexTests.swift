@@ -1,8 +1,11 @@
-import DahliaMeetingAccess
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -93,6 +96,10 @@ import GRDB
         @Test
         func transcriptSegmentsAreNotIndexedSearchedOrRequeued() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             let translatedSegment = Self.makeSegment(
@@ -115,9 +122,9 @@ import GRDB
                 ).insert(db)
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             for query in ["検索精度", "品質保証", "原文検索語"] {
-                let page = try await MeetingRepository.searchMeetingSidebarPage(
+                let page = try await SearchQueryService.searchMeetingSidebarPage(
                     workspaceId: workspace.id,
                     query: query,
                     limit: 20,
@@ -153,6 +160,10 @@ import GRDB
         @Test
         func summaryBodyIsIndexedUpdatedAndDeleted() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -165,9 +176,9 @@ import GRDB
                     createdAt: .now
                 ).insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
-            let advanced = try await MeetingRepository.searchMeetingSidebarPage(
+            let advanced = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "要約固有語",
                 limit: 20,
@@ -182,14 +193,14 @@ import GRDB
                     arguments: [Self.summaryDocument(body: "更新後要約語を記録").databaseJSONString(), meeting.id]
                 )
             }
-            await database.searchIndexer.drain()
-            let oldResult = try await MeetingRepository.searchMeetingSidebarPage(
+            await searchIndexer.drain()
+            let oldResult = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "要約固有語",
                 limit: 20,
                 dbQueue: database.dbQueue
             )
-            let updatedResult = try await MeetingRepository.searchMeetingSidebarPage(
+            let updatedResult = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "更新後要約語",
                 limit: 20,
@@ -201,8 +212,8 @@ import GRDB
             try await database.dbQueue.write { db in
                 _ = try SummaryRecord.deleteOne(db, key: meeting.id)
             }
-            await database.searchIndexer.drain()
-            let deletedResult = try await MeetingRepository.searchMeetingSidebarPage(
+            await searchIndexer.drain()
+            let deletedResult = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "更新後要約語",
                 limit: 20,
@@ -214,6 +225,10 @@ import GRDB
         @Test
         func invalidSummaryDocumentDoesNotFailMetadataIndexing() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = {
                 var value = Self.makeMeeting(workspaceID: workspace.id)
@@ -226,12 +241,12 @@ import GRDB
                 try SummaryContent(meetingId: meeting.id, title: "Invalid", document: "{}", createdAt: .now).insert(db)
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let phase = try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
             }
-            let result = try await MeetingRepository.searchMeetingSidebarPage(
+            let result = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "検索可能",
                 limit: 20,
@@ -276,7 +291,7 @@ import GRDB
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'ready' WHERE indexKind = 'fts'")
             }
 
-            let page = try await MeetingRepository.searchMeetingSidebarPage(
+            let page = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "会議 固有顧客名",
                 limit: 20,
@@ -319,13 +334,13 @@ import GRDB
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'ready' WHERE indexKind = 'fts'")
             }
 
-            let common = try await MeetingRepository.searchProjectIDs(
+            let common = try await SearchQueryService.searchProjectIDs(
                 workspaceID: workspace.id,
                 query: "会議",
                 limit: 20,
                 dbQueue: database.dbQueue
             )
-            let narrowed = try await MeetingRepository.searchProjectIDs(
+            let narrowed = try await SearchQueryService.searchProjectIDs(
                 workspaceID: workspace.id,
                 query: "会議 固有顧客名",
                 limit: 20,
@@ -339,6 +354,10 @@ import GRDB
         @Test
         func deletingMeetingRemovesItsRegistryAndFTSRows() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -346,12 +365,12 @@ import GRDB
                 try meeting.insert(db)
                 try Self.makeSegment(meetingID: meeting.id, text: "削除対象の本文", offset: 10).insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 _ = try MeetingRecord.deleteOne(db, key: meeting.id)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let counts = try await database.dbQueue.read { db in
                 try (
@@ -370,6 +389,10 @@ import GRDB
         @Test
         func failedIndexStillDrainsDeletionJobs() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -377,13 +400,13 @@ import GRDB
                 try meeting.insert(db)
                 try Self.makeSegment(meetingID: meeting.id, text: "失敗後に消す本文", offset: 10).insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'failed' WHERE indexKind = 'fts'")
                 _ = try MeetingRecord.deleteOne(db, key: meeting.id)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let snapshot = try await database.dbQueue.read { db in
                 try (
@@ -404,6 +427,10 @@ import GRDB
         @Test
         func deletingWorkspaceRemovesEveryProjectedDocument() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let project = ProjectRecord(
                 id: .v7(),
@@ -421,12 +448,12 @@ import GRDB
                 try meeting.insert(db)
                 try segment.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 _ = try WorkspaceRecord.deleteOne(db, key: workspace.id)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let counts = try await database.dbQueue.read { db in
                 try (
@@ -441,13 +468,17 @@ import GRDB
         @Test
         func missingFTSRowTriggersARepairingRebuild() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 let fetchedRowID = try Int64.fetchOne(
@@ -458,9 +489,9 @@ import GRDB
                 let rowID = try #require(fetchedRowID)
                 try db.execute(sql: "DELETE FROM search_documents_fts WHERE rowid = ?", arguments: [rowID])
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
-            let result = try await MeetingRepository.searchMeetingSidebarPage(
+            let result = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "検索会議",
                 limit: 20,
@@ -472,6 +503,10 @@ import GRDB
         @Test
         func sourceMutationInvalidatesRelevanceCursorBeforeIndexingCompletes() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let first = Self.makeMeeting(workspaceID: workspace.id)
             let second = Self.makeMeeting(workspaceID: workspace.id)
@@ -480,9 +515,9 @@ import GRDB
                 try first.insert(db)
                 try second.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
-            let firstPage = try await MeetingRepository.searchMeetingSidebarPage(
+            let firstPage = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "検索会議",
                 limit: 1,
@@ -494,7 +529,7 @@ import GRDB
                 _ = try MeetingRecord.deleteOne(db, key: removedID)
             }
 
-            let refreshedPage = try await MeetingRepository.searchMeetingSidebarPage(
+            let refreshedPage = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "検索会議",
                 after: cursor,
@@ -509,13 +544,17 @@ import GRDB
         @Test
         func explicitRebuildRetokenizesRowsWithUnchangedSourceHashes() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 let fetchedRowID = try Int64.fetchOne(
@@ -535,8 +574,8 @@ import GRDB
                 )
             }
 
-            try await database.searchIndexer.requestRebuild()
-            let result = try await MeetingRepository.searchMeetingSidebarPage(
+            try await searchIndexer.requestRebuild()
+            let result = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "検索会議",
                 limit: 20,
@@ -548,6 +587,10 @@ import GRDB
         @Test
         func failedIndexWaitsForAnExplicitRebuildRequest() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -558,7 +601,7 @@ import GRDB
                 )
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let paused = try await database.dbQueue.read { db in
                 try (
                     Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_documents") ?? -1,
@@ -571,7 +614,7 @@ import GRDB
             #expect(paused.0 == 0)
             #expect(paused.1 > 0)
 
-            try await database.searchIndexer.requestRebuild()
+            try await searchIndexer.requestRebuild()
             let resumed = try await database.dbQueue.read { db in
                 try (
                     String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'"),
@@ -588,13 +631,17 @@ import GRDB
         @Test(arguments: [5, 6])
         func transientDatabaseFailurePreservesTheJobRetryBudget(code: Int32) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let changedMeeting = {
                 var changed = meeting
                 changed.name = "復旧後の検索会議"
@@ -613,7 +660,7 @@ import GRDB
                 """)
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 let job = try #require(try Row.fetchOne(db, sql: "SELECT * FROM jobs_background WHERE targetKind = 'meeting'"))
                 #expect(job["attempts"] as Int == 4)
@@ -624,8 +671,8 @@ import GRDB
                 try db.execute(sql: "DROP TRIGGER fail_search_write")
                 try db.execute(sql: "UPDATE jobs_background SET availableAt = ?", arguments: [Date.distantPast])
             }
-            await database.searchIndexer.drain()
-            let results = try await MeetingRepository.searchMeetingSidebarPage(
+            await searchIndexer.drain()
+            let results = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id, query: "復旧後", limit: 20, dbQueue: database.dbQueue
             )
             #expect(results.items.map(\.id) == [meeting.id])
@@ -634,13 +681,17 @@ import GRDB
         @Test(arguments: [5, 6])
         func transientReleaseFailureIsRetriedWithoutWaitingForTheLease(code: Int32) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let meeting = Self.makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 var changed = meeting
                 changed.name = "解放後の検索会議"
@@ -659,7 +710,7 @@ import GRDB
                 END;
                 """)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 let job = try #require(try Row.fetchOne(db, sql: "SELECT * FROM jobs_background WHERE targetKind = 'meeting'"))
                 #expect(job["status"] as String == "processing")
@@ -667,15 +718,15 @@ import GRDB
                 #expect(job["leaseExpiresAt"] as Date > Date.now)
                 try db.execute(sql: "DROP TRIGGER fail_index_write; DROP TRIGGER fail_job_release")
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 let job = try #require(try Row.fetchOne(db, sql: "SELECT * FROM jobs_background WHERE targetKind = 'meeting'"))
                 #expect(job["status"] as String == "pending")
                 #expect(job["attempts"] as Int == 4)
                 try db.execute(sql: "UPDATE jobs_background SET availableAt = ?", arguments: [Date.distantPast])
             }
-            await database.searchIndexer.drain()
-            let results = try await MeetingRepository.searchMeetingSidebarPage(
+            await searchIndexer.drain()
+            let results = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id, query: "解放後", limit: 20, dbQueue: database.dbQueue
             )
             #expect(results.items.map(\.id) == [meeting.id])
@@ -686,7 +737,11 @@ import GRDB
             let url = FileManager.default.temporaryDirectory.appending(path: "search-lock-\(UUID.v7()).sqlite")
             defer { try? FileManager.default.removeItem(at: url) }
             let database = try AppDatabaseManager(path: url.path)
-            await database.searchIndexer.drain()
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
+            await searchIndexer.drain()
             try database.close()
             var blockerConfiguration = AppDatabaseManager.configuration()
             blockerConfiguration.allowsUnsafeTransactions = true
@@ -699,7 +754,10 @@ import GRDB
             }
             let queue = try DatabaseQueue(path: url.path, configuration: configuration)
             defer { try? queue.close() }
-            let worker = BackgroundJobWorker(dbQueue: queue)
+            let worker = BackgroundJobWorker(
+                dbQueue: AppDataStore(writer: queue),
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             try await blocker.writeWithoutTransaction { try $0.execute(sql: "BEGIN EXCLUSIVE") }
             await worker.drain()
             try await queue.read { db throws in
@@ -718,6 +776,10 @@ import GRDB
         @Test
         func permanentlyInvalidJobStopsAfterFiveAttempts() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let targetID = UUID.v7()
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'ready' WHERE indexKind = 'fts'")
@@ -732,7 +794,7 @@ import GRDB
             }
 
             for _ in 0 ..< 4 {
-                await database.searchIndexer.drain()
+                await searchIndexer.drain()
                 try await database.dbQueue.write { db in
                     try db.execute(
                         sql: "UPDATE jobs_background SET availableAt = ? WHERE targetKey = ?",
@@ -744,7 +806,7 @@ import GRDB
                 try Int.fetchOne(db, sql: "SELECT attempts FROM jobs_background WHERE targetKey = ?", arguments: [targetID])
             }
             #expect(attempts == 4)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let result = try await database.dbQueue.read { db in
                 try (
@@ -759,6 +821,10 @@ import GRDB
         @Test
         func calendarUpdateQueuesOnlyReferencingMeetings() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let event = Self.makeCalendarEvent()
             let linkedMeeting = {
@@ -774,7 +840,7 @@ import GRDB
                 try linkedMeeting.insert(db)
                 try unrelatedMeeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 try db.execute(
@@ -795,6 +861,10 @@ import GRDB
         @Test
         func projectUpdatesQueueOnlyTheChangedContentOrHierarchy() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspace = Self.makeWorkspace()
             let firstRoot = ProjectRecord(
                 id: .v7(),
@@ -826,7 +896,7 @@ import GRDB
                 try child.insert(db)
                 try unrelated.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             try await database.dbQueue.write { db in
                 try db.execute(
@@ -843,7 +913,7 @@ import GRDB
             #expect(contentJobs.count == 1)
             #expect(contentJobs.first?.0 == "project")
             #expect(contentJobs.first?.1 == child.id)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let unrelatedUpdatedAt = try await database.dbQueue.read { db in
                 try Date.fetchOne(
@@ -867,7 +937,7 @@ import GRDB
             #expect(hierarchyJobs.count == 1)
             #expect(hierarchyJobs.first?.0 == "projectHierarchy")
             #expect(hierarchyJobs.first?.1 == firstRoot.id)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let unrelatedUpdatedAfterHierarchyChange = try await database.dbQueue.read { db in
                 try Date.fetchOne(
@@ -876,7 +946,7 @@ import GRDB
                     arguments: [unrelated.id]
                 )
             }
-            let projectIDs = try await MeetingRepository.searchProjectIDs(
+            let projectIDs = try await SearchQueryService.searchProjectIDs(
                 workspaceID: workspace.id,
                 query: "Renamed Child",
                 limit: 20,
@@ -1010,9 +1080,12 @@ import GRDB
             #expect(migrated.3 == "pending")
             #expect(migrated.4 == 0)
 
-            let indexer = BackgroundJobWorker(dbQueue: queue)
+            let indexer = BackgroundJobWorker(
+                dbQueue: AppDataStore(writer: queue),
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             await indexer.drain()
-            let result = try await MeetingRepository.searchMeetingSidebarPage(
+            let result = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "移行後検索対象",
                 limit: 20,

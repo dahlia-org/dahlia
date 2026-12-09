@@ -1,7 +1,9 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -56,18 +58,21 @@ import Foundation
                 meetingId: fixture.first.id, title: original.title, document: original.databaseJSONString(), createdAt: .now
             ))
             var calls = 0
-            let viewModel = CaptionViewModel(summaryGenerationRunner: { input in
-                calls += 1
-                let document = try SummaryService.generatedDocument(
-                    from: #"{"title":"Weekly sync","sections":[{"heading":"Summary","blocks":[{"type":"paragraph","content":{"text":"_"}}]}],"action_items":[{"title":"Send notes"}]}"#,
-                    context: .init(meetingId: input.promptContext.meetingId, createdAt: input.promptContext.recordedAt)
-                )
-                return .init(document: document, fileName: "summary.md", markdown: "Incomplete")
-            })
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { @MainActor input in
+                    calls += 1
+                    let document = try SummaryService.generatedDocument(
+                        from: #"{"title":"Weekly sync","sections":[{"heading":"Summary","blocks":[{"type":"paragraph","content":{"text":"_"}}]}],"action_items":[{"title":"Send notes"}]}"#,
+                        context: .init(meetingId: input.promptContext.meetingId, createdAt: input.promptContext.recordedAt)
+                    )
+                    return .init(document: document, fileName: "summary.md", markdown: "Incomplete")
+                }
+            )
             await fixture.select(fixture.first, in: viewModel, note: "")
 
-            #expect(viewModel.triggerManualSummary(options: .init(exportOptions: .init(exportsToWorkspace: false))))
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            #expect(viewModel.summaries.triggerManualSummary(options: .init(exportOptions: .init(exportsToWorkspace: false))))
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             await job.task?.value
 
             #expect(job.isFinished && job.hasFailure)

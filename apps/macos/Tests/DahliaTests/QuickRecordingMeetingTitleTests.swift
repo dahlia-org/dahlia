@@ -1,5 +1,7 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -32,7 +34,7 @@ import Foundation
         }
 
         private func localizationBundle(language: String) -> Bundle? {
-            Bundle.appModule.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
+            Bundle.dahliaFoundation.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
         }
 
         private func localizedMeetingName(_ timestamp: String, bundle: Bundle, locale: Locale) -> String {

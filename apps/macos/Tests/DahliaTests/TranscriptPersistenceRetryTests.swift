@@ -1,20 +1,102 @@
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
 
     @MainActor
     @Suite(.timeLimit(.minutes(1)))
     struct TranscriptPersistenceRetryTests {
         @Test
+        func sqliteStallMeasuresDurableIngressAndDrainsWithoutLoss() async throws {
+            let fixture = try makePersistenceFixture()
+            let service = try await MeetingPersistenceService.createNew(
+                store: TranscriptStore(), dbQueue: fixture.database.dataStore,
+                workspaceId: fixture.workspace.id, projectId: nil, initialName: "Stall measurement"
+            )
+            let databaseGate = PersistenceDatabaseGate()
+            let blocker = Task {
+                try await fixture.database.dbQueue.write { _ in databaseGate.block() }
+            }
+            #expect(await databaseGate.waitUntilStarted())
+            defer { databaseGate.release() }
+            let pipeline = TranscriptionEventPipeline(
+                uiSink: { _ in }, persistenceSink: { try await service.persist($0) },
+                persistenceFlushSink: { try await service.flushPendingTranscriptEvents() }
+            )
+            await pipeline.start()
+            let count = 4096
+            let (ingress, writer) = await Task.detached {
+                for _ in 0 ..< count {
+                    await pipeline.enqueue(.finalized(TranscriptSegment(
+                        startTime: .now, text: String(repeating: "a", count: 256), isConfirmed: true
+                    )))
+                }
+                let ingress = await pipeline.persistenceMetricsSnapshot()
+                let writer = await service.persistenceMetricsSnapshot()
+                databaseGate.release()
+                return (ingress, writer)
+            }.value
+            #expect(ingress.queuedEventCount == count)
+            #expect(ingress.queuedTextByteCount == count * 256)
+            print(
+                "SQLite stall: ingressEvents=\(ingress.queuedEventCount) ingressBytes=\(ingress.queuedTextByteCount) writerEvents=\(writer.pendingEventCount)"
+            )
+            try await blocker.value
+            try await pipeline.finish()
+            #expect(await service.stop().succeeded)
+            #expect(try await fixture.database.dbQueue.read { db in
+                try TranscriptSegmentRecord.filter(Column("meetingId") == service.meetingId).fetchCount(db)
+            } == count)
+        }
+
+        @Test
+        func fullRetryBacklogWaitsWithoutLosingTheNextBatch() async throws {
+            let fixture = try makePersistenceFixture()
+            let service = try await MeetingPersistenceService.createNew(
+                store: TranscriptStore(), dbQueue: fixture.database.dataStore,
+                workspaceId: fixture.workspace.id, projectId: nil, initialName: "Bounded retry"
+            )
+            let writer = TranscriptPersistenceWriter(
+                store: TranscriptWriteStore(database: fixture.database.dbQueue), meetingId: service.meetingId,
+                recordingSessionId: service.recordingSessionId, persistencePolicy: .streaming,
+                backlogLimits: .init(maximumEventCount: 2, maximumTextByteCount: 8)
+            )
+            try installFailingInsertTrigger(in: fixture.database.dbQueue)
+            let events = (0 ..< 3).map { _ in
+                TranscriptionEvent.finalized(TranscriptSegment(startTime: .now, text: "text", isConfirmed: true))
+            }
+            for event in events.prefix(2) {
+                do { try await writer.persist(event) } catch {}
+            }
+            let third = Task { try await writer.persist(events[2]) }
+            #expect(await waitUntil { await writer.metricsSnapshot().waitingAdmissionCount == 1 })
+            #expect(await writer.metricsSnapshot().pendingEventCount == 2)
+            try await fixture.database.dbQueue.write { db in try db.execute(sql: "DROP TRIGGER fail_transcript_insert") }
+            try await third.value
+            try await writer.flushPending()
+            let metrics = await writer.metricsSnapshot()
+            #expect(metrics.highWaterEventCount <= 2)
+            #expect(metrics.highWaterTextByteCount <= 8)
+            #expect(metrics.pendingEventCount == 0)
+            #expect(try await fixture.database.dbQueue.read { db in
+                try TranscriptSegmentRecord.filter(Column("meetingId") == service.meetingId).fetchCount(db)
+            } == 3)
+        }
+
+        @Test
         func stopRetriesEventsRetainedAfterATemporaryDatabaseFailure() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Retry"
@@ -57,7 +139,7 @@
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Single flight"
@@ -109,7 +191,7 @@
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Automatic retry"
@@ -142,7 +224,7 @@
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Backoff"
@@ -180,7 +262,7 @@
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: fixture.database.dbQueue,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
                 initialName: "Still failing"

@@ -1,4 +1,7 @@
+import DahliaFoundation
+@testable import DahliaUI
 #if canImport(Testing)
+    import DahliaAI
     import Foundation
     import Testing
     @testable import Dahlia
@@ -114,7 +117,9 @@
             let original = messages(20000)
             var window = ChatConversationWindow()
             window.update(in: original)
-            while window.range.lowerBound > 0 { window.earlier(in: original) }
+            while window.range.lowerBound > 0 {
+                window.earlier(in: original)
+            }
             let prefix = (0 ..< 40).map { ChatMessage(id: "prefix-\($0)", role: .assistant, text: "Earlier") }
             // The folded case removes a saved Later page's first endpoint, as a tool merge can.
             let removedID = original[40].id

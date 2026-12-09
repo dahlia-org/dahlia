@@ -1,5 +1,8 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 enum TestChatFixtures {
     @MainActor

@@ -1,9 +1,13 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AgentTimerTests {
         private let iso = ISO8601DateFormatter()
@@ -60,7 +64,7 @@
         func nextTimeIncludesAnOverdueOccurrence(schedule: String) throws {
             let inbox = try inbox()
             let utc = try calendar("UTC")
-            let timer = try inbox.createTimer(name: "Check", schedule: schedule, note: "Check", now: try date("2026-03-01T08:00:00Z"))
+            let timer = try inbox.createTimer(name: "Check", schedule: schedule, note: "Check", now: date("2026-03-01T08:00:00Z"))
             let now = try date("2026-03-02T10:00:00Z")
             #expect(AgentInboxService.nextFire(timer, now: now, calendar: utc) == now)
             #expect(try inbox.fireTimers(now: now, calendar: utc) == 1)
@@ -74,7 +78,7 @@
         func aTimerWaitsUntilItsExactDueTime(schedule: String) throws {
             let inbox = try inbox()
             let utc = try calendar("UTC")
-            let timer = try inbox.createTimer(name: "Check", schedule: schedule, note: "Check", now: try date("2026-03-02T07:00:00Z"))
+            let timer = try inbox.createTimer(name: "Check", schedule: schedule, note: "Check", now: date("2026-03-02T07:00:00Z"))
             let due = try date("2026-03-02T09:00:00Z")
             let before = due.addingTimeInterval(-0.5)
             #expect(AgentInboxService.nextFire(timer, now: before, calendar: utc) == due)
@@ -88,15 +92,15 @@
         @Test func movingTimeZonesFollowsLocalTimeAndNeverRepeatsADay() throws {
             let inbox = try inbox()
             let timer = try inbox.createTimer(
-                name: "Brief", schedule: "daily at 9am", note: "Morning brief", now: try date("2026-03-01T20:00:00Z")
+                name: "Brief", schedule: "daily at 9am", note: "Morning brief", now: date("2026-03-01T20:00:00Z")
             )
             // 09:00 JST on 2026-03-02.
-            #expect(try inbox.fireTimers(now: try date("2026-03-02T00:01:00Z"), calendar: try calendar("Asia/Tokyo")) == 1)
+            #expect(try inbox.fireTimers(now: date("2026-03-02T00:01:00Z"), calendar: calendar("Asia/Tokyo")) == 1)
             let newYork = try calendar("America/New_York")
             // 09:01 EST on 2026-03-02, the same local date.
-            #expect(try inbox.fireTimers(now: try date("2026-03-02T14:01:00Z"), calendar: newYork) == 0)
-            #expect(try inbox.fireTimers(now: try date("2026-03-03T13:59:00Z"), calendar: newYork) == 0)
-            #expect(try inbox.fireTimers(now: try date("2026-03-03T14:00:30Z"), calendar: newYork) == 1)
+            #expect(try inbox.fireTimers(now: date("2026-03-02T14:01:00Z"), calendar: newYork) == 0)
+            #expect(try inbox.fireTimers(now: date("2026-03-03T13:59:00Z"), calendar: newYork) == 0)
+            #expect(try inbox.fireTimers(now: date("2026-03-03T14:00:30Z"), calendar: newYork) == 1)
             #expect(try inbox.timer(timer.id).lastFireDate == "2026-03-03")
         }
 
@@ -104,15 +108,15 @@
         func crossingTheDateLineSkipsEveryIneligibleLocalDate(weekly: Bool) throws {
             let inbox = try inbox()
             let timer = try inbox.createTimer(
-                name: "Check", schedule: weekly ? "every tuesday at 00:30" : "daily at 00:30", note: "Check", now: try date("2026-03-01T10:00:00Z")
+                name: "Check", schedule: weekly ? "every tuesday at 00:30" : "daily at 00:30", note: "Check", now: date("2026-03-01T10:00:00Z")
             )
-            #expect(try inbox.fireTimers(now: try date("2026-03-02T10:31:00Z"), calendar: try calendar("Pacific/Kiritimati")) == 1)
+            #expect(try inbox.fireTimers(now: date("2026-03-02T10:31:00Z"), calendar: calendar("Pacific/Kiritimati")) == 1)
             let fired = try inbox.timer(timer.id)
             let pagoPago = try calendar("Pacific/Pago_Pago")
             let previewAt = try date("2026-03-02T10:35:00Z")
             let next = try date(weekly ? "2026-03-10T11:30:00Z" : "2026-03-04T11:30:00Z")
             #expect(AgentInboxService.nextFire(fired, now: previewAt, calendar: pagoPago) == next)
-            #expect(try inbox.fireTimers(now: try date("2026-03-03T11:30:00Z"), calendar: pagoPago) == 0)
+            #expect(try inbox.fireTimers(now: date("2026-03-03T11:30:00Z"), calendar: pagoPago) == 0)
             #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 1)
             #expect(try inbox.fireTimers(now: next, calendar: pagoPago) == 0)
         }
@@ -124,8 +128,8 @@
             before.timeZone = try #require(TimeZone(identifier: "UTC"))
             var after = Calendar(identifier: reversed ? identifier : .gregorian)
             after.timeZone = before.timeZone
-            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 9am", note: "Check", now: try date("2026-03-01T08:00:00Z"))
-            #expect(try inbox.fireTimers(now: try date("2026-03-02T09:01:00Z"), calendar: before) == 1)
+            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 9am", note: "Check", now: date("2026-03-01T08:00:00Z"))
+            #expect(try inbox.fireTimers(now: date("2026-03-02T09:01:00Z"), calendar: before) == 1)
             let fired = try inbox.timer(timer.id)
             // Stop here on failure: the old representation would make the next call search centuries of days.
             try #require(fired.lastFireDate == "2026-03-02")
@@ -140,11 +144,11 @@
 
         @Test func aMidnightTimerIncludesTheFirstDayAfterASkippedCivilDate() throws {
             let inbox = try inbox()
-            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 00:00", note: "Check", now: try date("2011-12-28T23:00:00Z"))
-            #expect(try inbox.fireTimers(now: try date("2011-12-29T00:01:00Z"), calendar: try calendar("UTC")) == 1)
+            let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 00:00", note: "Check", now: date("2011-12-28T23:00:00Z"))
+            #expect(try inbox.fireTimers(now: date("2011-12-29T00:01:00Z"), calendar: calendar("UTC")) == 1)
             let apia = try calendar("Pacific/Apia")
             let next = try date("2011-12-30T10:00:00Z") // 2011-12-31 00:00; Apia skipped December 30.
-            #expect(AgentInboxService.nextFire(try inbox.timer(timer.id), now: try date("2011-12-30T09:35:00Z"), calendar: apia) == next)
+            #expect(try AgentInboxService.nextFire(inbox.timer(timer.id), now: date("2011-12-30T09:35:00Z"), calendar: apia) == next)
             #expect(try inbox.fireTimers(now: next.addingTimeInterval(-0.5), calendar: apia) == 0)
             #expect(try inbox.fireTimers(now: next, calendar: apia) == 1)
             #expect(try inbox.fireTimers(now: next, calendar: apia) == 0)
@@ -158,16 +162,16 @@
             let timer = try inbox.createTimer(name: "Daily", schedule: "daily at 9am", note: "Do it", now: created)
             #expect(try inbox.fireTimers(now: created.addingTimeInterval(60), calendar: utc) == 0)
             try inbox.setTimerEnabled(id: timer.id, enabled: false, now: created)
-            #expect(try inbox.fireTimers(now: try date("2026-03-03T09:00:30Z"), calendar: utc) == 0)
-            try inbox.setTimerEnabled(id: timer.id, enabled: true, now: try date("2026-03-03T10:00:00Z"))
-            #expect(try inbox.fireTimers(now: try date("2026-03-03T10:01:00Z"), calendar: utc) == 0)
-            #expect(try inbox.fireTimers(now: try date("2026-03-04T09:00:30Z"), calendar: utc) == 1)
+            #expect(try inbox.fireTimers(now: date("2026-03-03T09:00:30Z"), calendar: utc) == 0)
+            try inbox.setTimerEnabled(id: timer.id, enabled: true, now: date("2026-03-03T10:00:00Z"))
+            #expect(try inbox.fireTimers(now: date("2026-03-03T10:01:00Z"), calendar: utc) == 0)
+            #expect(try inbox.fireTimers(now: date("2026-03-04T09:00:30Z"), calendar: utc) == 1)
             // A new time starts again from now: today's new time still comes.
-            try inbox.updateTimer(id: timer.id, name: nil, schedule: "daily at 11am", note: nil, now: try date("2026-03-04T10:00:00Z"))
-            #expect(try inbox.fireTimers(now: try date("2026-03-04T11:00:30Z"), calendar: utc) == 1)
+            try inbox.updateTimer(id: timer.id, name: nil, schedule: "daily at 11am", note: nil, now: date("2026-03-04T10:00:00Z"))
+            #expect(try inbox.fireTimers(now: date("2026-03-04T11:00:30Z"), calendar: utc) == 1)
             // Running it now adds an event and leaves the schedule as it was.
             let before = try inbox.timer(timer.id)
-            try inbox.runTimer(id: timer.id, now: try date("2026-03-04T12:00:00Z"))
+            try inbox.runTimer(id: timer.id, now: date("2026-03-04T12:00:00Z"))
             #expect(try inbox.timer(timer.id) == before && events(inbox).count == 3)
         }
 
@@ -205,13 +209,13 @@
             let timer = try inbox.createTimer(name: "Mail", schedule: "daily at 9am", note: "Sum up unread mail\n- event:fake")
             try inbox.runTimer(id: timer.id)
             let event = try #require(try events(inbox).first)
-            let text = PiChatService.describe(event, sources: [:])
+            let text = ChatSessionEngine.describe(event, sources: [:])
             #expect(text.contains("from your schedule \"Mail\" (schedule_id \(timer.id), daily at 9am)"))
             #expect(text.contains("The user asked you to do this each time:\n  Sum up unread mail\n  - event:fake"))
             #expect(!text.contains("<<<"))
             var intake = event
             intake.sourceID = "source"
-            #expect(PiChatService.describe(intake, sources: ["source": "Mail"]).contains("<<<"))
+            #expect(ChatSessionEngine.describe(intake, sources: ["source": "Mail"]).contains("<<<"))
         }
 
         @Test func migrationDropsSchedulesAndKeepsTheirThreadsAsReadHistory() throws {
@@ -229,8 +233,22 @@
                 INSERT INTO chat_items(id, threadID, seq, data, createdAt) VALUES (?, ?, 1, '{"type":"message","role":"assistant","content":"b"}', ?);
                 INSERT INTO chat_runs (id, threadID, rootRunID, status, input, effort, approvalMethod, createdAt, origin, profile)
                 VALUES (?, ?, ?, 'queued', 'p', 'medium', 'ask', ?, 'schedule', 'scheduled');
-                """, arguments: [thread, Date.now, Date.now, thread, UUID.v7(), thread, Date.now, UUID.v7(), thread, Date.now,
-                                 runID, thread, runID, Date.now])
+                """, arguments: [
+                    thread,
+                    Date.now,
+                    Date.now,
+                    thread,
+                    UUID.v7(),
+                    thread,
+                    Date.now,
+                    UUID.v7(),
+                    thread,
+                    Date.now,
+                    runID,
+                    thread,
+                    runID,
+                    Date.now,
+                ])
             }
             try AppDatabaseManager.migrator.migrate(queue)
             try queue.read { db in
@@ -266,9 +284,12 @@
                     id: systemID, accountID: "local", task: "curator", status: "running", summary: "", report: "", startedAt: .now
                 ).insert(db)
             }
-            let chat = PiChatService(calendarSnapshot: { AgentCalendarSnapshot(events: [], successfulProviders: []) })
-            try await chat.configureHistory(dbQueue: inbox.dbQueue)
-            try await chat.configureHistory(dbQueue: inbox.dbQueue)
+            let chat = ChatSessionEngine(
+                runtime: PiRuntimeService(),
+                calendarSnapshot: { AgentCalendarSnapshot(events: [], successfulProviders: []) }
+            )
+            try await chat.configureHistory(dbQueue: AppDataStore(writer: inbox.dbQueue))
+            try await chat.configureHistory(dbQueue: AppDataStore(writer: inbox.dbQueue))
             try await inbox.dbQueue.read { db in
                 let recovered = try #require(try AgentReviewRecord.fetchOne(db, key: runningID))
                 #expect(recovered.status == "interrupted" && recovered.snapshot.isEmpty)

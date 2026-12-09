@@ -1,9 +1,12 @@
 import AppKit
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaMeetingAccess
+@testable import DahliaDomain
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -447,18 +450,22 @@ import GRDB
             ])
 
             let model = SlidesArtifactModel()
-            model.show(artifactID: artifactID, dbQueue: fixture.manager.dbQueue)
+            model.show(artifactID: artifactID, store: ArtifactPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             let deck = try #require(model.deck)
             #expect(deck.title == "Deck" && deck.header == .object(["theme": .string("blue")]))
             #expect(deck.pages.map { TypeID.encode($0.id, as: .page) } == [pages[1], pages[0]])
 
             let all = SlidesListModel()
-            all.show(workspaceID: fixture.workspaceA, dbQueue: fixture.manager.dbQueue)
+            all.show(workspaceID: fixture.workspaceA, store: ArtifactPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { all.items.count == 2 })
             #expect(Set(all.items.map(\.title)) == ["Deck", "Unlinked"])
             let linked = SlidesListModel()
-            linked.show(workspaceID: fixture.workspaceA, meetingID: fixture.meetingA, dbQueue: fixture.manager.dbQueue)
+            linked.show(
+                workspaceID: fixture.workspaceA,
+                meetingID: fixture.meetingA,
+                store: ArtifactPresentationStore(database: fixture.manager.dbQueue)
+            )
             #expect(await pollUntil { !linked.items.isEmpty })
             #expect(linked.items.map(\.title) == ["Deck"] && linked.items.first?.pageCount == 2)
 
@@ -491,7 +498,7 @@ import GRDB
                 }
             }
             let model = RecentMeetingsModel()
-            model.show(workspaceID: fixture.workspaceA, dbQueue: fixture.manager.dbQueue)
+            model.show(workspaceID: fixture.workspaceA, store: WorkspaceReadStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.items.count == 2 })
             #expect(model.items.map(\.name) == ["M1", "M0"])
         }

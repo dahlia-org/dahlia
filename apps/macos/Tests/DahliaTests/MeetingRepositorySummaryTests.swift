@@ -1,8 +1,10 @@
-import DahliaMeetingAccess
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -90,7 +92,7 @@ import GRDB
                 forMeetingId: context.meeting.id,
                 relativePath: "Acme/Existing.md"
             )
-            try context.repo.dbQueue.write { db in
+            try context.manager.dbQueue.write { db in
                 try SummaryExportRecord.setURL(
                     SummaryExportRecord.googleDocsURL(fileId: "old-google-file"),
                     meetingId: context.meeting.id,
@@ -137,7 +139,7 @@ import GRDB
                 forMeetingId: context.meeting.id,
                 relativePath: "Acme/Summary.md"
             )
-            try context.repo.dbQueue.write { db in
+            try context.manager.dbQueue.write { db in
                 try SummaryExportRecord.setURL(
                     SummaryExportRecord.googleDocsURL(fileId: "google-123"),
                     meetingId: context.meeting.id,

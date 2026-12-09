@@ -21,3 +21,6 @@ node_modules/
 pnpm-debug.log*
 .claude/plans/
 dahlia-auth-secret
+
+# Anonymous, fixed Pi/Agent home used by architecture upgrade tests.
+!/apps/macos/Tests/DahliaTests/Fixtures/Architecture/v74/.dahlia/

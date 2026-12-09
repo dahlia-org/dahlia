@@ -1,15 +1,24 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     @Suite(.serialized)
-    // swiftlint:disable:next type_body_length
+
     struct SidebarViewModelMeetingListTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test(.timeLimit(.minutes(1)))
         func loadsMeetingsInFiftyItemBatches() async throws {
             let fixture = try SidebarViewModelMeetingListFixture()
@@ -151,7 +160,7 @@ import GRDB
                     isConfirmed: true
                 ).insert(db)
             }
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let viewModel = fixture.makeViewModel()
             defer {
                 viewModel.setAppDatabase(nil)
@@ -198,7 +207,7 @@ import GRDB
                     )
                 }
             }
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let viewModel = fixture.makeViewModel()
             defer {
                 viewModel.setAppDatabase(nil)
@@ -229,9 +238,9 @@ import GRDB
 
         @Test(.timeLimit(.minutes(1)))
         func rankingChangeRestartsMeetingSearchPagination() async throws {
-            let originalPolicy = AppSettings.shared.meetingSearchRankingPolicy
-            defer { AppSettings.shared.meetingSearchRankingPolicy = originalPolicy }
-            AppSettings.shared.meetingSearchRankingPolicy = .standard
+            let originalPolicy = testSettings.meetingSearchRankingPolicy
+            defer { testSettings.meetingSearchRankingPolicy = originalPolicy }
+            testSettings.meetingSearchRankingPolicy = .standard
             let fixture = try SidebarViewModelMeetingListFixture()
             defer { fixture.stop() }
             try await fixture.manager.dbQueue.write { db in
@@ -244,8 +253,8 @@ import GRDB
                     )
                 }
             }
-            await fixture.manager.searchIndexer.drain()
-            let viewModel = fixture.makeViewModel()
+            await fixture.searchIndexer.drain()
+            let viewModel = fixture.makeViewModel(settings: testSettings)
             defer { viewModel.setAppDatabase(nil) }
             #expect(await waitUntil { viewModel.searchIndexRevision > 0 })
 
@@ -256,7 +265,7 @@ import GRDB
                     && viewModel.hasMoreMeetingSearchResults
             })
 
-            AppSettings.shared.meetingSearchRankingPolicy = .standard.settingWeight(3, for: .summary)
+            testSettings.meetingSearchRankingPolicy = .standard.settingWeight(3, for: .summary)
             viewModel.loadMoreDisplayedMeetings()
 
             #expect(await waitUntil { !viewModel.isMeetingSearchLoadingMore })
@@ -274,7 +283,7 @@ import GRDB
                 try insertMeeting(workspaceId: fixture.workspace.id, name: "Alpha planning", in: db)
                 try insertMeeting(workspaceId: fixture.workspace.id, name: "Beta planning", in: db)
             }
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let viewModel = fixture.makeViewModel()
             defer {
                 viewModel.setAppDatabase(nil)
@@ -308,7 +317,7 @@ import GRDB
                     updatedAt: .now
                 ).insert(db)
             }
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let viewModel = fixture.makeViewModel()
             defer {
                 viewModel.setAppDatabase(nil)
@@ -330,7 +339,7 @@ import GRDB
                     arguments: ["Renamed target", Date(), meetingID]
                 )
             }
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let updatedRevision = try await fixture.manager.dbQueue.read { db in
                 try Int.fetchOne(
                     db,
@@ -338,7 +347,7 @@ import GRDB
                 ) ?? 0
             }
             #expect(updatedRevision > initialRevision)
-            let currentPage = try await MeetingRepository.searchMeetingSidebarPage(
+            let currentPage = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: fixture.workspace.id,
                 query: "Original",
                 limit: 20,
@@ -602,7 +611,7 @@ import GRDB
             #expect(await waitUntil { viewModel.isProjectMeetingProjectionLoaded })
 
             let loaded = try await fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectPage(
+                try SearchQueryService.fetchMeetingProjectPage(
                     key: key,
                     workspaceId: fixture.workspace.id,
                     after: nil,
@@ -688,10 +697,15 @@ import GRDB
     @MainActor
     final class SidebarViewModelMeetingListFixture {
         let manager: AppDatabaseManager
+        let searchIndexer: BackgroundJobWorker
         let workspace: WorkspaceRecord
 
         init() throws {
             manager = try AppDatabaseManager(path: ":memory:")
+            searchIndexer = BackgroundJobWorker(
+                dbQueue: manager.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspaceURL = FileManager.default.temporaryDirectory
                 .appending(path: "dahlia-sidebar-view-model-\(UUID.v7())", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
@@ -707,8 +721,7 @@ import GRDB
             }
         }
 
-        func makeViewModel() -> SidebarViewModel {
-            let settings = AppSettings()
+        func makeViewModel(settings: AppSettings = AppSettings()) -> SidebarViewModel {
             settings.currentWorkspace = workspace
             let viewModel = SidebarViewModel(settings: settings)
             viewModel.setAppDatabase(manager)

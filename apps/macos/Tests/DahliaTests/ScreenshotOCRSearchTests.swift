@@ -1,9 +1,12 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -17,13 +20,13 @@ import Synchronization
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let analyzer = StubScreenshotAnalyzer(text: "analysis")
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, _) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
             var account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
             account.imageAnalysis = .init(enabled: enabled, model: "selected-vision-model", fallbackModel: "fallback-vision-model")
             let captured = account
             let worker = BackgroundJobWorker(
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 screenshotAnalyzer: analyzer,
                 inferenceSettingsResolver: { _ in captured }
             )
@@ -51,7 +54,7 @@ import Synchronization
 
         @Test
         func startupRecoversLegacyFailureAndResumesImageAnalysisOnlyOnce() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "復旧画像検索語"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "復旧画像検索語"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshot = MeetingScreenshotRecord(
@@ -70,9 +73,9 @@ import Synchronization
                 try db.execute(sql: "UPDATE jobs_background SET attempts = 5 WHERE targetKey = ?", arguments: [exhaustedScreenshot.id])
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'failed', lastErrorCode = 'DatabaseError' WHERE indexKind = 'fts'")
             }
-            await database.searchIndexer.start()
-            await database.searchIndexer.drain()
-            await database.searchIndexer.stop()
+            await searchIndexer.start()
+            await searchIndexer.drain()
+            await searchIndexer.stop()
             try await database.dbQueue.read { db in
                 #expect(try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'") == "ready")
                 let recovered = try #require(try MeetingScreenshotRecord.fetchOne(db, key: screenshot.id))
@@ -83,16 +86,16 @@ import Synchronization
                     .fetchOne(db, sql: "SELECT attempts FROM jobs_background WHERE targetKey = ?", arguments: [exhaustedScreenshot.id]) == 5)
                 #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.name == meeting.name)
             }
-            let results = try await MeetingRepository.searchScreenshotPage(
+            let results = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id, criteria: MeetingSearchCriteria(text: "復旧画像検索語"), limit: 20, dbQueue: database.dbQueue
             )
             #expect(results.items.map(\.id) == [screenshot.id])
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'failed', lastErrorCode = 'DatabaseError' WHERE indexKind = 'fts'")
             }
-            await database.searchIndexer.start()
-            await database.searchIndexer.drain()
-            await database.searchIndexer.stop()
+            await searchIndexer.start()
+            await searchIndexer.drain()
+            await searchIndexer.stop()
             #expect(try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
             } == "failed")
@@ -100,14 +103,14 @@ import Synchronization
 
         @Test
         func failedReleaseRetainsEveryClaimedImage() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "解放後の画像"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "解放後の画像"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let screenshots = (0 ..< 2).map { _ in
                 MeetingScreenshotRecord(
                     id: .v7(), meetingId: meeting.id, sessionId: nil, capturedAt: .now,
@@ -130,7 +133,7 @@ import Synchronization
                 BEGIN SELECT failLockedWrite(); END;
                 """)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 #expect(try Int.fetchOne(
                     db,
@@ -138,7 +141,7 @@ import Synchronization
                 ) == 2)
                 try db.execute(sql: "DROP TRIGGER fail_image_write; DROP TRIGGER fail_job_release")
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 #expect(try Int.fetchOne(
                     db,
@@ -146,7 +149,7 @@ import Synchronization
                 ) == 2)
                 try db.execute(sql: "UPDATE jobs_background SET availableAt = ?", arguments: [Date.distantPast])
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.read { db throws in
                 for screenshot in screenshots {
                     #expect(try MeetingScreenshotRecord.fetchOne(db, key: screenshot.id)?.ocrText == "解放後の画像")
@@ -157,7 +160,7 @@ import Synchronization
 
         @Test
         func expiredImageLeasesStillRespectTheAttemptLimit() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "期限切れ画像検索語"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "期限切れ画像検索語"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshot = MeetingScreenshotRecord(
@@ -182,7 +185,7 @@ import Synchronization
                 WHERE targetKey = ?
                 """, arguments: [screenshot.id])
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.read { db in
                 let recovered = try #require(try MeetingScreenshotRecord.fetchOne(db, key: screenshot.id))
                 #expect(recovered.ocrText == "期限切れ画像検索語")
@@ -194,13 +197,13 @@ import Synchronization
 
         @Test
         func startupLeavesKnownPermanentFailureForManualRebuild() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "unused"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "unused"))
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE search_index_state SET phase = 'failed', lastErrorCode = 'sqlite:11:11' WHERE indexKind = 'fts'")
             }
-            await database.searchIndexer.start()
-            await database.searchIndexer.drain()
-            await database.searchIndexer.stop()
+            await searchIndexer.start()
+            await searchIndexer.drain()
+            await searchIndexer.stop()
             #expect(try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
             } == "failed")
@@ -209,7 +212,7 @@ import Synchronization
         @Test
         func captionRetryKeepsTheWorkspaceLanguageCapturedAtFirstClaim() async throws {
             let analyzer = LanguageRetryAnalyzer()
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             var workspace = makeWorkspace()
             workspace.generationSettings.outputLanguage = .fr
             let meeting = makeMeeting(workspaceID: workspace.id)
@@ -226,7 +229,7 @@ import Synchronization
                 try meeting.insert(db)
                 try screenshot.insertLegacyForTesting(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(await analyzer.languages == [.fr])
             try await database.dbQueue.write { [id = workspace.id] db in
                 var updated = try WorkspaceRecord.fetchOne(db, key: id)!
@@ -237,7 +240,7 @@ import Synchronization
                     arguments: [Date.distantPast]
                 )
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(await analyzer.languages == [.fr, .fr])
             #expect(try await database.dbQueue.read { db in
                 try MeetingScreenshotRecord.fetchOne(db, key: screenshot.id)?.caption
@@ -247,10 +250,7 @@ import Synchronization
         @Test
         func storesOCRAndReturnsTheImageWithoutMergingItsMeeting() async throws {
             let analyzer = StubScreenshotAnalyzer(text: "画像だけの固有検索語")
-            let database = try AppDatabaseManager(
-                path: ":memory:",
-                screenshotAnalyzer: analyzer
-            )
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = {
                 var workspace = makeWorkspace()
                 workspace.localProvider = .databricks
@@ -304,7 +304,7 @@ import Synchronization
             }
             #expect(coreSearchHasPriority)
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let storedText = try await database.dbQueue.read { db in
                 try String.fetchOne(
@@ -313,19 +313,19 @@ import Synchronization
                     arguments: [screenshot.id]
                 )
             }
-            let screenshotPage = try await MeetingRepository.searchScreenshotPage(
+            let screenshotPage = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id,
                 criteria: MeetingSearchCriteria(text: "固有検索語"),
                 limit: 20,
                 dbQueue: database.dbQueue
             )
-            let captionPage = try await MeetingRepository.searchScreenshotPage(
+            let captionPage = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id,
                 criteria: MeetingSearchCriteria(text: "画像の説明"),
                 limit: 20,
                 dbQueue: database.dbQueue
             )
-            let meetingPage = try await MeetingRepository.searchMeetingSidebarPage(
+            let meetingPage = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: "固有検索語",
                 limit: 20,
@@ -347,7 +347,7 @@ import Synchronization
         func ocrMatchRanksAboveCaptionOnlyMatch() async throws {
             let ocrMatchID = UUID.v7()
             let captionMatchID = UUID.v7()
-            let database = try makeDatabase(screenshotAnalyzer: FieldTargetedScreenshotAnalyzer(ocrMatchID: ocrMatchID))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: FieldTargetedScreenshotAnalyzer(ocrMatchID: ocrMatchID))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -366,9 +366,9 @@ import Synchronization
                 }
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
-            let page = try await MeetingRepository.searchScreenshotPage(
+            let page = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id,
                 criteria: MeetingSearchCriteria(text: "重み検証語"),
                 limit: 20,
@@ -385,7 +385,7 @@ import Synchronization
 
         @Test
         func workerAnalyzesNewScreenshotsDuringActiveRecording() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "録音中の資料"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "録音中の資料"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let session = RecordingSessionRecord(
@@ -397,8 +397,8 @@ import Synchronization
                 try meeting.insert(db)
                 try session.insert(db)
             }
-            await database.searchIndexer.drain()
-            await database.searchIndexer.start()
+            await searchIndexer.drain()
+            await searchIndexer.start()
             let screenshot = MeetingScreenshotRecord(
                 id: .v7(), meetingId: meeting.id, sessionId: session.id,
                 capturedAt: .now, imageData: Data([1]), mimeType: "image/png"
@@ -412,11 +412,15 @@ import Synchronization
                     ) == "録音中の資料"
                 }) ?? false
             })
-            await database.searchIndexer.stop()
+            await searchIndexer.stop()
             let state = try await database.dbQueue.read { db in
                 try (
                     RecordingSessionRecord.hasActiveRecording(workspaceId: workspace.id, in: db),
-                    Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_documents WHERE kind = 'screenshot' AND sourceId = ?", arguments: [screenshot.id])
+                    Int.fetchOne(
+                        db,
+                        sql: "SELECT COUNT(*) FROM search_documents WHERE kind = 'screenshot' AND sourceId = ?",
+                        arguments: [screenshot.id]
+                    )
                 )
             }
             #expect(state.0)
@@ -425,16 +429,16 @@ import Synchronization
 
         @Test
         func workerStopLeavesOCRQueuedUntilRestart() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "再起動後"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "再起動後"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
-            await database.searchIndexer.start()
-            await database.searchIndexer.stop()
+            await searchIndexer.drain()
+            await searchIndexer.start()
+            await searchIndexer.stop()
             let screenshot = MeetingScreenshotRecord(
                 id: .v7(),
                 meetingId: meeting.id,
@@ -444,7 +448,7 @@ import Synchronization
                 mimeType: "image/png"
             )
             try await database.dbQueue.write { db in try screenshot.insertLegacyForTesting(db) }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let paused = try await database.dbQueue.read { db in
                 try String.fetchOne(
                     db,
@@ -454,7 +458,7 @@ import Synchronization
             }
             #expect(paused == nil)
 
-            await database.searchIndexer.start()
+            await searchIndexer.start()
             #expect(await pollUntil {
                 await (try? database.dbQueue.read { db in
                     try String.fetchOne(
@@ -464,14 +468,14 @@ import Synchronization
                     ) == "再起動後"
                 }) ?? false
             })
-            await database.searchIndexer.stop()
+            await searchIndexer.stop()
         }
 
         @Test
         func workerStopCancelsAllInFlightOCRAndRequeuesIt() async throws {
             let analyzer = CancellableScreenshotAnalyzer()
             let diagnostics = Mutex<[SearchFailureDiagnostic]>([])
-            let database = try makeDatabase(screenshotAnalyzer: analyzer, failureReporter: { diagnostic in
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer, failureReporter: { diagnostic in
                 diagnostics.withLock { $0.append(diagnostic) }
             })
             let workspace = makeWorkspace()
@@ -480,8 +484,8 @@ import Synchronization
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
-            await database.searchIndexer.start()
+            await searchIndexer.drain()
+            await searchIndexer.start()
             let screenshots = (0 ..< 8).map { index in
                 MeetingScreenshotRecord(
                     id: .v7(),
@@ -499,7 +503,7 @@ import Synchronization
             }
             #expect(await pollUntil { await analyzer.startedCount == 2 })
 
-            await database.searchIndexer.stop()
+            await searchIndexer.stop()
 
             let state = try await database.dbQueue.read { db in
                 try (
@@ -525,7 +529,7 @@ import Synchronization
         @Test(.timeLimit(.minutes(1)))
         func screenshotFailurePreservesTheProviderReason() async throws {
             let diagnostics = Mutex<[SearchFailureDiagnostic]>([])
-            let database = try makeDatabase(screenshotAnalyzer: ProviderFailureScreenshotAnalyzer(), failureReporter: { diagnostic in
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: ProviderFailureScreenshotAnalyzer(), failureReporter: { diagnostic in
                 diagnostics.withLock { $0.append(diagnostic) }
             })
             let workspace = makeWorkspace()
@@ -538,8 +542,8 @@ import Synchronization
                     imageData: Data([1]), mimeType: "image/png"
                 ).insertLegacyForTesting(db)
             }
-            await database.searchIndexer.drain()
-            let model = SearchSettingsModel(database: database)
+            await searchIndexer.drain()
+            let model = SearchSettingsModel(database: database, searchIndexer: searchIndexer)
             await model.refresh()
             #expect(model.phase == "ready")
             #expect(model.lastErrorCode == nil)
@@ -548,7 +552,7 @@ import Synchronization
             try await database.dbQueue.write { db in
                 try db.execute(sql: "UPDATE jobs_background SET availableAt = ?", arguments: [Date.distantPast])
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let reported = diagnostics.withLock { $0 }
             #expect(reported.count == 1)
             #expect(reported.first?.operation == .imageAnalysis)
@@ -557,14 +561,14 @@ import Synchronization
 
         @Test(.timeLimit(.minutes(1)))
         func pendingRebuildPreventsClaimsAfterAnEarlierReadySnapshot() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "rebuilt image"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "rebuilt image"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let earlierPhase = try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
             }
@@ -578,13 +582,13 @@ import Synchronization
                 WHERE indexKind = 'fts'
                 """)
             }
-            let claimed = try await database.searchIndexer.claimNextJobs()
+            let claimed = try await searchIndexer.claimNextJobs()
             #expect(earlierPhase == "ready")
             #expect(claimed == nil)
             #expect(try await database.dbQueue.read { db in
                 try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM jobs_background WHERE status = 'processing' OR attempts > 0")
             } == 0)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(try await database.dbQueue.read { db in
                 try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
             } == "ready")
@@ -593,7 +597,7 @@ import Synchronization
         @Test(.timeLimit(.minutes(1)))
         func requestedRebuildRunsBeforeTheRemainingScreenshotQueue() async throws {
             let analyzer = ConcurrentScreenshotAnalyzer()
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             await analyzer.observeIndexPhases(in: database.dbQueue)
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
@@ -607,9 +611,9 @@ import Synchronization
                     ).insertLegacyForTesting(db)
                 }
             }
-            let drainTask = Task { await database.searchIndexer.drain() }
+            let drainTask = Task { await searchIndexer.drain() }
             let started = await pollUntil { await analyzer.callSizes.count == 2 }
-            let rebuildTask = Task { try await database.searchIndexer.requestRebuild() }
+            let rebuildTask = Task { try await searchIndexer.requestRebuild() }
             let requested = await pollUntil {
                 await (try? database.dbQueue.read { db in
                     try String.fetchOne(db, sql: "SELECT phase FROM search_index_state WHERE indexKind = 'fts'")
@@ -618,7 +622,7 @@ import Synchronization
             await analyzer.releaseFirstWave()
             await drainTask.value
             try await rebuildTask.value
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             #expect(started)
             #expect(requested)
@@ -631,7 +635,7 @@ import Synchronization
         @Test(.timeLimit(.minutes(1)))
         func workerStopCancelsExplicitRebuildOCRAndRequeuesIt() async throws {
             let analyzer = CancellableScreenshotAnalyzer()
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -648,10 +652,10 @@ import Synchronization
                     ).insertLegacyForTesting(db)
                 }
             }
-            let rebuildTask = Task { try await database.searchIndexer.requestRebuild() }
+            let rebuildTask = Task { try await searchIndexer.requestRebuild() }
             #expect(await pollUntil { await analyzer.startedCount == 2 })
 
-            await database.searchIndexer.stop()
+            await searchIndexer.stop()
             try await rebuildTask.value
 
             let state = try await database.dbQueue.read { db in
@@ -672,7 +676,7 @@ import Synchronization
 
         @Test
         func staleScreenshotCursorReplacesResults() async throws {
-            let database = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "cursor needle"))
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: StubScreenshotAnalyzer(text: "cursor needle"))
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             try await database.dbQueue.write { db in
@@ -689,8 +693,8 @@ import Synchronization
                     ).insertLegacyForTesting(db)
                 }
             }
-            await database.searchIndexer.drain()
-            let first = try await MeetingRepository.searchScreenshotPage(
+            await searchIndexer.drain()
+            let first = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id,
                 criteria: MeetingSearchCriteria(text: "cursor needle"),
                 limit: 1,
@@ -703,7 +707,7 @@ import Synchronization
                 )
             }
 
-            let refreshed = try await MeetingRepository.searchScreenshotPage(
+            let refreshed = try await SearchQueryService.searchScreenshotPage(
                 workspaceID: workspace.id,
                 criteria: MeetingSearchCriteria(text: "cursor needle"),
                 after: cursor,
@@ -717,7 +721,7 @@ import Synchronization
         @Test(.timeLimit(.minutes(1)))
         func analyzesSingleScreenshotsUpToTwoConcurrently() async throws {
             let analyzer = ConcurrentScreenshotAnalyzer()
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshots = (0 ..< 9).map { index in
@@ -738,7 +742,7 @@ import Synchronization
                 }
             }
 
-            let drainTask = Task { await database.searchIndexer.drain() }
+            let drainTask = Task { await searchIndexer.drain() }
             let startedFirstWave = await pollUntil { await analyzer.callSizes.count == 2 }
             await analyzer.releaseFirstWave()
             await drainTask.value
@@ -760,7 +764,7 @@ import Synchronization
         func concurrentFailureIsolatesTheFailingScreenshot() async throws {
             let failingID = UUID.v7()
             let analyzer = FailingOneScreenshotAnalyzer(failingID: failingID)
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshots = [failingID] + (0 ..< 7).map { _ in UUID.v7() }
@@ -779,7 +783,7 @@ import Synchronization
                 }
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let state = try await database.dbQueue.read { db in
                 try (
@@ -805,7 +809,7 @@ import Synchronization
         func screenshotPersistenceFailureOnlyRetriesTheAffectedJob() async throws {
             let failingID = UUID.v7()
             let analyzer = StubScreenshotAnalyzer(text: "stored text")
-            let database = try makeDatabase(screenshotAnalyzer: analyzer)
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshotIDs = [failingID] + (0 ..< 7).map { _ in UUID.v7() }
@@ -834,7 +838,7 @@ import Synchronization
                 )
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             let state = try await database.dbQueue.read { db in
                 let failure = try Row.fetchOne(
@@ -870,7 +874,7 @@ import Synchronization
             let failingID = try #require(UUID(uuidString: "00000000-0000-7000-8000-000000000000"))
             let analyzer = PrerequisiteRetryAnalyzer(failingID: failingID)
             let diagnostics = Mutex<[SearchFailureDiagnostic]>([])
-            let database = try makeDatabase(screenshotAnalyzer: analyzer, failureReporter: { diagnostic in
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: analyzer, failureReporter: { diagnostic in
                 diagnostics.withLock { $0.append(diagnostic) }
             })
             let workspace = makeWorkspace()
@@ -896,7 +900,7 @@ import Synchronization
                 )
             }
 
-            let drainTask = Task { await database.searchIndexer.drain() }
+            let drainTask = Task { await searchIndexer.drain() }
             let startedFirstWave = await pollUntil { await analyzer.firstWaveStartedCount == 2 }
             let triggeredFailure = await analyzer.failFirstWave()
             if !triggeredFailure { drainTask.cancel() }
@@ -935,7 +939,7 @@ import Synchronization
                     arguments: [Date.distantPast]
                 )
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
 
             #expect(try await database.dbQueue.read { db in
                 try Int.fetchOne(
@@ -947,7 +951,7 @@ import Synchronization
 
         @Test(arguments: [false, true])
         func exhaustedOCRJobIsTerminalUntilExplicitRebuild(changesDictionary: Bool) async throws {
-            let database = try makeDatabase(screenshotAnalyzer: FailingScreenshotAnalyzer())
+            let (database, searchIndexer) = try makeDatabase(screenshotAnalyzer: FailingScreenshotAnalyzer())
             let workspace = makeWorkspace()
             let meeting = makeMeeting(workspaceID: workspace.id)
             let screenshot = MeetingScreenshotRecord(
@@ -962,7 +966,7 @@ import Synchronization
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             try await database.dbQueue.write { db in
                 try screenshot.insertLegacyForTesting(db)
                 try db.execute(
@@ -974,7 +978,7 @@ import Synchronization
                 )
             }
 
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(await pollUntil {
                 await (try? database.dbQueue.read { db in
                     try Int.fetchOne(
@@ -988,16 +992,16 @@ import Synchronization
                 }) ?? false
             })
 
-            await database.searchIndexer.stop()
+            await searchIndexer.stop()
             let csv = FileManager.default.temporaryDirectory.appending(path: "dahlia-rebuild-\(UUID.v7()).csv")
             defer { try? FileManager.default.removeItem(at: csv) }
             if changesDictionary {
                 try Data("ダリア会議,カスタム名詞,ダリアカイギ\n".utf8).write(to: csv)
                 let configuration = SearchDictionaryConfiguration(userDictionaryPath: csv.path)
-                try await database.searchIndexer.changeSearchDictionaries(configuration)
+                try await searchIndexer.changeSearchDictionaries(configuration)
                 #expect(try await database.dbQueue.read { try SearchDictionaryConfiguration.read(in: $0) } == configuration)
             } else {
-                try await database.searchIndexer.requestRebuild()
+                try await searchIndexer.requestRebuild()
             }
             let reset = try await database.dbQueue.read { db in
                 let row = try Row.fetchOne(
@@ -1192,12 +1196,10 @@ import Synchronization
         private func makeDatabase(
             screenshotAnalyzer: any ScreenshotAnalyzing,
             failureReporter: @escaping BackgroundJobWorker.FailureReporter = { _ in }
-        ) throws -> AppDatabaseManager {
-            try AppDatabaseManager(
-                path: ":memory:",
-                screenshotAnalyzer: screenshotAnalyzer,
-                searchFailureReporter: failureReporter
-            )
+        ) throws -> (AppDatabaseManager, BackgroundJobWorker) {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let worker = BackgroundJobWorker(dbQueue: database.dataStore, screenshotAnalyzer: screenshotAnalyzer, failureReporter: failureReporter)
+            return (database, worker)
         }
 
         private func makeWorkspace(path: String = "/tmp/screenshot-ocr-search-workspace") -> WorkspaceRecord {

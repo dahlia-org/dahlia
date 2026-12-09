@@ -1,10 +1,15 @@
-import Foundation
 import AppKit
+import DahliaFoundation
+import DahliaStorage
+import Foundation
 import SwiftUI
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
+    @testable import DahliaDomain
 
     @MainActor
     struct AgentChatInstructionsTests {
@@ -73,7 +78,7 @@ import SwiftUI
             #expect(restored.customInstructions == "Focus on decisions")
             let prompt = SummaryService.summaryGenerationInstructions(generationSettings: restored)
             #expect(prompt.contains("# User's custom instructions for summary generation\nFocus on decisions"))
-            #expect(prompt.hasPrefix(AppSettings.defaultSummaryPrompt))
+            #expect(prompt.hasPrefix(AppPreferences.defaultSummaryPrompt))
             #expect(prompt.contains(SummaryService.inputTrustInstruction))
             #expect(prompt.hasSuffix(SummaryService.structuredInstruction))
             #expect(!prompt.contains("Changed after capture"))

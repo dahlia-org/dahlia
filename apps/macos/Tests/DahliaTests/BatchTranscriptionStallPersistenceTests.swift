@@ -1,6 +1,13 @@
+import DahliaAI
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -24,7 +31,7 @@ import GRDB
             )
             let retryProbe = BatchRecognitionCallProbe()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: CountingBatchSpeechRecognizer(probe: retryProbe),
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -62,7 +69,7 @@ import GRDB
             }
             let recognizer = ShutdownSpeechRecognizer()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: recognizer,
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -101,7 +108,7 @@ import GRDB
             }
             let recognizer = ShutdownSpeechRecognizer()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: recognizer,
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -118,7 +125,10 @@ import GRDB
                 END
                 """)
             }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.setBatchTranscriptionCoordinatorForTesting(coordinator)
 
             #expect(await viewModel.prepareForTermination() != nil)
@@ -147,7 +157,7 @@ import GRDB
             let recognitionProbe = BatchRecognitionCallProbe()
             let confirmationGate = BatchConfirmationGate()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: CountingBatchSpeechRecognizer(probe: recognitionProbe),
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -199,7 +209,7 @@ import GRDB
                 try session.update(db)
             }
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: StalledBatchSpeechRecognizer(),
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -228,7 +238,7 @@ import GRDB
 
             let retryProbe = BatchRecognitionCallProbe()
             let recoveryCoordinator = BatchTranscriptionCoordinator(
-                dbQueue: batch.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: batch.database.dbQueue),
                 managedRootURL: batch.managedRootURL,
                 speechRecognizer: CountingBatchSpeechRecognizer(probe: retryProbe),
                 supportedLocalesProvider: { testSupportedSpeechLocales },

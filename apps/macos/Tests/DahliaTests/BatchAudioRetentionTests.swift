@@ -1,6 +1,11 @@
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -58,7 +63,7 @@ import GRDB
                 )
             }
             let store = try RecordingAudioStore(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL
             )
 
@@ -162,7 +167,7 @@ import GRDB
             period: BatchAudioRetentionPeriod
         ) -> BatchTranscriptionCoordinator {
             BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 audioRetentionPeriod: period,
                 onStateChange: { _ in }

@@ -1,0 +1,37 @@
+import DahliaFoundation
+import SwiftUI
+
+package struct MenuBarAppActionsView: View {
+    @Environment(MainWindowOpener.self) private var windowOpener
+    package let mainWindowNavigation: MainWindowNavigation
+
+    @Environment(\.openWindow) private var openWindow
+    package var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(L10n.menuBarOpenDahlia, systemImage: "macwindow", action: openDahlia)
+            Button(L10n.settingsMenuItem, systemImage: "gearshape", action: showSettings)
+                .keyboardShortcut(",", modifiers: .command)
+            Button(L10n.menuBarQuitDahlia, systemImage: "power", action: quit)
+                .keyboardShortcut("q", modifiers: .command)
+        }
+        .buttonStyle(.borderless)
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            windowOpener.register(openWindow: openWindow)
+        }
+    }
+
+    private func openDahlia() {
+        windowOpener.openMainWindow()
+    }
+
+    private func showSettings() {
+        mainWindowNavigation.openSettings()
+    }
+
+    private func quit() {
+        NSApplication.shared.terminate(nil)
+    }
+
+}

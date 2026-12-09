@@ -1,7 +1,7 @@
 # macOS アプリの応答性：構成の作り直し
 
 対象: macOS アプリ（`apps/macos`）。Local Account / Server Account 共通。`packages/ui` に表示部品を追加する。
-状態: 計画確定。2026-11-20 に 5 章の判断 5 件をユーザーが承認した。実装は未着手で、着手の指示を待つ。
+状態: P0・P1（`DatabasePool` 化）・P3・P4（文字起こし）・P5 を実装済み（2026-11-20 に 5 章の判断 5 件をユーザー承認）。ライブ字幕とライブ文字起こしの実機計測が残る。当時見送った P2（`CaptionViewModel` 分割）と `createEmptyMeeting`/`materializeDraftMeeting` の非同期化は、[デスクトップアプリ再構築計画](2026-12-08-desktop-architecture-review-plan.md)で保守性・構造分離の観点から改めて採択された（2026-12-08 ユーザー承認）。
 前提: 変更量の少なさは判断基準にしない。録音・確定文字起こし・保存の経路（recording-critical / durable）は変更しない。
 
 この計画はコードの読解と、この Mac に残っていた診断レポート 2 件に基づく。Instruments による実測はまだ無い。
@@ -28,7 +28,7 @@
 
 - `CaptionViewModel` は 5850 行、`@Published` 44 個の `ObservableObject`。22 個の View が丸ごと購読している。
 - 44 個のどれか 1 つが変わると、購読している全 View の body が再評価される。ノートの 1 打鍵（`noteText`）や一括文字起こしの進捗でも、
-  サイドバーの一覧まで再評価される（`Views/MeetingListSidebarView.swift:4`）。
+  サイドバーの一覧まで再評価される（`Views/Meetings/MeetingListSidebarView.swift:4`）。
 - `AppSettings` も `ObservableObject` で、35 箇所が購読している。`@Observable` への移行は 41 クラス対 14 クラスで途中。
 
 ### 原因 C: 可変高さ・選択可能・ストリーミングのテキストを、画面ごとに手作りしている
@@ -97,7 +97,7 @@ AI チャットの会話と文字起こしを、`packages/ui` の部品を載せ
    画面外の描画省略（`content-visibility: auto`）、表、コードブロック。いま Swift で手作りしている部分がすべて標準機能になる。
 3. **実装が 1 つになる。** Web 版と Electron alpha は既に `AiChat.tsx`、`ChatMarkdown.tsx`、`TranscriptHistory.tsx`、`MeetingContent.tsx` を使っている。
    「挙動の変更は全クライアントに反映する」という Definition of Done を、同じ部品で満たせる。
-4. **土台がある。** `DocumentWebEditor` が、同梱 JS の読み込み、message handler、高さ通知を実装済み（`Views/DocumentEditorView.swift:446-481`）。
+4. **土台がある。** `DocumentWebEditor` が、同梱 JS の読み込み、message handler、高さ通知を実装済み（`Views/Documents/DocumentEditorView.swift:446-481`）。
 
 構成:
 
@@ -338,7 +338,7 @@ ContentSurface の回復試験（P4 の終了条件）:
   検索結果のタイルも content hash で同じ cache を引き、当たれば取得を省く。ローカルの控えは `thumb_480.jpg` という名前にした。
   2往復目は 中央値 14 ms・p95 17 ms。残りはスクロール中のメインスレッドへ戻る時間で、読み込み側では縮まらない。
 - サイドバーと Project 詳細の追加ページは、`Task.detached` と手書きの取り消しをやめ、`DatabasePool` の非同期読み取りにした（取り消すと実行中の文も中断する）。
-- `Task.detached` は lint（`apps/macos/scripts/task-detached-allowlist.txt`）でファイルごとの件数を上限にし、増えたら CI が失敗する。
+- `Task.detached` はDesktopソースから撤去し、lintで禁止する。DBは非同期API、I/Oは `@concurrent` メソッド、長寿命の処理は停止・drainを持つworkerが所有する。
 
 行わないと決めたもの:
 

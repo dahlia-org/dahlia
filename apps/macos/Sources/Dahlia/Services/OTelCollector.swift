@@ -1,10 +1,15 @@
+import DahliaAI
+import DahliaDomain
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaUI
 import Foundation
 import Synchronization
 
 /// The app's OTel collector: it receives the Pi processes' OTLP on a 127.0.0.1 port, adds the app's own logs and
 /// metrics, and forwards everything to the selected provider account's destination. Off the main actor and
 /// best-effort: callers never wait for delivery, memory is bounded, and a failed export is dropped, not retried.
-actor OTelCollector {
+actor OTelCollector: OTelCollecting {
     static let shared = OTelCollector()
 
     /// Everything queued for export, Pi's and the app's together.
@@ -12,28 +17,11 @@ actor OTelCollector {
     /// One request concatenates queued messages of a signal up to this size.
     static let maximumRequestBytes = 1024 * 1024
 
-    struct SignalStatus: Equatable, Sendable {
-        var lastSuccess: Date?
-        var lastFailure: String?
-        var dropped = 0
-    }
-
-    struct Status: Equatable, Sendable {
-        var account: ProviderAccount?
-        var isPreparing = false
-        var error: String?
-        /// The Databricks account has no catalog and schema yet, which Settings offers to choose.
-        var needsCatalogSchema = false
-        var summary: String?
-        var signals: [OTLPSignal: SignalStatus] = [:]
-    }
+    typealias SignalStatus = OTelSignalStatus
+    typealias Status = OTelStatus
 
     /// Environment for one Pi process; `secret` authorizes its requests until `revoke`.
-    struct PiLaunch: Equatable, Sendable {
-        let environment: [String: String]
-        let secret: String
-        let generation: UUID
-    }
+    typealias PiLaunch = PiRuntimeTraceLaunch
 
     /// The app's logs and counters, recorded synchronously from any thread and drained by the export loop.
     private struct AppSignals {
@@ -83,13 +71,15 @@ actor OTelCollector {
 
     init(
         session: URLSession = URLSession(configuration: .ephemeral),
-        prepare: @escaping @Sendable (ProviderAccount) async throws -> OTLPDestination? = { try await $0.otlpDestination() },
-        content: Set<OTelContent> = OTelContent.current(),
+        prepare: @escaping @Sendable (ProviderAccount) async throws -> OTLPDestination? = { try await $0.otlpDestination(oauth: .browser()) },
+        content: Set<OTelContent>? = nil,
+        preferences: PreferencesAccess = PreferencesAccess(),
         exportInterval: Duration = .seconds(5),
         metricsInterval: Duration = .seconds(60)
     ) {
         self.session = session
         self.prepare = prepare
+        let content = content ?? preferences.withDefaults { OTelContent.current(defaults: $0) }
         contentGrants = Mutex(Dictionary(uniqueKeysWithValues: content.map { ($0, UUID()) }))
         self.exportInterval = exportInterval
         self.metricsInterval = metricsInterval
@@ -113,7 +103,7 @@ actor OTelCollector {
 
     /// Switches to `account`, or stops with nil. Whatever was queued or being sent for the previous destination is
     /// dropped, and Pi processes started before stay unauthorized: nothing made for one destination reaches another.
-    func apply(_ account: ProviderAccount?) {
+    func apply(_ account: ProviderAccount?, prepare: (@Sendable (ProviderAccount) async throws -> OTLPDestination?)? = nil) {
         preparation?.cancel()
         preparation = nil
         generation += 1
@@ -133,7 +123,7 @@ actor OTelCollector {
         }
         preparation = Task { [weak self] in
             guard let self else { return }
-            await prepareDestination(account, generation: current)
+            await prepareDestination(account, generation: current, prepare: prepare ?? self.prepare)
         }
     }
 
@@ -142,7 +132,11 @@ actor OTelCollector {
         await preparation?.value
     }
 
-    private func prepareDestination(_ account: ProviderAccount, generation current: Int) async {
+    private func prepareDestination(
+        _ account: ProviderAccount,
+        generation current: Int,
+        prepare: @Sendable (ProviderAccount) async throws -> OTLPDestination?
+    ) async {
         do {
             let prepared = try await prepare(account)
             try Task.checkCancellation()

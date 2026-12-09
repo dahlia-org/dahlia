@@ -1,8 +1,12 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -65,7 +69,7 @@ import GRDB
                 manifest: .init(sampleRate: 16000, frameCount: 1, ranges: [])
             )
             let selectedArchiveAudioJSON = try String(
-                decoding: SyncJSON.encoder.encode(["mic": selectedArchiveAudio]),
+                decoding: StoredValueJSON.encoder.encode(["mic": selectedArchiveAudio]),
                 as: UTF8.self
             )
             let previousServerRun = {
@@ -115,7 +119,7 @@ import GRDB
             }
             let confirmationProbe = BatchConfirmationProbe()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 speechRecognizer: ReplacementBatchSpeechRecognizer(),
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -226,7 +230,7 @@ import GRDB
             }
 
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 speechRecognizer: TestBatchSpeechRecognizer(),
                 supportedLocalesProvider: { testSupportedSpeechLocales },
@@ -262,7 +266,7 @@ import GRDB
             let recognitionGate = DeferredRecognitionFailureGate()
             let updateProbe = BatchUpdateProbe()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 speechRecognizer: DeferredFailureBatchSpeechRecognizer(gate: recognitionGate),
                 supportedLocalesProvider: { testSupportedSpeechLocales },

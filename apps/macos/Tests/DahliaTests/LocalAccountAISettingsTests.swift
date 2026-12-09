@@ -1,9 +1,14 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct LocalAccountAISettingsTests {
@@ -131,17 +136,17 @@
             }
             let model = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
 
-            model.configure(dbQueue: database.dbQueue)
-            try await model.inheritLocalAccountSettings(from: database.dbQueue)
-            try await model.inheritAccountInferenceSettings(from: database.dbQueue)
+            model.configure(dbQueue: database.dataStore)
+            try await model.inheritLocalAccountSettings(from: database.dataStore)
+            try await model.inheritAccountInferenceSettings(from: database.dataStore)
 
             #expect(model.localAccountSettings == .init(provider: .databricks, databricksProfile: "LOCAL"))
             #expect(defaults.string(forKey: LocalAccountAISettings.summaryModelKey) == nil)
             #expect(defaults.string(forKey: LocalAccountAISettings.summaryReasoningEffortKey) == nil)
             model.databricksProfile = "CHANGED"
             let restored = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
-            restored.configure(dbQueue: database.dbQueue)
-            try await restored.inheritLocalAccountSettings(from: database.dbQueue)
+            restored.configure(dbQueue: database.dataStore)
+            try await restored.inheritLocalAccountSettings(from: database.dataStore)
             #expect(restored.localAccountSettings == .init(provider: .databricks, databricksProfile: "CHANGED"))
             let storedProfile = try await database.dbQueue.read { [id = latest.id] db in
                 try WorkspaceRecord.fetchOne(db, key: id)?.databricksProfile
@@ -165,9 +170,9 @@
             }
             let model = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
 
-            model.configure(dbQueue: database.dbQueue)
-            try await model.inheritLocalAccountSettings(from: database.dbQueue)
-            try await model.inheritAccountInferenceSettings(from: database.dbQueue)
+            model.configure(dbQueue: database.dataStore)
+            try await model.inheritLocalAccountSettings(from: database.dataStore)
+            try await model.inheritAccountInferenceSettings(from: database.dataStore)
 
             #expect(model.localAccountSettings == .init(provider: .databricks, databricksProfile: "LEGACY"))
             #expect(defaults.bool(forKey: LocalAccountAISettings.migrationKey))
@@ -214,7 +219,7 @@
             let model = WorkspaceAISettingsModel(setupDefaults: defaults) { _ in
                 activations.withLock { $0 += 1 }
             }
-            model.configure(dbQueue: database.dbQueue)
+            model.configure(dbQueue: database.dataStore)
             model.activate(workspace: workspace)
             #expect(await model.waitForRuntimeContext())
 
@@ -236,7 +241,7 @@
             workspace.aiSettingsBackfilled = false
             try repository.insertWorkspace(workspace)
             let model = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
-            model.configure(dbQueue: database.dbQueue)
+            model.configure(dbQueue: database.dataStore)
             try await database.dbQueue.write { db in
                 try db.execute(sql: "CREATE TRIGGER fail_backfill BEFORE UPDATE ON workspaces BEGIN SELECT RAISE(ABORT, 'test failure'); END")
             }
@@ -272,9 +277,13 @@
             workspace.localProvider = .databricks
             workspace.databricksProfile = "OLD"
             try repository.insertWorkspace(workspace)
+            let suiteName = "LegacyProviderSnapshot.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suiteName))
+            defer { defaults.removePersistentDomain(forName: suiteName) }
             var snapshot = WorkspaceAISettingsSnapshot(
                 workspace: workspace,
-                localAccountSettings: .init(provider: .chatGPTSubscription, databricksProfile: "")
+                localAccountSettings: .init(provider: .chatGPTSubscription, databricksProfile: ""),
+                defaults: defaults
             )
             snapshot.generationSettings.local.model = "new-model"
 
@@ -303,8 +312,8 @@
                 try latest.insert(db)
             }
             let model = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
-            try await model.inheritLocalAccountSettings(from: database.dbQueue)
-            try await model.inheritAccountInferenceSettings(from: database.dbQueue)
+            try await model.inheritLocalAccountSettings(from: database.dataStore)
+            try await model.inheritAccountInferenceSettings(from: database.dataStore)
             model.activate(workspace: older)
             #expect(model.summaryModelID == "latest-model")
             #expect(model.chatModelID == "latest-chat")

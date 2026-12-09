@@ -1,6 +1,10 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -105,7 +109,7 @@ import GRDB
             let calendarEvent = event()
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
                 initialName: calendarEvent.title,
