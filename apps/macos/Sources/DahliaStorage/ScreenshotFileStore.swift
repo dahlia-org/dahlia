@@ -49,16 +49,24 @@ public final class ScreenshotFileStore: Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    public func read(_ source: ScreenshotRemoteReference, variant: ScreenshotVariant, recordAccess _: Bool = true) throws -> ScreenshotContent? {
+    public func read(
+        _ source: ScreenshotRemoteReference,
+        variant: ScreenshotVariant,
+        expectedSourceHash: String? = nil,
+        recordAccess _: Bool = true
+    ) throws -> ScreenshotContent? {
         let key = source.cacheKey(variant: variant)
         let row = try index.read { db in
             try Row.fetchOne(db, sql: "SELECT * FROM images WHERE key = ?", arguments: [key])
         }
         guard let row else { return nil }
-        if variant == .thumbnail {
-            guard row.hasColumn("sourceHash"), row["sourceHash"] as String? == source.contentHash else { return nil }
+        if variant != .original {
+            let requiredSourceHash = expectedSourceHash ?? source.contentHash
+            guard row.hasColumn("sourceHash"), row["sourceHash"] as String? == requiredSourceHash else { return nil }
         }
-        let bytes = try Data(contentsOf: directory.appending(path: key))
+        let url = directory.appending(path: key)
+        if variant != .original, !FileManager.default.fileExists(atPath: url.path) { return nil }
+        let bytes = try Data(contentsOf: url)
         guard bytes.count == row["byteCount"] as Int,
               ScreenshotRemoteReference.digest(bytes) == row["digest"] as String,
               variant != .original || row["digest"] as String == source.contentHash else {
@@ -80,6 +88,7 @@ public final class ScreenshotFileStore: Sendable {
     public func write(
         _ content: ScreenshotContent,
         source: ScreenshotRemoteReference,
+        sourceHash: String? = nil,
         required: Bool = false,
         recordAccess: Bool = true,
         now: Date = .now
@@ -87,6 +96,7 @@ public final class ScreenshotFileStore: Sendable {
         guard !readOnly else { throw ScreenshotContentError.unavailable }
         let digest = ScreenshotRemoteReference.digest(content.data)
         guard content.variant != .original || digest == source.contentHash else { throw ScreenshotContentError.integrityFailure }
+        let storedSourceHash = content.variant == .original ? source.contentHash : (sourceHash ?? source.contentHash)
         let key = source.cacheKey(variant: content.variant)
         let file = directory.appending(path: key)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -118,7 +128,7 @@ public final class ScreenshotFileStore: Sendable {
                 content.data.count,
                 digest,
                 now.timeIntervalSince1970,
-                source.contentHash,
+                storedSourceHash,
                 recordAccess,
             ])
             if recordAccess {
@@ -134,7 +144,7 @@ public final class ScreenshotFileStore: Sendable {
     /// Deletes every stored representation of a file that no database reference points to anymore.
     public func remove(_ source: ScreenshotRemoteReference) throws {
         guard !readOnly else { throw ScreenshotContentError.unavailable }
-        let keys = [ScreenshotVariant.original, .thumbnail].map { source.cacheKey(variant: $0) }
+        let keys = [ScreenshotVariant.original, .thumbnail, .cropped].map { source.cacheKey(variant: $0) }
         try index.write { db in
             for key in keys {
                 try db.execute(sql: "DELETE FROM images WHERE key = ?", arguments: [key])

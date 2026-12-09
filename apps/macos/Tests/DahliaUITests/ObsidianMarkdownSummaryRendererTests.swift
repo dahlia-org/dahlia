@@ -160,6 +160,37 @@ import Foundation
             #expect(rendered.body == "## Summary\n\nScreen")
         }
 
+        @Test
+        func rendersCroppedVariantURLWhenCropRectIsPresentAndOriginalWhenAbsent() throws {
+            let meetingId = UUID.v7()
+            let croppedId = UUID.v7()
+            let originalId = UUID.v7()
+            let createdAt = Date(timeIntervalSince1970: 1_783_598_400)
+            let cropRect = try #require(ScreenshotCropRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8))
+            var croppedShot = try storedScreenshot(id: croppedId, meetingId: meetingId, capturedAt: createdAt)
+            croppedShot.cropRect = cropRect
+            let originalShot = try storedScreenshot(id: originalId, meetingId: meetingId, capturedAt: createdAt)
+            let document = SummaryDocument(
+                title: "Slides",
+                sections: [
+                    SummarySection(
+                        id: UUID.v7(),
+                        heading: "Summary",
+                        blocks: [
+                            .image(screenshotId: croppedId, caption: SummaryText("Cropped")),
+                            .image(screenshotId: originalId, caption: SummaryText("Original")),
+                        ]
+                    ),
+                ]
+            )
+            let context = SummaryRenderContext(meetingId: meetingId, createdAt: createdAt, screenshots: [croppedShot, originalShot])
+
+            let rendered = ObsidianMarkdownSummaryRenderer.render(document: document, context: context)
+
+            #expect(rendered.body.contains("\(croppedId.uuidString.lowercased())/variants/v1/cropped.webp"))
+            #expect(rendered.body.contains("\(originalId.uuidString.lowercased())/original"))
+        }
+
         private func storedScreenshot(id: UUID, meetingId: UUID, capturedAt: Date) throws -> MeetingScreenshotRecord {
             try MeetingScreenshotRecord(
                 id: id,

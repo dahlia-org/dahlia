@@ -154,7 +154,7 @@ Desktop は画像の原本だけを永続保存し、本文の部分保持はし
 Desktop のスクリーンショット本体は Application Support の共通ファイルストアへ保存し、SQLite には画像のファイル参照を保持する。
 ファイルを検証・確定してから画像 metadata を SQLite transaction で保存する。
 表示・解析・書き出しは `ScreenshotContentProvider` が移行待ちの旧 BLOB と共通ファイルを解決する。
-一覧用 `thumb_480`（長辺最大480px）、`thumb_1280`（1280px）、プレビュー用 `thumb_1568`（1568px）、`thumb_1920`（1920px）は Node Server が要求時に生成し Volume に永続化する。生成非対応の環境は variant を広告しない。Web の画像リンクは1568px版を開き、原寸リンクも提供する。Desktop はスクリーンショットを長辺1568px以下の WebP で保存し（それ以前のローカル画像は起動後に一度だけ変換する）、要約・OCR・キャプション・MCP には保存済み画像をそのまま渡す。要約前のスクリーンショット選別だけは長辺480pxに縮小して渡す。チャットの添付画像は1280px上限を使う。
+一覧用 `thumb_480`（長辺最大480px）、`thumb_1280`（1280px）、プレビュー用 `thumb_1568`（1568px）、`thumb_1920`（1920px）は Node Server が要求時に生成し Volume に永続化する。生成非対応の環境は variant を広告しない。Web の画像リンクは1568px版を開き、原寸リンクも提供する。Desktop はスクリーンショットの全領域を撮影時の解像度の WebP 品質80で保存し、切り抜き座標は別メタデータに保持する。旧ローカル画像の WebP 変換でも解像度を維持する。表示・要約・OCR・キャプション・MCP の画像応答には座標を透過的に適用する。MCP の `file_path` は切り抜き前の原本を指し、`crop_rect` はその原本に対する正規化座標を返す。Workspace Markdown が参照する切り抜き画像は、アプリと helper の両方で Markdown の更新前に原本から生成する。要約前のスクリーンショット選別だけは長辺480pxに縮小して渡す。チャットの添付画像は1280px上限を使う。
 MCP の本文・画像の cache miss は同梱 helper 用 broker でアプリの共通 provider に取得を依頼する。
 broker は非同期 I/O を使い、同時処理を2件に制限する。タイムアウトで取り消した取得も完了まで枠に数え、終了時は取得を drain してから provider を停止する。全文取得は既存のページ単位の期限を保つ。
 `files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。索引は WAL と5秒の busy timeout を使い、読み取り専用ヘルパーと書き込みを並行実行する。

@@ -1,3 +1,4 @@
+import CoreGraphics
 import DahliaFoundation
 import DahliaStorage
 import Foundation
@@ -83,7 +84,7 @@ package actor ScreenshotContentProvider {
         dbQueue: (any WriteDatabase)? = nil
     ) async throws -> ScreenshotContent {
         guard let dbQueue = dbQueue ?? database else { throw ScreenshotContentError.unavailable }
-        return try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: true) { db in
+        return try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: true, applyingCrop: true) { db in
             guard let record = try MeetingScreenshotRecord.fetchOne(db, key: id) else { throw ScreenshotContentError.deleted }
             return record.originalFileId
         }
@@ -95,7 +96,7 @@ package actor ScreenshotContentProvider {
         dbQueue: any WriteDatabase,
         recordAccess: Bool = true
     ) async throws -> ScreenshotContent {
-        try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: recordAccess) { _ in id }
+        try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: recordAccess, applyingCrop: false) { _ in id }
     }
 
     private struct FileSnapshot {
@@ -117,6 +118,7 @@ package actor ScreenshotContentProvider {
         variant: ScreenshotVariant,
         dbQueue: any WriteDatabase,
         recordAccess: Bool,
+        applyingCrop: Bool,
         fileID: @escaping @Sendable (Database) throws -> UUID
     ) async throws -> ScreenshotContent {
         // Requests from cells that scrolled away are cancelled; drop them before reading or making a thumbnail.
@@ -132,49 +134,117 @@ package actor ScreenshotContentProvider {
             return FileSnapshot(file: file, migratedBytes: nil, source: source)
         }
         let file = snapshot.file
+        let cropRect = applyingCrop ? file.metadata.cropRect?.validated : nil
         if let bytes = snapshot.migratedBytes {
+            if let cropRect, let cropped = ImageEncoder.cropped(bytes, to: cropRect) {
+                return ScreenshotContent(data: cropped.data, mimeType: cropped.mimeType, variant: .cropped)
+            }
             return ScreenshotContent(data: bytes, mimeType: file.contentType, variant: .original)
         }
         guard let source = snapshot.source, source.fileId == file.id, source.contentHash == file.contentHash else {
             throw ScreenshotContentError.authorizationRequired
         }
-        let content: ScreenshotContent
         let files = try fileStore(for: dbQueue)
-        if variant == .thumbnail, let thumbnail = try files.read(source, variant: .thumbnail, recordAccess: recordAccess) {
-            content = thumbnail
-        } else {
-            guard let original = try files.read(source, variant: .original, recordAccess: recordAccess) else {
-                throw ScreenshotContentError.unavailable
-            }
-            try Task.checkCancellation()
-            content = variant == .thumbnail ? Self.storedThumbnail(of: original, source: source, files: files) : original
-        }
+        let content = try Self.readStoredContent(
+            variant: variant,
+            cropRect: cropRect,
+            source: source,
+            files: files,
+            recordAccess: recordAccess
+        )
         try Task.checkCancellation()
         let unchanged = try await dbQueue.read { db in
             let current = try FileRecord.fetchOne(db, key: file.id)
-            return current?.localReference == file.localReference && current?.remoteReference == file.remoteReference
+            return current?.localReference == file.localReference
+                && current?.remoteReference == file.remoteReference
+                && (!applyingCrop || current?.metadata.cropRect == file.metadata.cropRect)
         }
         guard unchanged else { throw ScreenshotContentError.deleted }
         return content
     }
 
+    package nonisolated static func readStoredContent(
+        variant: ScreenshotVariant,
+        cropRect: ScreenshotCropRect?,
+        source: ScreenshotRemoteReference,
+        files: ScreenshotFileStore,
+        recordAccess: Bool
+    ) throws -> ScreenshotContent {
+        let effectiveSourceHash = cropRect?.sourceHash(for: source.contentHash) ?? source.contentHash
+        if variant == .thumbnail {
+            if let thumbnail = try files.read(
+                source, variant: .thumbnail, expectedSourceHash: effectiveSourceHash, recordAccess: recordAccess
+            ) {
+                return thumbnail
+            }
+            guard let original = try files.read(source, variant: .original, recordAccess: recordAccess) else {
+                throw ScreenshotContentError.unavailable
+            }
+            try Task.checkCancellation()
+            return storedThumbnail(
+                of: original, cropRect: cropRect, source: source, sourceHash: effectiveSourceHash, files: files
+            )
+        }
+        if let cropRect {
+            if let cropped = try files.read(
+                source, variant: .cropped, expectedSourceHash: effectiveSourceHash, recordAccess: recordAccess
+            ) {
+                return cropped
+            }
+            guard let original = try files.read(source, variant: .original, recordAccess: recordAccess) else {
+                throw ScreenshotContentError.unavailable
+            }
+            try Task.checkCancellation()
+            return try storedCropped(
+                of: original, cropRect: cropRect, source: source, sourceHash: effectiveSourceHash, files: files
+            )
+        }
+        guard let original = try files.read(source, variant: .original, recordAccess: recordAccess) else {
+            throw ScreenshotContentError.unavailable
+        }
+        return original
+    }
+
     /// Keeps a small copy of a local original, so a grid revisit reads tens of kilobytes instead of the whole original.
-    /// The copy is checked against the original's hash on read; if it cannot be made, the original is returned.
+    /// The copy is checked against the original's hash (and crop coordinates) on read; if it cannot be made, the original is returned.
     /// `thumb_480` is the list variant with a long edge of at most 480 px (docs/spec/shared/sync.md).
     package nonisolated static let thumbnailLongEdge = 480
 
     package nonisolated static func storedThumbnail(
         of original: ScreenshotContent,
+        cropRect: ScreenshotCropRect? = nil,
         source: ScreenshotRemoteReference,
+        sourceHash: String? = nil,
         files: ScreenshotFileStore
     ) -> ScreenshotContent {
-        guard let image = CGImageDecoder.decode(original.data, maxPixelSize: thumbnailLongEdge),
+        let image: CGImage? = if let cropRect {
+            CGImageDecoder.decode(original.data)
+                .flatMap { cropRect.cropping($0) }
+                .map { ImageEncoder.downscaled($0, maxLongEdge: thumbnailLongEdge) }
+        } else {
+            CGImageDecoder.decode(original.data, maxPixelSize: thumbnailLongEdge)
+        }
+        guard let image,
               let data = ImageEncoder.encodeJPEG(image),
               let mimeType = ImageEncoder.mimeType(for: data) else { return original }
         let thumbnail = ScreenshotContent(data: data, mimeType: mimeType, variant: .thumbnail)
         // Saved here, in order with this actor's removals, so deleting a screenshot never leaves its copy behind.
-        try? files.write(thumbnail, source: source, recordAccess: false)
+        try? files.write(thumbnail, source: source, sourceHash: sourceHash, recordAccess: false)
         return thumbnail
+    }
+
+    /// Caches the cropped full-resolution variant derived from the untouched original image.
+    package nonisolated static func storedCropped(
+        of original: ScreenshotContent,
+        cropRect: ScreenshotCropRect,
+        source: ScreenshotRemoteReference,
+        sourceHash: String,
+        files: ScreenshotFileStore
+    ) throws -> ScreenshotContent {
+        guard let cropped = ImageEncoder.cropped(original.data, to: cropRect) else { throw ScreenshotContentError.integrityFailure }
+        let content = ScreenshotContent(data: cropped.data, mimeType: cropped.mimeType, variant: .cropped)
+        try files.write(content, source: source, sourceHash: sourceHash, recordAccess: false)
+        return content
     }
 
     /// The helper reports use through the app; it never writes the file index itself.
@@ -195,11 +265,22 @@ package actor ScreenshotContentProvider {
     }
 
     package func resolved(_ record: MeetingScreenshotRecord, dbQueue: (any WriteDatabase)? = nil) async throws -> MeetingScreenshotRecord {
-        if record.imageData != nil { return record }
+        if let imageData = record.imageData {
+            if let cropRect = record.cropRect?.validated,
+               let cropped = ImageEncoder.cropped(imageData, to: cropRect) {
+                var result = record
+                result.imageData = cropped.data
+                result.mimeType = cropped.mimeType
+                result.cropRect = nil
+                return result
+            }
+            return record
+        }
         let content = try await content(id: record.id, dbQueue: dbQueue)
         var result = record
         result.imageData = content.data
         result.mimeType = content.mimeType
+        result.cropRect = nil
         return result
     }
 

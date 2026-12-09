@@ -166,14 +166,14 @@ package struct ScreenshotOverlayView: View {
                 hasPreview: previewImage != nil
             )
         }
-        .task(id: screenshot.id) {
+        .task(id: "\(screenshot.id)-\(screenshot.cropRect?.cacheKey ?? "")") {
             let screenshotID = screenshot.id
             loadedScreenshotID = nil
             zoom = 1
             await imageLoader.loadTransient(
                 using: imageLoaderService,
                 screenshotID: screenshot.id,
-                data: screenshot.imageData,
+                data: screenshot.cropRect == nil ? screenshot.imageData : nil,
                 maxPixelSize: Self.maximumDisplayPixelSize,
                 requestedAt: requestedAt
             )

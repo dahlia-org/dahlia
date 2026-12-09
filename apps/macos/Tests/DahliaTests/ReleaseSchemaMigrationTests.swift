@@ -480,12 +480,78 @@ import DahliaStorage
                 "v72_agentTaskSettlement",
                 "v73_agentTimers",
                 "v74_artifacts",
+                "v75_screenshotCropRect",
             ])
             try database.dbQueue.read { db throws in
                 #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
                 #expect(try !db.columns(in: "workspaces").contains { $0.name == "appearance" })
                 #expect(try !db.columns(in: "projects").contains { $0.name == "appearance" })
                 #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
+            }
+        }
+
+        @Test
+        func screenshotCropRectMigrationPreservesExistingRowsAndProjectsCropRect() throws {
+            let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
+            try AppDatabaseManager.migrator.migrate(queue, upTo: "v74_artifacts")
+            let workspaceID = UUID.v7()
+            let meetingID = UUID.v7()
+            let existingScreenshotID = UUID.v7()
+            let newScreenshotID = UUID.v7()
+            let now = Date.now
+            let existingReference = try ScreenshotRemoteReference(
+                origin: "",
+                accountConnectionId: nil,
+                fileId: existingScreenshotID,
+                contentHash: String(repeating: "a", count: 64)
+            ).jsonString()
+            try queue.write { db in
+                try WorkspaceRecord(id: workspaceID, path: nil, name: "W", createdAt: now, lastOpenedAt: now).insert(db)
+                try MeetingRecord(id: meetingID, workspaceId: workspaceID, name: "M", createdAt: now, updatedAt: now).insert(db)
+                try MeetingScreenshotRecord(
+                    id: existingScreenshotID,
+                    meetingId: meetingID,
+                    capturedAt: now,
+                    mimeType: "image/webp",
+                    contentHash: String(repeating: "a", count: 64),
+                    contentLength: 42,
+                    pixelWidth: 200,
+                    pixelHeight: 100,
+                    localReference: existingReference
+                ).insert(db)
+            }
+
+            try AppDatabaseManager.migrator.migrate(queue)
+
+            let cropRect = try #require(ScreenshotCropRect(x: 0.1, y: 0.2, width: 0.7, height: 0.6))
+            let newReference = try ScreenshotRemoteReference(
+                origin: "",
+                accountConnectionId: nil,
+                fileId: newScreenshotID,
+                contentHash: String(repeating: "b", count: 64)
+            ).jsonString()
+            try queue.write { db in
+                try MeetingScreenshotRecord(
+                    id: newScreenshotID,
+                    meetingId: meetingID,
+                    capturedAt: now.addingTimeInterval(1),
+                    mimeType: "image/webp",
+                    contentHash: String(repeating: "b", count: 64),
+                    contentLength: 84,
+                    pixelWidth: 400,
+                    pixelHeight: 200,
+                    cropRect: cropRect,
+                    localReference: newReference
+                ).insert(db)
+            }
+
+            try queue.read { db in
+                let existing = try #require(try MeetingScreenshotRecord.fetchOne(db, key: existingScreenshotID))
+                #expect(existing.cropRect == nil)
+                #expect(existing.pixelWidth == 200 && existing.pixelHeight == 100)
+                let inserted = try #require(try MeetingScreenshotRecord.fetchOne(db, key: newScreenshotID))
+                #expect(inserted.cropRect == cropRect)
+                #expect(inserted.pixelWidth == 400 && inserted.pixelHeight == 200)
             }
         }
 

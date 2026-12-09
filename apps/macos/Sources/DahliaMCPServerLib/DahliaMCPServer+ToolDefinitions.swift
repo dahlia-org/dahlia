@@ -120,6 +120,7 @@ extension DahliaMCPServer {
                             ],
                             "caption": ["type": "string"],
                             "file_path": filePathSchema,
+                            "crop_rect": MCPScreenshotSchemas.cropRect,
                         ],
                         // detected_text and caption are omitted before the screenshot is analyzed.
                         required: ["id", "meeting_id", "meeting_name", "captured_at", "elapsed_seconds", "timestamp", "mime_type"]

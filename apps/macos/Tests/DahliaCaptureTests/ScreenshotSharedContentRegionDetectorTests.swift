@@ -248,43 +248,75 @@ import Foundation
         }
 
         @Test(arguments: [
-            (false, false, 100, 100),
-            (true, false, 60, 100),
-            (false, true, 100, 60),
-            (true, true, 60, 60),
+            (false, false, false, false),
+            (true, false, true, false),
+            (false, true, false, true),
+            (true, true, true, true),
         ])
-        func settingsSelectFingerprintAndEncodingSources(
+        func settingsKeepOriginalImageAndRecordCropRectOnlyWhenEnabled(
             detectsChangesInSharedContentOnly: Bool,
             cropsToSharedContent: Bool,
-            expectedFingerprintWidth: Int,
-            expectedEncodingWidth: Int
-        ) throws {
+            expectsSharedContentFingerprint: Bool,
+            expectsCropRect: Bool
+        ) async throws {
             let fullImage = try makeSolidImage(width: 100, height: 80)
-            let sharedContentImage = try makeSolidImage(width: 60, height: 40)
+            let detectedRegion = CGRect(x: 10, y: 16, width: 60, height: 40)
+            let processor = AutomaticScreenshotFrameProcessor(detectSharedContentRegion: { _ in detectedRegion })
 
-            let selected = AutomaticScreenshotFrameProcessor.selectedImages(
-                fullImage: fullImage,
-                sharedContentImage: sharedContentImage,
+            let prepared = try #require(await processor.prepare(
+                fullImage,
                 detectsChangesInSharedContentOnly: detectsChangesInSharedContentOnly,
                 cropsToSharedContent: cropsToSharedContent
-            )
+            ))
 
-            #expect(selected.fingerprint.width == expectedFingerprintWidth)
-            #expect(selected.encoding.width == expectedEncodingWidth)
+            #expect(prepared.imageToEncode.width == fullImage.width)
+            #expect(prepared.imageToEncode.height == fullImage.height)
+            #expect(prepared.fingerprintsSharedContent == expectsSharedContentFingerprint)
+            if expectsCropRect {
+                let expectedCrop = try #require(ScreenshotCropRect(
+                    pixelRect: detectedRegion,
+                    imageSize: CGSize(width: 100, height: 80)
+                ))
+                #expect(prepared.cropRect == expectedCrop)
+            } else {
+                #expect(prepared.cropRect == nil)
+            }
         }
 
         @Test
-        func missingSharedContentFallsBackToFullImage() throws {
+        func missingSharedContentKeepsOriginalImageWithoutCropRect() async throws {
             let fullImage = try makeSolidImage(width: 100, height: 80)
-            let selected = AutomaticScreenshotFrameProcessor.selectedImages(
-                fullImage: fullImage,
-                sharedContentImage: nil,
+            let processor = AutomaticScreenshotFrameProcessor(detectSharedContentRegion: { _ in nil })
+            let prepared = try #require(await processor.prepare(
+                fullImage,
                 detectsChangesInSharedContentOnly: true,
                 cropsToSharedContent: true
-            )
+            ))
 
-            #expect(selected.fingerprint.width == fullImage.width)
-            #expect(selected.encoding.width == fullImage.width)
+            #expect(prepared.imageToEncode.width == fullImage.width)
+            #expect(prepared.imageToEncode.height == fullImage.height)
+            #expect(!prepared.fingerprintsSharedContent)
+            #expect(prepared.cropRect == nil)
+        }
+
+        @Test
+        func screenshotCropRectValidatesAndCropsNormalizedCoordinates() throws {
+            #expect(ScreenshotCropRect(x: 0, y: 0, width: 1, height: 1) == nil)
+            #expect(ScreenshotCropRect(x: -0.1, y: 0, width: 0.5, height: 0.5) == nil)
+            #expect(ScreenshotCropRect(x: 0.6, y: 0, width: 0.5, height: 0.5) == nil)
+            #expect(ScreenshotCropRect(x: 0.1, y: 0.1, width: 0, height: 0.5) == nil)
+            #expect(ScreenshotCropRect(x: .nan, y: 0.1, width: 0.5, height: 0.5) == nil)
+
+            let rect = try #require(ScreenshotCropRect(
+                pixelRect: CGRect(x: 20, y: 10, width: 60, height: 40),
+                imageSize: CGSize(width: 100, height: 80)
+            ))
+            #expect(rect.pixelRect(in: CGSize(width: 200, height: 160)) == CGRect(x: 40, y: 20, width: 120, height: 80))
+
+            let source = try makeSolidImage(width: 200, height: 160)
+            let cropped = try #require(rect.cropping(source))
+            #expect(cropped.width == 120)
+            #expect(cropped.height == 80)
         }
 
         @Test(arguments: [
@@ -340,20 +372,12 @@ import Foundation
         }
 
         @Test
-        func savedImageLongEdgeIsCappedWithItsAspectRatio() throws {
-            let maximum = ImageEncoder.screenshotMaximumLongEdge
-            let retina = try AutomaticScreenshotFrameProcessor.downscaledForSaving(
-                makeSolidImage(width: 3456, height: 2234)
-            )
-            #expect((retina.width, retina.height) == (maximum, 1014))
-
-            let portrait = try AutomaticScreenshotFrameProcessor.downscaledForSaving(
-                makeSolidImage(width: 1440, height: 3440)
-            )
-            #expect((portrait.width, portrait.height) == (656, maximum))
-
-            let small = try makeSolidImage(width: maximum, height: 900)
-            #expect(AutomaticScreenshotFrameProcessor.downscaledForSaving(small) === small)
+        func savedImageKeepsCaptureResolution() async throws {
+            let image = try makeSolidImage(width: 3456, height: 2234)
+            let encoded = try #require(await AutomaticScreenshotFrameProcessor.encode(image))
+            let size = try #require(ImageEncoder.pixelSize(of: encoded.data))
+            #expect(size.width == image.width)
+            #expect(size.height == image.height)
         }
 
         private func makeSolidImage(width: Int, height: Int) throws -> CGImage {

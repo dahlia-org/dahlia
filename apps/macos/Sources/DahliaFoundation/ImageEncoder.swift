@@ -9,9 +9,6 @@ package enum ImageEncoder {
     package static let preferredFileExtension = "webp"
     package static let defaultQuality: CGFloat = 0.80
     package static let aiInputMaximumLongEdge = 1280
-    /// Claude's standard-tier image limit, so saved screenshots go to AI unchanged. Retina pixels beyond it cost
-    /// encoding time and storage, not legibility.
-    package static let screenshotMaximumLongEdge = 1568
 
     package static func mimeType(for data: Data) -> String? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -126,5 +123,40 @@ package enum ImageEncoder {
 
     package static func resized(_ data: Data, maxLongEdge: Int, quality: CGFloat = Self.defaultQuality) -> Data {
         resizedIfPossible(data, maxLongEdge: maxLongEdge, quality: quality) ?? data
+    }
+
+    /// Scales a `CGImage` down to `maxLongEdge` while preserving aspect ratio. Returns the original if already within bounds.
+    package static func downscaled(_ image: CGImage, maxLongEdge: Int) -> CGImage {
+        let longEdge = max(image.width, image.height)
+        guard maxLongEdge > 0, longEdge > maxLongEdge else { return image }
+        let scale = Double(maxLongEdge) / Double(longEdge)
+        let width = max(1, Int((Double(image.width) * scale).rounded()))
+        let height = max(1, Int((Double(image.height) * scale).rounded()))
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+              ) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
+
+    /// Crops encoded image bytes to `cropRect` and re-encodes them. Returns nil if decoding, cropping, or encoding fails.
+    package static func cropped(
+        _ data: Data,
+        to cropRect: ScreenshotCropRect,
+        quality: CGFloat = Self.defaultQuality
+    ) -> (data: Data, mimeType: String)? {
+        guard let image = CGImageDecoder.decode(data),
+              let croppedImage = cropRect.cropping(image),
+              let encoded = encode(croppedImage, quality: quality),
+              let mimeType = mimeType(for: encoded) else { return nil }
+        return (encoded, mimeType)
     }
 }

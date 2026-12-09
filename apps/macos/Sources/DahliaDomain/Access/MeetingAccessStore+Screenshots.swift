@@ -59,35 +59,14 @@ extension MeetingAccessStore {
     }
 
     private func encodedScreenshot(_ payload: ScreenshotPayload) throws -> MeetingScreenshotImage {
-        let meetingID = payload.metadata.meetingID
-        var imageData = payload.imageData
-        if imageData == nil, let json = payload.remoteReference,
-           let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(json.utf8)),
-           source.fileId == payload.fileId {
-            _ = try? textResolver?(workspaceID, .init(touchingFile: payload.fileId, meetingId: meetingID))
-            imageData = try? screenshotCache?.read(source, variant: .original)?.data
-        }
-        if imageData == nil {
-            imageData = try imageResolver(workspaceID, meetingID, payload.metadata.id)
-        }
-        guard let imageData else { throw MeetingAccessError.screenshotUnavailable }
-        guard let mimeType = ImageEncoder.mimeType(for: imageData) else {
-            throw MeetingAccessError.screenshotEncodingFailed
-        }
-        let metadata = MeetingScreenshotMetadata(
-            id: payload.metadata.id,
-            meetingID: meetingID,
-            capturedAt: payload.metadata.capturedAt,
-            elapsedSeconds: payload.metadata.elapsedSeconds,
-            timestamp: payload.metadata.timestamp,
-            mimeType: mimeType,
-            isReferencedInSummary: payload.metadata.isReferencedInSummary,
-            detectedText: payload.metadata.detectedText,
-            caption: payload.metadata.caption,
-            // The app may have migrated a legacy image into the file store while resolving it.
-            filePath: payload.metadata.filePath ?? originalFilePath(reference: payload.remoteReference, fileId: payload.fileId)
+        try MeetingScreenshotAccessSupport.encodedScreenshot(
+            payload,
+            workspaceID: workspaceID,
+            screenshotCache: screenshotCache,
+            textResolver: textResolver,
+            imageResolver: imageResolver,
+            originalFilePath: originalFilePath(reference:fileId:)
         )
-        return MeetingScreenshotImage(metadata: metadata, imageData: imageData, mimeType: mimeType)
     }
 
     func meetingExists(id: UUID, in db: Database) throws -> Bool {
@@ -99,7 +78,8 @@ extension MeetingAccessStore {
     }
 
     private func screenshotImageRows(screenshotIDs: [UUID], includeImageData: Bool, in db: Database) throws -> [Row] {
-        let referenceSelection = try Self.screenshotReferenceSelection(in: db)
+        let referenceSelection = try MeetingScreenshotAccessSupport.referenceSelection(in: db)
+        let cropSelection = try MeetingScreenshotAccessSupport.cropRectSelection(in: db)
         let placeholders = Array(repeating: "?", count: screenshotIDs.count).joined(separator: ", ")
         var arguments: StatementArguments = [workspaceID]
         arguments += StatementArguments(screenshotIDs)
@@ -116,6 +96,7 @@ extension MeetingAccessStore {
                 meeting_images.fileId,
                 \(includeImageData ? "meeting_images.imageData" : "NULL AS imageData"),
                 \(referenceSelection),
+                \(cropSelection),
                 \(Self.elapsedSecondsSQL(timestampColumn: "meeting_images.capturedAt")) AS elapsedSeconds
             FROM meeting_images
             JOIN meetings ON meetings.id = meeting_images.meetingId
@@ -126,13 +107,6 @@ extension MeetingAccessStore {
             """,
             arguments: arguments
         )
-    }
-
-    static func screenshotReferenceSelection(in db: Database) throws -> String {
-        let columns = try db.columns(in: "meeting_images").map(\.name)
-        return columns.contains("localReference")
-            ? "coalesce(meeting_images.localReference, meeting_images.remoteReference) AS remoteReference"
-            : columns.contains("remoteReference") ? "meeting_images.remoteReference" : "NULL AS remoteReference"
     }
 
     func originalFilePath(reference: String?, fileId: UUID?) -> String? {
@@ -161,7 +135,8 @@ extension MeetingAccessStore {
             isReferencedInSummary: referencedIDs.contains(id),
             detectedText: row["ocrText"],
             caption: row["caption"],
-            filePath: originalFilePath(reference: row["remoteReference"], fileId: row["fileId"])
+            filePath: originalFilePath(reference: row["remoteReference"], fileId: row["fileId"]),
+            cropRect: ScreenshotCropRect.decode(from: row["cropRect"])
         )
     }
 

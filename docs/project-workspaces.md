@@ -153,7 +153,7 @@ two non-whitespace characters. Desktop searches the text retained on this Mac. W
 capture order: by elapsed time within `meeting_id`, otherwise by capture time. `from_elapsed_seconds` and
 `to_elapsed_seconds` require `meeting_id`. Results stay individual screenshots with their owning Meeting IDs, elapsed
 time, and `timestamp`. Each carries a `detected_text` excerpt of about 180 characters (around the first match, or the
-beginning without `query`), the full `caption`, and `file_path`; detected text and caption are omitted before analysis.
+beginning without `query`), the full `caption`, `file_path`, and optional `crop_rect`; detected text and caption are omitted before analysis.
 
 `get_meetings` returns 1 to 5 Meetings per call, in request order. Each ID resolves to its own Workspace, so one
 call may span Workspaces; `workspace_id` narrows it to one. The summary is Markdown by default; `summary_format:
@@ -163,8 +163,10 @@ be returned is listed in `errors` with its position in `meeting_ids`, the ID as 
 `get_meeting` name permit `get_meetings`.
 
 `get_screenshots` takes 1 to 10 screenshot IDs from anywhere in the Workspace, such as `query_screenshots` results, and
-returns the stored images unchanged: WebP images whose long edge is at most 1568 px. Each screenshot's metadata includes
-its Meeting ID, the full `detected_text` (OCR), and the `caption` (AI-generated) once the screenshot has been analyzed.
+returns images with the saved `crop_rect` applied when present. Each screenshot's metadata includes its Meeting ID,
+the full `detected_text` (OCR), and the `caption` (AI-generated) once the screenshot has been analyzed. New captures retain
+the uncropped image at capture resolution, encoded as WebP at quality 80; they have no 1568px storage cap. Pixels already
+cropped or resized away by older versions cannot be recovered.
 An ID that cannot be returned is listed in `errors` with its position and the ID as sent (`invalid_id`, `not_found`,
 `unavailable`, or `unreadable`) without failing the other IDs. Without `workspace_id`, the Workspace of the first
 requested ID that exists is used, and IDs from other Workspaces are reported as `not_found`. `include_images: false`
@@ -172,7 +174,11 @@ returns only the metadata for file processing without reading image bytes or inv
 original only omits `file_path`. If a Meeting's summary references cannot be read, its screenshots are reported as `unavailable`.
 
 Both tools set `file_path` to the absolute path of the stored original only while that file is on disk; older stored
-images may have no file. Images or text held only on a Dahlia Server are unavailable to Desktop. The file has no
+images may have no file. `crop_rect`, when present, describes that original using normalized `x`, `y`, `width`, and
+`height` in `0...1`, with the origin at the top left. For file processing that should match the displayed image, apply
+these coordinates to `file_path`. The image returned by `get_screenshots` is already cropped: do not apply them again.
+For ML training or crop evaluation, use `file_path` for the original pixels and `crop_rect` as separate annotation data.
+Images or text held only on a Dahlia Server are unavailable to Desktop. The file has no
 extension, so use `mime_type`.
 Path discovery checks existence only; it does not read the file or verify its integrity. Dahlia checks checksums when
 reading files through its image store. Clients processing a path must handle missing or unreadable files and copy an

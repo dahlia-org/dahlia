@@ -78,9 +78,9 @@ public extension L10n {
         localized: "When you join a meeting and start recording together, capture the window that opened the meeting link.",
         bundle: bundle
     ) }
-    static var saveSharedContentOnly: String { String(localized: "Save Shared Content Only", bundle: bundle) }
+    static var saveSharedContentOnly: String { String(localized: "Crop to Shared Content", bundle: bundle) }
     static var saveSharedContentOnlyDescription: String { String(
-        localized: "Crop screenshots to detected slides or shared screens.",
+        localized: "Keep the original screenshot and record the detected slide or shared-screen region to crop when viewing or summarizing.",
         bundle: bundle
     ) }
     static var sharedContentDetectionFallbackDescription: String { String(

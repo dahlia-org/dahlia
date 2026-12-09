@@ -1,6 +1,7 @@
 import DahliaStorage
 @testable import DahliaAI
 #if canImport(Testing)
+    import CoreGraphics
     import DahliaFoundation
     import Foundation
     import GRDB
@@ -80,6 +81,141 @@ import DahliaStorage
             #expect(try upgraded.read(fixture.source, variant: .thumbnail) == nil)
             try upgraded.write(ScreenshotContent(data: fixture.bytes, mimeType: "image/png", variant: .thumbnail), source: fixture.source)
             #expect(try upgraded.read(fixture.source, variant: .thumbnail)?.data == fixture.bytes)
+        }
+
+        @Test
+        func preservesOriginalOnDiskWhileTransparentlyCroppingAndInvalidatingOnCropUpdate() async throws {
+            let root = temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let database = try AppDatabaseManager(path: ":memory:")
+            let files = try ScreenshotFileStore(directory: root)
+            let provider = ScreenshotContentProvider(database: database.dbQueue, cache: files)
+            let workspaceID = UUID.v7()
+            let meetingID = UUID.v7()
+            let screenshotID = UUID.v7()
+            let now = Date.now
+            try await database.dbQueue.write { db in
+                try WorkspaceRecord(id: workspaceID, path: nil, name: "W", createdAt: now, lastOpenedAt: now).insert(db)
+                try MeetingRecord(id: meetingID, workspaceId: workspaceID, name: "M", createdAt: now, updatedAt: now).insert(db)
+            }
+
+            let originalBytes = try makeQuadrantImageBytes(width: 400, height: 200)
+            // Top-right quadrant: x in [0.5, 1.0), y in [0.0, 0.5) -> pure green in top-left origin.
+            let initialCrop = try #require(ScreenshotCropRect(x: 0.5, y: 0.0, width: 0.5, height: 0.5))
+            let record = MeetingScreenshotRecord(
+                id: screenshotID,
+                meetingId: meetingID,
+                capturedAt: now,
+                imageData: originalBytes,
+                mimeType: "image/webp",
+                contentHash: ScreenshotRemoteReference.digest(originalBytes),
+                contentLength: originalBytes.count,
+                pixelWidth: 400,
+                pixelHeight: 200,
+                cropRect: initialCrop
+            )
+            try await provider.persistCapture(record, dbQueue: database.dbQueue)
+
+            // Stored original on disk and raw fileContent remain uncropped.
+            let rawOriginal = try await provider.fileContent(id: screenshotID, dbQueue: database.dbQueue, recordAccess: false)
+            #expect(rawOriginal.data == originalBytes)
+            let rawSize = try #require(ImageEncoder.pixelSize(of: rawOriginal.data))
+            #expect(rawSize.width == 400 && rawSize.height == 200)
+
+            // Transparent usage APIs return the cropped top-right (green) quadrant.
+            let cropped = try await provider.content(id: screenshotID, variant: .original, dbQueue: database.dbQueue)
+            let croppedSize = try #require(ImageEncoder.pixelSize(of: cropped.data))
+            #expect(croppedSize.width == 200 && croppedSize.height == 100)
+            let croppedCenter = try centerRGB(of: cropped.data)
+            #expect(croppedCenter.green > 200 && croppedCenter.red < 50 && croppedCenter.blue < 50)
+
+            let thumbnail = try await provider.content(id: screenshotID, variant: .thumbnail, dbQueue: database.dbQueue)
+            let thumbnailSize = try #require(ImageEncoder.pixelSize(of: thumbnail.data))
+            #expect(thumbnailSize.width == 200 && thumbnailSize.height == 100)
+            let thumbCenter = try centerRGB(of: thumbnail.data)
+            #expect(thumbCenter.green > 200 && thumbCenter.red < 50 && thumbCenter.blue < 50)
+
+            let storedRecord = try #require(await database.dbQueue.read { try MeetingScreenshotRecord.fetchOne($0, key: screenshotID) })
+            let resolved = try await provider.resolved(storedRecord, dbQueue: database.dbQueue)
+            let resolvedData = try #require(resolved.imageData)
+            let resolvedSize = try #require(ImageEncoder.pixelSize(of: resolvedData))
+            #expect(resolvedSize.width == 200 && resolvedSize.height == 100)
+
+            // Updating crop coordinates to bottom-left (blue) invalidates cached variants and re-crops from original.
+            let updatedCrop = try #require(ScreenshotCropRect(x: 0.0, y: 0.5, width: 0.5, height: 0.5))
+            try await database.dbQueue.write { db in
+                var file = try #require(try FileRecord.fetchOne(db, key: screenshotID))
+                file.metadata.cropRect = updatedCrop
+                try file.update(db)
+            }
+            let recropped = try await provider.content(id: screenshotID, variant: .original, dbQueue: database.dbQueue)
+            let recroppedSize = try #require(ImageEncoder.pixelSize(of: recropped.data))
+            #expect(recroppedSize.width == 200 && recroppedSize.height == 100)
+            let recroppedCenter = try centerRGB(of: recropped.data)
+            #expect(recroppedCenter.blue > 200 && recroppedCenter.red < 50 && recroppedCenter.green < 50)
+
+            let recroppedThumb = try await provider.content(id: screenshotID, variant: .thumbnail, dbQueue: database.dbQueue)
+            let recroppedThumbCenter = try centerRGB(of: recroppedThumb.data)
+            #expect(recroppedThumbCenter.blue > 200 && recroppedThumbCenter.red < 50 && recroppedThumbCenter.green < 50)
+
+            // Clearing cropRect restores the uncropped original.
+            try await database.dbQueue.write { db in
+                var file = try #require(try FileRecord.fetchOne(db, key: screenshotID))
+                file.metadata.cropRect = nil
+                try file.update(db)
+            }
+            let uncropped = try await provider.content(id: screenshotID, variant: .original, dbQueue: database.dbQueue)
+            #expect(uncropped.data == originalBytes)
+
+            // Deleting the file removes original, thumbnail, and cropped variants.
+            let source = try #require(storedRecord.localSource)
+            try files.remove(source)
+            #expect(try files.read(source, variant: .original) == nil)
+            #expect(try files.read(source, variant: .thumbnail) == nil)
+            #expect(try files.read(source, variant: .cropped) == nil)
+        }
+
+        /// Draws 4 quadrants in visual (top-left origin) order: red top-left, green top-right, blue bottom-left, yellow bottom-right.
+        private func makeQuadrantImageBytes(width: Int, height: Int) throws -> Data {
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let context = try #require(CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            let halfW = width / 2
+            let halfH = height / 2
+            // CGContext origin is bottom-left.
+            context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            context.fill(CGRect(x: 0, y: halfH, width: halfW, height: halfH))
+            context.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+            context.fill(CGRect(x: halfW, y: halfH, width: halfW, height: halfH))
+            context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: halfW, height: halfH))
+            context.setFillColor(red: 1, green: 1, blue: 0, alpha: 1)
+            context.fill(CGRect(x: halfW, y: 0, width: halfW, height: halfH))
+            let image = try #require(context.makeImage())
+            return try #require(ImageEncoder.encode(image))
+        }
+
+        private func centerRGB(of data: Data) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
+            let image = try #require(CGImageDecoder.decode(data))
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try #require(CGContext(
+                data: &pixel,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: -image.width / 2, y: -image.height / 2, width: image.width, height: image.height))
+            return (pixel[0], pixel[1], pixel[2])
         }
 
         private func temporaryDirectory() -> URL {

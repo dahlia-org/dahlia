@@ -60,12 +60,13 @@ package struct ScreenshotSearchResultTile: View {
             ScreenshotSearchHoverCard(result: result, imageState: imageLoader.state)
         }
         .accessibilityLabel(accessibilityLabel)
-        .task(id: result.id) {
+        .task(id: "\(result.id)-\(result.cropRect?.cacheKey ?? "")") {
             if let contentHash = result.contentHash {
                 await imageLoader.load(
                     using: imageLoaderService,
                     screenshotID: result.id,
                     contentHash: contentHash,
+                    cropRect: result.cropRect,
                     maxPixelSize: MainSearchDesign.screenshotImageMaxPixelSize,
                     isAvailable: { await imageAvailabilityProvider(result.id, contentHash) }
                 ) { await imageDataProvider(result.id) }
@@ -75,6 +76,7 @@ package struct ScreenshotSearchResultTile: View {
             await imageLoader.load(
                 using: imageLoaderService,
                 screenshotID: result.id,
+                cropRect: result.cropRect,
                 data: data,
                 maxPixelSize: MainSearchDesign.screenshotImageMaxPixelSize
             )

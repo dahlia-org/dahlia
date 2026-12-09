@@ -41,8 +41,10 @@ recovery copies, not active Pi configuration. Current settings, provider setting
   - Screenshot Change Threshold / 画面変化の閾値: 5 (default), 10, 20, 30, or 50 percent of the screen.
   - Select Meeting Window Automatically / 会議ウィンドウを自動で選択, off by default. When recording starts from a meeting
     link, Dahlia waits about 30 seconds for the meeting window and falls back to the frontmost window.
-  - Detect Changes in Shared Content Only / 共有領域のみで画面差分を判定 and Save Shared Content Only / 共有領域のみを保存,
-    both off by default. Use them to ignore the meeting app's own chrome and participant tiles.
+  - Detect Changes in Shared Content Only / 共有領域のみで画面差分を判定 and Crop to Shared Content / 共有領域を切り抜いて使用,
+    both off by default. Use them to ignore the meeting app's own chrome and participant tiles. Crop to Shared Content keeps
+    the uncropped image at capture resolution on disk (WebP quality 80) and stores the detected slide region separately so Dahlia crops transparently on use. Older captures cannot recover pixels already cropped or resized away.
+    Local MCP screenshot metadata exposes the original `file_path` and normalized top-left `crop_rect` (`x`, `y`, `width`, `height`); image responses already apply the crop.
 
 ### How adaptive capture decides
 

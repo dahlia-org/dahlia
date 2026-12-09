@@ -11,6 +11,7 @@ public enum ScreenshotContentError: Error, Sendable {
 public enum ScreenshotVariant: String, Codable, Sendable {
     case original
     case thumbnail = "thumb_480"
+    case cropped
 }
 
 /// A content reference, not a credential. Clients must match its origin to a configured account.
@@ -30,8 +31,11 @@ public struct ScreenshotRemoteReference: Codable, Equatable, Sendable {
     public func cacheKey(variant: ScreenshotVariant) -> String {
         let scope = accountConnectionId.map { "server/\($0.uuidString.lowercased())" } ?? "local"
         // Server variants are WebP; a Local Account's own list copy is JPEG (docs/spec/shared/sync.md).
-        let format = accountConnectionId == nil ? "jpg" : "webp"
-        let representation = variant == .original ? "original" : "variants/v1/\(variant.rawValue).\(format)"
+        let representation = switch variant {
+        case .original: "original"
+        case .thumbnail: "variants/v1/\(variant.rawValue).\(accountConnectionId == nil ? "jpg" : "webp")"
+        case .cropped: "variants/v1/\(variant.rawValue).webp"
+        }
         return "\(scope)/files/\(fileId.uuidString.lowercased())/\(representation)"
     }
 

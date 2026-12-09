@@ -389,7 +389,7 @@ package extension SettingsCatalog {
             )
         ),
         SettingsCatalogDomain(
-            id: "meetings.screenshotCrop", scope: .app, name: "Crop screenshots to shared region", detail: "Crop screenshots to shared region.",
+            id: "meetings.screenshotCrop", scope: .app, name: "Crop to shared content", detail: "Keep originals; crop to shared content on use.",
             location: "Settings → Recording & Transcription → Screenshots", page: .screenshots, kind: .summary, defaultValue: nil,
             rule: .recording, applies: Self.now, title: { L10n.screenshots }, access: .main(
                 read: { .bool(settings.automaticScreenshotCropToSharedRegion) },

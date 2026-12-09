@@ -203,7 +203,8 @@ package struct SummaryWorkflowEngine: Sendable {
                     isAlreadyPersisted: true,
                     previousWorkspaceRelativePath: previousWorkspaceExport.relativePath,
                     previousWorkspaceID: previousWorkspaceExport.workspaceID
-                )
+                ),
+                contentProvider: contentProvider
             ) else {
                 throw SummaryWorkflowPreparationError.meetingUnavailable
             }

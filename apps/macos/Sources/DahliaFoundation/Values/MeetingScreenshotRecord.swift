@@ -15,6 +15,7 @@ package struct MeetingScreenshotRecord: Codable, Sendable {
     package var contentLength: Int?
     package var pixelWidth: Int?
     package var pixelHeight: Int?
+    package var cropRect: ScreenshotCropRect?
     package var remoteReference: String?
     package var localReference: String?
 
@@ -46,6 +47,7 @@ package struct MeetingScreenshotRecord: Codable, Sendable {
         contentLength: Int? = nil,
         pixelWidth: Int? = nil,
         pixelHeight: Int? = nil,
+        cropRect: ScreenshotCropRect? = nil,
         remoteReference: String? = nil,
         localReference: String? = nil
     ) {
@@ -62,6 +64,7 @@ package struct MeetingScreenshotRecord: Codable, Sendable {
         self.contentLength = contentLength
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
+        self.cropRect = cropRect
         self.remoteReference = remoteReference
         self.localReference = localReference
     }

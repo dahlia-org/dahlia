@@ -12,16 +12,20 @@ package struct ScreenshotImageContentIdentity: Equatable {
 
     private let imageData: Data
     private let contentHash: String?
+    private let cropRect: ScreenshotCropRect?
     private let mimeType: String
 
     package init(_ screenshot: MeetingScreenshotRecord) {
         imageData = screenshot.imageData ?? Data()
         contentHash = screenshot.contentHash
+        cropRect = screenshot.cropRect?.validated
         mimeType = screenshot.mimeType
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
-        guard lhs.mimeType == rhs.mimeType, lhs.contentHash == rhs.contentHash,
+        guard lhs.mimeType == rhs.mimeType,
+              lhs.contentHash == rhs.contentHash,
+              lhs.cropRect == rhs.cropRect,
               lhs.imageData.count == rhs.imageData.count else { return false }
         if lhs.imageData.count <= maximumDirectComparisonByteCount {
             return lhs.imageData == rhs.imageData

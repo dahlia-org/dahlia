@@ -44,16 +44,20 @@ package struct FileStorageMetadata: Codable, Equatable, Sendable {
     package var height: Int?
     /// Set by Server image analysis only when a screenshot has no shared material; such screenshots are not summary input.
     package var informativeReason: String?
+    /// Normalized crop rectangle (`0...1`, top-left origin) applied transparently when viewing or using the screenshot.
+    package var cropRect: ScreenshotCropRect?
 
     package init(
         source: FileMetadata.Source,
         width: Int? = nil,
         height: Int? = nil,
-        informativeReason: String? = nil
+        informativeReason: String? = nil,
+        cropRect: ScreenshotCropRect? = nil
     ) {
         self.source = source
         self.width = width
         self.height = height
         self.informativeReason = informativeReason
+        self.cropRect = cropRect
     }
 }

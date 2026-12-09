@@ -289,9 +289,16 @@ package extension ScreenshotCollectionView {
 
         private func configure(_ item: ScreenshotCollectionViewItem, id: UUID) {
             guard let screenshot = screenshot(for: id), let timestamp = timestampByID[id] else { return }
+            let cropRect = screenshot.cropRect
             let thumbnailProvider: ScreenshotCollectionViewItem.ThumbnailProvider? = if let loader = parent.imageLoaderService {
                 { id, hash, data, size in
-                    await loader.image(screenshotID: id, contentHash: hash, data: data, maxPixelSize: size)
+                    await loader.image(
+                        screenshotID: id,
+                        contentHash: hash,
+                        cropRect: cropRect,
+                        data: cropRect == nil ? data : nil,
+                        maxPixelSize: size
+                    )
                 }
             } else {
                 nil

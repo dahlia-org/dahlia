@@ -13,7 +13,7 @@ public struct SummaryMarkdownRenderResult: Equatable, Sendable {
 }
 
 /// Obsidian Markdown を描画するために必要な最小の文脈。
-/// アプリと MCP ヘルパーはスクリーンショットの表現が異なるため、アプリ管理下の原本 URL だけを受け取る。
+/// アプリと MCP ヘルパーはスクリーンショットの表現が異なるため、アプリ管理下の表示用画像 URL だけを受け取る。
 public struct SummaryMarkdownRenderContext: Sendable {
     public let meetingId: UUID
     public let createdAt: Date
@@ -153,7 +153,7 @@ public enum ObsidianMarkdownSummaryRenderer {
                 rendered = renderSummaryText(caption, meetingId: meetingId, placement: .inline).summaryNilIfBlank
                 break
             }
-            // Workspace へ複製せず、アプリ管理下の原本を参照する。
+            // Workspace へ複製せず、アプリ管理下の表示用画像を参照する。
             let image = "![](<\(url.absoluteString)>)"
             if caption.text.summaryNilIfBlank != nil {
                 rendered = "\(image)\n\n\(renderSummaryText(caption, meetingId: meetingId, placement: .inline))"
@@ -249,7 +249,7 @@ package extension ObsidianMarkdownSummaryRenderer {
         var screenshotURLs: [UUID: URL] = [:]
         for screenshot in context.screenshots where screenshotURLs[screenshot.id] == nil {
             screenshotURLs[screenshot.id] = (screenshot.localReference ?? screenshot.remoteReference)
-                .flatMap(ScreenshotStorageLocation.originalFileURL(reference:))
+                .flatMap { ScreenshotStorageLocation.displayFileURL(reference: $0, cropRect: screenshot.cropRect) }
         }
 
         return render(

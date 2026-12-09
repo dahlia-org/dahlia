@@ -413,8 +413,8 @@
 "Ignore changes outside detected slides or shared screens." = "Ignore changes outside detected slides or shared screens.";
 "Select Meeting Window Automatically" = "Select Meeting Window Automatically";
 "When you join a meeting and start recording together, capture the window that opened the meeting link." = "When you join a meeting and start recording together, capture the window that opened the meeting link.";
-"Save Shared Content Only" = "Save Shared Content Only";
-"Crop screenshots to detected slides or shared screens." = "Crop screenshots to detected slides or shared screens.";
+"Crop to Shared Content" = "Crop to Shared Content";
+"Keep the original screenshot and record the detected slide or shared-screen region to crop when viewing or summarizing." = "Keep the original screenshot and record the detected slide or shared-screen region to crop when viewing or summarizing.";
 "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window." = "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window.";
 "%lld seconds" = "%lld seconds";
 "%lld%%" = "%lld%%";

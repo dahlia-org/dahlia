@@ -7,7 +7,7 @@ extension MeetingScreenshotRecord: FetchableRecord, PersistableRecord {
 
     package static let metadataSelection = """
     id, fileId, meetingId, sessionId, capturedAt, NULL AS imageData, mimeType, ocrText, caption,
-    contentHash, contentLength, pixelWidth, pixelHeight, remoteReference, localReference
+    contentHash, contentLength, pixelWidth, pixelHeight, cropRect, remoteReference, localReference
     """
 
     package static func fetchOne(_ db: Database, key: UUID) throws -> Self? {
@@ -28,7 +28,12 @@ extension MeetingScreenshotRecord: FetchableRecord, PersistableRecord {
                 contentType: mimeType,
                 checksum: "SHA-256:" + contentHash,
                 name: "capture.\(mimeType.split(separator: "/").last ?? "bin")",
-                metadata: FileStorageMetadata(source: .screenshot, width: pixelWidth, height: pixelHeight),
+                metadata: FileStorageMetadata(
+                    source: .screenshot,
+                    width: pixelWidth,
+                    height: pixelHeight,
+                    cropRect: cropRect?.validated
+                ),
                 createdAt: capturedAt,
                 updatedAt: capturedAt,
                 localReference: localReference,
@@ -49,6 +54,7 @@ extension MeetingScreenshotRecord: FetchableRecord, PersistableRecord {
     package func update(_ db: Database) throws {
         guard var file = try FileRecord.fetchOne(db, key: originalFileId) else { throw ScreenshotContentError.deleted }
         try FileTextBodyRecord(fileId: originalFileId, ocrText: ocrText, caption: caption).save(db)
+        file.metadata.cropRect = cropRect?.validated
         file.updatedAt = Date()
         try file.update(db)
     }

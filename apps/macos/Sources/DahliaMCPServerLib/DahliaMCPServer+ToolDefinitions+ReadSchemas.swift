@@ -65,22 +65,10 @@ extension DahliaMCPServer {
     }
 
     static var screenshotMetadataSchema: MCPValue {
-        objectSchema(
-            properties: [
-                "id": idSchema(.attachment),
-                "meeting_id": idSchema(.meeting),
-                "captured_at": ["type": "string", "format": "date-time"],
-                "elapsed_seconds": ["type": "number", "minimum": 0],
-                "timestamp": ["type": "string", "pattern": "^[0-9]{2,}:[0-9]{2}:[0-9]{2}$"],
-                "mime_type": ["type": "string"],
-                "is_referenced_in_summary": ["type": "boolean"],
-                "detected_text": ["type": "string"],
-                "caption": ["type": "string"],
-                "file_path": filePathSchema,
-            ],
-            required: [
-                "id", "meeting_id", "captured_at", "elapsed_seconds", "timestamp", "mime_type", "is_referenced_in_summary",
-            ]
+        MCPScreenshotSchemas.screenshotMetadata(
+            attachmentID: idSchema(.attachment),
+            meetingID: idSchema(.meeting),
+            filePath: filePathSchema
         )
     }
 

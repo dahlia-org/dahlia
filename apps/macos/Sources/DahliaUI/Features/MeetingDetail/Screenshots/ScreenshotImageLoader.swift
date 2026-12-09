@@ -12,11 +12,18 @@ package actor ScreenshotImageLoader {
         package let screenshotID: UUID
         /// Changes with the image content, so a hit needs no read of the original. nil when the caller only has bytes.
         package let contentHash: String?
+        package let cropRect: ScreenshotCropRect?
         package let maxPixelSize: Int
 
-        package init(screenshotID: UUID, contentHash: String? = nil, maxPixelSize: Int) {
+        package init(
+            screenshotID: UUID,
+            contentHash: String? = nil,
+            cropRect: ScreenshotCropRect? = nil,
+            maxPixelSize: Int
+        ) {
             self.screenshotID = screenshotID
             self.contentHash = contentHash
+            self.cropRect = cropRect?.validated
             self.maxPixelSize = maxPixelSize
         }
     }
@@ -91,9 +98,15 @@ package actor ScreenshotImageLoader {
         self.interactiveDecoder = interactiveDecoder ?? Self.makeDefaultDecoder(lane: .interactive)
     }
 
-    package func image(screenshotID: UUID, contentHash: String? = nil, data: Data?, maxPixelSize: Int) async -> CGImage? {
+    package func image(
+        screenshotID: UUID,
+        contentHash: String? = nil,
+        cropRect: ScreenshotCropRect? = nil,
+        data: Data?,
+        maxPixelSize: Int
+    ) async -> CGImage? {
         guard !Task.isCancelled, maxPixelSize > 0 else { return nil }
-        let key = CacheKey(screenshotID: screenshotID, contentHash: contentHash, maxPixelSize: maxPixelSize)
+        let key = CacheKey(screenshotID: screenshotID, contentHash: contentHash, cropRect: cropRect, maxPixelSize: maxPixelSize)
         if contentHash != nil {
             return await encodedImage(key: key, data: data)
         }
@@ -137,8 +150,13 @@ package actor ScreenshotImageLoader {
     }
 
     /// A hit in the encoded cache, decoded; nil without reading anything when the image is not cached.
-    package func cachedImage(screenshotID: UUID, contentHash: String, maxPixelSize: Int) async -> CGImage? {
-        let key = CacheKey(screenshotID: screenshotID, contentHash: contentHash, maxPixelSize: maxPixelSize)
+    package func cachedImage(
+        screenshotID: UUID,
+        contentHash: String,
+        cropRect: ScreenshotCropRect? = nil,
+        maxPixelSize: Int
+    ) async -> CGImage? {
+        let key = CacheKey(screenshotID: screenshotID, contentHash: contentHash, cropRect: cropRect, maxPixelSize: maxPixelSize)
         guard encodedCache[key] != nil else { return nil }
         return await encodedImage(key: key, data: nil)
     }
@@ -324,13 +342,20 @@ package final class ScreenshotImageLoadModel {
         return loader
     }
 
-    package func load(using injected: ScreenshotImageLoader? = nil, screenshotID: UUID, data: Data?, maxPixelSize: Int) async {
+    package func load(
+        using injected: ScreenshotImageLoader? = nil,
+        screenshotID: UUID,
+        cropRect: ScreenshotCropRect? = nil,
+        data: Data?,
+        maxPixelSize: Int
+    ) async {
         let loader = resolveLoader(injected)
         loadGeneration &+= 1
         let generation = loadGeneration
         state = .loading
         let image = await loader.image(
             screenshotID: screenshotID,
+            cropRect: cropRect,
             data: data,
             maxPixelSize: maxPixelSize
         )
@@ -343,6 +368,7 @@ package final class ScreenshotImageLoadModel {
         using injected: ScreenshotImageLoader? = nil,
         screenshotID: UUID,
         contentHash: String,
+        cropRect: ScreenshotCropRect? = nil,
         maxPixelSize: Int,
         isAvailable: () async -> Bool,
         data: () async -> Data?
@@ -351,9 +377,20 @@ package final class ScreenshotImageLoadModel {
         loadGeneration &+= 1
         let generation = loadGeneration
         state = .loading
-        var image = await loader.cachedImage(screenshotID: screenshotID, contentHash: contentHash, maxPixelSize: maxPixelSize)
+        var image = await loader.cachedImage(
+            screenshotID: screenshotID,
+            contentHash: contentHash,
+            cropRect: cropRect,
+            maxPixelSize: maxPixelSize
+        )
         if image == nil, !Task.isCancelled, loadGeneration == generation, let bytes = await data() {
-            image = await loader.image(screenshotID: screenshotID, contentHash: contentHash, data: bytes, maxPixelSize: maxPixelSize)
+            image = await loader.image(
+                screenshotID: screenshotID,
+                contentHash: contentHash,
+                cropRect: cropRect,
+                data: bytes,
+                maxPixelSize: maxPixelSize
+            )
         }
         guard !Task.isCancelled, loadGeneration == generation else { return }
         // Revalidate after decoding as well: deletion or an account change can happen during that work.

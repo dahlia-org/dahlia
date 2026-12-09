@@ -413,8 +413,8 @@
 "Ignore changes outside detected slides or shared screens." = "検出したスライドや画面共有以外の変化を無視します。";
 "Select Meeting Window Automatically" = "会議ウィンドウを自動で選択";
 "When you join a meeting and start recording together, capture the window that opened the meeting link." = "会議への参加と録音を同時に開始したとき、会議リンクを開いたウィンドウをスクリーンショットの取得対象にします。";
-"Save Shared Content Only" = "共有領域のみを保存";
-"Crop screenshots to detected slides or shared screens." = "検出したスライドや画面共有部分だけを切り出して保存します。";
+"Crop to Shared Content" = "共有領域を切り抜いて使用";
+"Keep the original screenshot and record the detected slide or shared-screen region to crop when viewing or summarizing." = "元画像はそのまま保存し、検出したスライドや画面共有部分の座標を記録して、表示や要約などの利用時に切り抜きます。";
 "When shared content cannot be detected reliably, Dahlia uses the entire selected screen or window." = "共有領域を確実に判定できない場合は、選択した画面またはウィンドウ全体を使用します。";
 "%lld seconds" = "%lld 秒";
 "%lld%%" = "%lld%%";

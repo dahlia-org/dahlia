@@ -1257,6 +1257,63 @@ import ImageIO
         }
 
         @Test
+        func screenshotAccessReturnsCroppedImageWhilePreservingOriginalFilePathAndCropRect() throws {
+            let fixture = try Fixture()
+            let originalImage = try #require(Self.makeImage(width: 400, height: 200))
+            let originalData = try #require(ImageEncoder.encode(originalImage, quality: 0.9))
+            let cropRect = try #require(ScreenshotCropRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+            let fileStoreRoot = FileManager.default.temporaryDirectory
+                .appending(path: "meeting-access-crop-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: fileStoreRoot) }
+            let fileStore = try ScreenshotFileStore(directory: fileStoreRoot)
+            let source = ScreenshotRemoteReference(
+                origin: "",
+                accountConnectionId: nil,
+                fileId: fixture.firstScreenshotID,
+                contentHash: ScreenshotRemoteReference.digest(originalData)
+            )
+            try fileStore.write(
+                ScreenshotContent(data: originalData, mimeType: "image/webp", variant: .original),
+                source: source,
+                required: true
+            )
+            let reference = try source.jsonString()
+            try fixture.manager.dbQueue.write { db in
+                try db.execute(sql: "DELETE FROM file_migration_content WHERE fileId = ?", arguments: [fixture.firstScreenshotID])
+                var file = try #require(try FileRecord.fetchOne(db, key: fixture.firstScreenshotID))
+                file.size = Int64(originalData.count)
+                file.contentType = "image/webp"
+                file.checksum = "SHA-256:" + source.contentHash
+                file.localReference = reference
+                file.metadata.width = 400
+                file.metadata.height = 200
+                file.metadata.cropRect = cropRect
+                try file.update(db)
+            }
+
+            let readOnlyStore = try ScreenshotFileStore(directory: fileStoreRoot, readOnly: true)
+            let access = try MeetingAccessStore(
+                databaseURL: fixture.databaseURL,
+                workspaceID: fixture.primaryWorkspaceID,
+                screenshotCache: readOnlyStore
+            )
+
+            let listed = try #require(access.listScreenshots(meetingID: fixture.firstMeetingID).screenshots
+                .first { $0.id == fixture.firstScreenshotID })
+            #expect(listed.cropRect == cropRect)
+            #expect(listed.filePath == fileStore.existingOriginalFileURL(for: source)?.path)
+
+            let fetched = try #require(access.screenshots(ids: [fixture.firstScreenshotID]).images.first)
+            #expect(fetched.metadata.cropRect == cropRect)
+            #expect(fetched.metadata.filePath == fileStore.existingOriginalFileURL(for: source)?.path)
+            let returnedSize = try #require(ImageEncoder.pixelSize(of: fetched.imageData))
+            #expect(returnedSize.width == 200 && returnedSize.height == 100)
+            // The file on disk at filePath remains the uncropped original.
+            let diskBytes = try Data(contentsOf: URL(filePath: try #require(fetched.metadata.filePath)))
+            #expect(diskBytes == originalData)
+        }
+
+        @Test
         func elapsedTimelineUsesOffsetsAcrossPausedRecordingSessions() throws {
             let fixture = try Fixture()
             let inserted = try fixture.insertPausedSessionContent()
@@ -1968,9 +2025,7 @@ import ImageIO
                 withIntermediateDirectories: true
             )
             try FileManager.default.createDirectory(at: otherWorkspaceURL, withIntermediateDirectories: true)
-            databaseURL = URL.temporaryDirectory
-                .appending(path: "dahlia-meeting-access-\(UUID.v7().uuidString)")
-                .appendingPathExtension("sqlite")
+            databaseURL = rootURL.appending(path: "database.sqlite")
             manager = try AppDatabaseManager.migratedFile(path: databaseURL.path)
             searchIndexer = BackgroundJobWorker(
                 dbQueue: manager.dataStore,

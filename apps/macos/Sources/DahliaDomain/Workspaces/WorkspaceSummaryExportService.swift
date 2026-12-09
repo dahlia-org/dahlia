@@ -177,7 +177,6 @@ package enum WorkspaceSummaryExportService {
                     recordingSessions
                 )
             }
-            // The summary embeds FileStore originals, so fetch Server Account originals into that cache.
             let remoteScreenshots = screenshots.filter { $0.remoteReference != nil }
             if !remoteScreenshots.isEmpty {
                 group.addTask {
@@ -191,9 +190,25 @@ package enum WorkspaceSummaryExportService {
     }
 
     package static func exportSummary(
-        _ request: LockedSummaryExportRequest
+        _ request: LockedSummaryExportRequest,
+        contentProvider: ScreenshotContentProvider = ScreenshotContentProvider()
     ) async throws -> LockedSummaryExportResult? {
-        try await withWorkspaceMutationLock(
+        // Saved-result recovery skips AI input preparation, so generate referenced crops before publishing Markdown.
+        let croppedScreenshots = try await request.dbQueue.read { db -> [MeetingScreenshotRecord] in
+            guard try MeetingRecord.fetchOne(db, key: request.meetingID)?.workspaceId == request.workspaceID else { return [] }
+            return try MeetingScreenshotRecord
+                .filter(Column("meetingId") == request.meetingID)
+                .filter(request.document.referencedScreenshotIds.contains(Column("id")))
+                .select(sql: MeetingScreenshotRecord.metadataSelection)
+                .fetchAll(db)
+                .filter { $0.cropRect?.validated != nil }
+        }
+        for screenshot in croppedScreenshots {
+            try Task.checkCancellation()
+            _ = try await contentProvider.content(id: screenshot.id, dbQueue: request.dbQueue)
+        }
+        try Task.checkCancellation()
+        return try await withWorkspaceMutationLock(
             workspaceURL: request.workspaceURL,
             workspaceID: request.workspaceID
         ) {

@@ -138,8 +138,9 @@ extension DahliaMCPServer {
             "name": "get_screenshots",
             "title": "Get screenshots",
             "description": .string("Fetch 1 to \(maximumScreenshotCount) screenshots by ID from anywhere in the workspace, such as IDs from "
-                + "query_screenshots. Returns images plus metadata with the full detected text, the AI-generated caption once "
-                + "analyzed, and the original's file_path when it is on disk. An ID that cannot be returned is listed in errors "
+                + "query_screenshots. Returns images (cropped to crop_rect when present) plus metadata with the full detected text, "
+                + "the AI-generated caption once analyzed, the optional normalized crop_rect, and the original's file_path when it is on disk. "
+                + "An ID that cannot be returned is listed in errors "
                 + "without failing the others. To only process the files, set include_images to false and use file_path."),
             "inputSchema": [
                 "type": "object",
