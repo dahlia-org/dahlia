@@ -3,17 +3,17 @@ import DahliaFoundation
 import Foundation
 
 extension DahliaMCPServer {
-    static var workspaceSchema: [String: Any] {
+    static var workspaceSchema: MCPValue {
         objectSchema(
             properties: [
-                "id": idSchema(.workspace),
+                "id": MCPValue(idSchema(.workspace)),
                 "name": ["type": "string"],
             ],
             required: ["id", "name"]
         )
     }
 
-    static var meetingMetadataSchema: [String: Any] {
+    static var meetingMetadataSchema: MCPValue {
         objectSchema(
             properties: [
                 "id": idSchema(.meeting),
@@ -39,10 +39,10 @@ extension DahliaMCPServer {
         )
     }
 
-    static var transcriptEntrySchema: [String: Any] {
+    static var transcriptEntrySchema: MCPValue {
         objectSchema(
             properties: [
-                "id": idSchema(.segment),
+                "id": MCPValue(idSchema(.segment)),
                 "text": ["type": "string"],
                 "speaker": ["type": "string"],
                 "started_at": ["type": "string", "format": "date-time"],
@@ -55,16 +55,16 @@ extension DahliaMCPServer {
         )
     }
 
-    static var filePathSchema: [String: Any] {
+    static var filePathSchema: MCPValue {
         [
             "type": "string",
-            "description": "Absolute path of the stored original image, present only while it is on disk. "
+            "description": .string("Absolute path of the stored original image, present only while it is on disk. "
                 + "Path discovery checks existence without reading or verifying the file; handle missing or unreadable files. "
-                + "The file has no extension; use mime_type for its format. It is read-only: copy it before editing.",
+                + "The file has no extension; use mime_type for its format. It is read-only: copy it before editing."),
         ]
     }
 
-    static var screenshotMetadataSchema: [String: Any] {
+    static var screenshotMetadataSchema: MCPValue {
         objectSchema(
             properties: [
                 "id": idSchema(.attachment),
@@ -84,19 +84,19 @@ extension DahliaMCPServer {
         )
     }
 
-    static var summaryMetadataSchema: [String: Any] {
+    static var summaryMetadataSchema: MCPValue {
         let reasoning = objectSchema(
             properties: ["effort": ["type": "string"], "summary": ["type": "string"]],
             required: []
         )
-        let tokens: [String: Any] = ["type": "integer", "minimum": 0]
+        let tokens: MCPValue = ["type": "integer", "minimum": 0]
         let usage = objectSchema(
             properties: [
                 "input_tokens": tokens,
                 "output_tokens": tokens,
                 "total_tokens": tokens,
-                "input_tokens_details": objectSchema(properties: ["cached_tokens": tokens], required: []),
-                "output_tokens_details": objectSchema(properties: ["reasoning_tokens": tokens], required: []),
+                "input_tokens_details": objectSchema(properties: ["cached_tokens": MCPValue(tokens)], required: []),
+                "output_tokens_details": objectSchema(properties: ["reasoning_tokens": MCPValue(tokens)], required: []),
             ],
             required: []
         )
@@ -107,7 +107,7 @@ extension DahliaMCPServer {
                 "detailLevel": ["type": "string"],
                 "outputLanguage": ["type": "string"],
                 "request": objectSchema(
-                    properties: ["model": ["type": "string"], "reasoning": reasoning],
+                    properties: ["model": ["type": "string"], "reasoning": MCPValue(reasoning)],
                     required: []
                 ),
                 "response": objectSchema(
@@ -115,7 +115,7 @@ extension DahliaMCPServer {
                         "id": ["type": "string"],
                         "model": ["type": "string"],
                         "created_at": ["type": "number"],
-                        "reasoning": reasoning,
+                        "reasoning": MCPValue(reasoning),
                         "usage": usage,
                     ],
                     required: []
@@ -125,7 +125,7 @@ extension DahliaMCPServer {
         )
     }
 
-    static var summaryDocumentSchema: [String: Any] {
+    static var summaryDocumentSchema: MCPValue {
         let summaryText = objectSchema(
             properties: [
                 "text": ["type": "string"],
@@ -141,52 +141,52 @@ extension DahliaMCPServer {
             ],
             required: ["text", "checked"]
         )
-        let summaryTextItems: [String: Any] = ["type": "array", "items": summaryText]
-        let block: [String: Any] = ["oneOf": [
-            summaryBlockSchema("paragraph", properties: ["content": summaryText], required: ["content"]),
-            summaryBlockSchema("bulleted_list", properties: ["items": summaryTextItems], required: ["items"]),
-            summaryBlockSchema("numbered_list", properties: ["items": summaryTextItems], required: ["items"]),
+        let summaryTextItems: [String: MCPValue] = ["type": "array", "items": MCPValue(summaryText)]
+        let block: [String: MCPValue] = ["oneOf": [
+            summaryBlockSchema("paragraph", properties: ["content": MCPValue(summaryText)], required: ["content"]),
+            summaryBlockSchema("bulleted_list", properties: ["items": MCPValue(summaryTextItems)], required: ["items"]),
+            summaryBlockSchema("numbered_list", properties: ["items": MCPValue(summaryTextItems)], required: ["items"]),
             summaryBlockSchema(
                 "checklist",
-                properties: ["items": ["type": "array", "items": checklistItem]],
+                properties: ["items": ["type": "array", "items": MCPValue(checklistItem)]],
                 required: ["items"]
             ),
-            summaryBlockSchema("quote", properties: ["content": summaryText], required: ["content"]),
+            summaryBlockSchema("quote", properties: ["content": MCPValue(summaryText)], required: ["content"]),
             summaryBlockSchema(
                 "code",
-                properties: ["language": ["type": "string"], "content": summaryText],
+                properties: ["language": ["type": "string"], "content": MCPValue(summaryText)],
                 required: ["language", "content"]
             ),
             summaryBlockSchema(
                 "image",
                 properties: [
-                    "screenshot_id": idSchema(.attachment),
-                    "content": summaryText,
+                    "screenshot_id": MCPValue(idSchema(.attachment)),
+                    "content": MCPValue(summaryText),
                 ],
                 required: ["screenshot_id", "content"]
             ),
             summaryBlockSchema(
                 "heading",
-                properties: ["level": ["type": "integer"], "content": summaryText],
+                properties: ["level": ["type": "integer"], "content": MCPValue(summaryText)],
                 required: ["level", "content"]
             ),
-            summaryBlockSchema(
+            MCPValue(summaryBlockSchema(
                 "table",
                 properties: [
-                    "headers": summaryTextItems,
+                    "headers": MCPValue(summaryTextItems),
                     "rows": [
                         "type": "array",
                         "items": ["type": "array", "items": summaryText],
                     ],
                 ],
                 required: ["headers", "rows"]
-            ),
+            )),
         ]]
         let section = objectSchema(
             properties: [
                 "id": ["type": "string", "format": "uuid"],
                 "heading": ["type": "string"],
-                "blocks": ["type": "array", "items": block],
+                "blocks": ["type": "array", "items": MCPValue(block)],
             ],
             required: ["id", "heading", "blocks"]
         )

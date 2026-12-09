@@ -3,10 +3,10 @@ import DahliaFoundation
 import Foundation
 
 extension DahliaMCPServer {
-    static var canvasOutputSchema: [String: Any] {
+    static var canvasOutputSchema: MCPValue {
         objectSchema(
             properties: [
-                "meeting_id": idSchema(.meeting),
+                "meeting_id": MCPValue(idSchema(.meeting)),
                 "revision": ["type": "integer", "minimum": 0],
                 "block_ids": ["type": "array", "items": ["type": "string"]],
                 "canvas": ["type": "object"],
@@ -19,16 +19,16 @@ extension DahliaMCPServer {
         )
     }
 
-    static var canvasReadToolDefinition: [String: Any] {
+    static var canvasReadToolDefinition: [String: MCPValue] {
         [
             "name": "get_meeting_canvas",
             "title": "Get meeting canvas",
-            "description": "Get the Canvas of one meeting (canvas/v1, as written with update_meeting_canvas) with its revision "
+            "description": .string("Get the Canvas of one meeting (canvas/v1, as written with update_meeting_canvas) with its revision "
                 + "and block_ids, plus canvas_url for a clickable chat link opening a separate window. "
-                + "A meeting without a Canvas returns an empty one at revision 0.",
+                + "A meeting without a Canvas returns an empty one at revision 0."),
             "inputSchema": [
                 "type": "object",
-                "properties": ["meeting_id": idSchema(.meeting)],
+                "properties": ["meeting_id": MCPValue(idSchema(.meeting))],
                 "required": ["meeting_id"],
                 "additionalProperties": false,
             ],
@@ -37,23 +37,25 @@ extension DahliaMCPServer {
         ]
     }
 
-    static var canvasImageToolDefinition: [String: Any] {
+    static var canvasImageToolDefinition: [String: MCPValue] {
         [
             "name": "get_meeting_canvas_image",
             "title": "Get meeting canvas image",
-            "description": "See one meeting's Canvas as the user sees it: an image (WebP by default) of the page Dahlia draws in the Canvas tab "
-                + "(960 px wide, light appearance, 2x). Use it to check a drawing visually after update_meeting_canvas: "
-                + "overlapping or cut-off text, crossing arrows, crowded or empty areas. With block_id (a top-level id from "
-                + "block_ids) it returns only that block, cut out of the whole rendered page, so its width, line breaks, and "
-                + "frame layout match the full view. A page taller than 3840 px is scaled down (see scale); pass block_id for "
-                + "a long Canvas. Rendering takes about a second; do not call it after every small update.",
+            "description": .string(
+                "See one meeting's Canvas as the user sees it: an image (WebP by default) of the page Dahlia draws in the Canvas tab "
+                    + "(960 px wide, light appearance, 2x). Use it to check a drawing visually after update_meeting_canvas: "
+                    + "overlapping or cut-off text, crossing arrows, crowded or empty areas. With block_id (a top-level id from "
+                    + "block_ids) it returns only that block, cut out of the whole rendered page, so its width, line breaks, and "
+                    + "frame layout match the full view. A page taller than 3840 px is scaled down (see scale); pass block_id for "
+                    + "a long Canvas. Rendering takes about a second; do not call it after every small update."
+            ),
             "inputSchema": [
                 "type": "object",
                 "properties": [
                     "meeting_id": idSchema(.meeting),
                     "block_id": ["type": "string", "description": "A top-level block id from block_ids. Omit for the whole Canvas."],
                     "format": [
-                        "type": "string", "enum": CanvasImageRenderer.Format.allCases.map(\.rawValue), "default": "webp",
+                        "type": "string", "enum": MCPValue(CanvasImageRenderer.Format.allCases.map(\.rawValue)), "default": "webp",
                         "description": "Image format. webp is smallest; use jpeg or png only for a client that cannot read WebP.",
                     ],
                 ],
@@ -77,31 +79,32 @@ extension DahliaMCPServer {
     }
 
     /// The notation lives here because every caller, including agents that load no skills, reads the tool definition.
-    static var canvasWriteToolDefinition: [String: Any] {
-        let tone: [String: Any] = ["type": "string", "enum": MeetingCanvas.tones]
-        let text: [String: Any] = ["type": "string"]
+    static var canvasWriteToolDefinition: [String: MCPValue] {
+        let tone: [String: MCPValue] = ["type": "string", "enum": MCPValue(MeetingCanvas.tones)]
+        let text: [String: MCPValue] = ["type": "string"]
         let limits = MeetingCanvas.frameLimits
-        let flag: [String: Any] = ["type": "boolean"]
-        let integer: [String: Any] = ["type": "integer", "minimum": 1]
-        let number: [String: Any] = ["type": "number", "minimum": 0]
-        let numbers: [String: Any] = ["type": "array", "items": ["type": "number"]]
-        let object: [String: Any] = ["type": "object"]
+        let flag: [String: MCPValue] = ["type": "boolean"]
+        let integer: [String: MCPValue] = ["type": "integer", "minimum": 1]
+        let number: [String: MCPValue] = ["type": "number", "minimum": 0]
+        let numbers: [String: MCPValue] = ["type": "array", "items": ["type": "number"]]
+        let object: [String: MCPValue] = ["type": "object"]
         // Loose on purpose: the same slides/v1 key takes different shapes in different components (cols is a count in
         // grid and month names in gantt), and the server validates each one with its location.
-        let block: [String: Any] = [
+        let block: [String: MCPValue] = [
             "type": "object",
             "properties": [
                 "id": ["type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"],
-                "type": ["type": "string", "enum": MeetingCanvas.types],
-                "text": text, "value": text, "unit": text, "label": text, "sub": text, "title": text, "html": text, "alt": text,
-                "note": text, "from": text, "to": text,
+                "type": ["type": "string", "enum": MCPValue(MeetingCanvas.types)],
+                "text": MCPValue(text), "value": MCPValue(text), "unit": MCPValue(text), "label": MCPValue(text), "sub": MCPValue(text),
+                "title": MCPValue(text), "html": MCPValue(text), "alt": MCPValue(text),
+                "note": MCPValue(text), "from": MCPValue(text), "to": MCPValue(text),
                 "icon": ["type": "string", "pattern": "^lucide:[a-z0-9-]+$"], "name": ["type": "string", "pattern": "^lucide:[a-z0-9-]+$"],
                 "head": ["type": ["string", "boolean"]],
-                "tone": tone,
+                "tone": MCPValue(tone),
                 "items": ["type": "array"], "rows": ["type": "array"], "cols": ["type": ["integer", "array"]],
-                "series": ["type": "array", "items": text], "tentative": ["type": "array"],
-                "hot": numbers, "mono_cols": numbers, "widths": numbers,
-                "line": object, "threshold": object,
+                "series": ["type": "array", "items": MCPValue(text)], "tentative": ["type": "array"],
+                "hot": MCPValue(numbers), "mono_cols": MCPValue(numbers), "widths": MCPValue(numbers),
+                "line": MCPValue(object), "threshold": MCPValue(object),
                 "num": ["type": ["integer", "string"]], "n": ["type": ["integer", "string"]],
                 "image": ["type": "string", "pattern": "^data:image/"], "src": ["type": "string", "pattern": "^data:image/"],
                 "align": ["type": ["string", "array"]],
@@ -110,13 +113,14 @@ extension DahliaMCPServer {
                 "shape": ["type": "string", "enum": ["ellipse", "round_rectangle"]],
                 "corner": ["type": "string", "enum": ["round", "square", "pill"]],
                 "borders": ["type": "string", "enum": ["rows", "grid", "none"]],
-                "route": ["type": "string", "enum": MeetingCanvas.routes],
+                "route": ["type": "string", "enum": MCPValue(MeetingCanvas.routes)],
                 "header": ["type": ["boolean", "integer"]],
-                "bold": flag, "mono": flag, "dash": flag, "arrows": flag, "first_col": flag, "zebra": flag,
-                "ticks": flag, "horizontal": flag, "stack": flag,
-                "start": integer, "digits": integer, "height": integer,
-                "col": integer, "row": integer, "colspan": integer, "rowspan": integer,
-                "today": number, "max": number,
+                "bold": MCPValue(flag), "mono": MCPValue(flag), "dash": MCPValue(flag), "arrows": MCPValue(flag), "first_col": MCPValue(flag),
+                "zebra": MCPValue(flag),
+                "ticks": MCPValue(flag), "horizontal": MCPValue(flag), "stack": MCPValue(flag),
+                "start": MCPValue(integer), "digits": MCPValue(integer), "height": MCPValue(integer),
+                "col": MCPValue(integer), "row": MCPValue(integer), "colspan": MCPValue(integer), "rowspan": MCPValue(integer),
+                "today": MCPValue(number), "max": MCPValue(number),
             ],
             "required": ["id", "type"],
         ]
@@ -170,15 +174,15 @@ extension DahliaMCPServer {
                 "operations": [
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": MeetingCanvas.maximumOperations,
+                    "maxItems": MCPValue(MeetingCanvas.maximumOperations),
                     "items": [
                         "type": "object",
                         "properties": [
-                            "upsert": block,
+                            "upsert": MCPValue(block),
                             "after": ["type": "string"],
                             "before": ["type": "string"],
                             "delete": ["type": "string"],
-                            "title": ["type": "string", "maxLength": MeetingCanvas.maximumTitleLength],
+                            "title": ["type": "string", "maxLength": MCPValue(MeetingCanvas.maximumTitleLength)],
                         ],
                         "additionalProperties": false,
                     ],

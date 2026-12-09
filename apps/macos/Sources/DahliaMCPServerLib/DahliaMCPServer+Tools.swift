@@ -5,7 +5,7 @@ import Foundation
 extension DahliaMCPServer {
     // Keep tool names and their argument contracts together in this transport dispatch.
     // swiftlint:disable:next function_body_length
-    func executeScopedTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
+    func executeScopedTool(named name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
         switch name {
         case "query_meetings":
             try validate(arguments, allowedKeys: [
@@ -73,7 +73,7 @@ extension DahliaMCPServer {
             }
             let parent: ProjectParentUpdate = if !arguments.keys.contains("parent_project_id") {
                 .unchanged
-            } else if arguments["parent_project_id"] is NSNull {
+            } else if arguments["parent_project_id"] == .null {
                 .workspaceRoot
             } else {
                 try .project(requiredUUID(arguments, key: "parent_project_id"))
@@ -130,29 +130,30 @@ extension DahliaMCPServer {
             guard state.revision > 0 else { return toolError(code: "not_found", message: "This meeting has no Canvas yet.") }
             let blockID = try string(arguments, key: "block_id")
             let image = try CanvasImageRenderer.renderBlocking(state.canvas, blockID: blockID, format: format, pageURL: canvasPageURL)
-            var object: [String: Any] = [
-                "meeting_id": state.meetingID.uuidString.lowercased(), "revision": state.revision,
-                "width": image.width, "height": image.height, "scale": image.scale, "mime_type": image.mimeType,
+            var object: [String: MCPValue] = [
+                "meeting_id": MCPValue(state.meetingID.uuidString.lowercased()), "revision": MCPValue(state.revision),
+                "width": MCPValue(image.width), "height": MCPValue(image.height), "scale": MCPValue(image.scale),
+                "mime_type": MCPValue(image.mimeType),
             ]
-            if let blockID { object["block_id"] = blockID }
-            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            if let blockID { object["block_id"] = MCPValue(blockID) }
+            let data = try MCPValue.object(object).data()
             return [
                 "content": [
-                    ["type": "text", "text": String(decoding: data, as: UTF8.self)],
-                    ["type": "image", "data": image.data.base64EncodedString(), "mimeType": image.mimeType],
+                    ["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))],
+                    ["type": "image", "data": MCPValue(image.data.base64EncodedString()), "mimeType": MCPValue(image.mimeType)],
                 ],
-                "structuredContent": object,
+                "structuredContent": MCPValue(object),
                 "isError": false,
             ]
         case "update_meeting_canvas":
             try validate(arguments, allowedKeys: ["meeting_id", "operations"])
             let meetingID = try requiredUUID(arguments, key: "meeting_id")
-            guard let operations = arguments["operations"] as? [Any],
+            guard let operations = arguments["operations"]?.arrayValue,
                   (1 ... MeetingCanvas.maximumOperations).contains(operations.count) else {
                 throw ParameterError("operations must be an array of 1 to \(MeetingCanvas.maximumOperations) operations")
             }
             // Bounded before the write transaction, so a large update never holds the database the recording also writes.
-            let data = try JSONSerialization.data(withJSONObject: operations)
+            let data = try MCPValue.array(operations).data()
             guard data.count <= MeetingCanvas.maximumBytes else {
                 throw ParameterError("operations must be at most \(MeetingCanvas.maximumBytes) bytes; split the update")
             }
@@ -168,19 +169,23 @@ extension DahliaMCPServer {
     }
 
     /// Built by hand: the snake_case encoder would rename the Canvas's own keys.
-    func canvasResult(_ state: MeetingCanvasState, includesCanvas: Bool) throws -> [String: Any] {
-        var object: [String: Any] = [
-            "meeting_id": state.meetingID.uuidString.lowercased(),
-            "revision": state.revision,
-            "block_ids": state.canvas.blockIDs,
-            "canvas_url": MeetingCanvasLink.url(meetingID: state.meetingID).absoluteString,
+    func canvasResult(_ state: MeetingCanvasState, includesCanvas: Bool) throws -> [String: MCPValue] {
+        var object: [String: MCPValue] = [
+            "meeting_id": MCPValue(state.meetingID.uuidString.lowercased()),
+            "revision": MCPValue(state.revision),
+            "block_ids": MCPValue(state.canvas.blockIDs),
+            "canvas_url": MCPValue(MeetingCanvasLink.url(meetingID: state.meetingID).absoluteString),
         ]
-        if includesCanvas { object["canvas"] = try JSONSerialization.jsonObject(with: state.canvas.data()) }
-        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-        return ["content": [["type": "text", "text": String(decoding: data, as: UTF8.self)]], "structuredContent": object, "isError": false]
+        if includesCanvas { object["canvas"] = try JSONDecoder().decode(MCPValue.self, from: state.canvas.data()) }
+        let data = try MCPValue.object(object).data()
+        return [
+            "content": [["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))]],
+            "structuredContent": MCPValue(object),
+            "isError": false,
+        ]
     }
 
-    func queryMeetings(_ arguments: [String: Any]) throws -> MeetingQueryPage {
+    func queryMeetings(_ arguments: [String: MCPValue]) throws -> MeetingQueryPage {
         let limit = try integer(arguments, key: "limit") ?? 25
         return try store.queryMeetings(MeetingQuery(
             query: string(arguments, key: "query"),
@@ -196,7 +201,7 @@ extension DahliaMCPServer {
         ))
     }
 
-    func queryScreenshots(_ arguments: [String: Any]) throws -> ScreenshotTextQueryPage {
+    func queryScreenshots(_ arguments: [String: MCPValue]) throws -> ScreenshotTextQueryPage {
         let meetingID = try optionalUUID(arguments, key: "meeting_id")
         let from = try nonnegativeDouble(arguments, key: "from_elapsed_seconds")
         let to = try nonnegativeDouble(arguments, key: "to_elapsed_seconds")
@@ -216,7 +221,7 @@ extension DahliaMCPServer {
         ))
     }
 
-    func getMeetingTranscript(_ arguments: [String: Any]) throws -> TranscriptPage {
+    func getMeetingTranscript(_ arguments: [String: MCPValue]) throws -> TranscriptPage {
         let meetingID = try requiredUUID(arguments, key: "meeting_id")
         let from = try nonnegativeDouble(arguments, key: "from_elapsed_seconds")
         let to = try nonnegativeDouble(arguments, key: "to_elapsed_seconds")

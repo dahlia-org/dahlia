@@ -173,8 +173,8 @@ import Synchronization
             let lines = Lines()
             let server = try fixture.server(lines: lines)
             defer {
-                for id in [1, "1"] as [Any] {
-                    server.cancelEventStream(["requestId": id])
+                for id in [1, "1"] as [MCPValue] {
+                    server.cancelEventStream(["requestId": MCPValue(id)])
                 }
             }
             #expect(server.handleLine(Self.stream(1, meeting: fixture.meetingA1)) == nil)
@@ -224,7 +224,7 @@ import Synchronization
             let server = try fixture.server(lines: lines)
             defer {
                 for id in 100 ..< 100 + MCPEventStreams.maximumCount {
-                    server.cancelEventStream(["requestId": id])
+                    server.cancelEventStream(["requestId": MCPValue(id)])
                 }
             }
             func error(_ line: String) throws -> [String: Any] { try #require(Self.json(server.handleLine(line))["error"] as? [String: Any]) }
@@ -399,7 +399,7 @@ import Synchronization
             server.eventHeartbeatRange = 1 ... 60000
             defer {
                 for id in 1 ... 8 {
-                    server.cancelEventStream(["requestId": id])
+                    server.cancelEventStream(["requestId": MCPValue(id)])
                 }
                 blocked.release()
             }
@@ -436,7 +436,7 @@ import Synchronization
             server.eventHeartbeatRange = 1 ... 60000
             defer {
                 for id in 0 ..< 8 {
-                    server.cancelEventStream(["requestId": id])
+                    server.cancelEventStream(["requestId": MCPValue(id)])
                 }
                 blocked.release()
             }
@@ -445,7 +445,7 @@ import Synchronization
             }
             _ = try await lines.wait { _ in blocked.callCount == 4 }
             for id in 0 ..< 4 {
-                server.cancelEventStream(["requestId": id])
+                server.cancelEventStream(["requestId": MCPValue(id)])
             }
             for id in 4 ..< 8 {
                 _ = server.handleLine(Self.stream(id, meeting: fixture.meetingA1, heartbeatMs: 20))

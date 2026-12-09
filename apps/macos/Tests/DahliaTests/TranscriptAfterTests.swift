@@ -16,17 +16,17 @@ import Synchronization
         func workspaceReadsAllWorkspacesButCannotWidenExplicitScope() async throws {
             let fixture = try Fixture()
             let all = try DahliaMCPServer(databaseURL: fixture.databaseURL)
-            let listing = try all.executeTool(named: "list_workspaces", arguments: [:])
+            let listing = try all.executeTestTool(named: "list_workspaces", arguments: [:])
             let workspaces = try #require((listing["structuredContent"] as? [String: Any])?["workspaces"] as? [[String: Any]])
             #expect(workspaces.count == 2)
-            let result = try all.executeTool(named: "query_meetings", arguments: ["limit": 1])
+            let result = try all.executeTestTool(named: "query_meetings", arguments: ["limit": 1])
             #expect(((result["structuredContent"] as? [String: Any])?["workspaces"] as? [Any])?.count == 2)
             let first = TypeID.encode(fixture.firstMeetingID, as: .meeting)
             let other = TypeID.encode(fixture.otherWorkspaceMeetingID, as: .meeting)
             let unknown = TypeID.encode(UUID.v7(), as: .meeting)
             let wrongKind = TypeID.encode(fixture.firstMeetingID, as: .project)
             func batch(_ server: DahliaMCPServer, _ arguments: [String: Any]) throws -> (meetings: [String], errors: [[String: Any]]) {
-                let result = try #require(server.executeTool(named: "get_meetings", arguments: arguments)["structuredContent"] as? [String: Any])
+                let result = try #require(server.executeTestTool(named: "get_meetings", arguments: arguments)["structuredContent"] as? [String: Any])
                 let meetings = try #require(result["meetings"] as? [[String: Any]]).compactMap {
                     ($0["workspace"] as? [String: Any])?["id"] as? String
                 }
@@ -44,21 +44,21 @@ import Synchronization
                 ["meeting_ids": []], ["meeting_ids": [first, first]], ["meeting_ids": [1]],
                 ["meeting_ids": Array(repeating: first, count: 6)], ["meeting_ids": [first], "summary_format": "json"],
             ] {
-                #expect(throws: (any Error).self) { try all.executeTool(named: "get_meetings", arguments: invalid) }
+                #expect(throws: (any Error).self) { try all.executeTestTool(named: "get_meetings", arguments: invalid) }
             }
             let scoped = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID)
             #expect(throws: MeetingAccessError.workspaceNotFound) {
-                try scoped.executeTool(
+                try scoped.executeTestTool(
                     named: "get_meetings",
                     arguments: ["workspace_id": fixture.otherWorkspaceID.uuidString, "meeting_ids": [other]]
                 )
             }
             #expect(try batch(scoped, ["meeting_ids": [other]]).errors.first?["code"] as? String == "not_found")
-            #expect(throws: (any Error).self) { try all.executeTool(named: "query_meetings", arguments: ["cursor": "wrong"]) }
+            #expect(throws: (any Error).self) { try all.executeTestTool(named: "query_meetings", arguments: ["cursor": "wrong"]) }
             try await fixture.manager.dbQueue.write { try $0.execute(sql: "DELETE FROM workspaces") }
-            let empty = try all.executeTool(named: "list_workspaces", arguments: [:])
+            let empty = try all.executeTestTool(named: "list_workspaces", arguments: [:])
             #expect(((empty["structuredContent"] as? [String: Any])?["workspaces"] as? [Any])?.isEmpty == true)
-            #expect(throws: (any Error).self) { try all.executeTool(named: "query_meetings", arguments: ["unknown": "rejected"]) }
+            #expect(throws: (any Error).self) { try all.executeTestTool(named: "query_meetings", arguments: ["unknown": "rejected"]) }
 
         }
 
@@ -142,24 +142,24 @@ import Synchronization
         func workspaceWritesResolveIDsAndRejectCrossWorkspaceReferences() throws {
             let fixture = try Fixture()
             let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, allowsWrites: true)
-            #expect(throws: (any Error).self) { try server.executeTool(named: "create_project", arguments: ["name": "ambiguous"]) }
-            let created = try server.executeTool(
+            #expect(throws: (any Error).self) { try server.executeTestTool(named: "create_project", arguments: ["name": "ambiguous"]) }
+            let created = try server.executeTestTool(
                 named: "create_project",
                 arguments: ["name": "child", "parent_project_id": fixture.otherWorkspaceProjectID.uuidString]
             )
             #expect(created["isError"] as? Bool == false)
-            let explicit = try server.executeTool(
+            let explicit = try server.executeTestTool(
                 named: "create_project",
                 arguments: ["name": "root", "workspace_id": fixture.otherWorkspaceID.uuidString]
             )
             #expect(explicit["isError"] as? Bool == false)
-            let updated = try server.executeTool(
+            let updated = try server.executeTestTool(
                 named: "update_project",
                 arguments: ["project_id": fixture.otherWorkspaceProjectID.uuidString, "revision": 1, "description": "updated"]
             )
             #expect(updated["isError"] as? Bool == false)
             #expect(throws: (any Error).self) {
-                try server.executeTool(named: "update_project", arguments: [
+                try server.executeTestTool(named: "update_project", arguments: [
                     "project_id": fixture.otherWorkspaceProjectID.uuidString,
                     "revision": 2,
                     "parent_project_id": fixture.primaryProjectID.uuidString,
@@ -167,15 +167,18 @@ import Synchronization
             }
             let scoped = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
             #expect(throws: (any Error).self) {
-                try scoped.executeTool(named: "create_project", arguments: ["name": "outside", "workspace_id": fixture.otherWorkspaceID.uuidString])
+                try scoped.executeTestTool(
+                    named: "create_project",
+                    arguments: ["name": "outside", "workspace_id": fixture.otherWorkspaceID.uuidString]
+                )
             }
             #expect(throws: (any Error).self) {
-                try scoped.executeTool(
+                try scoped.executeTestTool(
                     named: "update_project",
                     arguments: ["project_id": fixture.otherWorkspaceProjectID.uuidString, "revision": 2, "name": "outside"]
                 )
             }
-            let tools = server.workspaceToolDefinitions.compactMap { $0["name"] as? String }
+            let tools = server.workspaceToolDefinitions.compactMap { $0["name"]?.stringValue }
             #expect(tools.contains("list_workspaces"))
             #expect(!tools.contains("get_live_transcript"))
             #expect(!tools.contains("list_live_meetings"))
@@ -197,7 +200,7 @@ import Synchronization
                     ready.continuation.finish()
                     return Data("{}".utf8)
                 })
-                let response = try server.executeTool(named: "get_meeting_transcript", arguments: [
+                let response = try server.executeTestTool(named: "get_meeting_transcript", arguments: [
                     "meeting_id": meetingID.uuidString, "after": token, "wait": true,
                 ])
                 return try JSONSerialization.data(withJSONObject: response)
@@ -238,7 +241,7 @@ import Synchronization
                 })
                 // Long enough for several empty polls, which must not repeat the access-time touch.
                 server.transcriptWaitTimeout = .milliseconds(800)
-                let result = try server.executeTool(named: "get_meeting_transcript", arguments: [
+                let result = try server.executeTestTool(named: "get_meeting_transcript", arguments: [
                     "meeting_id": meetingID.uuidString, "after": token, "wait": true,
                 ])
                 let content = result["structuredContent"] as? [String: Any]

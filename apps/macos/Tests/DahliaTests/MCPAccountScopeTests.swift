@@ -81,7 +81,7 @@ import GRDB
                 let workspaces = try listedWorkspaces(server)
                 #expect(Set(workspaces.compactMap { ($0["id"] as? String)?.lowercased() }) == Set(expectedIDs.map { $0.uuidString.lowercased() }))
                 #expect(workspaces.allSatisfy { $0["account_type"] as? String == "local" && $0["account_id"] as? String == "local" })
-                let grouped = try body(server.executeTool(named: "query_meetings", arguments: [:]))
+                let grouped = try body(server.executeTestTool(named: "query_meetings", arguments: [:]))
                 let groups = try #require(grouped["workspaces"] as? [[String: Any]])
                 #expect(Set(groups.compactMap { $0["workspace_id"] as? String }) == Set(expectedIDs.map { $0.uuidString.lowercased() }))
             }
@@ -109,7 +109,7 @@ import GRDB
             }
             let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
             let outside = TypeID.encode(fixture.otherWorkspaceMeetingID, as: .meeting)
-            let detail = try server.executeTool(
+            let detail = try server.executeTestTool(
                 named: "get_meetings",
                 arguments: ["meeting_ids": [TypeID.encode(fixture.firstMeetingID, as: .meeting), outside]]
             )
@@ -119,11 +119,11 @@ import GRDB
             #expect(errors.count == 1 && errors.first?["id"] as? String == outside && errors.first?["code"] as? String == "not_found")
             for tool in ["get_meeting_transcript", "query_screenshots"] {
                 #expect(throws: MeetingAccessError.meetingNotFound) {
-                    try server.executeTool(named: tool, arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
+                    try server.executeTestTool(named: tool, arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
                 }
             }
             // A screenshot outside the account is reported as not found, like a missing one, without failing the call.
-            let screenshots = try server.executeTool(
+            let screenshots = try server.executeTestTool(
                 named: "get_screenshots",
                 arguments: ["screenshot_ids": [fixture.otherWorkspaceScreenshotID.uuidString, fixture.firstScreenshotID.uuidString]]
             )
@@ -133,26 +133,26 @@ import GRDB
             ])
             #expect((screenshotList["errors"] as? [[String: Any]])?.first?["error"] as? String == "not_found")
             #expect(throws: MeetingAccessError.projectNotFound) {
-                try server.executeTool(named: "get_project", arguments: ["project_id": fixture.otherWorkspaceProjectID.uuidString])
+                try server.executeTestTool(named: "get_project", arguments: ["project_id": fixture.otherWorkspaceProjectID.uuidString])
             }
             for tool in ["query_meetings", "query_projects", "query_screenshots"] {
                 #expect(throws: MeetingAccessError.workspaceNotFound) {
-                    try server.executeTool(named: tool, arguments: ["workspace_id": fixture.otherWorkspaceID.uuidString])
+                    try server.executeTestTool(named: tool, arguments: ["workspace_id": fixture.otherWorkspaceID.uuidString])
                 }
             }
             for arguments: [String: Any] in [
                 ["workspace_id": fixture.otherWorkspaceID.uuidString, "name": "Forbidden"],
                 ["parent_project_id": fixture.otherWorkspaceProjectID.uuidString, "name": "Forbidden"],
             ] {
-                #expect(throws: (any Error).self) { try server.executeTool(named: "create_project", arguments: arguments) }
+                #expect(throws: (any Error).self) { try server.executeTestTool(named: "create_project", arguments: arguments) }
             }
             #expect(throws: (any Error).self) {
-                try server.executeTool(named: "update_meeting_summary", arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
+                try server.executeTestTool(named: "update_meeting_summary", arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
             }
             let arguments = ["workspace_id": fixture.primaryWorkspaceID.uuidString, "name": "Allowed"]
             let readOnly = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID)
-            #expect(throws: MeetingAccessError.writeAccessRequired) { try readOnly.executeTool(named: "create_project", arguments: arguments) }
-            let created = try server.executeTool(named: "create_project", arguments: arguments)
+            #expect(throws: MeetingAccessError.writeAccessRequired) { try readOnly.executeTestTool(named: "create_project", arguments: arguments) }
+            let created = try server.executeTestTool(named: "create_project", arguments: arguments)
             #expect(created["isError"] as? Bool == false)
         }
 
@@ -199,7 +199,7 @@ import GRDB
         }
 
         private func listedWorkspaces(_ server: DahliaMCPServer) throws -> [[String: Any]] {
-            try #require(body(server.executeTool(named: "list_workspaces", arguments: [:]))["workspaces"] as? [[String: Any]])
+            try #require(body(server.executeTestTool(named: "list_workspaces", arguments: [:]))["workspaces"] as? [[String: Any]])
         }
     }
 #endif
