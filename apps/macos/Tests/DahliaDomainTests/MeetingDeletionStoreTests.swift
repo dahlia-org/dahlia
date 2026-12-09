@@ -127,6 +127,85 @@
             #expect(!FileManager.default.fileExists(atPath: fixture.audio.path))
         }
 
+        @Test(arguments: [false, true])
+        func unavailableWorkspaceVolumeRetainsPlanUntilItReturns(committed: Bool) throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let volume = fixture.root.appending(path: "workspace-volume")
+            let offline = fixture.root.appending(path: "offline-volume")
+            try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+            let original = volume.appending(path: "legacy.caf")
+            try fixture.bytes.write(to: original)
+            let staged = try fixture.interruptExternalStaging(original: original, committed: committed)
+            try FileManager.default.moveItem(at: volume, to: offline)
+            let recovery = {
+                try RecordingAudioDeletionJournal.recover(database: fixture.database, managedRootURL: fixture.root) { _ in
+                    throw RecordingAudioStoreError.storageUnavailable
+                }
+            }
+            if committed {
+                try recovery()
+            } else {
+                #expect(throws: RecordingAudioStoreError.storageUnavailable, performing: recovery)
+            }
+            let journalRoot = fixture.root.appending(path: ".parent-deletions")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: journalRoot.path).count == 1)
+            try FileManager.default.moveItem(at: offline, to: volume)
+            try RecordingAudioDeletionJournal.recover(database: fixture.database, managedRootURL: fixture.root)
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+            #expect(FileManager.default.fileExists(atPath: original.path) == !committed)
+            if !committed { #expect(try Data(contentsOf: original) == fixture.bytes) }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: journalRoot.path).isEmpty)
+        }
+
+        @Test
+        func recoveryRetainsPlanIfVolumeDisappearsDuringIO() throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            _ = try fixture.interruptDeletion(committed: false)
+            var checks = 0
+            #expect(throws: RecordingAudioStoreError.storageUnavailable) {
+                try RecordingAudioDeletionJournal.recover(database: fixture.database, managedRootURL: fixture.root) { _ in
+                    checks += 1
+                    if checks == 2 { throw RecordingAudioStoreError.storageUnavailable }
+                }
+            }
+            #expect(checks == 2)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.appending(path: ".parent-deletions").path).count == 1)
+            try RecordingAudioDeletionJournal.recover(database: fixture.database, managedRootURL: fixture.root)
+            #expect(try Data(contentsOf: fixture.audio) == fixture.bytes)
+        }
+
+        @Test
+        func inProcessCleanupAlsoRetainsPlanForUnavailableVolume() throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let files = try BatchAudioCleanupService.planFiles([.init(baseURL: fixture.root, relativePath: fixture.segment.finalRelativePath)])
+            let journal = try RecordingAudioDeletionJournal(
+                meetingIds: [fixture.meeting.id],
+                sessions: [],
+                files: files,
+                managedRootURL: fixture.root
+            )
+            #expect(throws: RecordingAudioStoreError.storageUnavailable) {
+                try journal.remove { _ in throw RecordingAudioStoreError.storageUnavailable }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.appending(path: ".parent-deletions").path).count == 1)
+            try journal.remove()
+        }
+
+        @Test
+        func recordedVolumeRejectsAReplacementWithDifferentIdentity() throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let volume = try RecordingAudioDeletionJournal.Volume(containing: fixture.root)
+            try volume.validate()
+            let replacement = try JSONDecoder().decode(RecordingAudioDeletionJournal.Volume.self, from: JSONSerialization.data(withJSONObject: [
+                "url": volume.url.absoluteString, "uuid": UUID().uuidString,
+            ]))
+            #expect(throws: RecordingAudioStoreError.storageUnavailable) { try replacement.validate() }
+        }
+
         private struct Fixture: Sendable {
             let root: URL
             let database: DatabaseEngine
@@ -176,6 +255,17 @@
                     }
                 }
                 return staged
+            }
+
+            func interruptExternalStaging(original: URL, committed: Bool) throws -> URL {
+                let files = try BatchAudioCleanupService.planFiles([
+                    .init(baseURL: original.deletingLastPathComponent(), relativePath: original.lastPathComponent),
+                ])
+                let journal = try RecordingAudioDeletionJournal(meetingIds: [meeting.id], sessions: [], files: files, managedRootURL: root)
+                defer { withExtendedLifetime(journal) {} }
+                try BatchAudioCleanupService.stagePlannedFiles(files)
+                if committed { try database.dbQueue.write { try MeetingRecord.deleteOne($0, key: meeting.id) } }
+                return try #require(files.first).stagedURL
             }
 
             func interruptPartialStaging(second: URL) throws -> URL {

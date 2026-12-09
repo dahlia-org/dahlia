@@ -5,12 +5,40 @@ import GRDB
 
 /// Written before the first rename, so SQLite remains the commit decision after process exit.
 struct RecordingAudioDeletionJournal: Sendable {
-    private struct Plan: Codable {
+    struct Volume: Codable, Hashable, Sendable {
+        let url: URL
+        let uuid: String?
+
+        init(containing file: URL) throws {
+            var file = file
+            file.removeAllCachedResourceValues()
+            guard var volume = try file.resourceValues(forKeys: [.volumeURLKey]).volume else {
+                throw RecordingAudioStoreError.storageUnavailable
+            }
+            volume.removeAllCachedResourceValues()
+            url = volume.standardizedFileURL
+            uuid = try volume.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
+        }
+
+        func validate() throws {
+            // An unmounted volume's directory can still exist on its parent filesystem.
+            guard try Self(containing: url) == self else { throw RecordingAudioStoreError.storageUnavailable }
+        }
+    }
+
+    private struct Plan: Codable, Sendable {
         let meetingIds: Set<UUID>
         let sessions: [RecordingAudioFileLease.Session]
         let files: [BatchAudioCleanupService.StagedFile]
+        let volumes: Set<Volume>
+
+        func remove(at directory: URL, validateVolume: (Volume) throws -> Void) throws {
+            try volumes.forEach(validateVolume)
+            try FileManager.default.removeItem(at: directory)
+        }
     }
 
+    private let plan: Plan
     private let directory: URL
     private let lock: AdvisoryFileLock
 
@@ -22,16 +50,25 @@ struct RecordingAudioDeletionJournal: Sendable {
     ) throws {
         directory = Self.root(managedRootURL).appending(path: UUID().uuidString, directoryHint: .isDirectory)
         lock = try AdvisoryFileLock.acquire(at: directory.appending(path: ".lease"))
-        let plan = Plan(meetingIds: meetingIds, sessions: sessions, files: files)
+        let volumes = try Set(files.map { try Volume(containing: $0.originalURL.deletingLastPathComponent()) })
+        plan = Plan(meetingIds: meetingIds, sessions: sessions, files: files, volumes: volumes)
         try JSONEncoder().encode(plan).write(to: directory.appending(path: "plan.json"), options: .atomic)
     }
 
-    func remove() throws {
-        defer { withExtendedLifetime(lock) {} }
-        try FileManager.default.removeItem(at: directory)
+    func validateVolumes() throws {
+        try plan.volumes.forEach { try $0.validate() }
     }
 
-    static func recover(database: any WriteDatabase, managedRootURL: URL) throws {
+    func remove(validateVolume: (Volume) throws -> Void = { try $0.validate() }) throws {
+        defer { withExtendedLifetime(lock) {} }
+        try plan.remove(at: directory, validateVolume: validateVolume)
+    }
+
+    static func recover(
+        database: any WriteDatabase,
+        managedRootURL: URL,
+        validateVolume: (Volume) throws -> Void = { try $0.validate() }
+    ) throws {
         let root = root(managedRootURL)
         let directories: [URL]
         do {
@@ -63,14 +100,16 @@ struct RecordingAudioDeletionJournal: Sendable {
             }
             if hasSurvivingMeeting {
                 // Restore must succeed before ordinary reconciliation can inspect the original paths.
+                try plan.volumes.forEach(validateVolume)
                 try BatchAudioCleanupService.restoreStagedFiles(plan.files)
-                try FileManager.default.removeItem(at: directory)
+                try plan.remove(at: directory, validateVolume: validateVolume)
             } else {
                 do {
+                    try plan.volumes.forEach(validateVolume)
                     try BatchAudioCleanupService.discardStagedFiles(plan.files)
-                    try FileManager.default.removeItem(at: directory)
+                    try plan.remove(at: directory, validateVolume: validateVolume)
                 } catch {
-                    AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(error)")
+                    AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(AppLogger.fields(error))")
                 }
             }
         }

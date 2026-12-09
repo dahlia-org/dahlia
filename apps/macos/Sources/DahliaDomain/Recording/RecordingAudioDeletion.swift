@@ -56,6 +56,7 @@ struct RecordingAudioDeletion: Sendable {
         journal = try RecordingAudioDeletionJournal(
             meetingIds: meetingIds, sessions: sessions, files: files, managedRootURL: managedRootURL
         )
+        try journal.validateVolumes()
         try BatchAudioCleanupService.stagePlannedFiles(files)
     }
 
@@ -64,6 +65,7 @@ struct RecordingAudioDeletion: Sendable {
         restoreFiles: ([BatchAudioCleanupService.StagedFile]) throws -> Void = BatchAudioCleanupService.restoreStagedFiles
     ) throws -> Never {
         do {
+            try journal.validateVolumes()
             try restoreFiles(files)
             try journal.remove()
         } catch {
@@ -77,17 +79,18 @@ struct RecordingAudioDeletion: Sendable {
     ) {
         defer { withExtendedLifetime(lease) {} }
         do {
+            try journal.validateVolumes()
             try BatchAudioCleanupService.discardStagedFiles(files, removeItem: removeItem)
             try journal.remove()
         } catch {
             // The database already committed; retain the journal for startup cleanup.
-            AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(error)")
+            AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(AppLogger.fields(error))")
             return
         }
         do {
             try removeEmptySessionDirectories()
         } catch {
-            AppLogger(category: "RecordingAudioDeletion").error("Could not remove empty recording directories: \(error)")
+            AppLogger(category: "RecordingAudioDeletion").error("Could not remove empty recording directories: \(AppLogger.fields(error))")
         }
     }
 
