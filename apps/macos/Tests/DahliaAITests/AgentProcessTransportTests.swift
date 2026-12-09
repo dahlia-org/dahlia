@@ -75,6 +75,23 @@ import Foundation
         }
 
         @Test
+        func abnormalExitPreservesTheBoundedEndOfLargeStderr() async throws {
+            let transport = try AgentProcessTransport(
+                executableURL: URL(filePath: "/bin/sh"),
+                arguments: ["-c", "printf '%065536d stderr-tail' 0 >&2; exit 7"]
+            )
+            do {
+                _ = try await transport.receiveLine()
+                Issue.record("Expected process exit")
+            } catch let PiRuntimeError.processExited(detail) {
+                let tail = try #require(detail)
+                #expect(tail.hasSuffix("stderr-tail"))
+                #expect(tail.utf8.count == 16 * 1024)
+            }
+            await transport.close()
+        }
+
+        @Test
         func delayedActorDrainPreservesOneThousandDeltaLinesWithinOneReadWindow() async throws {
             let gate = AgentOutputReadTestGate()
             let transport = try AgentProcessTransport(

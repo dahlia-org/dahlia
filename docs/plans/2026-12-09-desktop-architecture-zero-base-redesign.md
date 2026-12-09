@@ -341,7 +341,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 | 検証 | 結果 |
 | --- | --- |
-| 全 Swift テスト（parallelization width 4、計測点追加後） | 3,516 tests / 471 suites、86.257秒、全通過 |
+| 全 Swift テスト（parallelization width 4、DB 起動責務移設・stdio 修正後） | 3,517 tests / 471 suites、88.698秒、全通過 |
 | 応答性スクリプト | 479 tests / 55 suites、8.545秒、全通過 |
 | lint / architecture policy | 通過（policy 15 tests を含む） |
 | ドキュメント検査 | 153 Markdown files、通過 |
@@ -374,7 +374,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 起動中の `PreferencesInvalidated` は26件。未設定の空プロファイル1回だけでは通常操作・録音中の頻度を判定できない。文書編集・要約・chat の区間はこの起動では発火しておらず、0 ms と扱わない。
 
-**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と非 UI サービス移設は未完了。Phase 2〜6 は未着手であり、この検証表は全計画の完了を意味しない。
+**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と非 UI サービス移設は未完了。Phase 4 の stdio 修正は下記のとおり先行対応した。それ以外の Phase 2〜6 は未着手であり、この検証表は全計画の完了を意味しない。
 
 ---
 
@@ -444,6 +444,8 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 ---
 
 ### Phase 4: 実測ベースの God Object 解体・型安全化・IPC 改善
+
+**先行対応済み**: 全体テストで異常終了した子プロセスの stderr 取りこぼしを確認した。`AgentProcessTransport` がチャンクごとに Task を作ると EOF が本文の前に actor へ届くため、DispatchIO の直列コールバック内で最大16 KiBの末尾と終了状態を同期して保持する方式へ変更した。待ち時間は延長していない。64 KiB以上の stderr の末尾保持を回帰テストへ追加し、transport の15 tests と全体3,517 tests が通過した。その他の God Object / IPC 再設計は未完了。
 
 - **目的**: Phase 0 の計測結果を踏まえ、共有 Actor 競合・SwiftUI 再評価・MCP 動的辞書・IPC 同期スレッド待機を改善する。
 - **具体的な変更**:
