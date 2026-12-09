@@ -15,6 +15,8 @@ struct PreparedAppDatabase: Sendable {
         preferences: PreferencesStore,
         onPhase: @escaping @MainActor @Sendable (AppStartupModel.Phase) -> Void
     ) async throws -> Self {
+        let interval = ApplicationDiagnostics.performance.beginInterval("PrepareAppDatabase")
+        defer { ApplicationDiagnostics.performance.endInterval("PrepareAppDatabase", interval) }
         let (database, restoreOutcome) = try await AppStartupModel.prepareDatabase(preferences: preferences, onPhase: onPhase)
         try await SingleAccountMigration.runAtLaunch(dbQueue: database.dataStore, preferences: preferences.access)
         let connections = try DatabricksOAuthStorage.local(database: { database.dataStore }).loadConnections()

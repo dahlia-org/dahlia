@@ -11,7 +11,7 @@ import Foundation
     @MainActor
     struct InstructionRepositoryTests {
         @Test
-        func createUpdateDeleteAndFilterInstructionsByWorkspace() throws {
+        func createUpdateDeleteAndFilterInstructionsByWorkspace() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let repository = MeetingRepository(dbQueue: database.dbQueue)
             let firstWorkspace = WorkspaceRecord(
@@ -31,12 +31,12 @@ import Foundation
             try repository.insertWorkspace(firstWorkspace)
             try repository.insertWorkspace(secondWorkspace)
 
-            let created = try repository.createInstruction(
+            let created = try await repository.createInstruction(
                 workspaceId: firstWorkspace.id,
                 name: "customer_meeting",
                 content: AppPreferences.defaultSummaryPrompt
             )
-            _ = try repository.createInstruction(
+            _ = try await repository.createInstruction(
                 workspaceId: secondWorkspace.id,
                 name: "internal_sync",
                 content: "# Output Format\n- Internal only"
@@ -45,7 +45,7 @@ import Foundation
             #expect(try repository.fetchInstructions(workspaceId: firstWorkspace.id).map(\.id) == [created.id])
             #expect(created.content == AppPreferences.defaultSummaryPrompt)
 
-            try repository.updateInstruction(
+            try await repository.updateInstruction(
                 id: created.id,
                 name: "customer_followup",
                 content: "# Output Format\n- Updated"
@@ -56,7 +56,7 @@ import Foundation
             #expect(updated.name == "customer_followup")
             #expect(updated.content.contains("Updated"))
 
-            try repository.deleteInstruction(id: created.id)
+            try await repository.deleteInstruction(id: created.id)
             #expect(try repository.fetchInstruction(id: created.id) == nil)
             #expect(try repository.fetchInstructions(workspaceId: firstWorkspace.id).isEmpty)
             #expect(try repository.fetchInstructions(workspaceId: secondWorkspace.id).count == 1)

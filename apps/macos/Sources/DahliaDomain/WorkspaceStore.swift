@@ -151,7 +151,7 @@ package struct WorkspaceStore: Sendable {
         try dbQueue.write { try Self.deleteWorkspaceRows(id: id, in: $0) }
     }
 
-    private static func deleteWorkspaceRows(id: UUID, in db: Database) throws {
+    static func deleteWorkspaceRows(id: UUID, in db: Database) throws {
         let projects = try ProjectRecord.fetchResolvedAll(workspaceId: id, in: db)
             .sorted {
                 $0.path.split(separator: "/").count > $1.path.split(separator: "/").count

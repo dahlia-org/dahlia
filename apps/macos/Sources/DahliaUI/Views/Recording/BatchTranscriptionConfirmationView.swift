@@ -13,7 +13,7 @@ package struct BatchTranscriptionConfirmationView: View {
     package let processingMethod: RecordingProcessingMethod?
     package let isRetranscription: Bool
     package let allowsRecordedLanguageSelection: Bool
-    package let onStart: (BatchTranscriptionLanguageSelection, Bool, SummaryGenerationOptions, UUID?) -> String?
+    package let onStart: (BatchTranscriptionLanguageSelection, Bool, SummaryGenerationOptions, UUID?) async -> String?
     package let onPostpone: () -> Void
 
     @State private var languageSelection: BatchTranscriptionLanguageSelection
@@ -21,6 +21,7 @@ package struct BatchTranscriptionConfirmationView: View {
     @State private var summaryDetailLevel: SummaryDetailLevel?
     @State private var exportBatchSummaryToWorkspace: Bool
     @State private var selectedProjectId: UUID?
+    @State private var isStarting = false
     @State private var errorMessage: String?
 
     package init(
@@ -37,7 +38,7 @@ package struct BatchTranscriptionConfirmationView: View {
         summaryGenerationOptions: SummaryGenerationOptions,
         isRetranscription: Bool,
         processingMethod: RecordingProcessingMethod? = nil,
-        onStart: @escaping (BatchTranscriptionLanguageSelection, Bool, SummaryGenerationOptions, UUID?) -> String?,
+        onStart: @escaping (BatchTranscriptionLanguageSelection, Bool, SummaryGenerationOptions, UUID?) async -> String?,
         onPostpone: @escaping () -> Void
     ) {
         _viewModel = Bindable(wrappedValue: viewModel)
@@ -86,6 +87,7 @@ package struct BatchTranscriptionConfirmationView: View {
                 processingMethod: processingMethod,
                 isRetranscription: isRetranscription
             )
+            .disabled(isStarting)
 
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
@@ -101,6 +103,7 @@ package struct BatchTranscriptionConfirmationView: View {
             HStack {
                 Spacer()
                 Button(L10n.later, action: onPostpone)
+                    .disabled(isStarting)
                     .keyboardShortcut(.cancelAction)
                 if isRetranscription {
                     Button(L10n.retranscribe, action: startTranscription)
@@ -110,6 +113,7 @@ package struct BatchTranscriptionConfirmationView: View {
                     Button(processingMethod != nil ? L10n.startProcessing : L10n.startTranscription, action: startTranscription)
                         .buttonStyle(.dahlia(.primary))
                         .keyboardShortcut(.defaultAction)
+                        .disabled(isStarting)
                         .disabled(isStartDisabled)
                 }
             }
@@ -137,7 +141,7 @@ package struct BatchTranscriptionConfirmationView: View {
     }
 
     private var isStartDisabled: Bool {
-        Self.startDisabled(
+        isStarting || Self.startDisabled(
             processingMethod: processingMethod,
             languageSelection: languageSelection,
             automaticLanguageLocales: automaticLanguageLocales,
@@ -160,12 +164,17 @@ package struct BatchTranscriptionConfirmationView: View {
             exportOptions: SummaryExportOptions(exportsToWorkspace: exportBatchSummaryToWorkspace),
             detailLevel: summaryDetailLevel
         )
-        errorMessage = onStart(
-            languageSelection,
-            !isRetranscription && (processingMethod != nil || generateSummaryAfterBatchTranscription),
-            isRetranscription ? .manual : summaryOptions,
-            selectedProjectId
-        )
+        guard !isStarting else { return }
+        isStarting = true
+        Task {
+            defer { isStarting = false }
+            errorMessage = await onStart(
+                languageSelection,
+                !isRetranscription && (processingMethod != nil || generateSummaryAfterBatchTranscription),
+                isRetranscription ? .manual : summaryOptions,
+                selectedProjectId
+            )
+        }
     }
 
     private func persistSummaryPreferencesIfNeeded() {

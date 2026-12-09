@@ -217,6 +217,7 @@ package final class DocumentCoreWorker: @unchecked Sendable {
     }
 
     private func run() {
+        let initialization = ApplicationDiagnostics.performance.beginInterval("DocumentCoreInitialization")
         let context = JSContext()!
         let random: @convention(block) (Int) -> [UInt8]? = { count in
             guard (0 ... 65536).contains(count) else { return nil }
@@ -266,6 +267,7 @@ package final class DocumentCoreWorker: @unchecked Sendable {
             context.evaluateScript(source)
         }
         let entry = context.objectForKeyedSubscript("DahliaDocuments")?.objectForKeyedSubscript("run")
+        ApplicationDiagnostics.performance.endInterval("DocumentCoreInitialization", initialization)
         while true {
             condition.lock()
             while mailbox.isEmpty, !stopped {

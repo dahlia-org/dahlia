@@ -5,6 +5,7 @@ import SwiftUI
 private struct SummaryGenerationConfirmationPresentationModifier: ViewModifier {
     @Environment(PiApplicationServices.self) private var pi
     @Environment(AppSettings.self) private var settings
+    @State private var isGenerating = false
     @Binding var isPresented: Bool
     @Bindable var viewModel: RecordingStore
     package var sidebarViewModel: SidebarViewModel
@@ -52,7 +53,10 @@ private struct SummaryGenerationConfirmationPresentationModifier: ViewModifier {
         )
     }
 
-    private func generate(options: SummaryGenerationOptions, projectID: UUID?) -> String? {
+    private func generate(options: SummaryGenerationOptions, projectID: UUID?) async -> String? {
+        guard !isGenerating else { return nil }
+        isGenerating = true
+        defer { isGenerating = false }
         if isBulk {
             viewModel.summaries.triggerManualSummaries(
                 meetingIds: meetingIDs,
@@ -62,12 +66,13 @@ private struct SummaryGenerationConfirmationPresentationModifier: ViewModifier {
             )
             return nil
         }
-        if let error = viewModel.details.assignCurrentMeetingProject(projectID) { return error }
+        if let error = await viewModel.details.assignCurrentMeetingProject(projectID) { return error }
         guard !viewModel.summaries.triggerManualSummary(options: options) else { return nil }
         return viewModel.summaries.isSummaryGenerating ? nil : L10n.summaryGenerationFailed
     }
 
     private func dismiss() {
+        guard !isGenerating else { return }
         isPresented = false
     }
 }

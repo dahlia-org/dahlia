@@ -544,8 +544,8 @@ import GRDB
             let finalURL = fixture.managedRootURL.appending(path: ready.finalRelativePath)
             let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
 
-            #expect(throws: RecordingAudioStoreError.invalidState) {
-                try repository.deleteMeeting(id: fixture.meeting.id)
+            await #expect(throws: RecordingAudioStoreError.invalidState) {
+                try await repository.deleteMeeting(id: fixture.meeting.id)
             }
             #expect(FileManager.default.fileExists(atPath: finalURL.path))
             #expect(try repository.fetchMeeting(id: fixture.meeting.id) != nil)

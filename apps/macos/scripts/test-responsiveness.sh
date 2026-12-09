@@ -12,6 +12,7 @@ if [[ -z "${DEVELOPER_DIR:-}" ]] \
 fi
 
 suites=(
+    meetingMoveResolvesFilesOffMainActor # project mutations never resolve files on MainActor
     DraftMeetingTests                    # navigation cannot discard accepted asynchronous note edits
     MeetingEditQueueTests                 # failed snapshots retry without overwriting newer edits
     AgentLearningTests                  # bounded settings previews preserve the complete learning ledger

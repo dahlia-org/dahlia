@@ -143,7 +143,7 @@ package struct AppPresentation {
                 isRetranscription: confirmation.isRetranscription,
                 processingMethod: confirmation.processingMethod,
                 onStart: { languageSelection, generatesSummary, summaryOptions, projectId in
-                    if let error = viewModel.batch.assignPendingBatchTranscriptionProject(projectId) {
+                    if let error = await viewModel.batch.assignPendingBatchTranscriptionProject(projectId) {
                         return error
                     }
                     viewModel.batch.confirmBatchTranscription(

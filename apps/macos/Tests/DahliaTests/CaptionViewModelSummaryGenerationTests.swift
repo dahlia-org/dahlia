@@ -673,7 +673,7 @@ import Synchronization
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.details.assignCurrentMeetingProject(project.id) == nil)
+            #expect(await viewModel.details.assignCurrentMeetingProject(project.id) == nil)
             viewModel.summaries.triggerManualSummary(options: options)
             try await runner.waitForCallCount(1)
 
@@ -729,13 +729,13 @@ import Synchronization
                 exportOptions: SummaryExportOptions(exportsToWorkspace: true)
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(viewModel.details.assignCurrentMeetingProject(project.id) == nil)
+            #expect(await viewModel.details.assignCurrentMeetingProject(project.id) == nil)
             #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
 
             let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
             let service = ProjectWorkspaceService(repository: repository, workspace: fixture.workspace)
-            _ = try service.renameProject(id: project.id, newName: "Renamed")
+            _ = try await service.renameProject(id: project.id, newName: "Renamed")
             runner.complete(meetingID: fixture.first.id, title: "Summary")
 
             #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
@@ -807,7 +807,7 @@ import Synchronization
 
             let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.projectSelection == .unavailable)
-            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(nil) == nil)
+            #expect(await viewModel.batch.assignPendingBatchTranscriptionProject(nil) == nil)
         }
 
         @Test
@@ -1588,9 +1588,9 @@ import Synchronization
             #expect(projectSelection.selectedProjectId == nil)
             #expect(projectSelection.errorMessage == nil)
 
-            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(.v7()) != nil)
+            #expect(await viewModel.batch.assignPendingBatchTranscriptionProject(.v7()) != nil)
             #expect(try original.projectId(for: original.first.id) == nil)
-            #expect(viewModel.batch.assignPendingBatchTranscriptionProject(project.id) == nil)
+            #expect(await viewModel.batch.assignPendingBatchTranscriptionProject(project.id) == nil)
             #expect(try original.projectId(for: original.first.id) == project.id)
             #expect(viewModel.details.currentMeetingId == destination.first.id)
             #expect(viewModel.details.currentProjectId == nil)

@@ -155,7 +155,8 @@ Desktop のスクリーンショット本体は Application Support の共通フ
 表示・解析・書き出しは `ScreenshotContentProvider` が移行待ちの旧 BLOB と共通ファイルを解決する。
 一覧用 `thumb_480`（長辺最大480px）、`thumb_1280`（1280px）、プレビュー用 `thumb_1568`（1568px）、`thumb_1920`（1920px）は Node Server が要求時に生成し Volume に永続化する。生成非対応の環境は variant を広告しない。Web の画像リンクは1568px版を開き、原寸リンクも提供する。Desktop はスクリーンショットを長辺1568px以下の WebP で保存し（それ以前のローカル画像は起動後に一度だけ変換する）、要約・OCR・キャプション・MCP には保存済み画像をそのまま渡す。要約前のスクリーンショット選別だけは長辺480pxに縮小して渡す。チャットの添付画像は1280px上限を使う。
 MCP の本文・画像の cache miss は同梱 helper 用 broker でアプリの共通 provider に取得を依頼する。
-`files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。
+`files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。索引は WAL と5秒の busy timeout を使い、読み取り専用ヘルパーと書き込みを並行実行する。
+会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して音声を同一ボリューム内へ退避し、親レコードの DB commit 後に破棄する。DB 失敗時は元のパスへ復元し、復元失敗も明示する。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
 Desktop は Dahlia Server と同期しない（2026-11-23 にユーザーが承認して削除した）。Server を正本とする Web の同期は Server 側に残る。
 Server 側の契約は [同期の仕様](docs/spec/shared/sync.md) を参照する。
 

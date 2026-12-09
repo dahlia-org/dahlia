@@ -2,11 +2,10 @@ import DahliaFoundation
 import Darwin
 import Foundation
 
-@MainActor
-package final class ProjectWorkspaceService {
-    package typealias TrashHandler = @MainActor (URL) throws -> URL
+package final class ProjectWorkspaceService: Sendable {
+    package typealias TrashHandler = @Sendable (URL) throws -> URL
     package typealias SummaryFileResolver = @Sendable (String?, URL) throws -> URL?
-    package typealias StagedAudioRestorer = @MainActor ([BatchAudioCleanupService.StagedFile]) throws -> Void
+    package typealias StagedAudioRestorer = @Sendable ([BatchAudioCleanupService.StagedFile]) throws -> Void
 
     private struct TrashedSummary {
         package let originalURL: URL
@@ -22,7 +21,7 @@ package final class ProjectWorkspaceService {
     private nonisolated let repository: MeetingRepository
     private nonisolated let workspace: WorkspaceRecord
     private let managedAudioRootURL: URL
-    private let fileManager: FileManager
+    private var fileManager: FileManager { .default }
     private let trashHandler: TrashHandler
     private nonisolated let summaryFileResolver: SummaryFileResolver
     private let stagedAudioRestorer: StagedAudioRestorer
@@ -31,7 +30,6 @@ package final class ProjectWorkspaceService {
         repository: MeetingRepository,
         workspace: WorkspaceRecord,
         managedAudioRootURL: URL = BatchAudioStorage.managedRootURL,
-        fileManager: FileManager = .default,
         trashHandler: @escaping TrashHandler = ProjectWorkspaceService.moveToTrash,
         summaryFileResolver: @escaping SummaryFileResolver = ProjectDomainService.resolveSummaryFile,
         stagedAudioRestorer: @escaping StagedAudioRestorer = BatchAudioCleanupService.restoreStagedFiles
@@ -44,19 +42,32 @@ package final class ProjectWorkspaceService {
         self.repository = repository
         self.workspace = workspace
         self.managedAudioRootURL = managedAudioRootURL
-        self.fileManager = fileManager
         self.trashHandler = trashHandler
         self.summaryFileResolver = summaryFileResolver
         self.stagedAudioRestorer = stagedAudioRestorer
     }
 
+    @concurrent
+    package static func assignMeetingProject(
+        id: UUID, toProjectId: UUID?, repository: MeetingRepository
+    ) async throws -> (workspace: WorkspaceRecord, project: ProjectRecord?)? {
+        guard let meeting = try repository.fetchMeeting(id: id),
+              let workspace = try repository.fetchAllWorkspaces().first(where: { $0.id == meeting.workspaceId }) else { return nil }
+        if meeting.projectId != toProjectId {
+            try ProjectDomainService(repository: repository.projectStore, workspace: workspace)
+                .moveMeeting(id: id, toProjectId: toProjectId)
+        }
+        return try (workspace, toProjectId.flatMap(repository.fetchProject(id:)))
+    }
+
+    @concurrent
     package func createProject(
         name: String,
         parentProjectId: UUID?,
         projectType: ProjectType? = nil,
         description: String = "",
         appearance: ProjectAppearance? = nil
-    ) throws -> ProjectRecord {
+    ) async throws -> ProjectRecord {
         try domain.createProject(
             name: name,
             parentProjectId: parentProjectId,
@@ -66,31 +77,35 @@ package final class ProjectWorkspaceService {
         )
     }
 
-    package func fetchOrCreateRootProject(name: String) throws -> ProjectRecord {
+    @concurrent
+    package func fetchOrCreateRootProject(name: String) async throws -> ProjectRecord {
         try domain.fetchOrCreateRootProject(name: name)
     }
 
+    @concurrent
     package func renameProject(
         id: UUID,
         newName: String,
         expectedRevision: Int? = nil
-    ) throws -> ProjectRecord {
+    ) async throws -> ProjectRecord {
         try domain.renameProject(id: id, newName: newName, expectedRevision: expectedRevision)
     }
 
+    @concurrent
     package func reparentProject(
         id: UUID,
         parentProjectId: UUID?,
         expectedRevision: Int? = nil
-    ) throws -> ProjectRecord {
+    ) async throws -> ProjectRecord {
         try domain.reparentProject(id: id, parentProjectId: parentProjectId, expectedRevision: expectedRevision)
     }
 
+    @concurrent
     package func updateRootProjectType(
         id: UUID,
         projectType: ProjectType,
         expectedRevision: Int? = nil
-    ) throws -> ProjectRecord {
+    ) async throws -> ProjectRecord {
         try domain.updateRootProjectType(id: id, projectType: projectType, expectedRevision: expectedRevision)
     }
 
@@ -135,22 +150,26 @@ package final class ProjectWorkspaceService {
         )
     }
 
+    @concurrent
     package func updateProjectDescription(
         id: UUID,
         description: String,
         expectedRevision: Int? = nil
-    ) throws -> Bool {
+    ) async throws -> Bool {
         try domain.updateProjectDescription(id: id, description: description, expectedRevision: expectedRevision)
     }
 
-    package func moveMeeting(id: UUID, toProjectId: UUID?) throws {
+    @concurrent
+    package func moveMeeting(id: UUID, toProjectId: UUID?) async throws {
         try domain.moveMeeting(id: id, toProjectId: toProjectId)
     }
 
-    package func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) throws {
+    @concurrent
+    package func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) async throws {
         try domain.moveMeetings(ids: ids, toProjectId: toProjectId)
     }
 
+    @concurrent
     package func deleteProjectHierarchy(
         id: UUID,
         meetingDisposition: ProjectMeetingDisposition,

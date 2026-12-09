@@ -1,5 +1,6 @@
 import AppKit
 import DahliaDomain
+import DahliaFoundation
 import DahliaUI
 import Foundation
 import Observation
@@ -35,6 +36,8 @@ final class AppBootstrap {
     func start(appDelegate: AppDelegate) async {
         appDelegate.startup = startup
         await startup.start(onReady: { [weak self] in self?.presentation?.finishLaunching() }) { [self] in
+            let interval = ApplicationDiagnostics.performance.beginInterval("AppStartup")
+            defer { ApplicationDiagnostics.performance.endInterval("AppStartup", interval) }
             guard ownsMutation() else { throw CocoaError(.fileLocking) }
             let prepared = try await prepare(preferences, startup)
             guard !startup.isTerminating else { return nil }

@@ -8,47 +8,71 @@ package extension SidebarViewModel {
     ]
 
     func renameMeeting(id: UUID, newName: String) {
-        guard canEditCurrentWorkspace else { return }
-        do {
-            try meetingRepository?.renameMeeting(id: id, newName: newName)
-            updateCachedMeetingName(id: id, name: newName)
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
-
-    func addTagToMeeting(id: UUID, tag: String) {
-        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let colorHex = Self.tagColorPalette.randomElement() ?? "#808080"
-        try? meetingRepository?.addTag(name: trimmed, toMeetingId: id, colorHex: colorHex)
-        restartCurrentMeetingSearch()
-    }
-
-    func removeTagFromMeeting(id: UUID, tag: String) {
-        try? meetingRepository?.removeTag(name: tag, fromMeetingId: id)
-        restartCurrentMeetingSearch()
-    }
-
-    func deleteMeetings(ids: Set<UUID>) {
-        guard canEditCurrentWorkspace, !ids.isEmpty else { return }
-        guard let meetingRepository else { return }
+        guard canEditCurrentWorkspace, let meetingRepository else { return }
+        let workspaceID = currentWorkspace?.id
         Task {
             do {
-                try await meetingRepository.deleteMeetingsSafely(ids: ids)
-                removeCachedMeetings(ids: ids)
-                selectedMeetingIds.subtract(ids)
+                try await meetingRepository.renameMeeting(id: id, newName: newName)
+                guard currentWorkspace?.id == workspaceID else { return }
+                updateCachedMeetingName(id: id, name: newName)
             } catch {
+                guard currentWorkspace?.id == workspaceID else { return }
                 lastError = error.localizedDescription
             }
         }
     }
 
+    func addTagToMeeting(id: UUID, tag: String) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let meetingRepository else { return }
+        let colorHex = Self.tagColorPalette.randomElement() ?? "#808080"
+        let workspaceID = currentWorkspace?.id
+        Task {
+            do {
+                try await meetingRepository.addTag(name: trimmed, toMeetingId: id, colorHex: colorHex)
+            } catch {
+                if currentWorkspace?.id == workspaceID { lastError = error.localizedDescription }
+            }
+            if currentWorkspace?.id == workspaceID { restartCurrentMeetingSearch() }
+        }
+    }
+
+    func removeTagFromMeeting(id: UUID, tag: String) {
+        guard let meetingRepository else { return }
+        let workspaceID = currentWorkspace?.id
+        Task {
+            do {
+                try await meetingRepository.removeTag(name: tag, fromMeetingId: id)
+            } catch {
+                if currentWorkspace?.id == workspaceID { lastError = error.localizedDescription }
+            }
+            if currentWorkspace?.id == workspaceID { restartCurrentMeetingSearch() }
+        }
+    }
+
+    func deleteMeetings(ids: Set<UUID>) {
+        guard canEditCurrentWorkspace, !ids.isEmpty else { return }
+        guard let meetingRepository else { return }
+        let workspaceID = currentWorkspace?.id
+        Task {
+            do {
+                try await meetingRepository.deleteMeetingsSafely(ids: ids)
+                guard currentWorkspace?.id == workspaceID else { return }
+                removeCachedMeetings(ids: ids)
+                selectedMeetingIds.subtract(ids)
+            } catch {
+                if currentWorkspace?.id == workspaceID { lastError = error.localizedDescription }
+            }
+        }
+    }
+
     @discardableResult
-    func moveMeeting(id: UUID, toProjectId: UUID?) -> Bool {
+    func moveMeeting(id: UUID, toProjectId: UUID?) async -> Bool {
         guard canEditCurrentWorkspace, let projectWorkspaceService else { return false }
+        let workspaceID = currentWorkspace?.id
         do {
-            try projectWorkspaceService.moveMeeting(id: id, toProjectId: toProjectId)
+            try await projectWorkspaceService.moveMeeting(id: id, toProjectId: toProjectId)
+            guard currentWorkspace?.id == workspaceID else { return false }
             let projectName = toProjectId.flatMap { projectId in
                 allProjectItems.first(where: { $0.projectId == projectId })?.projectName
             }
@@ -57,16 +81,19 @@ package extension SidebarViewModel {
             lastError = nil
             return true
         } catch {
+            guard currentWorkspace?.id == workspaceID else { return false }
             lastError = error.localizedDescription
             return false
         }
     }
 
     @discardableResult
-    func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) -> Bool {
+    func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) async -> Bool {
         guard canEditCurrentWorkspace, let projectWorkspaceService, !ids.isEmpty else { return false }
+        let workspaceID = currentWorkspace?.id
         do {
-            try projectWorkspaceService.moveMeetings(ids: ids, toProjectId: toProjectId)
+            try await projectWorkspaceService.moveMeetings(ids: ids, toProjectId: toProjectId)
+            guard currentWorkspace?.id == workspaceID else { return false }
             let projectName = toProjectId.flatMap { projectId in
                 allProjectItems.first(where: { $0.projectId == projectId })?.projectName
             }
@@ -77,6 +104,7 @@ package extension SidebarViewModel {
             lastError = nil
             return true
         } catch {
+            guard currentWorkspace?.id == workspaceID else { return false }
             lastError = error.localizedDescription
             return false
         }

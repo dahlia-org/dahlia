@@ -214,24 +214,18 @@ package extension BatchTranscriptionStore {
         }
     }
 
-    func assignPendingBatchTranscriptionProject(_ projectId: UUID?) -> String? {
+    func assignPendingBatchTranscriptionProject(_ projectId: UUID?) async -> String? {
         guard let confirmation = pendingBatchTranscriptionConfirmation else { return L10n.meetingUnavailable }
         if let errorMessage = confirmation.projectSelection.errorMessage { return errorMessage }
         guard let context = batchSummaryContextsBySessionId[confirmation.sessionId] else { return nil }
 
         do {
             let repository = MeetingRepository(dbQueue: context.dbQueue)
-            guard let meeting = try repository.fetchMeeting(id: confirmation.meetingId),
-                  let workspace = try repository.fetchAllWorkspaces().first(where: { $0.id == meeting.workspaceId }) else {
-                return L10n.meetingUnavailable
-            }
-            guard meeting.projectId != projectId else { return nil }
+            guard let (_, project) = try await ProjectWorkspaceService.assignMeetingProject(
+                id: confirmation.meetingId, toProjectId: projectId, repository: repository
+            ), pendingBatchTranscriptionConfirmation?.sessionId == confirmation.sessionId else { return L10n.meetingUnavailable }
 
-            try ProjectWorkspaceService(repository: repository, workspace: workspace)
-                .moveMeeting(id: meeting.id, toProjectId: projectId)
-
-            if currentMeetingId == meeting.id, currentDbQueue === context.dbQueue {
-                let project = try projectId.flatMap(repository.fetchProject(id:))
+            if currentMeetingId == confirmation.meetingId, currentDbQueue === context.dbQueue {
                 actions.setProject(
                     project.flatMap { project in
                         context.workspaceURL?.appending(path: project.path, directoryHint: .isDirectory)

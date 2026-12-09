@@ -118,7 +118,7 @@ package final class MainWindowNavigation {
         settingsDefaults: UserDefaults? = nil,
         launchEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) {
-        let settingsDefaults = settingsDefaults ?? PreferencesStore().defaults
+        let settingsDefaults = PreferencesStore.resolveDefaults(settingsDefaults)
         self.openMainWindow = openMainWindow
         self.openMainWindowWithoutActivation = openMainWindowWithoutActivation
         self.settingsDefaults = settingsDefaults

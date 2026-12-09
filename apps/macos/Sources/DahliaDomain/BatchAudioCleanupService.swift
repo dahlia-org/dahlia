@@ -3,9 +3,9 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-/// 旧形式の音声参照が残る親レコードを削除する前に、対象ファイルを安全に除去する。
+/// Stages audio files while a parent deletion commits, restoring them if the database rejects it.
 package enum BatchAudioCleanupService {
-    package struct DeletionTarget {
+    package struct DeletionTarget: Sendable {
         package let baseURL: URL
         package let relativePath: String
 
@@ -15,7 +15,7 @@ package enum BatchAudioCleanupService {
         }
     }
 
-    package struct StagedFile {
+    package struct StagedFile: Sendable {
         package let originalURL: URL
         package let stagedURL: URL
 
@@ -75,34 +75,6 @@ package enum BatchAudioCleanupService {
                 DeletionTarget(baseURL: BatchAudioStorage.managedRootURL, relativePath: "archives/\(archive.sessionId.uuidString.lowercased())")
             }
             return legacy + compressed
-        }
-    }
-
-    package static func deletionTargets(
-        workspaceId: UUID,
-        dbQueue: any DatabaseWriter
-    ) throws -> [DeletionTarget] {
-        let meetingIds = try dbQueue.read { db in
-            try UUID.fetchAll(
-                db,
-                sql: "SELECT id FROM meetings WHERE workspace_id = ?",
-                arguments: [workspaceId]
-            )
-        }
-        // Workspace登録解除ではユーザーが明示的に保持したWorkspace内ファイルを削除しない。
-        return try deletionTargets(
-            meetingIds: Set(meetingIds),
-            dbQueue: dbQueue,
-            includeWorkspaceAudio: false
-        )
-    }
-
-    package static func deleteFiles(_ targets: [DeletionTarget]) throws {
-        for target in targets {
-            try BatchAudioStorage.removeFilesChecked(
-                baseURL: target.baseURL,
-                relativePaths: [target.relativePath]
-            )
         }
     }
 

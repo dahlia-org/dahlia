@@ -10,6 +10,7 @@ package struct SummaryGenerationConfirmationView: View {
     @State private var selectedProjectId: UUID?
     @State private var selectedSource: SummaryGenerationSource?
     @State private var sourceAvailability: SummaryGenerationSourceAvailability?
+    @State private var isSubmitting = false
     @State private var isLoadingSources = true
     @State private var sourceErrorMessage: String?
     @State private var errorMessage: String?
@@ -22,7 +23,7 @@ package struct SummaryGenerationConfirmationView: View {
     package let projects: [FlatProjectRow]?
     package let loadSourceAvailability: () async throws -> SummaryGenerationSourceAvailability
     package let onCancel: () -> Void
-    package let onGenerate: (SummaryGenerationOptions, UUID?) -> String?
+    package let onGenerate: (SummaryGenerationOptions, UUID?) async -> String?
 
     package init(
         runtime: PiRuntimeService,
@@ -34,7 +35,7 @@ package struct SummaryGenerationConfirmationView: View {
         initialDetailLevel _: SummaryDetailLevel,
         loadSourceAvailability: @escaping () async throws -> SummaryGenerationSourceAvailability,
         onCancel: @escaping () -> Void,
-        onGenerate: @escaping (SummaryGenerationOptions, UUID?) -> String?
+        onGenerate: @escaping (SummaryGenerationOptions, UUID?) async -> String?
     ) {
         _catalog = State(initialValue: AIModelCatalog(service: runtime))
         self.title = title
@@ -141,12 +142,13 @@ package struct SummaryGenerationConfirmationView: View {
             HStack {
                 Spacer()
                 Button(L10n.cancel, role: .cancel, action: onCancel)
+                    .disabled(isSubmitting)
                     .keyboardShortcut(.cancelAction)
                 Button(actionTitle, action: generateSummary)
                     .buttonStyle(.dahlia(.primary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(!isModelAvailable || hasIncompatibleEffort ||
-                        isLoadingSources || sourceErrorMessage != nil ||
+                        isSubmitting || isLoadingSources || sourceErrorMessage != nil ||
                         (selectedSource.map { sourceAvailability?.isAvailable($0) != true } ?? true))
             }
             .padding(20)
@@ -210,14 +212,19 @@ package struct SummaryGenerationConfirmationView: View {
     }
 
     private func generateSummary() {
-        errorMessage = onGenerate(SummaryGenerationOptions(
-            exportOptions: SummaryExportOptions(exportsToWorkspace: exportsToWorkspace),
-            detailLevel: detailLevel,
-            source: selectedSource,
-            overrides: overrides
-        ), selectedProjectId)
-        if errorMessage == nil {
-            onCancel()
+        guard !isSubmitting else { return }
+        isSubmitting = true
+        Task {
+            defer { isSubmitting = false }
+            errorMessage = await onGenerate(SummaryGenerationOptions(
+                exportOptions: SummaryExportOptions(exportsToWorkspace: exportsToWorkspace),
+                detailLevel: detailLevel,
+                source: selectedSource,
+                overrides: overrides
+            ), selectedProjectId)
+            if errorMessage == nil {
+                onCancel()
+            }
         }
     }
 

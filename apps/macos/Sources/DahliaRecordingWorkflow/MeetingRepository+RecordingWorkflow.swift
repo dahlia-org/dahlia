@@ -7,20 +7,14 @@ package extension MeetingRepository {
         id: UUID,
         managedRootURL: URL = BatchAudioStorage.managedRootURL
     ) async throws {
-        let ids = try meetingIds(workspaceId: id)
-        try await prepareSegmentedAudioForDeletion(
-            meetingIds: Set(ids),
-            managedRootURL: managedRootURL
-        )
-        try deleteWorkspace(id: id)
+        try await deletions.deleteWorkspace(id: id, managedRootURL: managedRootURL)
     }
 
-    func deleteMeetingSafely(
+    nonisolated func deleteMeetingSafely(
         id: UUID,
         managedRootURL: URL = BatchAudioStorage.managedRootURL
     ) async throws {
-        try await prepareSegmentedAudioForDeletion(meetingIds: [id], managedRootURL: managedRootURL)
-        try deleteMeeting(id: id)
+        try await deletions.deleteMeetings(ids: [id], managedRootURL: managedRootURL)
     }
 
     func discardFailedBatchSessionSafely(
@@ -47,23 +41,11 @@ package extension MeetingRepository {
         )
     }
 
-    func deleteMeetingsSafely(
+    nonisolated func deleteMeetingsSafely(
         ids: Set<UUID>,
         managedRootURL: URL = BatchAudioStorage.managedRootURL
     ) async throws {
-        guard !ids.isEmpty else { return }
-        try await prepareSegmentedAudioForDeletion(meetingIds: ids, managedRootURL: managedRootURL)
-        try deleteMeetings(ids: ids)
-    }
-
-    nonisolated func prepareSegmentedAudioForDeletion(
-        meetingIds: Set<UUID>,
-        managedRootURL: URL
-    ) async throws {
-        let sessionIds = try recordingSessionIds(meetingIds: meetingIds)
-        guard !sessionIds.isEmpty else { return }
-        let store = try RecordingAudioStore(metadata: recordingAudioMetadata, managedRootURL: managedRootURL)
-        try await store.prepareForParentDeletion(sessionIds: sessionIds)
+        try await deletions.deleteMeetings(ids: ids, managedRootURL: managedRootURL)
     }
 
 }

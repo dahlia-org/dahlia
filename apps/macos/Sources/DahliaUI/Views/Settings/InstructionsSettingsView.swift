@@ -9,6 +9,7 @@ package struct InstructionsSettingsView: View {
     package var sidebarViewModel: SidebarViewModel
 
     @Environment(AppSettings.self) private var appSettings
+    @State private var instructionWriteTask: Task<Void, Never>?
     @State private var selectedInstructionID: UUID?
     @State private var draftName = ""
     @State private var draftContent = ""
@@ -289,13 +290,22 @@ package struct InstructionsSettingsView: View {
         guard !trimmedName.isEmpty else { return }
 
         guard trimmedName != selectedInstruction.name || draftContent != selectedInstruction.content else { return }
-        sidebarViewModel.updateInstruction(id: selectedInstruction.id, name: trimmedName, content: draftContent)
+        let previous = instructionWriteTask
+        let content = draftContent
+        instructionWriteTask = Task {
+            await previous?.value
+            await sidebarViewModel.updateInstruction(id: selectedInstruction.id, name: trimmedName, content: content)
+        }
     }
 
     private func createInstruction() {
-        guard let instruction = sidebarViewModel.createInstruction() else { return }
-        selectedInstructionID = instruction.id
-        isNameFieldFocused = true
+        let previous = instructionWriteTask
+        instructionWriteTask = Task {
+            await previous?.value
+            guard let instruction = await sidebarViewModel.createInstruction() else { return }
+            selectedInstructionID = instruction.id
+            isNameFieldFocused = true
+        }
     }
 
     private var deleteConfirmationTitle: String {
@@ -315,7 +325,11 @@ package struct InstructionsSettingsView: View {
 
     private func confirmInstructionDeletion() {
         guard let instructionPendingDeletion else { return }
-        sidebarViewModel.deleteInstruction(id: instructionPendingDeletion.id)
+        let previous = instructionWriteTask
+        instructionWriteTask = Task {
+            await previous?.value
+            await sidebarViewModel.deleteInstruction(id: instructionPendingDeletion.id)
+        }
         if selectedInstructionID == instructionPendingDeletion.id {
             selectedInstructionID = sidebarViewModel.allInstructions.first(where: { $0.id != instructionPendingDeletion.id })?.id
         }

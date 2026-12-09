@@ -4,10 +4,7 @@ import Foundation
 import GRDB
 
 /// Compatibility facade for feature stores and coordinated file/database deletion.
-@MainActor
-// Query methods share one MainActor-isolated database boundary.
-
-package final class MeetingRepository {
+package final class MeetingRepository: Sendable {
     package typealias MeetingMoveCandidate = ProjectStore.MeetingMoveCandidate
 
     package typealias MeetingWorkspaceExportUpdate = ProjectStore.MeetingWorkspaceExportUpdate
@@ -19,6 +16,8 @@ package final class MeetingRepository {
     ) throws {
         try ProjectStore.updateWorkspaceExports(updates, forMeetingIds: meetingIds, in: db)
     }
+
+    package nonisolated var deletions: MeetingDeletionStore { MeetingDeletionStore(database: dbQueue) }
 
     package nonisolated var workspaces: WorkspaceStore { WorkspaceStore(database: dbQueue) }
 
@@ -106,13 +105,8 @@ package final class MeetingRepository {
     }
 
     /// ワークスペースを削除する（関連プロジェクト・ミーティングもカスケード削除）。
-    package nonisolated func deleteWorkspace(id: UUID) throws {
-        let meetingIds = try meetingIds(workspaceId: id)
-        try ensureNoLiveSegmentedAudio(meetingIds: Set(meetingIds))
-        let audioTargets = try BatchAudioCleanupService.deletionTargets(workspaceId: id, dbQueue: dbQueue)
-        try workspaces.validateDeletion(id: id)
-        try BatchAudioCleanupService.deleteFiles(audioTargets)
-        try workspaces.deleteRows(id: id)
+    package nonisolated func deleteWorkspace(id: UUID) async throws {
+        try await MeetingDeletionStore(database: dbQueue).deleteWorkspace(id: id)
     }
 
     /// UI をブロックせず、ワークスペースの最終オープン日時を更新する。
@@ -126,28 +120,22 @@ package final class MeetingRepository {
         try reads.fetchMeeting(id: id)
     }
 
-    package func renameMeeting(id: UUID, newName: String) throws {
+    @concurrent
+    package func renameMeeting(id: UUID, newName: String) async throws {
         try writes.renameMeeting(id: id, newName: newName)
     }
 
-    package func deleteMeeting(id: UUID) throws {
+    @concurrent
+    package nonisolated func deleteMeeting(id: UUID) async throws {
         try ensureNoLiveSegmentedAudio(meetingIds: [id])
-        let audioTargets = try BatchAudioCleanupService.deletionTargets(meetingIds: [id], dbQueue: dbQueue)
-        try BatchAudioCleanupService.deleteFiles(audioTargets)
-        try dbQueue.write { db in
-            _ = try MeetingRecord.deleteOne(db, key: id)
-        }
+        try await MeetingDeletionStore(database: dbQueue).deleteMeetings(ids: [id])
     }
 
     /// 複数のミーティングを一括削除する。
-    package func deleteMeetings(ids: Set<UUID>) throws {
-        guard !ids.isEmpty else { return }
+    @concurrent
+    package nonisolated func deleteMeetings(ids: Set<UUID>) async throws {
         try ensureNoLiveSegmentedAudio(meetingIds: ids)
-        let audioTargets = try BatchAudioCleanupService.deletionTargets(meetingIds: ids, dbQueue: dbQueue)
-        try BatchAudioCleanupService.deleteFiles(audioTargets)
-        try dbQueue.write { db in
-            _ = try MeetingRecord.filter(ids.contains(Column("id"))).deleteAll(db)
-        }
+        try await MeetingDeletionStore(database: dbQueue).deleteMeetings(ids: ids)
     }
 
     package nonisolated func fetchMeetingMoveCandidates(ids: Set<UUID>, workspaceId: UUID) throws -> [MeetingMoveCandidate] {
@@ -186,12 +174,14 @@ package final class MeetingRepository {
 
     // MARK: - Tags
 
-    package func addTag(name: String, toMeetingId meetingId: UUID, colorHex: String) throws {
+    @concurrent
+    package func addTag(name: String, toMeetingId meetingId: UUID, colorHex: String) async throws {
         try writes.addTag(name: name, toMeetingId: meetingId, colorHex: colorHex)
     }
 
     /// 孤立したタグマスタも自動削除する。
-    package func removeTag(name: String, fromMeetingId meetingId: UUID) throws {
+    @concurrent
+    package func removeTag(name: String, fromMeetingId meetingId: UUID) async throws {
         try writes.removeTag(name: name, fromMeetingId: meetingId)
     }
 

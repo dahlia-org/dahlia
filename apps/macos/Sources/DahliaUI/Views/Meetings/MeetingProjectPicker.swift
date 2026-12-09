@@ -19,6 +19,7 @@ package struct MeetingProjectPicker: View {
     @FocusState private var isProjectFieldFocused: Bool
     @FocusState private var isRemoveFocused: Bool
     @State private var isHovered = false
+    @State private var isAssigningProject = false
 
     private var hasProjectAssignment: Bool {
         viewModel.details.currentProjectId != nil
@@ -114,8 +115,10 @@ package struct MeetingProjectPicker: View {
         }
         .popover(isPresented: $showProjectPopover, arrowEdge: .bottom) {
             projectPopoverContent
+                .disabled(isAssigningProject)
         }
         .help(currentProjectName ?? L10n.noProject)
+        .disabled(isAssigningProject)
     }
 
     @ViewBuilder
@@ -252,47 +255,70 @@ package struct MeetingProjectPicker: View {
     }
 
     private func createAndAssignProject(named name: String) {
-        guard canEdit else { return }
-        guard let project = sidebarViewModel.fetchOrCreateProject(name: name) else { return }
-        assignMeeting(to: project.record.id, projectName: project.record.path)
+        guard canEdit, !isAssigningProject else { return }
+        let targetID = viewModel.details.currentMeetingId ?? viewModel.details.draftMeeting?.id
+        isAssigningProject = true
+        Task {
+            defer { isAssigningProject = false }
+            guard let project = await sidebarViewModel.fetchOrCreateProject(name: name),
+                  targetID == (viewModel.details.currentMeetingId ?? viewModel.details.draftMeeting?.id) else { return }
+            await assignProject(to: project.record.id, projectName: project.record.path)
+        }
     }
 
     private func clearProject() {
-        guard canEdit else { return }
+        guard canEdit, !isAssigningProject else { return }
         let existingMeetingId = viewModel.details.currentMeetingId
+        let draftID = viewModel.details.draftMeeting?.id
         let removesPersistedProject = viewModel.details.currentProjectId != nil
-        if removesPersistedProject, let existingMeetingId {
-            guard sidebarViewModel.moveMeeting(id: existingMeetingId, toProjectId: nil) else { return }
-            sidebarViewModel.selectMeeting(existingMeetingId)
+        isAssigningProject = true
+        Task {
+            defer { isAssigningProject = false }
+            guard viewModel.details.currentMeetingId == existingMeetingId, viewModel.details.draftMeeting?.id == draftID else { return }
+            if removesPersistedProject, let existingMeetingId {
+                guard await sidebarViewModel.moveMeeting(id: existingMeetingId, toProjectId: nil) else { return }
+                guard viewModel.details.currentMeetingId == existingMeetingId else { return }
+                sidebarViewModel.selectMeeting(existingMeetingId)
+            }
+            viewModel.details.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
+            projectInput = ""
+            showProjectPopover = false
         }
-        viewModel.details.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
-        projectInput = ""
-        showProjectPopover = false
     }
 
     private func assignMeeting(to projectId: UUID, projectName: String) {
+        guard canEdit, !isAssigningProject else { return }
+        let targetID = viewModel.details.currentMeetingId ?? viewModel.details.draftMeeting?.id
+        isAssigningProject = true
         Task {
-            guard canEdit else { return }
-            let projectURL = sidebarViewModel.projectURL(for: projectName)
-            guard let meetingId = await viewModel.details.materializeDraftMeeting(
-                projectURL: projectURL,
-                projectId: projectId,
-                projectName: projectName
-            ) else { return }
-
-            if projectId != viewModel.details.currentProjectId,
-               !sidebarViewModel.moveMeeting(id: meetingId, toProjectId: projectId) {
-                return
-            }
-            viewModel.details.setExplicitProjectContext(
-                projectURL: projectURL,
-                projectId: projectId,
-                projectName: projectName
-            )
-            sidebarViewModel.selectMeeting(meetingId)
-            projectInput = ""
-            showProjectPopover = false
-
+            defer { isAssigningProject = false }
+            guard targetID == (viewModel.details.currentMeetingId ?? viewModel.details.draftMeeting?.id) else { return }
+            await assignProject(to: projectId, projectName: projectName)
         }
+    }
+
+    private func assignProject(to projectId: UUID, projectName: String) async {
+        guard canEdit else { return }
+        let projectURL = sidebarViewModel.projectURL(for: projectName)
+        guard let meetingId = await viewModel.details.materializeDraftMeeting(
+            projectURL: projectURL,
+            projectId: projectId,
+            projectName: projectName
+        ) else { return }
+
+        guard viewModel.details.currentMeetingId == meetingId else { return }
+        if projectId != viewModel.details.currentProjectId {
+            let moved = await sidebarViewModel.moveMeeting(id: meetingId, toProjectId: projectId)
+            guard moved, viewModel.details.currentMeetingId == meetingId else { return }
+        }
+        viewModel.details.setExplicitProjectContext(
+            projectURL: projectURL,
+            projectId: projectId,
+            projectName: projectName
+        )
+        sidebarViewModel.selectMeeting(meetingId)
+        projectInput = ""
+        showProjectPopover = false
+
     }
 }

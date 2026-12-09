@@ -363,7 +363,7 @@ package final class MeetingDetailStore {
         notes.flush(accepted: accepted)
     }
 
-    package func assignCurrentMeetingProject(_ projectId: UUID?) -> String? {
+    package func assignCurrentMeetingProject(_ projectId: UUID?) async -> String? {
         guard let meetingId = currentMeetingId,
               let dbQueue = currentDbQueue else {
             return L10n.meetingUnavailable
@@ -371,15 +371,10 @@ package final class MeetingDetailStore {
 
         do {
             let repository = MeetingRepository(dbQueue: dbQueue)
-            guard let meeting = try repository.fetchMeeting(id: meetingId),
-                  let workspace = try repository.fetchAllWorkspaces().first(where: { $0.id == meeting.workspaceId }) else {
-                return L10n.meetingUnavailable
-            }
-            guard meeting.projectId != projectId else { return nil }
-
-            try ProjectWorkspaceService(repository: repository, workspace: workspace)
-                .moveMeeting(id: meeting.id, toProjectId: projectId)
-            let project = try projectId.flatMap(repository.fetchProject(id:))
+            guard let (workspace, project) = try await ProjectWorkspaceService.assignMeetingProject(
+                id: meetingId, toProjectId: projectId, repository: repository
+            ) else { return L10n.meetingUnavailable }
+            guard currentMeetingId == meetingId, currentDbQueue === dbQueue else { return L10n.meetingUnavailable }
             setExplicitProjectContext(
                 projectURL: project.flatMap { project in
                     workspace.url?.appending(path: project.path, directoryHint: .isDirectory)

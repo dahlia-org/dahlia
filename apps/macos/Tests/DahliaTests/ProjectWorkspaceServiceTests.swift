@@ -3,6 +3,7 @@ import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
+import Synchronization
 @testable import DahliaDomain
 @testable import DahliaFoundation
 #if canImport(Testing)
@@ -13,12 +14,12 @@ import GRDB
     @MainActor
     struct ProjectWorkspaceServiceTests {
         @Test
-        func childAppearanceEditsAreIgnoredAndRootAppearanceSurvivesReparenting() throws {
+        func childAppearanceEditsAreIgnoredAndRootAppearanceSurvivesReparenting() async throws {
             let context = try makeContext(usesExportFolder: false)
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
             let style = ProjectAppearance(icon: .book, color: .green)
-            let parent = try context.service.createProject(name: "Parent", parentProjectId: nil, appearance: style)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id, appearance: style)
+            let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil, appearance: style)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id, appearance: style)
             #expect(child.appearance == nil)
             let updated = try context.service.updateProject(
                 id: child.id, name: child.name, parentProjectId: parent.id,
@@ -30,47 +31,47 @@ import GRDB
                 projectType: .undefined, description: "Updated", expectedRevision: updated.revision, appearance: style
             )
             #expect(promoted.appearance == style)
-            let demoted = try context.service.reparentProject(id: child.id, parentProjectId: parent.id, expectedRevision: promoted.revision)
+            let demoted = try await context.service.reparentProject(id: child.id, parentProjectId: parent.id, expectedRevision: promoted.revision)
             #expect(demoted.appearance == style)
-            let renamed = try context.service.renameProject(id: child.id, newName: "Renamed", expectedRevision: demoted.revision)
+            let renamed = try await context.service.renameProject(id: child.id, newName: "Renamed", expectedRevision: demoted.revision)
             #expect(renamed.appearance == style)
             #expect(try context.repository.fetchProject(id: parent.id)?.appearance == style)
         }
 
         @Test
-        func createsProjectsWithoutALocalExportFolder() throws {
+        func createsProjectsWithoutALocalExportFolder() async throws {
             let context = try makeContext(usesExportFolder: false)
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let parent = try context.service.createProject(name: "Parent", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id)
+            let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
 
             #expect(parent.path == "Parent")
             #expect(child.path == "Parent/Child")
         }
 
         @Test
-        func createsRootAndOneSubprojectWithoutCreatingDirectories() throws {
+        func createsRootAndOneSubprojectWithoutCreatingDirectories() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let parent = try context.service.createProject(name: "Parent", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id)
+            let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
 
             #expect(parent.path == "Parent")
             #expect(child.path == "Parent/Child")
-            #expect(throws: ProjectWorkspaceError.hierarchyTooDeep) {
-                try context.service.createProject(name: "Grandchild", parentProjectId: child.id)
+            await #expect(throws: ProjectWorkspaceError.hierarchyTooDeep) {
+                try await context.service.createProject(name: "Grandchild", parentProjectId: child.id)
             }
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: parent.path).path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: child.path).path))
         }
 
         @Test
-        func appearanceChangePersistsAndIncrementsProjectRevision() throws {
+        func appearanceChangePersistsAndIncrementsProjectRevision() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             let updated = try context.service.updateProject(
                 id: project.id, name: project.name, parentProjectId: nil,
                 projectType: .undefined, description: project.description,
@@ -92,36 +93,36 @@ import GRDB
         }
 
         @Test(arguments: ["", ".hidden", "_internal", "a/b", "a:b", "..", "../Outside"])
-        func rejectsInvalidNames(name: String) throws {
+        func rejectsInvalidNames(name: String) async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            #expect(throws: ProjectWorkspaceError.self) {
-                try context.service.createProject(name: name, parentProjectId: nil)
+            await #expect(throws: ProjectWorkspaceError.self) {
+                try await context.service.createProject(name: name, parentProjectId: nil)
             }
             #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).isEmpty)
             #expect(!FileManager.default.fileExists(atPath: context.rootURL.appending(path: "Outside").path))
         }
 
         @Test
-        func allowsDuplicateSiblingNamesIgnoringCase() throws {
+        func allowsDuplicateSiblingNamesIgnoringCase() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let first = try context.service.createProject(name: "Project", parentProjectId: nil)
-            let second = try context.service.createProject(name: "project", parentProjectId: nil)
+            let first = try await context.service.createProject(name: "Project", parentProjectId: nil)
+            let second = try await context.service.createProject(name: "project", parentProjectId: nil)
 
             #expect(first.id != second.id)
             #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 2)
         }
 
         @Test
-        func fetchOrCreateReturnsExistingNormalizedRootIdentity() throws {
+        func fetchOrCreateReturnsExistingNormalizedRootIdentity() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let original = try context.service.createProject(name: "Project", parentProjectId: nil)
-            let fetched = try context.service.fetchOrCreateRootProject(name: "project")
+            let original = try await context.service.createProject(name: "Project", parentProjectId: nil)
+            let fetched = try await context.service.fetchOrCreateRootProject(name: "project")
 
             #expect(fetched.id == original.id)
             #expect(fetched.name == "Project")
@@ -129,12 +130,12 @@ import GRDB
         }
 
         @Test
-        func allowsUnicodeEquivalentSiblingNames() throws {
+        func allowsUnicodeEquivalentSiblingNames() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let first = try context.service.createProject(name: "Équipe", parentProjectId: nil)
-            let second = try context.service.createProject(name: "e\u{301}QUIPE", parentProjectId: nil)
+            let first = try await context.service.createProject(name: "Équipe", parentProjectId: nil)
+            let second = try await context.service.createProject(name: "e\u{301}QUIPE", parentProjectId: nil)
 
             #expect(first.id != second.id)
             #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 2)
@@ -145,14 +146,14 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let roots = try [
+            let roots = try await [
                 context.service.createProject(name: "Project", parentProjectId: nil),
                 context.service.createProject(name: "Project", parentProjectId: nil),
             ].sorted { $0.id.uuidString < $1.id.uuidString }
             let retainedRoot = roots[0]
             let deletedRoot = roots[1]
-            let retainedChild = try context.service.createProject(name: "Child", parentProjectId: retainedRoot.id)
-            let deletedChild = try context.service.createProject(name: "Child", parentProjectId: deletedRoot.id)
+            let retainedChild = try await context.service.createProject(name: "Child", parentProjectId: retainedRoot.id)
+            let deletedChild = try await context.service.createProject(name: "Child", parentProjectId: deletedRoot.id)
             let retainedMeeting = try insertMeeting(projectId: retainedChild.id, context: context)
             let deletedMeeting = try insertMeeting(projectId: deletedChild.id, context: context)
 
@@ -170,7 +171,7 @@ import GRDB
         }
 
         @Test
-        func existingDirectoryDoesNotBlockProjectCreationButOverlongNameDoes() throws {
+        func existingDirectoryDoesNotBlockProjectCreationButOverlongNameDoes() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
@@ -179,28 +180,28 @@ import GRDB
                 withIntermediateDirectories: false
             )
 
-            let project = try context.service.createProject(name: "existing", parentProjectId: nil)
-            #expect(throws: ProjectWorkspaceError.self) {
-                try context.service.createProject(name: String(repeating: "é", count: 128), parentProjectId: nil)
+            let project = try await context.service.createProject(name: "existing", parentProjectId: nil)
+            await #expect(throws: ProjectWorkspaceError.self) {
+                try await context.service.createProject(name: String(repeating: "é", count: 128), parentProjectId: nil)
             }
             #expect(project.path == "existing")
             #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 1)
         }
 
         @Test
-        func createsChildWithoutParentDirectory() throws {
+        func createsChildWithoutParentDirectory() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let parent = try context.service.createProject(name: "Parent", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id)
+            let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
 
             #expect(child.path == "Parent/Child")
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: parent.path).path))
         }
 
         @Test
-        func projectCreationNeverWritesThroughAnExistingSymlink() throws {
+        func projectCreationNeverWritesThroughAnExistingSymlink() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
@@ -209,15 +210,15 @@ import GRDB
             let parentURL = context.workspaceURL.appending(path: "Parent", directoryHint: .isDirectory)
             try FileManager.default.createSymbolicLink(at: parentURL, withDestinationURL: outsideURL)
 
-            let parent = try context.service.createProject(name: "Parent", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id)
+            let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
 
             #expect(!FileManager.default.fileExists(atPath: outsideURL.appending(path: "Child").path))
             #expect(child.path == "Parent/Child")
         }
 
         @Test
-        func renamingProjectWithoutTrackedSummaryDoesNotTouchSymlinkedDirectory() throws {
+        func renamingProjectWithoutTrackedSummaryDoesNotTouchSymlinkedDirectory() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
@@ -226,8 +227,8 @@ import GRDB
             let projectURL = context.workspaceURL.appending(path: "Source", directoryHint: .isDirectory)
             try FileManager.default.createSymbolicLink(at: projectURL, withDestinationURL: outsideURL)
 
-            let project = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let renamed = try context.service.renameProject(id: project.id, newName: "Renamed")
+            let project = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let renamed = try await context.service.renameProject(id: project.id, newName: "Renamed")
 
             #expect(FileManager.default.fileExists(atPath: outsideURL.path))
             #expect(try FileManager.default.destinationOfSymbolicLink(atPath: projectURL.path) == outsideURL.path)
@@ -240,8 +241,8 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "100%", parentProjectId: nil)
-            let sibling = try context.service.createProject(name: "1000", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "100%", parentProjectId: nil)
+            let sibling = try await context.service.createProject(name: "1000", parentProjectId: nil)
 
             try await context.service.deleteProjectHierarchy(id: source.id, meetingDisposition: .deleteMeetings)
 
@@ -251,12 +252,12 @@ import GRDB
         }
 
         @Test
-        func renamesHierarchyAndStoredSummaryPaths() throws {
+        func renamesHierarchyAndStoredSummaryPaths() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let parent = try context.service.createProject(name: "Original", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: parent.id)
+            let parent = try await context.service.createProject(name: "Original", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
             try context.repository.updateProjectDescription(
                 id: child.id,
                 workspaceId: context.workspace.id,
@@ -274,7 +275,7 @@ import GRDB
                 options: .atomic
             )
 
-            let renamed = try context.service.renameProject(id: parent.id, newName: "Renamed")
+            let renamed = try await context.service.renameProject(id: parent.id, newName: "Renamed")
 
             let fetchedChildRecord = try context.repository.fetchProject(id: child.id)
             let workspaceExport = try context.repository.fetchSummaryExport(
@@ -293,11 +294,11 @@ import GRDB
         }
 
         @Test
-        func renameLeavesLegacySummaryOutsideDerivedProjectPathUntouched() throws {
+        func renameLeavesLegacySummaryOutsideDerivedProjectPathUntouched() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Original", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Original", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             try FileManager.default.createDirectory(
                 at: context.workspaceURL.appending(path: "Legacy", directoryHint: .isDirectory),
@@ -310,19 +311,19 @@ import GRDB
                 writeFile: true
             )
 
-            _ = try context.service.renameProject(id: project.id, newName: "Renamed")
+            _ = try await context.service.renameProject(id: project.id, newName: "Renamed")
 
             #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Legacy/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Legacy/Summary.md").path))
         }
 
         @Test
-        func renameRejectsSummarySharedWithRetainedLegacyExport() throws {
+        func renameRejectsSummarySharedWithRetainedLegacyExport() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let root = try context.service.createProject(name: "Acme", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: root.id)
+            let root = try await context.service.createProject(name: "Acme", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: root.id)
             let rootMeeting = try insertMeeting(projectId: root.id, context: context)
             let childMeeting = try insertMeeting(projectId: child.id, context: context)
             try insertSummary(
@@ -337,8 +338,8 @@ import GRDB
                 context: context
             )
 
-            #expect(throws: ProjectWorkspaceError.summaryFileShared("Shared.md")) {
-                try context.service.renameProject(id: root.id, newName: "Renamed")
+            await #expect(throws: ProjectWorkspaceError.summaryFileShared("Shared.md")) {
+                try await context.service.renameProject(id: root.id, newName: "Renamed")
             }
 
             #expect(try context.repository.fetchProject(id: root.id)?.name == "Acme")
@@ -351,19 +352,19 @@ import GRDB
         }
 
         @Test
-        func descriptionUpdateRejectsStaleRevision() throws {
+        func descriptionUpdateRejectsStaleRevision() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             _ = try context.repository.updateProjectDescription(
                 id: project.id,
                 workspaceId: context.workspace.id,
                 description: "External update"
             )
 
-            #expect(throws: ProjectWorkspaceError.staleRevision(current: project.revision + 1)) {
-                try context.service.updateProjectDescription(
+            await #expect(throws: ProjectWorkspaceError.staleRevision(current: project.revision + 1)) {
+                try await context.service.updateProjectDescription(
                     id: project.id,
                     description: "Stale draft",
                     expectedRevision: project.revision
@@ -373,38 +374,38 @@ import GRDB
         }
 
         @Test
-        func locationAndTypeUpdatesRejectStaleRevision() throws {
+        func locationAndTypeUpdatesRejectStaleRevision() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let root = try context.service.createProject(
+            let root = try await context.service.createProject(
                 name: "Root",
                 parentProjectId: nil,
                 projectType: .customer
             )
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             _ = try context.repository.updateProjectDescription(
                 id: root.id,
                 workspaceId: context.workspace.id,
                 description: "External update"
             )
 
-            #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
-                try context.service.renameProject(
+            await #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
+                try await context.service.renameProject(
                     id: root.id,
                     newName: "Renamed",
                     expectedRevision: root.revision
                 )
             }
-            #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
-                try context.service.reparentProject(
+            await #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
+                try await context.service.reparentProject(
                     id: root.id,
                     parentProjectId: destination.id,
                     expectedRevision: root.revision
                 )
             }
-            #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
-                try context.service.updateRootProjectType(
+            await #expect(throws: ProjectWorkspaceError.staleRevision(current: root.revision + 1)) {
+                try await context.service.updateRootProjectType(
                     id: root.id,
                     projectType: .internal,
                     expectedRevision: root.revision
@@ -418,17 +419,17 @@ import GRDB
         }
 
         @Test
-        func reparentsChildPreservesUUIDAndUpdatesInheritedTypeAndSummaryPath() throws {
+        func reparentsChildPreservesUUIDAndUpdatesInheritedTypeAndSummaryPath() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let customer = try context.service.createProject(
+            let customer = try await context.service.createProject(
                 name: "Customer",
                 parentProjectId: nil,
                 projectType: .customer
             )
-            let work = try context.service.createProject(name: "Work", parentProjectId: customer.id)
-            let internalRoot = try context.service.createProject(
+            let work = try await context.service.createProject(name: "Work", parentProjectId: customer.id)
+            let internalRoot = try await context.service.createProject(
                 name: "Internal",
                 parentProjectId: nil,
                 projectType: .internal
@@ -441,7 +442,7 @@ import GRDB
                 writeFile: true
             )
 
-            let moved = try context.service.reparentProject(id: work.id, parentProjectId: internalRoot.id)
+            let moved = try await context.service.reparentProject(id: work.id, parentProjectId: internalRoot.id)
             let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
             let effectiveType = ProjectRecord.effectiveType(for: work.id, records: projects)
 
@@ -456,33 +457,33 @@ import GRDB
         }
 
         @Test
-        func rejectsMovingRootWithChildUnderAnotherRoot() throws {
+        func rejectsMovingRootWithChildUnderAnotherRoot() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            _ = try context.service.createProject(name: "Child", parentProjectId: source.id)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            _ = try await context.service.createProject(name: "Child", parentProjectId: source.id)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
 
-            #expect(throws: ProjectWorkspaceError.hierarchyTooDeep) {
-                try context.service.reparentProject(id: source.id, parentProjectId: destination.id)
+            await #expect(throws: ProjectWorkspaceError.hierarchyTooDeep) {
+                try await context.service.reparentProject(id: source.id, parentProjectId: destination.id)
             }
             #expect(try context.repository.fetchProject(id: source.id)?.parentProjectId == nil)
         }
 
         @Test
-        func movingChildToWorkspaceRootPreservesItsPreviousEffectiveType() throws {
+        func movingChildToWorkspaceRootPreservesItsPreviousEffectiveType() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let root = try context.service.createProject(
+            let root = try await context.service.createProject(
                 name: "Customer",
                 parentProjectId: nil,
                 projectType: .customer
             )
-            let child = try context.service.createProject(name: "Work", parentProjectId: root.id)
+            let child = try await context.service.createProject(name: "Work", parentProjectId: root.id)
 
-            let moved = try context.service.reparentProject(id: child.id, parentProjectId: nil)
+            let moved = try await context.service.reparentProject(id: child.id, parentProjectId: nil)
             let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(moved.id == child.id)
@@ -492,22 +493,22 @@ import GRDB
         }
 
         @Test
-        func movingChildlessRootUnderRootDropsExplicitType() throws {
+        func movingChildlessRootUnderRootDropsExplicitType() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let customer = try context.service.createProject(
+            let customer = try await context.service.createProject(
                 name: "Customer",
                 parentProjectId: nil,
                 projectType: .customer
             )
-            let internalRoot = try context.service.createProject(
+            let internalRoot = try await context.service.createProject(
                 name: "Internal",
                 parentProjectId: nil,
                 projectType: .internal
             )
 
-            let moved = try context.service.reparentProject(id: customer.id, parentProjectId: internalRoot.id)
+            let moved = try await context.service.reparentProject(id: customer.id, parentProjectId: internalRoot.id)
             let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(moved.parentProjectId == internalRoot.id)
@@ -516,36 +517,36 @@ import GRDB
         }
 
         @Test
-        func rootTypeChangePropagatesAndChildTypeUpdateIsRejected() throws {
+        func rootTypeChangePropagatesAndChildTypeUpdateIsRejected() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let root = try context.service.createProject(name: "Root", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: root.id)
+            let root = try await context.service.createProject(name: "Root", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: root.id)
 
-            _ = try context.service.updateRootProjectType(id: root.id, projectType: .personal)
+            _ = try await context.service.updateRootProjectType(id: root.id, projectType: .personal)
             let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(ProjectRecord.effectiveType(for: child.id, records: projects)?.type == .personal)
-            #expect(throws: ProjectWorkspaceError.typeOwnedByRoot) {
-                try context.service.updateRootProjectType(id: child.id, projectType: .internal)
+            await #expect(throws: ProjectWorkspaceError.typeOwnedByRoot) {
+                try await context.service.updateRootProjectType(id: child.id, projectType: .internal)
             }
         }
 
         @Test
-        func rejectsSelfDescendantAndOtherWorkspaceParents() throws {
+        func rejectsSelfDescendantAndOtherWorkspaceParents() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let root = try context.service.createProject(name: "Root", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: root.id)
-            #expect(throws: ProjectWorkspaceError.cycleDetected) {
-                try context.service.reparentProject(id: root.id, parentProjectId: child.id)
+            let root = try await context.service.createProject(name: "Root", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: root.id)
+            await #expect(throws: ProjectWorkspaceError.cycleDetected) {
+                try await context.service.reparentProject(id: root.id, parentProjectId: child.id)
             }
 
             let otherWorkspaceID = UUID.v7()
             let otherProjectID = UUID.v7()
-            try context.database.dbQueue.write { db in
+            try await context.database.dbQueue.write { db in
                 try WorkspaceRecord(
                     id: otherWorkspaceID,
                     path: context.rootURL.appending(path: "Other").path,
@@ -562,24 +563,24 @@ import GRDB
                     projectType: .undefined
                 ).insert(db)
             }
-            #expect(throws: ProjectWorkspaceError.projectNotFound) {
-                try context.service.reparentProject(id: child.id, parentProjectId: otherProjectID)
+            await #expect(throws: ProjectWorkspaceError.projectNotFound) {
+                try await context.service.reparentProject(id: child.id, parentProjectId: otherProjectID)
             }
-            #expect(throws: ProjectWorkspaceError.projectNotFound) {
-                try context.service.updateRootProjectType(id: otherProjectID, projectType: .customer)
+            await #expect(throws: ProjectWorkspaceError.projectNotFound) {
+                try await context.service.updateRootProjectType(id: otherProjectID, projectType: .customer)
             }
-            #expect(throws: ProjectWorkspaceError.projectNotFound) {
-                try context.service.updateProjectDescription(id: otherProjectID, description: "Cross Workspace")
+            await #expect(throws: ProjectWorkspaceError.projectNotFound) {
+                try await context.service.updateProjectDescription(id: otherProjectID, description: "Cross Workspace")
             }
         }
 
         @Test
-        func safelyRenamesWhenOnlyLetterCaseChanges() throws {
+        func safelyRenamesWhenOnlyLetterCaseChanges() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
-            let renamed = try context.service.renameProject(id: project.id, newName: "project")
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
+            let renamed = try await context.service.renameProject(id: project.id, newName: "project")
 
             #expect(renamed.id == project.id)
             #expect(renamed.name == "project")
@@ -591,7 +592,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Original", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Original", parentProjectId: nil)
             let service = context.service
             let updated = try await Task.detached(priority: .userInitiated) {
                 try service.updateProject(
@@ -610,11 +611,11 @@ import GRDB
         }
 
         @Test
-        func restoresSummaryAndRemovesNewOutputDirectoryWhenRenameDatabaseUpdateFails() throws {
+        func restoresSummaryAndRemovesNewOutputDirectoryWhenRenameDatabaseUpdateFails() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Original", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Original", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -622,7 +623,7 @@ import GRDB
                 context: context,
                 writeFile: true
             )
-            try context.database.dbQueue.write { db in
+            try await context.database.dbQueue.write { db in
                 try db.execute(sql: """
                 CREATE TRIGGER fail_project_rename
                 BEFORE UPDATE OF name ON projects
@@ -632,8 +633,8 @@ import GRDB
                 """)
             }
 
-            #expect(throws: (any Error).self) {
-                try context.service.renameProject(id: project.id, newName: "Renamed")
+            await #expect(throws: (any Error).self) {
+                try await context.service.renameProject(id: project.id, newName: "Renamed")
             }
             #expect(try context.repository.fetchProject(id: project.id)?.name == "Original")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Original/Summary.md").path))
@@ -643,12 +644,12 @@ import GRDB
 
     extension ProjectWorkspaceServiceTests {
         @Test
-        func movesStoredSummaryWithMeeting() throws {
+        func movesStoredSummaryWithMeeting() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -656,7 +657,7 @@ import GRDB
                 context: context,
                 writeFile: true
             )
-            try context.database.dbQueue.write { db in
+            try await context.database.dbQueue.write { db in
                 try SummaryExportRecord.setURL(
                     SummaryExportRecord.googleDocsURL(fileId: "google-document-id"),
                     meetingId: meeting.id,
@@ -665,8 +666,8 @@ import GRDB
                 )
             }
 
-            try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
-            let movedMeeting = try context.database.dbQueue.read { db in
+            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             let workspaceExport = try context.repository.fetchSummaryExport(
@@ -684,11 +685,11 @@ import GRDB
         }
 
         @Test
-        func movesStoredSummaryToWorkspaceRootWhenProjectIsCleared() throws {
+        func movesStoredSummaryToWorkspaceRootWhenProjectIsCleared() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -697,9 +698,9 @@ import GRDB
                 writeFile: true
             )
 
-            try context.service.moveMeeting(id: meeting.id, toProjectId: nil)
+            try await context.service.moveMeeting(id: meeting.id, toProjectId: nil)
 
-            let movedMeeting = try context.database.dbQueue.read { db in
+            let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(movedMeeting?.projectId == nil)
@@ -708,12 +709,12 @@ import GRDB
         }
 
         @Test
-        func clearsMissingSummaryExportAndStillMovesMeeting() throws {
+        func clearsMissingSummaryExportAndStillMovesMeeting() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(meetingId: meeting.id, path: "Source/Missing.md", context: context)
             let outsideURL = context.rootURL.appending(path: "Outside", directoryHint: .isDirectory)
@@ -723,9 +724,9 @@ import GRDB
                 withDestinationURL: outsideURL
             )
 
-            try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
 
-            let movedMeeting = try context.database.dbQueue.read { db in
+            let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(movedMeeting?.projectId == destination.id)
@@ -734,12 +735,12 @@ import GRDB
         }
 
         @Test
-        func doesNotMoveSummaryThroughProjectSymlinkOutsideWorkspace() throws {
+        func doesNotMoveSummaryThroughProjectSymlinkOutsideWorkspace() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             let sourceURL = context.workspaceURL.appending(path: "Source", directoryHint: .isDirectory)
             let outsideURL = context.rootURL.appending(path: "Outside", directoryHint: .isDirectory)
@@ -748,11 +749,11 @@ import GRDB
             try FileManager.default.createSymbolicLink(at: sourceURL, withDestinationURL: outsideURL)
             try insertSummary(meetingId: meeting.id, path: "Source/Summary.md", context: context)
 
-            #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
-                try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            await #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
+                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
-            let unchangedMeeting = try context.database.dbQueue.read { db in
+            let unchangedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
@@ -762,12 +763,12 @@ import GRDB
         }
 
         @Test
-        func rejectsDestinationProjectSymlinkOutsideWorkspace() throws {
+        func rejectsDestinationProjectSymlinkOutsideWorkspace() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -780,8 +781,8 @@ import GRDB
             try FileManager.default.createDirectory(at: outsideURL, withIntermediateDirectories: false)
             try FileManager.default.createSymbolicLink(at: destinationURL, withDestinationURL: outsideURL)
 
-            #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
-                try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            await #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
+                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
             #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
@@ -790,14 +791,14 @@ import GRDB
         }
 
         @Test
-        func preservesSummaryAndExportWhenFileInspectionFails() throws {
+        func preservesSummaryAndExportWhenFileInspectionFails() async throws {
             struct InspectionFailure: Error {}
 
             let context = try makeContext(summaryFileResolver: { _, _ in throw InspectionFailure() })
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -806,8 +807,8 @@ import GRDB
                 writeFile: true
             )
 
-            #expect(throws: InspectionFailure.self) {
-                try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            await #expect(throws: InspectionFailure.self) {
+                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
             #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
@@ -816,12 +817,12 @@ import GRDB
         }
 
         @Test
-        func rejectsMovingOneMeetingWhenSummaryFileIsShared() throws {
+        func rejectsMovingOneMeetingWhenSummaryFileIsShared() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let movingMeeting = try insertMeeting(projectId: source.id, context: context)
             let remainingMeeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
@@ -832,8 +833,8 @@ import GRDB
             )
             try insertSummary(meetingId: remainingMeeting.id, path: "source/summary.md", context: context)
 
-            #expect(throws: ProjectWorkspaceError.summaryFileShared("Summary.md")) {
-                try context.service.moveMeeting(id: movingMeeting.id, toProjectId: destination.id)
+            await #expect(throws: ProjectWorkspaceError.summaryFileShared("Summary.md")) {
+                try await context.service.moveMeeting(id: movingMeeting.id, toProjectId: destination.id)
             }
 
             #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: movingMeeting.id) == "Source/Summary.md")
@@ -847,8 +848,8 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let firstMeeting = try insertMeeting(projectId: source.id, context: context)
             let secondMeeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
@@ -877,12 +878,12 @@ import GRDB
         }
 
         @Test
-        func rejectsSummaryNameCollisionWithoutChangingMeeting() throws {
+        func rejectsSummaryNameCollisionWithoutChangingMeeting() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -899,11 +900,11 @@ import GRDB
                 options: .atomic
             )
 
-            #expect(throws: ProjectWorkspaceError.summaryFileAlreadyExists("Summary.md")) {
-                try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            await #expect(throws: ProjectWorkspaceError.summaryFileAlreadyExists("Summary.md")) {
+                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
-            let unchangedMeeting = try context.database.dbQueue.read { db in
+            let unchangedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
@@ -912,13 +913,13 @@ import GRDB
         }
 
         @Test
-        func rejectsDuplicateSummaryNamesInBatchBeforeMovingFiles() throws {
+        func rejectsDuplicateSummaryNamesInBatchBeforeMovingFiles() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let firstSource = try context.service.createProject(name: "First", parentProjectId: nil)
-            let secondSource = try context.service.createProject(name: "Second", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let firstSource = try await context.service.createProject(name: "First", parentProjectId: nil)
+            let secondSource = try await context.service.createProject(name: "Second", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let firstMeeting = try insertMeeting(projectId: firstSource.id, context: context)
             let secondMeeting = try insertMeeting(projectId: secondSource.id, context: context)
             try insertSummary(
@@ -934,8 +935,8 @@ import GRDB
                 writeFile: true
             )
 
-            #expect(throws: ProjectWorkspaceError.summaryFileAlreadyExists("Summary.md")) {
-                try context.service.moveMeetings(
+            await #expect(throws: ProjectWorkspaceError.summaryFileAlreadyExists("Summary.md")) {
+                try await context.service.moveMeetings(
                     ids: [firstMeeting.id, secondMeeting.id],
                     toProjectId: destination.id
                 )
@@ -947,12 +948,12 @@ import GRDB
         }
 
         @Test
-        func restoresSummaryWhenMeetingDatabaseUpdateFails() throws {
+        func restoresSummaryWhenMeetingDatabaseUpdateFails() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -960,7 +961,7 @@ import GRDB
                 context: context,
                 writeFile: true
             )
-            try context.database.dbQueue.write { db in
+            try await context.database.dbQueue.write { db in
                 try db.execute(sql: """
                 CREATE TRIGGER fail_meeting_move
                 BEFORE UPDATE OF projectId ON meetings
@@ -970,11 +971,11 @@ import GRDB
                 """)
             }
 
-            #expect(throws: (any Error).self) {
-                try context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            await #expect(throws: (any Error).self) {
+                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
-            let unchangedMeeting = try context.database.dbQueue.read { db in
+            let unchangedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
@@ -988,9 +989,9 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let child = try context.service.createProject(name: "Child", parentProjectId: source.id)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let child = try await context.service.createProject(name: "Child", parentProjectId: source.id)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: child.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -999,7 +1000,7 @@ import GRDB
                 writeFile: true
             )
             try insertSegment(meetingId: meeting.id, context: context)
-            try context.repository.addTag(name: "important", toMeetingId: meeting.id, colorHex: "#FF0000")
+            try await context.repository.addTag(name: "important", toMeetingId: meeting.id, colorHex: "#FF0000")
             let audioURL = try await insertAudio(meetingId: meeting.id, context: context)
 
             try await context.service.deleteProjectHierarchy(id: source.id, meetingDisposition: .move(to: destination.id))
@@ -1031,8 +1032,8 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try FileManager.default.createDirectory(
                 at: context.workspaceURL.appending(path: "Archive", directoryHint: .isDirectory),
@@ -1061,7 +1062,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -1094,7 +1095,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -1119,7 +1120,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             let outsideDirectory = context.rootURL.appending(path: "Outside", directoryHint: .isDirectory)
             let outsideSummary = outsideDirectory.appending(path: "Summary.md")
@@ -1149,7 +1150,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             let audioURL = try await insertAudio(meetingId: meeting.id, context: context)
             let sessionId = try await context.database.dbQueue.read { db in
@@ -1197,7 +1198,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             try await context.database.dbQueue.write { db in
                 try db.execute(sql: """
                 CREATE TRIGGER fail_project_delete
@@ -1221,7 +1222,7 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             let audioURL = try await insertAudio(meetingId: meeting.id, context: context)
             try await context.database.dbQueue.write { db in
@@ -1253,7 +1254,7 @@ import GRDB
             let context = try makeContext(stagedAudioRestorer: { _ in throw rollbackError })
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let project = try context.service.createProject(name: "Project", parentProjectId: nil)
+            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: project.id, context: context)
             _ = try await insertAudio(meetingId: meeting.id, context: context)
             try await context.database.dbQueue.write { db in
@@ -1289,8 +1290,8 @@ import GRDB
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
-            let source = try context.service.createProject(name: "Source", parentProjectId: nil)
-            let destination = try context.service.createProject(name: "Destination", parentProjectId: nil)
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(
                 meetingId: meeting.id,
@@ -1327,6 +1328,23 @@ import GRDB
     }
 
     private extension ProjectWorkspaceServiceTests {
+        @Test
+        func meetingMoveResolvesFilesOffMainActor() async throws {
+            let calls = Mutex(0)
+            let context = try makeContext(summaryFileResolver: { path, root in
+                #expect(!Thread.isMainThread)
+                calls.withLock { $0 += 1 }
+                return try ProjectDomainService.resolveSummaryFile(storedRelativePath: path, workspaceURL: root)
+            })
+            defer { try? FileManager.default.removeItem(at: context.rootURL) }
+            let source = try await context.service.createProject(name: "Source", parentProjectId: nil)
+            let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
+            let meeting = try insertMeeting(projectId: source.id, context: context)
+            try insertSummary(meetingId: meeting.id, path: "Source/summary.md", context: context, writeFile: true)
+            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            #expect(calls.withLock { $0 } > 0)
+        }
+
         private func makeContext(
             summaryFileResolver: @escaping ProjectWorkspaceService.SummaryFileResolver =
                 ProjectDomainService.resolveSummaryFile,

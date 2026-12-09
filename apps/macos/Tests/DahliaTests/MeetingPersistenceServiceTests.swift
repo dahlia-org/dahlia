@@ -683,7 +683,7 @@ import os
         }
 
         @Test
-        func sameCalendarEventIsRetainedOnlyWhileAStoredMeetingReferencesIt() throws {
+        func sameCalendarEventIsRetainedOnlyWhileAStoredMeetingReferencesIt() async throws {
             let database = try makeDatabase()
             let firstMeetingId = UUID.v7()
             let secondMeetingId = UUID.v7()
@@ -691,7 +691,7 @@ import os
             let event = fixtureEvent(startDate: createdAt)
             let key = try #require(event.key)
 
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try CalendarEventRecord.upsert(event: event, now: createdAt, in: db)
                 try MeetingRecord(
                     id: firstMeetingId,
@@ -719,7 +719,7 @@ import os
                 ).insert(db)
             }
 
-            let linkedMeetingCount = try database.dbQueue.read { db in
+            let linkedMeetingCount = try await database.dbQueue.read { db in
                 try MeetingRecord
                     .filter(Column("calendar_event_ical_uid") == key.icalUid)
                     .filter(Column("calendar_event_recurrence_id") == key.recurrenceId)
@@ -744,17 +744,17 @@ import os
                 }
             }
 
-            try repository.deleteMeeting(id: firstMeetingId)
+            try await repository.deleteMeeting(id: firstMeetingId)
 
-            let calendarEventCount = try database.dbQueue.read { db in
+            let calendarEventCount = try await database.dbQueue.read { db in
                 try CalendarEventRecord.fetchCount(db)
             }
 
             #expect(calendarEventCount == 1)
 
-            try repository.deleteMeeting(id: secondMeetingId)
+            try await repository.deleteMeeting(id: secondMeetingId)
 
-            let finalCalendarEventCount = try database.dbQueue.read { db in
+            let finalCalendarEventCount = try await database.dbQueue.read { db in
                 try CalendarEventRecord.fetchCount(db)
             }
 

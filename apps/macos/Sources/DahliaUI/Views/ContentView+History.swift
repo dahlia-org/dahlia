@@ -54,7 +54,7 @@ package extension ContentView {
     ) async -> String? {
         switch request {
         case .create:
-            createProject(
+            await createProject(
                 name: name,
                 description: description,
                 parentProjectId: parentProjectId,
@@ -80,8 +80,8 @@ package extension ContentView {
         parentProjectId: UUID?,
         projectType: ProjectType,
         appearance: ProjectAppearance
-    ) -> String? {
-        guard sidebarViewModel.createProject(
+    ) async -> String? {
+        guard await sidebarViewModel.createProject(
             name: name,
             parentProjectId: parentProjectId,
             projectType: parentProjectId == nil ? projectType : nil,

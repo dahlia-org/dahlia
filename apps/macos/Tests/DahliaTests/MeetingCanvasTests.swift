@@ -688,12 +688,12 @@ import WebKit
             model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
-            try repository.renameMeeting(id: fixture.meetingA, newName: "Renamed")
+            try await repository.renameMeeting(id: fixture.meetingA, newName: "Renamed")
             #expect(await pollUntil { model.meetingName == "Renamed" })
             if bulkDeletion {
-                try repository.deleteMeetings(ids: [fixture.meetingA])
+                try await repository.deleteMeetings(ids: [fixture.meetingA])
             } else {
-                try repository.deleteMeeting(id: fixture.meetingA)
+                try await repository.deleteMeeting(id: fixture.meetingA)
             }
             #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
         }
@@ -717,7 +717,7 @@ import WebKit
                     projectId: project.id, workspaceId: fixture.workspaceA, meetingDisposition: .deleteMeetings
                 )
             } else {
-                try repository.deleteWorkspace(id: fixture.workspaceA)
+                try await repository.deleteWorkspace(id: fixture.workspaceA)
             }
             #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
         }

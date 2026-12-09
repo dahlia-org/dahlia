@@ -25,6 +25,11 @@ package final class PreferencesStore {
         if let observer { notifications.removeObserver(observer) }
     }
 
+    /// Resolve an optional injection without creating an observation owner.
+    package nonisolated static func resolveDefaults(_ defaults: UserDefaults?) -> UserDefaults {
+        defaults ?? .standard
+    }
+
     /// Non-UI helpers bootstrap the same saved localization without depending on application UI state.
     package nonisolated static func appLanguage(defaults: UserDefaults = .standard) -> AppLanguage {
         AppLanguage(rawValue: defaults.string(forKey: AppLanguage.userDefaultsKey) ?? "") ?? .system
@@ -63,6 +68,7 @@ package final class PreferencesStore {
     }
 
     private func invalidate() {
+        ApplicationDiagnostics.performance.emitEvent("PreferencesInvalidated")
         revision &+= 1
     }
 }

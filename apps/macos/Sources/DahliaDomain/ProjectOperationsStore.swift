@@ -5,8 +5,7 @@ import GRDB
 
 // MARK: - Projects
 
-@MainActor
-package struct ProjectOperationsStore {
+package struct ProjectOperationsStore: Sendable {
     private let dbQueue: any DatabaseWriter
 
     package nonisolated init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
@@ -176,27 +175,11 @@ package struct ProjectOperationsStore {
             )
         }
 
-        let audioTargets: [BatchAudioCleanupService.DeletionTarget]
-        let segmentedAudioLease: RecordingAudioFileLease.Lease?
-        if meetingDisposition == .deleteMeetings {
-            segmentedAudioLease = try RecordingAudioFileLease.acquireParentDeletionLease(
-                sessions: recordingSessionsForParentDeletion(meetingIds: meetingIds),
-                managedRootURL: managedAudioRootURL
-            )
-            try ensureNoActiveSegmentedAudio(meetingIds: meetingIds)
-            audioTargets = try BatchAudioCleanupService.deletionTargets(
-                meetingIds: meetingIds,
-                dbQueue: dbQueue
-            ) + segmentedAudioDeletionTargets(
-                meetingIds: meetingIds,
-                managedRootURL: managedAudioRootURL
-            )
-        } else {
-            segmentedAudioLease = nil
-            audioTargets = []
-        }
-        defer { withExtendedLifetime(segmentedAudioLease) {} }
-        let stagedAudio = try BatchAudioCleanupService.stageFiles(audioTargets)
+        let audio = meetingDisposition == .deleteMeetings
+            ? try RecordingAudioDeletion(meetingIds: meetingIds, database: dbQueue, managedRootURL: managedAudioRootURL)
+            : nil
+        defer { withExtendedLifetime(audio) {} }
+        let stagedAudio = audio?.files ?? []
         do {
             try dbQueue.write { db in
                 let hierarchy = try ProjectRecord.hierarchy(projectId: projectId, workspaceId: workspaceId, in: db)
@@ -242,77 +225,4 @@ package struct ProjectOperationsStore {
         return stagedAudio
     }
 
-    private func ensureNoActiveSegmentedAudio(meetingIds: Set<UUID>) throws {
-        guard !meetingIds.isEmpty else { return }
-        let count = try dbQueue.read { db in
-            try Int.fetchOne(
-                db,
-                sql: """
-                SELECT COUNT(*)
-                FROM recording_audio_segments
-                JOIN recording_sessions
-                  ON recording_sessions.id = recording_audio_segments.recordingSessionId
-                WHERE recording_sessions.meetingId IN (\(meetingIds.map { _ in "?" }.joined(separator: ",")))
-                  AND recording_audio_segments.state IN (?, ?, ?)
-                """,
-                arguments: StatementArguments(meetingIds) + [
-                    RecordingAudioSegmentState.recording,
-                    RecordingAudioSegmentState.finalizing,
-                    RecordingAudioSegmentState.purgePending,
-                ]
-            ) ?? 0
-        }
-        guard count == 0 else { throw RecordingAudioStoreError.invalidState }
-    }
-
-    private func segmentedAudioDeletionTargets(
-        meetingIds: Set<UUID>,
-        managedRootURL: URL
-    ) throws -> [BatchAudioCleanupService.DeletionTarget] {
-        guard !meetingIds.isEmpty else { return [] }
-        return try dbQueue.read { db in
-            let paths = try String.fetchAll(
-                db,
-                sql: """
-                SELECT DISTINCT recording_audio_segments.finalRelativePath
-                FROM recording_audio_segments
-                JOIN recording_sessions
-                  ON recording_sessions.id = recording_audio_segments.recordingSessionId
-                WHERE recording_sessions.meetingId IN (\(meetingIds.map { _ in "?" }.joined(separator: ",")))
-                  AND recording_audio_segments.state <> ?
-                """,
-                arguments: StatementArguments(meetingIds) + [RecordingAudioSegmentState.purged]
-            )
-            return paths.map {
-                BatchAudioCleanupService.DeletionTarget(
-                    baseURL: managedRootURL,
-                    relativePath: $0
-                )
-            }
-        }
-    }
-
-    private func recordingSessionsForParentDeletion(
-        meetingIds: Set<UUID>
-    ) throws -> [RecordingAudioFileLease.Session] {
-        guard !meetingIds.isEmpty else { return [] }
-        return try dbQueue.read { db in
-            try Row.fetchAll(
-                db,
-                sql: """
-                SELECT DISTINCT recording_sessions.id, recording_sessions.meetingId
-                FROM recording_sessions
-                JOIN recording_audio_segments
-                  ON recording_audio_segments.recordingSessionId = recording_sessions.id
-                WHERE recording_sessions.meetingId IN (\(meetingIds.map { _ in "?" }.joined(separator: ",")))
-                """,
-                arguments: StatementArguments(meetingIds)
-            ).map { row in
-                RecordingAudioFileLease.Session(
-                    meetingId: row["meetingId"],
-                    sessionId: row["id"]
-                )
-            }
-        }
-    }
 }

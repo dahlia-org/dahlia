@@ -402,7 +402,7 @@ import GRDB
                     && viewModel.selectedMeetingOutsideDisplayedItems?.meetingId == selectedID
             })
 
-            try MeetingRepository(dbQueue: fixture.manager.dbQueue)
+            try await MeetingRepository(dbQueue: fixture.manager.dbQueue)
                 .renameMeeting(id: selectedID, newName: "Renamed meeting")
             #expect(await waitUntil {
                 viewModel.selectedMeetingDetail?.meetingName == "Renamed meeting"

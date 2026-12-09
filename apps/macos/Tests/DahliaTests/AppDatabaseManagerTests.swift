@@ -624,7 +624,7 @@ import os
         }
 
         @Test
-        func deletingWorkspaceCascadesThroughNestedProjects() throws {
+        func deletingWorkspaceCascadesThroughNestedProjects() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let repository = MeetingRepository(dbQueue: database.dbQueue)
             let workspace = WorkspaceRecord(
@@ -650,9 +650,9 @@ import os
                 projectType: nil
             )
 
-            try repository.deleteWorkspace(id: workspace.id)
+            try await repository.deleteWorkspace(id: workspace.id)
 
-            let counts = try database.dbQueue.read { db in
+            let counts = try await database.dbQueue.read { db in
                 try (
                     Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workspaces WHERE id = ?", arguments: [workspace.id]) ?? -1,
                     Int.fetchOne(db, sql: "SELECT COUNT(*) FROM projects WHERE workspace_id = ?", arguments: [workspace.id]) ?? -1

@@ -30,17 +30,18 @@ package struct MultipleMeetingSelectionView: View {
 
                 Menu {
                     Button(L10n.noProject) {
-                        sidebarViewModel.moveMeetings(ids: sidebarViewModel.selectedMeetingIds, toProjectId: nil)
+                        let meetingIds = sidebarViewModel.selectedMeetingIds
+                        Task { await sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: nil) }
                     }
 
                     Divider()
 
                     ForEach(sidebarViewModel.allProjectItems) { project in
                         Button(project.projectName) {
-                            sidebarViewModel.moveMeetings(
-                                ids: sidebarViewModel.selectedMeetingIds,
-                                toProjectId: project.projectId
-                            )
+                            let meetingIds = sidebarViewModel.selectedMeetingIds
+                            Task {
+                                await sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: project.projectId)
+                            }
                         }
                     }
                 } label: {

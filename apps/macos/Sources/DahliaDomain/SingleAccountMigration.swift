@@ -53,7 +53,11 @@ package struct SingleAccountMigration {
             // The copied settings name the legacy provider ID again, so it is renamed again.
             defaults.removeObject(forKey: Self.providerIDsKey)
         }
-        try SingleAccountDataMigration(database: dbQueue).moveRows(source: source)
+        do {
+            let interval = ApplicationDiagnostics.performance.beginInterval("SingleAccountMoveRows")
+            defer { ApplicationDiagnostics.performance.endInterval("SingleAccountMoveRows", interval) }
+            try SingleAccountDataMigration(database: dbQueue).moveRows(source: source)
+        }
         defaults.set(true, forKey: Self.completedKey)
         try renameLegacyProviderID(source: source)
         do { try archiveLegacyData(from: source) } catch {

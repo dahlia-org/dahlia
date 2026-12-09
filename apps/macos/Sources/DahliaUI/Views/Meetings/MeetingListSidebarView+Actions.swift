@@ -46,14 +46,14 @@ extension MeetingListSidebarView {
     private func moveMenu(for meetingIds: Set<UUID>) -> some View {
         Menu(L10n.moveToProject) {
             Button(L10n.noProject) {
-                sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: nil)
+                Task { await sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: nil) }
             }
 
             Divider()
 
             ForEach(sidebarViewModel.allProjectItems) { project in
                 Button(project.projectName) {
-                    sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: project.projectId)
+                    Task { await sidebarViewModel.moveMeetings(ids: meetingIds, toProjectId: project.projectId) }
                 }
             }
         }
