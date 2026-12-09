@@ -102,6 +102,9 @@ package extension RecordingStore {
         let persistenceResult = await stoppingPersistenceService?.stop()
             ?? .failure(message: L10n.recordingSessionNotActive)
         if persistenceResult.succeeded {
+            stoppingPersistenceService.map {
+                context.store.upsertRecordingSession(RecordingSessionTimeline(from: $0.recordingSession))
+            }
             await stoppingPipeline?.notifyPersistenceRecoveredAfterFinish()
         }
         await context.automaticScreenshotStopTask.value
@@ -112,6 +115,7 @@ package extension RecordingStore {
             persistenceResult,
             service: stoppingPersistenceService,
             pipeline: stoppingPipeline,
+            transcriptStore: context.store,
             mode: context.transcriptionMode,
             recordingFailureStage: &recordingFailureStage,
             transcriptionFailureStage: &transcriptionFailureStage
@@ -168,13 +172,16 @@ package extension RecordingStore {
 
     func retryFailedPersistenceIfNeeded() async -> Bool {
         guard let failedPersistenceService else { return true }
+        let transcriptStore = failedPersistenceTranscriptStore
         let result = await failedPersistenceService.stop()
         guard result.succeeded else {
             setErrorMessage(result.failureMessage, meetingId: failedPersistenceMeetingId)
             return false
         }
+        transcriptStore?.upsertRecordingSession(RecordingSessionTimeline(from: failedPersistenceService.recordingSession))
         await failedTranscriptionEventPipeline?.notifyPersistenceRecoveredAfterFinish()
         self.failedPersistenceService = nil
+        failedPersistenceTranscriptStore = nil
         failedPersistenceMeetingId = nil
         failedTranscriptionEventPipeline = nil
         return true
@@ -186,12 +193,14 @@ package extension RecordingStore {
             return await summaryPersistenceRecoveryTask.value
         }
         guard let failedPersistenceService else { return nil }
+        let transcriptStore = failedPersistenceTranscriptStore
         let failedTranscriptionEventPipeline = failedTranscriptionEventPipeline
         let recoveryTask = Task { () -> String? in
             let result = await failedPersistenceService.stop()
             guard result.succeeded else {
                 return result.failureMessage ?? L10n.summaryGenerationFailed
             }
+            transcriptStore?.upsertRecordingSession(RecordingSessionTimeline(from: failedPersistenceService.recordingSession))
             await failedTranscriptionEventPipeline?.notifyPersistenceRecoveredAfterFinish()
             return nil
         }
@@ -200,6 +209,7 @@ package extension RecordingStore {
         summaryPersistenceRecoveryTask = nil
         if failureMessage == nil {
             self.failedPersistenceService = nil
+            failedPersistenceTranscriptStore = nil
             failedPersistenceMeetingId = nil
             self.failedTranscriptionEventPipeline = nil
         }
@@ -266,11 +276,13 @@ package extension RecordingStore {
         _ persistenceResult: MeetingPersistenceStopResult,
         service stoppingPersistenceService: MeetingPersistenceService?,
         pipeline stoppingPipeline: TranscriptionEventPipeline?,
+        transcriptStore: TranscriptStore,
         mode: TranscriptionMode,
         recordingFailureStage: inout UsageTelemetryEvent.RecordingFailureStage?,
         transcriptionFailureStage: inout UsageTelemetryEvent.TranscriptionFailureStage?
     ) {
         failedPersistenceService = persistenceResult.succeeded ? nil : stoppingPersistenceService
+        failedPersistenceTranscriptStore = failedPersistenceService.map { _ in transcriptStore }
         failedPersistenceMeetingId = persistenceResult.succeeded ? nil : stoppingPersistenceService?.meetingId
         failedTranscriptionEventPipeline = persistenceResult.succeeded ? nil : stoppingPipeline
         if !persistenceResult.succeeded {

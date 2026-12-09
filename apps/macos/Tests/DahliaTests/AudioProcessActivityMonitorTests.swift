@@ -1,5 +1,6 @@
 import CoreAudio
 import DahliaCapture
+import DahliaRecordingWorkflow
 import Foundation
 import os
 @testable import Dahlia

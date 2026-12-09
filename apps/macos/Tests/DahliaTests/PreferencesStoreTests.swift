@@ -1,3 +1,4 @@
+import DahliaFoundation
 #if canImport(Testing)
     import Foundation
     import Observation

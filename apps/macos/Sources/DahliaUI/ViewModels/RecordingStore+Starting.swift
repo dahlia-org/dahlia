@@ -99,9 +99,9 @@ package extension RecordingStore {
     }
 
     func startPersistence(_ request: PersistenceStartRequest) async throws {
+        let transcriptStore = store
         if let existingMeetingId = request.existingMeetingId {
             let service = try await MeetingPersistenceService.createAppending(
-                store: store,
                 dbQueue: request.dbQueue,
                 existingMeetingId: existingMeetingId,
                 recordingStartDate: request.recordingStartTime,
@@ -109,6 +109,11 @@ package extension RecordingStore {
                 transcriptionMode: request.transcriptionMode,
                 persistencePolicy: request.persistencePolicy
             )
+            if !service.previousRecordingSessions.isEmpty {
+                transcriptStore.loadRecordingSessions(service.previousRecordingSessions.map(RecordingSessionTimeline.init))
+            }
+            transcriptStore.recordingStartTime = service.recordingStartTime
+            transcriptStore.upsertRecordingSession(RecordingSessionTimeline(from: service.recordingSession))
             persistenceService = service
 
             installTranscriptionEventPipeline(persistenceService: service)
@@ -123,8 +128,8 @@ package extension RecordingStore {
         let initialName = request.draftMeeting?.title.trimmingCharacters(in: .whitespacesAndNewlines)
             ?? request.initialMeetingName.trimmingCharacters(in: .whitespacesAndNewlines)
         let service = try await MeetingPersistenceService.createNew(
-            store: store,
             dbQueue: request.dbQueue,
+            recordingStartTime: transcriptStore.recordingStartTime ?? .now,
             workspaceId: request.workspaceId,
             projectId: request.projectId,
             initialName: initialName,
@@ -134,6 +139,7 @@ package extension RecordingStore {
             transcriptionMode: request.transcriptionMode,
             persistencePolicy: request.persistencePolicy
         )
+        transcriptStore.upsertRecordingSession(RecordingSessionTimeline(from: service.recordingSession))
         persistenceService = service
 
         installTranscriptionEventPipeline(persistenceService: service)

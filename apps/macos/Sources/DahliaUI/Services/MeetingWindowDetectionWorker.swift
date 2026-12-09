@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import DahliaRecordingWorkflow
 import Foundation
 
 package struct MeetingWindowDetection: Equatable, Sendable {

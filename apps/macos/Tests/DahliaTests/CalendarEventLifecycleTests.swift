@@ -1,4 +1,5 @@
 import DahliaFoundation
+import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
@@ -108,7 +109,6 @@ import GRDB
             let (database, workspace) = try makeDatabase(named: "Cancellation Cleanup")
             let calendarEvent = event()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,

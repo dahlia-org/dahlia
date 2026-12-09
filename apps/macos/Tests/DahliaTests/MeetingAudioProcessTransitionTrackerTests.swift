@@ -1,3 +1,4 @@
+import DahliaRecordingWorkflow
 import Foundation
 @testable import Dahlia
 @testable import DahliaUI

@@ -1,6 +1,5 @@
 import DahliaDomain
 import DahliaFoundation
-import DahliaRecordingWorkflow
 import Foundation
 
 package enum MeetingPersistenceStopResult {
@@ -20,18 +19,18 @@ package enum MeetingPersistenceStopResult {
     }
 }
 
-/// ミーティングの文字起こし結果を GRDB/SQLite にリアルタイム保存するサービス。
-/// 確定済みセグメントを差分で INSERT する。
+/// Owns durable recording-session state and transcript writes; callers update their UI projections after success.
 @MainActor
 package final class MeetingPersistenceService {
-    private let store: TranscriptStore
     private let dbQueue: AppDataStore
     package nonisolated let meetingId: UUID
     package nonisolated let recordingSessionId: UUID
     package nonisolated let isFirstRecordingSession: Bool
     package private(set) var projectId: UUID?
     package private(set) var projectName: String?
-    private var recordingSession: RecordingSessionRecord
+    package private(set) var recordingSession: RecordingSessionRecord
+    package let previousRecordingSessions: [RecordingSessionRecord]
+    package let recordingStartTime: Date
     private let createsMeeting: Bool
     private let resetsRecordingStartOnCancel: Bool
     private let persistencePolicy: TranscriptPersistencePolicy
@@ -39,7 +38,8 @@ package final class MeetingPersistenceService {
     private nonisolated let transcriptWriter: TranscriptPersistenceWriter
 
     private init(
-        store: TranscriptStore,
+        previousRecordingSessions: [RecordingSessionRecord],
+        recordingStartTime: Date,
         dbQueue: AppDataStore,
         meetingId: UUID,
         projectId: UUID?,
@@ -51,7 +51,8 @@ package final class MeetingPersistenceService {
         persistencePolicy: TranscriptPersistencePolicy,
         now: @escaping () -> Date = { .now }
     ) {
-        self.store = store
+        self.previousRecordingSessions = previousRecordingSessions
+        self.recordingStartTime = recordingStartTime
         self.dbQueue = dbQueue
         self.meetingId = meetingId
         self.recordingSessionId = recordingSession.id
@@ -70,13 +71,12 @@ package final class MeetingPersistenceService {
             persistencePolicy: persistencePolicy,
             existingSegmentIds: existingSegmentIds
         )
-        store.upsertRecordingSession(RecordingSessionTimeline(from: recordingSession))
     }
 
-    /// DB transaction を MainActor 外で完了してから、新規ミーティングの UI-facing service を生成する。
+    /// Complete the durable transaction off MainActor before recording runtime starts.
     package static func createNew(
-        store: TranscriptStore,
         dbQueue: AppDataStore,
+        recordingStartTime: Date = .now,
         workspaceId: UUID,
         projectId: UUID?,
         initialName: String,
@@ -88,7 +88,7 @@ package final class MeetingPersistenceService {
         now: @escaping () -> Date = { .now }
     ) async throws -> MeetingPersistenceService {
         let meetingId = UUID.v7()
-        let startedAt = store.recordingStartTime ?? Date.now
+        let startedAt = recordingStartTime
         let prepared = try await RecordingSessionWriteStore(database: dbQueue).createNew(
             RecordingSessionWriteStore.NewRequest(
                 meetingId: meetingId,
@@ -104,7 +104,8 @@ package final class MeetingPersistenceService {
             )
         )
         return MeetingPersistenceService(
-            store: store,
+            previousRecordingSessions: [],
+            recordingStartTime: startedAt,
             dbQueue: dbQueue,
             meetingId: meetingId,
             projectId: prepared.projectId,
@@ -120,7 +121,6 @@ package final class MeetingPersistenceService {
 
     /// 既存 meeting の読込・時刻補正・session insert を一つの非同期 transaction で行う。
     package static func createAppending(
-        store: TranscriptStore,
         dbQueue: AppDataStore,
         existingMeetingId: UUID,
         recordingStartDate: Date = .now,
@@ -139,13 +139,9 @@ package final class MeetingPersistenceService {
             )
         )
 
-        if !prepared.previousRecordingSessions.isEmpty {
-            store.loadRecordingSessions(prepared.previousRecordingSessions.map(RecordingSessionTimeline.init))
-        }
-        store.recordingStartTime = prepared.resolvedRecordingStartTime
-
         return MeetingPersistenceService(
-            store: store,
+            previousRecordingSessions: prepared.previousRecordingSessions,
+            recordingStartTime: prepared.resolvedRecordingStartTime,
             dbQueue: dbQueue,
             meetingId: existingMeetingId,
             projectId: nil,
@@ -195,7 +191,6 @@ package final class MeetingPersistenceService {
                 )
             )
             recordingSession = persistedSession
-            store.upsertRecordingSession(RecordingSessionTimeline(from: recordingSession))
             return .success
         } catch {
             return .failure(message: error.localizedDescription)

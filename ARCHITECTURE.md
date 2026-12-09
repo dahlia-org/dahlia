@@ -92,7 +92,7 @@ Record と出荷済みマイグレーションは `DahliaStorage`、Project の�
 
 `RecordingActivitySource` は Capture の準備から停止完了までの lease とアプリの前後処理を合成し、型付きストリームを配信する。
 AI は注入された `RecordingActivityObserving` を購読し、同期的な保存直前の適格性チェックにも同じ現在値を使う。
-`DahliaDomain.PreferencesStore` が既存キーと suite を保って設定アクセスと変更通知を所有する。`AppSettings` と設定 View は Observation / Bindable を使い、移行を注入された suite 内で実行する。画面の `Preference` binding も同じストアを使い、明示した suite または environment のストアを優先する。設定キー・保存形式・登録済みデフォルトは維持する。録音とライブ字幕も注入した設定を監視し、録音再構成は変更された入力に限定する。
+`DahliaFoundation.PreferencesStore` が既存キーと suite を保って設定アクセスと変更通知を所有する。`AppSettings` と設定 View は Observation / Bindable を使い、移行を注入された suite 内で実行する。画面の `Preference` binding も同じストアを使い、明示した suite または environment のストアを優先する。設定キー・保存形式・登録済みデフォルトは維持する。録音とライブ字幕も注入した設定を監視し、録音再構成は変更された入力に限定する。
 `DahliaProviderAccounts` は Databricks / Google の OAuth、Google Calendar の HTTP 通信と Databricks プロキシ認証、Drive / Volume の通信、Unity Catalog metadata、共通 HTTP / OAuth 値処理を所有する。プロバイダー設定の値型と JSON 更新 Store は Domain に置き、通信層へ GRDB やアプリの Repository を渡さない。
 `DahliaCalendar` は Apple / Google のカレンダーストアと接続コレクションを所有し、GRDB・SwiftUI・AI に依存しない。カレンダー選択と有効接続は Domain の `CalendarPreferences` を介して注入した `PreferencesStore` へ保存する。既存の JSON 文字列・配列・未設定と空選択の区別を保つ。ストア・接続コレクション・自動録音予約・上位の会議検出は Observation を使い、コレクションの予定・接続状態は各ストアから導出する。使い捨ての予定キャッシュは専用 actor が読み書きし、書き込みと接続解除時の削除を同じ順序付きレーンで処理する。アプリは接続・ストアの factory、OAuth 完了ページ、サニタイズ済み診断 adapter を注入する。プロバイダー一覧の同期参照は起動時と保存成功後に公開するメモリスナップショットを使い、SQLite を読まない。
 プロバイダー接続一覧は AppContainer が所有する `ProviderAccountDirectory` のインスタンスに保持し、OAuth・Google 登録・Pi・Calendar・Backup・Tracing に同じ一覧を注入する。DB 保存に成功してから公開し、別のグラフへ接続を共有しない。設定アクセスは `PreferencesStore` と同じ suite を持つ `PreferencesAccess` を介する。出荷済みマイグレーション内の既定値参照は履歴の一部として凍結する。
@@ -477,8 +477,9 @@ callback はその lane への短い enqueue だけを行う。
 
 実施状況: Completed (2026-07-24)
 
-`MeetingPersistenceService` の initializer から DB read／write を除き、MainActor 外の async factory または既存 repository 境界で
-meeting、recording session、継承 project を一つの transaction として準備する。MainActor は返された値を UI state へ反映する。
+`DahliaRecordingWorkflow.MeetingPersistenceService` は UI projection を参照せず、MainActor 外の async factory で
+meeting、recording session、継承 project を一つの transaction として準備する。呼び出し側は返された値を録音元の UI state へ反映する。
+停止や保存再試行でも、画面の選択先ではなく録音元の projection を保存成功後に更新する。
 DB transaction 自体は非同期化する正当な理由があるが、結果の値変換や store 更新まで別 actor に移さない。
 
 完了条件:

@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 import SwiftUI
 
@@ -18,13 +19,14 @@ package struct Preference<Value>: DynamicProperty {
         return preferences
     }
 
-    package init(wrappedValue fallback: Value, _ key: DahliaDomain.PreferenceKey<Value>, store: UserDefaults? = nil) {
+    package init(wrappedValue fallback: Value, _ key: DahliaFoundation.PreferenceKey<Value>, store: UserDefaults? = nil) {
         explicitPreferences = store.map { PreferencesStore(defaults: $0) }
         read = { $0.value(for: key, default: fallback) }
         write = { $0.set($1, for: key) }
     }
 
-    package init(wrappedValue fallback: Value, _ key: DahliaDomain.PreferenceKey<Value>, store: UserDefaults? = nil) where Value: RawRepresentable,
+    package init(wrappedValue fallback: Value, _ key: DahliaFoundation.PreferenceKey<Value>, store: UserDefaults? = nil)
+        where Value: RawRepresentable,
         Value.RawValue == String {
         explicitPreferences = store.map { PreferencesStore(defaults: $0) }
         read = { $0.value(for: key, default: fallback) }

@@ -3,6 +3,8 @@ import Foundation
 import Translation
 
 package actor TranscriptTranslationService {
+    package init() {}
+
     private struct LanguagePair: Hashable {
         package let sourceLanguageIdentifier: String
         package let targetLanguageIdentifier: String

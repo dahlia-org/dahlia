@@ -131,8 +131,8 @@ def inventory(root):
         source = path.read_text()
         for name, (pattern, _) in RULES.items():
             if name == "default-preferences" and (
-                    relative in {"apps/macos/Sources/DahliaDomain/PreferencesStore.swift",
-                                 "apps/macos/Sources/DahliaDomain/PreferencesAccess.swift"}
+                    relative in {"apps/macos/Sources/DahliaFoundation/Platform/PreferencesStore.swift",
+                                 "apps/macos/Sources/DahliaFoundation/Platform/PreferencesAccess.swift"}
                     or relative.startswith("apps/macos/Sources/DahliaStorage/Migrations/Frozen/")):
                 continue
             if name == "viewmodel-defaults" and "DahliaUI/ViewModels/" not in relative:

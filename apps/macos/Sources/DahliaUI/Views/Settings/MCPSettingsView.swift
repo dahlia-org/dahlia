@@ -1,4 +1,5 @@
 import AppKit
+import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 

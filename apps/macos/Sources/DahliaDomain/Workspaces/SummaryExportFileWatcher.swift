@@ -1,5 +1,4 @@
 import CoreServices
-import DahliaDomain
 import DahliaFoundation
 import Foundation
 
@@ -105,7 +104,7 @@ package final class SummaryExportFileWatcher: @unchecked Sendable {
                 pendingEventBatches[0].attempt += 1
                 guard pendingEventBatches[0].attempt <= maximumEventRetryAttempts else {
                     pendingEventBatches.removeFirst()
-                    FeatureErrorReporter.capture(error, context: ["source": "workspaceSummaryPathSync"])
+                    ApplicationDiagnostics.capture(error, context: ["source": "workspaceSummaryPathSync"])
                     continue
                 }
                 eventRetryScheduled = true

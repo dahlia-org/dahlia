@@ -1,5 +1,6 @@
 import DahliaAI
 import DahliaFoundation
+import DahliaRecordingWorkflow
 import DahliaStorage
 import Foundation
 import GRDB
@@ -56,7 +57,6 @@ import GRDB
             }
 
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
@@ -98,7 +98,6 @@ import GRDB
             }
 
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
@@ -132,7 +131,6 @@ import GRDB
             }
 
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: selectedProject.id,
@@ -165,7 +163,6 @@ import GRDB
             }
 
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,

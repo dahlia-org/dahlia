@@ -1,3 +1,4 @@
+import DahliaRecordingWorkflow
 import Foundation
 
 /// 録音中に観測した会議コンテキストを追跡し、安全条件を満たした全コンテキストの終了だけを停止候補にする。

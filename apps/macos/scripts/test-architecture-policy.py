@@ -200,7 +200,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
                 path.write_text('let defaults = UserDefaults.standard\n'
                                 'init(defaults: UserDefaults = .standard) {}\n'
                                 'let suite = UserDefaults(suiteName: "other")\n')
-            for relative in ["DahliaDomain/PreferencesStore.swift", "DahliaDomain/PreferencesAccess.swift",
+            for relative in ["DahliaFoundation/Platform/PreferencesStore.swift", "DahliaFoundation/Platform/PreferencesAccess.swift",
                              "DahliaStorage/Migrations/Frozen/ReleasedMigration.swift"]:
                 path = sources / relative
                 path.parent.mkdir(parents=True, exist_ok=True)

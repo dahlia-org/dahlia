@@ -2,6 +2,7 @@ import AppKit
 import DahliaCalendar
 import DahliaDomain
 import DahliaFoundation
+import DahliaRecordingWorkflow
 import Foundation
 import Observation
 

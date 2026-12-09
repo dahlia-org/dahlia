@@ -140,6 +140,7 @@ package enum BackupRestoreStartupProcessor {
         try combined.dbQueue.writeWithoutTransaction { db in
             try db.execute(sql: "ATTACH DATABASE ? AS backup_source", arguments: [migratedURL.path])
         }
+        var originals: ScreenshotFileStore?
         var results: [WorkspaceBackupRestoreResult] = []
         for request in requests {
             do {
@@ -177,6 +178,7 @@ package enum BackupRestoreStartupProcessor {
                                 sourceId: sourceId,
                                 destinationId: destinationId,
                                 archiveDirectory: archiveDirectory,
+                                originals: &originals,
                                 applicationSupportURL: applicationSupportURL,
                                 in: db
                             )
@@ -299,7 +301,12 @@ package enum BackupRestoreStartupProcessor {
     }
 
     private static func restoreOriginal(
-        sourceId: UUID, destinationId: UUID, archiveDirectory: URL?, applicationSupportURL: URL, in db: Database
+        sourceId: UUID,
+        destinationId: UUID,
+        archiveDirectory: URL?,
+        originals: inout ScreenshotFileStore?,
+        applicationSupportURL: URL,
+        in db: Database
     ) throws -> String {
         guard let file = try FileRecord
             .fetchOne(db, sql: "SELECT * FROM backup_source.files WHERE id = ?", arguments: [sourceId]) else {
@@ -325,7 +332,8 @@ package enum BackupRestoreStartupProcessor {
             fileId: destinationId,
             contentHash: file.contentHash
         )
-        let store = try ScreenshotFileStore(directory: applicationSupportURL.appending(path: "FileStore"))
+        let store = try originals ?? ScreenshotFileStore(directory: applicationSupportURL.appending(path: "FileStore"))
+        originals = store
         try store.write(
             ScreenshotContent(data: bytes, mimeType: file.contentType, variant: .original),
             source: source,

@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 @testable import DahliaUI
 #if canImport(Testing)
     import Foundation

@@ -21,6 +21,7 @@ suites=(
     TranscriptionBackpressureTests         # bounded durable admission resumes without losing accepted events
     TranscriptionEventPipelineTests       # the UI lane never gates audio acceptance or durable persistence
     TranscriptionEventRouterTests         # realtime, batch, and live-caption projections stay separate
+    MeetingPersistenceStopTests           # save retries update the recording's projection after navigation
     LiveCaptionEventRelayTests            # bounded latest-wins relay for batch live captions
     LiveCaptionStoreTests                 # stale sessions cannot reach the caption projection
     LiveSubtitleOverlayCoordinatorTests   # bounded overlay publish cadence

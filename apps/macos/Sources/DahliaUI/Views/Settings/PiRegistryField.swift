@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The npm registry Dahlia-managed Pi installs and updates from, kept for the account; installs read it when they start.
 package struct PiRegistryField: View {
-    @Preference(DahliaDomain.PreferenceKey<String>(PiInstaller.registryDefaultsKey())) private var registry = ""
+    @Preference(DahliaFoundation.PreferenceKey<String>(PiInstaller.registryDefaultsKey())) private var registry = ""
 
     package var body: some View {
         LabeledContent {

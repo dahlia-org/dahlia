@@ -2,7 +2,7 @@
 
 - **対象**: GA リリース済みの Swift 製 macOS デスクトップアプリ（`apps/macos/Sources` 配下の 13 ターゲット、`Tools/SearchRankingBenchmark`、および `PiExtension` / `packages/ui` との接続境界）。Server / Private Web / Electron alpha / Desktop v2 は対象外（共有契約の境界のみ扱う）。
 - **役割**: 既存実装の維持や改修コストを前提にしないゼロベースのアーキテクチャレビュー結果と、別担当の実装者へ引き渡すための目標アーキテクチャ・データ保護契約・計測駆動のパフォーマンス改善設計・段階的移行計画。
-- **状態**: 実装中（Phase 0 の修正・計測、Phase 1 の DB 起動責務移設済み）（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
+- **状態**: 実装中（Phase 0 の修正・計測、Phase 1 の非 UI 境界と Phase 2 の OS プリミティブ・バックアップ隔離を一部実装）（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
 - **先行計画との関係**: [2026-12-08 デスクトップアプリ再構築計画](2026-12-08-desktop-architecture-review-plan.md)（PR #956）は、単一ターゲット `Dahlia` を 14 の SwiftPM ターゲットへ分離する「第 1 次分割」を完遂した。本計画はその成果を既成事実として追認せず、**現在のコードベース（`apps/macos/Sources` 1,619 `.swift` ファイル / 171,668 行）をゼロベースで再診断し、「シンプルさ（保守性）」「実測に基づく動作速度・応答性（パフォーマンス）」「リリース済みユーザーデータ保護」の 3 軸で洗練させる再設計プラン**である。
 
 ### 設計を貫く 4 つの基本方針（ユーザー合意・必須制約）
@@ -341,11 +341,12 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 | 検証 | 結果 |
 | --- | --- |
-| 全 Swift テスト（parallelization width 4、DB 起動責務移設・stdio 修正後） | 3,517 tests / 471 suites、88.698秒、全通過 |
-| 応答性スクリプト | 479 tests / 55 suites、8.545秒、全通過 |
+| 全 Swift テスト（parallelization width 4、非 UI サービス・OS プリミティブ分離後） | 3,517 tests / 471 suites、全通過 |
+| 応答性スクリプト（画面切替後の保存再試行を含む） | 483 tests / 56 suites、9.126秒、全通過 |
 | lint / architecture policy | 通過（policy 15 tests を含む） |
 | ドキュメント検査 | 153 Markdown files、通過 |
-| `./scripts/run-dev.sh --build-only` | 開発用 app / helper の署名検証通過 |
+| `swift build --build-system native` | 非 UI サービス・OS プリミティブ分離後の Debug build 通過 |
+| `./scripts/run-dev.sh --build-only` | Phase 0・DB 起動移設・stdio 修正時点の開発用 app / helper の署名検証通過。今回の移設後の実機確認は未実施 |
 
 計測点は `ApplicationDiagnostics.performance` の `com.dahlia / Performance` signpost のみを使う。内容・識別子・path を渡さず、telemetry / error sink へ転送しない。
 
@@ -374,13 +375,14 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 起動中の `PreferencesInvalidated` は26件。未設定の空プロファイル1回だけでは通常操作・録音中の頻度を判定できない。文書編集・要約・chat の区間はこの起動では発火しておらず、0 ms と扱わない。
 
-**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と非 UI サービス移設は未完了。Phase 4 の stdio 修正は下記のとおり先行対応した。それ以外の Phase 2〜6 は未着手であり、この検証表は全計画の完了を意味しない。
+**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と Pi 関連を含む残りの非 UI サービス移設は未完了。Phase 4 の stdio 修正は下記のとおり先行対応した。Phase 2 の OS プリミティブ移設とバックアップの薄い隔離にも着手した。Phase 2 の永続化 capability・内部 Record 整理、Phase 3・5・6 と残る Phase 4 は未完了であり、この検証表は全計画の完了を意味しない。
 
 ---
 
 ### Phase 1: `ResourceLocator` 導入・純粋非 UI 38 ファイル回収・計測に基づく起動最適化
 
 - **目的**: ターゲットを増やさずに `DahliaUI` からの 2 つの逆依存を断ち、純粋非 UI サービスを既存の下位ターゲットへ戻す。Phase 0 の実測に基づき安全な範囲で起動を高速化する。
+- **実装済みの境界**: DB 起動準備に加え、翻訳・会議音声検出・開始通知の判定を `DahliaRecordingWorkflow`、Summary ファイル監視と MCP 登録コマンドを `DahliaDomain` に移設した。`MeetingPersistenceService` は `TranscriptStore` を保持せず、開始時の履歴・基準時刻と保存済み session を返す。UI は録音元の projection を保持し、開始・停止・保存再試行の結果を反映する。Pi 関連の移設は ResourceLocator 導入後に実施する。
 - **具体的な変更（Pi 関連の移設は ResourceLocator 導入後）**:
   1. **Step 1: DB 起動逆依存の解消**:
      - `AppStartupModel.prepareDatabase` の実体を実行ターゲット `Dahlia`（`PreparedAppDatabase`）または `DahliaDomain` へ移し、`AppStartupModel` は起動状態を表示するだけの薄い UI モデルにする。
@@ -403,6 +405,8 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 ---
 
 ### Phase 2: 永続化ボイラープレート根絶（51 ファイル＆互換ファサード全廃）と内部 Record 閉鎖
+
+**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。Read/Write capability、51 ラッパー撤廃、MeetingRepository 廃止、内部 Record 閉鎖は未完了。
 
 - **前提条件**:
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。

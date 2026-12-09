@@ -18,7 +18,7 @@ import DahliaStorage
         func sqliteStallMeasuresDurableIngressAndDrainsWithoutLoss() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(), dbQueue: fixture.database.dataStore,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id, projectId: nil, initialName: "Stall measurement"
             )
             let databaseGate = PersistenceDatabaseGate()
@@ -61,7 +61,7 @@ import DahliaStorage
         func fullRetryBacklogWaitsWithoutLosingTheNextBatch() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(), dbQueue: fixture.database.dataStore,
+                dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id, projectId: nil, initialName: "Bounded retry"
             )
             let writer = TranscriptPersistenceWriter(
@@ -95,7 +95,6 @@ import DahliaStorage
         func stopRetriesEventsRetainedAfterATemporaryDatabaseFailure() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
@@ -138,7 +137,6 @@ import DahliaStorage
         func concurrentFlushesShareTheInFlightDatabaseWrite() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
@@ -190,7 +188,6 @@ import DahliaStorage
         func temporaryFailureRetriesWithoutWaitingForAnotherEvent() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
@@ -223,7 +220,6 @@ import DahliaStorage
         func persistentFailureRetainsNewEventsForStop() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,
@@ -261,7 +257,6 @@ import DahliaStorage
         func repeatedFlushFailureDoesNotCompleteTheRecordingSession() async throws {
             let fixture = try makePersistenceFixture()
             let service = try await MeetingPersistenceService.createNew(
-                store: TranscriptStore(),
                 dbQueue: fixture.database.dataStore,
                 workspaceId: fixture.workspace.id,
                 projectId: nil,

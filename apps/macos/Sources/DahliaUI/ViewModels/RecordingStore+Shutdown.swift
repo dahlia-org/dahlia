@@ -47,6 +47,7 @@ package extension RecordingStore {
     #if DEBUG
         func setFailedPersistenceServiceForTesting(_ service: MeetingPersistenceService) {
             failedPersistenceService = service
+            failedPersistenceTranscriptStore = store
             failedPersistenceMeetingId = service.meetingId
         }
 

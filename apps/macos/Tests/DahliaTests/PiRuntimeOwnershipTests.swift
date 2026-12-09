@@ -1,3 +1,4 @@
+import DahliaFoundation
 import Foundation
 import Synchronization
 @testable import Dahlia

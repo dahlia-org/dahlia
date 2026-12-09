@@ -193,6 +193,7 @@ package final class RecordingStore {
 
     package var persistenceService: MeetingPersistenceService?
     package var failedPersistenceService: MeetingPersistenceService?
+    var failedPersistenceTranscriptStore: TranscriptStore?
     package var failedTranscriptionEventPipeline: TranscriptionEventPipeline?
     package var summaryPersistenceRecoveryTask: Task<String?, Never>?
     package var transcriptionEventPipeline: TranscriptionEventPipeline?

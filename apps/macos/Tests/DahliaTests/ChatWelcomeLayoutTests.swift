@@ -1,4 +1,5 @@
 import DahliaAI
+import DahliaFoundation
 @testable import DahliaUI
 #if canImport(Testing)
     import AppKit

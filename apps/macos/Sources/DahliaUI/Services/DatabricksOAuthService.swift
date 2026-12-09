@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import DahliaProviderAccounts
 
 package extension DatabricksOAuthService {

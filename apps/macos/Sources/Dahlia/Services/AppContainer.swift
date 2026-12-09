@@ -4,6 +4,7 @@ import DahliaCapture
 import DahliaDomain
 import DahliaFoundation
 import DahliaProviderAccounts
+import DahliaRecordingWorkflow
 import DahliaUI
 import Foundation
 
