@@ -140,7 +140,7 @@ final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
         restoreContinuations.removeFirst().resume()
     }
 
-    func signIn(withPresentingWindow _: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+    func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
         signInRequestedScopes.append(requestedScopes)
         return try signInResult.get()
     }

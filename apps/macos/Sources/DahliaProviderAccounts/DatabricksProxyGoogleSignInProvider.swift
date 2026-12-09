@@ -1,4 +1,3 @@
-import AppKit
 import DahliaDomain
 import DahliaFoundation
 import Foundation
@@ -153,10 +152,10 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         }
     }
 
-    package func signIn(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+    package func signIn(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
         try Task.checkCancellation()
         let id = UUID()
-        let task = Task { try await connect(withPresentingWindow: window, requestedScopes: requestedScopes) }
+        let task = Task { try await connect(presentation: presentation, requestedScopes: requestedScopes) }
         connectTasks[id] = task
         defer { connectTasks[id] = nil }
         return try await withTaskCancellationHandler {
@@ -168,7 +167,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         }
     }
 
-    private func connect(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+    private func connect(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
         try Task.checkCancellation()
         let selected = selectedProvider
         let revision = routeRevision
@@ -191,7 +190,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
             let session = if let restored, restored.hasScopes(requestedScopes) {
                 restored
             } else {
-                try await direct.signIn(withPresentingWindow: window, requestedScopes: requestedScopes)
+                try await direct.signIn(presentation: presentation, requestedScopes: requestedScopes)
             }
             try checkCurrentRoute(selected, revision: revision)
             let key = directDisconnectedKey(for: selected)
@@ -210,8 +209,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         }
 
         try checkCurrentRoute(selected, revision: revision)
-        window.orderFrontRegardless()
-        guard NSWorkspace.shared.open(Self.signInPageURL(for: connection)) else {
+        guard presentation.open(Self.signInPageURL(for: connection), activatesApp: false) else {
             throw OAuthError.browserCouldNotOpen
         }
         // The proxy has no callback, so poll for up to 3 minutes while Databricks reports no Google credential.
@@ -220,7 +218,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
             try await Task.sleep(for: .seconds(3))
             if let session = try await proxySessionIfAuthorized(for: connection) {
                 try checkCurrentRoute(selected, revision: revision)
-                NSApp.activate(ignoringOtherApps: true)
+                presentation.activate()
                 return markConnected(session, for: connection)
             }
         }

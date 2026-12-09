@@ -74,19 +74,13 @@ PRODUCT_DEPENDENCIES = {
     "DahliaSearchRankingBenchmark": {"GRDB"},
 }
 SOURCE_DIRECTORIES = {"DahliaSearchRankingBenchmark": "Tools/SearchRankingBenchmark"}
-# Native browser presentation and EventKit color conversion stay at these OS adapter boundaries.
+# Framework exceptions are limited to native adapters that cannot use the Observation framework.
 IMPORT_EXCEPTIONS = {
     "Combine": {
         "apps/macos/Sources/DahliaUI/Utilities/AppNotifications.swift",
         "apps/macos/Sources/Dahlia/ViewModels/CheckForUpdatesViewModel.swift",
     },
-    "AppKit": {
-        "apps/macos/Sources/DahliaProviderAccounts/GoogleSignInAdapter.swift",
-        "apps/macos/Sources/DahliaProviderAccounts/DatabricksProxyGoogleSignInProvider.swift",
-        "apps/macos/Sources/DahliaProviderAccounts/DatabricksOAuthService.swift",
-        "apps/macos/Sources/DahliaCalendar/GoogleCalendarStore.swift",
-        "apps/macos/Sources/DahliaCalendar/EventKitMacCalendarEventStore.swift",
-    },
+    "AppKit": set(),
 }
 IMPORT = re.compile(r"^\s*(?:(?:@\w+|public|package|internal|fileprivate|private)\s+)*import\s+"
                     r"(?:(?:class|enum|func|let|protocol|struct|typealias|var)\s+)?(\w+)", re.MULTILINE)

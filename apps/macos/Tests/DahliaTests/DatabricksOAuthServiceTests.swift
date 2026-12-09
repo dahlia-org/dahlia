@@ -96,7 +96,11 @@ import DahliaStorage
                 #expect(removed.id == connection.id)
                 if fails.withLock({ $0 }) { throw CocoaError(.fileWriteNoPermission) }
             }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             await #expect(throws: CocoaError.self) { try await service.remove(connectionID: connection.id) }
             #expect(try await service.connections() == [connection])
             fails.withLock { $0 = false }
@@ -109,7 +113,7 @@ import DahliaStorage
             let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksOAuthStorage(
                 loadConnections: { [] }, saveConnections: { _ in }, loadCredential: { _ in nil }, saveCredential: { _, _ in },
                 deleteCredential: { _ in }
-            ))
+            ), authorize: { _ in throw OAuthError.browserCouldNotOpen })
             for input in [
                 "https://dbc-a5d4177a-49dc.cloud.databricks.com/ml/ai-gateway?o=1965859176160743",
                 " HTTPS://DBC-a5d4177a-49dc.cloud.databricks.com:443/#notebook ",
@@ -312,7 +316,12 @@ import DahliaStorage
                 return (200, #"{"access_token":"access-\#(refresh)","token_type":"Bearer","expires_in":3600}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
 
             async let one = service.accessToken(connectionID: first.id)
             async let two = service.accessToken(connectionID: second.id)
@@ -331,7 +340,12 @@ import DahliaStorage
                 return (200, #"{"userName":"me@example.com"}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             #expect(connection.accountLabel == "workspace")
 
             #expect(try await service.identifiedConnection(id: connection.id)?.accountLabel == "workspace (me@example.com)")
@@ -356,7 +370,12 @@ import DahliaStorage
                 return (200, Self.token)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
 
             #expect(try await service.accessToken(connectionID: connection.id) == "old-access")
             #expect(try await service.accessToken(connectionID: connection.id) == "old-access")
@@ -382,7 +401,12 @@ import DahliaStorage
                 return (200, rotates ? Self.token : #"{"access_token":"access","token_type":"Bearer","expires_in":3600}"#)
             }
             defer { session.invalidateAndCancel() }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: session, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                session: session,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             #expect(try await service.accessToken(connectionID: connection.id, forceRefresh: true) == "access")
             #expect(memory.state.withLock { $0.credentials[connection.id]?.refreshToken } == (rotates ? "refresh" : "old-refresh"))
         }

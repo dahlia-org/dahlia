@@ -73,7 +73,7 @@ package extension GoogleCalendarStore {
             return
         }
 
-        guard let presentingWindow = presentingWindowProvider() else {
+        guard let presentation = presentationProvider() else {
             handle(GoogleSignInError.missingPresentingWindow)
             return
         }
@@ -82,7 +82,7 @@ package extension GoogleCalendarStore {
         defer { isLoadingAccountData = false }
         do {
             let session = try await signInProvider.signIn(
-                withPresentingWindow: presentingWindow,
+                presentation: presentation,
                 requestedScopes: GoogleOAuthScope.calendar
             )
             guard isCurrentRefresh(generation) else { return }

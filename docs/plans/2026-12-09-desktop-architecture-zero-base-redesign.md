@@ -430,6 +430,8 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 3: `DahliaDomain`（299 ファイル）の適所帰属・サブディレクトリ整理と `AppKit` 例外ゼロ化
 
+**一部対応済み**: 認証ウィンドウ操作を UI の注入 adapter、Calendar の色変換を CoreGraphics へ移し、非 UI の AppKit 例外を 0 件にした。認証・Google Calendar の 107 tests / 4 suites が通過。Store の移設・フォルダ整理と同名ファイルの統合は未完了。
+
 - **目的**: 299 ファイルのフラットモノリス `DahliaDomain` をスリムな会議中核ドメインへ整理し、非 UI ターゲットの `import AppKit` 例外を全廃する。
 - **具体的な変更**:
   1. **各既存ターゲットへの Store 適所帰属（改名・逆行統合なし、純移動コミット分離）**:

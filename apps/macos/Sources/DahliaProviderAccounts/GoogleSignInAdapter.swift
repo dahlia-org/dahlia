@@ -1,4 +1,3 @@
-import AppKit
 import CryptoKit
 import DahliaDomain
 import DahliaFoundation
@@ -193,7 +192,7 @@ package protocol GoogleSignInProviding: AnyObject {
     var sessionDidChangeNotification: Notification.Name { get }
 
     func restorePreviousSignIn() async throws -> GoogleSession
-    func signIn(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession
+    func signIn(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession
     func refreshCurrentSession() async throws -> GoogleSession?
     func disconnect() async throws
 }
@@ -294,7 +293,7 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         return refreshed.session
     }
 
-    package func signIn(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+    package func signIn(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
         if let id = sessionKind.accountID { Self.invalidateStorageAuthorization(accountID: id) }
         guard let clientID = GoogleCalendarConfiguration.clientID else {
             throw GoogleSignInError.notConfigured
@@ -321,14 +320,12 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         )
 
         try Task.checkCancellation()
-        window.orderFrontRegardless()
-        NSApp.activate(ignoringOtherApps: true)
-        guard NSWorkspace.shared.open(authorizationURL) else {
+        guard presentation.open(authorizationURL, activatesApp: true) else {
             throw GoogleSignInError.invalidAuthorizationResponse
         }
 
         let callbackURL = try await redirectServer.waitForCallback()
-        NSApp.activate(ignoringOtherApps: true)
+        presentation.activate()
 
         let code = try Self.extractAuthorizationCode(from: callbackURL, expectedState: state)
         let tokenResponse = try await exchangeAuthorizationCode(

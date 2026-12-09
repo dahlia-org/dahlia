@@ -1,4 +1,3 @@
-import AppKit
 import CryptoKit
 import DahliaDomain
 import DahliaFoundation
@@ -93,7 +92,7 @@ package actor DatabricksOAuthService {
         directory: ProviderAccountDirectory = ProviderAccountDirectory(),
         session: URLSession = URLSession(configuration: .ephemeral, delegate: OAuthNoRedirectDelegate(), delegateQueue: nil),
         storage: DatabricksOAuthStorage,
-        authorize: @escaping OAuthLoopbackAuthorization = DatabricksOAuthService.authorizeInBrowser
+        authorize: @escaping OAuthLoopbackAuthorization
     ) {
         self.directory = directory
         self.session = session
@@ -337,27 +336,6 @@ package actor DatabricksOAuthService {
             throw DatabricksOAuthError.callbackUnavailable
         }
         return callback
-    }
-
-    private static func authorizeInBrowser(
-        _ authorizationURL: @Sendable (_ redirectURI: String) throws -> URL
-    ) async throws -> (callback: URL, redirectURI: String) {
-        try await authorizeInBrowser(authorizationURL, callbackPage: { OAuthCallbackHTML.html(succeeded: $0) })
-    }
-
-    package static func authorizeInBrowser(
-        _ authorizationURL: @Sendable (_ redirectURI: String) throws -> URL,
-        callbackPage: @escaping @Sendable (Bool) -> String
-    ) async throws -> (callback: URL, redirectURI: String) {
-        let (server, redirectURI) = try await makeCallbackServer(callbackPage: callbackPage)
-        try Task.checkCancellation()
-        let url = try authorizationURL(redirectURI)
-        let opened = try await MainActor.run {
-            try Task.checkCancellation()
-            return NSWorkspace.shared.open(url)
-        }
-        guard opened else { throw OAuthError.browserCouldNotOpen }
-        return try await (callbackURL(from: server), redirectURI)
     }
 
     package static func callbackURL(from server: OAuthLoopbackRedirectServer) async throws -> URL {

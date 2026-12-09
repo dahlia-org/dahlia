@@ -778,6 +778,6 @@ private final class CalendarPageSignIn: GoogleSignInProviding {
     init(session: GoogleSession) { self.session = session }
     func restorePreviousSignIn() async throws -> GoogleSession { session }
     func refreshCurrentSession() async throws -> GoogleSession? { session }
-    func signIn(withPresentingWindow _: NSWindow, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
+    func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
     func disconnect() async throws {}
 }

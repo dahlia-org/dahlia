@@ -70,7 +70,7 @@ DB の初期化から分離し、アプリの composition root が所有する�
 
 `DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバック、Pi のインストール・パッケージ操作・Sandbox プロファイル生成はAI側が所有する。同梱カタログ・学習用プロンプト・検証規則は、実行ターゲットから渡されたリソースで解決する。検証規則が欠落した学習内容は保存しない。
 
-`DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有しない。AppKitの使用は、ProviderAccountsの `GoogleSignInAdapter` / `DatabricksProxyGoogleSignInProvider` / `DatabricksOAuthService` によるブラウザー認証と提示・復帰、Calendarの `GoogleCalendarStore` による提示ウィンドウの受渡しと `EventKitMacCalendarEventStore` による色変換だけに限定する。認証adapterは呼出元のウィンドウを使い、画面を構築しない。色は文字列へ変換して公開する。これら5ファイル以外のAppKit importは依存検査で拒否する。
+`DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有せず、AppKit を import しない。ブラウザー認証の提示・復帰は Foundation の `AuthenticationWindowPresenting` を介し、UI の `NativeAuthenticationWindow` が呼出元ウィンドウとブラウザーを操作する。Databricks OAuth のブラウザー認可処理も UI から注入する。Apple Calendar の色は CoreGraphics で文字列へ変換して公開する。非 UI ターゲットへの AppKit import は依存検査で拒否する。
 
 `dahlia-search-ranking-benchmark` はアプリへ同梱しない開発用CLIであり、Domain・Storage・GRDBへ依存する。明示された検証用DBを読取専用で開き、索引世代と候補ごとの検索順位を計測する。アプリとLocal MCPにはDB接続を公開しない。
 

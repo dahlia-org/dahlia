@@ -14,7 +14,11 @@ import DahliaStorage
             let connection = DatabricksConnection(id: UUID(), host: "https://one.example.com", email: "test@example.com")
             let memory = DatabricksTestStorage()
             memory.state.withLock { $0.connections = [connection] }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             let suite = "DatabricksSignOut-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
@@ -42,7 +46,11 @@ import DahliaStorage
             let second = DatabricksConnection(id: UUID(), host: "https://two.example.com")
             let memory = DatabricksTestStorage()
             memory.state.withLock { $0.connections = [first, second] }
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             let controller = DatabricksAccountController(service: service)
 
             _ = controller
@@ -54,7 +62,11 @@ import DahliaStorage
 
         @Test func invalidWorkspaceDoesNotChangeExistingConnections() async throws {
             let memory = DatabricksTestStorage()
-            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
+            let service = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             let controller = DatabricksAccountController(service: service)
             #expect(await controller.signIn(workspaceURL: "http://example.com") == nil)
             #expect(controller.errorMessage != nil)

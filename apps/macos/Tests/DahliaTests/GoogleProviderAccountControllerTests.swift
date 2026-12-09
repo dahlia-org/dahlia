@@ -220,7 +220,7 @@ import Foundation
             return session
         }
 
-        func signIn(withPresentingWindow _: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+        func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
             self.requestedScopes = requestedScopes
             hasPreviousSignIn = true
             return session

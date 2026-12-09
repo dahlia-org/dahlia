@@ -34,8 +34,7 @@ import Synchronization
                 userDefaults: makeDefaults()
             )
             _ = NSApplication.shared
-            let window = NSWindow()
-            let session = try await provider.signIn(withPresentingWindow: window, requestedScopes: GoogleOAuthScope.calendar)
+            let session = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
             #expect(session == direct.session)
             #expect(direct.restoreCallCount == 1)
             #expect(direct.signInCallCount == (hasAccess ? 0 : 1))
@@ -44,7 +43,7 @@ import Synchronization
             try await provider.disconnect()
             #expect(await provider.hasPreviousSignIn == false)
             #expect(direct.disconnectCallCount == 0)
-            _ = try await provider.signIn(withPresentingWindow: window, requestedScopes: GoogleOAuthScope.calendar)
+            _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
             #expect(await provider.hasPreviousSignIn)
             #expect(direct.restoreCallCount == 2)
             #expect(direct.signInCallCount == (hasAccess ? 0 : 2))
@@ -55,7 +54,7 @@ import Synchronization
             let direct = FakeDirectProvider()
             let provider = makeProvider(connection: nil, direct: direct)
             _ = NSApplication.shared
-            _ = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+            _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
             #expect(direct.restoreCallCount == 0)
             #expect(direct.signInCallCount == 1)
             #expect(direct.requestedScopes == GoogleOAuthScope.calendar)
@@ -69,7 +68,7 @@ import Synchronization
                 direct.restoreError = error
                 let provider = makeProvider(connection: nil, direct: direct)
                 do {
-                    _ = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+                    _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
                     Issue.record("Expected the saved session failure")
                 } catch {}
                 #expect(direct.restoreCallCount == 1)
@@ -88,7 +87,7 @@ import Synchronization
             )
             _ = NSApplication.shared
             try await provider.disconnect()
-            _ = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+            _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
             #expect(direct.restoreCallCount == 1)
             #expect(direct.signInCallCount == 1)
             #expect(direct.requestedScopes == GoogleOAuthScope.calendar)
@@ -112,7 +111,7 @@ import Synchronization
             _ = NSApplication.shared
             try await provider.disconnect()
             do {
-                _ = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+                _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
                 #expect(statusCode == 401)
             } catch {
                 #expect(statusCode != 401)
@@ -128,7 +127,11 @@ import Synchronization
             let memory = DatabricksTestStorage(connection: connection)
             memory.state.withLock { $0.connections.append(other) }
             let defaults = makeDefaults()
-            let oauth = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
+            let oauth = DatabricksOAuthService(
+                directory: TestProviderAccounts.directory,
+                storage: memory.storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
+            )
             let first = DatabricksProxyGoogleSignInProvider(
                 directory: TestProviderAccounts.directory,
                 provider: .databricks(connectionID: connection.id), oauth: oauth,
@@ -184,10 +187,9 @@ import Synchronization
             )
             try await provider.disconnect()
             _ = NSApplication.shared
-            let window = NSWindow()
             let connect = Task {
                 await #expect(throws: CancellationError.self) {
-                    try await provider.signIn(withPresentingWindow: window, requestedScopes: GoogleOAuthScope.calendar)
+                    try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
                 }
             }
             defer { connect.cancel() }
@@ -364,7 +366,7 @@ import Synchronization
                     if restore {
                         try await provider.restorePreviousSignIn()
                     } else {
-                        try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+                        try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
                     }
                 }
                 #expect(error?.errorDescription == L10n.googleDatabricksReauthenticationRequired)
@@ -378,7 +380,7 @@ import Synchronization
             let provider = makeProvider(connection: connection, direct: FakeDirectProvider(), apiClient: apiClient)
 
             await #expect(throws: GoogleCalendarAPIError.self) {
-                try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+                try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
             }
             #expect(apiClient.sessions.count == 1)
         }
@@ -388,7 +390,7 @@ import Synchronization
             let apiClient = FakeAPIClient(result: .success([Self.primaryCalendar]))
             let provider = makeProvider(connection: connection, direct: FakeDirectProvider(), apiClient: apiClient)
 
-            let session = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+            let session = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
 
             #expect(session.account.id == "me@example.com")
             #expect(apiClient.sessions.count == 1)
@@ -508,7 +510,7 @@ import Synchronization
             #expect(try await provider.refreshCurrentSession() == nil)
             #expect(apiClient.sessions.isEmpty)
 
-            _ = try await provider.signIn(withPresentingWindow: NSWindow(), requestedScopes: GoogleOAuthScope.calendar)
+            _ = try await provider.signIn(presentation: TestAuthenticationPresentation(), requestedScopes: GoogleOAuthScope.calendar)
 
             #expect(await provider.hasPreviousSignIn)
             #expect(provider.restoresThroughProxy)
@@ -660,7 +662,7 @@ import Synchronization
             return session
         }
 
-        func signIn(withPresentingWindow _: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+        func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
             signInCallCount += 1
             self.requestedScopes = requestedScopes
             return session

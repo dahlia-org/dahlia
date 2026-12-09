@@ -26,7 +26,11 @@ import DahliaStorage
                 defaults = try #require(UserDefaults(suiteName: suite))
                 model = WorkspaceAISettingsModel(
                     setupDefaults: defaults, activateRuntime: { _ in },
-                    databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
+                    databricksService: DatabricksOAuthService(
+                        directory: TestProviderAccounts.directory,
+                        storage: DatabricksTestStorage().storage,
+                        authorize: { _ in throw OAuthError.browserCouldNotOpen }
+                    )
                 )
                 workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Target", createdAt: .now, lastOpenedAt: .now)
                 let record = workspace

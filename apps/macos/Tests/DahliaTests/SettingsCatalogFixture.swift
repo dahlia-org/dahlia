@@ -19,7 +19,11 @@ import DahliaProviderAccounts
             defaults = try #require(UserDefaults(suiteName: suite))
             workspaceSettings = WorkspaceAISettingsModel(
                 setupDefaults: defaults, activateRuntime: { _ in },
-                databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
+                databricksService: DatabricksOAuthService(
+                    directory: TestProviderAccounts.directory,
+                    storage: DatabricksTestStorage().storage,
+                    authorize: { _ in throw OAuthError.browserCouldNotOpen }
+                )
             )
             settings = AppSettings(
                 workspaceAISettings: workspaceSettings, workspaceSelection: workspaceSettings.workspaceSelection,

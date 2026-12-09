@@ -60,7 +60,11 @@ import DahliaStorage
             defer { defaults.removePersistentDomain(forName: suite) }
             let settings = WorkspaceAISettingsModel(
                 setupDefaults: defaults, activateRuntime: { _ in },
-                databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
+                databricksService: DatabricksOAuthService(
+                    directory: TestProviderAccounts.directory,
+                    storage: DatabricksTestStorage().storage,
+                    authorize: { _ in throw OAuthError.browserCouldNotOpen }
+                )
             )
             settings.configure(dbQueue: database.dataStore)
 
@@ -86,7 +90,11 @@ import DahliaStorage
             defer { defaults.removePersistentDomain(forName: suite) }
             let settings = WorkspaceAISettingsModel(
                 setupDefaults: defaults, activateRuntime: { _ in },
-                databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
+                databricksService: DatabricksOAuthService(
+                    directory: TestProviderAccounts.directory,
+                    storage: DatabricksTestStorage().storage,
+                    authorize: { _ in throw OAuthError.browserCouldNotOpen }
+                )
             )
             settings.configure(dbQueue: database.dataStore)
 

@@ -23,7 +23,7 @@ import DahliaProviderAccounts
         )
 
         func restorePreviousSignIn() async throws -> GoogleSession { session }
-        func signIn(withPresentingWindow _: NSWindow, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
+        func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
         func disconnect() async throws {}
         func refreshCurrentSession() async throws -> GoogleSession? {
             try await onRefresh?()

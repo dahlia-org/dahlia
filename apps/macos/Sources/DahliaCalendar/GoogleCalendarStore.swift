@@ -1,4 +1,3 @@
-import AppKit
 import CryptoKit
 import DahliaDomain
 import DahliaFoundation
@@ -63,7 +62,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
     let now: () -> Date
     let refreshInterval: TimeInterval
     private let daysAhead: Int
-    let presentingWindowProvider: @MainActor () -> NSWindow?
+    let presentationProvider: @MainActor () -> (any AuthenticationWindowPresenting)?
     var currentSession: GoogleSession?
     package internal(set) var readRevision: UInt64 = 0
     package var hasFetchedEvents: Bool { lastRefreshAt != nil && state == .loaded }
@@ -98,7 +97,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
         now: @escaping () -> Date = Date.init,
         refreshInterval: TimeInterval = 300,
         daysAhead: Int = 7,
-        presentingWindowProvider: @escaping @MainActor () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow },
+        presentationProvider: @escaping @MainActor () -> (any AuthenticationWindowPresenting)? = { nil },
         eventsCacheDirectory: URL? = nil,
         providerChangeNotification: Notification.Name = GoogleCalendarProvider.didChange,
         directSessionChangeNotification: Notification.Name = .googleSessionDidChange,
@@ -119,7 +118,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
         self.now = now
         self.refreshInterval = refreshInterval
         self.daysAhead = daysAhead
-        self.presentingWindowProvider = presentingWindowProvider
+        self.presentationProvider = presentationProvider
         let sessionDidChangeNotification = signInProvider.sessionDidChangeNotification
         self.selectedCalendarIDs = self.preferences.googleSelectedCalendarIDs(
             provider: provider ?? self.preferences.currentGoogleProvider, scoped: provider != nil

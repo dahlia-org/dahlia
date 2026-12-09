@@ -168,7 +168,7 @@ import DahliaStorage
             return GoogleSession(account: account, accessToken: "fixture", grantedScopes: GoogleOAuthScope.calendar.union(GoogleOAuthScope.drive))
         }
 
-        func signIn(withPresentingWindow _: NSWindow, requestedScopes _: Set<String>) async throws -> GoogleSession {
+        func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes _: Set<String>) async throws -> GoogleSession {
             try await restorePreviousSignIn()
         }
 

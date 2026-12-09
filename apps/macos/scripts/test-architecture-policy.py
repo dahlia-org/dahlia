@@ -52,21 +52,20 @@ class ArchitecturePolicyTests(unittest.TestCase):
                 path.write_text("import Combine\n")
             self.assertEqual(len(list(policy.module_violations(root))), len(policy.MODULE_DEPENDENCIES))
 
-    def test_appkit_is_limited_to_native_auth_and_calendar_adapters(self):
+    def test_authentication_and_calendar_services_cannot_import_appkit(self):
+        self.assertEqual(policy.IMPORT_EXCEPTIONS["AppKit"], set())
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            for relative in policy.IMPORT_EXCEPTIONS["AppKit"]:
-                path = root / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("import AppKit\n")
-            self.assertEqual(list(policy.module_violations(root)), [])
-            for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
-                path = root / "apps/macos/Sources" / target / "Core.swift"
-                path.write_text("import AppKit\n")
-            self.assertEqual(len(list(policy.module_violations(root))), 2)
-            adapter = root / "apps/macos/Sources/DahliaProviderAccounts/GoogleSignInAdapter.swift"
-            adapter.write_text("import AppKit\nimport GRDB\n")
-            self.assertEqual(len(list(policy.module_violations(root))), 3)
+            adapters = {
+                "DahliaProviderAccounts": ["GoogleSignInAdapter", "DatabricksProxyGoogleSignInProvider", "DatabricksOAuthService"],
+                "DahliaCalendar": ["GoogleCalendarStore", "EventKitMacCalendarEventStore"],
+            }
+            for target, names in adapters.items():
+                for name in names:
+                    path = root / "apps/macos/Sources" / target / (name + ".swift")
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("import AppKit\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 5)
 
     def test_benchmark_has_its_own_source_and_manifest_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:

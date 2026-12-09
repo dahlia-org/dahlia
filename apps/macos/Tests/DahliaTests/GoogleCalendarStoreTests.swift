@@ -247,7 +247,7 @@ import Observation
                 apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
                 preferences: PreferencesStore(defaults: defaults),
                 now: { googleStoreFixtureNow },
-                presentingWindowProvider: { NSWindow() },
+                presentationProvider: { TestAuthenticationPresentation() },
                 eventsCacheDirectory: temporaryCacheDirectory(),
                 cachedEventsLoader: { _ in
                     readStarted.continuation.yield(())
@@ -298,7 +298,7 @@ import Observation
                 apiClient: apiClient,
                 preferences: PreferencesStore(defaults: defaults),
                 now: { googleStoreFixtureNow },
-                presentingWindowProvider: { NSWindow() },
+                presentationProvider: { TestAuthenticationPresentation() },
                 eventsCacheDirectory: cacheDirectory,
                 cachedEventsLoader: { _ in
                     readStarted.continuation.yield(())
@@ -1181,7 +1181,7 @@ import Observation
                 directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: apiClient, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
-                presentingWindowProvider: { NSWindow() }
+                presentationProvider: { TestAuthenticationPresentation() }
             )
             await store.restoreSessionIfNeeded()
 
@@ -1451,7 +1451,7 @@ import Observation
                 apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
                 preferences: PreferencesStore(defaults: googleStoreUserDefaults()),
                 now: { googleStoreFixtureNow },
-                presentingWindowProvider: { NSWindow() }
+                presentationProvider: { TestAuthenticationPresentation() }
             )
 
             await store.signIn()
@@ -1498,7 +1498,7 @@ import Observation
                 apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent]),
                 preferences: PreferencesStore(defaults: defaults),
                 now: { googleStoreFixtureNow },
-                presentingWindowProvider: { NSWindow() }
+                presentationProvider: { TestAuthenticationPresentation() }
             )
 
             NotificationCenter.default.post(

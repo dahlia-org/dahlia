@@ -114,7 +114,11 @@ struct PiRuntimeContextTests {
     func localAccountWritesTheDatabricksGatewaysAndStopsTheRunningPi() async throws {
         let connection = DatabricksConnection(id: UUID(), host: "https://dbc.example.com")
         let memory = DatabricksTestStorage(connection: connection)
-        let databricksClient = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
+        let databricksClient = DatabricksOAuthService(
+            directory: TestProviderAccounts.directory,
+            storage: memory.storage,
+            authorize: { _ in throw OAuthError.browserCouldNotOpen }
+        )
         let log = TestPiTransportLog()
         let pi = TestPiRuntime { options in
             let transport = options.mode == .control
@@ -168,7 +172,8 @@ struct PiRuntimeContextTests {
             agentLocator: locator,
             databricksClient: DatabricksOAuthService(
                 directory: TestProviderAccounts.directory,
-                storage: DatabricksTestStorage(connection: nil).storage
+                storage: DatabricksTestStorage(connection: nil).storage,
+                authorize: { _ in throw OAuthError.browserCouldNotOpen }
             ),
             service: pi.service,
             contextStore: pi.contextStore

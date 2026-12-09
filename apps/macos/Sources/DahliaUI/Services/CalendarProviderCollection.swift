@@ -54,7 +54,9 @@ package extension CalendarProviderCollection {
                 userDefaults: preferences.defaults
             ),
             provider: route,
-            initiallyActive: false, preferences: preferences, eventsCacheDirectory: directory,
+            initiallyActive: false, preferences: preferences,
+            presentationProvider: { NativeAuthenticationWindow.current },
+            eventsCacheDirectory: directory,
             reportError: { _ in FeatureErrorReporter.captureSanitized(.googleCalendar) }
         )
     }
