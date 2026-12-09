@@ -11,6 +11,8 @@ BASELINE = Path(__file__).with_name("architecture-allowlist.json")
 CLUSTER_LIMITS = Path(__file__).with_name("architecture-cluster-limits.json")
 DEFAULT_CLUSTER_LIMIT = 1200
 RULES = {
+    "domain-notifications": (re.compile(r"\bNotificationCenter\b|\bNotification\s*\.\s*Name\b|\bMainActorNotificationObservation\b"),
+                             "publish domain changes through the injected owner's event source"),
     "raw-preferences": (re.compile(r"\.(?:string|bool|integer|double|float|object|data|array|stringArray|dictionary|url)\s*\(\s*forKey\s*:|"
                                     r"\.removeObject\s*\(\s*forKey\s*:|\.dictionaryRepresentation\s*\(|"
                                     r"\.set\s*\([^\n]*\bforKey\s*:|\bwithDefaults\b"),
@@ -182,6 +184,10 @@ def inventory(root):
         relative = path.relative_to(root).as_posix()
         source = path.read_text()
         for name, (pattern, _) in RULES.items():
+            if name == "domain-notifications" and not relative.startswith((
+                    "apps/macos/Sources/DahliaFoundation/ProviderAccounts/",
+                    "apps/macos/Sources/DahliaProviderAccounts/", "apps/macos/Sources/DahliaAI/")):
+                continue
             if name == "raw-preferences" and relative.startswith((
                     "apps/macos/Sources/DahliaFoundation/Platform/",
                     "apps/macos/Sources/DahliaStorage/Migrations/Frozen/")):

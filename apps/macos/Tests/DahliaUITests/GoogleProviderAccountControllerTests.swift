@@ -50,19 +50,20 @@ import Foundation
         @Test
         func addingTwoGoogleAccountsKeepsBothAndRemovingOnePreservesTheOther() async throws {
             let worker = try providerWorker()
+            let directory = ProviderAccountDirectory()
             let firstSignIn = ProviderGoogleSignIn()
             let secondSignIn = ProviderGoogleSignIn()
             secondSignIn.session = GoogleSession(
                 account: .init(id: "second-user", displayName: "Second", email: "second@example.com"),
                 accessToken: "second-fixture", grantedScopes: GoogleOAuthScope.base
             )
-            let first = GoogleProviderAccountController(signInProvider: firstSignIn, worker: worker)
-            let second = GoogleProviderAccountController(signInProvider: secondSignIn, worker: worker)
+            let first = GoogleProviderAccountController(directory: directory, signInProvider: firstSignIn, worker: worker)
+            let second = GoogleProviderAccountController(directory: directory, signInProvider: secondSignIn, worker: worker)
             _ = NSApplication.shared
             let window = NSWindow()
             #expect(await first.signIn(window: window))
             #expect(await second.signIn(window: window))
-            let model = GoogleProviderAccountsModel(worker: worker)
+            let model = GoogleProviderAccountsModel(worker: worker, directory: directory)
             await model.activate()
             #expect(await pollUntil { Set(model.accounts.map(\.id)) == [first.id, second.id] })
             await first.rename("Personal")
@@ -126,7 +127,7 @@ import Foundation
             let task = Task { await controller.activate() }
             #expect(await pollUntil { signIn.restoreContinuation != nil })
             signIn.hasPreviousSignIn = false
-            NotificationCenter.default.post(name: signIn.sessionDidChangeNotification, object: GoogleAuthSessionChangeReason.disconnected)
+            signIn.sessionChanges.send(true)
             #expect(await pollUntil { !controller.hasConnection })
             let continuation = try #require(signIn.restoreContinuation)
             continuation.resume(returning: signIn.session)
@@ -183,7 +184,7 @@ import Foundation
     private final class ProviderGoogleSignIn: GoogleSignInProviding {
         let isConfigured = true
         var hasPreviousSignIn = false
-        let sessionDidChangeNotification = Notification.Name("ProviderGoogleSignIn.\(UUID())")
+        let sessionChanges = MainActorEventSource<Bool>()
         var requestedScopes: Set<String>?
         var disconnectCount = 0
         var disconnectFails = false
@@ -230,7 +231,7 @@ import Foundation
             disconnectCount += 1
             hasPreviousSignIn = false
             isDisconnectPending = disconnectFails
-            NotificationCenter.default.post(name: sessionDidChangeNotification, object: GoogleAuthSessionChangeReason.disconnected)
+            sessionChanges.send(true)
             if suspendsDisconnect { await withCheckedContinuation { disconnectContinuation = $0 } }
             if disconnectFails { throw GoogleSignInError.invalidTokenResponse }
         }

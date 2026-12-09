@@ -74,7 +74,7 @@ package final class WorkspaceAISettingsModel {
     @ObservationIgnored private let activateRuntime: @Sendable (WorkspaceAISettingsSnapshot) async throws -> Void
     @ObservationIgnored let providerAccounts: ProviderAccountDatabase
     @ObservationIgnored let databricksService: DatabricksOAuthService
-    @ObservationIgnored private var databricksObserver: MainActorNotificationObservation<DatabricksConnectionsChanged>?
+    @ObservationIgnored private var databricksObserver: MainActorEventObservation?
 
     package init(
         workspaceSelection: WorkspaceSelection = WorkspaceSelection(),
@@ -106,7 +106,7 @@ package final class WorkspaceAISettingsModel {
         }
         chatModelID = ""
         chatReasoningEffort = ReasoningEffortOption.defaultValue
-        databricksObserver = MainActorNotificationObservation(message: DatabricksConnectionsChanged.self) { [weak self] _ in
+        databricksObserver = databricksService.directory.databricksChanges.observe { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 await self.reloadDatabricksConnections()

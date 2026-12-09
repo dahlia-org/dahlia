@@ -74,7 +74,7 @@ final class AppContainer {
 
     private static func makeCalendar(settings: AppSettings, oauth: DatabricksOAuthService) -> CalendarPresentationScope {
         let providers = CalendarProviderCollection(
-            preferences: settings.preferences,
+            preferences: settings.preferences, directory: oauth.directory,
             loadConnections: { try await CalendarProviderCollection.registeredConnections(oauth: oauth) },
             makeStore: { connection in
                 CalendarProviderCollection.defaultStore(connection, resources: .application, preferences: settings.preferences, oauth: oauth)

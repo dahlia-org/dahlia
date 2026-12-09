@@ -14,7 +14,7 @@ package extension DatabricksProxyGoogleSignInProvider {
         connectionLookup: (@MainActor (UUID) -> DatabricksConnection?)? = nil,
         apiClient: any GoogleCalendarAPIClientProviding = GoogleCalendarAPIClient(),
         userDefaults: UserDefaults? = nil,
-        connectionChangeNotification: Notification.Name = .databricksConnectionDidChange
+        connectionChanges: MainActorEventSource<Void>? = nil
     ) {
         let oauth = oauth ?? .browser(resources: resources, accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
         let preferences = userDefaults.map { PreferencesStore(defaults: $0) } ?? PreferencesStore()
@@ -22,6 +22,7 @@ package extension DatabricksProxyGoogleSignInProvider {
             provider: provider, direct: direct,
             directProviderFactory: directProviderFactory ?? {
                 GoogleSignInAdapter(
+                    directory: oauth.directory,
                     callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) }, preferences: preferences,
                     accountID: $0.id, expectedAccountID: $0.account.id
                 )
@@ -33,7 +34,7 @@ package extension DatabricksProxyGoogleSignInProvider {
                 }
             },
             apiClient: apiClient,
-            userDefaults: preferences.access, connectionChangeNotification: connectionChangeNotification
+            userDefaults: preferences.access, connectionChanges: connectionChanges
         )
     }
 }

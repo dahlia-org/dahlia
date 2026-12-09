@@ -145,7 +145,7 @@ final class AppLifecycleCoordinator {
         await measure("ActivateCalendarProviders") { await calendarProviders.activateAfterAccountMigration() }
         DatabricksOAuthStorage.removeLegacyConnections(defaults: settings.preferences.access)
         // Accounts are in the database now; listeners such as the Google Calendar proxy re-read them.
-        NotificationCenter.default.post(DatabricksConnectionsChanged())
+        databricksOAuth.directory.databricksChanges.send(())
         calendarSources.configure(dbQueue: db.dataStore)
         try? await measure("CompactScreenshotStorage") { try await ScreenshotStorageMaintenance.compactAtStartup(dbQueue: db.dataStore) }
         appDatabase = db

@@ -100,7 +100,7 @@ import Synchronization
             let store = GoogleCalendarStore(
                 directory: TestProviderAccounts.directory,
                 signInProvider: CalendarPageSignIn(session: session), apiClient: GoogleCalendarAPIClient(session: transport),
-                preferences: PreferencesStore(defaults: defaults), providerChangeNotification: Notification.Name("CalendarPages.\(UUID())")
+                preferences: PreferencesStore(defaults: defaults), providerChanges: MainActorEventSource<Void>()
             )
             await store.restoreSessionIfNeeded()
             #expect(store.selectedCalendarIDs == ["later"])
@@ -771,7 +771,7 @@ private final class RecordingURLProtocol: URLProtocol, @unchecked Sendable {
 private final class CalendarPageSignIn: GoogleSignInProviding {
     let isConfigured = true
     let hasPreviousSignIn = true
-    let sessionDidChangeNotification = Notification.Name("CalendarPageSignIn.\(UUID())")
+    let sessionChanges = MainActorEventSource<Bool>()
     let session: GoogleSession
     init(session: GoogleSession) { self.session = session }
     func restorePreviousSignIn() async throws -> GoogleSession { session }

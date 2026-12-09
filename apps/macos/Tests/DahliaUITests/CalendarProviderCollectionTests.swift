@@ -76,15 +76,15 @@ import Observation
                 forKey: CalendarAutoRecordingStore.selectionsUserDefaultsKey
             )
             let reservations = CalendarAutoRecordingStore(preferences: PreferencesStore(defaults: defaults))
-            let center = NotificationCenter()
+            let directory = ProviderAccountDirectory()
             var catalogLoads = 0
             let collection = CalendarProviderCollection(
-                defaults: defaults, notificationCenter: center, loadConnections: {
+                directory: directory, defaults: defaults, loadConnections: {
                     catalogLoads += 1
                     return [original]
                 }, makeStore: { _ in Store(events: [legacy]) }
             )
-            await Task.detached { center.post(name: .databricksConnectionDidChange, object: nil) }.value
+            await Task.detached { await directory.databricksChanges.send(()) }.value
             await collection.reloadConnections()
             await collection.refreshIfNeeded(force: true)
             #expect(catalogLoads == 0)
@@ -123,7 +123,11 @@ import Observation
             )
             await collection.activateAfterAccountMigration()
             #expect(collection.enabledIDs == (explicitlyDisabled ? [] : [original.id]))
-            GoogleCalendarProvider.save(.databricks(connectionID: drive.provider.connectionID), defaults: PreferencesAccess(defaults: defaults))
+            GoogleCalendarProvider.save(
+                .databricks(connectionID: drive.provider.connectionID),
+                defaults: PreferencesAccess(defaults: defaults),
+                directory: TestProviderAccounts.directory
+            )
             let reopened = CalendarProviderCollection(
                 defaults: defaults, observesChanges: false, loadConnections: { [original, drive] }, makeStore: { _ in Store() }
             )
@@ -264,13 +268,14 @@ import Observation
             }
         }
 
-        @Test(arguments: [Notification.Name.databricksConnectionDidChange, GoogleCalendarProvider.didChange])
-        func backgroundRegistrationAndSignOutNotificationsReloadTheCatalog(name: Notification.Name) async {
-            let center = NotificationCenter()
+        @Test(arguments: [true, false])
+        func backgroundRegistrationAndSignOutEventsReloadTheCatalog(databricks: Bool) async {
+            let directory = ProviderAccountDirectory()
+            let source = databricks ? directory.databricksChanges : directory.googleRouteChanges
             let registered = connection()
             var loadCount = 0
             let collection = CalendarProviderCollection(
-                defaults: defaults(enabling: [registered]), notificationCenter: center,
+                directory: directory, defaults: defaults(enabling: [registered]),
                 loadConnections: {
                     MainActor.assertIsolated()
                     loadCount += 1
@@ -278,11 +283,11 @@ import Observation
                 }, makeStore: { _ in Store() }
             )
             await collection.activateAfterAccountMigration()
-            await Task.detached { center.post(name: name, object: nil) }.value
+            await Task.detached { await source.send(()) }.value
             _ = await pollUntil { loadCount == 2 && collection.connections == [registered] }
             #expect(collection.connections == [registered])
             #expect(collection.enabledIDs == [registered.id])
-            await Task.detached { center.post(name: name, object: nil) }.value
+            await Task.detached { await source.send(()) }.value
             _ = await pollUntil { collection.connections.isEmpty }
             #expect(collection.connections.isEmpty)
             #expect(collection.stores.isEmpty)

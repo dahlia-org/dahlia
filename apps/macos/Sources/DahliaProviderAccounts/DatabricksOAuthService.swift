@@ -79,13 +79,8 @@ package actor DatabricksOAuthService {
         }
     }
 
-    package nonisolated static func storageAuthorizationDidChange(connectionID: UUID) -> Notification.Name {
-        Notification.Name("DatabricksStorageAuthorization.\(connectionID.uuidString)")
-    }
-
     private func invalidateStorageAuthorization(connectionID: UUID) {
         storageGenerations.withLock { $0[connectionID] = UUID() }
-        NotificationCenter.default.post(name: Self.storageAuthorizationDidChange(connectionID: connectionID), object: nil)
     }
 
     package init(
@@ -144,7 +139,7 @@ package actor DatabricksOAuthService {
         if let connection = try connections().first(where: { $0.host == url.absoluteString }) {
             _ = try await accessToken(connectionID: connection.id, forceRefresh: true, loginOnly: true)
             // A repaired credential lets Google Calendar retry a proxy restore that failed on the old one.
-            NotificationCenter.default.post(DatabricksConnectionsChanged())
+            await directory.databricksChanges.send(())
             return connection
         }
         let connection = DatabricksConnection(id: .v7(), host: url.absoluteString)
@@ -158,7 +153,7 @@ package actor DatabricksOAuthService {
             try? storage.deleteCredential(connection.id)
             throw error
         }
-        NotificationCenter.default.post(DatabricksConnectionsChanged())
+        await directory.databricksChanges.send(())
         return connection
     }
 
@@ -193,19 +188,25 @@ package actor DatabricksOAuthService {
         try storage.renameConnection(connectionID, name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank)
     }
 
-    package func remove(connectionID: UUID) throws {
-        let connection = try connection(id: connectionID)
-        // A promoted legacy gateway must never fall back to Pi's retained OAuth after its app credential goes.
-        try storage.removeProviderRegistrations(connection)
-        invalidateStorageAuthorization(connectionID: connectionID)
-        generations[connectionID] = UUID()
-        pending[connectionID]?.task.cancel()
-        pending[connectionID] = nil
-        // The row goes first, so a failed write leaves a listed account that still works.
-        try storage.saveConnections(connections().filter { $0.id != connectionID })
-        accessTokens[connectionID] = nil
-        try storage.deleteCredential(connectionID)
-        NotificationCenter.default.post(DatabricksConnectionsChanged())
+    package func remove(connectionID: UUID) async throws {
+        var invalidated = false
+        let result = Result {
+            let connection = try connection(id: connectionID)
+            // A promoted legacy gateway must never fall back to Pi's retained OAuth after its app credential goes.
+            try storage.removeProviderRegistrations(connection)
+            invalidateStorageAuthorization(connectionID: connectionID)
+            invalidated = true
+            generations[connectionID] = UUID()
+            pending[connectionID]?.task.cancel()
+            pending[connectionID] = nil
+            // The row goes first, so a failed write leaves a listed account that still works.
+            try storage.saveConnections(connections().filter { $0.id != connectionID })
+            accessTokens[connectionID] = nil
+            try storage.deleteCredential(connectionID)
+        }
+        if invalidated { await directory.storageAuthorizationChanges.send(connectionID) }
+        try result.get()
+        await directory.databricksChanges.send(())
     }
 
     package func storageAuthorization(connectionID: UUID) async throws -> ProviderStorageAuthorization {
@@ -225,6 +226,7 @@ package actor DatabricksOAuthService {
     /// `interactive: false` never opens the browser: a missing or unrefreshable credential throws instead.
     func login(_ connection: DatabricksConnection) async throws -> DatabricksOAuthCredential {
         invalidateStorageAuthorization(connectionID: connection.id)
+        await directory.storageAuthorizationChanges.send(connection.id)
         let endpoints = try await discover(workspace: connection.host)
         try Task.checkCancellation()
         let verifier = Self.randomString(byteCount: 64)
@@ -347,10 +349,6 @@ package actor DatabricksOAuthService {
             throw DatabricksOAuthError.invalidAuthorizationResponse
         }
     }
-}
-
-package extension Notification.Name {
-    static let databricksConnectionDidChange = DatabricksConnectionsChanged.name
 }
 
 package enum DatabricksOAuthError: LocalizedError, Equatable {

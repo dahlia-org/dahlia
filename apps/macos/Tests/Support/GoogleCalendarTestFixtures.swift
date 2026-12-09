@@ -90,7 +90,7 @@ final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
         previousSignInContinuation = nil
     }
 
-    let sessionDidChangeNotification: Notification.Name
+    let sessionChanges: MainActorEventSource<Bool>
     var restoreResult: Result<GoogleSession, Error>
     var signInResult: Result<GoogleSession, Error>
     var refreshResult: Result<GoogleSession?, Error>
@@ -106,7 +106,7 @@ final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
         isConfigured: Bool = true,
         hasPreviousSignIn: Bool = false,
         // Unique per mock, so a live provider reacting to another suite's workspace switch cannot reach this store.
-        sessionDidChangeNotification: Notification.Name = Notification.Name("MockGoogleCalendarSignInProvider.\(UUID().uuidString)"),
+        sessionChanges: MainActorEventSource<Bool> = MainActorEventSource(),
         restoreResult: Result<GoogleSession, Error> = .success(googleStoreFixtureSession),
         signInResult: Result<GoogleSession, Error> = .success(googleStoreFixtureSession),
         refreshResult: Result<GoogleSession?, Error> = .success(googleStoreFixtureSession),
@@ -115,7 +115,7 @@ final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
     ) {
         self.isConfigured = isConfigured
         self.previousSignInResult = hasPreviousSignIn
-        self.sessionDidChangeNotification = sessionDidChangeNotification
+        self.sessionChanges = sessionChanges
         self.restoreResult = restoreResult
         self.signInResult = signInResult
         self.refreshResult = refreshResult

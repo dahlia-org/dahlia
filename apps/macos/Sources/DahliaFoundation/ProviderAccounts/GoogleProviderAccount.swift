@@ -13,8 +13,6 @@ package struct GoogleProviderAccount: Codable, Equatable, Identifiable, Sendable
 
     package var displayName: String { name ?? "\(L10n.google) (\(account.email.nilIfBlank ?? account.displayName))" }
 
-    package static let didChange = GoogleAccountsChanged.name
-    package static let sessionDidChange = GoogleProviderAccountSessionChange.name
 }
 
 package struct GoogleProviderAccountSessionChange: Sendable {

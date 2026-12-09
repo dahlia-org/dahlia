@@ -12,7 +12,7 @@ import DahliaProviderAccounts
         let isConfigured = true
         let hasPreviousSignIn = true
         var isDisconnectPending = false
-        let sessionDidChangeNotification = Notification.Name("StorageGoogleSignIn")
+        let sessionChanges = MainActorEventSource<Bool>()
         var onRefresh: (() async throws -> Void)?
         var returnedToken = false
         let session = GoogleSession(

@@ -32,7 +32,11 @@ import Foundation
                 )
             }
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
-            GoogleCalendarProvider.save(.databricks(connectionID: other), defaults: PreferencesAccess(defaults: defaults))
+            GoogleCalendarProvider.save(
+                .databricks(connectionID: other),
+                defaults: PreferencesAccess(defaults: defaults),
+                directory: TestProviderAccounts.directory
+            )
             #expect(store(other).selectedCalendarIDs.isEmpty)
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
         }
@@ -96,7 +100,7 @@ import Foundation
     private final class SignIn: GoogleSignInProviding {
         let isConfigured = true
         let hasPreviousSignIn = true
-        let sessionDidChangeNotification = Notification.Name("CalendarConnectionSignIn.\(UUID())")
+        let sessionChanges = MainActorEventSource<Bool>()
         let session = GoogleSession(
             account: .init(id: "fixture", displayName: "Fixture", email: "fixture@example.com"), accessToken: "fixture",
             grantedScopes: GoogleOAuthScope.calendar

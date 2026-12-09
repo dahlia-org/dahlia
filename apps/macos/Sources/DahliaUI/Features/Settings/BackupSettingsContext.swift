@@ -19,7 +19,11 @@ package struct BackupSettingsContext {
 package extension SidebarViewModel {
     func backupSettings(resources: ResourceLocator, oauth: DatabricksOAuthService, restoreState: BackupRestoreState) -> BackupSettingsContext {
         BackupSettingsContext(
-            storage: BackupStorageModel(resources: resources, repository: dbQueue.map { ProviderAccountSettingsStore(dbQueue: $0, changes: oauth.directory.settingsChanges) }, oauth: oauth),
+            storage: BackupStorageModel(
+                resources: resources,
+                repository: dbQueue.map { ProviderAccountSettingsStore(dbQueue: $0, changes: oauth.directory.settingsChanges) },
+                oauth: oauth
+            ),
             model: BackupSettingsViewModel(dbQueue: dbQueue, restoreState: restoreState),
             isAvailable: dbQueue != nil
         )

@@ -36,6 +36,7 @@ package final class OTelSettingsModel {
     package private(set) var status = OTelStatus()
     /// What Pi's traces carry besides metadata. Processes launch with it; one with more than this sends nothing more.
     package private(set) var content: Set<OTelContent>
+    private let connectionChanges: MainActorEventSource<Void>
     private let settingsChanges: MainActorEventSource<ProviderAccountSettingsChanged>
     private let preferences: PreferencesAccess
     private let collector: any OTelCollecting
@@ -58,6 +59,7 @@ package final class OTelSettingsModel {
     ) {
         let defaults = defaults ?? PreferencesStore().defaults
         let preferences = PreferencesAccess(defaults: defaults)
+        self.connectionChanges = (oauth?.directory ?? providerAccounts.directory).databricksChanges
         self.settingsChanges = providerAccounts.directory.settingsChanges
         self.preferences = preferences
         self.content = preferences.tracingContent
@@ -80,8 +82,9 @@ package final class OTelSettingsModel {
 
     package func start() {
         guard observers.isEmpty else { return }
+        let events = connectionChanges.events()
         observers.append(Task { [weak self] in
-            for await _ in NotificationCenter.default.messages(for: DatabricksConnectionsChanged.self) {
+            for await _ in events {
                 self?.requestRefresh(reprepare: true)
             }
         })

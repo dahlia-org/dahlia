@@ -16,12 +16,14 @@ package final class GoogleProviderAccountController: Identifiable {
     package private(set) var errorMessage: String?
     package private(set) var name: String?
     private let signInProvider: any GoogleSignInProviding
+    private let directory: ProviderAccountDirectory
     private let worker: GoogleProviderAccountWorker
     private var registeredAccount: GoogleProviderAccount?
     private var revision = 0
-    private var observer: GoogleAuthSessionObserver?
+    private var observer: MainActorEventTask?
 
     package init(
+        directory: ProviderAccountDirectory = ProviderAccountDirectory(),
         resources: ResourceLocator = .unavailable,
         preferences: PreferencesStore? = nil,
         id: UUID = .v7(),
@@ -31,8 +33,10 @@ package final class GoogleProviderAccountController: Identifiable {
     ) {
         self.id = registeredAccount?.id ?? id
         self.registeredAccount = registeredAccount
+        self.directory = directory
         self.worker = worker
         let provider = signInProvider ?? GoogleSignInAdapter(
+            directory: directory,
             callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) },
             preferences: preferences,
             accountID: self.id,
@@ -43,7 +47,7 @@ package final class GoogleProviderAccountController: Identifiable {
         name = registeredAccount?.name
         hasConnection = registeredAccount != nil || provider.isDisconnectPending
         isDisconnectPending = provider.isDisconnectPending
-        observer = GoogleAuthSessionObserver(notificationName: provider.sessionDidChangeNotification) { [weak self] disconnected in
+        observer = MainActorEventTask(source: provider.sessionChanges) { [weak self] disconnected in
             guard let self else { return }
             if disconnected {
                 revision += 1
@@ -110,7 +114,7 @@ package final class GoogleProviderAccountController: Identifiable {
             account = session.account
             isDisconnectPending = false
             hasConnection = true
-            NotificationCenter.default.post(GoogleAccountsChanged())
+            directory.googleAccountsChanges.send(())
             return true
         } catch {
             if registeredAccount == nil {
@@ -119,7 +123,7 @@ package final class GoogleProviderAccountController: Identifiable {
                 }
                 isDisconnectPending = signInProvider.isDisconnectPending
                 hasConnection = isDisconnectPending
-                NotificationCenter.default.post(GoogleAccountsChanged())
+                directory.googleAccountsChanges.send(())
             }
             if !(error is CancellationError) { errorMessage = error.localizedDescription }
             return false
@@ -140,7 +144,7 @@ package final class GoogleProviderAccountController: Identifiable {
             name = nil
             isDisconnectPending = false
             hasConnection = false
-            NotificationCenter.default.post(GoogleAccountsChanged())
+            directory.googleAccountsChanges.send(())
         } catch {
             isDisconnectPending = signInProvider.isDisconnectPending
             hasConnection = registeredAccount != nil || hasConnection || isDisconnectPending
@@ -157,7 +161,7 @@ package final class GoogleProviderAccountController: Identifiable {
             try await worker.save(record)
             registeredAccount = record
             self.name = record.name
-            NotificationCenter.default.post(GoogleAccountsChanged())
+            directory.googleAccountsChanges.send(())
         } catch { errorMessage = error.localizedDescription }
     }
 }

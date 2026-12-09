@@ -222,11 +222,6 @@ package final class OAuthLoopbackRedirectServer: @unchecked Sendable {
     }
 }
 
-package extension Notification.Name {
-    /// The Google provider account's sign-in changed.
-    static let googleSessionDidChange = Notification.Name("GoogleSessionDidChangeNotification")
-}
-
 /// Builds the authorization URL for a loopback redirect URI, then returns the callback and the redirect URI it used.
 package typealias OAuthLoopbackAuthorization = @Sendable (_ authorizationURL: @Sendable (_ redirectURI: String) throws -> URL) async throws
     -> (callback: URL, redirectURI: String)

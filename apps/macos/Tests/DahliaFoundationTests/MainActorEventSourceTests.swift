@@ -30,6 +30,17 @@
             #expect(await iterator.next() == false)
         }
 
+        @Test func nestedSendsRetainStreamOrder() async {
+            let source = MainActorEventSource<Int>()
+            let stream = source.events()
+            let observation = source.observe { value in if value == 1 { source.send(2) } }
+            defer { withExtendedLifetime(observation) {} }
+            source.send(1)
+            var iterator = stream.makeAsyncIterator()
+            #expect(await iterator.next() == 1)
+            #expect(await iterator.next() == 2)
+        }
+
         @Test func destroyingOwnerFinishesItsStreams() async throws {
             var source: MainActorEventSource<Bool>? = MainActorEventSource()
             let stream = try #require(source?.events())

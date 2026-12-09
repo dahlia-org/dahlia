@@ -25,6 +25,15 @@ class ArchitecturePolicyTests(unittest.TestCase):
                 '.testTarget(name: "DahliaUITests", dependencies: ["DahliaUI", "DahliaMCPServerLib"])')
             self.assertEqual(list(policy.test_layer_violations(root)), [])
 
+    def test_domain_events_do_not_return_to_global_notification_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for target in ["DahliaProviderAccounts", "DahliaAI", "DahliaCalendar"]:
+                path = root / "apps/macos/Sources" / target / "Changes.swift"
+                path.parent.mkdir(parents=True)
+                path.write_text('let name = Notification.Name("changed")')
+            self.assertEqual(len(policy.inventory(root)["domain-notifications"]), 2)
+
     def test_unit_suites_cannot_import_a_higher_layer(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -271,7 +280,8 @@ class ArchitecturePolicyTests(unittest.TestCase):
             current = policy.inventory(root)
             path = view.relative_to(root).as_posix()
             self.assertEqual(current, {
-            "raw-preferences": {},
+                "domain-notifications": {},
+                "raw-preferences": {},
                 "meeting-repository": {},
                 "app-data-store": {},
                 "app-resource-discovery": {},

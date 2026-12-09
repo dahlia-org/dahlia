@@ -525,11 +525,7 @@ import DahliaStorage
                     URL(string: "http://127.0.0.1/?code=code&state=\(query(url)["state"]!)")!
                 }
             )
-            let (posts, continuation) = AsyncStream.makeStream(of: Void.self)
-            let token = NotificationCenter.default.addObserver(
-                forName: .databricksConnectionDidChange, object: nil, queue: nil
-            ) { _ in continuation.yield() }
-            defer { NotificationCenter.default.removeObserver(token) }
+            let posts = service.directory.databricksChanges.events()
 
             #expect(try await service.signIn(workspaceURL: Self.host) == connection)
 

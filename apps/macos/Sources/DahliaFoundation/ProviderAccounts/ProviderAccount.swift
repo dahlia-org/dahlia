@@ -46,6 +46,22 @@ package enum ProviderAccount: Hashable, Sendable {
 
 /// The provider accounts on this Mac. The app's one account uses all of them at once.
 package final class ProviderAccountDirectory: Sendable {
+    package let databricksChanges = MainActorEventSource<Void>()
+    package let googleAccountsChanges = MainActorEventSource<Void>()
+    package let googleRouteChanges = MainActorEventSource<Void>()
+    package let googleSessionChanges = MainActorEventSource<GoogleProviderAccountSessionChange>()
+    package let storageAuthorizationChanges = MainActorEventSource<UUID>()
+    private let googleCredentials = Mutex<[UUID?: MainActorEventSource<Bool>]>([:])
+
+    package func googleCredentialChanges(accountID: UUID?) -> MainActorEventSource<Bool> {
+        googleCredentials.withLock {
+            if let source = $0[accountID] { return source }
+            let source = MainActorEventSource<Bool>()
+            $0[accountID] = source
+            return source
+        }
+    }
+
     package let settingsChanges = MainActorEventSource<ProviderAccountSettingsChanged>()
     private let registeredGoogleAccounts: Mutex<[GoogleProviderAccount]>
     private let registeredDatabricksConnections: Mutex<[Connection]>

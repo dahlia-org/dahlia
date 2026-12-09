@@ -81,6 +81,7 @@ import GRDB
 
     @MainActor
     struct BackupStorageModelTests {
+        private let directory = ProviderAccountDirectory()
         enum Invalidation: CaseIterable, Sendable {
             case cancel, changeDestination, signOut, reauthorize
         }
@@ -93,10 +94,7 @@ import GRDB
             case .changeDestination: model.select(nil)
             case .reauthorize: GoogleSignInAdapter.invalidateStorageAuthorization(accountID: accountID)
             case .signOut:
-                NotificationCenter.default.post(
-                    name: GoogleAuthSessionKind.calendar.forAccount(accountID).sessionDidChangeNotification,
-                    object: GoogleAuthSessionChangeReason.disconnected
-                )
+                directory.googleCredentialChanges(accountID: accountID).send(true)
                 #expect(await pollUntil { model.needsAuthorization && !model.isBusy })
             }
         }
@@ -105,7 +103,12 @@ import GRDB
             let defaults = try #require(UserDefaults(suiteName: suite))
             let repository = try await providerSettingsRepository(accounts: Array(storages.keys))
             return (
-                BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { storages[$0] },
+                BackupStorageModel(
+                    defaults: defaults,
+                    repository: repository.repository,
+                    oauth: .browser(accounts: ProviderAccountDatabase(directory: directory)),
+                    providerChanges: []
+                ) { storages[$0] },
                 defaults,
                 repository
             )
@@ -265,7 +268,12 @@ import GRDB
                     try db.execute(sql: "UPDATE provider_accounts SET settingsJSON = ?", arguments: [#"{"databricks":true}"#])
                 }
             }
-            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(
+                defaults: defaults,
+                repository: repository.repository,
+                oauth: .browser(accounts: ProviderAccountDatabase(directory: directory)),
+                providerChanges: []
+            ) { _ in
                 throw ProviderStorageError.schemaNotConfigured
             }
             model.select(account)
@@ -533,7 +541,12 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let account = ProviderAccount.google(connectionID: .v7())
             let repository = try await providerSettingsRepository(accounts: [account])
-            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(
+                defaults: defaults,
+                repository: repository.repository,
+                oauth: .browser(accounts: ProviderAccountDatabase(directory: directory)),
+                providerChanges: []
+            ) { _ in
                 throw error
             }
             model.select(account)
@@ -547,7 +560,12 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let account = ProviderAccount.google(connectionID: .v7())
             let repository = try await providerSettingsRepository(accounts: [account])
-            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(
+                defaults: defaults,
+                repository: repository.repository,
+                oauth: .browser(accounts: ProviderAccountDatabase(directory: directory)),
+                providerChanges: []
+            ) { _ in
                 throw ProviderStorageError.requestFailed(statusCode: status, message: "failure")
             }
             model.select(account)
@@ -568,10 +586,7 @@ import GRDB
 
             model.select(second)
             #expect(await pollUntil { model.files.map(\.name) == ["Dahlia-second.tar.gz"] && !model.isBusy })
-            NotificationCenter.default.post(
-                name: GoogleAuthSessionKind.calendar.forAccount(first.connectionID).sessionDidChangeNotification,
-                object: GoogleAuthSessionChangeReason.disconnected
-            )
+            directory.googleCredentialChanges(accountID: first.connectionID).send(true)
             await slow.release()
             #expect(await pollUntil { await slow.listReturns == 1 })
             await model.refresh()
@@ -689,7 +704,12 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let repository = try await providerSettingsRepository(accounts: [account])
             var factoryCalls = 0
-            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(
+                defaults: defaults,
+                repository: repository.repository,
+                oauth: .browser(accounts: ProviderAccountDatabase(directory: directory)),
+                providerChanges: []
+            ) { _ in
                 factoryCalls += 1
                 return storage
             }
@@ -703,10 +723,7 @@ import GRDB
             #expect(await pollUntil { await storage.listCalls > calls })
             let before = factoryCalls
             if signIn {
-                NotificationCenter.default.post(
-                    name: DatabricksOAuthService.storageAuthorizationDidChange(connectionID: account.connectionID),
-                    object: nil
-                )
+                directory.storageAuthorizationChanges.send(account.connectionID)
             } else {
                 try await DatabricksCatalogSchema.save(
                     DatabricksCatalogSchema("main.changed"),

@@ -10,7 +10,6 @@ package extension CalendarProviderCollection {
         directory: ProviderAccountDirectory? = nil,
         defaults: UserDefaults? = nil,
         observesChanges: Bool = true,
-        notificationCenter: NotificationCenter = .default,
         loadConnections: (@MainActor () async throws -> [CalendarProviderConnection])? = nil,
         makeStore: (@MainActor (CalendarProviderConnection) -> (any CalendarConnectionStore)?)? = nil,
         oauth: DatabricksOAuthService? = nil
@@ -18,7 +17,7 @@ package extension CalendarProviderCollection {
         let oauth = oauth ?? .browser(resources: resources, accounts: ProviderAccountDatabase(directory: directory ?? ProviderAccountDirectory()))
         let preferences = defaults.map { PreferencesStore(defaults: $0) } ?? PreferencesStore()
         self.init(
-            preferences: preferences, observesChanges: observesChanges, notificationCenter: notificationCenter,
+            preferences: preferences, observesChanges: observesChanges, directory: oauth.directory,
             loadConnections: loadConnections ?? { try await Self.registeredConnections(oauth: oauth) },
             makeStore: makeStore ?? { Self.defaultStore($0, resources: resources, preferences: preferences, oauth: oauth) }
         )

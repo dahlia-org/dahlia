@@ -178,9 +178,9 @@ import Synchronization
             }
             let defaults = makeDefaults()
             let route = GoogleCalendarProvider.databricks(connectionID: connection.id)
-            GoogleCalendarProvider.save(route, defaults: PreferencesAccess(defaults: defaults))
+            GoogleCalendarProvider.save(route, defaults: PreferencesAccess(defaults: defaults), directory: oauth.directory)
             let provider = DatabricksProxyGoogleSignInProvider(
-                directory: TestProviderAccounts.directory,
+                directory: oauth.directory,
                 oauth: oauth,
                 connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
                 userDefaults: defaults
@@ -197,8 +197,12 @@ import Synchronization
             let failRefresh = try #require(SuspendedWorkspaceTokenURLProtocol.pending.withLock { $0.removeValue(forKey: host) })
             switch invalidation {
             case .switchProvider, .switchAwayAndBack:
-                GoogleCalendarProvider.save(.unassigned, defaults: PreferencesAccess(defaults: defaults))
-                if invalidation == .switchAwayAndBack { GoogleCalendarProvider.save(route, defaults: PreferencesAccess(defaults: defaults)) }
+                GoogleCalendarProvider.save(.unassigned, defaults: PreferencesAccess(defaults: defaults), directory: oauth.directory)
+                if invalidation == .switchAwayAndBack { GoogleCalendarProvider.save(
+                    route,
+                    defaults: PreferencesAccess(defaults: defaults),
+                    directory: oauth.directory
+                ) }
             case .cancelCaller:
                 connect.cancel()
             }
@@ -270,10 +274,10 @@ import Synchronization
             let direct = FakeDirectProvider()
             let provider = makeProvider(connection: connection, direct: direct)
             let directChanges = Mutex(0)
-            let observer = NotificationCenter.default.addObserver(forName: direct.sessionDidChangeNotification, object: nil, queue: .main) { _ in
+            let observer = direct.sessionChanges.observe { _ in
                 directChanges.withLock { $0 += 1 }
             }
-            defer { NotificationCenter.default.removeObserver(observer) }
+            defer { withExtendedLifetime(observer) {} }
             try await provider.disconnect()
             #expect(directChanges.withLock { $0 } == 0)
             #expect(direct.disconnectCallCount == 0)
@@ -414,11 +418,7 @@ import Synchronization
                 apiClient: FakeAPIClient(result: .success([])), userDefaults: makeDefaults()
             )
             _ = try await provider.restorePreviousSignIn()
-            let (posts, continuation) = AsyncStream.makeStream(of: Void.self)
-            let token = NotificationCenter.default.addObserver(
-                forName: provider.sessionDidChangeNotification, object: nil, queue: .main
-            ) { _ in continuation.yield() }
-            defer { NotificationCenter.default.removeObserver(token) }
+            let posts = provider.sessionChanges.events()
 
             try await service.remove(connectionID: connection.id)
 
@@ -643,7 +643,7 @@ import Synchronization
     private final class FakeDirectProvider: GoogleSignInProviding {
         let isConfigured: Bool
         let hasPreviousSignIn: Bool
-        let sessionDidChangeNotification = Notification.Name("FakeDirectProvider.\(UUID().uuidString)")
+        let sessionChanges = MainActorEventSource<Bool>()
         private(set) var restoreCallCount = 0
         private(set) var signInCallCount = 0
         private(set) var requestedScopes: Set<String>?

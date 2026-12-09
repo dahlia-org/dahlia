@@ -8,7 +8,6 @@ package enum GoogleCalendarProvider: Hashable, Sendable {
     case databricks(connectionID: UUID)
 
     package nonisolated static let userDefaultsKey = "googleCalendarProvider"
-    package static let didChange = GoogleCalendarRouteChanged.name
 
     package var databricksConnectionID: UUID? {
         guard case let .databricks(connectionID) = self else { return nil }
@@ -40,8 +39,8 @@ package enum GoogleCalendarProvider: Hashable, Sendable {
         return .unassigned
     }
 
-    package static func save(_ provider: Self, defaults: PreferencesAccess) {
+    @MainActor package static func save(_ provider: Self, defaults: PreferencesAccess, directory: ProviderAccountDirectory) {
         defaults.set(provider.databricksConnectionID?.uuidString ?? provider.storageKey, for: PreferenceKey(userDefaultsKey))
-        NotificationCenter.default.post(GoogleCalendarRouteChanged())
+        directory.googleRouteChanges.send(())
     }
 }

@@ -31,7 +31,7 @@ import GRDB
             let suite = "BackupAdmission.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let storage = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in nil }
+            let storage = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChanges: []) { _ in nil }
             storage.select(account)
             #expect(await pollUntil { !storage.isBusy && storage.errorMessage != nil })
             let release = DispatchSemaphore(value: 0)

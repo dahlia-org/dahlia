@@ -10,14 +10,14 @@ package final class MainActorEventSource<Value: Sendable> {
     package nonisolated init() {}
 
     package func send(_ value: Value) {
-        // A callback can release its own observation or register another one.
-        for callback in Array(callbacks.values) {
-            callback(value)
-        }
         streams.withLock { subscribers in
             for subscriber in subscribers.values {
                 subscriber.yield(value)
             }
+        }
+        // A callback can release its own observation or register another one.
+        for callback in Array(callbacks.values) {
+            callback(value)
         }
     }
 

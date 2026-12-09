@@ -76,12 +76,9 @@ extension GoogleSignInAdapter {
     }
 
     func postSessionChange(disconnected: Bool) {
-        NotificationCenter.default.post(
-            name: sessionDidChangeNotification,
-            object: disconnected ? GoogleAuthSessionChangeReason.disconnected : nil
-        )
+        sessionChanges.send(disconnected)
         if let accountID = sessionKind.accountID {
-            NotificationCenter.default.post(GoogleProviderAccountSessionChange(accountID: accountID, disconnected: disconnected))
+            directory.googleSessionChanges.send(GoogleProviderAccountSessionChange(accountID: accountID, disconnected: disconnected))
         }
     }
 

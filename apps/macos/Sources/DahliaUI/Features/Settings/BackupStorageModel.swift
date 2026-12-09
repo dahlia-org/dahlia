@@ -18,6 +18,7 @@ package extension ProviderAccount {
             let expected = oauth.directory.googleConnections().first { $0.id == id }?.account.id
             return try await GoogleDriveStorage(
                 accountID: id, signIn: GoogleSignInAdapter(
+                    directory: oauth.directory,
                     callbackPage: { OAuthCallbackPage.html(succeeded: $0, resources: resources) },
                     preferences: preferences,
                     accountID: id,
@@ -102,20 +103,20 @@ package final class BackupStorageModel {
     private var storage: (any ProviderStorage)?
     private var revision = 0
     private var operation: Task<Void, Never>?
-    private var authorizationObserver: GoogleAuthSessionObserver?
+    private var authorizationObserver: MainActorEventTask?
     private var locationObserver: MainActorEventObservation?
     private var operationGoogleLocation: GoogleDriveStorageLocation?
     private var operationLocation: DatabricksCatalogSchema?
     private var operationSettingsError: (any Error)?
     private var operationAuthorizationGeneration: UUID?
-    private var providerObservers: [GoogleAuthSessionObserver] = []
+    private var providerObservers: [MainActorEventTask] = []
 
     package init(
         resources: ResourceLocator = .unavailable,
         defaults: UserDefaults? = nil,
         repository: ProviderAccountSettingsStore? = nil,
         oauth: DatabricksOAuthService = .browser(),
-        providerChangeNotifications: [Notification.Name] = [GoogleProviderAccount.didChange, .databricksConnectionDidChange],
+        providerChanges: [MainActorEventSource<Void>]? = nil,
         makeStorage: (@MainActor (ProviderAccount) async throws -> (any ProviderStorage)?)? = nil
     ) {
         let defaults = defaults ?? PreferencesStore().defaults
@@ -128,8 +129,8 @@ package final class BackupStorageModel {
             { try await $0.storage(resources: resources, repository: repository, preferences: preferences, oauth: oauth) }
         destination = BackupStorageDestination.current(preferences: self.preferences, directory: oauth.directory)
         observeAuthorization()
-        providerObservers = providerChangeNotifications.map { name in
-            GoogleAuthSessionObserver(notificationName: name) { [weak self] _ in
+        providerObservers = (providerChanges ?? [oauth.directory.googleAccountsChanges, oauth.directory.databricksChanges]).map { source in
+            MainActorEventTask(source: source) { [weak self] _ in
                 await self?.reloadOptions()
             }
         }
@@ -171,9 +172,13 @@ package final class BackupStorageModel {
                 guard change.accountID == id else { return }
                 Task { await invalidate(false) }
             }
-            authorizationObserver = GoogleAuthSessionObserver(
-                notificationName: DatabricksOAuthService.storageAuthorizationDidChange(connectionID: id), handler: invalidate
-            )
+            authorizationObserver = MainActorEventTask(
+                source: oauth.directory.storageAuthorizationChanges
+            ) { changedID in
+                guard changedID == id else { return }
+                await invalidate(false)
+            }
+
         }
         guard case let .google(id) = destination else { return }
         let account = destination
@@ -184,8 +189,8 @@ package final class BackupStorageModel {
             files = []
             Task { await self.refresh() }
         }
-        authorizationObserver = GoogleAuthSessionObserver(
-            notificationName: GoogleAuthSessionKind.calendar.forAccount(id).sessionDidChangeNotification
+        authorizationObserver = MainActorEventTask(
+            source: oauth.directory.googleCredentialChanges(accountID: id)
         ) { [weak self] disconnected in
             guard let self, destination == account else { return }
             cancel()

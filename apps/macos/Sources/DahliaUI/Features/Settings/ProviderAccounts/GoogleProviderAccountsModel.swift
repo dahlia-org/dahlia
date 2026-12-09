@@ -16,7 +16,7 @@ package final class GoogleProviderAccountsModel {
     private let directory: ProviderAccountDirectory
     private let signInProvider: (@MainActor (UUID) -> any GoogleSignInProviding)?
     private var revision = 0
-    private var observer: MainActorNotificationObservation<GoogleAccountsChanged>?
+    private var observer: MainActorEventObservation?
 
     package init(
         resources: ResourceLocator = .unavailable,
@@ -30,7 +30,7 @@ package final class GoogleProviderAccountsModel {
         self.worker = worker
         self.directory = directory
         self.signInProvider = signInProvider
-        observer = MainActorNotificationObservation(message: GoogleAccountsChanged.self) { [weak self] _ in
+        observer = directory.googleAccountsChanges.observe { [weak self] _ in
             Task { await self?.activate() }
         }
     }
@@ -44,7 +44,7 @@ package final class GoogleProviderAccountsModel {
             self.accounts = accounts
             errorMessage = nil
             if directory.setGoogleAccounts(accounts) {
-                NotificationCenter.default.post(GoogleCalendarRouteChanged())
+                directory.googleRouteChanges.send(())
             }
         } catch {
             guard revision == self.revision else { return }
@@ -64,6 +64,7 @@ package final class GoogleProviderAccountsModel {
 
     private func makeController(id: UUID, account: GoogleProviderAccount? = nil) -> GoogleProviderAccountController {
         GoogleProviderAccountController(
+            directory: directory,
             resources: resources,
             preferences: preferences,
             id: id,

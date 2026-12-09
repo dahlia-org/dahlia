@@ -51,7 +51,11 @@ import DahliaStorage
             TestProviderAccounts.$googleAccounts.withValue([]) {
                 #expect(GoogleCalendarProvider
                     .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
-                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: PreferencesAccess(defaults: defaults))
+                GoogleCalendarProvider.save(
+                    .google(accountID: first.id),
+                    defaults: PreferencesAccess(defaults: defaults),
+                    directory: TestProviderAccounts.directory
+                )
                 #expect(GoogleCalendarProvider
                     .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
@@ -59,7 +63,11 @@ import DahliaStorage
                 #expect(GoogleCalendarProvider
                     .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
                     .google(accountID: first.id))
-                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: PreferencesAccess(defaults: defaults))
+                GoogleCalendarProvider.save(
+                    .google(accountID: second.id),
+                    defaults: PreferencesAccess(defaults: defaults),
+                    directory: TestProviderAccounts.directory
+                )
                 #expect(GoogleCalendarProvider
                     .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
                     .google(accountID: second.id))
@@ -116,7 +124,8 @@ import DahliaStorage
             let firstCalendar = GoogleAuthSessionKind.calendar.forAccount(first)
             let secondCalendar = GoogleAuthSessionKind.calendar.forAccount(second)
             #expect(firstCalendar.keychainKey != secondCalendar.keychainKey)
-            #expect(firstCalendar.sessionDidChangeNotification != secondCalendar.sessionDidChangeNotification)
+            let directory = ProviderAccountDirectory()
+            #expect(directory.googleCredentialChanges(accountID: first) !== directory.googleCredentialChanges(accountID: second))
             #expect(GoogleSignInAdapter.disconnectPendingUserDefaultsKey(for: firstCalendar)
                 != GoogleSignInAdapter.disconnectPendingUserDefaultsKey(for: secondCalendar))
             let worker = GoogleKeychainWorker()
@@ -136,23 +145,24 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             try await TestProviderAccounts.$googleAccounts.withValue([first, second]) {
+                let directory = TestProviderAccounts.directory
                 let firstSignIn = RegisteredGoogleSignIn(account: first.account)
                 let secondSignIn = RegisteredGoogleSignIn(account: second.account)
                 let calendar = DatabricksProxyGoogleSignInProvider(
-                    directory: TestProviderAccounts.directory,
+                    directory: directory,
                     directProviderFactory: { $0.id == first.id ? firstSignIn : secondSignIn }, userDefaults: defaults,
-                    connectionChangeNotification: Notification.Name("UnusedGoogleConnection.\(UUID())")
+                    connectionChanges: MainActorEventSource<Void>()
                 )
                 #expect(!calendar.isConfigured)
                 #expect(await calendar.hasPreviousSignIn == false)
-                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: PreferencesAccess(defaults: defaults))
+                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: PreferencesAccess(defaults: defaults), directory: directory)
                 #expect(try await calendar.restorePreviousSignIn().account == second.account)
                 #expect(firstSignIn.restoreCount == 0)
                 #expect(secondSignIn.restoreCount == 1)
                 try await calendar.disconnect()
                 #expect(await calendar.hasPreviousSignIn == false)
                 #expect(secondSignIn.disconnectCount == 0)
-                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: PreferencesAccess(defaults: defaults))
+                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: PreferencesAccess(defaults: defaults), directory: directory)
                 #expect(try await calendar.restorePreviousSignIn().account == first.account)
                 #expect(secondSignIn.disconnectCount == 0)
             }
@@ -164,7 +174,7 @@ import DahliaStorage
         let account: GoogleCalendarAccount
         let isConfigured = true
         let hasPreviousSignIn = true
-        let sessionDidChangeNotification = Notification.Name("RegisteredGoogleSignIn.\(UUID())")
+        let sessionChanges = MainActorEventSource<Bool>()
         var restoreCount = 0
         var disconnectCount = 0
         init(account: GoogleCalendarAccount) { self.account = account }

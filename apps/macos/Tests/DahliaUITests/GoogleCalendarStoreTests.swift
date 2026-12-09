@@ -66,7 +66,7 @@ import Observation
                     let defaults = googleStoreUserDefaults()
                     defaults.set(proxyID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
                     seedSelectedCalendars(["primary"], defaults: defaults)
-                    let route = Notification.Name("RemovedGoogleRoute.\(UUID())")
+                    let route = MainActorEventSource<Void>()
                     let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                     let directory = TestProviderAccounts.directory
                     let store = GoogleCalendarStore(
@@ -75,23 +75,23 @@ import Observation
                             calendars: [googleStorePrimaryCalendar],
                             events: [googleStoreFixtureEvent]
                         ),
-                        preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, providerChangeNotification: route
+                        preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, providerChanges: route
                     )
                     await store.restoreSessionIfNeeded()
                     #expect(store.selectedCalendarIDs == ["primary"])
                     defaults.set("google-\(google.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
-                    NotificationCenter.default.post(name: route, object: nil)
+                    route.send(())
                     #expect(await pollUntil { signIn.restoreCallCount == 2 })
                     signIn.isConfigured = false
                     directory.setGoogleAccounts([])
                     await TestProviderAccounts.$googleAccounts.withValue([]) {
-                        NotificationCenter.default.post(name: route, object: nil)
+                        route.send(())
                         await store.restoreSessionIfNeeded()
                         #expect(store.state == .unconfigured)
                     }
                     signIn.isConfigured = true
                     defaults.set(proxyID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                    NotificationCenter.default.post(name: route, object: nil)
+                    route.send(())
                     #expect(await pollUntil { signIn.restoreCallCount == 3 })
                     #expect(store.selectedCalendarIDs == ["primary"])
                     #expect(await pollUntil { store.isLoaded })
@@ -377,7 +377,7 @@ import Observation
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
-                let routeNotification = Notification.Name("CalendarRoute.\(UUID())")
+                let routeNotification = MainActorEventSource<Void>()
                 let store = GoogleCalendarStore(
                     directory: TestProviderAccounts.directory,
                     signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(
@@ -385,7 +385,7 @@ import Observation
                         events: [googleStoreFixtureEvent]
                     ),
                     preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
-                    providerChangeNotification: routeNotification
+                    providerChanges: routeNotification
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
@@ -393,7 +393,7 @@ import Observation
                 signIn.suspendsRestore = true
                 for (index, id) in [first, second].enumerated() {
                     defaults.set(id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                    NotificationCenter.default.post(name: routeNotification, object: nil)
+                    routeNotification.send(())
                     #expect(await pollUntil { signIn.restoreCallCount == index + 2 })
                     #expect(store.upcomingEvents.isEmpty)
                     signIn.finishRestore()
@@ -422,8 +422,8 @@ import Observation
                 let defaults = googleStoreUserDefaults()
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
-                let route = Notification.Name("RegisteredCalendarRoute.\(UUID())")
-                let sessionChange = Notification.Name("RegisteredCalendarSession.\(UUID())")
+                let route = MainActorEventSource<Void>()
+                let sessionChange = MainActorEventSource<GoogleProviderAccountSessionChange>()
                 defaults.set("google-\(first.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let store = GoogleCalendarStore(
@@ -433,15 +433,15 @@ import Observation
                         events: [googleStoreFixtureEvent]
                     ),
                     preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
-                    providerChangeNotification: route,
-                    registeredSessionChangeNotification: sessionChange
+                    providerChanges: route,
+                    registeredSessionChanges: sessionChange
                 )
                 await store.restoreSessionIfNeeded()
                 store.setCalendarSelection(["primary"])
                 await store.refreshIfNeeded(force: true)
                 await store.waitForEventsCacheWrite()
                 defaults.set("google-\(second.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { signIn.restoreCallCount == 2 && store.state == .needsCalendarSelection })
                 #expect(store.selectedCalendarIDs.isEmpty)
                 store.setCalendarSelection(["primary"])
@@ -450,10 +450,7 @@ import Observation
                 let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
                 #expect(files.contains { $0.hasPrefix("local-google-\(first.id.uuidString)-") })
                 #expect(files.contains { $0.hasPrefix("local-google-\(second.id.uuidString)-") })
-                NotificationCenter.default.post(
-                    name: sessionChange,
-                    object: GoogleProviderAccountSessionChange(accountID: first.id, disconnected: true)
-                )
+                sessionChange.send(GoogleProviderAccountSessionChange(accountID: first.id, disconnected: true))
                 await store.waitForEventsCacheWrite()
                 let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
                 #expect(!remaining.contains { $0.hasPrefix("local-google-\(first.id.uuidString)-") })
@@ -461,7 +458,7 @@ import Observation
                 #expect(store.selectedCalendarIDs == ["primary"])
                 #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 defaults.set("google-\(first.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { signIn.restoreCallCount == 3 && store.state == .needsCalendarSelection })
                 #expect(store.selectedCalendarIDs.isEmpty)
             }
@@ -478,8 +475,8 @@ import Observation
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
-                let route = Notification.Name("CalendarRoute.\(UUID())")
-                let directChange = Notification.Name("DirectGoogleSignOut.\(UUID())")
+                let route = MainActorEventSource<Void>()
+                let directChange = MainActorEventSource<Bool>()
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let store = GoogleCalendarStore(
                     directory: TestProviderAccounts.directory,
@@ -488,7 +485,7 @@ import Observation
                         events: [googleStoreFixtureEvent]
                     ),
                     preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
-                    providerChangeNotification: route, directSessionChangeNotification: directChange
+                    providerChanges: route, directSessionChanges: directChange
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
@@ -497,7 +494,7 @@ import Observation
                 try FileManager.default.copyItem(at: directFile, to: oldPrincipal)
                 if proxySelected {
                     defaults.set(connectionID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                    NotificationCenter.default.post(name: route, object: nil)
+                    route.send(())
                     #expect(await pollUntil { signIn.restoreCallCount == 2 && store.isLoaded })
                     await store.waitForEventsCacheWrite()
                 }
@@ -505,7 +502,7 @@ import Observation
                 let proxyFiles = filesBefore.filter { $0.lastPathComponent.hasPrefix("local-databricks-") }
                 let proxyData = try proxyFiles.map { try Data(contentsOf: $0) }
                 #expect(proxyFiles.count == (proxySelected ? 1 : 0))
-                NotificationCenter.default.post(name: directChange, object: GoogleAuthSessionChangeReason.disconnected)
+                directChange.send(true)
                 #expect(await pollUntil {
                     let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
                     return !files.contains { $0.hasPrefix("local-unassigned-") }
@@ -536,7 +533,7 @@ import Observation
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
-                let route = Notification.Name("CalendarRoute.\(UUID())")
+                let route = MainActorEventSource<Void>()
                 let direct = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let memory = DatabricksTestStorage(connection: connection)
                 memory.state.withLock {
@@ -555,34 +552,34 @@ import Observation
                     },
                     connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } }, apiClient: client,
                     userDefaults: defaults,
-                    connectionChangeNotification: Notification.Name("CalendarConnection.\(UUID())")
+                    connectionChanges: MainActorEventSource<Void>()
                 )
                 let store = GoogleCalendarStore(
                     directory: TestProviderAccounts.directory,
                     signInProvider: provider, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
-                    eventsCacheDirectory: directory, providerChangeNotification: route,
-                    directSessionChangeNotification: direct.sessionDidChangeNotification
+                    eventsCacheDirectory: directory, providerChanges: route,
+                    directSessionChanges: direct.sessionChanges
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
                 let proxyFile = try #require(try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
                 let proxyData = try Data(contentsOf: proxyFile)
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { store.isLoaded && direct.restoreCallCount == 1 })
                 await store.waitForEventsCacheWrite()
                 #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)
 
                 // Switch inside synchronous forwarding, before either buffered Calendar observer can consume it.
                 var forwarded = false
-                let switchRoute = NotificationCenter.default.publisher(for: provider.sessionDidChangeNotification).sink { notification in
-                    #expect(notification.object == nil)
+                let switchRoute = provider.sessionChanges.observe { disconnected in
+                    #expect(!disconnected)
                     forwarded = true
                     defaults.set(connection.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                    NotificationCenter.default.post(name: route, object: nil)
+                    route.send(())
                 }
-                defer { switchRoute.cancel() }
-                NotificationCenter.default.post(name: direct.sessionDidChangeNotification, object: GoogleAuthSessionChangeReason.disconnected)
+                defer { withExtendedLifetime(switchRoute) {} }
+                direct.sessionChanges.send(true)
                 #expect(await pollUntil {
                     let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
                     return forwarded && store.isLoaded && !files.contains { $0.hasPrefix("local-unassigned-") }
@@ -612,7 +609,7 @@ import Observation
                 let defaults = googleStoreUserDefaults()
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
-                let route = Notification.Name("CalendarReadinessRoute.\(UUID())")
+                let route = MainActorEventSource<Void>()
                 let direct = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let memory = DatabricksTestStorage(connection: connection)
                 memory.state.withLock {
@@ -630,13 +627,13 @@ import Observation
                     },
                     connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
                     apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar]),
-                    userDefaults: defaults, connectionChangeNotification: Notification.Name("CalendarReadinessConnection.\(UUID())")
+                    userDefaults: defaults, connectionChanges: MainActorEventSource<Void>()
                 )
                 let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
                 let store = GoogleCalendarStore(
                     directory: TestProviderAccounts.directory,
                     signInProvider: provider, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
-                    providerChangeNotification: route, directSessionChangeNotification: direct.sessionDidChangeNotification
+                    providerChanges: route, directSessionChanges: direct.sessionChanges
                 )
                 if entryPoint == .authChange { await store.restoreSessionIfNeeded() }
                 client.suspendsAllEvents = true
@@ -650,11 +647,11 @@ import Observation
                     request = Task { await store.refreshIfNeeded(force: true) }
                 case .authChange:
                     request = nil
-                    NotificationCenter.default.post(name: direct.sessionDidChangeNotification, object: nil)
+                    direct.sessionChanges.send(false)
                 }
                 #expect(await pollUntil { direct.isPreviousSignInLookupPending })
                 defaults.set(connection.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { client.fetchEventsCallCount == expectedEventCalls })
                 if proxyAlreadyLoaded {
                     client.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent])
@@ -685,23 +682,23 @@ import Observation
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
-                let route = Notification.Name("CalendarIdentity.\(UUID())")
+                let route = MainActorEventSource<Void>()
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
                 let store = GoogleCalendarStore(
                     directory: TestProviderAccounts.directory,
                     signInProvider: signIn, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
-                    eventsCacheDirectory: directory, providerChangeNotification: route
+                    eventsCacheDirectory: directory, providerChanges: route
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
                 #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 signIn.suspendsRestore = true
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { signIn.restoreCallCount == 2 })
                 defaults.set(connectionID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                NotificationCenter.default.post(name: route, object: nil)
+                route.send(())
                 #expect(await pollUntil { signIn.restoreCallCount == 3 })
                 #expect(store.upcomingEvents.isEmpty)
                 let replacement = GoogleSession(
@@ -1461,11 +1458,11 @@ import Observation
 
         @Test
         func ignoresUnrelatedSessionChangeNotification() async {
-            let watchedNotification = Notification.Name("GoogleCalendarStoreTests.watched.\(UUID().uuidString)")
-            let ignoredNotification = Notification.Name("GoogleCalendarStoreTests.ignored.\(UUID().uuidString)")
+            let watchedNotification = MainActorEventSource<Bool>()
+            let ignoredNotification = MainActorEventSource<Bool>()
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                sessionDidChangeNotification: watchedNotification,
+                sessionChanges: watchedNotification,
                 restoreResult: .success(googleStoreFixtureSession)
             )
             let store = GoogleCalendarStore(
@@ -1475,7 +1472,7 @@ import Observation
                 preferences: PreferencesStore(defaults: googleStoreUserDefaults())
             )
 
-            NotificationCenter.default.post(name: ignoredNotification, object: nil)
+            ignoredNotification.send(false)
             await Task.yield()
 
             #expect(store.state == .signedOut)
@@ -1484,12 +1481,12 @@ import Observation
 
         @Test
         func disconnectNotificationImmediatelySignsOut() async {
-            let watchedNotification = Notification.Name("GoogleCalendarStoreTests.disconnect.\(UUID().uuidString)")
+            let watchedNotification = MainActorEventSource<Bool>()
             let defaults = googleStoreUserDefaults()
             seedSelectedCalendars([googleStorePrimaryCalendar.id], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                sessionDidChangeNotification: watchedNotification,
+                sessionChanges: watchedNotification,
                 signInResult: .success(googleStoreFixtureSession)
             )
             let store = GoogleCalendarStore(
@@ -1501,10 +1498,7 @@ import Observation
                 presentationProvider: { TestAuthenticationPresentation() }
             )
 
-            NotificationCenter.default.post(
-                name: watchedNotification,
-                object: GoogleAuthSessionChangeReason.disconnected
-            )
+            watchedNotification.send(true)
 
             #expect(await pollUntil { store.selectedCalendarIDs.isEmpty })
             #expect(store.state == .signedOut)

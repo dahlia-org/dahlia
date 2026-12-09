@@ -71,10 +71,10 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
     var didAttemptRestore = false
     var isDisconnecting = false
     var isLoadingAccountData = false
-    private var authChangeObserver: GoogleAuthSessionObserver?
-    @ObservationIgnored private var registeredSignOutObserver: MainActorNotificationObservation<GoogleProviderAccountSessionChange>?
-    private var directSignOutObserver: GoogleAuthSessionObserver?
-    @ObservationIgnored private var providerChangeObserver: MainActorNotificationObservation<Bool>?
+    private var authChangeObserver: MainActorEventTask?
+    @ObservationIgnored private var registeredSignOutObserver: MainActorEventObservation?
+    private var directSignOutObserver: MainActorEventTask?
+    @ObservationIgnored private var providerChangeObserver: MainActorEventObservation?
     var provider: GoogleCalendarProvider?
     var refreshGeneration: UInt64 = 0
     private var refreshTask: Task<Void, Never>?
@@ -99,9 +99,9 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
         daysAhead: Int = 7,
         presentationProvider: @escaping @MainActor () -> (any AuthenticationWindowPresenting)? = { nil },
         eventsCacheDirectory: URL? = nil,
-        providerChangeNotification: Notification.Name = GoogleCalendarProvider.didChange,
-        directSessionChangeNotification: Notification.Name = .googleSessionDidChange,
-        registeredSessionChangeNotification: Notification.Name = GoogleProviderAccount.sessionDidChange,
+        providerChanges: MainActorEventSource<Void>? = nil,
+        directSessionChanges: MainActorEventSource<Bool>? = nil,
+        registeredSessionChanges: MainActorEventSource<GoogleProviderAccountSessionChange>? = nil,
         cachedEventsLoader: (@Sendable (URL) async -> [CalendarEvent])? = nil,
         reportError: @escaping @Sendable (any Error) -> Void = { _ in }
     ) {
@@ -119,16 +119,16 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
         self.refreshInterval = refreshInterval
         self.daysAhead = daysAhead
         self.presentationProvider = presentationProvider
-        let sessionDidChangeNotification = signInProvider.sessionDidChangeNotification
         self.selectedCalendarIDs = self.preferences.googleSelectedCalendarIDs(
             provider: provider ?? self.preferences.currentGoogleProvider, scoped: provider != nil
         )
         self.state = signInProvider.isConfigured ? .signedOut : .unconfigured
-        authChangeObserver = GoogleAuthSessionObserver(notificationName: sessionDidChangeNotification) { [weak self] forceSignOut in
+        authChangeObserver = MainActorEventTask(source: signInProvider.sessionChanges) { [weak self] forceSignOut in
             await self?.handleAuthSessionChanged(forceSignOut: forceSignOut)
         }
         // Direct identity management is independent of the selected Calendar route.
-        directSignOutObserver = GoogleAuthSessionObserver(notificationName: directSessionChangeNotification) { [weak self] disconnected in
+        let directChanges = directSessionChanges ?? directory.googleCredentialChanges(accountID: nil)
+        directSignOutObserver = MainActorEventTask(source: directChanges) { [weak self] disconnected in
             guard let self, disconnected else { return }
             if self.provider == .unassigned {
                 clearRuntimeState(clearSelection: true)
@@ -138,10 +138,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
                 removeEventsCache(for: .unassigned)
             }
         }
-        registeredSignOutObserver = MainActorNotificationObservation(
-            name: registeredSessionChangeNotification,
-            decode: GoogleProviderAccountSessionChange.makeMessage
-        ) { [weak self] change in
+        registeredSignOutObserver = (registeredSessionChanges ?? directory.googleSessionChanges).observe { [weak self] change in
             guard let self, change.disconnected else { return }
             let source = GoogleCalendarProvider.google(accountID: change.accountID)
             if let configuredProvider = self.configuredProvider, configuredProvider != source { return }
@@ -154,9 +151,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
             } else { self.removeEventsCache(for: source) }
         }
         self.provider = currentProvider
-        providerChangeObserver = MainActorNotificationObservation(
-            name: providerChangeNotification, decode: { _ in true }
-        ) { [weak self] _ in self?.reloadIfProviderChanged() }
+        providerChangeObserver = (providerChanges ?? directory.googleRouteChanges).observe { [weak self] _ in self?.reloadIfProviderChanged() }
     }
 
     package func setActive(_ active: Bool) {
