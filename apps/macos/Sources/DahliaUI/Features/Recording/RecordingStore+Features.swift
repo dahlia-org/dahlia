@@ -12,26 +12,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 package extension RecordingStore {
-    func makeMeetingDetailStore() -> MeetingDetailStore {
-        MeetingDetailStore(
-            resources: resources,
-            settings: settings, notes: notes, summaries: summaries, screenshotCapture: screenshotCapture, batch: batch,
-            context: { [weak self] in
-                guard let self else { return .init() }
-                return .init(
-                    isListening: isListening, isRecordingStartPending: isRecordingStartPending, isFinalizingRecording: isFinalizingRecording,
-                    isStartingRecording: { if case .starting = recordingLifecycle { true } else { false } }(),
-                    recordingMeetingId: recordingMeetingId, recordingContext: recordingContext
-                )
-            },
-            actions: .init(
-                reportError: { [weak self] in self?.setErrorMessage($0, meetingId: $1) },
-                saveRecordingContext: { [weak self] in self?.saveRecordingContextIfNeeded() },
-                clearRecordingContext: { [weak self] in self?.recordingContext = nil },
-                updateRecordingWorkspace: { [weak self] in self?.updateRecordingWorkspace($0) }
-            )
-        )
-    }
 
     func updateRecordingWorkspace(_ workspaceURL: URL?) {
         guard var context = recordingContext else { return }
@@ -100,54 +80,6 @@ package extension RecordingStore {
     var draftMeetingTitle: String { details.draftMeetingTitle }
     var isViewingHistory: Bool { details.isViewingHistory }
     var selectedProjectName: String? { details.selectedProjectName }
-
-    func makeBatchTranscriptionStore() -> BatchTranscriptionStore {
-        BatchTranscriptionStore(
-            settings: settings, summaryWorkflow: summaryWorkflow, summaries: summaries, telemetry: usageTelemetryReporter,
-            context: { [weak self] in
-                guard let self else { return .init() }
-                return .init(
-                    currentMeetingId: currentMeetingId, currentDbQueue: currentDbQueue, currentWorkspaceURL: currentWorkspaceURL,
-                    transcriptionLocale: transcriptionLocale, supportedLocales: supportedLocales, isListening: isListening,
-                    isBatchRecording: isBatchRecording, recordingMeetingId: recordingMeetingId
-                )
-            },
-            actions: .init(
-                reportError: { [weak self] in self?.setErrorMessage($0, meetingId: $1) },
-                reloadMeeting: { [weak self] in await self?.details.reloadCurrentMeetingAfterBatchCompletion(meetingId: $0) },
-                setProject: { [weak self] in self?.details.setExplicitProjectContext(projectURL: $0, projectId: $1, projectName: $2) },
-                openMainWindow: openMainWindow
-            )
-        )
-    }
-
-    func makeSummaryWorkflowStore() -> SummaryWorkflowStore {
-        SummaryWorkflowStore(
-            workflow: summaryWorkflow, contentProvider: screenshotImageLoader.contentProvider, settings: settings, sleeper: summaryJobSleeper,
-            documentLoader: summaryDocumentLoader,
-            telemetry: usageTelemetryReporter,
-            context: { [weak self] in
-                guard let self else { return nil }
-                return .init(
-                    meetingID: currentMeetingId, database: currentDbQueue, workspaceURL: currentWorkspaceURL,
-                    projectID: currentProjectId, projectURL: currentProjectURL, projectName: selectedProjectName,
-                    timeBase: store.timeBase, recordingSessions: store.recordingSessions,
-                    isFinalizingRecording: isFinalizingRecording, batchState: batch.batchTranscriptionState,
-                    isDeletingScreenshots: screenshotCapture.isDeletingScreenshots, screenshots: screenshotCapture.screenshotStore.records
-                )
-            },
-            pipeline: { [weak self] in self?.batch.postRecordingPipeline },
-            actions: .init(
-                saveNote: { [weak self] in self?.details.saveNoteImmediately() },
-                recoverPersistence: { [weak self] in await self?.recoverFailedPersistenceForSummary() },
-                recordBatchTelemetry: { [weak self] in self?.batch.recordBatchTranscriptionTelemetry($0) },
-                cancelBatchTelemetry: { [weak self] in self?.batch.activeBatchTelemetrySessionIDs.remove($0) },
-                removePendingBatchSummaryFlow: { [weak self] in self?.batch.removePendingBatchSummaryFlow(for: $0, removesJobFromDisplay: $1) },
-                restoreProcessing: { [weak self] in try await self?.batch.restoreRecordingProcessing(dbQueue: $0) },
-                reportError: { [weak self] in self?.setErrorMessage($0, meetingId: $1) }
-            )
-        )
-    }
 
     /// 録音コンテキストをバックアップする（初回ナビゲーション時のみ）。
     func saveRecordingContextIfNeeded() {

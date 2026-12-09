@@ -17,7 +17,7 @@ import GRDB
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             var events: [UsageTelemetryEvent] = []
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { input in
@@ -49,7 +49,7 @@ import GRDB
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             var events: [UsageTelemetryEvent] = []
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: runner.run,
@@ -106,7 +106,7 @@ import GRDB
                 dbQueue: batch.database.dbQueue
             )
             var events: [UsageTelemetryEvent] = []
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),

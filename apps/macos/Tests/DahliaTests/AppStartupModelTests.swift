@@ -205,7 +205,7 @@ import os
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
             let model = AppStartupModel()
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

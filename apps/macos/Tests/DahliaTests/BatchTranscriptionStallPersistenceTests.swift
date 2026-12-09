@@ -125,7 +125,7 @@ import GRDB
                 END
                 """)
             }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

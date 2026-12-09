@@ -23,7 +23,7 @@ import os
             let previousValue = settings.automaticScreenshotSelectsMeetingWindow
             defer { settings.automaticScreenshotSelectsMeetingWindow = previousValue }
             settings.automaticScreenshotSelectsMeetingWindow = true
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -202,7 +202,7 @@ import os
                 settings: TestSettings(globalTarget: .systemDefault),
                 workspace: workspace
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

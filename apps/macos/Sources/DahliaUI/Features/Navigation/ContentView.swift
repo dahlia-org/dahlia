@@ -61,7 +61,7 @@ package struct ContentView: View {
         self.onSelectWorkspace = onSelectWorkspace
         _searchModel = State(initialValue: MainSearchModel(
             settings: viewModel.settings,
-            contentProvider: viewModel.screenshotImageLoader.contentProvider
+            contentProvider: viewModel.screenshotCapture.contentProvider
         ))
     }
 

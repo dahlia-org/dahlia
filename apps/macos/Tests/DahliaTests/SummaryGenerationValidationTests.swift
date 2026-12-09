@@ -58,7 +58,7 @@ import Foundation
                 meetingId: fixture.first.id, title: original.title, document: original.databaseJSONString(), createdAt: .now
             ))
             var calls = 0
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { @MainActor input in

@@ -17,7 +17,7 @@ import Foundation
             let settings = fixture.settings
             settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -64,7 +64,7 @@ import Foundation
             let settings = fixture.settings
             settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -96,7 +96,7 @@ import Foundation
             let settings = fixture.settings
             settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -145,7 +145,7 @@ import Foundation
             let settings = fixture.settings
             settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -204,7 +204,7 @@ import Foundation
             settings.liveSubtitleOverlaySegmentCount = 2
             settings.liveSubtitleSourceMode = .includeMicrophone
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

@@ -62,7 +62,7 @@ import DahliaFoundation
         @Test
         func reflectsRelevantChangesFromCaptionViewModel() async {
             let microphone = MicrophoneDevice(id: 42, name: "Test Microphone")
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -95,7 +95,7 @@ import DahliaFoundation
                     defaultDeviceID: 1
                 )
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -129,7 +129,7 @@ import DahliaFoundation
         }
 
         private func makeViewModel() -> RecordingStore {
-            RecordingStore(
+            RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

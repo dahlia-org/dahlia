@@ -199,7 +199,7 @@ import GRDB
             testSettings.currentWorkspace = workspace
             defer { testSettings.currentWorkspace = previousWorkspace }
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -247,7 +247,7 @@ import GRDB
             testSettings.currentWorkspace = workspace
             defer { testSettings.currentWorkspace = previousWorkspace }
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

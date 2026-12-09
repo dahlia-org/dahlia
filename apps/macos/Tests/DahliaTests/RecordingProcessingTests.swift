@@ -40,7 +40,7 @@ import DahliaStorage
             workspace.generationSettings.automaticProcessing = false
             let expected = AccountInferenceSettings(workspace: workspace, defaults: testSettings.preferences.defaults)
                 .generationSettings(outputLanguage: .en)
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

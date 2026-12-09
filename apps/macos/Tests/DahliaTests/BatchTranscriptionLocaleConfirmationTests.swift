@@ -26,7 +26,7 @@ import GRDB
             let workspace = try await batch.database.dbQueue.read { db in
                 try #require(try WorkspaceRecord.fetchOne(db, key: batch.meeting.workspaceId))
             }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -89,7 +89,7 @@ import GRDB
                     try session.update(db)
                 }
             }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -122,7 +122,7 @@ import GRDB
                 duration: 1
             )
             defer { batch.removeFiles() }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -235,7 +235,7 @@ import GRDB
                 ).insert(db)
             }
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

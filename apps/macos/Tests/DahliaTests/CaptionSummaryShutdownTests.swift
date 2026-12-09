@@ -17,7 +17,7 @@ import Synchronization
             defer { fixture.removeFiles() }
             let started = Mutex(false)
             var events: [UsageTelemetryEvent] = []
-            let model = RecordingStore(
+            let model = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { _ in

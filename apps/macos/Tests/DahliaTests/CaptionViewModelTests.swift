@@ -26,7 +26,7 @@ import os
 
         @Test
         func errorMessageShowsOnlyOnTheMeetingItConcernsUntilDismissed() {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -57,7 +57,7 @@ import os
             source: ScreenshotCaptureSource,
             usesMenuBar: Bool
         ) throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -81,7 +81,7 @@ import os
 
         @Test
         func failedRecordingStartCancelsMeetingWindowSelectionBeforePlainRetry() async throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -115,7 +115,7 @@ import os
 
         @Test
         func recordingStartReservationRejectsMeetingCreationAndDraftMaterialization() async throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -176,7 +176,7 @@ import os
                     MicrophoneDevice(id: 202, name: "MacBook Pro Mic", isBuiltIn: true),
                 ]
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -201,7 +201,7 @@ import os
 
         @Test
         func explicitMicrophoneSelectionPinsCaptureDevice() {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -217,7 +217,7 @@ import os
 
         @Test
         func inputVolumeControlTargetsOnlyTheSelectedBuiltInMicrophone() async {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -250,7 +250,7 @@ import os
                     MicrophoneDevice(id: 202, name: "MacBook Pro Mic"),
                 ]
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -274,7 +274,7 @@ import os
                 defaultDeviceID: AudioDeviceID(101),
                 devices: [MicrophoneDevice(id: 101, name: "USB Mic")]
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -344,7 +344,7 @@ import os
             settings.liveSubtitleTranslationEnabled = true
             settings.liveSubtitleTranslationTargetLanguage = "en"
 
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -386,7 +386,7 @@ import os
 
         @Test
         func selectingActiveRecordingMeetingKeepsLiveTranscriptStore() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -423,7 +423,7 @@ import os
 
         @Test
         func currentMeetingHasTranscriptSegmentsTracksStoreContents() {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -447,7 +447,7 @@ import os
 
         @Test
         func structuredActionItemsCountAsDisplayableSummaryContent() {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -476,7 +476,7 @@ import os
         @Test
         func commandsAreDisabledWhileFinalizingRecording() {
             let viewModel = summaryReadyViewModel()
-            let freshViewModel = RecordingStore(
+            let freshViewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -523,7 +523,7 @@ import os
         func retryInitialMeetingLoadRestoresMetadataAsWellAsTranscriptPage() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let meetingId = UUID.v7()
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -617,7 +617,7 @@ import os
         }
 
         private func summaryReadyViewModel() -> RecordingStore {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -639,7 +639,7 @@ import os
 
         @Test
         func beginDraftMeetingDoesNotPersistMeetingRecord() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -692,7 +692,7 @@ import os
 
         @Test
         func clearCurrentMeetingDiscardsDraftMeeting() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -726,7 +726,7 @@ import os
 
         @Test
         func projectNavigationPreservesDraftMeeting() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -761,7 +761,7 @@ import os
 
         @Test
         func failedQuickRecordingPreservesDraftMeeting() async throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -850,7 +850,7 @@ import os
 
         @Test
         func materializeDraftMeetingWithoutExportFolderPersistsMeetingAndCalendarEvent() async throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -924,7 +924,7 @@ import os
 
         @Test
         func updatingWorkspaceExportFolderRefreshesDraftProjectURL() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -947,7 +947,7 @@ import os
 
         @Test
         func removingWorkspaceExportFolderRefreshesNavigatedRecordingContext() throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
@@ -982,7 +982,7 @@ import os
 
         @Test
         func materializeDraftMeetingPersistsMacCalendarEventPlatform() async throws {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: testSettings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),

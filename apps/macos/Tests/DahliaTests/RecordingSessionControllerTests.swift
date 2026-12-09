@@ -697,7 +697,7 @@ import DahliaStorage
             let probe = RecordingRuntimeProbe()
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: RecordingSessionController(
@@ -798,7 +798,7 @@ import DahliaStorage
             let sidebar = SidebarViewModel(settings: settings)
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
@@ -841,7 +841,7 @@ import DahliaStorage
             )
             let preflight = RecordingPreflightGate()
             defer { preflight.release.signal() }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
@@ -910,7 +910,7 @@ import DahliaStorage
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
@@ -970,7 +970,7 @@ import DahliaStorage
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
@@ -1039,7 +1039,7 @@ import DahliaStorage
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
@@ -1093,7 +1093,7 @@ import DahliaStorage
                 recognitionFactory: FakeRecognitionFactory(probe: probe),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,
@@ -1154,7 +1154,7 @@ import DahliaStorage
                 recognitionFactory: FakeRecognitionFactory(probe: probe, failureMode: .modelPreparation),
                 batchRecordingFactory: FakeBatchFactory(probe: probe)
             )
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 recordingSessionController: controller,

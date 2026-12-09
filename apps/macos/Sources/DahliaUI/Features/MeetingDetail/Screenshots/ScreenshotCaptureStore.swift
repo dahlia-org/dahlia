@@ -89,6 +89,8 @@ package final class ScreenshotCaptureStore {
         package func setDeletionInProgressForTesting(_ inProgress: Bool) { isDeletingScreenshots = inProgress }
     #endif
 
+    package var contentProvider: ScreenshotContentProvider { screenshotImageLoader.contentProvider }
+
     package let screenshotStore = ScreenshotStore()
 
     package private(set) var isDeletingScreenshots = false {

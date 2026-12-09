@@ -337,7 +337,7 @@ import GRDB
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: RecordingStore(
+                captionViewModel: RecordingFeatureComposition.makeStore(
                     resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
@@ -384,7 +384,7 @@ import GRDB
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: RecordingStore(
+                captionViewModel: RecordingFeatureComposition.makeStore(
                     resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
@@ -424,7 +424,7 @@ import GRDB
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: RecordingStore(
+                captionViewModel: RecordingFeatureComposition.makeStore(
                     resources: .application,
                     liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                     summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),

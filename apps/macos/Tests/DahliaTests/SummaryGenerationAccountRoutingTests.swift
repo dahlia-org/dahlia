@@ -18,7 +18,7 @@ import DahliaStorage
             defer { fixture.removeFiles() }
             _ = try attachServerAccount(to: fixture)
             var generationCalls = 0
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { @MainActor _ in

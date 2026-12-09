@@ -16,7 +16,7 @@ import GRDB
         @Test
         func reloadPicksUpExternalSummaryChangesWithoutOverwritingTheNoteDraft() async throws {
             let context = try Self.makeContext()
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -41,7 +41,7 @@ import GRDB
 
         @Test
         func reloadIsIgnoredWithoutALoadedMeeting() {
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -54,7 +54,7 @@ import GRDB
         func promotionUpdatesOnlyTheMatchingMeetingAndPreservesTheNoteDraft() async throws {
             let context = try Self.makeContext()
             defer { try? FileManager.default.removeItem(at: context.workspaceURL) }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

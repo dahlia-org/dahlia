@@ -24,7 +24,7 @@ import GRDB
                 sessionIDs: [sessionID], stage: .cancelled, transcriptionOnly: transcriptionOnly
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
@@ -36,7 +36,7 @@ import GRDB
             viewModel.summaries.dismissSummaryGenerationJob(job.id)
             try #require(await pollUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
 
-            let restarted = RecordingStore(
+            let restarted = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())

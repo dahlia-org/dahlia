@@ -14,7 +14,7 @@ import DahliaAI
             let fixture = try SettingsCatalogFixture()
             let settings = fixture.settings
             let runtime = PiRuntimeService()
-            let model = RecordingStore(
+            let model = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: runtime)),
@@ -30,6 +30,29 @@ import DahliaAI
         }
 
         @Test
+        func composedFeaturesDoNotRetainRecordingAfterRelease() throws {
+            let fixture = try SettingsCatalogFixture()
+            var model: RecordingStore? = RecordingFeatureComposition.makeStore(
+                resources: .application,
+                settings: fixture.settings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                audioHardwareQueryService: AudioHardwareQueryService(
+                    availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }
+                ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            weak var recording = model
+            let details = try #require(model?.details)
+            let notes = try #require(model?.notes)
+            #expect(model?.transcriptionLocale == fixture.settings.transcriptionLocale)
+            model = nil
+            #expect(recording == nil)
+            // A panel can outlive the recording owner; its callbacks remain safe after that owner is gone.
+            _ = notes
+            #expect(details.currentMeetingId == nil)
+        }
+
+        @Test
         func injectedPreferencesDriveRecordingLocalesWithoutChangingOtherInstances() async throws {
             let suite = "RecordingSettingsObservationTests.\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suite))
@@ -37,7 +60,7 @@ import DahliaAI
             defaults.set("en-US", forKey: AppPreferences.transcriptionLocaleUserDefaultsKey)
             defaults.set("en-US", forKey: AppPreferences.liveSubtitleLocaleUserDefaultsKey)
             let settings = AppSettings(appearanceDefaults: defaults, generalDefaults: defaults)
-            let model = RecordingStore(
+            let model = RecordingFeatureComposition.makeStore(
                 resources: .application,
                 settings: settings,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
