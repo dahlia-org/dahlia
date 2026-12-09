@@ -408,7 +408,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 2: 永続化ボイラープレート根絶（51 ファイル＆互換ファサード全廃）と内部 Record 閉鎖
 
-**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability、51 ラッパー撤廃、MeetingRepository 廃止と残る共有 Record の整理は未完了。
+**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability を導入し、51 ラッパーと AppDataStore を撤廃した。MeetingRepository 廃止と残る共有 Record の整理は未完了。
 
 - **前提条件**:
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。
