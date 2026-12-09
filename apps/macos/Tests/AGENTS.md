@@ -7,7 +7,7 @@ Tests are complete when they prove the changed behavior with reproducible inputs
 ## Layer Placement
 
 - Place unit tests in the test target matching the owning layer (`DahliaFoundationTests`, `DahliaStorageTests`, `DahliaDomainTests`, `DahliaCaptureTests`, `DahliaRecordingWorkflowTests`, `DahliaProviderAccountsTests`, `DahliaCalendarTests`, `DahliaAITests`, `DahliaMCPServerTests`, `DahliaUITests`).
-- Layer test targets may import their owning target and its transitive dependencies. `DahliaUITests` may also import `DahliaMCPServerLib` for UI-to-MCP image-rendering integration fixtures. Never import other higher-layer targets or the `Dahlia` executable. `apps/macos/scripts/check-architecture.py` enforces this boundary.
+- Layer test imports follow [`test_allowed_modules`](../scripts/check-architecture.py): the owning target and its transitive dependencies, plus `DahliaMCPServerLib` and its transitive dependencies for `DahliaUITests`. All other Dahlia target imports, including the `Dahlia` executable, are prohibited.
 - Reserve `DahliaTests` for cross-layer integration, startup/shutdown, release migration (`ReleaseSchemaMigrationTests`), and packaged-app/resource tests. Keep `DahliaTests` at or below 20% of macOS test files.
 
 ## Running Tests
