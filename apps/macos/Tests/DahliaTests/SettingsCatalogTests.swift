@@ -320,7 +320,7 @@ import DahliaStorage
 
         @Test func appSettingsStorageHasAnExplicitCatalogOrStateDisposition() throws {
             let directory = URL(filePath: #filePath).deletingLastPathComponent()
-                .appending(path: "../../Sources/DahliaDomain").standardizedFileURL
+                .appending(path: "../../Sources/DahliaDomain/Settings").standardizedFileURL
             let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
                 .filter {
                     ($0.lastPathComponent.hasPrefix("AppPreferences") || $0.lastPathComponent == "PreferenceKeys.swift") && $0
