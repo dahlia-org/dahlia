@@ -12,7 +12,7 @@ package struct ProviderAccountsSettingsView: View {
     @Environment(WorkspaceAISettingsModel.self) private var workspaceSettings
     @State private var mcp: AgentMCPSettingsModel
     @State private var subscriptions: [PiSubscriptionController]
-    @State private var databricks = DatabricksAccountController()
+    @State private var databricks: DatabricksAccountController
     private enum RenameTarget {
         case databricks(DatabricksConnection)
         case google(GoogleProviderAccountController)
@@ -25,6 +25,7 @@ package struct ProviderAccountsSettingsView: View {
     @State private var pendingGoogleSignOut: GoogleProviderAccountController?
 
     package init(oauth: DatabricksOAuthService, runtime: PiRuntimeService) {
+        _databricks = State(initialValue: DatabricksAccountController(service: oauth))
         _mcp = State(initialValue: AgentMCPSettingsModel(service: runtime, oauth: oauth))
         _subscriptions = State(initialValue: PiSubscription.allCases.map { PiSubscriptionController(subscription: $0, service: runtime) })
     }

@@ -230,7 +230,8 @@ package struct ProjectStore: Sendable {
             }
             let locationChanged = project.parentProjectId != parentProjectId || project.name != name
             let typeChanged = parentProjectId == nil && project.projectType != projectType
-            let appearanceChanged = appearance.map { project.icon != $0.icon.rawValue || project.color != $0.color.rawValue } ?? false
+            let appearanceChanged = parentProjectId == nil
+                && (appearance.map { project.icon != $0.icon.rawValue || project.color != $0.color.rawValue } ?? false)
             let changed = locationChanged || typeChanged || project.description != description || appearanceChanged
             guard changed else { return project }
 
@@ -238,9 +239,7 @@ package struct ProjectStore: Sendable {
             project.name = name
             project.description = description
             project.projectType = parentProjectId == nil ? projectType : nil
-            if parentProjectId != nil {
-                project.appearance = nil
-            } else if let appearance {
+            if parentProjectId == nil, let appearance {
                 project.appearance = appearance
             }
             project.revision += 1
@@ -316,7 +315,6 @@ package struct ProjectStore: Sendable {
             }
             let effectiveType = ProjectRecord.effectiveType(for: project.id, records: records)?.type ?? .undefined
             let wasRoot = project.parentProjectId == nil
-            if parentProjectId != nil { project.appearance = nil }
             project.parentProjectId = parentProjectId
             project.name = name
             project.projectType = parentProjectId == nil

@@ -253,6 +253,8 @@ Workspace to use, it asks you first.
 
 - Projects / プロジェクト tab (Ctrl+2). A Project has a parent (Workspace root or a root Project), a type (root only),
   and a description that is sent to every summary in it. See the `projects-optimizer` skill for how to structure them.
+- A subproject displays its parent's icon and color. Moving or renaming it preserves its own saved appearance;
+  Local MCP hierarchy updates do not edit appearance.
 - A Workspace can have a local export folder (Settings > Workspace, row menu). Summaries are then written there as
   Obsidian-compatible Markdown under the Project's path, and Open in Obsidian appears when Obsidian is installed.
 

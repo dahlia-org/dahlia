@@ -35,10 +35,11 @@ hierarchy parents.
 
 ## Project appearance
 
-Icon and color are Workspace-scoped local settings owned by root Projects. A subproject always displays its parent's
+Icon and color are Workspace-scoped settings stored with the Project and editable on roots. A subproject always displays its parent's
 appearance; any older setting stored for the subproject remains intact but is ignored while it has a parent. Reparenting
-updates the inherited appearance immediately. Promoting a subproject to the Workspace root seeds its editable appearance
-from the inherited value currently shown. Appearance is not part of the Project database, API, MCP, or revision contract.
+updates the inherited appearance immediately without clearing stored icon or color. The UI seeds a promoted root's editable
+appearance from the inherited value currently shown. Local MCP hierarchy updates preserve its stored appearance and expose
+no appearance fields. Explicit root appearance edits use the Project revision contract.
 
 ## Project type
 

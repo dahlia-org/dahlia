@@ -13,7 +13,7 @@ import GRDB
     @MainActor
     struct ProjectWorkspaceServiceTests {
         @Test
-        func childAppearanceIsNotStoredOrUploaded() throws {
+        func childAppearanceEditsAreIgnoredAndRootAppearanceSurvivesReparenting() throws {
             let context = try makeContext(usesExportFolder: false)
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
             let style = ProjectAppearance(icon: .book, color: .green)
@@ -31,7 +31,9 @@ import GRDB
             )
             #expect(promoted.appearance == style)
             let demoted = try context.service.reparentProject(id: child.id, parentProjectId: parent.id, expectedRevision: promoted.revision)
-            #expect(demoted.appearance == nil)
+            #expect(demoted.appearance == style)
+            let renamed = try context.service.renameProject(id: child.id, newName: "Renamed", expectedRevision: demoted.revision)
+            #expect(renamed.appearance == style)
             #expect(try context.repository.fetchProject(id: parent.id)?.appearance == style)
         }
 

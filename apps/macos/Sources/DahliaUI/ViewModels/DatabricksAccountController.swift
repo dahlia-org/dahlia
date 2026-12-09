@@ -11,7 +11,7 @@ package final class DatabricksAccountController {
     package private(set) var errorMessage: String?
     private let service: DatabricksOAuthService
 
-    package init(service: DatabricksOAuthService = .browser()) { self.service = service }
+    package init(service: DatabricksOAuthService) { self.service = service }
 
     package func signIn(workspaceURL: String) async -> UUID? {
         guard !isBusy else { return nil }
