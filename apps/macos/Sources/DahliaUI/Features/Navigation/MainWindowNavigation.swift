@@ -109,7 +109,7 @@ package final class MainWindowNavigation {
 
     private let openMainWindow: @MainActor () -> Void
     private let openMainWindowWithoutActivation: @MainActor () -> Void
-    private let settingsDefaults: UserDefaults
+    private let settingsDefaults: PreferencesAccess
 
     package init(
         openMainWindow: @escaping @MainActor () -> Void = {},
@@ -118,25 +118,25 @@ package final class MainWindowNavigation {
         settingsDefaults: UserDefaults? = nil,
         launchEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) {
-        let settingsDefaults = PreferencesStore.resolveDefaults(settingsDefaults)
+        let settingsDefaults = PreferencesAccess(defaults: PreferencesStore.resolveDefaults(settingsDefaults))
         self.openMainWindow = openMainWindow
         self.openMainWindowWithoutActivation = openMainWindowWithoutActivation
         self.settingsDefaults = settingsDefaults
-        let storedSidebarWidth = settingsDefaults.object(forKey: MainSidebarLayout.widthDefaultsKey) == nil
-            ? MainSidebarLayout.defaultWidth
-            : settingsDefaults.double(forKey: MainSidebarLayout.widthDefaultsKey)
+        let storedSidebarWidth = CGFloat(settingsDefaults.double(
+            for: PreferenceKey(MainSidebarLayout.widthDefaultsKey), default: Double(MainSidebarLayout.defaultWidth)
+        ))
         let clampedSidebarWidth = MainSidebarLayout.clampedWidth(storedSidebarWidth)
         sidebarWidth = clampedSidebarWidth
         if clampedSidebarWidth != storedSidebarWidth {
-            settingsDefaults.set(clampedSidebarWidth, forKey: MainSidebarLayout.widthDefaultsKey)
+            settingsDefaults.set(clampedSidebarWidth, for: PreferenceKey(MainSidebarLayout.widthDefaultsKey))
         }
-        let storedChatSidebarWidth = settingsDefaults.object(forKey: MainChatSidebarLayout.widthDefaultsKey) == nil
-            ? MainChatSidebarLayout.defaultWidth
-            : settingsDefaults.double(forKey: MainChatSidebarLayout.widthDefaultsKey)
+        let storedChatSidebarWidth = CGFloat(settingsDefaults.double(
+            for: PreferenceKey(MainChatSidebarLayout.widthDefaultsKey), default: Double(MainChatSidebarLayout.defaultWidth)
+        ))
         let clampedChatSidebarWidth = MainChatSidebarLayout.clampedWidth(storedChatSidebarWidth)
         chatSidebarWidth = clampedChatSidebarWidth
         if clampedChatSidebarWidth != storedChatSidebarWidth {
-            settingsDefaults.set(clampedChatSidebarWidth, forKey: MainChatSidebarLayout.widthDefaultsKey)
+            settingsDefaults.set(clampedChatSidebarWidth, for: PreferenceKey(MainChatSidebarLayout.widthDefaultsKey))
         }
         let category = initialSettingsCategory ?? SettingsNavigation.savedCategory(in: settingsDefaults)
         settingsCategory = SettingsNavigation.visibleSelection(category)
@@ -331,47 +331,47 @@ package final class MainWindowNavigation {
         let clampedWidth = MainSidebarLayout.clampedWidth(width)
         guard clampedWidth != sidebarWidth else { return }
         sidebarWidth = clampedWidth
-        settingsDefaults.set(clampedWidth, forKey: MainSidebarLayout.widthDefaultsKey)
+        settingsDefaults.set(clampedWidth, for: PreferenceKey(MainSidebarLayout.widthDefaultsKey))
     }
 
     package func updateChatSidebarWidth(_ width: CGFloat) {
         let clampedWidth = MainChatSidebarLayout.clampedWidth(width)
         guard clampedWidth != chatSidebarWidth else { return }
         chatSidebarWidth = clampedWidth
-        settingsDefaults.set(clampedWidth, forKey: MainChatSidebarLayout.widthDefaultsKey)
+        settingsDefaults.set(clampedWidth, for: PreferenceKey(MainChatSidebarLayout.widthDefaultsKey))
     }
 
-    private static func loadPinnedProjectIDs(from defaults: UserDefaults) -> [String: [String]] {
-        guard let data = defaults.data(forKey: pinnedProjectIDsDefaultsKey),
+    private static func loadPinnedProjectIDs(from defaults: PreferencesAccess) -> [String: [String]] {
+        guard let data = defaults.optionalValue(for: PreferenceKey<Data>(pinnedProjectIDsDefaultsKey)),
               let values = try? JSONDecoder().decode([String: [String]].self, from: data) else { return [:] }
         return values
     }
 
     private func savePinnedProjectIDs() {
         guard let data = try? JSONEncoder().encode(pinnedProjectIDsByWorkspace) else { return }
-        settingsDefaults.set(data, forKey: Self.pinnedProjectIDsDefaultsKey)
+        settingsDefaults.set(data, for: PreferenceKey(Self.pinnedProjectIDsDefaultsKey))
     }
 
-    private static func loadProjectAppearances(from defaults: UserDefaults) -> [String: [String: ProjectAppearance]] {
-        guard let data = defaults.data(forKey: projectAppearancesDefaultsKey),
+    private static func loadProjectAppearances(from defaults: PreferencesAccess) -> [String: [String: ProjectAppearance]] {
+        guard let data = defaults.optionalValue(for: PreferenceKey<Data>(projectAppearancesDefaultsKey)),
               let values = try? JSONDecoder().decode([String: [String: ProjectAppearance]].self, from: data) else { return [:] }
         return values
     }
 
     private func saveProjectAppearances() {
         guard let data = try? JSONEncoder().encode(projectAppearancesByWorkspace) else { return }
-        settingsDefaults.set(data, forKey: Self.projectAppearancesDefaultsKey)
+        settingsDefaults.set(data, for: PreferenceKey(Self.projectAppearancesDefaultsKey))
     }
 
-    private static func loadProjectDetailDisplayModes(from defaults: UserDefaults) -> [String: ProjectDetailDisplayMode] {
-        guard let data = defaults.data(forKey: projectDetailDisplayModesDefaultsKey),
+    private static func loadProjectDetailDisplayModes(from defaults: PreferencesAccess) -> [String: ProjectDetailDisplayMode] {
+        guard let data = defaults.optionalValue(for: PreferenceKey<Data>(projectDetailDisplayModesDefaultsKey)),
               let values = try? JSONDecoder().decode([String: ProjectDetailDisplayMode].self, from: data) else { return [:] }
         return values
     }
 
     private func saveProjectDetailDisplayModes() {
         guard let data = try? JSONEncoder().encode(projectDetailDisplayModesByWorkspace) else { return }
-        settingsDefaults.set(data, forKey: Self.projectDetailDisplayModesDefaultsKey)
+        settingsDefaults.set(data, for: PreferenceKey(Self.projectDetailDisplayModesDefaultsKey))
     }
 
 }

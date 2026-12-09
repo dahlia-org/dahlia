@@ -2,7 +2,7 @@
 
 This file applies to UI features, presentation stores, WebViews, and AppKit adapters under `DahliaUI`.
 
-- Do not import GRDB, DahliaStorage, or an SDK owned by the app. Use Domain stores for persistence and app protocols for updates and diagnostics.
+- Do not import GRDB, DahliaStorage, or an SDK owned by the app. Use the owning feature stores for persistence and app protocols for updates and diagnostics.
 - Receive the app-owned Pi Runtime and ChatSessionEngine through initializers or the environment. Do not construct a second production runtime in UI code.
 - Use typed `PreferenceKey<Value>` keys with `@Preference` and the injected PreferencesStore; keep existing storage keys, formats, and defaults. View models retain typed preference access, not raw UserDefaults. Keep legacy serializers and migration rules in the settings owner; a UserDefaults initializer argument may remain as an injection adapter.
 
@@ -56,7 +56,7 @@ for continuous progress and latest-wins for replaceable projections. Never drop 
 ## Implementation Conventions
 
 - Use time-sortable `UUID.v7()` values for new table-row and domain-entity IDs.
-- Use the shared styles in `Views/DahliaTypography.swift`: `.dahliaBody` for normal text, controls, and window headers (14 pt),
+- Use the shared styles in `../DahliaUI/DesignSystem/DahliaTypography.swift`: `.dahliaBody` for normal text, controls, and window headers (14 pt),
   `.dahliaHeadline` for bold body text, `.dahliaSectionHeader` for section names (12 pt), and `.dahliaSecondary` for metadata,
   badges, tags, chips, and hover help (12 pt). AppKit text and measurements use the matching `NSFont` styles. Use `.dahliaTitle`, `.dahliaTitle2`,
   `.dahliaTitle3`, and `.dahliaLargeTitle` for larger content titles. Manage sizes as offsets from the default 14 pt base with

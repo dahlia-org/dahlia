@@ -85,7 +85,7 @@ SOURCE_DIRECTORIES = {"DahliaSearchRankingBenchmark": "Tools/SearchRankingBenchm
 # Framework exceptions are limited to native adapters that cannot use the Observation framework.
 IMPORT_EXCEPTIONS = {
     "Combine": {
-        "apps/macos/Sources/DahliaUI/Utilities/AppNotifications.swift",
+        "apps/macos/Sources/DahliaUI/Composition/AppNotifications.swift",
         "apps/macos/Sources/Dahlia/ViewModels/CheckForUpdatesViewModel.swift",
     },
     "AppKit": set(),
@@ -141,7 +141,7 @@ def inventory(root):
                                  "apps/macos/Sources/DahliaFoundation/Platform/PreferencesAccess.swift"}
                     or relative.startswith("apps/macos/Sources/DahliaStorage/Migrations/Frozen/")):
                 continue
-            if name == "viewmodel-defaults" and "DahliaUI/ViewModels/" not in relative:
+            if name == "viewmodel-defaults" and "DahliaUI/" not in relative:
                 continue
             if name == "view-grdb":
                 parts = path.relative_to(root / "apps/macos/Sources").parts
@@ -166,6 +166,11 @@ def violations(current, baseline):
 def layout_violations(root):
     for path in sorted((root / "apps/macos/Sources/DahliaDomain").glob("*.swift")):
         yield f"{path.relative_to(root)}: place domain code in its owning feature directory"
+
+    ui = root / "apps/macos/Sources/DahliaUI"
+    for path in sorted(ui.rglob("*.swift")):
+        if path.relative_to(ui).parts[0] not in {"Features", "DesignSystem", "Composition"}:
+            yield f"{path.relative_to(root)}: place UI code in a feature, DesignSystem, or Composition"
 
 
 def main():

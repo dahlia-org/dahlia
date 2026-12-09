@@ -23,8 +23,8 @@ import Foundation
             let suite = "StorageSettingsNavigation.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            SettingsNavigation.saveSelection(.storage, in: defaults)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .storage)
+            SettingsNavigation.saveSelection(.storage, in: PreferencesAccess(defaults: defaults))
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .storage)
         }
 
         @Test
@@ -206,31 +206,31 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
 
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .general)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .general)
 
             defaults.set(SettingsCategory.instructions.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
 
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .agents)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .agents)
 
             defaults.set(SettingsCategory.dahliaAccounts.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .agents)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .agents)
 
             defaults.set(SettingsCategory.macInference.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .agents)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .agents)
 
             defaults.set(SettingsCategory.accountsAndWorkspaces.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .modelProvider)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .modelProvider)
 
             for category in [SettingsCategory.accountPreferences, .aiSummary] {
                 defaults.set(category.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-                #expect(SettingsNavigation.savedSelection(in: defaults) == .meetings)
+                #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .meetings)
             }
 
             defaults.set(SettingsCategory.recordingStopDetection.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .meetings)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .meetings)
 
             defaults.set(SettingsCategory.workspacePreferences.rawValue, forKey: SettingsNavigation.selectedCategoryDefaultsKey)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .workspace)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .workspace)
         }
 
         @Test
@@ -255,12 +255,12 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
 
-            SettingsNavigation.saveSelection(.screenshots, in: defaults)
+            SettingsNavigation.saveSelection(.screenshots, in: PreferencesAccess(defaults: defaults))
             #expect(defaults.string(forKey: SettingsNavigation.selectedCategoryDefaultsKey) == SettingsCategory.meetings.rawValue)
 
-            SettingsNavigation.saveSelection(.meetingLinks, in: defaults)
+            SettingsNavigation.saveSelection(.meetingLinks, in: PreferencesAccess(defaults: defaults))
             #expect(defaults.string(forKey: SettingsNavigation.selectedCategoryDefaultsKey) == SettingsCategory.meetingLinks.rawValue)
-            #expect(SettingsNavigation.savedSelection(in: defaults) == .meetingLinks)
+            #expect(SettingsNavigation.savedSelection(in: PreferencesAccess(defaults: defaults)) == .meetingLinks)
         }
 
         @Test

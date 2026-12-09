@@ -12,7 +12,7 @@ import DahliaFoundation
             let suiteName = "MainWindowNavigationTests-\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
-            SettingsNavigation.saveSelection(.calendar, in: defaults)
+            SettingsNavigation.saveSelection(.calendar, in: PreferencesAccess(defaults: defaults))
 
             for (environment, shouldOpen) in [
                 (["DAHLIA_RUNTIME_PROFILE": "development", "DAHLIA_DEV_OPEN_SETTINGS": "1"], true),

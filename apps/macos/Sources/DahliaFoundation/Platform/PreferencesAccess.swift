@@ -15,6 +15,14 @@ package final class PreferencesAccess: @unchecked Sendable {
         defaults.object(forKey: key.name) as? Value ?? fallback
     }
 
+    package func optionalValue<Value>(for key: PreferenceKey<Value>) -> Value? {
+        defaults.object(forKey: key.name) as? Value
+    }
+
+    package func double(for key: PreferenceKey<Double>, default fallback: Double) -> Double {
+        defaults.object(forKey: key.name) == nil ? fallback : defaults.double(forKey: key.name)
+    }
+
     package func set<Value>(_ value: Value, for key: PreferenceKey<Value>) {
         defaults.set(value, forKey: key.name)
     }

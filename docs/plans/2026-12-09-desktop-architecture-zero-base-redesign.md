@@ -474,6 +474,8 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 5: `DahliaUI` 垂直 Feature 構造化・5 WebView 共通ホスト統合・DI／設定／通知収束
 
+**一部実装済み**: UI の641ファイルを Features / DesignSystem / Composition へ移設し、横断的な Views・ViewModels・Models・Services・Utilities 配置を除去した。Typography、共通コントロールと WebSurface primitive は DesignSystem に集約した。依存検査と source 参照を新配置へ合わせ、UI モデルの生 UserDefaults 保持を全配置で検査する。ナビゲーションの幅・固定Project・表示設定と設定画面の選択を型付きアクセスへ変更し、保存キーと JSON Data 形式を維持した。関連69 tests / 4 suites が通過。共通 WebView host・Feature scope・残る設定と通知の収束は未完了。
+
 - **目的**: `DahliaUI` を保守しやすい垂直 Feature 構造へ統一し、5 系統 WebView 基盤・Scoped DI・設定/通知配線を収束させる。
 - **具体的な変更**:
   1. **`DahliaUI/DesignSystem/` 整理と `DahliaWebSurfaceHost` 統合**: Typography・共通コントロール・Modal・5 系統 WebView 共通ホスト（watchdog・クラッシュ復帰・型付き `WebSurfaceMessage`）を `DahliaUI/DesignSystem/` へ集約。`DahliaWebSupport` は SwiftUI 非依存のまま独立維持し `DahliaMCPServerLib` と共有。

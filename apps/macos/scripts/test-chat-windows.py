@@ -15,7 +15,7 @@ def main():
         env["DEVELOPER_DIR"] = str(xcode)
     with tempfile.TemporaryDirectory(prefix="dahlia-chat-windows-") as temporary:
         executable = str(Path(temporary) / "ChatWindowHarness")
-        source = root / "apps/macos/Sources/DahliaUI/Views/Chat/ChatWindowView.swift"
+        source = root / "apps/macos/Sources/DahliaUI/Features/Chat/ChatWindowView.swift"
         isolated = Path(temporary) / source.name
         # The harness supplies the surrounding domain models and preferences; keep the production view body intact.
         isolated.write_text(source.read_text().replace("import DahliaDomain\n", "", 1))

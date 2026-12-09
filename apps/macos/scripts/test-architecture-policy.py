@@ -28,6 +28,20 @@ class ArchitecturePolicyTests(unittest.TestCase):
             misplaced.rename(feature / misplaced.name)
             self.assertEqual(list(policy.layout_violations(root)), [])
 
+    def test_ui_layout_does_not_reintroduce_horizontal_directories(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ui = root / "apps/macos/Sources/DahliaUI"
+            views = ui / "Views"
+            views.mkdir(parents=True)
+            source = views / "Meeting.swift"
+            source.write_text("struct Meeting {}")
+            self.assertEqual(len(list(policy.layout_violations(root))), 1)
+            feature = ui / "Features/MeetingDetail"
+            feature.mkdir(parents=True)
+            source.rename(feature / source.name)
+            self.assertEqual(list(policy.layout_violations(root)), [])
+
     def test_meeting_calls_use_feature_stores(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
