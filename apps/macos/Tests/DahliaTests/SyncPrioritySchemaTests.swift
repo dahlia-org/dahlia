@@ -1,8 +1,12 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct SyncPrioritySchemaTests {
         @Test func reconciliationMigrationPreservesExistingWorkspace() throws {
@@ -91,9 +95,15 @@
             }
             try queue.close()
             if tampered {
-                #expect(throws: BackupServiceError.invalidBackup) { try BackupService.readAndValidateMetadata(at: url, scratchDirectory: url.deletingLastPathComponent()) }
+                #expect(throws: BackupServiceError.invalidBackup) {
+                    try BackupService.readAndValidateMetadata(
+                        at: url,
+                        scratchDirectory: url.deletingLastPathComponent()
+                    )
+                }
             } else {
-                #expect(try BackupService.readAndValidateMetadata(at: url, scratchDirectory: url.deletingLastPathComponent()).migrationIdentifier == version)
+                #expect(try BackupService.readAndValidateMetadata(at: url, scratchDirectory: url.deletingLastPathComponent())
+                    .migrationIdentifier == version)
             }
         }
 

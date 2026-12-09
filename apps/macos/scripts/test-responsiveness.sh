@@ -12,9 +12,12 @@ if [[ -z "${DEVELOPER_DIR:-}" ]] \
 fi
 
 suites=(
+    DraftMeetingTests                    # navigation cannot discard accepted asynchronous note edits
+    MeetingEditQueueTests                 # failed snapshots retry without overwriting newer edits
     AgentLearningTests                  # bounded settings previews preserve the complete learning ledger
     AgentSkillSettingsTests             # skill path resolution never blocks MainActor
     UserProfileTests                    # profile editor rejects stale and cancelled file reads
+    TranscriptionBackpressureTests         # bounded durable admission resumes without losing accepted events
     TranscriptionEventPipelineTests       # the UI lane never gates audio acceptance or durable persistence
     TranscriptionEventRouterTests         # realtime, batch, and live-caption projections stay separate
     LiveCaptionEventRelayTests            # bounded latest-wins relay for batch live captions
@@ -23,6 +26,10 @@ suites=(
     TranscriptPagingTests                 # bounded TranscriptStore window over SQLite
     MeetingSidebarRepositoryTests         # indexed per-project candidates stay bounded as history grows
     MeetingSidebarProjectionBudgetTests   # sidebar projection limit
+    SummaryWorkflowStoreTests             # accepted recovery and pre-observation cancellation keep UI state consistent
+    SummaryRequestQueueTests              # input grouping and admission independent of progress views
+    SummaryWorkflowCoordinatorTests       # per-Meeting serialization and prompt queued cancellation
+    SummaryWorkflowEngineTests            # durable summary writes never wait for UI stage consumption
     SummaryHistoryTests                   # paged summary history and stale version selection
     ChatCoordinatorTests              # stale sidebar refresh and settled pagination
     ChatWindowViewTests               # represented window identity changes before old-session cleanup
@@ -39,10 +46,15 @@ suites=(
     MeetingSidebarHoverControllerTests # stale calendar updates and cancelled hover presentations
     CalendarEventHoverPreviewWorkerTests # bounded resource-free calendar hover extraction
     GoogleCalendarConnectionTests         # disabled connections reject late transport completions
+    MainActorObservationTests             # coalesced projections and synchronous typed notification invalidation
+    PreferencePresentationTests           # injected preference changes invalidate their own UI projection
+    CalendarSourceCoordinatorTests        # only healthy provider snapshots update linked meetings
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
     MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
+    WebSurfacePresentationTests          # one projection frame, reload invalidates old completions
+    DocumentEditorLifecycleTests         # WebContent recovery retains accepted edits and private drafts
     SlidesSurfaceTests                    # hidden slide updates preserve the displayed DOM
     LiveCanvasReceiptTests                # attached readers see one receipt before model output
     LiveCanvasCoordinatorTests            # stopped deliveries cannot interfere with the next recording

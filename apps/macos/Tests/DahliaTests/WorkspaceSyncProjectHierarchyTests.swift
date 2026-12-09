@@ -1,9 +1,13 @@
 import CoreServices
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
+@testable import DahliaDomain
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct WorkspaceSyncProjectHierarchyTests {
@@ -60,7 +64,7 @@ import GRDB
             let workspaceURL: URL
             let workspaceID = UUID.v7()
             let database: AppDatabaseManager
-            let service: WorkspaceSyncService
+            let service: SummaryExportFileWatcher
 
             init() throws {
                 rootURL = URL.temporaryDirectory.appending(path: "dahlia-workspace-sync-\(UUID.v7().uuidString)")
@@ -68,7 +72,7 @@ import GRDB
                 try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
                 let database = try AppDatabaseManager(path: ":memory:")
                 self.database = database
-                service = WorkspaceSyncService(workspaceURL: workspaceURL, dbQueue: database.dbQueue, workspaceId: workspaceID)
+                service = SummaryExportFileWatcher(workspaceURL: workspaceURL, dbQueue: database.dataStore, workspaceId: workspaceID)
                 try database.dbQueue.write { db in
                     try WorkspaceRecord(
                         id: workspaceID,

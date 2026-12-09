@@ -1,5 +1,6 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaDomain
+import DahliaFoundation
+import DahliaMCPServerLib
 import Foundation
 
 private func fail(_ message: String) -> Never {
@@ -26,6 +27,7 @@ let usageTelemetryClient: MCPUsageTelemetryClient? = if configuredTelemetryOrigi
 }
 
 runMCPStandardIOWorker {
+    L10n.setLanguage(PreferencesStore.appLanguage())
     do {
         let server: DahliaMCPServer
         if let workspaceID = configuredWorkspaceID {

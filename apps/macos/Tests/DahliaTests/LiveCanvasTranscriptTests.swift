@@ -1,10 +1,13 @@
+import DahliaStorage
+@testable import DahliaAI
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     struct LiveCanvasTranscriptTests {
         @Test func speechIsTextOnlyAndCannotCloseItsBlock() {
@@ -118,8 +121,8 @@
                 threadID: thread, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])],
                 runID: user.id
             )
-            let chat = PiChatService(historyStore: store)
-            #expect(try await chat.recentRequests(account: AppAccount.key, excluding: "other").count == 1)
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            #expect(try await chat.learning.recentRequests(account: AppAccount.key, excluding: "other").count == 1)
             let id = try await chat.queueTranscriptRun(threadID: thread, input: "<transcript meeting_id=\"mtg_x\">\n</transcript>")
             let run = try #require(try store.run(id: id))
             #expect(run.origin == LiveCanvasTranscript.origin)
@@ -128,7 +131,7 @@
             #expect(run.input == "<transcript meeting_id=\"mtg_x\">\n</transcript>")
             try await chat.enqueueReview(user, account: AppAccount.key)
             #expect(try await store.dbQueue.read { try AgentReviewRecord.fetchCount($0) } == 0)
-            #expect(try await chat.recentRequests(account: AppAccount.key, excluding: "other").isEmpty)
+            #expect(try await chat.learning.recentRequests(account: AppAccount.key, excluding: "other").isEmpty)
         }
     }
 #endif

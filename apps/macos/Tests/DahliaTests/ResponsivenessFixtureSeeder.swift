@@ -1,11 +1,14 @@
+import DahliaStorage
 #if canImport(Testing)
     import AppKit
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaAI
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     /// 応答性の計測用データを開発 profile の DB へ書く道具。通常のテスト実行では動かない。
     /// `apps/macos/scripts/seed-responsiveness-fixture.sh` から、DB のパスを環境変数で渡して実行する。

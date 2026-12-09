@@ -1,0 +1,112 @@
+{
+  "agent_event_inbox" : [
+    "'golden-event'|'golden-agent'|NULL|NULL|NULL|'Saved event'|NULL|NULL|'2026-05-28 20:26:40.000'|'golden-task'|NULL|'2026-05-28 20:26:40.000'"
+  ],
+  "agent_memories" : [
+    "X'019EC00000007000800000000000000A'|'local'|'memory'|'Saved memory'|0|'user'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL"
+  ],
+  "agent_tasks" : [
+    "'golden-task'|'golden-agent'|'Saved task'|'Keep history'|NULL|'done'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL|NULL"
+  ],
+  "agent_timers" : [
+    "'golden-timer'|'golden-agent'|'Daily'|'0 9 * * *'|'Saved timer'|1|'2026-05-28 20:26:40.000'|NULL|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "agent_user_inbox" : [
+    "'golden-inbox'|'golden-agent'|'report'|'open'|'golden-task'|'Saved report'|'Keep this report'|'[]'|NULL|NULL|1|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "agents" : [
+    "'golden-agent'|'Golden agent'|'golden'|'mascot:default'|'#4488ff'|'019EC000-0000-7000-8000-000000000008'|'{\"smartRouting\":true,\"workerApprovalMethod\":\"autoReview\",\"workerDeniedTools\":[]}'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "artifact_pages" : [
+    "X'019EC000000070008000000000000011'|X'019EC000000070008000000000000010'|0|'{\"title\":\"Saved slide\",\"body\":[{\"type\":\"text\",\"text\":\"Keep all data\"}]}'|1|'2026-05-28 20:26:40.000'"
+  ],
+  "artifacts" : [
+    "X'019EC000000070008000000000000010'|X'019EC000000070008000000000000001'|'slides'|'slides\/v1'|'Golden slides'|'{}'|2|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "chat_items" : [
+    "X'019EC000000070008000000000000009'|'019EC000-0000-7000-8000-000000000008'|0|'{\"type\":\"message\",\"role\":\"user\",\"content\":\"Saved conversation\"}'|'2026-05-28 20:26:40.000'|NULL"
+  ],
+  "chat_runs" : [
+    "X'019EC00000007000800000000000001E'|'019EC000-0000-7000-8000-000000000008'|NULL|X'019EC00000007000800000000000001E'|'completed'|'Saved input'|NULL|'medium'|'default'|NULL|NULL|'2026-05-28 20:26:40.000'|''|0|0|'user'|'interactive'|NULL|NULL|NULL|1|2|NULL"
+  ],
+  "chat_settled_state" : [
+    "1|0"
+  ],
+  "chat_threads" : [
+    "'019EC000-0000-7000-8000-000000000008'|'local'|NULL|NULL|'Golden chat'|NULL|NULL|'idle'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|0|0|-1|NULL|NULL|NULL|-1|-1"
+  ],
+  "document_local_archives" : [
+    "X'019EC00000007000800000000000001B'|X'019EC000000070008000000000000001'|X'019EC000000070008000000000000003'|'Archived notes'|'ARVlACcBBmJsb2NrcwdibG9jay0xASgAZQAFYWxpdmUBeCgAZQAGcGFyZW50AX4nAGUABHRleHQCKABlAAR0eXBlAXcJcGFyYWdyYXBoKABlAAVhdHRycwF2AAQAZQMG5Lya6K2wJwEGYmxvY2tzB2Jsb2NrLTIBKABlCAVhbGl2ZQF4KABlCAZwYXJlbnQBficAZQgEdGV4dAIoAGUIBHR5cGUBdwlwYXJhZ3JhcGgoAGUIBWF0dHJzAXYABABlCwojIGxpdGVyYWwNJwEGYmxvY2tzB2Jsb2NrLTMBKABlGAVhbGl2ZQF4KABlGAZwYXJlbnQBficAZRgEdGV4dAIoAGUYBHR5cGUBdwlwYXJhZ3JhcGgoAGUYBWF0dHJzAXYACAEEcm9vdAN3B2Jsb2NrLTF3B2Jsb2NrLTJ3B2Jsb2NrLTMA'|'2026-05-28 20:26:40.000'"
+  ],
+  "document_private_copies" : [
+    "X'019EC00000007000800000000000001A'|X'019EC000000070008000000000000001'|X'019EC000000070008000000000000003'|'notes'|''|'ARVlACcBBmJsb2NrcwdibG9jay0xASgAZQAFYWxpdmUBeCgAZQAGcGFyZW50AX4nAGUABHRleHQCKABlAAR0eXBlAXcJcGFyYWdyYXBoKABlAAVhdHRycwF2AAQAZQMG5Lya6K2wJwEGYmxvY2tzB2Jsb2NrLTIBKABlCAVhbGl2ZQF4KABlCAZwYXJlbnQBficAZQgEdGV4dAIoAGUIBHR5cGUBdwlwYXJhZ3JhcGgoAGUIBWF0dHJzAXYABABlCwojIGxpdGVyYWwNJwEGYmxvY2tzB2Jsb2NrLTMBKABlGAVhbGl2ZQF4KABlGAZwYXJlbnQBficAZRgEdGV4dAIoAGUYBHR5cGUBdwlwYXJhZ3JhcGgoAGUYBWF0dHJzAXYACAEEcm9vdAN3B2Jsb2NrLTF3B2Jsb2NrLTJ3B2Jsb2NrLTMA'|'Private notes'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "document_recoveries" : [
+    "X'019EC000000070008000000000000019'|X'019EC000000070008000000000000007'|NULL|'[{\"id\":\"saved\",\"type\":\"paragraph\",\"text\":\"Unsaved edit\"}]'|'concurrent_delete'|1|'2026-05-28 20:26:40.000'"
+  ],
+  "document_updates" : [
+    "1|X'019EC000000070008000000000000007'|'AQFoAIRlBwggb2ZmbGluZQA='|1|'2026-05-28 20:26:40.000'"
+  ],
+  "documents" : [
+    "X'019EC000000070008000000000000007'|X'019EC000000070008000000000000001'|X'019EC000000070008000000000000003'|'notes'|''|2|0|NULL|'ARVlACcBBmJsb2NrcwdibG9jay0xASgAZQAFYWxpdmUBeCgAZQAGcGFyZW50AX4nAGUABHRleHQCKABlAAR0eXBlAXcJcGFyYWdyYXBoKABlAAVhdHRycwF2AAQAZQMG5Lya6K2wJwEGYmxvY2tzB2Jsb2NrLTIBKABlCAVhbGl2ZQF4KABlCAZwYXJlbnQBficAZQgEdGV4dAIoAGUIBHR5cGUBdwlwYXJhZ3JhcGgoAGUIBWF0dHJzAXYABABlCwojIGxpdGVyYWwNJwEGYmxvY2tzB2Jsb2NrLTMBKABlGAVhbGl2ZQF4KABlGAZwYXJlbnQBficAZRgEdGV4dAIoAGUYBHR5cGUBdwlwYXJhZ3JhcGgoAGUYBWF0dHJzAXYACAEEcm9vdAN3B2Jsb2NrLTF3B2Jsb2NrLTJ3B2Jsb2NrLTMA'|0|0|0|NULL|''|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|1|0"
+  ],
+  "file_migration_content" : [
+    "X'019EC000000070008000000000000006'|X'89504E470D0A1A0A0000000D4948445200000001000000010804000000B51C0C020000000B4944415478DA63FCFF1F0003030200EFA2A75B0000000049454E44AE426082'"
+  ],
+  "file_text_bodies" : [
+    "X'019EC000000070008000000000000006'|'Golden screenshot'|'Saved image'"
+  ],
+  "files" : [
+    "X'019EC000000070008000000000000006'|X'019EC000000070008000000000000001'|NULL|0|68|'image\/png'|'SHA-256:5e3d382db4dd83d59aa5742793ad6b7903409e865c83bcbc54835049f043bc15'|'capture.png'|'{\"source\":\"screenshot\"}'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|'{\"contentHash\":\"5e3d382db4dd83d59aa5742793ad6b7903409e865c83bcbc54835049f043bc15\",\"origin\":\"local\",\"fileId\":\"019EC000-0000-7000-8000-000000000006\"}'|NULL"
+  ],
+  "meeting_artifacts" : [
+    "X'019EC000000070008000000000000003'|X'019EC000000070008000000000000010'|'2026-05-28 20:26:40.000'"
+  ],
+  "meeting_attachments" : [
+    "X'019EC000000070008000000000000006'|X'019EC000000070008000000000000003'|X'019EC000000070008000000000000006'|'2026-05-28 20:26:40.000'|X'019EC000000070008000000000000004'|'2026-05-28 20:26:40.000'"
+  ],
+  "meeting_canvases" : [
+    "X'019EC000000070008000000000000003'|'{\"apiVersion\":\"canvas\/v1\",\"title\":\"Golden canvas\",\"blocks\":[]}'|3|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "meetings" : [
+    "X'019EC000000070008000000000000003'|X'019EC000000070008000000000000001'|X'019EC00000007000800000000000000C'|'Golden meeting 日本語'|'READY'|1.0|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL|NULL|''|NULL|NULL",
+    "X'019EC00000007000800000000000000D'|X'019EC000000070008000000000000001'|X'019EC00000007000800000000000000C'|'Golden meeting 日本語'|'READY'|1.0|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL|NULL|''|NULL|NULL"
+  ],
+  "projects" : [
+    "X'019EC000000070008000000000000002'|X'019EC000000070008000000000000001'|NULL|'Parent'|'parent'|'2026-05-28 20:26:40.000'|''|'undefined'|1|0|NULL|NULL",
+    "X'019EC00000007000800000000000000C'|X'019EC000000070008000000000000001'|X'019EC000000070008000000000000002'|'Child'|'child'|'2026-05-28 20:26:40.000'|''|NULL|1|0|NULL|NULL"
+  ],
+  "provider_accounts" : [
+    "X'019EC00000007000800000000000000B'|'https:\/\/golden.example.invalid'|'desktop'|'2026-05-28 20:26:40.000'|'databricks'|NULL|NULL|'Golden provider'|'{}'"
+  ],
+  "recording_archives" : [
+    "X'019EC00000007000800000000000000E'|X'019EC00000007000800000000000000D'|X'019EC000000070008000000000000001'|NULL|NULL|'{}'|'{\"microphone\":{\"checksum\":\"SHA-256:630fdb81bcb9f115cd35c42cf03b99383a1f2fab8a60c71402c29685d0af0958\",\"manifest\":{\"frameCount\":1600,\"ranges\":[{\"frameCount\":1600,\"localeIdentifier\":\"ja_JP\",\"sessionOffsetSeconds\":0,\"startFrame\":0}],\"sampleRate\":16000},\"relativePath\":\"golden.m4a\",\"size\":25034}}'|'saved'|NULL|NULL|NULL"
+  ],
+  "recording_audio_segments" : [
+    "X'019EC000000070008000000000000016'|X'019EC000000070008000000000000004'|'microphone'|0|X'019EC000000070008000000000000017'|'ready'|'golden.partial.caf'|'golden.caf'|16000.0|1|1600|0.0|0.1|10496|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'"
+  ],
+  "recording_sessions" : [
+    "X'019EC000000070008000000000000004'|X'019EC000000070008000000000000003'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:41.000'|1.0|0.0|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|'realtime'|0|'2026-05-28 20:26:40.000'|NULL|NULL|0|NULL|NULL|NULL|NULL|'manual'|NULL|NULL|'{\"sessionIDs\":[\"019EC000-0000-7000-8000-000000000004\"],\"automatic\":false,\"liveDraft\":false,\"method\":\"transcript\",\"localeIdentifier\":\"ja_JP\",\"options\":{\"exportOptions\":{\"exportsToWorkspace\":true}},\"id\":\"019EC000-0000-7000-8000-000000000018\",\"generationSettings\":{\"detailLevelInstruction\":\"\",\"reasoningEffort\":\"medium\",\"languageDisplayName\":\"日本語\"},\"summaryMode\":\"local\",\"stage\":\"succeeded\"}'",
+    "X'019EC00000007000800000000000000E'|X'019EC00000007000800000000000000D'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:41.000'|1.0|0.0|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|'batch'|0|'2026-05-28 20:26:40.000'|NULL|NULL|0|NULL|NULL|NULL|NULL|'manual'|NULL|NULL|NULL"
+  ],
+  "summaries" : [
+    "X'019EC000000070008000000000000003'|'Golden summary'|'2026-05-28 20:26:40.000'"
+  ],
+  "summary_bodies" : [
+    "X'019EC000000070008000000000000003'|'{\"description\":\"\",\"actionItems\":[],\"tags\":[],\"schemaVersion\":3,\"sections\":[{\"id\":\"019EC000-0000-7000-8000-000000000014\",\"heading\":\"Decisions\",\"blocks\":[{\"content\":{\"text\":\"Keep all data\"},\"id\":\"019EC000-0000-7000-8000-000000000015\",\"type\":\"paragraph\"}]}],\"title\":\"Golden summary\"}'"
+  ],
+  "summary_versions" : [
+    "X'019EC000000070008000000000000003'|1|'Golden summary'|'{\"description\":\"\",\"actionItems\":[],\"tags\":[],\"schemaVersion\":3,\"sections\":[{\"id\":\"019EC000-0000-7000-8000-000000000014\",\"heading\":\"Decisions\",\"blocks\":[{\"content\":{\"text\":\"Keep all data\"},\"id\":\"019EC000-0000-7000-8000-000000000015\",\"type\":\"paragraph\"}]}],\"title\":\"Golden summary\"}'|'2026-12-08 02:17:42.978'|1"
+  ],
+  "transcript_segment_bodies" : [
+    "X'019EC000000070008000000000000004'|'Golden transcript 日本語'",
+    "X'019EC00000007000800000000000000E'|'Golden transcript 日本語'"
+  ],
+  "transcript_segments" : [
+    "X'019EC000000070008000000000000004'|X'019EC000000070008000000000000003'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:41.000'|'保存した翻訳'|NULL|X'019EC000000070008000000000000004'|NULL|NULL|NULL|NULL|NULL|NULL|NULL",
+    "X'019EC00000007000800000000000000E'|X'019EC00000007000800000000000000D'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:41.000'|'保存した翻訳'|NULL|X'019EC00000007000800000000000000E'|NULL|NULL|NULL|NULL|NULL|NULL|NULL"
+  ],
+  "workspaces" : [
+    "X'019EC000000070008000000000000001'|NULL|'Golden Workspace'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL|'chatGPTSubscription'|''|'{\"automaticProcessing\":true,\"imageAnalysis\":{\"enabled\":true},\"local\":{\"model\":\"gpt-5.6-luna\",\"reasoningEffort\":\"high\"},\"outputLanguage\":\"ja\",\"processing\":{\"location\":\"local\",\"remote\":{\"workflow\":\"combined\"}},\"summary\":{\"style\":\"detailed\"}}'|''|'medium'|0|NULL|NULL|NULL|NULL|NULL|NULL|NULL|0|0|NULL|NULL|NULL|0|NULL"
+  ]
+}

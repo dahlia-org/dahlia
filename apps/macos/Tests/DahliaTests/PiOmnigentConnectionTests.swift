@@ -1,9 +1,12 @@
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct PiOmnigentConnectionTests {
         @Test(arguments: ["omni_create_session", "omni_list_agents", "omni_list_sessions", "omni_get_session"], [false, true])
@@ -21,8 +24,8 @@
                 }
                 return TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
             }
-            let store = ChatThreadStore(dbQueue: try AppDatabaseManager(path: ":memory:").dbQueue)
-            let chat = PiChatService(
+            let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
+            let chat = ChatSessionEngine(
                 runtime: pi.service, historyStore: store,
                 workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL),
@@ -33,7 +36,13 @@
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let thread = try await chat.startThread(model: nil, effort: "medium")
             _ = await chat.acquireThreadLease(threadID: thread.id)
-            let turn = try await chat.beginTurn(threadID: thread.id, inputs: [.text("Use Omnigent")], model: nil, effort: "medium", approvalMethod: .ask)
+            let turn = try await chat.beginTurn(
+                threadID: thread.id,
+                inputs: [.text("Use Omnigent")],
+                model: nil,
+                effort: "medium",
+                approvalMethod: .ask
+            )
             let process = try #require(await chat.sessions[thread.id]?.processID)
             let transport = try #require(transports.all.last)
             let execute: @Sendable (String, [String: JSONValue], UUID) async throws -> JSONValue = { _, _, id in
@@ -56,7 +65,13 @@
             await #expect(throws: CancellationError.self) {
                 try await chat.omnigentTool(method, payload: payload, threadID: thread.id, processID: process, execute: execute)
             }
-            let next = try await chat.beginTurn(threadID: thread.id, inputs: [.text("Use the new selection")], model: nil, effort: "medium", approvalMethod: .ask)
+            let next = try await chat.beginTurn(
+                threadID: thread.id,
+                inputs: [.text("Use the new selection")],
+                model: nil,
+                effort: "medium",
+                approvalMethod: .ask
+            )
             let nextProcess = try #require(await chat.sessions[thread.id]?.processID)
             #expect(nextProcess != process)
             #expect(await chat.sessions[thread.id]?.omnigentConnectionID == (disable ? nil : second))

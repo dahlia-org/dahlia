@@ -1,11 +1,20 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct SettingsToolServiceTests {
+        private let fixture: SettingsCatalogFixture
+        private var catalog: SettingsCatalog { fixture.catalog }
+
+        init() throws { fixture = try SettingsCatalogFixture() }
+
         /// Stands in for app settings, so tests never touch the user's.
         @MainActor
         final class Values {
@@ -48,11 +57,11 @@
         ) }
 
         private func entry(
-            _ id: String, _ kind: SettingsCatalogEntry.Kind, rule: SettingsCatalogEntry.Rule? = nil, values: Values
-        ) -> SettingsCatalogEntry {
+            _ id: String, _ kind: SettingsCatalogDomain.Kind, rule: SettingsCatalogDomain.Rule? = nil, values: Values
+        ) -> SettingsCatalogDomain {
             var write: (@MainActor @Sendable (JSONValue) throws -> Void)?
             if rule == nil { write = { @MainActor value in values.values[id] = value } }
-            return SettingsCatalogEntry(
+            return SettingsCatalogDomain(
                 id: id, scope: .app, name: id, detail: "", location: "Settings → Test", page: .general, kind: kind,
                 defaultValue: nil, rule: rule, applies: SettingsCatalog.now, title: { "Label \(id)" },
                 access: .main(read: { values.values[id] ?? .null }, write: write)
@@ -60,25 +69,31 @@
         }
 
         private func service(_ values: Values, agents: Agents = Agents()) -> SettingsToolService {
-            let model = SettingsCatalogEntry(
+            let model = SettingsCatalogDomain(
                 id: "test.model", scope: .app, name: "model", detail: "", location: "", page: .general, kind: .model(images: false),
                 defaultValue: "model-one", rule: nil, applies: SettingsCatalog.now, title: { "Model" },
                 access: .main(read: { values.values["test.model"] ?? .string("model-one") }, write: { values.values["test.model"] = $0 })
             )
-            let effort = SettingsCatalogEntry(
+            let effort = SettingsCatalogDomain(
                 id: "test.effort", scope: .app, name: "effort", detail: "", location: "", page: .general, kind: .effort(model: "test.model"),
                 defaultValue: "low", rule: nil, applies: SettingsCatalog.now, title: { "Effort" },
                 access: .main(read: { values.values["test.effort"] ?? .string("low") }, write: { values.values["test.effort"] = $0 })
             )
-            let language = SettingsCatalogEntry(
+            let language = SettingsCatalogDomain(
                 id: "agent.language", scope: .agent, name: "language", detail: "", location: "", page: nil,
                 kind: .choice(["", "english", "japanese"]), defaultValue: "", rule: nil, applies: SettingsCatalog.nextAgentTurn,
                 title: { "Language" },
                 access: .agent(read: { .string($0.language ?? "") }, write: { $0.language = $1.stringValue?.nilIfBlank })
             )
             return SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
-                    entry("test.theme", .choice(["light", "dark"]), values: values), entry("test.flag", .toggle, values: values),
+                    entry("test.theme", .choice(["light", "dark"]), values: values), entry(
+                        "test.flag",
+                        .toggle,
+                        values: values
+                    ),
                     entry("test.locked", .number([7, 30]), rule: .irreversible, values: values), model, effort, language,
                 ],
                 models: { [Self.model()] },
@@ -99,7 +114,7 @@
             let theme = try #require(settings.first { $0["id"] == .string("test.theme") })
             #expect(theme["value"] == .string("light") && theme["changeable"] == .bool(true) && theme["label"] == .string("Label test.theme"))
             let locked = try #require(settings.first { $0["id"] == .string("test.locked") })
-            #expect(locked["changeable"] == .bool(false) && locked["why_not"] == .string(SettingsCatalogEntry.Rule.irreversible.explanation))
+            #expect(locked["changeable"] == .bool(false) && locked["why_not"] == .string(SettingsCatalogDomain.Rule.irreversible.explanation))
         }
 
         @Test func aReadOnlyOrInvalidChangeLeavesEverySettingAsItWas() async {
@@ -233,11 +248,15 @@
             values.values["test.fallback"] = .string("model-two")
             let available = [Self.model("model-one"), Self.model("model-two")]
             let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
                     entry("test.model", .model(images: false), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
                 ],
-                models: { available }, agents: { [] }, show: { _, _ in }
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let same = await tool.prepare(changes([["id": .string("test.fallback"), "value": .string("model-one")]]), threadID: "t")
             #expect(same.objectValue?["request_id"] == nil)
@@ -267,11 +286,16 @@
             values.values["test.effort"] = .string("low")
             let available = [Self.model("model-one"), Self.model("model-two")]
             let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
                     entry("test.model", .model(images: false), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: false), values: values),
                     entry("test.effort", .effort(model: "test.model"), values: values),
-                ], models: { available }, agents: { [] }, show: { _, _ in }
+                ],
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let id = try #require(await tool.prepare(changes([
                 ["id": .string("test.model"), "value": .string("model-two")],
@@ -282,7 +306,7 @@
             let laterValue: JSONValue = .string(laterEdit == "test.fallback" ? "model-one" : "high")
             if !laterEdit.isEmpty { values.values[laterEdit] = laterValue }
             let undoChanges = try snapshots.map { snapshot in
-                ["id": try #require(snapshot["id"]), "value": try #require(snapshot["before"]), "expected": try #require(snapshot["after"])]
+                try ["id": #require(snapshot["id"]), "value": #require(snapshot["before"]), "expected": #require(snapshot["after"])]
             }
             let undo = await tool.prepare(changes(undoChanges), threadID: "t")
             if laterEdit.isEmpty {
@@ -304,10 +328,15 @@
             values.values["test.fallback"] = .string("provider/model-two")
             let available = [Self.model("provider/model-one", images: true), Self.model("provider/model-two", images: true)]
             let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
                     entry("test.model", .model(images: images), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: images), values: values),
-                ], models: { available }, agents: { [] }, show: { _, _ in }
+                ],
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let id = try #require(await tool.prepare(changes([
                 ["id": .string("test.model"), "value": .string("provider/model-one")],
@@ -323,10 +352,15 @@
             values.values["test.fallback"] = .string("")
             let available = [Self.model("text/model-one"), Self.model("image/model-one", images: true)]
             let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
                     entry("test.model", .model(images: true), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
-                ], models: { available }, agents: { [] }, show: { _, _ in }
+                ],
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let result = await tool.prepare(changes([
                 ["id": .string("test.fallback"), "value": .string("image/model-one")],
@@ -342,10 +376,15 @@
             values.values["test.fallback"] = .string("image/one")
             let available = ["image/one", "image/two", "image/three"].map { Self.model($0, images: true) }
             let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
                 catalog: [
                     entry("test.model", .model(images: true), values: values),
                     entry("test.fallback", .fallback(model: "test.model", images: true), values: values),
-                ], models: { available }, agents: { [] }, show: { _, _ in }
+                ],
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let selection = await tool.prepare(changes([
                 ["id": .string("test.model"), "value": .string("unavailable-primary")],
@@ -357,7 +396,7 @@
             let result = await tool.commit(.object(["request_id": id, "approved": .bool(true)]), threadID: "t")
             let snapshots = try #require(result.objectValue?["results"]?.arrayValue).compactMap(\.objectValue)
             let undoChanges = try snapshots.map { snapshot in
-                ["id": try #require(snapshot["id"]), "value": try #require(snapshot["before"]), "expected": try #require(snapshot["after"])]
+                try ["id": #require(snapshot["id"]), "value": #require(snapshot["before"]), "expected": #require(snapshot["after"])]
             }
             if laterEdit == "beforePrepare" { values.values["test.model"] = .string("image/three") }
             let undo = await tool.prepare(changes(undoChanges), threadID: "t")
@@ -379,14 +418,21 @@
         func aNewPrimaryStillValidatesUnchangedCompanions(companion: String) async {
             let values = Values()
             values.values["test.model"] = .string("model-one")
-            let kind: SettingsCatalogEntry.Kind = companion == "test.effort"
+            let kind: SettingsCatalogDomain.Kind = companion == "test.effort"
                 ? .effort(model: "test.model") : .fallback(model: "test.model", images: false)
             let value: JSONValue = .string(companion == "test.effort" ? "low" : "model-two")
             values.values[companion] = value
             let available = [Self.model("model-one"), Self.model("model-two", efforts: ["high"])]
             let tool = SettingsToolService(
-                catalog: [entry("test.model", .model(images: false), values: values), entry(companion, kind, values: values)],
-                models: { available }, agents: { [] }, show: { _, _ in }
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: [
+                    entry("test.model", .model(images: false), values: values),
+                    entry(companion, kind, values: values),
+                ],
+                models: { available },
+                agents: { [] },
+                show: { _, _ in }
             )
             let result = await tool.prepare(changes([
                 ["id": .string("test.model"), "value": .string("model-two")],
@@ -401,11 +447,18 @@
             let values = Values()
             var target: UUID? = UUID()
             var setting = entry("workspace.language", .choice(["light", "dark"]), values: values)
-            setting = SettingsCatalogEntry(
+            setting = SettingsCatalogDomain(
                 id: setting.id, scope: .workspace, name: setting.name, detail: "", location: "", page: .workspace,
                 kind: setting.kind, defaultValue: nil, rule: nil, applies: "", title: setting.title, access: setting.access
             )
-            let tool = SettingsToolService(catalog: [setting], agents: { [] }, workspaceID: { target }, show: { _, _ in })
+            let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: [setting],
+                agents: { [] },
+                workspaceID: { target },
+                show: { _, _ in }
+            )
             let original = try #require(target)
             let id = try #require(await tool.prepare(changes([
                 ["id": .string(setting.id), "value": .string("dark"), "workspace": .string(original.uuidString)],
@@ -446,8 +499,13 @@
 
         @Test func openingWebSearchSelectsThePluginsTab() async throws {
             var selected: AgentSettingsView.Tab?
-            let entry = try #require(SettingsCatalog.entries.first { $0.id == "agents.webSearch" })
-            let tool = SettingsToolService(catalog: [entry], show: { entry, _ in selected = entry.agentTab })
+            let entry = try #require(catalog.entries.first { $0.id == "agents.webSearch" })
+            let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: [entry],
+                show: { entry, _ in selected = entry.agentTab }
+            )
             _ = await tool.open(.object(["id": .string(entry.id)]))
             #expect(selected == .packages)
         }
@@ -458,7 +516,14 @@
             let effort = entry("test.effort", .effort(model: "test.model"), values: values)
             let modelEntry = entry("test.model", .model(images: false), values: values)
             let available = Self.model("provider/model-one")
-            let tool = SettingsToolService(catalog: [modelEntry, effort], models: { [available] }, agents: { [] }, show: { _, _ in })
+            let tool = SettingsToolService(
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: [modelEntry, effort],
+                models: { [available] },
+                agents: { [] },
+                show: { _, _ in }
+            )
             let result = await tool.prepare(changes([
                 ["id": .string("test.model"), "value": .string("model-one")],
                 ["id": .string("test.effort"), "value": .string("high")],
@@ -491,13 +556,17 @@
         @Test func cancellationWhileWaitingForTheAgentTransactionPreventsMutation() async throws {
             let agents = Agents()
             let gate = Gate()
-            let language = try #require(SettingsCatalog.entries.first { $0.id == "agent.language" })
+            let language = try #require(catalog.entries.first { $0.id == "agent.language" })
             let tool = SettingsToolService(
-                catalog: [language], agents: { await agents.records() },
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: [language],
+                agents: { await agents.records() },
                 changeAgent: { _, update in
                     await gate.suspend()
                     try await agents.change(update)
-                }, show: { _, _ in }
+                },
+                show: { _, _ in }
             )
             let id = try #require(await tool.prepare(changes([
                 ["id": .string("agent.language"), "value": .string("english"), "agent": .string("Helper")],
@@ -514,9 +583,12 @@
             let first = AgentRecord(id: "a", name: "A", directory: "a", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now)
             let second = AgentRecord(id: "b", name: "B", directory: "b", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now)
             let tool = SettingsToolService(
-                catalog: SettingsCatalog.entries.filter { ["agent.intakeModel", "agent.intakeEffort"].contains($0.id) },
+                runtime: PiRuntimeService(),
+                chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                catalog: catalog.entries.filter { ["agent.intakeModel", "agent.intakeEffort"].contains($0.id) },
                 models: { [Self.model("high-model", efforts: ["high"]), Self.model("low-model", efforts: ["low"])] },
-                agents: { [first, second] }, show: { _, _ in }
+                agents: { [first, second] },
+                show: { _, _ in }
             )
             let result = await tool.prepare(changes([
                 ["id": .string("agent.intakeModel"), "value": .string("high-model"), "agent": .string("A")],

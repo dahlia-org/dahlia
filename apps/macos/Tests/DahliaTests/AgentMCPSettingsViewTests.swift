@@ -1,8 +1,13 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
     import AppKit
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct AgentMCPSettingsViewTests {
@@ -38,7 +43,7 @@
                     direct: AgentMCPDirectConfiguration(isEnabled: false, command: "slack-mcp")
                 ),
             ])
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.servers = DahliaBotPanelModel.sourceServers(in: settings, providers: [first, second])
             #expect(model.servers == ["local_slack", "first_slack", "custom_slack", "second_slack"])
             model.edit(nil)
@@ -58,7 +63,7 @@
                 intervalMinutes: 15, allowedSenders: "[]", enabled: true, createdAt: .now, updatedAt: .now,
                 connectionID: #require(settings.connectionID(for: "existing"))
             )
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.sources = [source]
             model.loadConnectors(settings, providers: [provider])
             #expect(model.servers.isEmpty)
@@ -66,7 +71,7 @@
         }
 
         @Test func existingSourceLabelRejectsReplacedOrUnavailableConnections() {
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             let source = AgentSourceRecord(
                 id: "source", agentID: "agent", name: "Slack", server: "slack", instructions: "Read mentions",
                 intervalMinutes: 15, allowedSenders: "[]", enabled: true, createdAt: .now, updatedAt: .now,
@@ -85,7 +90,7 @@
         }
 
         @Test func sourceGroupLabelsDoNotDependOnTheFirstConnector() {
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.servers = ["work_gmail", "work_outlook", "custom_slack"]
             model.services = ["work_gmail": "system.ai.gmail", "work_outlook": "team.outlook", "custom_slack": "team.slack"]
             #expect(model.serverGroups == [["work_gmail", "work_outlook"], ["custom_slack"]])
@@ -96,13 +101,13 @@
         }
 
         @Test func sourceGroupsPutMailBeforeSlack() {
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.servers = ["custom_slack", "jira", "work_gmail"]
             #expect(model.serverGroups == [["work_gmail"], ["custom_slack"], ["jira"]])
         }
 
         @Test func eventSourceGroupsSlackServersAndStartsFromTheTopOne() {
-            let model = DahliaBotPanelModel()
+            let model = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             model.servers = ["gmail", "work-slack", "jira", "connector_9"]
             model.services = ["connector_9": "system.ai.slack", "jira": "system.ai.atlassian"]
             #expect(model.serverGroups == [["gmail"], ["work-slack", "connector_9"], ["jira"]])
@@ -154,7 +159,9 @@
             try model.setService("system.ai.dbsql", enabled: true, of: provider)
             await model.refreshServices(of: provider)
             try model.addService("main.default.notion", to: provider)
+            let fixture = try SettingsCatalogFixture()
             let host = NSHostingView(rootView: AgentMCPSettingsView(model: model, onAdd: { _ in }, onEditDirect: { _ in })
+                .environment(fixture.workspaceSettings)
                 .background(Color(nsColor: .windowBackgroundColor)))
             host.frame = NSRect(x: 0, y: 0, width: width, height: 1000)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)

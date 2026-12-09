@@ -1,6 +1,7 @@
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import SwiftUI
     import Testing
     @testable import Dahlia

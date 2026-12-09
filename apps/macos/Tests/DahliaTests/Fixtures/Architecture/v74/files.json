@@ -1,0 +1,11 @@
+{
+  ".dahlia/agents/golden/SOUL.md": "9806f1f89ec8c34f713124d3570ea70eb8872ca8bda1d33a964b36ea25ccfd51",
+  ".dahlia/pi/auth.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+  ".dahlia/pi/sessions/golden.jsonl": "52329be07bd4370cce7f1ae023bb3178e701f6fc2c47e2a57ea52ba359d17284",
+  "BatchAudio/golden.caf": "ecf204fb30f419c7ffe93896c306e4c62bed3b0e56b7727845fbc6744e9430e0",
+  "BatchAudio/golden.m4a": "630fdb81bcb9f115cd35c42cf03b99383a1f2fab8a60c71402c29685d0af0958",
+  "FileStore/index.sqlite": "9a8af6b984230c8d929cb317d3ef1a3eb47cc7352a896d1b96c3742375992b3f",
+  "FileStore/local/files/019ec000-0000-7000-8000-000000000006/original": "5e3d382db4dd83d59aa5742793ad6b7903409e865c83bcbc54835049f043bc15",
+  "UserDefaults.plist": "04bf4dd83ef1c545ed2ab6f94eb8d59c98b0a8c2d48e668f624b0e4a01453fff",
+  "format-v5.tar.gz": "e4b81e55a388c684b0201a212693246ecdec6b385c353d21faab761165989300"
+}

@@ -1,6 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -38,14 +42,14 @@ import Foundation
             return try (received, saved, store.latestRun(threadID: thread.id), transport)
         }
 
-        private static func fixture(transport: TestPiTransport) throws -> (TestPiRuntime, ChatThreadStore, PiChatService) {
+        private static func fixture(transport: TestPiTransport) throws -> (TestPiRuntime, ChatThreadStore, ChatSessionEngine) {
             let pi = TestPiRuntime { options in
                 options.mode == .chat
                     ? transport
                     : TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
             }
             let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
-            let chat = PiChatService(
+            let chat = ChatSessionEngine(
                 runtime: pi.service,
                 historyStore: store,
                 workingDirectory: PiWorkingDirectory(override: pi.rootURL.appending(path: "work")),
@@ -142,7 +146,8 @@ import Foundation
             #expect(await result.transport.command("compact")["customInstructions"] == .string("Keep the decisions"))
             #expect(await result.transport.commands.allSatisfy { $0["type"] != .string("prompt") })
             #expect(result.saved.map(\.role) == [.user] + (compaction.map { [.compaction($0)] } ?? []))
-            #expect(result.run?.status == ["succeeded": "completed", "nothing": "completed", "already": "completed", "failed": "failed"][outcome] ?? "interrupted")
+            #expect(result.run?
+                .status == ["succeeded": "completed", "nothing": "completed", "already": "completed", "failed": "failed"][outcome] ?? "interrupted")
         }
 
         @Test(arguments: ["Nothing to compact (session too small)", "Already compacted"], [false, true])
@@ -169,7 +174,9 @@ import Foundation
                 "type": .string("response"), "id": id, "success": .bool(false), "error": .string(error),
             ]))
             var events: [ChatTurnEvent] = []
-            for try await event in turn.events { events.append(event) }
+            for try await event in turn.events {
+                events.append(event)
+            }
             #expect(Array(events.dropFirst()) == [
                 .compactionStarted, .compactionEnded(nil),
                 .notice(message: L10n.chatNothingToCompact, level: .info), .completed(itemID: nil, text: nil),
@@ -217,10 +224,10 @@ import Foundation
 
         @Test
         func compactInstructionsMatchOnlyTheCompactCommand() {
-            #expect(PiChatService.compactInstructions([.text("/compact")])?.isEmpty == true)
-            #expect(PiChatService.compactInstructions([.text("/compact Focus\non code")]) == "Focus\non code")
-            #expect(PiChatService.compactInstructions([.text("/compaction")]) == nil)
-            #expect(PiChatService.compactInstructions([.text("Please /compact")]) == nil)
+            #expect(ChatSessionEngine.compactInstructions([.text("/compact")])?.isEmpty == true)
+            #expect(ChatSessionEngine.compactInstructions([.text("/compact Focus\non code")]) == "Focus\non code")
+            #expect(ChatSessionEngine.compactInstructions([.text("/compaction")]) == nil)
+            #expect(ChatSessionEngine.compactInstructions([.text("Please /compact")]) == nil)
         }
     }
 #endif

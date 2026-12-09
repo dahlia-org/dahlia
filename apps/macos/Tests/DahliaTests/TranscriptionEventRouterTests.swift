@@ -1,6 +1,10 @@
-import DahliaMeetingAccess
+import DahliaCapture
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -135,7 +139,7 @@ import GRDB
             transcriptStore.recordingStartTime = Date(timeIntervalSince1970: 1_776_384_000)
             let persistenceService = try await MeetingPersistenceService.createNew(
                 store: transcriptStore,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
                 initialName: "Translated meeting"

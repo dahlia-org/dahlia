@@ -1,8 +1,11 @@
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaMeetingAccess
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -20,8 +23,9 @@ import GRDB
             let local = try MCPCommandLineOptions(arguments: ["--account", "local", "--write"])
             #expect(local.accountScope == .local)
             #expect(local.allowsWrites)
-            let account = try MCPCommandLineOptions(arguments: ["--account", id.uuidString])
-            #expect(account.accountScope == .account(id))
+            #expect(throws: MCPAccountScope.Failure.invalidArgument) {
+                try MCPCommandLineOptions(arguments: ["--account", id.uuidString])
+            }
             for flag in ["--workspace", "--workspace-id"] {
                 let workspace = try MCPCommandLineOptions(arguments: [flag, TypeID.encode(id, as: .workspace)])
                 #expect(workspace.workspaceID == id)
@@ -55,7 +59,7 @@ import GRDB
     @MainActor
     struct MCPAccountScopeTests {
         @Test
-        func scopesLocalAndServerAndExposesRegistrationIDs() throws {
+        func allWorkspacesAreLocalAndHistoricalAccountColumnsDoNotRestrictAccess() throws {
             let fixture = try Fixture()
             let serverID = UUID.v7()
             let databricksID = UUID.v7()
@@ -71,17 +75,12 @@ import GRDB
                 // A released database can still link a workspace to a Databricks connection until the app clears it.
                 try db.execute(sql: "UPDATE workspaces SET databricksConnectionId = ? WHERE id = ?", arguments: [databricksID, localWorkspaceID])
             }
-            // A Databricks connection is no account of its own, so it scopes nothing.
-            #expect(throws: MCPAccountScope.Failure.accountNotFound) {
-                try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .account(databricksID))
-            }
-            // The Local Account holds every workspace without a Server account, including one a released database linked to a Databricks connection.
-            for (scope, expectedIDs) in [
-                (MCPAccountScope.local, [fixture.primaryWorkspaceID, localWorkspaceID]), (.account(serverID), [fixture.otherWorkspaceID]),
-            ] {
+            let expectedIDs = [fixture.primaryWorkspaceID, fixture.otherWorkspaceID, localWorkspaceID]
+            for scope in [MCPAccountScope?.none, .local] {
                 let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: scope)
                 let workspaces = try listedWorkspaces(server)
                 #expect(Set(workspaces.compactMap { ($0["id"] as? String)?.lowercased() }) == Set(expectedIDs.map { $0.uuidString.lowercased() }))
+                #expect(workspaces.allSatisfy { $0["account_type"] as? String == "local" && $0["account_id"] as? String == "local" })
                 let grouped = try body(server.executeTool(named: "query_meetings", arguments: [:]))
                 let groups = try #require(grouped["workspaces"] as? [[String: Any]])
                 #expect(Set(groups.compactMap { $0["workspace_id"] as? String }) == Set(expectedIDs.map { $0.uuidString.lowercased() }))
@@ -93,15 +92,12 @@ import GRDB
             let response = try #require(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
             let result = try body(#require(response["result"] as? [String: Any]))
             let workspaces = try #require(result["workspaces"] as? [[String: Any]])
-            #expect(Set(workspaces.compactMap { $0["account_id"] as? String }) == [
-                "local",
-                serverID.uuidString.lowercased(),
-            ])
+            #expect(Set(workspaces.compactMap { $0["account_id"] as? String }) == ["local"])
             #expect(workspaces.allSatisfy { ($0["id"] as? String)?.hasPrefix("ws_") == true })
         }
 
         @Test
-        func rejectsReadsAndWritesOutsideAccountAndPreservesReadOnlyDefault() throws {
+        func rejectsReadsAndWritesOutsideWorkspaceAndPreservesReadOnlyDefault() throws {
             let fixture = try Fixture()
             let accountID = UUID.v7()
             try fixture.manager.dbQueue.write { db in
@@ -111,7 +107,7 @@ import GRDB
                     arguments: [accountID, UUID.v7(), fixture.primaryWorkspaceID]
                 )
             }
-            let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .account(accountID), allowsWrites: true)
+            let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
             let outside = TypeID.encode(fixture.otherWorkspaceMeetingID, as: .meeting)
             let detail = try server.executeTool(
                 named: "get_meetings",
@@ -122,7 +118,7 @@ import GRDB
             let errors = try #require(batch["errors"] as? [[String: Any]])
             #expect(errors.count == 1 && errors.first?["id"] as? String == outside && errors.first?["code"] as? String == "not_found")
             for tool in ["get_meeting_transcript", "query_screenshots"] {
-                #expect(throws: MeetingAccessError.workspaceNotFound) {
+                #expect(throws: MeetingAccessError.meetingNotFound) {
                     try server.executeTool(named: tool, arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
                 }
             }
@@ -136,7 +132,7 @@ import GRDB
                 fixture.firstScreenshotID.uuidString,
             ])
             #expect((screenshotList["errors"] as? [[String: Any]])?.first?["error"] as? String == "not_found")
-            #expect(throws: MeetingAccessError.workspaceNotFound) {
+            #expect(throws: MeetingAccessError.projectNotFound) {
                 try server.executeTool(named: "get_project", arguments: ["project_id": fixture.otherWorkspaceProjectID.uuidString])
             }
             for tool in ["query_meetings", "query_projects", "query_screenshots"] {
@@ -154,52 +150,42 @@ import GRDB
                 try server.executeTool(named: "update_meeting_summary", arguments: ["meeting_id": fixture.otherWorkspaceMeetingID.uuidString])
             }
             let arguments = ["workspace_id": fixture.primaryWorkspaceID.uuidString, "name": "Allowed"]
-            let readOnly = try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .account(accountID))
+            let readOnly = try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID)
             #expect(throws: MeetingAccessError.writeAccessRequired) { try readOnly.executeTool(named: "create_project", arguments: arguments) }
             let created = try server.executeTool(named: "create_project", arguments: arguments)
             #expect(created["isError"] as? Bool == false)
         }
 
         @Test
-        func tracksMembershipChangesAndRejectsUnknownOrRemovedAccounts() throws {
+        func providerAccountsDoNotOwnWorkspacesAndDeletedWorkspacesCannotBeAccessed() throws {
             let fixture = try Fixture()
             let accountID = UUID.v7()
-            #expect(throws: MCPAccountScope.Failure.accountNotFound) {
-                try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .account(accountID))
-            }
             #expect(throws: MCPAccountScope.Failure.conflictingScopes) {
                 try DahliaMCPServer(databaseURL: fixture.databaseURL, workspaceID: fixture.primaryWorkspaceID, accountScope: .local)
             }
-            try fixture.manager.dbQueue.write { db in try insertAccount(accountID, kind: "dahlia", in: db) }
-            let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .account(accountID), allowsWrites: true)
-            #expect(try listedWorkspaces(server).isEmpty)
-            try fixture.manager.dbQueue.write { db in
-                try db.execute(
-                    sql: "UPDATE workspaces SET accountConnectionId = ?, organizationId = ? WHERE id = ?",
-                    arguments: [accountID, UUID.v7(), fixture.primaryWorkspaceID]
-                )
-            }
-            #expect(try listedWorkspaces(server).count == 1)
+            try fixture.manager.dbQueue.write { db in try insertAccount(accountID, kind: "databricks", in: db) }
+            let server = try DahliaMCPServer(databaseURL: fixture.databaseURL, accountScope: .local, allowsWrites: true)
+            let initialIDs = try listedWorkspaces(server).compactMap { $0["id"] as? String }
             let scopedStore = server.store.scoped(to: fixture.primaryWorkspaceID)
+            try fixture.manager.dbQueue.write { db in try db.execute(sql: "DELETE FROM provider_accounts WHERE id = ?", arguments: [accountID]) }
+            #expect(try listedWorkspaces(server).compactMap { $0["id"] as? String } == initialIDs)
             #expect(try scopedStore.queryProjects().projects.count == 1)
             try fixture.manager.dbQueue.write { db in
                 try db.execute(
-                    sql: "UPDATE workspaces SET accountConnectionId = NULL, organizationId = NULL WHERE id = ?",
+                    sql: "DELETE FROM workspaces WHERE id = ?",
                     arguments: [fixture.primaryWorkspaceID]
                 )
             }
-            #expect(try listedWorkspaces(server).isEmpty)
+            #expect(try listedWorkspaces(server).count == initialIDs.count - 1)
             #expect(throws: MeetingAccessError.workspaceNotFound) { try scopedStore.meeting(id: fixture.firstMeetingID) }
             #expect(throws: MeetingAccessError.workspaceNotFound) { try scopedStore.queryProjects() }
             #expect(throws: MeetingAccessError.workspaceNotFound) {
-                try scopedStore.createProject(name: "Moved", parentProjectID: nil, projectType: nil)
+                try scopedStore.createProject(name: "Deleted", parentProjectID: nil, projectType: nil)
             }
-            try fixture.manager.dbQueue.write { db in try db.execute(sql: "DELETE FROM provider_accounts WHERE id = ?", arguments: [accountID]) }
-            #expect(throws: MCPAccountScope.Failure.accountNotFound) { try listedWorkspaces(server) }
         }
 
         private func insertAccount(_ id: UUID, kind: String, in db: Database) throws {
-            try DahliaAccountConnectionRecord(
+            try ProviderAccountRecord(
                 id: id,
                 origin: "https://\(id.uuidString.lowercased()).invalid",
                 clientID: "test",

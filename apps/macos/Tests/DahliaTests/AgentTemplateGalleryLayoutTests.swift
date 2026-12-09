@@ -1,14 +1,19 @@
+@testable import DahliaAI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct AgentTemplateGalleryLayoutTests {
         @Test(arguments: [CGSize(width: 720, height: 520), CGSize(width: 1120, height: 740)])
-        func templatePanesStayInsideTheWindow(size: CGSize) throws {
-            let host = NSHostingView(rootView: AgentTemplateGalleryView(model: AgentsModel(), servers: []))
+        func templatePanesStayInsideTheWindow(size: CGSize) {
+            let host = NSHostingView(rootView: AgentTemplateGalleryView(
+                model: AgentsModel(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                servers: []
+            ))
             host.frame = NSRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()
 

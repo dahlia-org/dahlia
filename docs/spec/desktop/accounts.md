@@ -18,11 +18,17 @@ Databricks の接続は設定の「プロバイダー」ページか、セット
 
 ## 実行アカウントの context
 
-実行アカウントは常にアプリのアカウントで、OpenAI / Anthropic の subscription と、プロバイダーアカウント（Databricks の接続の Gateway）を使う。`workspaces.accountConnectionId`・`organizationId`・`personalUserId` と同期の列は DB に残し、起動時にすべての Workspace で空にする。Server Workspace だった Workspace は、会議・文字起こし・ファイルを残したままアカウントの Workspace になる。Server にだけあった本文・画像・録音アーカイブは読めなくなる。処理場所が `remote` の Workspace の設定は `local` に戻す。
+実行アカウントは常にアプリのアカウントで、OpenAI / Anthropic の subscription と、プロバイダーアカウント（Databricks の接続の Gateway）を使う。`workspaces.accountConnectionId`・`organizationId`・`personalUserId` と同期の列は未使用の旧列としてDBに非破壊維持し、DesktopのServer同期・remote録音処理には使わない。過去のServer Workspace利用者はいないため、旧Server状態を変換する起動時処理は持たない。
 
 モデルはアプリのアカウントの subscription とプロバイダーアカウントのものを使う。AI 設定のスコープとモデル設定の保存先は [アカウント別の Desktop 推論](../shared/account-scoped-desktop-inference.md) に従う。旧 Vault の summary 列は互換性のため保持するが、新規 summary の設定や実行先判定には使わない。
 
-Pi の agent directory は 1 つにする（[内蔵 Pi runtime](pi-runtime.md) の場所）。設定と行のアカウントのキー（`accountKey`）は常に `local`。以前に Server Account が使った `Application Support/Dahlia/accounts/<provider_accounts.id>/pi` は消さずに残す。Server Account で走ったチャットとエージェントの行（`accountID` が接続の ID）は移さずに残し、画面には出さない。録音後の処理に保存した実行先は、`dahlia`・`databricksWorkspace`・`databricks` のキーも含めて `local` として読む。
+Pi の agent directory は 1 つにする（[内蔵 Pi runtime](pi-runtime.md) の場所）。設定と行のアカウントのキー（`accountKey`）は常に `local`。移行元のDatabricks・Localアカウントの旧Piディレクトリは、移行完了後に旧Application Supportルートの `MigrationArchive/SingleAccount` へ丸ごと退避する。コピー先と競合したスキル・履歴も退避先に残す。廃止済みアカウント設定はprivateなplistへ保存してから元のキーを除き、現在の設定・プロバイダー設定・Keychainは保持する。退避失敗は次回起動で再試行し、移行済みアプリの利用は継続できる。以前にServer Accountが使った未移行のディレクトリはそのまま残す。Server Account で走ったチャットとエージェントの行（`accountID` が接続の ID）は移さずに残し、画面には出さない。録音後の処理に保存した実行先は、`dahlia`・`databricksWorkspace`・`databricks` のキーも含めて `local` として読む。
+
+## Google ネイティブ OAuth の境界
+
+直接 Google 接続はブラウザと loopback redirect、S256 PKCE、state を使う public client とする。アプリへ配布する client ID と任意の client secret は秘密保持を前提にせず、利用者の token は Keychain に保存する。client secret を利用者認証やアクセス制御の根拠にしない。
+
+[Google のネイティブアプリ仕様](https://developers.google.com/identity/protocols/oauth2/native-app) は PKCE を求め、token 交換・refresh の client_secret を任意としている。現行登録クライアントでの secret 省略は実 OAuth 未検証のため、設定されている場合の送信互換を維持する。
 
 ## ChatGPT と Databricks Workspace OAuth
 

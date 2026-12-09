@@ -1,7 +1,12 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct DatabricksAccountControllerTests {
@@ -9,7 +14,7 @@
             let connection = DatabricksConnection(id: UUID(), host: "https://one.example.com", email: "test@example.com")
             let memory = DatabricksTestStorage()
             memory.state.withLock { $0.connections = [connection] }
-            let service = DatabricksOAuthService(storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
             let suite = "DatabricksSignOut-\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
@@ -37,7 +42,7 @@
             let second = DatabricksConnection(id: UUID(), host: "https://two.example.com")
             let memory = DatabricksTestStorage()
             memory.state.withLock { $0.connections = [first, second] }
-            let service = DatabricksOAuthService(storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
             let controller = DatabricksAccountController(service: service)
 
             _ = controller
@@ -49,7 +54,7 @@
 
         @Test func invalidWorkspaceDoesNotChangeExistingConnections() async throws {
             let memory = DatabricksTestStorage()
-            let service = DatabricksOAuthService(storage: memory.storage)
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
             let controller = DatabricksAccountController(service: service)
             #expect(await controller.signIn(workspaceURL: "http://example.com") == nil)
             #expect(controller.errorMessage != nil)

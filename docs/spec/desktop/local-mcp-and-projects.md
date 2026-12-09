@@ -4,7 +4,7 @@
 
 ## Workspace 境界
 
-署名済み stdio helper `dahlia-mcp` は `--workspace <ws_TypeID>`（互換名 `--workspace-id`）指定時に参照範囲を固定する。既存の登録との互換のため `--account local` と `--account <Dahlia account の UUID>` を受け付け、Workspace 指定とは排他にする。`local` は Server の所属を持たない Workspace、UUID はその Dahlia account の所属を残した Workspace を対象にする。Databricks の接続 ID・不明・削除済みの UUID では失敗し、全件へ戻さない。未指定時はアプリに追加済みの全 Workspace を対象にする。`list_workspaces` は名前・アカウント種別・`account_id`（Desktop の Workspace は `local`）・保持状態を返す。query は任意の `workspace_id` で絞り込み、省略時は Workspace ごとの結果・cursor・取得失敗を返す。詳細 ID の実所属と cursor の Workspace、meeting、ordering identity を検証し、明示 scope を広げない。
+署名済み stdio helper `dahlia-mcp` は `--workspace <ws_TypeID>`（互換名 `--workspace-id`）指定時に参照範囲を固定する。`--account local` はアプリの単一アカウントを指定し、Workspace 指定とは排他にする。アカウント UUID は受け付けず、全件参照へ fallback しない。未指定時と `--account local` はアプリに追加済みの全 Workspace を対象にする。Provider account は Workspace を所有しない。`list_workspaces` は名前・ローカル種別・`account_id: local`・保持状態を返す。query は任意の `workspace_id` で絞り込み、省略時は Workspace ごとの結果・cursor・取得失敗を返す。詳細 ID の実所属と cursor の Workspace、meeting、ordering identity を検証し、明示 scope を広げない。
 
 既定は SQLite read-only、明示 `--write` が公開 write tool を有効にする。`--write` 単独も許可する。任意の `--workspace` / `--workspace-id` は読み書きの範囲を制限する。更新・削除先は対象 ID、新規作成先は明示的な `workspace_id` または一意の親 ID で解決する。ワークスペースをまたぐ参照と曖昧な作成先は拒否する。helper は migration や permission 変更をせず、初期化時の schema 検証でアプリ更新後の初回起動を必要とする。
 
@@ -12,7 +12,7 @@
 
 ## 同梱 skill
 
-`dahlia-mcp` は MCP Skills extension（`io.modelcontextprotocol/skills`、SEP-2640）を MCP `2026-07-28` の `server/discover` の capabilities に宣言し、`skills/list`・`skills/get`・`resources/list`・`resources/read` で skill を配布する。正本は `DahliaRuntimeSupport` の `Skills/` で、skill directory 内の全ファイルを `skill://dahlia/<name>/<path>` として公開し、manifest に SHA-256 digest と byte 長を載せる。アプリ内チャットの Pi は同じファイルを `--skill` で preset として読む（Pi 1.5.2 の MCP client は Skills extension に対応しないため）。modern request は毎回 `params._meta` の protocolVersion と clientCapabilities を検証し、初期化 handshake なしで処理する。discovery・一覧・resource read は cache field を返す。従来の `2025-06-18` initialize と resource 応答も維持するが、そちらには beta extension を宣言しない。extension 非対応の client 向けに、instructions にも `SKILL.md` の URI を列挙する。read-only では書き込みで完結する skill（`meeting-canvas`・`summary-editor`）を一覧・取得から除く。`projects-optimizer` は read-only では調査と提案までとし、適用済みと報告しない。skill は公開 tool の使い方だけを書き、新しいデータ経路を持たない。
+`dahlia-mcp` は MCP Skills extension（`io.modelcontextprotocol/skills`、SEP-2640）を MCP `2026-07-28` の `server/discover` の capabilities に宣言し、`skills/list`・`skills/get`・`resources/list`・`resources/read` で skill を配布する。正本は `DahliaFoundation` の `Skills/` で、skill directory 内の全ファイルを `skill://dahlia/<name>/<path>` として公開し、manifest に SHA-256 digest と byte 長を載せる。アプリ内チャットの Pi は同じファイルを `--skill` で preset として読む（Pi 1.5.2 の MCP client は Skills extension に対応しないため）。modern request は毎回 `params._meta` の protocolVersion と clientCapabilities を検証し、初期化 handshake なしで処理する。discovery・一覧・resource read は cache field を返す。従来の `2025-06-18` initialize と resource 応答も維持するが、そちらには beta extension を宣言しない。extension 非対応の client 向けに、instructions にも `SKILL.md` の URI を列挙する。read-only では書き込みで完結する skill（`meeting-canvas`・`summary-editor`）を一覧・取得から除く。`projects-optimizer` は read-only では調査と提案までとし、適用済みと報告しない。skill は公開 tool の使い方だけを書き、新しいデータ経路を持たない。
 
 | Skill | 担当 |
 | --- | --- |
@@ -49,11 +49,11 @@ local MCP は Project の削除・統合を公開しない（復旧契約が未�
 
 ## 部分保持本文の読み取り
 
-helper は SQLite の完全性と保持 revision を検査し、不足する本文の取得と Server 全体の検索をアプリ側 `MeetingContentProvider` に既存の同梱 helper 用 IPC で依頼する。helper へ token を渡さず、アプリ側も要求の Workspace / meeting を検査する。保持済み本文はオフラインでも読み、利用日時の更新は best-effort の通知にする。transcript cursor に保持 revision を含め、異なる版をページ間で混ぜない。本文状態を `text_content` に返す。
+helper は SQLite の完全性と保持 revision を検査し、不足する本文の取得をアプリ側の本文アクセスサービスに同梱 helper 用 IPC で依頼する。helper へ token を渡さず、アプリ側も要求の Workspace / meeting を検査する。保持済み本文はオフラインでも読み、利用日時の更新は best-effort の通知にする。transcript cursor に保持 revision を含め、異なる版をページ間で混ぜない。本文状態を `text_content` に返す。
 
 本文 IPC は provider のページごとの通信期限で失敗を判定し、全ページ取得に画像用の合計30秒期限を適用しない。helper は本文取得完了の応答まで待つ。要求の書き込みと broker 側の応答書き込みには既存の期限を保ち、応答サイズ上限も維持する。broker 停止時は処理中の取得をキャンセルし socket を閉じる。
 
-検索結果は従来のローカル `meetings` または `screenshots` / `next_cursor` と `search_scope` に、Server の `items` / `next_cursor` / `complete` / `error` を加える。Server の続きは独立した `server_cursor` で渡す。filter を適用してから Server ページを返し、取得失敗は未完了として表す。本文・要約を書き出す処理と同様、未保持の本文を空として成功させない。
+検索は Mac に保持したデータを対象とし、`meetings` または `screenshots`、`next_cursor`、`search_scope` を返す。Server 検索と `server_cursor` は提供しない。本文・要約を書き出す処理では、未保持の本文を空として成功させない。
 
 ## 確定文字起こしの差分取得
 

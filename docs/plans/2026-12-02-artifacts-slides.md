@@ -295,7 +295,7 @@ transaction の中で検証しながら書き換えるデータなので、DB �
 - `apps/macos/Sources/Dahlia/Database/`: `artifacts`、`artifact_pages`、`meeting_artifacts` の migration と Record。出荷済みの migration は変えない。
 - `apps/macos/Sources/DahliaMeetingAccess/`: `MeetingCanvasStore` と並ぶストア、画像の取り込み（`ScreenshotFileStore` の書き方で `files` に入れる）、
   `DahliaMCPServer.swift` の tool（定義、公開の条件、`--write`、読み取りと書き込みそれぞれの経路での Workspace の解決）。
-- `apps/macos/Sources/DahliaRuntimeSupport/`: 同梱の schema（`Resources/`、生成した desk-tools の版を記録）と、その検証。
+- `apps/macos/Sources/DahliaFoundation/`: 同梱の schema（`Resources/`、生成した desk-tools の版を記録）と、その検証。
   構造の規則の検証と、適合の見本（テスト用。desk-tools の判定付き）。
 - `apps/macos/Sources/Dahlia/PiExtension/dahlia.ts`（`canvasTool`）と `PiChatService.swift` の `approvalCheck`: 承認なしで通す tool に `update_slides` を足す。
   Pi の拡張のテスト（`apps/macos/pi-extension-tests`）を足す。

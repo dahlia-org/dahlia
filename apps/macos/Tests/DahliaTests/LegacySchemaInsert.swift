@@ -1,6 +1,7 @@
 #if canImport(Testing)
     import GRDB
     @testable import Dahlia
+    @testable import DahliaUI
 
     extension EncodableRecord where Self: TableRecord {
         /// Inserts into an older schema in a migration test, leaving out columns that a later migration adds.

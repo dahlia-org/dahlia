@@ -1,7 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 import os
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -162,7 +165,7 @@ import os
             try model.setService("system.ai.github", enabled: false, of: account)
             #expect(model.settings.servers.map(\.name) == ["github_2"])
             // The account's own workspace leaves with its last server.
-            #expect(!model.settings.providers.contains { $0.isAccount })
+            #expect(!model.settings.providers.contains { model.isAccount($0) })
 
             #expect(AgentMCPSettings.load(defaults: defaults).servers.map(\.name) == ["github_2"])
             // A registered service stays listed even if the gateway stops offering it.
@@ -384,7 +387,7 @@ import os
         func aServiceTakingAnotherServersNameReplacesItOrTakesAnAlias() throws {
             let (model, defaults) = try Self.model(Self.runtime(commands: OSAllocatedUnfairLock(initialState: [])))
             let first = Self.legacyWorkspace
-            let second = AgentMCPProvider(workspaceURL: URL(string: "https://second.cloud.databricks.com")!)
+            let second = try AgentMCPProvider(workspaceURL: #require(URL(string: "https://second.cloud.databricks.com")))
             try model.setService("system.ai.github", enabled: true, of: first)
             let original = try #require(model.servers(of: first).first)
             let oldConnection = try #require(model.settings.connectionID(for: "github"))
@@ -515,7 +518,7 @@ import os
             }
             model.loadAccountProviders()
             let provider = try #require(model.selectableProviders.first)
-            #expect(provider.isAccount && provider.id == "account.cloud.databricks.com" && model.isSignedIn(provider))
+            #expect(model.isAccount(provider) && provider.id == "account.cloud.databricks.com" && model.isSignedIn(provider))
             #expect(provider.workspaceURL == URL(string: "https://account.cloud.databricks.com"))
             // Listing takes the account's bridged sign-in; nothing signs in.
             _ = try await model.services(of: provider)

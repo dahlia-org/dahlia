@@ -1,12 +1,12 @@
 import CoreGraphics
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 
 #if canImport(Testing)
     import Testing
 
     struct ImageEncoderTests {
-        // Just above the 1280 edge: unoptimized debug libwebp makes larger fixtures dominate the suite.
+        /// Just above the 1280 edge: unoptimized debug libwebp makes larger fixtures dominate the suite.
         @Test(arguments: [(1700, 1100), (1100, 1700), (160, 80)])
         func aiInputPreservesAspectRatioWithoutEnlargement(size: (Int, Int)) throws {
             let context = try makeContext(width: size.0, height: size.1)

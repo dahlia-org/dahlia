@@ -1,6 +1,10 @@
+import DahliaFoundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
+    import DahliaAI
     import Testing
 
     struct ChatApprovalNormalizerTests {
@@ -31,7 +35,7 @@
         @Test
         func commandsAndFileChangesCanExceedTheFormerTwentyKilobyteLimit() throws {
             let text = String(repeating: "長い本文\n", count: 3000) + "末尾"
-            #expect(text.utf8.count > 20_000)
+            #expect(text.utf8.count > 20000)
             let command = try ChatApprovalNormalizer.request(
                 id: "command", params: ["command": .string(text)], kind: .commandExecution, fileChanges: []
             )

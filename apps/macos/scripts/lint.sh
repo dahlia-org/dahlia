@@ -39,31 +39,25 @@ echo ""
 echo "=== Resource bundle policy ==="
 # SPM の Bundle.module は配布版 .app の Contents/Resources を探さず fatalError する。
 if grep -RnE 'Bundle\.module|bundle: \.module' apps/macos/Sources --include='*.swift' \
-    | grep -vE '/Bundle\+(AppModule|RuntimeSupport)\.swift:'; then
-    echo "error: use Bundle.appModule or Bundle.runtimeSupport instead of Bundle.module" >&2
+    | grep -vE '/Bundle\+(AppModule|DahliaFoundation)\.swift:'; then
+    echo "error: use Bundle.appModule or Bundle.dahliaFoundation instead of Bundle.module" >&2
     exit 1
 fi
 echo "Resource bundle policy: done"
 
 echo ""
 echo "=== Concurrency policy ==="
-# Task.detached is not a general way off MainActor (docs/spec/desktop/concurrency-and-projection.md). Existing calls are
-# counted per file in the allowlist; a new file or a higher count fails.
-task_detached_allowlist="apps/macos/scripts/task-detached-allowlist.txt"
-task_detached_current="$(grep -RlE 'Task\.detached' apps/macos/Sources | sort | while read -r file; do
-    echo "$(grep -cE 'Task\.detached' "$file") $file"
-done)"
-task_detached_violations="$(echo "$task_detached_current" | while read -r count file; do
-    [ -z "$file" ] && continue
-    allowed="$(awk -v f="$file" '$2 == f { print $1 }' "$task_detached_allowlist")"
-    if [ -z "$allowed" ] || [ "$count" -gt "$allowed" ]; then echo "$file: $count Task.detached (allowed ${allowed:-0})"; fi
-done)"
-if [ -n "$task_detached_violations" ]; then
-    echo "$task_detached_violations" >&2
-    echo "error: use an owned worker, an actor, or GRDB's async read/write instead of a new Task.detached" >&2
+# CPU and I/O operations use explicit concurrent methods or owned workers; no detached source tasks remain.
+if grep -RnE 'Task\.detached' apps/macos/Sources --include='*.swift'; then
+    echo "error: use an owned worker, a concurrent service method, or GRDB async read/write" >&2
     exit 1
 fi
 echo "Concurrency policy: done"
+
+echo ""
+echo "=== Architecture policy ==="
+python3 apps/macos/scripts/test-architecture-policy.py
+python3 apps/macos/scripts/check-architecture.py
 
 echo ""
 echo "=== SwiftLint ==="
@@ -88,5 +82,9 @@ fi
     --strict \
     --quiet \
     --no-cache \
-    apps/macos/Sources apps/macos/Tests
+    apps/macos/Sources
+"${swiftlint_command[@]}" lint \
+    --config apps/macos/.swiftlint-tests.yml \
+    --strict --quiet --no-cache \
+    apps/macos/Tests
 echo "SwiftLint: done"

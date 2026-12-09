@@ -47,11 +47,11 @@ const fileMetadataProperties = (openapi.components!.schemas!.FileWriteMetadata a
   properties: { ocrText: { maxLength: number }; caption: { maxLength: number } };
 }).properties;
 const swiftLimits = `/// Generated from the Server validation contract. Run pnpm openapi:generate.
-enum SyncValidationLimits {
-    static let fileOCRText = ${fileMetadataProperties.ocrText.maxLength}
-    static let fileCaption = ${fileMetadataProperties.caption.maxLength}
+package enum SyncValidationLimits {
+    package static let fileOCRText = ${fileMetadataProperties.ocrText.maxLength}
+    package static let fileCaption = ${fileMetadataProperties.caption.maxLength}
 
-    static func prefix(_ value: String, maxCodePointCount: Int) -> String {
+    package static func prefix(_ value: String, maxCodePointCount: Int) -> String {
         guard value.unicodeScalars.count > maxCodePointCount else { return value }
         var codePointCount = 0
         let boundary = value.firstIndex { character in
@@ -77,12 +77,12 @@ ${Object.values(contracts).filter((v) => v.method === "get").map(({ operationId,
 };
 `;
 const outputs = new Map([
-  [new URL("../../macos/Sources/DahliaRuntimeSupport/Resources/PublicIDContract.json", import.meta.url), await readFile(new URL("../src/public-id-contract.json", import.meta.url), "utf8")],
+  [new URL("../../macos/Sources/DahliaFoundation/Resources/PublicIDContract.json", import.meta.url), await readFile(new URL("../src/public-id-contract.json", import.meta.url), "utf8")],
   [new URL("../../../docs/architecture/server-api-audit.md", import.meta.url), auditMarkdown],
   [new URL("../openapi.json", import.meta.url), document],
   [new URL("../../../packages/ui/src/api/generated-api.ts", import.meta.url), types],
   [new URL("../../../packages/ui/src/api/generated-operations.ts", import.meta.url), calls],
-  [new URL("../../macos/Sources/Dahlia/Models/SyncValidationLimits.generated.swift", import.meta.url), swiftLimits],
+  [new URL("../../macos/Sources/DahliaFoundation/SyncValidationLimits.generated.swift", import.meta.url), swiftLimits],
 ]);
 for (const [url, content] of outputs) {
   if (process.argv.includes("--check")) {

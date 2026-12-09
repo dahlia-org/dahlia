@@ -1,22 +1,26 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     /// Each kind of review reads what its last completed review did not, so nothing is reread or skipped silently.
     struct PiLearningReviewRangeTests {
         private struct Fixture {
             let store: ChatThreadStore
-            let chat: PiChatService
+            let chat: ChatSessionEngine
             let account = "review-range-\(UUID())"
             let thread = UUID.v7().uuidString
             let run: ChatRunRecord
 
             init() throws {
                 store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
-                chat = PiChatService(historyStore: store)
+                chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
                 try store.createThread(ChatThreadRecord(id: thread, accountID: account, title: "test", createdAt: .now, updatedAt: .now))
                 let id = UUID.v7()
                 run = try store.enqueueRun(ChatRunRecord(
@@ -71,7 +75,7 @@
             let memory = try #require(try await fixture.open("memory"))
             #expect(try await fixture.open("skill") == nil)
             #expect(memory.snapshot.contains("first") && memory.snapshot.contains("second") && memory.throughSeq == 1)
-            try await fixture.chat.finishReview(memory, status: "completed")
+            try await fixture.chat.learning.finishReview(memory, status: "completed")
             #expect(try await fixture.position(.memory) == 1)
             #expect(try await fixture.position(.skill) == -1)
 
@@ -90,7 +94,7 @@
             try fixture.say("first")
             try await fixture.enqueue()
             let review = try #require(try await fixture.open("memory"))
-            try await fixture.chat.finishReview(review, status: status)
+            try await fixture.chat.learning.finishReview(review, status: status)
             #expect(try await fixture.position(.memory) == -1)
 
             try fixture.say("second")
@@ -115,22 +119,22 @@
         }
 
         @Test func modelErrorFailsAndAbortInterrupts() {
-            #expect(PiChatService.reviewOutcome(lastStopReason: "error") == "failed")
-            #expect(PiChatService.reviewOutcome(lastStopReason: nil) == "failed")
-            #expect(PiChatService.reviewOutcome(lastStopReason: "aborted") == "interrupted")
+            #expect(AgentLearningEngine.reviewOutcome(lastStopReason: "error") == "failed")
+            #expect(AgentLearningEngine.reviewOutcome(lastStopReason: nil) == "failed")
+            #expect(AgentLearningEngine.reviewOutcome(lastStopReason: "aborted") == "interrupted")
             for reason in ["stop", "toolUse", "length"] {
-                #expect(PiChatService.reviewOutcome(lastStopReason: reason) == "completed")
+                #expect(AgentLearningEngine.reviewOutcome(lastStopReason: reason) == "completed")
             }
         }
 
         @Test func rangeThatKeepsFailingIsSkippedAfterTheLimit() async throws {
             let fixture = try Fixture()
             try fixture.say("poison")
-            for attempt in 1 ... PiChatService.reviewFailureLimit {
+            for attempt in 1 ... AgentLearningStore.reviewFailureLimit {
                 try await fixture.enqueue()
                 let review = try #require(try await fixture.open("memory"), "attempt \(attempt)")
                 #expect(review.snapshot.contains("poison"))
-                try await fixture.chat.finishReview(review, status: "failed")
+                try await fixture.chat.learning.finishReview(review, status: "failed")
             }
             try fixture.say("later-item")
             try await fixture.enqueue()
@@ -142,12 +146,12 @@
         @Test(arguments: AgentLearningSettings.ReviewKind.allCases)
         func growingFailedRangesSkipOnlyItemsWithThreeAttempts(kind: AgentLearningSettings.ReviewKind) async throws {
             let fixture = try Fixture()
-            for attempt in 0 ..< PiChatService.reviewFailureLimit {
+            for attempt in 0 ..< AgentLearningStore.reviewFailureLimit {
                 try fixture.say("attempt-\(attempt)")
                 try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
                 let review = try #require(try await fixture.open(kind.rawValue))
                 #expect(review.throughSeq == Int64(attempt))
-                try await fixture.chat.finishReview(review, status: "failed")
+                try await fixture.chat.learning.finishReview(review, status: "failed")
             }
             try fixture.say("new-item")
             try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
@@ -156,7 +160,7 @@
             #expect(!next.snapshot.contains("attempt-0"))
             #expect(next.snapshot.contains("attempt-1") && next.snapshot.contains("attempt-2") && next.snapshot.contains("new-item"))
 
-            try await fixture.chat.finishReview(next, status: "failed")
+            try await fixture.chat.learning.finishReview(next, status: "failed")
             try await fixture.enqueue(memory: kind == .memory, skill: kind == .skill)
             let later = try #require(try await fixture.open(kind.rawValue))
             #expect(try await fixture.position(kind) == 1)
@@ -165,13 +169,13 @@
 
         @Test func limitCutsTheRangeAndKeepsTheCountDue() async throws {
             let fixture = try Fixture()
-            let half = String(repeating: "a", count: PiChatService.reviewSnapshotCharacterLimit * 6 / 10)
+            let half = String(repeating: "a", count: AgentLearningStore.reviewSnapshotCharacterLimit * 6 / 10)
             try fixture.say(half + "ITEM_ONE", half + "ITEM_TWO")
             try await fixture.enqueue()
             let review = try #require(try await fixture.open("memory"))
             #expect(review.snapshot.contains("ITEM_ONE") && !review.snapshot.contains("ITEM_TWO") && review.throughSeq == 0)
             #expect(try await fixture.counter(.memory) == 10)
-            try await fixture.chat.finishReview(review, status: "completed")
+            try await fixture.chat.learning.finishReview(review, status: "completed")
             try await fixture.chat.enqueueReview(fixture.run, account: fixture.account)
             let rest = try #require(try await fixture.open("memory"))
             #expect(rest.snapshot.contains("ITEM_TWO") && rest.throughSeq == 1)
@@ -185,9 +189,9 @@
                 ChatThreadRecord(id: thread, accountID: "local", title: "test", createdAt: .now, updatedAt: .now),
                 items: [.object(["type": .string("message"), "role": .string("user"), "content": .string(String(repeating: "x", count: 50))])]
             )
-            let range = try store.dbQueue.read { try PiChatService.reviewConversation(threadID: thread, after: -1, limit: 20, db: $0) }
+            let range = try store.dbQueue.read { try AgentLearningStore.reviewConversation(threadID: thread, after: -1, limit: 20, db: $0) }
             #expect(range?.throughSeq == 0 && range?.isComplete == true)
-            #expect(try store.dbQueue.read { try PiChatService.reviewConversation(threadID: thread, after: 0, db: $0) } == nil)
+            #expect(try store.dbQueue.read { try AgentLearningStore.reviewConversation(threadID: thread, after: 0, db: $0) } == nil)
         }
     }
 #endif

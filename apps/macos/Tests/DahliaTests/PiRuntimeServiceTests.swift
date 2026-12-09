@@ -1,7 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 import os
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -368,7 +371,7 @@ import os
         func aProviderChangeDuringChildStartupClosesAndRetriesTheLaunch() async throws {
             let firstID = UUID.v7()
             let secondID = UUID.v7()
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: firstID, workspaceURL: #require(URL(string: "https://first.example"))),
                 .init(id: secondID, workspaceURL: #require(URL(string: "https://second.example"))),
             ]) {
@@ -382,12 +385,12 @@ import os
                     transports.append(transport)
                     return transport
                 }
-                pi.contextStore.apply(providers: [.databricks(connectionID: firstID)])
+                pi.contextStore.apply(providers: [.databricks(connectionID: firstID)], directory: pi.service.directory)
                 let startup = Task { try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL)) }
                 let first = await transports.transport(at: 0)
                 let ready = await first.command("get_state")
                 pi.contextStore.beginActivation()
-                pi.contextStore.apply(providers: [.databricks(connectionID: secondID)])
+                pi.contextStore.apply(providers: [.databricks(connectionID: secondID)], directory: pi.service.directory)
                 try await first.emit(TestPiTransport.response(id: #require(ready["id"])))
                 let connection = try await startup.value
                 #expect(await first.isClosed)
@@ -400,6 +403,29 @@ import os
                 #expect(response["cancelled"] != .bool(true))
                 #expect(resolved.all == [.databricks(connectionID: secondID)])
                 await pi.service.close(connection)
+            }
+        }
+
+        @Test
+        func repeatedProviderChangesStopAfterThreeClosedLaunches() async throws {
+            let transports = TestPiTransportLog()
+            let pi = TestPiRuntime { _ in
+                let transport = TestPiTransport(delaysStartup: true)
+                transports.append(transport)
+                return transport
+            }
+            let startup = Task { try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL)) }
+            for index in 0 ..< 3 {
+                let transport = await transports.transport(at: index)
+                let ready = await transport.command("get_state")
+                pi.contextStore.beginActivation()
+                pi.contextStore.apply(providers: [], directory: pi.service.directory)
+                try await transport.emit(TestPiTransport.response(id: #require(ready["id"])))
+            }
+            await #expect(throws: AIConfigurationError.accountNotReady) { try await startup.value }
+            #expect(transports.all.count == 3)
+            for transport in transports.all {
+                #expect(await transport.isClosed)
             }
         }
 
@@ -465,7 +491,7 @@ import os
             let oldID = UUID.v7()
             let newID = UUID.v7()
             let resolved = ResolvedAccounts()
-            try await ProviderAccountDirectory.$connections.withValue([.init(id: oldID, workspaceURL: workspaceURL)]) {
+            try await TestProviderAccounts.$connections.withValue([.init(id: oldID, workspaceURL: workspaceURL)]) {
                 let transports = TestPiTransportLog()
                 let pi = TestPiRuntime(tokenResolver: { account in
                     resolved.append(account)
@@ -477,8 +503,9 @@ import os
                 }
                 let connection = try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL))
                 let transport = await transports.transport(at: 0)
-                try await ProviderAccountDirectory.$connections.withValue([.init(id: newID, workspaceURL: workspaceURL)]) {
-                    pi.contextStore.apply(providers: [.databricks(connectionID: newID)])
+                try await TestProviderAccounts.$connections.withValue([.init(id: newID, workspaceURL: workspaceURL)]) {
+                    pi.service.directory.setDatabricksConnections([.init(id: newID, host: workspaceURL.absoluteString)])
+                    pi.contextStore.apply(providers: [.databricks(connectionID: newID)], directory: pi.service.directory)
                     await transport.emit(TestPiTransport.bridgeRequest(
                         id: "retired",
                         method: "token",
@@ -490,7 +517,11 @@ import os
                     await pi.service.close(connection)
                     let replacement = try await pi.service.connect(.init(mode: .summary, cwd: pi.rootURL))
                     let fresh = await transports.transport(at: 1)
-                    await fresh.emit(TestPiTransport.bridgeRequest(id: "current", method: "token", payload: .object(["provider": .string(providerID)])))
+                    await fresh.emit(TestPiTransport.bridgeRequest(
+                        id: "current",
+                        method: "token",
+                        payload: .object(["provider": .string(providerID)])
+                    ))
                     _ = await fresh.command("extension_ui_response")
                     #expect(resolved.all == [.databricks(connectionID: newID)])
                     await pi.service.close(replacement)
@@ -822,7 +853,8 @@ import os
                 inputs: [],
                 outputSchema: Data()
             )
-            #expect(try PiRuntimeService.resolvedModel(for: request, in: listed).model == "own.cloud.databricks.com/system.ai.claude-sonnet-5-5")
+            #expect(try PiRuntimeService.resolvedModel(for: request, in: listed, directory: TestProviderAccounts.directory)
+                .model == "own.cloud.databricks.com/system.ai.claude-sonnet-5-5")
         }
 
         @Test

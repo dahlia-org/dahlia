@@ -1,5 +1,8 @@
+import DahliaStorage
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Darwin
     import Foundation
     import GRDB
@@ -73,7 +76,7 @@
                     mimeType: "image/png"
                 ).insertLegacyForTesting(db)
             }
-            let broker = DahliaImageBrokerServer(dbQueue: db.dbQueue, helperURL: brokerTestExecutableURL())
+            let broker = DahliaImageBrokerServer(dbQueue: AppDataStore(writer: db.dbQueue), helperURL: brokerTestExecutableURL())
             try broker.start(socketURL: socket)
             defer { broker.stop() }
             let valid = DahliaImageBrokerProtocol.Request(workspaceId: workspace.id, meetingId: meeting.id, screenshotId: imageId)

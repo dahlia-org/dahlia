@@ -1,6 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -200,7 +204,7 @@ import Foundation
                 await waitUntil { session.activeTurnID != nil }
             }
             session.draft = "/compact include this picture"
-            await session.addImageData([try testPNGData()])
+            try await session.addImageData([testPNGData()])
             let images = session.attachedImages
             session.sendDraft()
             #expect(!session.canSend)
@@ -216,7 +220,7 @@ import Foundation
         }
 
         @Test
-        func queuedCompactWithImagesRemainsAvailableForEditing() async throws {
+        func queuedCompactWithImagesRemainsAvailableForEditing() async {
             let service = ImageChatService(supportsImages: true)
             let session = makeSession(service: service)
             await session.prepare()

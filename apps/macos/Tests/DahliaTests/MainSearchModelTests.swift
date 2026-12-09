@@ -1,6 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -8,6 +13,11 @@ import GRDB
     @MainActor
     @Suite(.serialized)
     struct MainSearchModelTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test(.timeLimit(.minutes(1)))
         func chatOnlyResultsAreSelectableAndClearWhenTheQueryChanges() async throws {
             let fixture = try MainSearchModelFixture()
@@ -27,10 +37,10 @@ import GRDB
                     items: [ChatHistoryCodec.user([.text("chatuniqueword")])]
                 )
             }.value
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "chatuniqueword"
             model.queryDidChange(using: sidebar)
@@ -71,7 +81,7 @@ import GRDB
             }.value
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             #expect(await pollUntil { !model.isLoadingChats && model.chats.count == 25 })
             // A turn in a Thread of the next page moves it to the top and shifts every offset by one.
@@ -91,7 +101,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             #expect(await pollUntil { !model.isLoading && !model.isProjectCatalogLoading })
 
@@ -115,7 +125,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
 
             model.present(using: sidebar)
             model.inputText = "Needle"
@@ -141,7 +151,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Needle"
             model.queryDidChange(using: sidebar)
@@ -164,7 +174,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Older"
             model.queryDidChange(using: sidebar)
@@ -185,7 +195,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "design token"
             model.queryDidChange(using: sidebar)
@@ -208,7 +218,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -228,7 +238,7 @@ import GRDB
                 sidebar.areSearchProjectsLoaded && sidebar.isProjectCatalogLoaded
             })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = #"project:"Needle project""#
             #expect(model.submit(using: sidebar))
@@ -247,7 +257,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -262,22 +272,22 @@ import GRDB
 
         @Test(.timeLimit(.minutes(1)))
         func rankingChangeRestartsMeetingPagination() async throws {
-            let originalPolicy = AppSettings.shared.meetingSearchRankingPolicy
-            defer { AppSettings.shared.meetingSearchRankingPolicy = originalPolicy }
-            AppSettings.shared.meetingSearchRankingPolicy = .standard
+            let originalPolicy = testSettings.meetingSearchRankingPolicy
+            defer { testSettings.meetingSearchRankingPolicy = originalPolicy }
+            testSettings.meetingSearchRankingPolicy = .standard
             let fixture = try MainSearchModelFixture()
             defer { fixture.stop() }
             try await fixture.insertMatchingMeetings(count: MainSearchDesign.meetingPageSize + 1)
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
             #expect(await pollUntil { !model.isLoading && model.meetings.count == MainSearchDesign.meetingPageSize })
 
-            AppSettings.shared.meetingSearchRankingPolicy = .standard.settingWeight(3, for: .summary)
+            testSettings.meetingSearchRankingPolicy = .standard.settingWeight(3, for: .summary)
             model.loadMore(using: sidebar)
 
             #expect(await pollUntil { !model.isLoading })
@@ -292,7 +302,7 @@ import GRDB
             try await fixture.insertMatchingMeetings(count: 51)
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -314,7 +324,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             #expect(await pollUntil { !model.isLoading })
             #expect(!model.hasResults)
@@ -336,7 +346,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.areSearchProjectsLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = #"project:"Needle project""#
             #expect(model.submit(using: sidebar))
@@ -362,7 +372,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -383,7 +393,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -410,7 +420,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -439,7 +449,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(await pollUntil { sidebar.isProjectCatalogLoaded })
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = "Planning"
             model.queryDidChange(using: sidebar)
@@ -462,7 +472,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             #expect(model.isProjectCatalogLoading)
             #expect(model.projects.isEmpty)
@@ -483,7 +493,7 @@ import GRDB
             let sidebar = fixture.makeSidebarViewModel()
             defer { sidebar.setAppDatabase(nil) }
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = #"project:"Needle project""#
 
@@ -506,7 +516,7 @@ import GRDB
             defer { sidebar.setAppDatabase(nil) }
             #expect(!sidebar.areSearchProjectsLoaded)
 
-            let model = MainSearchModel()
+            let model = MainSearchModel(settings: testSettings)
             model.present(using: sidebar)
             model.inputText = #"project:"Needle project""#
             model.queryDidChange(using: sidebar)
@@ -523,10 +533,15 @@ import GRDB
     @MainActor
     private final class MainSearchModelFixture {
         let manager: AppDatabaseManager
+        let searchIndexer: BackgroundJobWorker
         let workspace: WorkspaceRecord
 
         init() throws {
             manager = try AppDatabaseManager(path: ":memory:")
+            searchIndexer = BackgroundJobWorker(
+                dbQueue: manager.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let workspaceURL = URL.temporaryDirectory
                 .appending(path: "dahlia-main-search-\(UUID.v7())", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
@@ -569,7 +584,7 @@ import GRDB
                     )
                 }
             }
-            await manager.searchIndexer.drain()
+            await searchIndexer.drain()
         }
 
         func insertSearchContent() async throws {
@@ -587,7 +602,7 @@ import GRDB
                 try Self.insertMeeting(workspaceID: workspaceID, name: "Needle meeting", projectID: projectID, in: db)
                 try Self.insertMeeting(workspaceID: workspaceID, name: "Older meeting", in: db)
             }
-            await manager.searchIndexer.drain()
+            await searchIndexer.drain()
         }
 
         func insertIndexedScreenshot(text: String) async throws -> (screenshotID: UUID, meetingID: UUID) {
@@ -646,7 +661,7 @@ import GRDB
                     try Self.insertMeeting(workspaceID: workspaceID, name: "Planning \(index)", in: db)
                 }
             }
-            await manager.searchIndexer.drain()
+            await searchIndexer.drain()
         }
 
         func insertMatchingProjects(count: Int) async throws {
@@ -663,7 +678,7 @@ import GRDB
                     ).insert(db)
                 }
             }
-            await manager.searchIndexer.drain()
+            await searchIndexer.drain()
         }
 
         func stop() {

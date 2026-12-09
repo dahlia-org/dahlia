@@ -25,13 +25,13 @@ This file applies under `apps/macos/Sources/Dahlia/`. Changes under `Database/` 
 - Audio frames, finalized data, and recording ranges are never silently dropped. Queue overflow or persistence failure must surface as failure.
 - `TranscriptStore` is a bounded, reloadable UI projection. Complete-transcript consumers read SQLite off MainActor.
 - Normal stop drains capture, recognition, the event pipeline, and persistence in the documented order.
-- `CaptionViewModel` owns requests and UI state, not AVFoundation or Speech runtime resources.
+- `RecordingStore` owns recording requests and stop coordination, not AVFoundation or Speech runtime resources. `MeetingDetailStore`, `BatchTranscriptionStore`, `SummaryWorkflowStore`, `ScreenshotCaptureStore`, and `MeetingNotesStore` own their feature state; views observe the feature they render.
 - Feature code emits only typed `UsageTelemetryEvent` values. Never import a telemetry SDK outside its adapter, send content/free text/identifiers, or emit from per-frame, token, or segment paths.
 - Telemetry is lossy projection work: never await delivery, add an app-owned retry or durable queue, or include it in recording and persistence drain order.
 
 ## Concurrency
 
-- Isolate UI-exposed state, view models, stores, and repositories to `@MainActor`.
+- Isolate UI-exposed state, view models, and feature stores to `@MainActor`. Domain read/write stores are Sendable values; keep their database work off MainActor.
 - Keep small, bounded, in-memory work synchronous. Do not add `async` or an actor only because an API might become expensive later.
 - Move database, disk, network, synchronous OS queries, and input-sized decode or parsing work off MainActor through an owned service or worker.
 - Actors own long-lived mutable runtimes and ordering. They are not dedicated threads or priority queues; do not serialize unrelated priority classes through one actor.
@@ -60,7 +60,7 @@ for continuous progress and latest-wins for replaceable projections. Never drop 
   Appearance text size setting (`DahliaTypography.baseSize`, default 14 pt), so measure from the styles instead of assuming 14 pt. Do not add other size
   scales or font-size settings without product approval.
 - Apply `.font(.dahliaBody)` directly to picker option text as well as its container; native menu pickers can otherwise render the selected title at the system default size.
-- Add UI strings as computed properties in `Utilities/L10n.swift`, then add the same key to both `Resources/ja.lproj` and `Resources/en.lproj`. Japanese is the primary localization.
+- Add UI strings as computed properties in the feature-specific `../DahliaFoundation/L10n+*.swift` extension, then add the same key to both `../DahliaFoundation/Resources/ja.lproj` and `../DahliaFoundation/Resources/en.lproj`. Japanese is the primary localization.
 - Settings screens use `Form` with `.formStyle(.grouped)`, `Section`, `LabeledContent`, and standard controls. Do not add custom cards, custom rows, or fixed-width control frames. Use `.toggleStyle(.dahliaSwitch)` for toggles (the app-accent switch with a round knob) and `.toggleStyle(.dahliaCheckbox)` for multiple selection. Buttons without their own style get `.dahlia()` from `.dahliaAppearance()`; give default actions `.dahlia(.primary)`. Do not use `.bordered` or `.borderedProminent`.
 
 ### Interaction Conventions

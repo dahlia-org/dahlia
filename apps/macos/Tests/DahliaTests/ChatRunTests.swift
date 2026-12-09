@@ -1,5 +1,9 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
@@ -191,6 +195,52 @@
             #expect(restored.requestedByRunID == nil)
             try AppDatabaseManager.migrator.migrate(queue)
             #expect(try store.thread(id: target.id, accountID: "local").title == target.title)
+        }
+
+        @Test func finishingRunCommitsMessagesThreadAndRunTogether() throws {
+            let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
+            let target = thread()
+            try store.createThread(target)
+            let queued = try store.enqueueRun(run(target: target.id))
+            try store.setRunStatus(queued.id, status: "running")
+            try store.updateThread(id: target.id, status: "running")
+            let pending = JSONValue.object(["type": .string("message"), "role": .string("user"), "content": .string("Follow up")])
+            try store.dbQueue.write {
+                try $0.execute(sql: """
+                CREATE TRIGGER reject_run_completion BEFORE UPDATE OF status ON chat_runs
+                WHEN NEW.status = 'completed' BEGIN SELECT RAISE(ABORT, 'injected failure'); END
+                """)
+            }
+            #expect(throws: (any Error).self) {
+                try store.finishRun(queued.id, threadID: target.id, status: "completed", undelivered: [pending])
+            }
+            #expect(try store.listItems(threadID: target.id).isEmpty)
+            #expect(try store.thread(id: target.id, accountID: "local").status == "running")
+            #expect(try store.run(id: queued.id)?.status == "running")
+            #expect(try store.run(id: queued.id)?.input == "Do work")
+            try store.dbQueue.write { try $0.execute(sql: "DROP TRIGGER reject_run_completion") }
+            try store.finishRun(queued.id, threadID: target.id, status: "completed", undelivered: [pending])
+            let saved = try #require(try store.listItems(threadID: target.id).first)
+            #expect(try JSONDecoder().decode(JSONValue.self, from: Data(saved.data.utf8)) == pending)
+            #expect(saved.runID == queued.id)
+            #expect(try store.thread(id: target.id, accountID: "local").status == "idle")
+            #expect(try store.run(id: queued.id)?.status == "completed")
+            #expect(try store.run(id: queued.id)?.input.isEmpty == true)
+            #expect(try store.run(id: queued.id)?.completedAt != nil)
+        }
+
+        @Test func finishingRunRejectsAnUnrelatedThread() throws {
+            let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
+            let target = thread()
+            let unrelated = thread()
+            try store.createThread(target)
+            try store.createThread(unrelated)
+            let queued = try store.enqueueRun(run(target: target.id))
+            #expect(throws: PiRuntimeError.self) {
+                try store.finishRun(queued.id, threadID: unrelated.id, status: "completed")
+            }
+            #expect(try store.run(id: queued.id)?.status == "queued")
+            #expect(try store.thread(id: unrelated.id, accountID: "local").status == "idle")
         }
 
         @Test func runTimesStartAtClaimAndStayFixedAfterCompletion() throws {
@@ -429,7 +479,10 @@
             manual.input = try ChatHistoryCodec.encodeInputs([.text("Work")])
             try store.dbQueue.write { db in
                 let operation = failingTable == "chat_items" ? "INSERT" : "UPDATE"
-                try db.execute(sql: "CREATE TRIGGER fail_opening BEFORE \(operation) ON \(failingTable) BEGIN SELECT RAISE(ABORT, 'opening failed'); END")
+                try db
+                    .execute(
+                        sql: "CREATE TRIGGER fail_opening BEFORE \(operation) ON \(failingTable) BEGIN SELECT RAISE(ABORT, 'opening failed'); END"
+                    )
             }
             #expect(throws: (any Error).self) { try store.beginUserRun(manual, message: ChatHistoryCodec.user([.text("Work")])) }
             #expect(try store.run(id: manual.id) == nil)
@@ -592,6 +645,48 @@
             try store.recoverInterruptedThreads(continuing: true)
             #expect(try store.queuedRuns(accountID: "local").allSatisfy { $0.origin != "restart" })
             #expect(try store.run(id: delegated.id)?.status == "interrupted")
+        }
+
+        @Test func taskHandoffResolvesWorkerPolicyAndDoesNotRepeatOnRetry() throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let store = ChatThreadStore(dbQueue: db)
+            let caller = thread(), target = thread()
+            try store.createThread(caller)
+            try store.createThread(target)
+            let agent = AgentRecord(
+                id: UUID.v7().uuidString, name: "Agent", directory: "agent", avatar: "mascot:default", color: "#112233",
+                threadID: caller.id, settings: .init(workerApprovalMethod: .autoReview), createdAt: .now, updatedAt: .now
+            )
+            try db.write { try agent.insert($0) }
+            let handoff = AgentTaskHandoff.open(agentID: agent.id, title: "Task", instructions: "Do work", eventIDs: [])
+            let request = run(target: target.id, requester: caller.id, key: "once")
+            let accepted = try store.enqueueWorkerRun(request, requesterID: caller.id, handoff: handoff)
+            #expect(accepted.approvalMethod == ChatApprovalMethod.autoReview.rawValue)
+            #expect(try AgentDirectoryStore(database: db).workerApprovalMethod(requester: caller.id, thread: target.id) == .autoReview)
+            let repeated = try store.enqueueWorkerRun(request, requesterID: caller.id, handoff: handoff)
+            #expect(repeated.id == accepted.id)
+            #expect(try db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM agent_tasks WHERE threadID=?", arguments: [target.id]) } == 1)
+        }
+
+        @Test func failedTaskHandoffRollsBackRunAndIdleLaunchRetryKeys() throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let store = ChatThreadStore(dbQueue: db)
+            let caller = thread(), target = thread()
+            try store.createThread(caller)
+            try store.createThread(target)
+            let handoff = AgentTaskHandoff.open(agentID: "missing-agent", title: "Task", instructions: "Do work", eventIDs: [])
+            let request = run(target: target.id, requester: caller.id, key: "run")
+            #expect(throws: (any Error).self) {
+                try store.enqueueWorkerRun(request, requesterID: caller.id, handoff: handoff)
+            }
+            #expect(try store.run(id: request.id) == nil)
+            #expect(try store.requestedRun(requesterID: caller.id, rootRunID: request.rootRunID, clientRequestID: "run") == nil)
+            #expect(throws: (any Error).self) {
+                try store.recordIdleLaunch(
+                    threadID: target.id, requesterID: caller.id, rootRunID: request.rootRunID, clientRequestID: "idle", handoff: handoff
+                )
+            }
+            #expect(try store.idleLaunch(requesterID: caller.id, rootRunID: request.rootRunID, clientRequestID: "idle") == nil)
         }
 
         @Test func idleLaunchKeysSurviveReloadAndStayWithinTheirRequesterAndRoot() throws {

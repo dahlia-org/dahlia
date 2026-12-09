@@ -203,7 +203,8 @@ sequenceDiagram
     DB-->>Persist: commit
 ```
 
-`TranscriptionEventPipeline.enqueue` は、確定イベントについて suspension より前に persistence lane への ingress を確定する。
+`TranscriptionEventPipeline.enqueue` は、確定イベントについて容量不足時だけ durable worker の進行を待ち、
+UI / observer の suspension より前に persistence lane への ingress を確定する。
 その後に UI と optional observer を処理するため、MainActor または字幕 consumer の停止が SQLite への進行を直接待たせない。
 
 ライブ字幕の音源設定は `LiveCaptionStore` からオーバーレイ payload を作る際の表示フィルタである。既定では
@@ -317,22 +318,22 @@ sequenceDiagram
 | crash 中の partial／finalizing CAF | 既存 ready segment を変更しない | startup reconciler が DB state と file を照合 |
 | ready CAF の missing／mismatch | 自動再作成、上書き、削除をしない | `failed` と reconciliation issue を記録 |
 
-現在、realtime transcript persistence backlog の上限と overload policy は計測後に決める未解決事項である。
-この gap を「無制限で安全」または「UI と同様に破棄可能」と解釈しない。最新の状態は
-[`ARCHITECTURE.md` の Conformance Status](../../ARCHITECTURE.md#conformance-status) を参照する。
+realtime transcript の ingress と retry backlog は、それぞれ 4,096 event / UTF-8 text 8 MiB とする。
+単一の巨大 event は単独で受け付け、本文を捨てずに保存する。満杯時は producer を待たせ、音声 writer は独立して進む。
+停止は受付待機を含めて drain する。予算と停止契約は [実行コンテキスト](../spec/desktop/concurrency-and-projection.md#確定イベントの-backlog) を参照する。
 
 ## 実装を追う
 
 | Question | Start here |
 | --- | --- |
-| どの組み合わせで recognition／recording を作るか | [`TranscriptionSessionPlan`](../../apps/macos/Sources/Dahlia/Models/TranscriptionSessionPlan.swift) |
-| capture buffer をどこへ分配するか | [`AudioSourcePipeline`](../../apps/macos/Sources/Dahlia/Audio/AudioSourcePipeline.swift)、[`AudioFrameRouter`](../../apps/macos/Sources/Dahlia/Audio/AudioFrameRouter.swift) |
-| audio queue と segment rotation はどう動くか | [`SegmentedAudioSourceWriter`](../../apps/macos/Sources/Dahlia/Audio/SegmentedAudioSourceWriter.swift) |
-| segment をいつ ready にするか | [`RecordingAudioStore`](../../apps/macos/Sources/Dahlia/Services/RecordingAudioStore.swift) |
-| capture／recognition／writer の lifecycle を誰が所有するか | [`RecordingSessionController`](../../apps/macos/Sources/Dahlia/Services/RecordingSessionController.swift) |
-| UI と persistence をどう分離するか | [`TranscriptionEventPipeline`](../../apps/macos/Sources/Dahlia/Services/TranscriptionEventPipeline.swift) |
-| realtime transcript をいつ commit するか | [`TranscriptPersistenceWriter`](../../apps/macos/Sources/Dahlia/Services/TranscriptPersistenceWriter.swift) |
-| batch transcript をいつ一式反映するか | [`BatchTranscriptionCoordinator`](../../apps/macos/Sources/Dahlia/Services/BatchTranscriptionCoordinator.swift)、[`BatchTranscriptionPersistence`](../../apps/macos/Sources/Dahlia/Services/BatchTranscriptionPersistence.swift) |
+| どの組み合わせで recognition／recording を作るか | [`TranscriptionSessionPlan`](../../apps/macos/Sources/DahliaFoundation/TranscriptionSessionPlan.swift) |
+| capture buffer をどこへ分配するか | [`AudioSourcePipeline`](../../apps/macos/Sources/DahliaCapture/Audio/AudioSourcePipeline.swift)、[`AudioFrameRouter`](../../apps/macos/Sources/DahliaCapture/Audio/AudioFrameRouter.swift) |
+| audio queue と segment rotation はどう動くか | [`SegmentedAudioSourceWriter`](../../apps/macos/Sources/DahliaCapture/Audio/SegmentedAudioSourceWriter.swift) |
+| segment をいつ ready にするか | [`RecordingAudioStore`](../../apps/macos/Sources/DahliaRecordingWorkflow/RecordingAudioStore.swift) |
+| capture／recognition／writer の lifecycle を誰が所有するか | [`RecordingSessionController`](../../apps/macos/Sources/DahliaCapture/Services/RecordingSessionController.swift) |
+| UI と persistence をどう分離するか | [`TranscriptionEventPipeline`](../../apps/macos/Sources/DahliaCapture/Services/TranscriptionEventPipeline.swift) |
+| realtime transcript をいつ commit するか | [`TranscriptPersistenceWriter`](../../apps/macos/Sources/DahliaRecordingWorkflow/TranscriptPersistenceWriter.swift) |
+| batch transcript をいつ一式反映するか | [`BatchTranscriptionCoordinator`](../../apps/macos/Sources/DahliaRecordingWorkflow/BatchTranscriptionCoordinator.swift)、[`BatchTranscriptionPersistence`](../../apps/macos/Sources/DahliaDomain/BatchTranscriptionPersistence.swift) |
 
 ## 文書の更新条件
 
@@ -366,4 +367,4 @@ Segment の `startedAt` / `endedAt` は発話の絶対日時であり、ライ�
 
 既存 Desktop segment の `createdAt` は合意したミーティング終了時刻で補完する。終了済み録音 session の最後の `endedAt` を優先し、なければ録音開始と duration から求める。未終了 session がある場合や終了時刻が不明な場合は NULL のままにする。元の発話時刻、session 対応、累積 offset、録音データ、本文、未送信操作を保全する前進 migration とする。
 
-Transcript の `status` は保存しない。`endedAt` があれば `ended`、それ以外は最新の既知の segment `createdAt` から5分以内（境界を含む）を `active`、それより後を `inactive`、作成日時がなければ `unknown` とする。5分は通常の発話間隔や送信遅延を許容する活動推定の窓で、[共通定義](../../apps/macos/Sources/DahliaRuntimeSupport/Resources/TranscriptPolicy.json)を Server / Web / Desktop で使う。 Server / Web は配布内の `apps/server/src/sync/transcript-policy.json` を読み、Desktop resource との一致をテストする。終了は成功を、活動推定は録音・接続の継続や異常終了を意味しない。Web は時刻境界でも表示を再計算し、Desktop / MCP は読み取り時に再計算する。
+Transcript の `status` は保存しない。`endedAt` があれば `ended`、それ以外は最新の既知の segment `createdAt` から5分以内（境界を含む）を `active`、それより後を `inactive`、作成日時がなければ `unknown` とする。5分は通常の発話間隔や送信遅延を許容する活動推定の窓で、[共通定義](../../apps/macos/Sources/DahliaFoundation/Resources/TranscriptPolicy.json)を Server / Web / Desktop で使う。 Server / Web は配布内の `apps/server/src/sync/transcript-policy.json` を読み、Desktop resource との一致をテストする。終了は成功を、活動推定は録音・接続の継続や異常終了を意味しない。Web は時刻境界でも表示を再計算し、Desktop / MCP は読み取り時に再計算する。

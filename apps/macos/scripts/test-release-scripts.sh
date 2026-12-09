@@ -545,7 +545,8 @@ test_telemetrydeck_adapter_allowlist() {
     local adapter_path="${TEST_DIR}/TelemetryDeckClient.swift"
 
     printf '%s\n' \
-        'await Task.detached(priority: .utility) {' \
+        'await Task(priority: .utility) {' \
+        '@concurrent' \
         'let configuration = TelemetryDeck.Config(appID: appID)' \
         'configuration.testMode = testMode' \
         'configuration.defaultParameters = { ["runtime": "app"] }' \
@@ -553,11 +554,15 @@ test_telemetrydeck_adapter_allowlist() {
         'TelemetryDeck.signal(name, parameters: parameters, floatValue: floatValue)' > "$adapter_path"
     validate_telemetrydeck_adapter "$adapter_path" "app"
 
+    sed '/@concurrent/d' "$adapter_path" > "${adapter_path}.no-concurrent"
+    expect_failure validate_telemetrydeck_adapter "${adapter_path}.no-concurrent" "app"
+
     printf '%s\n' 'TelemetryDeck.updateDefaultUserID(to: userID)' >> "$adapter_path"
     expect_failure validate_telemetrydeck_adapter "$adapter_path" "app"
 
     printf '%s\n' \
-        'await Task.detached(priority: .utility) {' \
+        'await Task(priority: .utility) {' \
+        '@concurrent' \
         'let configuration = TelemetryDeck.Config(appID: appID)' \
         'configuration.testMode = testMode' \
         'configuration.defaultParameters = parameters' \

@@ -1,7 +1,10 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -23,13 +26,13 @@ import GRDB
                 let service = BackupService(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "source"))
                 return try await (database, first, second, service.createGeneration(workspaceIds: [first.id]))
             }.value
-            let model = BackupSettingsViewModel(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "target"))
+            let model = BackupSettingsViewModel(dbQueue: database.dataStore, applicationSupportURL: root.appending(path: "target"))
             let account = ProviderAccount.google(connectionID: .v7())
             let repository = try await providerSettingsRepository(accounts: [account])
             let suite = "BackupAdmission.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let storage = BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { _ in nil }
+            let storage = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in nil }
             storage.select(account)
             #expect(await pollUntil { !storage.isBusy && storage.errorMessage != nil })
             let release = DispatchSemaphore(value: 0)
@@ -76,7 +79,7 @@ import GRDB
                 let service = BackupService(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "source"))
                 return try await (database, service.createGeneration(workspaceIds: [workspace.id]))
             }.value
-            let model = BackupSettingsViewModel(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "target"))
+            let model = BackupSettingsViewModel(dbQueue: database.dataStore, applicationSupportURL: root.appending(path: "target"))
             let imported = try #require(await model.importBackup(from: source.fileURL, transferCopy: transferCopy))
             #expect(model.generations.count == (transferCopy ? 0 : 1))
             #expect(imported.fileURL.deletingLastPathComponent().lastPathComponent
@@ -94,7 +97,7 @@ import GRDB
                 let service = BackupService(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "source"))
                 return try await (database, service.createGeneration(workspaceIds: [workspace.id]))
             }.value
-            let model = BackupSettingsViewModel(dbQueue: database.dbQueue, applicationSupportURL: root.appending(path: "target"))
+            let model = BackupSettingsViewModel(dbQueue: database.dataStore, applicationSupportURL: root.appending(path: "target"))
             let service = try #require(model.backupService)
             let generation = try await service.importGeneration(from: source.fileURL, transferCopy: transferCopy)
             let revision = model.restoreRevision

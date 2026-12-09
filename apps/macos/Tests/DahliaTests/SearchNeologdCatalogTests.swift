@@ -1,7 +1,9 @@
-import DahliaMeetingAccess
+import DahliaFoundation
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

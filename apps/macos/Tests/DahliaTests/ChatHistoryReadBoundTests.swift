@@ -1,10 +1,14 @@
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import SQLite3
     import Testing
     @testable import Dahlia
+    @testable import DahliaAI
+    @testable import DahliaUI
 
     /// Reads that run on every turn or review must cost the same in a thread ten times longer.
     /// `EXPLAIN QUERY PLAN` cannot show this: `SEARCH … (threadID=?)` still walks every item of that thread.
@@ -70,12 +74,12 @@
                 let database = try AppDatabaseManager(path: ":memory:")
                 let account = "optimizer-\(UUID())"
                 try await Self.insertThread(database.dbQueue, id: UUID.v7().uuidString, account: account, messages: messages, trailing: trailing)
-                let chat = PiChatService(historyStore: ChatThreadStore(dbQueue: database.dbQueue))
+                let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: ChatThreadStore(dbQueue: database.dbQueue))
                 var pairs: [JSONValue] = []
                 try await counts.append(Self.instructions(database.dbQueue) {
-                    pairs = try await chat.recentRequests(account: account, excluding: "other")
+                    pairs = try await chat.learning.recentRequests(account: account, excluding: "other")
                 })
-                #expect(pairs.count == PiChatService.optimizerMessageLimit)
+                #expect(pairs.count == AgentLearningStore.optimizerMessageLimit)
                 let newest = pairs.first?.objectValue
                 #expect(newest?["task_input"]?.stringValue?.hasPrefix("message \(messages - 2) ") == true)
                 #expect(newest?["assistant_response"]?.stringValue?.hasPrefix("message \(messages - 1) ") == true)
@@ -87,7 +91,7 @@
         @Test func optimizerMaterializesOnlyTheGlobalMessageWindow() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let account = "optimizer-payload-\(UUID())"
-            let limit = PiChatService.optimizerMessageLimit * 4
+            let limit = AgentLearningStore.optimizerMessageLimit * 4
             for _ in 0 ..< 3 {
                 let thread = UUID.v7().uuidString
                 try await Self.insertThread(database.dbQueue, id: thread, account: account, messages: limit)
@@ -110,14 +114,14 @@
                     return 0
                 }, UnsafeMutableRawPointer(bitPattern: address))
             }
-            let chat = PiChatService(historyStore: ChatThreadStore(dbQueue: database.dbQueue))
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: ChatThreadStore(dbQueue: database.dbQueue))
             var pairs: [JSONValue] = []
             var failure: (any Error)?
-            do { pairs = try await chat.recentRequests(account: account, excluding: "other") } catch { failure = error }
+            do { pairs = try await chat.learning.recentRequests(account: account, excluding: "other") } catch { failure = error }
             try await database.dbQueue.writeWithoutTransaction { sqlite3_trace_v2($0.sqliteConnection, 0, nil, nil) }
             if let failure { throw failure }
             #expect(counter.pointee == limit)
-            #expect(pairs.count == PiChatService.optimizerMessageLimit)
+            #expect(pairs.count == AgentLearningStore.optimizerMessageLimit)
             #expect(pairs.first?.objectValue?["task_input"]?.stringValue?.hasPrefix("message \(limit - 2) ") == true)
             #expect(pairs.first?.objectValue?["assistant_response"]?.stringValue?.hasPrefix("message \(limit - 1) ") == true)
         }
@@ -149,11 +153,11 @@
                 let run = try await Self.insertThread(database.dbQueue, id: thread, account: account, messages: messages)
                 try await database.dbQueue.write { try $0.execute(sql: "UPDATE chat_threads SET memoryTurns=10 WHERE id=?", arguments: [thread]) }
                 let store = ChatThreadStore(dbQueue: database.dbQueue)
-                let chat = PiChatService(historyStore: store)
+                let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
                 let record = try #require(try store.run(id: run))
                 try await counts.append(Self.instructions(database.dbQueue) { try await chat.enqueueReview(record, account: account) })
                 let review = try #require(try await database.dbQueue.read { try AgentReviewRecord.fetchOne($0) })
-                #expect(review.snapshot.count < PiChatService.reviewSnapshotCharacterLimit * 2)
+                #expect(review.snapshot.count < AgentLearningStore.reviewSnapshotCharacterLimit * 2)
             }
             Self.expectFlat(counts[0], counts[1], "review snapshot")
         }
@@ -174,7 +178,7 @@
                     """, arguments: [failures, account, thread, Date.now])
                 }
                 let store = ChatThreadStore(dbQueue: database.dbQueue)
-                let chat = PiChatService(historyStore: store)
+                let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
                 let record = try #require(try store.run(id: run))
                 try await counts.append(Self.instructions(database.dbQueue) { try await chat.enqueueReview(record, account: account) })
                 let review = try #require(try await database.dbQueue.read {

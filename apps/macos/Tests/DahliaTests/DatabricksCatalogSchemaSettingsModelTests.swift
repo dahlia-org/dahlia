@@ -1,9 +1,13 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     private actor TestUnityCatalog: DatabricksUnityCatalogProviding {
         nonisolated let valid = Mutex(true)
@@ -42,16 +46,19 @@
     struct DatabricksCatalogSchemaSettingsModelTests {
         private let connection = DatabricksConnection(id: .v7(), host: "https://workspace.example")
 
-        private func model(_ client: TestUnityCatalog) async throws -> (DatabricksCatalogSchemaSettingsModel, MeetingRepository) {
+        private func model(_ client: TestUnityCatalog) async throws -> (DatabricksCatalogSchemaSettingsModel, ProviderSettingsFixture) {
             let repository = try await providerSettingsRepository(accounts: [.databricks(connectionID: connection.id)])
-            return (DatabricksCatalogSchemaSettingsModel(connection: connection, repository: repository, makeClient: { client }), repository)
+            return (
+                DatabricksCatalogSchemaSettingsModel(connection: connection, repository: repository.repository, makeClient: { client }),
+                repository
+            )
         }
 
         @Test
         func existingSelectionsAreRestoredAndOnlyExplicitSaveChangesTheAccount() async throws {
             let (model, repository) = try await model(TestUnityCatalog())
             let initial = try #require(DatabricksCatalogSchema("main.existing"))
-            try await DatabricksCatalogSchema.save(initial, connectionID: connection.id, repository: repository)
+            try await DatabricksCatalogSchema.save(initial, connectionID: connection.id, repository: repository.repository)
             await model.loadCatalogs()
             #expect(model.catalog == "main")
             #expect(!model.canSave)
@@ -60,12 +67,12 @@
             model.schema = "not-listed"
             #expect(!model.canSave)
             #expect(await !model.save())
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == initial)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == initial)
             model.schema = "existing"
             #expect(await model.save())
             #expect(await model.clear())
             #expect(!model.canClear)
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == nil)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == nil)
         }
 
         @Test
@@ -99,9 +106,10 @@
             #expect(model.createdSchema == "main.new_schema")
             #expect(await client.created.count == 1)
             #expect(await client.created.first?.1 == "main")
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == nil)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == nil)
             #expect(await model.save())
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository)?.description == "main.new_schema")
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository)?
+                .description == "main.new_schema")
         }
 
         @Test
@@ -142,14 +150,14 @@
             let client = TestUnityCatalog()
             let (model, repository) = try await model(client)
             let initial = try #require(DatabricksCatalogSchema("main.existing"))
-            try await DatabricksCatalogSchema.save(initial, connectionID: connection.id, repository: repository)
+            try await DatabricksCatalogSchema.save(initial, connectionID: connection.id, repository: repository.repository)
             await model.loadCatalogs()
             let error = URLError(.timedOut)
             await client.fail(error)
             await model.loadSchemas()
             #expect(model.errorMessage == error.localizedDescription)
             #expect(!model.isLoadingSchemas && !model.canSave)
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == initial)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == initial)
             await client.fail(nil)
             await model.loadCatalogs()
             await model.loadSchemas()
@@ -172,10 +180,11 @@
             }
             #expect(await !model.save())
             #expect(model.errorMessage != nil && !model.isSaving && model.canSave)
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == nil)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == nil)
             try await repository.dbQueue.write { try $0.execute(sql: "DROP TRIGGER reject_settings") }
             #expect(await model.save())
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository)?.description == "main.existing")
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository)?
+                .description == "main.existing")
         }
 
         @Test
@@ -189,7 +198,7 @@
             client.valid.withLock { $0 = false }
             #expect(await !model.save())
             #expect(model.errorMessage == L10n.databricksCatalogAccountChanged)
-            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository) == nil)
+            #expect(try await DatabricksCatalogSchema.load(connectionID: connection.id, repository: repository.repository) == nil)
         }
     }
 #endif

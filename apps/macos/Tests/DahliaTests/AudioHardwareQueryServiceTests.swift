@@ -1,8 +1,10 @@
+import DahliaCapture
 #if canImport(Testing)
     import CoreAudio
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AudioHardwareQueryServiceTests {
         @Test

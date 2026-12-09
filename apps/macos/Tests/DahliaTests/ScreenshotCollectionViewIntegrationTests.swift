@@ -1,13 +1,32 @@
 import AppKit
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import SwiftUI
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     extension ScreenshotCollectionViewTests {
+        @Test
+        func activationUsesInjectedModifierState() {
+            let meetingID = UUID.v7()
+            let screenshots = makeScreenshots(count: 1, meetingID: meetingID)
+            let selection = SelectionBox([])
+            let actions = CollectionActionRecorder()
+            let harness = ScreenshotCollectionHarness(parent: makeCollectionInput(
+                meetingID: meetingID, screenshots: screenshots, actionRecorder: actions,
+                selectionBox: selection, activationModifiers: .command
+            ))
+            harness.coordinator.activate(id: screenshots[0].id, previewImage: nil)
+            #expect(selection.isSelecting)
+            #expect(selection.value == [screenshots[0].id])
+            #expect(actions.openedScreenshot == nil)
+        }
+
         @Test
         func commandClickStartsSelectionAndTogglesIndividualScreenshots() {
             let meetingID = UUID.v7()
@@ -356,7 +375,8 @@ import SwiftUI
             actionRecorder: CollectionActionRecorder? = nil,
             selectionBox: SelectionBox? = nil,
             referencedScreenshotIDs: Set<UUID> = [],
-            isDeletionDisabled: Bool = false
+            isDeletionDisabled: Bool = false,
+            activationModifiers: NSEvent.ModifierFlags = []
         ) -> ScreenshotCollectionView {
             let selection = selectionBox ?? SelectionBox(selectedScreenshotIDs)
             return ScreenshotCollectionView(
@@ -375,7 +395,8 @@ import SwiftUI
                 ),
                 open: { screenshot, _ in actionRecorder?.openedScreenshot = screenshot },
                 download: { actionRecorder?.downloadedScreenshot = $0 },
-                delete: { actionRecorder?.deletedScreenshot = $0 }
+                delete: { actionRecorder?.deletedScreenshot = $0 },
+                activationModifiers: { activationModifiers }
             )
         }
 

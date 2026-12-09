@@ -1,10 +1,11 @@
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Testing
-    import DahliaMeetingAccess
     import WebKit
     @testable import Dahlia
+    @testable import DahliaDomain
 
     extension NativeUIInteractionTests {
         @MainActor
@@ -24,7 +25,8 @@
                         SlidesDeck.Page(id: UUID.v7(), revision: 1, body: .object(["title": .string(title)]))
                     }
                     harness.coordinator.parent = SlidesWebSurface(
-                        contentID: UUID.v7(), deck: SlidesDeck(title: title, header: .object([:]), pages: pages), onPage: { _, count in counts.append(count) }
+                        contentID: UUID.v7(), deck: SlidesDeck(title: title, header: .object([:]), pages: pages),
+                        onPage: { _, count in counts.append(count) }
                     )
                     harness.coordinator.send()
                 }
@@ -94,7 +96,11 @@
                 defer { harness.stop() }
                 #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
                 let first: [String: Any] = ["title": "One", "body": [["type": "card", "icon": "tabler:database", "title": "a", "text": "b"]]]
-                try await harness.apply(order: ["one", "two"], pages: [["id": "one", "body": first], ["id": "two", "body": ["title": "Two"]]], reset: true)
+                try await harness.apply(
+                    order: ["one", "two"],
+                    pages: [["id": "one", "body": first], ["id": "two", "body": ["title": "Two"]]],
+                    reset: true
+                )
                 #expect(try await harness.evaluate("""
                 [...document.querySelectorAll('#deck svg[data-kumu-id] image')].some((image) => image.getAttribute('href').startsWith('data:image/svg+xml,'))
                 """) as? Bool == true)
@@ -119,7 +125,9 @@
                 """)
                 #expect(await pollUntil { harness.pageIndex == 1 })
                 // The viewer's fullscreen button and F key need element fullscreen.
-                #expect(try await harness.evaluate("document.fullscreenEnabled && typeof document.getElementById('deck').requestFullscreen === 'function'") as? Bool == true)
+                #expect(try await harness
+                    .evaluate("document.fullscreenEnabled && typeof document.getElementById('deck').requestFullscreen === 'function'") as? Bool ==
+                    true)
             }
 
             @Test
@@ -133,7 +141,10 @@
                     order: ["one", target], pages: [["id": "one", "body": body], ["id": target, "body": ["title": "Destination"]]], reset: true
                 )
                 #expect(try await harness.evaluate("document.querySelectorAll('#deck svg[data-kumu-id] a').length") as? Int == 1)
-                _ = try await harness.evaluate("document.querySelector('#deck svg[data-kumu-id] a[href=\"#p2\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); true")
+                _ = try await harness
+                    .evaluate(
+                        "document.querySelector('#deck svg[data-kumu-id] a[href=\"#p2\"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); true"
+                    )
                 #expect(try await harness.evaluate("document.getElementById('deck').textContent.includes('Destination')") as? Bool == true)
                 #expect(harness.pageIndex == 1)
             }
@@ -148,7 +159,10 @@
                     ["id": "page_01kbn0000000000000000000b0", "body": ["title": "Fine"]],
                 ], reset: true, validate: false)
                 #expect(try await harness.evaluate("document.getElementById('deck').textContent.includes('このページを描けません')") as? Bool == true)
-                _ = try await harness.evaluate("document.getElementById('deck').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); true")
+                _ = try await harness
+                    .evaluate(
+                        "document.getElementById('deck').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); true"
+                    )
                 #expect(try await harness.evaluate("document.getElementById('deck').textContent.includes('Fine')") as? Bool == true)
             }
 

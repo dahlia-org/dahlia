@@ -1,5 +1,7 @@
 import CoreGraphics
 @testable import Dahlia
+@testable import DahliaCapture
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

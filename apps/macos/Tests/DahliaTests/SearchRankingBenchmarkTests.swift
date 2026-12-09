@@ -1,9 +1,11 @@
-import DahliaMeetingAccess
+import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -244,10 +246,10 @@ import Synchronization
             )
             try defaults.set(JSONEncoder().encode(list), forKey: "meetingSearchBenchmarkJudgments")
 
-            #expect(AppSettings.meetingSearchJudgmentList(in: defaults) == nil)
+            #expect(AppPreferences.meetingSearchJudgmentList(in: defaults) == nil)
 
-            AppSettings.storeMeetingSearchJudgmentList(list, in: defaults)
-            #expect(AppSettings.meetingSearchJudgmentList(in: defaults) == list)
+            AppPreferences.storeMeetingSearchJudgmentList(list, in: defaults)
+            #expect(AppPreferences.meetingSearchJudgmentList(in: defaults) == list)
         }
 
         @Test(.timeLimit(.minutes(1)))

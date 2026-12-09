@@ -1,8 +1,13 @@
 @preconcurrency import AVFoundation
-import DahliaMeetingAccess
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -10,6 +15,11 @@ import GRDB
     @MainActor
     @Suite(.serialized)
     struct BatchCoordinatorLanguageTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         private struct Context {
             let fixture: BatchAudioTestFixture
             let audioSegments: [RecordingAudioSegmentRecord]
@@ -44,7 +54,7 @@ import GRDB
 
         @Test
         func adjacentCAFsUseOneUntranslatedRecognitionRun() async throws {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previousTranslationSettings = (
                 settings.liveSubtitleTranslationEnabled,
                 settings.liveSubtitleTranslationTargetLanguage
@@ -65,7 +75,7 @@ import GRDB
             try await createSegmentedRecording(fixture: fixture)
             let probe = BatchPipelineProbe()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: PipelineLanguageDetector(probe: probe),
                 speechRecognizer: PipelineSpeechRecognizer(probe: probe),
@@ -109,7 +119,7 @@ import GRDB
             )
             let detector = SequenceCoordinatorLanguageDetector(detections: ["ja", "jw"])
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: detector,
                 speechRecognizer: CoordinatorSpeechRecognizer(),
@@ -156,7 +166,7 @@ import GRDB
             let detector = SequenceCoordinatorLanguageDetector(detections: ["en", "en"])
             let recognizer = CoordinatorSpeechRecognizer()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: detector,
                 speechRecognizer: recognizer,
@@ -193,7 +203,7 @@ import GRDB
             )
             let reportProbe = LanguageFallbackReportProbe()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: InferenceFailingCoordinatorLanguageDetector(),
                 speechRecognizer: FailingCoordinatorSpeechRecognizer(),
@@ -268,7 +278,7 @@ import GRDB
             let detector = RetryLanguageDetector()
             let recognizer = CoordinatorSpeechRecognizer()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: detector,
                 speechRecognizer: recognizer,
@@ -304,7 +314,7 @@ import GRDB
                 capacityCheckInterval: .seconds(5)
             )
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,

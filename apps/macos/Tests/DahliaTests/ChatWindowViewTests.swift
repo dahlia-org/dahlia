@@ -1,3 +1,5 @@
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import SwiftUI
     import Testing

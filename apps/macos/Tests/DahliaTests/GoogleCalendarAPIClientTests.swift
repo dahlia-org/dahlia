@@ -1,7 +1,13 @@
 import AppKit
+import DahliaFoundation
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaProviderAccounts
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -94,8 +100,9 @@ import Synchronization
                 accessToken: "test-token", grantedScopes: GoogleOAuthScope.calendar, apiBaseURL: root
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: CalendarPageSignIn(session: session), apiClient: GoogleCalendarAPIClient(session: transport),
-                userDefaults: defaults, providerChangeNotification: Notification.Name("CalendarPages.\(UUID())")
+                preferences: PreferencesStore(defaults: defaults), providerChangeNotification: Notification.Name("CalendarPages.\(UUID())")
             )
             await store.restoreSessionIfNeeded()
             #expect(store.selectedCalendarIDs == ["later"])
@@ -339,7 +346,7 @@ import Synchronization
                 ) else { return ([], []) }
                 return (events.map { $0.scoped(to: provider) }, [provider])
             }
-            let chat = PiChatService(calendarSnapshot: { [snapshot] in snapshot })
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { [snapshot] in snapshot })
             let list = try await chat.calendarTool("calendar_event_list", args: [
                 "from": .string("2030-01-31T00:00:00Z"), "to": .string("2030-02-03T00:00:00Z"),
             ])

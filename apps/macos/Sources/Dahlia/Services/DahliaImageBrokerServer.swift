@@ -1,8 +1,9 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaAI
+import DahliaDomain
+import DahliaFoundation
+import DahliaUI
 import Darwin
 import Foundation
-import GRDB
 import Synchronization
 
 /// POSIX I/O uses private threads; the mutex owns descriptors and the two-client bound.
@@ -31,20 +32,21 @@ final class DahliaImageBrokerServer: Sendable {
         self.resolver = resolver
     }
 
-    convenience init(dbQueue: any DatabaseWriter, helperURL: URL = DahliaMCPBundle.expectedExecutableURL()) {
+    convenience init(
+        dbQueue: AppDataStore,
+        contentProvider: ScreenshotContentProvider = ScreenshotContentProvider(),
+        helperURL: URL = DahliaMCPBundle.expectedExecutableURL()
+    ) {
         self.init(helperURL: helperURL) { request in
             if let text = request.text {
-                return try await MeetingContentProvider.shared.resolve(text, workspaceId: request.workspaceId, dbQueue: dbQueue)
+                return try await TextContentAccess.resolve(text, workspaceId: request.workspaceId, dbQueue: dbQueue, contentProvider: contentProvider)
             }
             guard let screenshotId = request.screenshotId else { throw ScreenshotContentError.deleted }
-            let matches = try await dbQueue.read { db in
-                try Bool.fetchOne(db, sql: """
-                SELECT EXISTS(SELECT 1 FROM meeting_images s JOIN meetings m ON m.id = s.meetingId
-                WHERE s.id = ? AND s.meetingId = ? AND m.workspace_id = ?)
-                """, arguments: [screenshotId, request.meetingId, request.workspaceId]) ?? false
-            }
+            let matches = try await ScreenshotReadStore(database: dbQueue).contains(
+                id: screenshotId, meetingID: request.meetingId, workspaceID: request.workspaceId
+            )
             guard matches else { throw ScreenshotContentError.deleted }
-            return try await ScreenshotContentProvider.shared.content(id: screenshotId, dbQueue: dbQueue).data
+            return try await contentProvider.content(id: screenshotId, dbQueue: dbQueue).data
         }
     }
 

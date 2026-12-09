@@ -1,8 +1,13 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct SummaryGenerationAccountRoutingTests {
@@ -13,8 +18,9 @@
             defer { fixture.removeFiles() }
             _ = try attachServerAccount(to: fixture)
             var generationCalls = 0
-            let viewModel = CaptionViewModel(
-                summaryGenerationRunner: { _ in
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: { @MainActor _ in
                     generationCalls += 1
                     throw CancellationError()
                 }
@@ -22,8 +28,8 @@
             await fixture.select(fixture.first, in: viewModel, note: "note")
 
             let options = SummaryGenerationOptions(exportOptions: .manual, source: .audio)
-            #expect(viewModel.triggerManualSummary(options: options))
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             await job.task?.value
 
             #expect(generationCalls == 0)
@@ -31,8 +37,9 @@
         }
 
         private func attachServerAccount(to fixture: SummaryGenerationFixture) throws -> UUID {
-            let connection = DahliaAccountConnectionRecord(
-                id: .v7(), origin: "https://summary-routing-\(UUID.v7().uuidString.lowercased()).invalid", clientID: "test", createdAt: .now
+            let connection = ProviderAccountRecord(
+                id: .v7(), origin: "https://summary-routing-\(UUID.v7().uuidString.lowercased()).invalid", clientID: "test", createdAt: .now,
+                kind: "dahlia"
             )
             try fixture.database.dbQueue.write { db in
                 try connection.insert(db)

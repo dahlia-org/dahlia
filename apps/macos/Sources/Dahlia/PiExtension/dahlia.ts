@@ -17,7 +17,7 @@ import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.
 import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
-import { reviewDenial, reviewMCP } from "./mcp-review.ts";
+import { createApprovalHandler } from "./approval-bridge.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
@@ -253,32 +253,7 @@ export default async function (pi: any) {
     registerThreadTools(pi, bridge, omnigentTools);
     if ((env.DAHLIA_PI_PROFILE ?? "interactive") === "intake") registerEventTools(pi, bridge, env.DAHLIA_PI_INTAKE_SERVICE ?? "");
     registerBotTools(pi, bridge, env.DAHLIA_PI_PROFILE ?? "interactive");
-    let blockedThisRun = false;
-    pi.on("agent_start", () => { blockedThisRun = false; });
-    const block = (reason: string) => {
-      blockedThisRun = true;
-      return { block: true, reason };
-    };
-    const approve = async (ctx: any, name: string, payload: any, toolCallId?: string) => {
-      // Use the same native bounds and registered-server checks for AI, manual and Full access decisions.
-      if (await bridge(ctx, "approvalCheck", payload) !== true) return block("This tool call cannot be approved.");
-      // Dahlia owns the approval mode; asking per call applies a change made during the turn to the next tool.
-      const approvalMode = await bridge(ctx, "approvalMode", {});
-      if (approvalMode === "fullAccess") return;
-      let reason: string | undefined = payload.reason;
-      if (approvalMode === "autoReview") {
-        const model = await bridge(ctx, "reviewModel", {});
-        // Only the reviewer sees earlier denials; a classifier cannot approve a workaround in this run.
-        const triage = blockedThisRun ? null : await bridge(ctx, "reviewTriage", {});
-        const verdict = await reviewMCP(ctx, name, payload.arguments, model, triage, toolCallId);
-        if (ctx.signal?.aborted) return block("MCP AI review was cancelled.");
-        if (verdict.risk !== "unknown") return verdict.outcome === "allow" ? undefined : block(reviewDenial(verdict));
-        reason = `MCP AI review failed: ${verdict.reason}`;
-      }
-      const decision = await bridge(ctx, "approval", { ...payload, reason });
-      if (decision !== "accept") return block("The user declined this tool call.");
-      return;
-    };
+    const { block, approve } = createApprovalHandler(pi, bridge);
     registerLearningTools(pi, bridge);
     registerSettingsTools(pi, bridge, approve);
     registerCalendarTools(pi, bridge, approve);

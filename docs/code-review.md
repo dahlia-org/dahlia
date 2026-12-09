@@ -59,7 +59,7 @@ findings list を返し、prose や追加 field を要求しない。文章を�
 - ユーザーが到達できる挙動の変更が、ルート `AGENTS.md` の Definition of Done に挙げた該当 surface（client、account、入口、MCP、
   逆方向の操作）で揃っているか。意図的に対象外とした surface は除き、別の surface から到達できる欠落を指摘する。
 - macOS app の挙動、設定、既定値、UI 名、要約の入力・スクリーンショット選別・プロンプト、Local MCP の tool を変える変更が、
-  `apps/macos/Sources/DahliaRuntimeSupport/Skills/` の同梱 skill（`dahlia-guide` の references など）の該当記述も更新しているか。
+  `apps/macos/Sources/DahliaFoundation/Skills/` の同梱 skill（`dahlia-guide` の references など）の該当記述も更新しているか。
   古い記述は AI がユーザーへ誤った手順や仕組みを案内する原因になるため、残っていれば finding にする。
 - 新しい coordinator、store、repository、worker が既存 owner と責務を重複していないか。
 - target state と異なる実装を、現在の実装例だけを根拠に正当化していないか。

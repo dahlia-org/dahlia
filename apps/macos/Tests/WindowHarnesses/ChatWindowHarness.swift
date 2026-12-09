@@ -3,14 +3,24 @@ import SwiftUI
 
 // Compile with the production ChatWindowView.swift. Only its surrounding models
 // and inner ChatView are fakes; WindowGroup/openWindow/dismiss are real SwiftUI.
-struct ChatSessionID: Codable, Hashable { var rawValue = UUID() }
-struct ChatThreadSummary { let id: String }
+package struct ChatSessionID: Codable, Hashable { var rawValue = UUID() }
+package struct ChatThreadSummary { let id: String }
 struct Workspace { let id = UUID() }
 struct ContentWidth: RawRepresentable {
     var rawValue: String
     static let chatUserDefaultsKey = "ChatWindowHarness.contentWidth"
     static let chatDefault = Self(rawValue: "default")
     var maxWidth: CGFloat? { nil }
+}
+
+enum UIPreferenceKeys {
+    static let chatContentWidth = ContentWidth.chatUserDefaultsKey
+}
+
+@propertyWrapper
+struct Preference<Value>: DynamicProperty {
+    var wrappedValue: Value
+    init(wrappedValue: Value, _: String) { self.wrappedValue = wrappedValue }
 }
 
 struct DahliaWindowHeader<Content: View>: View {
@@ -25,7 +35,7 @@ struct DahliaWindowHeader<Content: View>: View {
     init(_ id: ChatSessionID) { self.id = id }
 }
 
-@MainActor @Observable final class ChatCoordinator {
+@MainActor @Observable package final class ChatCoordinator {
     var detachedSessionIDs: Set<ChatSessionID> = []
     var sessions: [ChatSessionID: Session] = [:]
     func session(for id: ChatSessionID) -> Session? { sessions[id] }
@@ -49,7 +59,7 @@ struct DahliaWindowHeader<Content: View>: View {
     }
 }
 
-@MainActor @Observable final class SidebarViewModel {
+@MainActor @Observable package final class SidebarViewModel {
     var meetingReferences: [String] = []
     var currentWorkspace: Workspace?
     var isMeetingCatalogLoaded = false

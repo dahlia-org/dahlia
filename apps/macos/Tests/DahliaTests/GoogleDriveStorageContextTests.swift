@@ -1,9 +1,13 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+@testable import DahliaDomain
 #if canImport(Testing)
     import AppKit
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     private final class StorageGoogleSignIn: GoogleSignInProviding {
@@ -42,7 +46,7 @@
                 StorageStubURLProtocol.reset(host: host)
             }
             let storage = try await GoogleDriveStorage(
-                accountID: id, signIn: signIn, repository: repository,
+                accountID: id, signIn: signIn, repository: repository.repository,
                 baseURL: #require(URL(string: "https://\(host)/")), session: session
             )
             let release = DispatchSemaphore(value: 0)

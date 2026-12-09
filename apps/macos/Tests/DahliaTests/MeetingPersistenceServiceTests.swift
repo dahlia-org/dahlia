@@ -1,7 +1,9 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
+@testable import DahliaUI
 
 // Persistence lifecycle coverage is intentionally colocated for end-to-end readability.
-// swiftlint:disable file_length
 
 import Foundation
 import GRDB
@@ -12,7 +14,7 @@ import os
     import Testing
 
     @MainActor
-    // swiftlint:disable:next type_body_length
+
     struct MeetingPersistenceServiceTests {
         @Test
         func newMeetingStartsPersistedAsReady() async throws {
@@ -23,7 +25,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Runtime status meeting"
@@ -60,7 +62,7 @@ import os
 
             let service = try await MeetingPersistenceService.createAppending(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: recordingStartedAt
             )
@@ -99,7 +101,7 @@ import os
             let store = TranscriptStore()
             let service = try await MeetingPersistenceService.createAppending(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: laterRecordingStartedAt
             )
@@ -115,7 +117,7 @@ import os
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func failedFirstAppendIgnoresLegacyPlaceholderAndRestoresRecordingStart() async throws {
             let database = try makeDatabase()
             let meetingId = UUID.v7()
@@ -161,7 +163,7 @@ import os
 
             let failedService = try await MeetingPersistenceService.createAppending(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: failedStart
             )
@@ -182,7 +184,7 @@ import os
             let retryStore = TranscriptStore()
             let successfulService = try await MeetingPersistenceService.createAppending(
                 store: retryStore,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: successfulStart
             )
@@ -213,7 +215,7 @@ import os
                 factoryState.withLock { $0.started = true }
                 let service = try await MeetingPersistenceService.createNew(
                     store: TranscriptStore(),
-                    dbQueue: database.dbQueue,
+                    dbQueue: database.dataStore,
                     workspaceId: testWorkspace.id,
                     projectId: nil,
                     initialName: "Delayed transaction"
@@ -243,7 +245,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Batch meeting",
@@ -281,7 +283,7 @@ import os
             store.recordingStartTime = Date(timeIntervalSince1970: 1_776_384_000)
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Failed batch meeting",
@@ -334,7 +336,7 @@ import os
 
             _ = try await MeetingPersistenceService.createAppending(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId
             )
 
@@ -372,7 +374,7 @@ import os
 
             let service = try await MeetingPersistenceService.createAppending(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: sessionStartDate,
                 now: { sessionEndDate }
@@ -427,7 +429,7 @@ import os
 
             let service = try await MeetingPersistenceService.createAppending(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: secondSessionStart,
                 now: { secondSessionEnd }
@@ -497,7 +499,7 @@ import os
             }
             let service = try await MeetingPersistenceService.createAppending(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId,
                 recordingStartDate: createdAt.addingTimeInterval(60)
             )
@@ -533,7 +535,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Design review",
@@ -576,7 +578,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Mac event review",
@@ -621,7 +623,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: event.title,
@@ -668,7 +670,7 @@ import os
 
             let service = try await MeetingPersistenceService.createAppending(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 existingMeetingId: meetingId
             )
             await service.stop()
@@ -801,7 +803,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Translated meeting"
@@ -834,7 +836,7 @@ import os
             store.recordingStartTime = startDate
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Independent persistence"
@@ -876,7 +878,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Translated meeting"
@@ -917,7 +919,7 @@ import os
 
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Preview meeting"
@@ -950,7 +952,7 @@ import os
             store.recordingStartTime = startDate
             let service = try await MeetingPersistenceService.createNew(
                 store: store,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: testWorkspace.id,
                 projectId: nil,
                 initialName: "Preview translation"

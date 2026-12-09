@@ -1,20 +1,24 @@
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaMeetingAccess
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
-    // swiftlint:disable:next type_body_length
+
     struct MeetingSummaryUpdateTests {
         @Test(.timeLimit(.minutes(1)))
         func helperSummaryRenameUpdatesTheOpenCanvasTitle() async throws {
             let fixture = try Fixture()
             let model = MeetingCanvasModel()
-            model.show(meetingID: fixture.firstMeetingID, dbQueue: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.firstMeetingID, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
             let center = DistributedNotificationCenter.default()
             let (notifications, continuation) = AsyncStream<Void>.makeStream()
@@ -312,7 +316,7 @@ import GRDB
             let fixture = try Fixture()
             let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
             let version = try #require(store.meeting(id: fixture.firstMeetingID).summaryVersion)
-            let plan = try store.database.read { db in
+            let plan = try store.readAccess.read { db in
                 try store.makeSummaryUpdatePlan(
                     meetingID: fixture.firstMeetingID,
                     expectedDocumentVersion: version,
@@ -369,7 +373,7 @@ import GRDB
             let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
             let version = try #require(store.meeting(id: fixture.firstMeetingID).summaryVersion)
             let corrected = Self.document(title: "Corrected", body: "Planned correction")
-            let plan = try store.database.read { db in
+            let plan = try store.readAccess.read { db in
                 try store.makeSummaryUpdatePlan(
                     meetingID: fixture.firstMeetingID,
                     expectedDocumentVersion: version,
@@ -623,7 +627,9 @@ import GRDB
             )
             let meetingID = TypeID.encode(fixture.firstMeetingID, as: .meeting)
             let detail = try Self.json(server.handleLine("""
-            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_meetings","arguments":{"meeting_ids":["\(meetingID)"],"summary_format":"structured"}}}
+            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_meetings","arguments":{"meeting_ids":["\(
+                meetingID
+            )"],"summary_format":"structured"}}}
             """))
             let body = try #require((((detail["result"] as? [String: Any])?["structuredContent"] as? [String: Any])?["meetings"]
                     as? [[String: Any]])?.first)

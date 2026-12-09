@@ -15,11 +15,15 @@ def main():
         env["DEVELOPER_DIR"] = str(xcode)
     with tempfile.TemporaryDirectory(prefix="dahlia-chat-windows-") as temporary:
         executable = str(Path(temporary) / "ChatWindowHarness")
+        source = root / "apps/macos/Sources/DahliaUI/Views/Chat/ChatWindowView.swift"
+        isolated = Path(temporary) / source.name
+        # The harness supplies the surrounding domain models and preferences; keep the production view body intact.
+        isolated.write_text(source.read_text().replace("import DahliaDomain\n", "", 1))
         subprocess.run(
             [
-                "xcrun", "swiftc", "-parse-as-library", "-swift-version", "6",
+                "xcrun", "swiftc", "-parse-as-library", "-swift-version", "6", "-package-name", "DahliaWindowHarness",
                 str(root / "apps/macos/Tests/WindowHarnesses/ChatWindowHarness.swift"),
-                str(root / "apps/macos/Sources/Dahlia/Views/Chat/ChatWindowView.swift"),
+                str(isolated),
                 "-o", executable,
             ],
             env=env, check=True, timeout=120,

@@ -1,6 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -37,7 +42,7 @@ import GRDB
                 ).insert(db)
                 return agent.id
             }
-            let observation = Task { await coordinator.observeSettledThreads(in: database.dbQueue) }
+            let observation = Task { await coordinator.observeSettledThreads(in: ChatThreadStore(dbQueue: database.dbQueue)) }
             defer { observation.cancel() }
             await waitUntil { await service.historyRequests == 1 }
             // Same service operation as task_finish, with no runtime state emission or panel callback.
@@ -62,7 +67,7 @@ import GRDB
             let service = CoordinatorTestChatService()
             await service.enablePagedHistory()
             let coordinator = ChatCoordinator(service: service, settings: AppSettings())
-            let observation = Task { await coordinator.observeSettledThreads(in: database.dbQueue) }
+            let observation = Task { await coordinator.observeSettledThreads(in: ChatThreadStore(dbQueue: database.dbQueue)) }
             defer { observation.cancel() }
             await waitUntil { await service.historyRequests == 1 }
             await coordinator.loadMoreHistory()
@@ -780,7 +785,7 @@ import GRDB
             let detached = await coordinator.openHistoryThreadInDetachedWindow(thread)
             let session = try #require(coordinator.session(for: detached))
             session.draft = "Unsent work"
-            let panel = DahliaBotPanelModel()
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             panel.open(agentID: "a", tab: .events)
 
             var displaced: [ChatSessionID] = []
@@ -835,7 +840,7 @@ import GRDB
             }
             defer { previous.pendingImagePreparationCount = 0 }
             if work != "running" { #expect(previous.backendThreadID == nil) }
-            let panel = DahliaBotPanelModel()
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             var exposed: [ChatSessionID] = []
             await panel.open(agentID: "target", thread: thread, tab: .settings, using: coordinator, onDisplacedSession: { id in
                 // The host can immediately open a window, even before the target finishes loading.
@@ -868,7 +873,7 @@ import GRDB
             _ = await coordinator.openHistoryThread(thread)
             let current = coordinator.dockedSession
             current.draft = "Keep here"
-            let panel = DahliaBotPanelModel()
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             var exposed: [ChatSessionID] = []
             await panel.open(
                 agentID: "current",
@@ -886,7 +891,7 @@ import GRDB
         func staleAgentSettingsNavigationCannotReplaceThePanel(action: String) async throws {
             let service = TestChatService(mode: .complete, delaysLoad: true)
             let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
-            let panel = DahliaBotPanelModel()
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             panel.open(agentID: "a", tab: .events)
             var current = true
             let open = Task {

@@ -1,10 +1,10 @@
+import DahliaFoundation
+import DahliaUI
 import Foundation
-
-typealias UsageTelemetryReporter = @MainActor (UsageTelemetryEvent) -> Void
 
 /// Sends allowlisted, content-free product metrics through TelemetryDeck's asynchronous queue.
 @MainActor
-final class UsageTelemetryService {
+final class UsageTelemetryService: UsageTelemetryRecording {
     static let shared = UsageTelemetryService(client: TelemetryDeckClient())
 
     private static let appIDInfoKey = "TELEMETRYDECK_APP_ID"

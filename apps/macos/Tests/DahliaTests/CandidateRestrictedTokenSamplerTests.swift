@@ -1,7 +1,9 @@
 import CoreML
+import DahliaCapture
 import Foundation
 import WhisperKit
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[3]
 EXTENSION = ROOT / "apps/macos/Sources/Dahlia/PiExtension/dahlia.ts"
-# Chat replaces Pi's MCP extension with the same host wrapper as PiChatService.
+# Chat replaces Pi's MCP extension with the same host wrapper as ChatSessionEngine.
 MCP_EXTENSION = EXTENSION.with_name("dahlia-mcp.ts")
 CHAT_EXTENSIONS = ["-e", str(MCP_EXTENSION)]
 CHAT_ARGUMENTS = ["--no-session", *CHAT_EXTENSIONS, "--tools", "read,ls,write,edit,bash,mcp__dahlia__*"]

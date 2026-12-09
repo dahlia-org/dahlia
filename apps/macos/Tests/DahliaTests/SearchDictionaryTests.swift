@@ -1,7 +1,11 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -57,9 +61,13 @@ import GRDB
             let directory = Self.temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let meeting = try Self.insertMeeting(in: database.dbQueue)
             let service = SearchDictionaryService(database: database, directory: directory)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let before = try Self.indexState(in: database.dbQueue)
             #expect(try Self.tokens(in: database.dbQueue) != ["ダリア会議"])
 
@@ -73,13 +81,13 @@ import GRDB
             #expect(pending.preferred.userDictionaryName == "user-dict.csv")
             #expect(pending.active.userDictionaryPath == nil)
             #expect(try Self.indexState(in: database.dbQueue) == before)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             #expect(try Self.tokens(in: database.dbQueue) != ["ダリア会議"])
             #expect(try Self.indexState(in: database.dbQueue) == before)
 
             let reopenedService = SearchDictionaryService(database: database, directory: directory)
             #expect(try await reopenedService.snapshot().preferred == pending.preferred)
-            try await database.searchIndexer.changeSearchDictionaries(pending.preferred)
+            try await searchIndexer.changeSearchDictionaries(pending.preferred)
             #expect(try Self.tokens(in: database.dbQueue) == ["ダリア会議"])
             let indexed = try await database.dbQueue.read { db in
                 try (
@@ -93,7 +101,7 @@ import GRDB
             #expect(indexed.2 == meeting)
             try await service.clearUserDictionary()
             #expect(try Self.tokens(in: database.dbQueue) == ["ダリア会議"])
-            try await database.searchIndexer.changeSearchDictionaries(SearchDictionaryConfiguration())
+            try await searchIndexer.changeSearchDictionaries(SearchDictionaryConfiguration())
             #expect(try Self.tokens(in: database.dbQueue) != ["ダリア会議"])
         }
 
@@ -102,9 +110,13 @@ import GRDB
             let directory = Self.temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let database = try AppDatabaseManager(path: directory.appending(path: "test.sqlite").path, usesDatabasePool: true)
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             defer { try? database.close() }
             _ = try Self.insertMeeting(in: database.dbQueue)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             var configuration = AppDatabaseManager.configuration()
             configuration.readonly = true
             let reader = try DatabaseQueue(path: database.dbQueue.path, configuration: configuration)
@@ -114,7 +126,7 @@ import GRDB
             let csv = directory.appending(path: "user.csv")
             try Data("ダリア会議,カスタム名詞,ダリアカイギ\n".utf8).write(to: csv)
             let selected = SearchDictionaryConfiguration(userDictionaryPath: csv.path, userDictionaryName: "user.csv")
-            try await database.searchIndexer.changeSearchDictionaries(selected)
+            try await searchIndexer.changeSearchDictionaries(selected)
             #expect(try Self.tokens(in: reader) == ["ダリア会議"])
             let matches = try await reader.read { db in
                 try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_documents_fts WHERE search_documents_fts MATCH ?", arguments: ["ダリア会議"])
@@ -146,9 +158,13 @@ import GRDB
         @Test
         func invalidSystemDictionaryDoesNotReplaceActiveConfiguration() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             let before = try Self.indexState(in: database.dbQueue)
             await #expect(throws: DatabaseError.self) {
-                try await database.searchIndexer.changeSearchDictionaries(SearchDictionaryConfiguration(dictionaryPath: "/missing/dictionary"))
+                try await searchIndexer.changeSearchDictionaries(SearchDictionaryConfiguration(dictionaryPath: "/missing/dictionary"))
             }
             #expect(try Self.indexState(in: database.dbQueue) == before)
             #expect(try await database.dbQueue.read { try SearchDictionaryConfiguration.read(in: $0) } == SearchDictionaryConfiguration())
@@ -173,8 +189,12 @@ import GRDB
             let directory = Self.temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let database = try AppDatabaseManager(path: ":memory:")
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             _ = try Self.insertMeeting(in: database.dbQueue)
-            await database.searchIndexer.drain()
+            await searchIndexer.drain()
             let service = SearchDictionaryService(database: database, directory: directory)
             let initial = try await service.snapshot()
             #expect(initial.userDictionaryPath == directory.appending(path: "user-dict.csv").path)
@@ -182,7 +202,7 @@ import GRDB
             try Data("ダリア会議,カスタム名詞,ダリアカイギ\n".utf8).write(to: imported)
             try await service.importUserDictionary(from: imported)
             let added = try await service.snapshot()
-            try await database.searchIndexer.changeSearchDictionaries(added.preferred)
+            try await searchIndexer.changeSearchDictionaries(added.preferred)
             #expect(try Self.tokens(in: database.dbQueue) == ["ダリア会議"])
             let activeState = try Self.indexState(in: database.dbQueue)
             let activeData = try Data(contentsOf: URL(filePath: #require(added.preferred.userDictionaryPath)))
@@ -204,7 +224,7 @@ import GRDB
             #expect(removed.preferred.userDictionaryPath == nil)
             #expect(try Data(contentsOf: URL(filePath: initial.userDictionaryPath)).isEmpty)
             #expect(try Self.indexState(in: database.dbQueue) == activeState)
-            try await database.searchIndexer.changeSearchDictionaries(removed.preferred)
+            try await searchIndexer.changeSearchDictionaries(removed.preferred)
             #expect(try Self.tokens(in: database.dbQueue) != ["ダリア会議"])
         }
 
@@ -241,6 +261,10 @@ import GRDB
             let root = Self.temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let database = try AppDatabaseManager(path: root.appending(path: "test.sqlite").path)
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             defer { try? database.close() }
             let legacy = root.appending(path: "SearchDictionaries")
             try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
@@ -250,7 +274,7 @@ import GRDB
             let old = SearchDictionaryConfiguration(userDictionaryPath: csv.path, userDictionaryName: "old.csv")
             let oldService = SearchDictionaryService(database: database, directory: legacy)
             try await oldService.select(old)
-            try await database.searchIndexer.changeSearchDictionaries(old)
+            try await searchIndexer.changeSearchDictionaries(old)
             let before = try Self.indexState(in: database.dbQueue)
             let cachedName = SearchNeologdCatalog.fallback[0].id
             let oldCache = legacy.appending(path: cachedName)

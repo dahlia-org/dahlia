@@ -36,9 +36,9 @@ const iconNames = readdirSync(lucide).filter((name) => name.endsWith(".mjs")).ma
 const { icons } = await import("lucide");
 const pascal = (name) => name.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
 for (const name of iconNames) assert(icons[pascal(name)], `Lucide has no icon data for ${name}`);
-// The slides page checks for the app's validator, which runs in JavaScriptCore from DahliaRuntimeSupport.
-files.set(resolve(root, "../../apps/macos/Sources/DahliaRuntimeSupport/Resources/slides-check.global.js"), readFileSync(join(root, "dist/documents/slides-check.global.js"), "utf8"));
-files.set(resolve(root, "../../apps/macos/Sources/DahliaRuntimeSupport/Resources/CanvasIcons.json"), JSON.stringify(iconNames) + "\n");
+// The slides page checks for the app's validator, which runs in JavaScriptCore from DahliaFoundation.
+files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/slides-check.global.js"), readFileSync(join(root, "dist/documents/slides-check.global.js"), "utf8"));
+files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"), JSON.stringify(iconNames) + "\n");
 // The slides page draws Iconify's Tabler set from the bundle (kumu would fetch it from api.iconify.design); Swift checks the names.
 const tablerFolder = dirname(require.resolve("@iconify-json/tabler/icons.json"));
 const tabler = JSON.parse(readFileSync(join(tablerFolder, "icons.json"), "utf8"));
@@ -52,7 +52,7 @@ for (const [name, alias] of Object.entries(tabler.aliases ?? {})) {
 }
 const tablerNames = Object.keys(tablerBodies).sort();
 files.set(join(output, "slides-icons.json"), JSON.stringify(Object.fromEntries(tablerNames.map((name) => [name, tablerBodies[name]]))) + "\n");
-files.set(resolve(root, "../../apps/macos/Sources/DahliaRuntimeSupport/Resources/SlidesIcons.json"), JSON.stringify(tablerNames) + "\n");
+files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/SlidesIcons.json"), JSON.stringify(tablerNames) + "\n");
 const tablerPackage = JSON.parse(readFileSync(join(tablerFolder, "package.json"), "utf8"));
 packages.set(`${tablerPackage.name}@${tablerPackage.version} (Tabler Icons ${tablerInfo.version})`, readFileSync(join(root, "licenses", `tabler-icons-${tablerInfo.version}.txt`), "utf8").trim());
 files.set(join(output, "document-editor.css"), readFileSync(join(root, "src/documents/editor.css"), "utf8"));

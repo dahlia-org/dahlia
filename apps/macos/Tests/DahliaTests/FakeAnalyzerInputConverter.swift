@@ -1,8 +1,10 @@
 @preconcurrency import AVFoundation
 import CoreMedia
+import DahliaCapture
 import os
 import Speech
 @testable import Dahlia
+@testable import DahliaUI
 
 final class FakeAnalyzerInputConverter: AnalyzerInputConverting {
     private let outputFormat: AVAudioFormat

@@ -1,8 +1,11 @@
-import DahliaMeetingAccess
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -172,11 +175,16 @@ import GRDB
             nonisolated static let query = "固有検索語"
 
             let database: AppDatabaseManager
+            let searchIndexer: BackgroundJobWorker
             let workspace: WorkspaceRecord
             let ids: [String: UUID]
 
             init() async throws {
                 database = try AppDatabaseManager(path: ":memory:")
+                searchIndexer = BackgroundJobWorker(
+                    dbQueue: database.dataStore,
+                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                )
                 workspace = WorkspaceRecord(
                     id: .v7(),
                     path: "/tmp/search-ranking-\(UUID.v7())",
@@ -215,7 +223,7 @@ import GRDB
                         createdAt: .now
                     ).insert(db)
                 }
-                await database.searchIndexer.drain()
+                await searchIndexer.drain()
                 ids = ["title": titleID, "tag": tagID, "summary": summaryID]
             }
 
@@ -232,7 +240,7 @@ import GRDB
             }
 
             func page(policy: MeetingSearchRankingPolicy) async throws -> MeetingSearchPage {
-                try await MeetingRepository.searchMeetingSidebarPage(
+                try await SearchQueryService.searchMeetingSidebarPage(
                     workspaceId: workspace.id,
                     query: Self.query,
                     rankingPolicy: policy,

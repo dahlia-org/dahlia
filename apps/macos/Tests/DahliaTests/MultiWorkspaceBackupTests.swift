@@ -1,7 +1,11 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -24,7 +28,7 @@ import GRDB
                 ]),
             ])
             #expect(SlidesNotation.pageLinks(in: page).sorted() == [oldID, oldID, "page_00000000000000000000000000"].sorted())
-            let body = String(decoding: try JSONEncoder().encode(page), as: UTF8.self)
+            let body = try String(decoding: JSONEncoder().encode(page), as: UTF8.self)
             let remapped = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [original.databaseValue: replacement.databaseValue])
             let restored = try JSONDecoder().decode(JSONValue.self, from: Data(remapped.utf8))
             let elements = try #require(restored.objectValue?["body"]?.arrayValue)
@@ -101,7 +105,7 @@ import GRDB
             }
             try ChatThreadStore(dbQueue: fixture.database.dbQueue)
                 .appendItems(threadID: "00000000-0000-7000-8000-000000000001", items: [ChatHistoryCodec.user([.text("searchable")])])
-            await fixture.database.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
             let service = BackupService(dbQueue: fixture.database.dbQueue, applicationSupportURL: fixture.testRootURL)
             let selected: Set<UUID> = [fixture.meeting.workspaceId, second.workspace.id, skipped.workspace.id]
             let generation = try await service.createGeneration(workspaceIds: selected)
@@ -139,6 +143,10 @@ import GRDB
                 return
             }
             let result = try AppDatabaseManager(path: databaseURL.path)
+            let searchIndexer = BackgroundJobWorker(
+                dbQueue: AppDataStore(writer: result.dbQueue),
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             try await result.dbQueue.read { db throws in
                 #expect(try WorkspaceRecord.fetchCount(db) == 5)
                 #expect(try MeetingRecord.fetchOne(db, key: fixture.meeting.id)?.name == fixture.meeting.name)
@@ -163,7 +171,7 @@ import GRDB
                     #expect(pages.count == 2 && pages[1].body.contains(TypeID.encode(pages[0].id, as: .page)))
                 }
             }
-            await result.searchIndexer.drain()
+            await searchIndexer.drain()
             let indexed = try await result.dbQueue.read { db in
                 try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM search_documents WHERE workspace_id = ?", arguments: [freshID]) ?? 0
             }
@@ -353,7 +361,7 @@ import GRDB
             defer { fixture.removeFiles() }
             let second = WorkspaceRecord(id: .v7(), path: nil, name: "Second", createdAt: fixture.now, lastOpenedAt: fixture.now)
             try await fixture.database.dbQueue.write { db in try second.insert(db) }
-            let model = BackupSettingsViewModel(dbQueue: fixture.database.dbQueue, applicationSupportURL: fixture.testRootURL)
+            let model = BackupSettingsViewModel(dbQueue: fixture.database.dataStore, applicationSupportURL: fixture.testRootURL)
             model.selectedWorkspaceIds = [fixture.meeting.workspaceId, second.id]
             await model.refresh()
             await model.createBackup()

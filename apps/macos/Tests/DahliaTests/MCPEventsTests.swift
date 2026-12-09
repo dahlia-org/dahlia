@@ -1,9 +1,12 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 import Synchronization
 @testable import Dahlia
-@testable import DahliaMeetingAccess
+@testable import DahliaDomain
+@testable import DahliaMCPServerLib
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -170,7 +173,9 @@ import Synchronization
             let lines = Lines()
             let server = try fixture.server(lines: lines)
             defer {
-                for id in [1, "1"] as [Any] { server.cancelEventStream(["requestId": id]) }
+                for id in [1, "1"] as [Any] {
+                    server.cancelEventStream(["requestId": id])
+                }
             }
             #expect(server.handleLine(Self.stream(1, meeting: fixture.meetingA1)) == nil)
             #expect(server.handleLine(Self.stream("1", meeting: fixture.meetingA1)) == nil)
@@ -218,7 +223,9 @@ import Synchronization
             let lines = Lines()
             let server = try fixture.server(lines: lines)
             defer {
-                for id in 100 ..< 100 + MCPEventStreams.maximumCount { server.cancelEventStream(["requestId": id]) }
+                for id in 100 ..< 100 + MCPEventStreams.maximumCount {
+                    server.cancelEventStream(["requestId": id])
+                }
             }
             func error(_ line: String) throws -> [String: Any] { try #require(Self.json(server.handleLine(line))["error"] as? [String: Any]) }
             let unknown = try error(Self.request(1, "events/stream", ["name": "recording.started"]))
@@ -357,31 +364,25 @@ import Synchronization
         }
 
         @Test
-        func removingTheConfiguredAccountTerminatesTheSubscription() async throws {
+        func removingAProviderAccountKeepsLocalWorkspaceSubscriptionsActive() async throws {
             let fixture = try EventsFixture()
             let lines = Lines()
             let accountID = UUID.v7()
             try fixture.write { db in
-                try DahliaAccountConnectionRecord(id: accountID, origin: "https://example.invalid", clientID: "test", createdAt: fixture.now)
-                    .insert(db)
-                try db.execute(
-                    sql: "UPDATE workspaces SET accountConnectionId = ?, organizationId = ? WHERE id = ?",
-                    arguments: [accountID, UUID.v7(), fixture.workspaceA]
-                )
+                try ProviderAccountRecord(
+                    id: accountID, origin: "https://example.invalid", clientID: "test", createdAt: fixture.now, kind: "databricks"
+                ).insert(db)
             }
-            let server = try fixture.server(lines: lines, accountScope: .account(accountID))
+            let server = try fixture.server(lines: lines, accountScope: .local)
             defer { server.cancelEventStream(["requestId": 1]) }
             _ = server.handleLine(Self.stream(1, meeting: fixture.meetingA1))
             try fixture.write { db in
-                try db.execute(
-                    sql: "UPDATE workspaces SET accountConnectionId = NULL, organizationId = NULL WHERE id = ?",
-                    arguments: [fixture.workspaceA]
-                )
                 try db.execute(sql: "DELETE FROM provider_accounts WHERE id = ?", arguments: [accountID])
             }
-            let messages = try await lines.wait { $0.contains { $0["method"] as? String == "notifications/events/terminated" } }
-            let terminated = try #require(messages.last)
-            #expect((Self.params(terminated)["error"] as? [String: Any])?["code"] as? Int == -32024)
+            let segment = try fixture.addSegment(meeting: fixture.meetingA1, text: "still local")
+            let messages = try await lines.wait { $0.contains(where: Self.isEvent) }
+            #expect(messages.filter(Self.isEvent).map { Self.params($0)["cursor"] as? String } == [TypeID.encode(segment, as: .segment)])
+            #expect(!messages.contains { $0["method"] as? String == "notifications/events/terminated" })
         }
 
         @Test

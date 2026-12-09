@@ -1,3 +1,5 @@
+import DahliaFoundation
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import Testing
@@ -8,15 +10,22 @@
     struct DahliaWindowHeaderHelpControllerTests {
         @Test
         func clickingDismissesVisibleHelp() async throws {
+            let clock = HeaderHelpTestClock()
+            var dismiss: (() -> Void)?
             let controller = DahliaWindowHeaderHelpController(
                 displayDelay: .zero,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                now: clock.now,
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { dismiss = $0
+                    return {}
+                }
             )
             let id = UUID.v7()
             controller.hoverBegan(for: id)
             #expect(await pollUntil { controller.visibleHelpID == id })
 
-            try click()
+            let click = try #require(dismiss)
+            click()
 
             #expect(controller.visibleHelpID == nil)
             controller.hoverBegan(for: id)
@@ -27,26 +36,23 @@
         @Test
         func clickingCancelsPendingHelp() async throws {
             let sleeper = HeaderHelpTestSleeper()
+            var dismiss: (() -> Void)?
             let controller = DahliaWindowHeaderHelpController(
                 sleep: sleeper.sleep,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { dismiss = $0
+                    return {}
+                }
             )
             controller.hoverBegan(for: UUID.v7())
             #expect(await pollUntil { sleeper.requestedDuration != nil })
 
-            try click()
+            let click = try #require(dismiss)
+            click()
             sleeper.resume()
             #expect(await pollUntil { sleeper.didReturnFromSleep })
 
             #expect(controller.visibleHelpID == nil)
-        }
-
-        private func click() throws {
-            let event = try #require(NSEvent.mouseEvent(
-                with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
-                windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
-            ))
-            NSApplication.shared.sendEvent(event)
         }
 
         @Test
@@ -72,7 +78,8 @@
             let sleeper = HeaderHelpTestSleeper()
             let controller = DahliaWindowHeaderHelpController(
                 sleep: sleeper.sleep,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { _ in {} }
             )
             let id = UUID.v7()
 
@@ -93,7 +100,8 @@
             let controller = DahliaWindowHeaderHelpController(
                 now: clock.now,
                 sleep: sleeper.sleep,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { _ in {} }
             )
             let sidebarID = UUID.v7()
             let searchID = UUID.v7()
@@ -119,30 +127,30 @@
             let firstController = DahliaWindowHeaderHelpController(
                 now: clock.now,
                 sleep: firstSleeper.sleep,
-                timeline: timeline
+                monitorInteractions: { _ in {} }
             )
             let secondController = DahliaWindowHeaderHelpController(
                 now: clock.now,
                 sleep: secondSleeper.sleep,
-                timeline: timeline
+                monitorInteractions: { _ in {} }
             )
             let firstID = UUID.v7()
             let secondID = UUID.v7()
 
-            firstController.hoverBegan(for: firstID)
+            firstController.hoverBegan(timeline: timeline, for: firstID)
             #expect(await pollUntil { firstSleeper.requestedDuration != nil })
             firstSleeper.resume()
             #expect(await pollUntil { firstController.visibleHelpID == firstID })
 
             firstController.hoverEnded(for: firstID)
-            secondController.hoverBegan(for: secondID)
+            secondController.hoverBegan(timeline: timeline, for: secondID)
 
             #expect(secondController.visibleHelpID == secondID)
             #expect(secondSleeper.requestedDuration == nil)
 
             secondController.hoverEnded(for: secondID)
             clock.advance(by: .milliseconds(701))
-            secondController.hoverBegan(for: UUID.v7())
+            secondController.hoverBegan(timeline: timeline, for: UUID.v7())
 
             #expect(secondController.visibleHelpID == nil)
             #expect(await pollUntil { secondSleeper.requestedDuration == .milliseconds(700) })
@@ -157,11 +165,13 @@
             let timeline = DahliaWindowHeaderHelpTimeline()
             let firstController = DahliaWindowHeaderHelpController(
                 sleep: firstSleeper.sleep,
-                timeline: timeline
+                timeline: timeline,
+                monitorInteractions: { _ in {} }
             )
             let secondController = DahliaWindowHeaderHelpController(
                 sleep: secondSleeper.sleep,
-                timeline: timeline
+                timeline: timeline,
+                monitorInteractions: { _ in {} }
             )
             let firstID = UUID.v7()
             let secondID = UUID.v7()
@@ -183,7 +193,8 @@
             let sleeper = HeaderHelpTestSleeper()
             let controller = DahliaWindowHeaderHelpController(
                 sleep: sleeper.sleep,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { _ in {} }
             )
             let id = UUID.v7()
 
@@ -201,7 +212,8 @@
             let sleeper = HeaderHelpTestSleeper()
             let controller = DahliaWindowHeaderHelpController(
                 sleep: sleeper.sleep,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { _ in {} }
             )
             let id = UUID.v7()
 
@@ -218,7 +230,8 @@
         func dismissAllClearsVisiblePresentation() async {
             let controller = DahliaWindowHeaderHelpController(
                 displayDelay: .zero,
-                timeline: DahliaWindowHeaderHelpTimeline()
+                timeline: DahliaWindowHeaderHelpTimeline(),
+                monitorInteractions: { _ in {} }
             )
             let id = UUID.v7()
 

@@ -1,13 +1,16 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaUI
 #if canImport(Testing)
-    // swiftlint:disable file_length
-    import DahliaMeetingAccess
+
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
 
     @MainActor
-    // swiftlint:disable:next type_body_length
+
     struct TranscriptPagingTests {
         @Test
         func keysetPagingCoversTenThousandEqualTimestampsWithoutGaps() throws {
@@ -319,7 +322,7 @@
             store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: TranscriptPage(segments: [], hasEarlier: false, hasLater: false)
+                initialPage: TranscriptWindow(segments: [], hasEarlier: false, hasLater: false)
             )
             // The durable lane committed the finalized segment while the UI lane still shows its preview.
             let persistedID = try #require(fixture.orderedIds.last)
@@ -571,7 +574,7 @@
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func v22MigrationAddsPagingIndexWithoutChangingExistingRows() throws {
             let databaseURL = URL.temporaryDirectory
                 .appending(path: UUID.v7().uuidString)

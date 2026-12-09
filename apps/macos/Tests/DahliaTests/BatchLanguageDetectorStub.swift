@@ -1,5 +1,7 @@
+import DahliaCapture
 import Foundation
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     extension BatchLanguageDetectionOutcome {

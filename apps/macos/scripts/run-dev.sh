@@ -178,7 +178,7 @@ SUPPORT_INPUTS=(
     "${SCRIPT_DIR}/run-dev.sh" "${SCRIPT_DIR}/common.sh" "${SCRIPT_DIR}/dev-build-fingerprint.py"
     "$ENTITLEMENTS_PATH" "$ICON_SRC" "Resources"
     "${BUILD_DIR}/dahlia-mcp" "${BUILD_DIR}/Dahlia_Dahlia.bundle"
-    "${BUILD_DIR}/Dahlia_DahliaRuntimeSupport.bundle" "${BUILD_DIR}/TelemetryDeck_TelemetryDeck.bundle"
+    "${BUILD_DIR}/Dahlia_DahliaFoundation.bundle" "${BUILD_DIR}/TelemetryDeck_TelemetryDeck.bundle"
     ".build/artifacts/sparkle/Sparkle"
     ".build/checkouts/argmax-oss-swift/LICENSE" ".build/checkouts/argmax-oss-swift/NOTICES"
     ".build/checkouts/SwiftSDK/LICENSE" ".build/checkouts/libwebp-Xcode/LICENSE"
@@ -297,7 +297,7 @@ RESOURCE_BUNDLE="${BUILD_DIR}/Dahlia_Dahlia.bundle"
 if [ -d "$RESOURCE_BUNDLE" ]; then
     cp -R "$RESOURCE_BUNDLE" "${CONTENTS}/Resources/"
 fi
-cp -R "${BUILD_DIR}/Dahlia_DahliaRuntimeSupport.bundle" "${CONTENTS}/Resources/"
+cp -R "${BUILD_DIR}/Dahlia_DahliaFoundation.bundle" "${CONTENTS}/Resources/"
 embed_sparkle_framework "$PROJECT_DIR" "$CONTENTS"
 embed_whisperkit_licenses "$PROJECT_DIR" "$CONTENTS"
 embed_lindera_licenses "$PROJECT_DIR" "$CONTENTS"
@@ -310,7 +310,7 @@ SIGNED_RESOURCE_BUNDLE="${CONTENTS}/Resources/Dahlia_Dahlia.bundle"
 if [ -d "$SIGNED_RESOURCE_BUNDLE" ]; then
     codesign_path "$SIGNED_RESOURCE_BUNDLE"
 fi
-codesign_path "${CONTENTS}/Resources/Dahlia_DahliaRuntimeSupport.bundle"
+codesign_path "${CONTENTS}/Resources/Dahlia_DahliaFoundation.bundle"
 codesign_sparkle_framework "${CONTENTS}/Frameworks/Sparkle.framework"
 
 codesign --remove-signature "${HELPERS}/dahlia-mcp" 2>/dev/null || true

@@ -1,6 +1,10 @@
+import DahliaStorage
 import Foundation
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 // swiftformat:disable indent
 #if canImport(Testing)
@@ -8,6 +12,11 @@ import Testing
 
 @MainActor
 struct SummaryServiceTests {
+    private let testSettingsFixture: SettingsCatalogFixture
+    private var testSettings: AppSettings { testSettingsFixture.settings }
+
+    init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
     @Test
     func detailKeysPreserveLegacyChoicesAndAddPlayByPlay() {
         let mappings: [(String, SummaryDetailLevel)] = [
@@ -366,15 +375,15 @@ struct SummaryServiceTests {
 
     @Test
     func defaultSummaryPromptRequiresStructuredImageBlocks() {
-        #expect(AppSettings.defaultSummaryPrompt.contains("create an `image` block"))
-        #expect(AppSettings.defaultSummaryPrompt.contains("content.transcript_ref"))
-        #expect(AppSettings.defaultSummaryPrompt.contains("items[].transcript_ref"))
+        #expect(AppPreferences.defaultSummaryPrompt.contains("create an `image` block"))
+        #expect(AppPreferences.defaultSummaryPrompt.contains("content.transcript_ref"))
+        #expect(AppPreferences.defaultSummaryPrompt.contains("items[].transcript_ref"))
     }
 
     @Test
     func summaryPromptsKeepActionItemsOutOfBodySections() {
-        #expect(AppSettings.defaultSummaryPrompt.contains("Do not add an Action Items section"))
-        #expect(!AppSettings.defaultSummaryPrompt.contains("List action items if there are any"))
+        #expect(AppPreferences.defaultSummaryPrompt.contains("Do not add an Action Items section"))
+        #expect(!AppPreferences.defaultSummaryPrompt.contains("List action items if there are any"))
     }
 
     @Test
@@ -425,7 +434,7 @@ struct SummaryServiceTests {
             let instructions = SummaryService.summaryGenerationInstructions(
                 generationSettings: .current(workspace: workspace)
             )
-            #expect(instructions.hasPrefix(AppSettings.defaultSummaryPrompt))
+            #expect(instructions.hasPrefix(AppPreferences.defaultSummaryPrompt))
             #expect(instructions.contains(detailLevel.instruction))
             #expect(instructions.contains("Write the summary in English."))
         }
@@ -433,7 +442,7 @@ struct SummaryServiceTests {
 
     @Test
     func eventSessionDetailFocusesOnContentAndUsefulEvidence() {
-        let settings = AppSettings.shared
+        let settings = testSettings
         let previousDetailLevel = settings.summaryDetailLevel
         defer { settings.summaryDetailLevel = previousDetailLevel }
         settings.summaryDetailLevel = .concise
@@ -455,10 +464,10 @@ struct SummaryServiceTests {
 
     @Test
     func summaryGenerationInstructionsIgnoreSelectedCustomInstruction() {
-        let previousInstructionID = AppSettings.shared.selectedInstructionID
-        defer { AppSettings.shared.selectedInstructionID = previousInstructionID }
+        let previousInstructionID = testSettings.selectedInstructionID
+        defer { testSettings.selectedInstructionID = previousInstructionID }
 
-        let settings = AppSettings.shared
+        let settings = testSettings
         settings.selectedInstructionID = nil
         let autoInstructions = SummaryService.summaryGenerationInstructions(
             settings: settings

@@ -1,13 +1,17 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     struct BackupRestoreStartupProcessorTests {
         @Test
-        // swiftlint:disable:next function_body_length
+
         func failedRestoreCheckpointsCommittedWALBeforeRollingBack() throws {
             let rootURL = FileManager.default.temporaryDirectory
                 .appending(path: "dahlia-restore-wal-\(UUID.v7().uuidString)", directoryHint: .isDirectory)

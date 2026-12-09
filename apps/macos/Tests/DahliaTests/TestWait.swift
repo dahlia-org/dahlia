@@ -1,5 +1,7 @@
+import DahliaCapture
 import Foundation
 @testable import Dahlia
+@testable import DahliaUI
 
 /// Deadline shared by the polling waits in this test target.
 ///

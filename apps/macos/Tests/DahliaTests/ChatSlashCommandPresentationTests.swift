@@ -1,3 +1,6 @@
+import DahliaFoundation
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -9,6 +12,9 @@
     struct ChatSlashCommandPresentationTests {
         @Test(arguments: [false, true])
         func candidatesFitTheWindowAndArrowThenTabSelectsTheNextCommand(isBottom: Bool) async throws {
+            let suite = "ChatSlashCommandPresentation.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
             let service = TestChatService(mode: .complete, commands: [
                 .init(name: "mcp", description: "MCP status", source: "extension"),
                 .init(name: "skill:meeting-reviewer", description: "Review a meeting", source: "skill"),
@@ -16,7 +22,7 @@
             ])
             let session = ChatSessionModel(service: service)
             session.draft = "/"
-            let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general)
+            let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             let host = NSHostingView(rootView: VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 ChatComposer(session: session, configurationPresentation: nil)
@@ -25,7 +31,8 @@
             .padding(16)
             .frame(width: 700, height: 500)
             .coordinateSpace(name: ChatAddPanelLayout.coordinateSpaceName)
-            .environment(navigation))
+            .environment(navigation)
+            .environment(PreferencesStore(defaults: defaults)))
             host.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

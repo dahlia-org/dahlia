@@ -2,6 +2,7 @@
     import AppKit
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct MainSidebarChatSelectionTests {
         private let order = ["a", "b", "c", "d"]

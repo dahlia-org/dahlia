@@ -3,6 +3,7 @@
     import Testing
     import UniformTypeIdentifiers
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct ChatPasteboardImageReaderTests {

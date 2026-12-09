@@ -1,8 +1,12 @@
 import AppKit
-import Combine
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
+import Observation
 @testable import Dahlia
+@testable import DahliaCalendar
+@testable import DahliaDomain
+@testable import DahliaProviderAccounts
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -10,7 +14,7 @@ import Foundation
     @MainActor
     struct GoogleCalendarStoreTests {
         @Test func settingsCatalogReportsSelectionsPerProviderIncludingDisabledProviders() async throws {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             let first = CalendarProviderConnection(provider: .google(connectionID: .v7()), service: .googleCalendar, displayName: "First")
             let second = CalendarProviderConnection(provider: .databricks(connectionID: .v7()), service: .googleCalendar, displayName: "Second")
             defaults.set("[\"one\"]", forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).google.\(first.provider.connectionID.uuidString)")
@@ -21,8 +25,9 @@ import Foundation
             defaults.set([first.id], forKey: CalendarProviderCollection.enabledConnectionsKey)
             let providers = CalendarProviderCollection(defaults: defaults, observesChanges: false, loadConnections: { [first, second] }) {
                 GoogleCalendarStore(
+                    directory: TestProviderAccounts.directory,
                     signInProvider: MockGoogleCalendarSignInProvider(isConfigured: false), provider: $0.googleRoute,
-                    initiallyActive: false, apiClient: MockGoogleCalendarAPIClient(), userDefaults: defaults
+                    initiallyActive: false, apiClient: MockGoogleCalendarAPIClient(), preferences: PreferencesStore(defaults: defaults)
                 )
             }
             await providers.activateAfterAccountMigration()
@@ -41,9 +46,10 @@ import Foundation
         @Test
         func unconfiguredStoreStartsInUnconfiguredState() {
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(isConfigured: false),
                 apiClient: MockGoogleCalendarAPIClient(),
-                userDefaults: isolatedUserDefaults()
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults())
             )
 
             #expect(store.state == .unconfigured)
@@ -53,19 +59,24 @@ import Foundation
         @Test
         func removingSelectedGoogleRegistrationPreservesDatabricksSelection() async throws {
             let proxyID = UUID.v7()
-            let google = GoogleProviderAccount(id: .v7(), account: fixtureSession.account)
-            try await ProviderAccountDirectory.$connections.withValue([
+            let google = GoogleProviderAccount(id: .v7(), account: googleStoreFixtureSession.account)
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: proxyID, workspaceURL: #require(URL(string: "https://calendar.example"))),
             ]) {
-                await ProviderAccountDirectory.$googleAccounts.withValue([google]) {
-                    let defaults = isolatedUserDefaults()
+                await TestProviderAccounts.$googleAccounts.withValue([google]) {
+                    let defaults = googleStoreUserDefaults()
                     defaults.set(proxyID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
                     seedSelectedCalendars(["primary"], defaults: defaults)
                     let route = Notification.Name("RemovedGoogleRoute.\(UUID())")
                     let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
+                    let directory = TestProviderAccounts.directory
                     let store = GoogleCalendarStore(
-                        signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                        userDefaults: defaults, now: { fixtureNow }, providerChangeNotification: route
+                        directory: directory,
+                        signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(
+                            calendars: [googleStorePrimaryCalendar],
+                            events: [googleStoreFixtureEvent]
+                        ),
+                        preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, providerChangeNotification: route
                     )
                     await store.restoreSessionIfNeeded()
                     #expect(store.selectedCalendarIDs == ["primary"])
@@ -73,7 +84,8 @@ import Foundation
                     NotificationCenter.default.post(name: route, object: nil)
                     #expect(await pollUntil { signIn.restoreCallCount == 2 })
                     signIn.isConfigured = false
-                    await ProviderAccountDirectory.$googleAccounts.withValue([]) {
+                    directory.setGoogleAccounts([])
+                    await TestProviderAccounts.$googleAccounts.withValue([]) {
                         NotificationCenter.default.post(name: route, object: nil)
                         await store.restoreSessionIfNeeded()
                         #expect(store.state == .unconfigured)
@@ -90,11 +102,12 @@ import Foundation
 
         @Test
         func unassignedRestoreDoesNotReadOrClearSavedDatabricksSelection() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             defaults.set("[\"primary\"]", forKey: GoogleCalendarStore.selectedCalendarIDsKey)
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(isConfigured: false),
-                apiClient: MockGoogleCalendarAPIClient(), userDefaults: defaults
+                apiClient: MockGoogleCalendarAPIClient(), preferences: PreferencesStore(defaults: defaults)
             )
             #expect(store.selectedCalendarIDs.isEmpty)
             await store.restoreSessionIfNeeded()
@@ -104,53 +117,55 @@ import Foundation
 
         @Test
         func restorePreviousSessionLoadsCalendarsAndEvents() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
 
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession)
             )
             let apiClient = MockGoogleCalendarAPIClient(
-                calendars: [primaryCalendar],
-                events: [fixtureEvent]
+                calendars: [googleStorePrimaryCalendar],
+                events: [googleStoreFixtureEvent]
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             await store.restoreSessionIfNeeded()
 
             #expect(store.state == .loaded)
-            #expect(store.account == fixtureSession.account)
-            #expect(store.availableCalendars == [primaryCalendar])
-            #expect(store.upcomingEvents == [fixtureEvent])
+            #expect(store.account == googleStoreFixtureSession.account)
+            #expect(store.availableCalendars == [googleStorePrimaryCalendar])
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
             #expect(apiClient.fetchEventsCallCount == 1)
         }
 
         @Test
         func startupReloadsCalendarSelectionCopiedAfterStoreConstruction() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             let store = GoogleCalendarStore(
-                signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true, restoreResult: .success(fixtureSession)),
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                userDefaults: defaults, now: { fixtureNow }
+                directory: TestProviderAccounts.directory,
+                signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true, restoreResult: .success(googleStoreFixtureSession)),
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent]),
+                preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }
             )
             #expect(store.selectedCalendarIDs.isEmpty)
             seedSelectedCalendars(["primary"], defaults: defaults)
             store.reloadSelectedCalendarsAfterMigration()
             await store.restoreSessionIfNeeded()
             #expect(store.selectedCalendarIDs == ["primary"])
-            #expect(store.upcomingEvents == [fixtureEvent])
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
         }
 
         @Test(arguments: [false, true])
         func restoreShowsLastFetchedEventsUntilTheFreshFetchFinishes(identityVerified: Bool) async {
-            let defaults = isolatedUserDefaults()
-            seedSelectedCalendars(["primary", secondaryCalendar.id], defaults: defaults)
+            let defaults = googleStoreUserDefaults()
+            seedSelectedCalendars(["primary", googleStoreSecondaryCalendar.id], defaults: defaults)
             let cacheDirectory = temporaryCacheDirectory()
             defer { try? FileManager.default.removeItem(at: cacheDirectory) }
             let endedEvent = CalendarEvent(
@@ -162,19 +177,20 @@ import Foundation
                 title: "Ended",
                 description: "",
                 icalUid: "ended@google.com",
-                startDate: fixtureNow.addingTimeInterval(-7200),
-                endDate: fixtureNow.addingTimeInterval(-3600),
+                startDate: googleStoreFixtureNow.addingTimeInterval(-7200),
+                endDate: googleStoreFixtureNow.addingTimeInterval(-3600),
                 isAllDay: false,
                 conferenceURI: nil
             )
             let firstLaunch = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: MockGoogleCalendarAPIClient(
-                    calendars: [primaryCalendar, secondaryCalendar],
-                    events: [endedEvent, fixtureEvent, calendarEvent(id: "hidden", calendarID: secondaryCalendar.id)]
+                    calendars: [googleStorePrimaryCalendar, googleStoreSecondaryCalendar],
+                    events: [endedEvent, googleStoreFixtureEvent, calendarEvent(id: "hidden", calendarID: googleStoreSecondaryCalendar.id)]
                 ),
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 eventsCacheDirectory: cacheDirectory
             )
             await firstLaunch.restoreSessionIfNeeded()
@@ -182,7 +198,7 @@ import Foundation
             // Selection persists before its network refresh, so the saved snapshot can still contain a hidden calendar.
             seedSelectedCalendars(["primary"], defaults: defaults)
 
-            var restoredSession = fixtureSession
+            var restoredSession = googleStoreFixtureSession
             restoredSession.isAccountIdentityVerified = identityVerified
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true, restoreResult: .success(restoredSession), refreshResult: .success(restoredSession), suspendsRestore: true
@@ -190,10 +206,11 @@ import Foundation
             let freshEvent = calendarEvent(id: "fresh")
             let client = ControllableGoogleCalendarAPIClient(initialEvents: [freshEvent], suspendsCalendarList: true)
             let nextLaunch = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: client,
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 eventsCacheDirectory: cacheDirectory
             )
             let restore = Task { await nextLaunch.restoreSessionIfNeeded() }
@@ -203,7 +220,7 @@ import Foundation
             signInProvider.finishRestore()
             await client.waitUntilCalendarListFetchStarts()
             #expect(nextLaunch.state == .loading)
-            #expect(nextLaunch.upcomingEvents == (identityVerified ? [fixtureEvent] : []))
+            #expect(nextLaunch.upcomingEvents == (identityVerified ? [googleStoreFixtureEvent] : []))
             #expect(!nextLaunch.isLoaded)
 
             client.suspendsCalendarList = false
@@ -215,7 +232,7 @@ import Foundation
 
         @Test(arguments: CacheReadInterruption.allCases)
         func obsoleteCacheReadCannotReplaceNewerSession(_ interruption: CacheReadInterruption) async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let readStarted = AsyncStream<Void>.makeStream()
             let cachedEvents = AsyncStream<[CalendarEvent]>.makeStream()
@@ -225,10 +242,11 @@ import Foundation
             }
             let signInProvider = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: []),
-                userDefaults: defaults,
-                now: { fixtureNow },
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 presentingWindowProvider: { NSWindow() },
                 eventsCacheDirectory: temporaryCacheDirectory(),
                 cachedEventsLoader: { _ in
@@ -252,7 +270,7 @@ import Foundation
             let expectedState = store.state
             let expectedAccount = store.account
             let expectedRestoreCount = signInProvider.restoreCallCount
-            cachedEvents.continuation.yield([fixtureEvent])
+            cachedEvents.continuation.yield([googleStoreFixtureEvent])
             await restore.value
 
             #expect(store.state == expectedState)
@@ -263,7 +281,7 @@ import Foundation
 
         @Test
         func selectionChangeDuringCacheReadDoesNotBlockLaterRefreshes() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let cacheDirectory = temporaryCacheDirectory()
             defer { try? FileManager.default.removeItem(at: cacheDirectory) }
@@ -273,12 +291,13 @@ import Foundation
                 readStarted.continuation.finish()
                 cachedEvents.continuation.finish()
             }
-            let apiClient = MockGoogleCalendarAPIClient(calendars: [primaryCalendar, secondaryCalendar], events: [])
+            let apiClient = MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar, googleStoreSecondaryCalendar], events: [])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 presentingWindowProvider: { NSWindow() },
                 eventsCacheDirectory: cacheDirectory,
                 cachedEventsLoader: { _ in
@@ -293,7 +312,7 @@ import Foundation
             let restore = Task { await store.restoreSessionIfNeeded() }
             var starts = readStarted.stream.makeAsyncIterator()
             _ = await starts.next()
-            store.setCalendarSelection([secondaryCalendar.id])
+            store.setCalendarSelection([googleStoreSecondaryCalendar.id])
             cachedEvents.continuation.yield([])
             await restore.value
             await store.refreshIfNeeded(force: true)
@@ -305,16 +324,17 @@ import Foundation
 
         @Test
         func emptyFetchReplacesSnapshotAfterClearingSelection() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let cacheDirectory = temporaryCacheDirectory()
             defer { try? FileManager.default.removeItem(at: cacheDirectory) }
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 eventsCacheDirectory: cacheDirectory
             )
             await store.restoreSessionIfNeeded()
@@ -330,10 +350,11 @@ import Foundation
 
             let signInProvider = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true, suspendsRestore: true)
             let nextLaunch = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: []),
-                userDefaults: defaults,
-                now: { fixtureNow },
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 eventsCacheDirectory: cacheDirectory
             )
             let restore = Task { await nextLaunch.restoreSessionIfNeeded() }
@@ -347,11 +368,11 @@ import Foundation
         func switchingProvidersNeverRestoresAnotherProvidersCachedEvents() async throws {
             let first = UUID.v7()
             let second = UUID.v7()
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: first, workspaceURL: #require(URL(string: "https://first.example"))),
                 .init(id: second, workspaceURL: #require(URL(string: "https://second.example"))),
             ]) {
-                let defaults = isolatedUserDefaults()
+                let defaults = googleStoreUserDefaults()
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
@@ -359,8 +380,13 @@ import Foundation
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let routeNotification = Notification.Name("CalendarRoute.\(UUID())")
                 let store = GoogleCalendarStore(
-                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                    userDefaults: defaults, now: { fixtureNow }, eventsCacheDirectory: directory, providerChangeNotification: routeNotification
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(
+                        calendars: [googleStorePrimaryCalendar],
+                        events: [googleStoreFixtureEvent]
+                    ),
+                    preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
+                    providerChangeNotification: routeNotification
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
@@ -391,10 +417,10 @@ import Foundation
 
         @Test
         func registeredGoogleAccountsKeepSeparateSelectionsAndSignOutOnlyDeletesItsOwnCache() async throws {
-            let first = GoogleProviderAccount(id: .v7(), account: fixtureSession.account)
+            let first = GoogleProviderAccount(id: .v7(), account: googleStoreFixtureSession.account)
             let second = GoogleProviderAccount(id: .v7(), account: .init(id: "second", displayName: "Second", email: "second@example.com"))
-            try await ProviderAccountDirectory.$googleAccounts.withValue([first, second]) {
-                let defaults = isolatedUserDefaults()
+            try await TestProviderAccounts.$googleAccounts.withValue([first, second]) {
+                let defaults = googleStoreUserDefaults()
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
                 let route = Notification.Name("RegisteredCalendarRoute.\(UUID())")
@@ -402,8 +428,13 @@ import Foundation
                 defaults.set("google-\(first.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let store = GoogleCalendarStore(
-                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                    userDefaults: defaults, now: { fixtureNow }, eventsCacheDirectory: directory, providerChangeNotification: route,
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(
+                        calendars: [googleStorePrimaryCalendar],
+                        events: [googleStoreFixtureEvent]
+                    ),
+                    preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
+                    providerChangeNotification: route,
                     registeredSessionChangeNotification: sessionChange
                 )
                 await store.restoreSessionIfNeeded()
@@ -429,7 +460,7 @@ import Foundation
                 #expect(!remaining.contains { $0.hasPrefix("local-google-\(first.id.uuidString)-") })
                 #expect(remaining.contains { $0.hasPrefix("local-google-\(second.id.uuidString)-") })
                 #expect(store.selectedCalendarIDs == ["primary"])
-                #expect(store.upcomingEvents == [fixtureEvent])
+                #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 defaults.set("google-\(first.id.uuidString)", forKey: GoogleCalendarProvider.userDefaultsKey)
                 NotificationCenter.default.post(name: route, object: nil)
                 #expect(await pollUntil { signIn.restoreCallCount == 3 && store.state == .needsCalendarSelection })
@@ -440,10 +471,10 @@ import Foundation
         @Test(arguments: [false, true])
         func directSignOutDeletesOnlyDirectSnapshotsEvenAfterSwitchingToProxy(proxySelected: Bool) async throws {
             let connectionID = UUID.v7()
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: connectionID, workspaceURL: #require(URL(string: "https://calendar.example"))),
             ]) {
-                let defaults = isolatedUserDefaults()
+                let defaults = googleStoreUserDefaults()
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
@@ -452,8 +483,12 @@ import Foundation
                 let directChange = Notification.Name("DirectGoogleSignOut.\(UUID())")
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
                 let store = GoogleCalendarStore(
-                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                    userDefaults: defaults, now: { fixtureNow }, eventsCacheDirectory: directory,
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: signIn, apiClient: MockGoogleCalendarAPIClient(
+                        calendars: [googleStorePrimaryCalendar],
+                        events: [googleStoreFixtureEvent]
+                    ),
+                    preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }, eventsCacheDirectory: directory,
                     providerChangeNotification: route, directSessionChangeNotification: directChange
                 )
                 await store.restoreSessionIfNeeded()
@@ -480,9 +515,9 @@ import Foundation
                 #expect(try proxyFiles.map { try Data(contentsOf: $0) } == proxyData)
                 if proxySelected {
                     #expect(store.isLoaded)
-                    #expect(store.upcomingEvents == [fixtureEvent])
+                    #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                     #expect(store.selectedCalendarIDs == ["primary"])
-                    #expect(store.account == fixtureSession.account)
+                    #expect(store.account == googleStoreFixtureSession.account)
                 } else {
                     #expect(!store.isAuthorized)
                     #expect(store.upcomingEvents.isEmpty)
@@ -494,10 +529,10 @@ import Foundation
         @Test
         func directSignOutForwardedBeforeRouteSwitchPreservesProxySelectionAndSnapshots() async throws {
             let connection = DatabricksConnection(id: .v7(), host: "https://calendar.example")
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: connection.id, workspaceURL: #require(URL(string: connection.host))),
             ]) {
-                let defaults = isolatedUserDefaults()
+                let defaults = googleStoreUserDefaults()
                 defaults.set(connection.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
@@ -512,14 +547,20 @@ import Foundation
                         tokenEndpoint: URL(string: "https://calendar.example/oidc/v1/token")!
                     )
                 }
-                let client = MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent])
+                let client = MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent])
                 let provider = DatabricksProxyGoogleSignInProvider(
-                    direct: direct, oauth: DatabricksOAuthService(storage: memory.storage) { _ in throw CancellationError() },
-                    storage: memory.storage, apiClient: client, userDefaults: defaults,
+                    directory: TestProviderAccounts.directory,
+                    direct: direct,
+                    oauth: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage) { _ in
+                        throw CancellationError()
+                    },
+                    connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } }, apiClient: client,
+                    userDefaults: defaults,
                     connectionChangeNotification: Notification.Name("CalendarConnection.\(UUID())")
                 )
                 let store = GoogleCalendarStore(
-                    signInProvider: provider, apiClient: client, userDefaults: defaults, now: { fixtureNow },
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: provider, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
                     eventsCacheDirectory: directory, providerChangeNotification: route,
                     directSessionChangeNotification: direct.sessionDidChangeNotification
                 )
@@ -549,9 +590,10 @@ import Foundation
                 })
                 await store.waitForEventsCacheWrite()
                 #expect(store.selectedCalendarIDs == ["primary"])
-                #expect(store.upcomingEvents == [fixtureEvent])
-                #expect(store.account?.id == primaryCalendar.id)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .databricks(connectionID: connection.id))
+                #expect(store.upcomingEvents == [googleStoreFixtureEvent])
+                #expect(store.account?.id == googleStorePrimaryCalendar.id)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .databricks(connectionID: connection.id))
                 #expect(try Data(contentsOf: proxyFile) == proxyData)
             }
         }
@@ -564,10 +606,10 @@ import Foundation
         ) async throws {
             let (staleResult, proxyAlreadyLoaded) = outcome
             let connection = DatabricksConnection(id: .v7(), host: "https://calendar.example")
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: connection.id, workspaceURL: #require(URL(string: connection.host))),
             ]) {
-                let defaults = isolatedUserDefaults()
+                let defaults = googleStoreUserDefaults()
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let route = Notification.Name("CalendarReadinessRoute.\(UUID())")
@@ -581,13 +623,19 @@ import Foundation
                     )
                 }
                 let provider = DatabricksProxyGoogleSignInProvider(
-                    direct: direct, oauth: DatabricksOAuthService(storage: memory.storage) { _ in throw CancellationError() },
-                    storage: memory.storage, apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar]),
+                    directory: TestProviderAccounts.directory,
+                    direct: direct,
+                    oauth: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage) { _ in
+                        throw CancellationError()
+                    },
+                    connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
+                    apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar]),
                     userDefaults: defaults, connectionChangeNotification: Notification.Name("CalendarReadinessConnection.\(UUID())")
                 )
-                let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+                let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
                 let store = GoogleCalendarStore(
-                    signInProvider: provider, apiClient: client, userDefaults: defaults, now: { fixtureNow },
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: provider, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
                     providerChangeNotification: route, directSessionChangeNotification: direct.sessionDidChangeNotification
                 )
                 if entryPoint == .authChange { await store.restoreSessionIfNeeded() }
@@ -609,7 +657,7 @@ import Foundation
                 NotificationCenter.default.post(name: route, object: nil)
                 #expect(await pollUntil { client.fetchEventsCallCount == expectedEventCalls })
                 if proxyAlreadyLoaded {
-                    client.resumePendingRequest(at: 0, with: [fixtureEvent])
+                    client.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent])
                     #expect(await pollUntil { store.isLoaded })
                 }
                 // Unexpected extra restores must finish so a regression fails instead of hanging.
@@ -617,36 +665,37 @@ import Foundation
                 direct.finishPreviousSignInLookup(returning: staleResult)
                 #expect(await pollUntil { direct.didCompleteSuspendedPreviousSignInLookup })
                 await request?.value
-                if !proxyAlreadyLoaded { client.resumePendingRequest(at: 0, with: [fixtureEvent]) }
+                if !proxyAlreadyLoaded { client.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent]) }
                 #expect(await pollUntil { store.isLoaded })
                 #expect(client.fetchEventsCallCount == expectedEventCalls)
-                #expect(store.upcomingEvents == [fixtureEvent])
+                #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 #expect(store.selectedCalendarIDs == ["primary"])
-                #expect(store.account?.id == primaryCalendar.id)
+                #expect(store.account?.id == googleStorePrimaryCalendar.id)
             }
         }
 
         @Test(arguments: [false, true])
         func returningToAProxyVerifiesItsGoogleUserBeforeShowingCache(identityFails: Bool) async throws {
             let connectionID = UUID.v7()
-            try await ProviderAccountDirectory.$connections.withValue([
+            try await TestProviderAccounts.$connections.withValue([
                 .init(id: connectionID, workspaceURL: #require(URL(string: "https://calendar.example"))),
             ]) {
-                let defaults = isolatedUserDefaults()
+                let defaults = googleStoreUserDefaults()
                 defaults.set(connectionID.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
                 seedSelectedCalendars(["primary"], defaults: defaults)
                 let directory = temporaryCacheDirectory()
                 defer { try? FileManager.default.removeItem(at: directory) }
                 let route = Notification.Name("CalendarIdentity.\(UUID())")
                 let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
-                let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+                let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
                 let store = GoogleCalendarStore(
-                    signInProvider: signIn, apiClient: client, userDefaults: defaults, now: { fixtureNow },
+                    directory: TestProviderAccounts.directory,
+                    signInProvider: signIn, apiClient: client, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
                     eventsCacheDirectory: directory, providerChangeNotification: route
                 )
                 await store.restoreSessionIfNeeded()
                 await store.waitForEventsCacheWrite()
-                #expect(store.upcomingEvents == [fixtureEvent])
+                #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 signIn.suspendsRestore = true
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
                 NotificationCenter.default.post(name: route, object: nil)
@@ -687,11 +736,17 @@ import Foundation
 
         @Test
         func refreshWithAChangedGoogleUserDropsOldEventsEvenIfFetchingFails() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
-            let store = GoogleCalendarStore(signInProvider: signIn, apiClient: client, userDefaults: defaults, now: { fixtureNow })
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
+            let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: signIn,
+                apiClient: client,
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
+            )
             await store.restoreSessionIfNeeded()
             signIn.refreshResult = .success(GoogleSession(
                 account: GoogleCalendarAccount(id: "new-user", displayName: "New", email: "new@example.com"),
@@ -711,11 +766,17 @@ import Foundation
 
         @Test
         func failedReplacementCalendarListIsRetriedForTheSameNewGoogleUser() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
-            let store = GoogleCalendarStore(signInProvider: signIn, apiClient: client, userDefaults: defaults, now: { fixtureNow })
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
+            let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: signIn,
+                apiClient: client,
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
+            )
             await store.restoreSessionIfNeeded()
             signIn.refreshResult = .success(GoogleSession(
                 account: GoogleCalendarAccount(id: "replacement", displayName: "Replacement", email: "replacement@example.com"),
@@ -728,53 +789,60 @@ import Foundation
             #expect(client.fetchEventsCallCount == 1)
             #expect(client.fetchCalendarListCallCount == 2)
 
-            client.calendarListResult = .success([primaryCalendar])
+            client.calendarListResult = .success([googleStorePrimaryCalendar])
             let retry = Task { await store.refreshIfNeeded(force: true) }
             await client.waitForFetchEventsCallCount(2)
             let fresh = calendarEvent(id: "replacement")
             client.resumePendingRequest(at: 0, with: [fresh])
             await retry.value
             #expect(client.fetchCalendarListCallCount == 3)
-            #expect(client.eventCalendars.last == [primaryCalendar])
+            #expect(client.eventCalendars.last == [googleStorePrimaryCalendar])
             #expect(store.upcomingEvents == [fresh])
             #expect(store.state == .loaded)
         }
 
         @Test(arguments: [false, true])
         func initialCalendarListFailureRetriesEvenWithoutASelection(hasSelection: Bool) async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             if hasSelection { seedSelectedCalendars(["primary"], defaults: defaults) }
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             client.calendarListResult = .failure(CalendarRefreshTestError.requestFailed)
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true), apiClient: client,
-                userDefaults: defaults, now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
             #expect(store.state == .failed)
             #expect(client.fetchEventsCallCount == 0)
-            client.calendarListResult = .success([primaryCalendar])
+            client.calendarListResult = .success([googleStorePrimaryCalendar])
             await store.refreshIfNeeded(force: true)
             #expect(client.fetchCalendarListCallCount == 2)
-            #expect(store.availableCalendars == [primaryCalendar])
-            #expect(store.upcomingEvents == (hasSelection ? [fixtureEvent] : []))
+            #expect(store.availableCalendars == [googleStorePrimaryCalendar])
+            #expect(store.upcomingEvents == (hasSelection ? [googleStoreFixtureEvent] : []))
             #expect(store.state == (hasSelection ? .loaded : .needsCalendarSelection))
         }
 
         @Test
         func aVerifiedIDMatchingAnUnverifiedFallbackDoesNotRetainItsEvents() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            var unverified = fixtureSession
+            var unverified = googleStoreFixtureSession
             unverified.isAccountIdentityVerified = false
             let signIn = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true, restoreResult: .success(unverified), refreshResult: .success(unverified)
             )
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
-            let store = GoogleCalendarStore(signInProvider: signIn, apiClient: client, userDefaults: defaults, now: { fixtureNow })
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
+            let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: signIn,
+                apiClient: client,
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
+            )
             await store.restoreSessionIfNeeded()
-            #expect(store.upcomingEvents == [fixtureEvent])
-            signIn.refreshResult = .success(fixtureSession)
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
+            signIn.refreshResult = .success(googleStoreFixtureSession)
             let refresh = Task { await store.refreshIfNeeded(force: true) }
             await client.waitForFetchEventsCallCount(2)
             #expect(store.upcomingEvents.isEmpty)
@@ -789,11 +857,17 @@ import Foundation
 
         @Test
         func aMissingRefreshedSessionCannotReuseOldCredentials() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signIn = MockGoogleCalendarSignInProvider(hasPreviousSignIn: true)
-            let client = MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent])
-            let store = GoogleCalendarStore(signInProvider: signIn, apiClient: client, userDefaults: defaults, now: { fixtureNow })
+            let client = MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent])
+            let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
+                signInProvider: signIn,
+                apiClient: client,
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
+            )
             await store.restoreSessionIfNeeded()
             signIn.refreshResult = .success(nil)
             await store.refreshIfNeeded(force: true)
@@ -805,12 +879,13 @@ import Foundation
 
         @Test
         func aCalendarListFinishingAfterDisconnectCannotPublish() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent], suspendsCalendarList: true)
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent], suspendsCalendarList: true)
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true), apiClient: client,
-                userDefaults: defaults, now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow }
             )
             let restore = Task { await store.restoreSessionIfNeeded() }
             await client.waitUntilCalendarListFetchStarts()
@@ -825,19 +900,20 @@ import Foundation
 
         @Test(arguments: [false, true])
         func successfulListOnlyUpdatesUseTheRefreshInterval(hasCalendars: Bool) async {
-            var currentDate = fixtureNow
-            let defaults = isolatedUserDefaults()
-            let client = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
-            client.calendarListResult = .success(hasCalendars ? [primaryCalendar] : [])
+            var currentDate = googleStoreFixtureNow
+            let defaults = googleStoreUserDefaults()
+            let client = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
+            client.calendarListResult = .success(hasCalendars ? [googleStorePrimaryCalendar] : [])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true), apiClient: client,
-                userDefaults: defaults, now: { currentDate }, refreshInterval: 300
+                preferences: PreferencesStore(defaults: defaults), now: { currentDate }, refreshInterval: 300
             )
             await store.restoreSessionIfNeeded()
             let expectedState: GoogleCalendarStore.State = hasCalendars ? .needsCalendarSelection : .loaded
             #expect(store.state == expectedState)
             var loadingCount = 0
-            let observation = store.$state.sink { if $0 == .loading { loadingCount += 1 } }
+            let observation = MainActorObservation(read: { store.state }, receive: { if $0 == .loading { loadingCount += 1 } })
             for _ in 0 ..< 3 {
                 await store.refreshIfNeeded()
             }
@@ -862,14 +938,15 @@ import Foundation
         func aListOnlyFailureCanRetryBeforeThePriorSuccessExpires() async {
             let client = ControllableGoogleCalendarAPIClient(initialEvents: [])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true), apiClient: client,
-                userDefaults: isolatedUserDefaults(), now: { fixtureNow }, refreshInterval: 300
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults()), now: { googleStoreFixtureNow }, refreshInterval: 300
             )
             await store.restoreSessionIfNeeded()
             client.calendarListResult = .failure(CalendarRefreshTestError.requestFailed)
             await store.refreshIfNeeded(force: true)
             #expect(store.state == .failed)
-            client.calendarListResult = .success([primaryCalendar])
+            client.calendarListResult = .success([googleStorePrimaryCalendar])
             await store.refreshIfNeeded()
             #expect(client.fetchCalendarListCallCount == 3)
             #expect(client.fetchEventsCallCount == 0)
@@ -878,15 +955,16 @@ import Foundation
 
         @Test
         func disconnectDropsTheCachedEvents() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let cacheDirectory = temporaryCacheDirectory()
             defer { try? FileManager.default.removeItem(at: cacheDirectory) }
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                userDefaults: defaults,
-                now: { fixtureNow },
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent]),
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 eventsCacheDirectory: cacheDirectory
             )
             await store.restoreSessionIfNeeded()
@@ -901,21 +979,22 @@ import Foundation
 
         @Test
         func refreshTriggeredRestoreDoesNotCancelItsOwnerTask() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let apiClient = ControllableGoogleCalendarAPIClient(
-                initialEvents: [fixtureEvent],
+                initialEvents: [googleStoreFixtureEvent],
                 suspendsCalendarList: true
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(
                     hasPreviousSignIn: true,
-                    restoreResult: .success(fixtureSession),
-                    refreshResult: .success(fixtureSession)
+                    restoreResult: .success(googleStoreFixtureSession),
+                    refreshResult: .success(googleStoreFixtureSession)
                 ),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             let refresh = Task { await store.refreshIfNeeded() }
@@ -923,26 +1002,27 @@ import Foundation
             apiClient.finishCalendarListFetch()
             await refresh.value
 
-            #expect(store.availableCalendars == [primaryCalendar])
-            #expect(store.upcomingEvents == [fixtureEvent])
+            #expect(store.availableCalendars == [googleStorePrimaryCalendar])
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
             #expect(store.state == .loaded)
         }
 
         @Test
         func olderRefreshCannotOverwriteANewerResult() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession),
-                refreshResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession),
+                refreshResult: .success(googleStoreFixtureSession)
             )
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
 
@@ -963,34 +1043,40 @@ import Foundation
 
         @Test
         func identicalBackgroundRefreshKeepsLoadedStateAndCoalescesRequests() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(
                     hasPreviousSignIn: true,
-                    restoreResult: .success(fixtureSession),
-                    refreshResult: .success(fixtureSession)
+                    restoreResult: .success(googleStoreFixtureSession),
+                    refreshResult: .success(googleStoreFixtureSession)
                 ),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 refreshInterval: 0
             )
             await store.restoreSessionIfNeeded()
 
             var eventPublicationCount = 0
-            let cancellable = store.$upcomingEvents.dropFirst().sink { _ in eventPublicationCount += 1 }
+            var previousEvents = store.upcomingEvents
+            let cancellable = MainActorObservation(read: { store.upcomingEvents }, receive: { events in
+                if previousEvents != events { eventPublicationCount += 1
+                    previousEvents = events
+                }
+            })
             let firstRefresh = Task { await store.refreshIfNeeded() }
             await apiClient.waitForFetchEventsCallCount(2)
             let coalescedRefresh = Task { await store.refreshIfNeeded() }
             await Task.yield()
 
             #expect(store.state == .loaded)
-            #expect(store.upcomingEvents == [fixtureEvent])
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
             #expect(apiClient.fetchEventsCallCount == 2)
 
-            apiClient.resumePendingRequest(at: 0, with: [fixtureEvent])
+            apiClient.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent])
             await firstRefresh.value
             await coalescedRefresh.value
 
@@ -1001,18 +1087,19 @@ import Foundation
 
         @Test
         func cancellingOneCallerKeepsACoalescedRefreshAlive() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(
                     hasPreviousSignIn: true,
-                    restoreResult: .success(fixtureSession),
-                    refreshResult: .success(fixtureSession)
+                    restoreResult: .success(googleStoreFixtureSession),
+                    refreshResult: .success(googleStoreFixtureSession)
                 ),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow },
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 refreshInterval: 0
             )
             await store.restoreSessionIfNeeded()
@@ -1034,20 +1121,21 @@ import Foundation
 
         @Test
         func initialRefreshCancellationDoesNotMarkTheStoreLoaded() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(
                     hasPreviousSignIn: true,
-                    restoreResult: .success(fixtureSession),
-                    refreshResult: .success(fixtureSession)
+                    restoreResult: .success(googleStoreFixtureSession),
+                    refreshResult: .success(googleStoreFixtureSession)
                 ),
                 apiClient: MockGoogleCalendarAPIClient(
-                    calendars: [primaryCalendar],
+                    calendars: [googleStorePrimaryCalendar],
                     eventsResult: .failure(CancellationError())
                 ),
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             await store.restoreSessionIfNeeded()
@@ -1058,14 +1146,15 @@ import Foundation
 
         @Test
         func revokedDatabricksGoogleCredentialOnRefreshSignsOutWithoutError() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
 
@@ -1085,12 +1174,13 @@ import Foundation
 
         @Test
         func rejectedProxyGoogleCredentialClearsSessionAndPreservesSelectionUntilReconnect() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(hasPreviousSignIn: true),
-                apiClient: apiClient, userDefaults: defaults, now: { fixtureNow },
+                apiClient: apiClient, preferences: PreferencesStore(defaults: defaults), now: { googleStoreFixtureNow },
                 presentingWindowProvider: { NSWindow() }
             )
             await store.restoreSessionIfNeeded()
@@ -1108,7 +1198,7 @@ import Foundation
 
             let reconnect = Task { await store.signIn() }
             await apiClient.waitForFetchEventsCallCount(3)
-            apiClient.resumePendingRequest(at: 0, with: [fixtureEvent])
+            apiClient.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent])
             await reconnect.value
             #expect(store.isAuthorized)
             #expect(store.state == .loaded)
@@ -1117,18 +1207,19 @@ import Foundation
 
         @Test
         func retryAfterCachedRefreshFailureShowsLoading() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: MockGoogleCalendarSignInProvider(
                     hasPreviousSignIn: true,
-                    restoreResult: .success(fixtureSession),
-                    refreshResult: .success(fixtureSession)
+                    restoreResult: .success(googleStoreFixtureSession),
+                    refreshResult: .success(googleStoreFixtureSession)
                 ),
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
 
@@ -1141,7 +1232,7 @@ import Foundation
             let retry = Task { await store.refreshIfNeeded(force: true) }
             await apiClient.waitForFetchEventsCallCount(3)
             #expect(store.state == .loading)
-            apiClient.resumePendingRequest(at: 0, with: [fixtureEvent])
+            apiClient.resumePendingRequest(at: 0, with: [googleStoreFixtureEvent])
             await retry.value
 
             #expect(store.state == .loaded)
@@ -1149,19 +1240,20 @@ import Foundation
 
         @Test
         func disconnectInvalidatesAnInFlightRefresh() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession),
-                refreshResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession),
+                refreshResult: .success(googleStoreFixtureSession)
             )
-            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [fixtureEvent])
+            let apiClient = ControllableGoogleCalendarAPIClient(initialEvents: [googleStoreFixtureEvent])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
 
@@ -1177,23 +1269,24 @@ import Foundation
 
         @Test
         func refreshIsIgnoredWhileDisconnectIsInProgress() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession),
-                refreshResult: .success(fixtureSession),
+                restoreResult: .success(googleStoreFixtureSession),
+                refreshResult: .success(googleStoreFixtureSession),
                 suspendsDisconnect: true
             )
             let apiClient = MockGoogleCalendarAPIClient(
-                calendars: [primaryCalendar],
-                events: [fixtureEvent]
+                calendars: [googleStorePrimaryCalendar],
+                events: [googleStoreFixtureEvent]
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
             await store.restoreSessionIfNeeded()
 
@@ -1210,22 +1303,23 @@ import Foundation
 
         @Test
         func refreshIsIgnoredUntilRestoredAccountCalendarsAreLoaded() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession),
-                refreshResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession),
+                refreshResult: .success(googleStoreFixtureSession)
             )
             let apiClient = ControllableGoogleCalendarAPIClient(
-                initialEvents: [fixtureEvent],
+                initialEvents: [googleStoreFixtureEvent],
                 suspendsCalendarList: true
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             let restore = Task { await store.restoreSessionIfNeeded() }
@@ -1235,8 +1329,8 @@ import Foundation
 
             apiClient.finishCalendarListFetch()
             await restore.value
-            #expect(store.availableCalendars == [primaryCalendar])
-            #expect(store.upcomingEvents == [fixtureEvent])
+            #expect(store.availableCalendars == [googleStorePrimaryCalendar])
+            #expect(store.upcomingEvents == [googleStoreFixtureEvent])
             #expect(store.state == .loaded)
         }
 
@@ -1253,9 +1347,10 @@ import Foundation
                 )
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: MockGoogleCalendarAPIClient(),
-                userDefaults: isolatedUserDefaults()
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults())
             )
 
             await store.restoreSessionIfNeeded()
@@ -1269,14 +1364,15 @@ import Foundation
         func restoreWithoutSelectedCalendarsRequiresSelection() async {
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession)
             )
-            let apiClient = MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [])
+            let apiClient = MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [])
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: isolatedUserDefaults(),
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults()),
+                now: { googleStoreFixtureNow }
             )
 
             await store.restoreSessionIfNeeded()
@@ -1287,22 +1383,23 @@ import Foundation
 
         @Test
         func disconnectClearsSelectionAndCachedData() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             seedSelectedCalendars(["primary"], defaults: defaults)
 
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession)
             )
             let apiClient = MockGoogleCalendarAPIClient(
-                calendars: [primaryCalendar],
-                events: [fixtureEvent]
+                calendars: [googleStorePrimaryCalendar],
+                events: [googleStoreFixtureEvent]
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             await store.restoreSessionIfNeeded()
@@ -1318,40 +1415,42 @@ import Foundation
 
         @Test
         func setCalendarSelectionPersistsIDs() async {
-            let defaults = isolatedUserDefaults()
+            let defaults = googleStoreUserDefaults()
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
-                restoreResult: .success(fixtureSession),
-                refreshResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession),
+                refreshResult: .success(googleStoreFixtureSession)
             )
             let apiClient = MockGoogleCalendarAPIClient(
-                calendars: [primaryCalendar, secondaryCalendar],
-                events: [fixtureEvent]
+                calendars: [googleStorePrimaryCalendar, googleStoreSecondaryCalendar],
+                events: [googleStoreFixtureEvent]
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
                 apiClient: apiClient,
-                userDefaults: defaults,
-                now: { fixtureNow }
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow }
             )
 
             await store.restoreSessionIfNeeded()
-            store.setCalendarSelection([secondaryCalendar.id])
+            store.setCalendarSelection([googleStoreSecondaryCalendar.id])
 
-            #expect(store.selectedCalendarIDs == [secondaryCalendar.id])
+            #expect(store.selectedCalendarIDs == [googleStoreSecondaryCalendar.id])
 
             let saved = defaults.string(forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
-            #expect(saved?.contains(secondaryCalendar.id) == true)
+            #expect(saved?.contains(googleStoreSecondaryCalendar.id) == true)
         }
 
         @Test
         func signInRequestsCalendarScopes() async {
-            let signInProvider = MockGoogleCalendarSignInProvider(signInResult: .success(fixtureSession))
+            let signInProvider = MockGoogleCalendarSignInProvider(signInResult: .success(googleStoreFixtureSession))
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: []),
-                userDefaults: isolatedUserDefaults(),
-                now: { fixtureNow },
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults()),
+                now: { googleStoreFixtureNow },
                 presentingWindowProvider: { NSWindow() }
             )
 
@@ -1367,12 +1466,13 @@ import Foundation
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
                 sessionDidChangeNotification: watchedNotification,
-                restoreResult: .success(fixtureSession)
+                restoreResult: .success(googleStoreFixtureSession)
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: []),
-                userDefaults: isolatedUserDefaults()
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: []),
+                preferences: PreferencesStore(defaults: googleStoreUserDefaults())
             )
 
             NotificationCenter.default.post(name: ignoredNotification, object: nil)
@@ -1385,18 +1485,19 @@ import Foundation
         @Test
         func disconnectNotificationImmediatelySignsOut() async {
             let watchedNotification = Notification.Name("GoogleCalendarStoreTests.disconnect.\(UUID().uuidString)")
-            let defaults = isolatedUserDefaults()
-            seedSelectedCalendars([primaryCalendar.id], defaults: defaults)
+            let defaults = googleStoreUserDefaults()
+            seedSelectedCalendars([googleStorePrimaryCalendar.id], defaults: defaults)
             let signInProvider = MockGoogleCalendarSignInProvider(
                 hasPreviousSignIn: true,
                 sessionDidChangeNotification: watchedNotification,
-                signInResult: .success(fixtureSession)
+                signInResult: .success(googleStoreFixtureSession)
             )
             let store = GoogleCalendarStore(
+                directory: TestProviderAccounts.directory,
                 signInProvider: signInProvider,
-                apiClient: MockGoogleCalendarAPIClient(calendars: [primaryCalendar], events: [fixtureEvent]),
-                userDefaults: defaults,
-                now: { fixtureNow },
+                apiClient: MockGoogleCalendarAPIClient(calendars: [googleStorePrimaryCalendar], events: [googleStoreFixtureEvent]),
+                preferences: PreferencesStore(defaults: defaults),
+                now: { googleStoreFixtureNow },
                 presentingWindowProvider: { NSWindow() }
             )
 
@@ -1430,7 +1531,7 @@ import Foundation
             )
             let transformedEvent = try GoogleCalendarAPIClient.makeEvent(
                 from: conferenceItem,
-                calendarItem: primaryCalendar,
+                calendarItem: googleStorePrimaryCalendar,
                 calendar: .current
             )
             let event = try #require(transformedEvent)
@@ -1442,26 +1543,26 @@ import Foundation
             #expect(event.recurrenceId.isEmpty)
             #expect(!event.isAllDay)
 
-            let intervalEnd = try #require(Calendar.current.date(byAdding: .day, value: 7, to: fixtureNow))
+            let intervalEnd = try #require(Calendar.current.date(byAdding: .day, value: 7, to: googleStoreFixtureNow))
             let filtered = try GoogleCalendarAPIClient.sortAndFilter(
                 [
                     event,
                     CalendarEvent(
                         id: "late",
-                        calendarID: primaryCalendar.id,
-                        calendarName: primaryCalendar.title,
+                        calendarID: googleStorePrimaryCalendar.id,
+                        calendarName: googleStorePrimaryCalendar.title,
                         calendarColorHex: nil,
                         platformId: "late",
                         title: "Outside window",
                         description: "",
                         icalUid: nil,
-                        startDate: #require(Calendar.current.date(byAdding: .day, value: 9, to: fixtureNow)),
-                        endDate: #require(Calendar.current.date(byAdding: .day, value: 9, to: fixtureNow)),
+                        startDate: #require(Calendar.current.date(byAdding: .day, value: 9, to: googleStoreFixtureNow)),
+                        endDate: #require(Calendar.current.date(byAdding: .day, value: 9, to: googleStoreFixtureNow)),
                         isAllDay: true,
                         conferenceURI: nil
                     ),
                 ],
-                now: fixtureNow,
+                now: googleStoreFixtureNow,
                 intervalEnd: intervalEnd
             )
 
@@ -1486,7 +1587,7 @@ import Foundation
 
             let event = try GoogleCalendarAPIClient.makeEvent(
                 from: allDayItem,
-                calendarItem: secondaryCalendar,
+                calendarItem: googleStoreSecondaryCalendar,
                 calendar: Calendar(identifier: .gregorian)
             )
 
@@ -1511,7 +1612,7 @@ import Foundation
 
             let event = try GoogleCalendarAPIClient.makeEvent(
                 from: outOfOfficeItem,
-                calendarItem: secondaryCalendar,
+                calendarItem: googleStoreSecondaryCalendar,
                 calendar: .current
             )
 
@@ -1520,264 +1621,3 @@ import Foundation
     }
 
 #endif
-
-private let fixtureNow = Date(timeIntervalSince1970: 1_776_384_000)
-
-enum CacheReadInterruption: CaseIterable {
-    case disconnect
-    case signIn
-}
-
-private let fixtureSession = GoogleSession(
-    account: GoogleCalendarAccount(
-        id: "user-1",
-        displayName: "Kazuki Matsuda",
-        email: "kazuki@example.com"
-    ),
-    accessToken: "token-1",
-    grantedScopes: GoogleOAuthScope.authorizationScopes(for: GoogleOAuthScope.calendar)
-)
-
-private let primaryCalendar = CalendarListItem(
-    id: "primary",
-    title: "Primary",
-    colorHex: "#4285F4",
-    isPrimary: true
-)
-
-private let secondaryCalendar = CalendarListItem(
-    id: "team@example.com",
-    title: "Team",
-    colorHex: "#34A853",
-    isPrimary: false
-)
-
-private let fixtureEvent = CalendarEvent(
-    id: "primary::event-1",
-    calendarID: "primary",
-    calendarName: "Primary",
-    calendarColorHex: "#4285F4",
-    platformId: "event-1",
-    title: "Design review",
-    description: "Review draft",
-    icalUid: "event-1@google.com",
-    startDate: fixtureNow.addingTimeInterval(3600),
-    endDate: fixtureNow.addingTimeInterval(7200),
-    isAllDay: false,
-    conferenceURI: URL(string: "https://meet.google.com/test-link")
-)
-
-private func calendarEvent(id: String, calendarID: String = "primary") -> CalendarEvent {
-    CalendarEvent(
-        id: "\(calendarID)::\(id)",
-        calendarID: calendarID,
-        calendarName: "Primary",
-        calendarColorHex: "#4285F4",
-        platformId: id,
-        title: id,
-        description: "",
-        icalUid: "\(id)@google.com",
-        startDate: fixtureNow.addingTimeInterval(3600),
-        endDate: fixtureNow.addingTimeInterval(7200),
-        isAllDay: false,
-        conferenceURI: nil
-    )
-}
-
-@MainActor
-final class MockGoogleCalendarSignInProvider: GoogleSignInProviding {
-    var isConfigured: Bool
-    private let previousSignInResult: Bool
-    var suspendsPreviousSignIn = false
-    private var previousSignInContinuation: CheckedContinuation<Bool, Never>?
-    private(set) var didCompleteSuspendedPreviousSignInLookup = false
-    var isPreviousSignInLookupPending: Bool { previousSignInContinuation != nil }
-    var hasPreviousSignIn: Bool {
-        get async {
-            guard suspendsPreviousSignIn else { return previousSignInResult }
-            let result = await withCheckedContinuation { previousSignInContinuation = $0 }
-            didCompleteSuspendedPreviousSignInLookup = true
-            return result
-        }
-    }
-
-    func finishPreviousSignInLookup(returning result: Bool) {
-        suspendsPreviousSignIn = false
-        previousSignInContinuation?.resume(returning: result)
-        previousSignInContinuation = nil
-    }
-
-    let sessionDidChangeNotification: Notification.Name
-    var restoreResult: Result<GoogleSession, Error>
-    var signInResult: Result<GoogleSession, Error>
-    var refreshResult: Result<GoogleSession?, Error>
-    private let suspendsDisconnect: Bool
-    private var disconnectContinuation: CheckedContinuation<Void, Never>?
-    var suspendsRestore: Bool
-    private var restoreContinuations: [CheckedContinuation<Void, Never>] = []
-    private(set) var restoreCallCount = 0
-    private(set) var disconnectCallCount = 0
-    private(set) var signInRequestedScopes: [Set<String>] = []
-
-    init(
-        isConfigured: Bool = true,
-        hasPreviousSignIn: Bool = false,
-        // Unique per mock, so a live provider reacting to another suite's workspace switch cannot reach this store.
-        sessionDidChangeNotification: Notification.Name = Notification.Name("MockGoogleCalendarSignInProvider.\(UUID().uuidString)"),
-        restoreResult: Result<GoogleSession, Error> = .success(fixtureSession),
-        signInResult: Result<GoogleSession, Error> = .success(fixtureSession),
-        refreshResult: Result<GoogleSession?, Error> = .success(fixtureSession),
-        suspendsDisconnect: Bool = false,
-        suspendsRestore: Bool = false
-    ) {
-        self.isConfigured = isConfigured
-        self.previousSignInResult = hasPreviousSignIn
-        self.sessionDidChangeNotification = sessionDidChangeNotification
-        self.restoreResult = restoreResult
-        self.signInResult = signInResult
-        self.refreshResult = refreshResult
-        self.suspendsDisconnect = suspendsDisconnect
-        self.suspendsRestore = suspendsRestore
-    }
-
-    func restorePreviousSignIn() async throws -> GoogleSession {
-        restoreCallCount += 1
-        if suspendsRestore {
-            await withCheckedContinuation { restoreContinuations.append($0) }
-        }
-        return try restoreResult.get()
-    }
-
-    /// Resumes the oldest suspended restore.
-    func finishRestore() {
-        guard !restoreContinuations.isEmpty else { return }
-        restoreContinuations.removeFirst().resume()
-    }
-
-    func signIn(withPresentingWindow _: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
-        signInRequestedScopes.append(requestedScopes)
-        return try signInResult.get()
-    }
-
-    func refreshCurrentSession() async throws -> GoogleSession? {
-        try refreshResult.get()
-    }
-
-    func disconnect() async throws {
-        disconnectCallCount += 1
-        if suspendsDisconnect {
-            await withCheckedContinuation { continuation in
-                disconnectContinuation = continuation
-            }
-        }
-    }
-
-    func waitUntilDisconnectStarts() async {
-        while disconnectCallCount == 0 {
-            await Task.yield()
-        }
-    }
-
-    func finishDisconnect() {
-        disconnectContinuation?.resume()
-        disconnectContinuation = nil
-    }
-}
-
-@MainActor
-final class ControllableGoogleCalendarAPIClient: GoogleCalendarAPIClientProviding {
-    private let initialEvents: [CalendarEvent]
-    var suspendsCalendarList: Bool
-    var suspendsAllEvents = false
-    var returnsAllEventsImmediately = false
-    private var calendarListContinuation: CheckedContinuation<Void, Never>?
-    private var pendingRequests: [CheckedContinuation<[CalendarEvent], any Error>] = []
-    private(set) var fetchEventsCallCount = 0
-    private(set) var fetchCalendarListCallCount = 0
-    private(set) var eventCalendars: [[CalendarListItem]] = []
-    var calendarListResult: Result<[CalendarListItem], Error> = .success([primaryCalendar])
-
-    init(initialEvents: [CalendarEvent], suspendsCalendarList: Bool = false) {
-        self.initialEvents = initialEvents
-        self.suspendsCalendarList = suspendsCalendarList
-    }
-
-    func fetchCalendarList(session _: GoogleSession) async throws -> [CalendarListItem] {
-        fetchCalendarListCallCount += 1
-        if suspendsCalendarList {
-            await withCheckedContinuation { continuation in
-                calendarListContinuation = continuation
-            }
-            try Task.checkCancellation()
-        }
-        return try calendarListResult.get()
-    }
-
-    func fetchUpcomingEvents(
-        session _: GoogleSession,
-        calendars: [CalendarListItem],
-        now _: Date,
-        until _: Date
-    ) async throws -> [CalendarEvent] {
-        fetchEventsCallCount += 1
-        eventCalendars.append(calendars)
-        if returnsAllEventsImmediately || (fetchEventsCallCount == 1 && !suspendsAllEvents) {
-            return initialEvents
-        }
-        let events = try await withCheckedThrowingContinuation { continuation in
-            pendingRequests.append(continuation)
-        }
-        try Task.checkCancellation()
-        return events
-    }
-
-    func waitForFetchEventsCallCount(_ expectedCount: Int) async {
-        while fetchEventsCallCount < expectedCount {
-            await Task.yield()
-        }
-    }
-
-    func waitUntilCalendarListFetchStarts() async {
-        while calendarListContinuation == nil {
-            await Task.yield()
-        }
-    }
-
-    func finishCalendarListFetch() {
-        calendarListContinuation?.resume()
-        calendarListContinuation = nil
-    }
-
-    func resumePendingRequest(at index: Int, with events: [CalendarEvent]) {
-        pendingRequests.remove(at: index).resume(returning: events)
-    }
-
-    func failPendingRequest(at index: Int, with error: any Error = CalendarRefreshTestError.requestFailed) {
-        pendingRequests.remove(at: index).resume(throwing: error)
-    }
-}
-
-private func temporaryCacheDirectory() -> URL {
-    FileManager.default.temporaryDirectory.appending(path: "GoogleCalendarStoreTests.\(UUID().uuidString)", directoryHint: .isDirectory)
-}
-
-private func isolatedUserDefaults() -> UserDefaults {
-    let suiteName = "GoogleCalendarStoreTests.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: suiteName)!
-    defaults.removePersistentDomain(forName: suiteName)
-    return defaults
-}
-
-@MainActor
-private func seedSelectedCalendars(_ ids: [String], defaults: UserDefaults) {
-    guard let data = try? JSONEncoder().encode(ids) else {
-        preconditionFailure("Static calendar identifiers must be JSON encodable")
-    }
-    let json = String(data: data, encoding: .utf8)
-    defaults.set(json, forKey: GoogleCalendarStore.selectedCalendarIDsKey)
-    defaults.set(json, forKey: "\(GoogleCalendarStore.accountSelectedCalendarIDsKey).unassigned")
-}
-
-enum CalendarReadinessEntryPoint: CaseIterable {
-    case startup, authChange, background
-}

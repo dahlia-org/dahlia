@@ -1,5 +1,9 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 // swiftformat:disable indent
 #if canImport(Testing)

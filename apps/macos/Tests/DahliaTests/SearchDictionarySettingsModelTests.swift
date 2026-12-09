@@ -1,7 +1,11 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -51,7 +55,14 @@ import GRDB
             #expect(selected.dictionaryPath == nil)
             // Reading Settings only prepares a draft; the explicit rebuild performs the switch.
             #expect(model.needsCompatibleDictionary)
-            let index = SearchSettingsModel(database: database, failureReporter: { _ in })
+            let index = SearchSettingsModel(
+                database: database,
+                searchIndexer: BackgroundJobWorker(
+                    dbQueue: database.dataStore,
+                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                ),
+                failureReporter: { _ in }
+            )
             await index.rebuildFullTextIndex(dictionaryConfiguration: selected)
             await model.refresh()
             #expect(!model.needsCompatibleDictionary)
@@ -115,7 +126,14 @@ import GRDB
             #expect(try await database.dbQueue.read { db in
                 try Int.fetchOne(db, sql: "SELECT indexGeneration FROM search_index_state WHERE indexKind = 'fts'")
             } == state)
-            let index = SearchSettingsModel(database: database, failureReporter: { _ in })
+            let index = SearchSettingsModel(
+                database: database,
+                searchIndexer: BackgroundJobWorker(
+                    dbQueue: database.dataStore,
+                    screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+                ),
+                failureReporter: { _ in }
+            )
             await index.rebuildFullTextIndex(dictionaryConfiguration: retry)
             #expect(index.lastErrorCode == nil)
             #expect(try await database.dbQueue.read { db in

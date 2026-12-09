@@ -1,6 +1,7 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
+@testable import DahliaDomain
+@testable import DahliaMCPServerLib
 
 #if canImport(Testing)
     /// Domain fixtures remain UUID-based while requests and responses cross the production wire codec.

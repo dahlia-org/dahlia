@@ -1,7 +1,10 @@
+import DahliaFoundation
+@testable import DahliaAI
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct LiveCanvasReceiptTests {
@@ -18,7 +21,7 @@
             let preparation = Gate()
             let output = Gate()
             let fixture = try await Task.detached {
-                try PiChatServiceTests.fixture(prepareTranscriptInputs: { inputs in
+                try ChatSessionEngineTests.fixture(prepareTranscriptInputs: { inputs in
                     await preparation.wait()
                     return inputs
                 }) { transport in

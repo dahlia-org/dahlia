@@ -1,5 +1,7 @@
+@testable import DahliaUI
 #if canImport(Testing)
-    import Combine
+    import Observation
+    import os
     import Testing
     @testable import Dahlia
 
@@ -23,15 +25,20 @@
         @Test
         func equalLevelDoesNotRepublish() {
             let store = RecordingAudioLevelStore()
-            var publicationCount = 0
-            let cancellable = store.objectWillChange.sink { publicationCount += 1 }
-            defer { cancellable.cancel() }
-
+            let publicationCount = OSAllocatedUnfairLock(initialState: 0)
+            func observe() {
+                withObservationTracking { _ = store.levels } onChange: {
+                    publicationCount.withLock { $0 += 1 }
+                }
+            }
+            observe()
             store.update(source: .microphone, level: 0)
+            #expect(publicationCount.withLock { $0 } == 1)
+            observe()
             store.update(source: .microphone, level: 0)
+            #expect(publicationCount.withLock { $0 } == 1)
             store.update(source: .microphone, level: 0.5)
-
-            #expect(publicationCount == 2)
+            #expect(publicationCount.withLock { $0 } == 2)
         }
 
         @Test

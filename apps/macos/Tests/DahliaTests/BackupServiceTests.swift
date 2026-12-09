@@ -1,19 +1,24 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     struct BackupServiceTests {
-        @Test
+        @MainActor @Test
         func startupRemovesInterruptedTransfersAndPreservesRetainedAndConfirmedRestore() async throws {
             let root = FileManager.default.temporaryDirectory.appending(path: "transfer-startup-\(UUID())")
             defer { try? FileManager.default.removeItem(at: root) }
             let databaseURL = root.appending(path: "live.sqlite")
-            let database = try AppDatabaseManager(path: databaseURL.path)
+            let database = try await Task.detached { try AppDatabaseManager(path: databaseURL.path) }.value
+            let settings = try SettingsCatalogFixture()
+            settings.settings.preferences.set(true, for: ScreenshotContentProvider.localScreenshotConversionCompletedKey)
             let workspace = makeWorkspace(name: "Original", path: root.appending(path: "Workspace").path)
             try await database.dbQueue.write { try workspace.insert($0) }
             let service = BackupService(dbQueue: database.dbQueue, applicationSupportURL: root)
@@ -45,10 +50,11 @@ import GRDB
 
             // Simulate process death: no model dismissal or transfer cleanup runs before launch.
             let (reopened, outcome) = try await AppStartupModel.prepareDatabase(
-                applicationSupportURL: root, databaseURL: databaseURL, onPhase: { _ in }
+                applicationSupportURL: root, databaseURL: databaseURL, preferences: settings.settings.preferences, onPhase: { _ in }
             )
             defer { try? reopened.close() }
             #expect(outcome == .completed([WorkspaceBackupRestoreResult(request: marker.requests[0], error: nil)]))
+            #expect(settings.defaults.object(forKey: ScreenshotContentProvider.localScreenshotConversionCompletedKey) == nil)
             #expect(try FileManager.default.contentsOfDirectory(atPath: upload.fileURL.deletingLastPathComponent().path).isEmpty)
             #expect(FileManager.default.fileExists(atPath: retained.fileURL.path))
             #expect(FileManager.default.fileExists(atPath: safety.fileURL.path))
@@ -71,7 +77,7 @@ import GRDB
         }
 
         @Test(arguments: [false, true])
-        func incompleteSourceTranscriptCannotBecomeAnEmptyBackup(hasResidentSegment: Bool) async throws {
+        func missingTranscriptBodyCannotBecomeAnEmptyBackup(hasResidentSegment: Bool) async throws {
             let root = FileManager.default.temporaryDirectory.appending(path: "incomplete-backup-\(UUID())")
             defer { try? FileManager.default.removeItem(at: root) }
             let database = try AppDatabaseManager(path: ":memory:")
@@ -85,10 +91,7 @@ import GRDB
                     try segment.insert(db)
                     try db.execute(sql: "INSERT INTO transcript_segment_bodies(segmentId, text) VALUES (?, 'partial')", arguments: [segment.id])
                 }
-                try db.execute(sql: """
-                INSERT INTO sync_content_state(workspace_id, entity, entityId, complete, contentCount)
-                VALUES (?, 'transcript', ?, 0, 4)
-                """, arguments: [workspace.id, meeting.id])
+                try TranscriptSegmentRecord(id: .v7(), meetingId: meeting.id, startTime: .now).insert(db)
             }
             let service = BackupService(dbQueue: database.dbQueue, applicationSupportURL: root)
             await #expect(throws: TextContentError.incomplete) { try await service.createGeneration(workspaceIds: [workspace.id]) }
@@ -152,7 +155,7 @@ import GRDB
         }
 
         @Test
-        // swiftlint:disable:next function_body_length
+
         func generationEmbedsSchemaAndRemovesAudioReferences() async throws {
             let fixture = try BatchAudioTestFixture(
                 name: "BackupSanitization",
@@ -209,7 +212,7 @@ import GRDB
                 ).insert(db)
                 try transcript.insert(db)
             }
-            await fixture.database.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
             let service = BackupService(
                 dbQueue: fixture.database.dbQueue,

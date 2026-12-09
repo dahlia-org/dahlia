@@ -1,8 +1,11 @@
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct CalendarEventDetailTests {
@@ -11,7 +14,7 @@
             let first = event(calendar: "first", start: .init(timeIntervalSince1970: 1_900_000_000), title: "Wrong calendar")
             let target = event(calendar: "second", start: first.startDate.addingTimeInterval(spacing), title: "Target")
             let snapshot = AgentCalendarSnapshot(events: [first, target], successfulProviders: ["google-test"])
-            let chat = PiChatService(calendarSnapshot: { snapshot })
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { snapshot })
             var args: [String: JSONValue] = [
                 "provider": .string("google-test"), "event_id": .string("shared"),
                 "start": .string(target.startDate.ISO8601Format()),
@@ -32,7 +35,7 @@
             let first = event(calendar: "home", start: .init(timeIntervalSince1970: 1_900_000_000), title: "Earlier occurrence")
             let target = event(calendar: "home", start: first.startDate.addingTimeInterval(86400), title: "Target occurrence")
             let snapshot = AgentCalendarSnapshot(events: [first, target], successfulProviders: ["google-test"])
-            let chat = PiChatService(calendarSnapshot: { snapshot })
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), calendarSnapshot: { snapshot })
             var args: [String: JSONValue] = ["provider": .string("google-test"), "event_id": .string("shared"), "calendar_id": .string("home")]
             await #expect(throws: AgentInboxService.Failure.self) { try await chat.calendarTool("calendar_event_get", args: args) }
             args["start"] = .string(target.startDate.ISO8601Format())

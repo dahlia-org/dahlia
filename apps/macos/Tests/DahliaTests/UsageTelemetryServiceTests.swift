@@ -1,5 +1,8 @@
+import DahliaAI
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -207,23 +210,27 @@ import Foundation
         @Test
         func batchProgressEmitsOneStartAndOneTerminalEvent() async {
             var events: [UsageTelemetryEvent] = []
-            let viewModel = CaptionViewModel(usageTelemetryReporter: { events.append($0) })
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                usageTelemetryReporter: { events.append($0) }
+            )
             let meetingID = UUID()
             let sessionID = UUID()
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .queued(sessionId: sessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .running(sessionId: sessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .completed(sessionId: sessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .completed(sessionId: sessionID)
             ))
@@ -237,23 +244,27 @@ import Foundation
         @Test
         func batchRetryEmitsOneLifecyclePerAttempt() async {
             var events: [UsageTelemetryEvent] = []
-            let viewModel = CaptionViewModel(usageTelemetryReporter: { events.append($0) })
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                usageTelemetryReporter: { events.append($0) }
+            )
             let meetingID = UUID()
             let sessionID = UUID()
 
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .queued(sessionId: sessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .failed(sessionId: sessionID, message: "first attempt")
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .queued(sessionId: sessionID)
             ))
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: meetingID,
                 state: .completed(sessionId: sessionID)
             ))

@@ -1,0 +1,264 @@
+import DahliaAI
+import DahliaDomain
+import DahliaFoundation
+import SwiftUI
+
+extension DahliaBotPanelView {
+    @ViewBuilder
+    var settings: some View {
+        let agent = agents.summaries.first { $0.id == model.agentID }?.agent
+        // As Orca's: the agent's picture and name head its settings, changed where they are shown.
+        if let agent {
+            Section {
+                AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id(agent.id)
+                languagePicker.disabled(!model.areSettingsLoaded)
+                modelPicker(
+                    L10n.agentBotUnattendedModel, help: L10n.agentBotUnattendedModelHelp, fallback: L10n.agentBotModelConversation,
+                    selection: Binding(get: { model.unattendedModel }, set: { model.setUnattendedModel($0) }),
+                    effort: Binding(get: { model.unattendedEffort }, set: { model.setUnattendedEffort($0) })
+                )
+                .disabled(!model.areSettingsLoaded)
+            }
+        }
+        // One group, with a row per source.
+        Section {
+            ForEach(model.sources) { source in sourceCard(source) }
+            if model.servers.isEmpty { Text(L10n.agentAlwaysOnNoServers).foregroundStyle(.secondary) }
+            if let error = model.error, model.draft == nil { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            modelPicker(
+                L10n.agentBotIntakeModel, help: L10n.agentBotIntakeModelHelp, fallback: L10n.agentBotModelDefault,
+                selection: Binding(get: { model.intakeModel }, set: { model.setIntakeModel($0) }),
+                effort: Binding(get: { model.intakeEffort }, set: { model.setIntakeEffort($0) })
+            )
+            .disabled(!model.areSettingsLoaded)
+        } header: {
+            HStack {
+                Text(L10n.agentAlwaysOnSources).font(.dahliaSectionHeader)
+                SettingsInfoButton(help: L10n.agentAlwaysOnHelp)
+                Spacer()
+                Button(L10n.add, systemImage: "plus") { model.edit(nil) }.font(.dahliaBody)
+            }
+        }
+        Section {
+            Toggle(isOn: Binding(get: { model.smartRouting }, set: { model.setSmartRouting($0) })) {
+                HStack {
+                    Text(L10n.agentBotSmartRouting)
+                    SettingsInfoButton(help: L10n.agentBotSmartRoutingHelp)
+                }
+            }
+            .toggleStyle(.dahliaSwitch)
+            LabeledContent {
+                Picker(L10n.agentBotWorkerApproval, selection: Binding(
+                    get: { model.workerApprovalMethod }, set: { model.setWorkerApprovalMethod($0) }
+                )) {
+                    ForEach(ChatApprovalMethod.allCases) { Label($0.title, systemImage: $0.systemImage).font(.dahliaBody).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            } label: {
+                HStack {
+                    Text(L10n.agentBotWorkerApproval)
+                    SettingsInfoButton(help: L10n.agentBotWorkerApprovalHelp)
+                }
+            }
+            // Only a summary here: the switches and patterns are too long for the panel, so they open as a card.
+            LabeledContent {
+                Button(L10n.edit, action: editWorkerTools)
+                    .focusable()
+                    .focused($isWorkerToolsEditFocused)
+            } label: {
+                Text(L10n.agentWorkerTools)
+                Text(AgentWorkerToolsList.summary(model.workerDeniedTools, servers: model.workerToolServers, locale: locale))
+                    .lineLimit(2)
+            }
+        } header: {
+            AgentSectionHeader(title: L10n.agentBotWorkers) { EmptyView() }
+        }
+        .disabled(!model.areSettingsLoaded)
+        .onChange(of: model.agentID) {
+            if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
+        }
+        .onDisappear {
+            if isEditingWorkerTools { closeWorkerTools(restoreFocus: false) }
+        }
+        timersSection
+        soulSection(deleting: agent)
+    }
+
+    /// The repeating schedules the user asked the agent for in its conversation; made and changed there, not here.
+    private var timersSection: some View {
+        Section {
+            if model.timers.isEmpty { Text(L10n.agentTimersEmpty).foregroundStyle(.secondary) }
+            ForEach(model.timers) { timer in timerRow(timer) }
+        } header: {
+            HStack {
+                Text(L10n.agentTimers).font(.dahliaSectionHeader)
+                SettingsInfoButton(help: L10n.agentTimersHelp)
+            }
+        }
+        .confirmationDialog(
+            L10n.agentTimerDeleteConfirmation(deletingTimer?.name ?? ""),
+            isPresented: Binding(get: { deletingTimer != nil }, set: { if !$0 { deletingTimer = nil } })
+        ) {
+            if let timer = deletingTimer {
+                Button(L10n.delete, role: .destructive) { Task { await model.delete(timer) } }
+            }
+        }
+    }
+
+    private func timerRow(_ timer: AgentTimerRecord) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "repeat").frame(width: 24, height: 24).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(timer.name).font(.dahliaHeadline)
+                    Text(timer.note).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                Toggle(timer.name, isOn: Binding(get: { timer.enabled }, set: { on in Task { await model.setEnabled(timer, enabled: on) } }))
+                    .labelsHidden()
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(([timer.schedule] + [AgentInboxService.nextFire(timer).map {
+                    L10n.agentTimerNext($0.formatted(date: .abbreviated, time: .shortened))
+                } ?? L10n.agentTimerPaused]).joined(separator: " · "))
+                    .font(.dahliaSecondary).foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.agentTimerRun) { Task { await model.run(timer) } }
+                Button(L10n.delete, role: .destructive) { deletingTimer = timer }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func editWorkerTools() {
+        isEditingWorkerTools = true
+        let close = { closeWorkerTools() }
+        // The window-owned modal excludes all background controls from keyboard and accessibility navigation.
+        navigation.presentSettingsModal(.workerTools(
+            model: model, agentID: model.agentID, onClose: close,
+            onDisappear: { isEditingWorkerTools = false }
+        ))
+    }
+
+    private func closeWorkerTools(restoreFocus: Bool = true) {
+        isEditingWorkerTools = false
+        navigation.dismissSettingsModal()
+        if restoreFocus { isWorkerToolsEditFocused = true }
+    }
+
+    /// `SOUL.md`, then what the agent learned; the last footer holds deleting the agent, outside a group as Orca's.
+    @ViewBuilder
+    private func soulSection(deleting agent: AgentRecord?) -> some View {
+        Section {
+            soulContent
+        } header: {
+            HStack {
+                Text(L10n.agentBotSoul).font(.dahliaSectionHeader)
+                SettingsInfoButton(help: L10n.agentBotSoulHelp)
+            }
+        }
+        if let agent {
+            AgentMemorySection(agentID: agent.id, service: pi.chat) {
+                DeleteAgentButton { agents.pendingDeletion = agent }
+            }
+            .id(agent.id)
+        }
+    }
+
+    /// A model and its reasoning effort, as one choice on one row. With no model, both follow `fallback` and the effort
+    /// is not shown; a saved model or effort no longer listed stays selectable instead of silently changing.
+    private func modelPicker(_ title: String, help: String, fallback: String, selection: Binding<String>, effort: Binding<String>)
+        -> some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                Picker(title, selection: selection) {
+                    Text(fallback).font(.dahliaBody).tag("")
+                    if !selection.wrappedValue.isEmpty, !model.models.contains(where: { $0.model == selection.wrappedValue }) {
+                        Text(selection.wrappedValue).font(.dahliaBody).tag(selection.wrappedValue)
+                    }
+                    ForEach(model.models) { Text($0.displayName).font(.dahliaBody).tag($0.model) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                if !selection.wrappedValue.isEmpty {
+                    Picker(L10n.agentBotEffort, selection: effort) {
+                        ForEach(model.models.reasoningEfforts(for: selection.wrappedValue, keeping: effort.wrappedValue)) { option in
+                            Text(option.displayName).font(.dahliaBody).tag(option.reasoningEffort)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .help(L10n.agentBotEffort)
+                }
+            }
+        } label: {
+            HStack {
+                Text(title)
+                SettingsInfoButton(help: help)
+            }
+        }
+    }
+
+    /// The agent's main language. A saved value outside the preset list stays selectable.
+    private var languagePicker: some View {
+        let names = SummaryLanguage.allCases.map { ($0.displayName, $0.englishName) }
+        return LabeledContent {
+            Picker(L10n.language, selection: Binding(get: { model.language }, set: { model.setLanguage($0) })) {
+                Text(L10n.auto).font(.dahliaBody).tag("")
+                if !model.language.isEmpty, !names.contains(where: { $0.1 == model.language }) {
+                    Text(model.language).font(.dahliaBody).tag(model.language)
+                }
+                ForEach(names, id: \.1) { Text($0.0).font(.dahliaBody).tag($0.1) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        } label: {
+            HStack {
+                Text(L10n.language)
+                SettingsInfoButton(help: L10n.agentBotLanguageHelp)
+            }
+        }
+    }
+
+    /// Only for a bot stopped with the switch earlier versions had: each event source now turns on and off by itself.
+    var pausedSection: some View {
+        Section {
+            HStack {
+                Text(L10n.agentBotPaused)
+                Spacer()
+                Button(L10n.agentBotResume) { Task { await model.setEnabled(true) } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var soulContent: some View {
+        if let draft = model.soulDraft {
+            TextField(
+                L10n.agentBotSoul,
+                text: Binding(get: { draft }, set: { model.soulDraft = $0 }),
+                prompt: Text(L10n.agentBotGuidancePlaceholder),
+                axis: .vertical
+            )
+            .labelsHidden()
+            .multilineTextAlignment(.leading)
+            .lineLimit(6 ... 20)
+            HStack {
+                Spacer()
+                Button(L10n.cancel) { model.soulDraft = nil }
+                Button(L10n.save) { Task { await model.saveSoul() } }.buttonStyle(.dahlia(.primary)).keyboardShortcut(.defaultAction)
+            }
+        } else {
+            Text(model.soul.nilIfBlank ?? L10n.agentBotSoulEmpty)
+                .foregroundStyle(model.soul.nilIfBlank == nil ? .secondary : .primary)
+                .textSelection(.enabled)
+            HStack {
+                Spacer()
+                Button(L10n.agentBotShowInFinder) { Task { await model.showSoulInFinder() } }
+                Button(L10n.edit) { model.editSoul() }
+            }
+        }
+    }
+
+}

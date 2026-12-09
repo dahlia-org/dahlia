@@ -1,3 +1,4 @@
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -144,7 +145,7 @@
             let coordinator = MainSidebarAccountMenuCoordinator(onOpenSettings: {
                 openedSettings += 1
                 menuWasDismissed = window.childWindows?.isEmpty ?? true
-            })
+            }, settings: AppSettings())
             coordinator.button = button
             defer {
                 coordinator.dismissMenu()

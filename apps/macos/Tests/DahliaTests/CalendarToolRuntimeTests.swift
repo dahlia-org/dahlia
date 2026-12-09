@@ -1,8 +1,12 @@
+@testable import DahliaAI
+@testable import DahliaCalendar
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
         func cleanUp(_ fixture: Fixture) {
@@ -74,7 +78,10 @@
             }
         }
 
-        @Test(arguments: ["cancel", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"])
+        @Test(
+            arguments: ["cancel", "recording"],
+            ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"]
+        )
         func calendarWritesRecheckActivityAfterPauseLookup(interruption: String, tool: String) async throws {
             let writer = CalendarMutationSpy()
             let snapshot = AgentCalendarSnapshot(providers: [.init(
@@ -83,30 +90,34 @@
             )])
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], ending: [], calendarWriter: writer)
-            defer { AgentBackgroundActivity.setRecording(false)
+            defer { fixture.pi.contextStore.recordingActivity.update(.idle)
                 cleanUp(fixture)
             }
             let write = Task {
                 try await fixture.service.calendarTool(tool, args: [
                     "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
-                    "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                    "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"),
+                    "end": .string("2030-01-01T13:00:00Z"),
                 ], snapshot: snapshot, validateWrite: {
-                    try PiChatService.validateUnattendedCalendarWrite(isPaused: {
+                    try ChatSessionEngine.validateUnattendedCalendarWrite(isPaused: {
                         // Transition while the synchronous lookup is in progress, before it returns an unpaused result.
                         if interruption == "recording" {
-                            AgentBackgroundActivity.setRecording(true)
+                            fixture.pi.contextStore.recordingActivity.update(.active)
                         } else {
                             withUnsafeCurrentTask { $0?.cancel() }
                         }
                         return false
-                    }, isConfigured: { true })
+                    }, isConfigured: { true }, recordingActivity: fixture.pi.contextStore.recordingActivity)
                 })
             }
             await #expect(throws: CancellationError.self) { try await write.value }
             #expect(await writer.mutations == 0)
         }
 
-        @Test(arguments: ["stop", "pause", "recording"], ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"])
+        @Test(
+            arguments: ["stop", "pause", "recording"],
+            ["calendar_event_create", "calendar_event_update", "calendar_event_delete", "calendar_event_respond"]
+        )
         func calendarWritesRecheckActivityAfterSnapshot(interruption: String, tool: String) async throws {
             for duringWrite in [false, true] {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
@@ -119,12 +130,12 @@
                         calendars: [.init(id: "home", title: "Home", colorHex: nil, isPrimary: true, isWritable: true)]
                     )])
                 }, calendarWriter: writer)
-                defer { AgentBackgroundActivity.setRecording(false)
+                defer { fixture.pi.contextStore.recordingActivity.update(.idle)
                     cleanUp(fixture)
                 }
                 _ = try recordMail(fixture, excerpt: "Hello")
                 let threadID = try await fixture.service.botThread(fixture.agentID)
-                await fixture.service.drainAlwaysOn()
+                await fixture.service.orchestrator.drainAlwaysOn()
                 #expect(await pollUntil { await fixture.service.sessions[threadID]?.turn != nil })
                 let processID = try #require(await fixture.service.sessions[threadID]?.processID)
                 await gate.arm()
@@ -132,7 +143,8 @@
                     try await fixture.service.calendarTool(.object([
                         "name": .string(tool), "args": .object([
                             "provider": .string(CalendarEventPlatform.macOSCalendar), "event_id": .string("event"),
-                            "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"), "end": .string("2030-01-01T13:00:00Z"),
+                            "title": .string("Lunch"), "response": .string("accepted"), "start": .string("2030-01-01T12:00:00Z"),
+                            "end": .string("2030-01-01T13:00:00Z"),
                         ]),
                     ]), threadID: threadID, processID: processID)
                 }
@@ -140,7 +152,7 @@
                 switch interruption {
                 case "stop": await fixture.service.abort(threadID: threadID)
                 case "pause": try fixture.inbox.setPaused(true)
-                default: AgentBackgroundActivity.setRecording(true)
+                default: fixture.pi.contextStore.recordingActivity.update(.active)
                 }
                 await gate.release()
                 await #expect(throws: CancellationError.self) { try await write.value }

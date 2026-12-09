@@ -1,3 +1,6 @@
+import DahliaFoundation
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -8,7 +11,8 @@
     struct HelpModalViewTests {
         @Test
         func proseFitsTheMinimumWindowWidth() async throws {
-            let host = NSHostingView(rootView: HelpModalView(onClose: {}, onOpenSettings: { _ in }))
+            let host = try NSHostingView(rootView: HelpModalView(onClose: {}, onOpenSettings: { _ in })
+                .environment(preferences()))
             host.frame = CGRect(x: 0, y: 0, width: 720, height: 520)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -30,14 +34,15 @@
 
         @Test(arguments: ["ja", "en"])
         func chatAndAgentDifferencesAreLocalized(language: String) throws {
-            let path = try #require(Bundle.appModule.path(forResource: language, ofType: "lproj"))
+            let path = try #require(Bundle.dahliaFoundation.path(forResource: language, ofType: "lproj"))
             let bundle = try #require(Bundle(path: path))
             let keys = [
                 "topic", "lead", "map.external", "map.externalCaption", "map.dahliaCaption", "map.read", "map.readOne",
                 "map.readWrite", "map.event", "map.task", "map.result", "map.same", "map.differences",
                 "map.intakeCaption", "map.agentCaption", "map.worker", "map.workerCaption",
                 "map.chat", "map.chatCaption", "map.body", "matrix.title", "row.chat", "row.chatCaption", "row.agentCaption",
-                "row.intakeCaption", "column.agent", "column.intake", "row.files", "row.dahlia", "row.connectors", "row.web", "row.skills", "row.memory",
+                "row.intakeCaption", "column.agent", "column.intake", "row.files", "row.dahlia", "row.connectors", "row.web", "row.skills",
+                "row.memory",
                 "row.threads", "row.approval", "access.full", "access.partial", "access.none", "other.title",
                 "other.body", "note",
             ]
@@ -60,11 +65,11 @@
             }
             var closeCount = 0
             var renderedMeetingIDs: [UUID?] = []
-            let host = NSHostingView(rootView: RecordingNoticeHelpHost(
+            let host = try NSHostingView(rootView: RecordingNoticeHelpHost(
                 feedback: feedback,
                 onCloseHelp: { closeCount += 1 },
                 onRender: { renderedMeetingIDs.append($0) }
-            ))
+            ).environment(preferences()))
             host.frame = CGRect(x: 0, y: 0, width: 1100, height: 850)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -115,12 +120,17 @@
             }
         }
 
+        private func preferences() throws -> PreferencesStore {
+            try PreferencesStore(defaults: #require(UserDefaults(suiteName: "HelpModalViewTests.\(UUID())")))
+        }
+
         @Test(arguments: ["outside", "close", "escape"])
         func dismissesThroughEveryExit(exit: String) async throws {
             var closeCount = 0
             var isLaidOut = false
-            let host = NSHostingView(rootView: HelpModalView(onClose: { closeCount += 1 }, onOpenSettings: { _ in })
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { isLaidOut = $0.width > 0 })
+            let host = try NSHostingView(rootView: HelpModalView(onClose: { closeCount += 1 }, onOpenSettings: { _ in })
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { isLaidOut = $0.width > 0 }
+                .environment(preferences()))
             host.frame = CGRect(x: 0, y: 0, width: 1100, height: 850)
             let window = NSWindow(contentRect: host.frame, styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

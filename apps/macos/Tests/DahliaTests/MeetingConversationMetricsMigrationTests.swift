@@ -1,14 +1,17 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     struct MeetingConversationMetricsMigrationTests {
         @Test
-        // swiftlint:disable:next function_body_length
+
         func migrationFromV30PreservesExistingRowsAndAddsCascadeTables() throws {
             let queue = try DatabaseQueue()
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v30_organizationDescription")

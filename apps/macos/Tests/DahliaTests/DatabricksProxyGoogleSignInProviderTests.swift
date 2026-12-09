@@ -1,8 +1,12 @@
 import AppKit
 import Combine
+import DahliaFoundation
+import DahliaProviderAccounts
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -23,8 +27,9 @@ import Synchronization
                 grantedScopes: hasAccess ? GoogleOAuthScope.calendar.union(GoogleOAuthScope.drive) : GoogleOAuthScope.base
             )
             let provider = DatabricksProxyGoogleSignInProvider(
+                directory: TestProviderAccounts.directory,
                 provider: .google(accountID: .v7()), direct: direct,
-                storage: DatabricksTestStorage(connection: nil).storage,
+                connectionLookup: { _ in nil },
                 apiClient: FakeAPIClient(result: .success([])),
                 userDefaults: makeDefaults()
             )
@@ -77,8 +82,9 @@ import Synchronization
             let direct = FakeDirectProvider(hasPreviousSignIn: true)
             direct.restoreError = GoogleSignInError.reauthenticationRequired
             let provider = DatabricksProxyGoogleSignInProvider(
+                directory: TestProviderAccounts.directory,
                 provider: .google(accountID: .v7()), direct: direct,
-                storage: DatabricksTestStorage(connection: nil).storage, userDefaults: makeDefaults()
+                connectionLookup: { _ in nil }, userDefaults: makeDefaults()
             )
             _ = NSApplication.shared
             try await provider.disconnect()
@@ -97,8 +103,9 @@ import Synchronization
                 grantedScopes: GoogleOAuthScope.calendar.union(GoogleOAuthScope.drive)
             )
             let provider = DatabricksProxyGoogleSignInProvider(
+                directory: TestProviderAccounts.directory,
                 provider: .google(accountID: .v7()), direct: direct,
-                storage: DatabricksTestStorage(connection: nil).storage,
+                connectionLookup: { _ in nil },
                 apiClient: FakeAPIClient(result: .failure(GoogleCalendarAPIError.httpError(statusCode: statusCode, detail: "test"))),
                 userDefaults: makeDefaults()
             )
@@ -121,12 +128,16 @@ import Synchronization
             let memory = DatabricksTestStorage(connection: connection)
             memory.state.withLock { $0.connections.append(other) }
             let defaults = makeDefaults()
-            let oauth = DatabricksOAuthService(storage: memory.storage)
+            let oauth = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage)
             let first = DatabricksProxyGoogleSignInProvider(
-                provider: .databricks(connectionID: connection.id), oauth: oauth, storage: memory.storage, userDefaults: defaults
+                directory: TestProviderAccounts.directory,
+                provider: .databricks(connectionID: connection.id), oauth: oauth,
+                connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } }, userDefaults: defaults
             )
             let second = DatabricksProxyGoogleSignInProvider(
-                provider: .databricks(connectionID: other.id), oauth: oauth, storage: memory.storage, userDefaults: defaults
+                directory: TestProviderAccounts.directory,
+                provider: .databricks(connectionID: other.id), oauth: oauth,
+                connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } }, userDefaults: defaults
             )
             defaults.set("unassigned", forKey: GoogleCalendarProvider.userDefaultsKey)
             #expect(first.connectionPageURL?.host == "example.cloud.databricks.com")
@@ -136,7 +147,7 @@ import Synchronization
             try await first.disconnect()
             #expect(await !(first.hasPreviousSignIn))
             #expect(await second.hasPreviousSignIn)
-            #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+            #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
         }
 
         enum ConnectInvalidation: CaseIterable, Sendable {
@@ -158,14 +169,19 @@ import Synchronization
             let transport = URLSession(configuration: configuration)
             defer { transport.invalidateAndCancel() }
             let authorizations = Mutex(0)
-            let oauth = DatabricksOAuthService(session: transport, storage: memory.storage) { _ in
+            let oauth = DatabricksOAuthService(directory: TestProviderAccounts.directory, session: transport, storage: memory.storage) { _ in
                 authorizations.withLock { $0 += 1 }
                 throw CancellationError()
             }
             let defaults = makeDefaults()
             let route = GoogleCalendarProvider.databricks(connectionID: connection.id)
             GoogleCalendarProvider.save(route, defaults: defaults)
-            let provider = DatabricksProxyGoogleSignInProvider(oauth: oauth, storage: memory.storage, userDefaults: defaults)
+            let provider = DatabricksProxyGoogleSignInProvider(
+                directory: TestProviderAccounts.directory,
+                oauth: oauth,
+                connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
+                userDefaults: defaults
+            )
             try await provider.disconnect()
             _ = NSApplication.shared
             let window = NSWindow()
@@ -282,18 +298,18 @@ import Synchronization
             let defaults = makeDefaults()
             defaults.removeObject(forKey: GoogleCalendarProvider.userDefaultsKey)
             let id = UUID.v7()
-            try ProviderAccountDirectory.$connections.withValue([.init(
+            try TestProviderAccounts.$connections.withValue([.init(
                 id: id,
                 workspaceURL: #require(URL(string: "https://dbc-1.cloud.databricks.com"))
             )]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
                 defaults.set(UUID.v7().uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
             }
-            ProviderAccountDirectory.$connections.withValue([]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+            TestProviderAccounts.$connections.withValue([]) {
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
             }
         }
 
@@ -382,10 +398,13 @@ import Synchronization
         func removingDatabricksConnectionNotifiesGoogleCalendarSession() async throws {
             let memory = DatabricksTestStorage(connection: connection)
             memory.state.withLock { $0.credentials[connection.id] = Self.credential }
-            let service = DatabricksOAuthService(storage: memory.storage) { _ in throw CancellationError() }
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage) { _ in
+                throw CancellationError()
+            }
             let direct = FakeDirectProvider()
             let provider = DatabricksProxyGoogleSignInProvider(
-                direct: direct, oauth: service, storage: memory.storage,
+                directory: TestProviderAccounts.directory,
+                direct: direct, oauth: service, connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
                 apiClient: FakeAPIClient(result: .success([])), userDefaults: makeDefaults()
             )
             _ = try await provider.restorePreviousSignIn()
@@ -443,12 +462,13 @@ import Synchronization
         func restoreWithoutDatabricksCredentialNeverOpensTheBrowser() async throws {
             let memory = DatabricksTestStorage(connection: connection)
             let authorized = Mutex(false)
-            let service = DatabricksOAuthService(storage: memory.storage) { _ in
+            let service = DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: memory.storage) { _ in
                 authorized.withLock { $0 = true }
                 throw CancellationError()
             }
             let provider = DatabricksProxyGoogleSignInProvider(
-                direct: FakeDirectProvider(), oauth: service, storage: memory.storage,
+                directory: TestProviderAccounts.directory,
+                direct: FakeDirectProvider(), oauth: service, connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
                 apiClient: FakeAPIClient(result: .success([])), userDefaults: makeDefaults()
             )
 
@@ -505,7 +525,7 @@ import Synchronization
             // Re-adding a connection does not select it implicitly; choosing it opts in to its new identity.
             defaults.set(readded.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
             let readdedConnections = try [ProviderAccountDirectory.Connection(id: readded.id, workspaceURL: #require(URL(string: readded.host)))]
-            #expect(await ProviderAccountDirectory.$connections.withValue(readdedConnections) { await provider.hasPreviousSignIn })
+            #expect(await TestProviderAccounts.$connections.withValue(readdedConnections) { await provider.hasPreviousSignIn })
         }
 
         private static let primaryCalendar = CalendarListItem(id: "me@example.com", title: "me@example.com", colorHex: nil, isPrimary: true)
@@ -550,10 +570,13 @@ import Synchronization
             if let connection {
                 memory.state.withLock { $0.credentials[connection.id] = Self.credential }
             }
+            let directory = TestProviderAccounts.directory
+            if let connection { directory.setDatabricksConnections([connection]) }
             return DatabricksProxyGoogleSignInProvider(
+                directory: directory,
                 direct: direct,
-                oauth: DatabricksOAuthService(storage: memory.storage) { _ in throw CancellationError() },
-                storage: memory.storage,
+                oauth: DatabricksOAuthService(directory: directory, storage: memory.storage) { _ in throw CancellationError() },
+                connectionLookup: { id in try? memory.storage.loadConnections().first { $0.id == id } },
                 apiClient: apiClient,
                 userDefaults: userDefaults ?? makeDefaults()
             )

@@ -1,5 +1,8 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import AppKit
@@ -26,7 +29,7 @@ import Foundation
 
         @Test
         func englishConnectorLabelMatchesTheDocumentedSearch() throws {
-            let path = try #require(Bundle.appModule.path(forResource: "en", ofType: "lproj"))
+            let path = try #require(Bundle.dahliaFoundation.path(forResource: "en", ofType: "lproj"))
             let english = try #require(Bundle(path: path))
             let label = english.localizedString(forKey: "settings.agents.mcps", value: nil, table: nil)
             #expect(label == "Connectors")
@@ -235,15 +238,15 @@ import Foundation
             let suiteName = "SettingsCategoryTests.\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
-            for key in AppSettings.retiredSettingKeys {
+            for key in AppPreferences.retiredSettingKeys {
                 defaults.set("value", forKey: key)
             }
-            defaults.set(true, forKey: AppSettings.exportBatchSummaryToWorkspaceUserDefaultsKey)
+            defaults.set(true, forKey: AppPreferences.exportBatchSummaryToWorkspaceUserDefaultsKey)
 
-            AppSettings.removeRetiredSettings(in: defaults)
+            AppPreferences.removeRetiredSettings(in: defaults)
 
-            #expect(AppSettings.retiredSettingKeys.allSatisfy { defaults.object(forKey: $0) == nil })
-            #expect(defaults.bool(forKey: AppSettings.exportBatchSummaryToWorkspaceUserDefaultsKey))
+            #expect(AppPreferences.retiredSettingKeys.allSatisfy { defaults.object(forKey: $0) == nil })
+            #expect(defaults.bool(forKey: AppPreferences.exportBatchSummaryToWorkspaceUserDefaultsKey))
         }
 
         @Test

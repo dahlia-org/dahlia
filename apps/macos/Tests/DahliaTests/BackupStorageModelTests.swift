@@ -1,7 +1,12 @@
-import DahliaRuntimeSupport
+import DahliaAI
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -63,6 +68,7 @@ import GRDB
         func validate() async throws {
             if failsValidationAfterUpload, !uploads.isEmpty { throw URLError(.timedOut) }
         }
+
         func setUploadError(_ error: (any Error)?) { uploadError = error }
         func holdListings() { held = true }
         func delete(_ file: ProviderStorageFile) async throws { files.removeAll { $0.id == file.id } }
@@ -96,11 +102,11 @@ import GRDB
             }
         }
 
-        private func model(_ storages: [ProviderAccount: FakeStorage]) async throws -> (BackupStorageModel, UserDefaults, MeetingRepository) {
+        private func model(_ storages: [ProviderAccount: FakeStorage]) async throws -> (BackupStorageModel, UserDefaults, ProviderSettingsFixture) {
             let defaults = try #require(UserDefaults(suiteName: suite))
             let repository = try await providerSettingsRepository(accounts: Array(storages.keys))
             return (
-                BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { storages[$0] },
+                BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { storages[$0] },
                 defaults,
                 repository
             )
@@ -260,7 +266,7 @@ import GRDB
                     try db.execute(sql: "UPDATE provider_accounts SET settingsJSON = ?", arguments: [#"{"databricks":true}"#])
                 }
             }
-            let model = BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
                 throw ProviderStorageError.schemaNotConfigured
             }
             model.select(account)
@@ -325,13 +331,18 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                captionViewModel: RecordingStore(
+                    liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                    summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                    availableInputDevicesProvider: { [] },
+                    defaultInputDeviceIDProvider: { nil }
+                ),
                 onShowUnprocessedRecordings: { _ in },
                 onClose: { didClose = true }
             )
@@ -366,13 +377,18 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                captionViewModel: RecordingStore(
+                    liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                    summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                    availableInputDevicesProvider: { [] },
+                    defaultInputDeviceIDProvider: { nil }
+                ),
                 onShowUnprocessedRecordings: { _ in }, onClose: { didClose = true }
             )
             await modal.createBackup()
@@ -400,13 +416,18 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(
                 model: backup,
                 storage: storage,
-                captionViewModel: CaptionViewModel(availableInputDevicesProvider: { [] }, defaultInputDeviceIDProvider: { nil }),
+                captionViewModel: RecordingStore(
+                    liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                    summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                    availableInputDevicesProvider: { [] },
+                    defaultInputDeviceIDProvider: { nil }
+                ),
                 onShowUnprocessedRecordings: { _ in }, onClose: { didClose = true }
             )
             let release = DispatchSemaphore(value: 0)
@@ -418,7 +439,9 @@ import GRDB
                     release.wait()
                 }
             }
-            for await _ in started { break }
+            for await _ in started {
+                break
+            }
             let creation = Task { await backup.createBackup(using: storage) }
             #expect(await pollUntil { backup.isBusy && storage.isBusy })
             #expect(!modal.canCancel)
@@ -508,7 +531,9 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let account = ProviderAccount.google(connectionID: .v7())
             let repository = try await providerSettingsRepository(accounts: [account])
-            let model = BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { _ in throw error }
+            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
+                throw error
+            }
             model.select(account)
             #expect(await pollUntil { !model.isBusy && model.errorMessage != nil })
             #expect(model.needsAuthorization)
@@ -520,7 +545,7 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let account = ProviderAccount.google(connectionID: .v7())
             let repository = try await providerSettingsRepository(accounts: [account])
-            let model = BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
                 throw ProviderStorageError.requestFailed(statusCode: status, message: "failure")
             }
             model.select(account)
@@ -582,7 +607,11 @@ import GRDB
             let storage = FakeStorage()
             let (model, defaults, repository) = try await model([account: storage])
             defer { defaults.removePersistentDomain(forName: suite) }
-            try await DatabricksCatalogSchema.save(DatabricksCatalogSchema("main.dahlia"), connectionID: account.connectionID, repository: repository)
+            try await DatabricksCatalogSchema.save(
+                DatabricksCatalogSchema("main.dahlia"),
+                connectionID: account.connectionID,
+                repository: repository.repository
+            )
             model.select(account)
             #expect(await pollUntil { await storage.listCalls > 0 && !model.isBusy })
             let calls = await storage.listCalls
@@ -610,7 +639,7 @@ import GRDB
             try await GoogleDriveStorageLocation.save(
                 #require(GoogleDriveStorageLocation("Original")),
                 accountID: account.connectionID,
-                repository: repository
+                repository: repository.repository
             )
             model.select(account)
             #expect(await pollUntil { await storage.listCalls > 0 && !model.isBusy })
@@ -658,7 +687,7 @@ import GRDB
             defer { defaults.removePersistentDomain(forName: suite) }
             let repository = try await providerSettingsRepository(accounts: [account])
             var factoryCalls = 0
-            let model = BackupStorageModel(defaults: defaults, repository: repository, providerChangeNotifications: []) { _ in
+            let model = BackupStorageModel(defaults: defaults, repository: repository.repository, providerChangeNotifications: []) { _ in
                 factoryCalls += 1
                 return storage
             }
@@ -680,7 +709,7 @@ import GRDB
                 try await DatabricksCatalogSchema.save(
                     DatabricksCatalogSchema("main.changed"),
                     connectionID: account.connectionID,
-                    repository: repository
+                    repository: repository.repository
                 )
             }
             #expect(await pollUntil { factoryCalls > before })
@@ -806,16 +835,17 @@ import GRDB
             let suite = "BackupStorageLocation.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            try await ProviderAccountDirectory.$connections.withValue([.init(
+            try await TestProviderAccounts.$connections.withValue([.init(
                 id: id,
                 workspaceURL: #require(URL(string: "https://dbc.example"))
             )]) { () async throws in
                 let repository = try await providerSettingsRepository(accounts: [.databricks(connectionID: id)])
                 await #expect(throws: ProviderStorageError.schemaNotConfigured) {
-                    try await ProviderAccount.databricks(connectionID: id).storage(repository: repository)
+                    let oauth = DatabricksOAuthService.browser(accounts: ProviderAccountDatabase(directory: TestProviderAccounts.directory))
+                    return try await ProviderAccount.databricks(connectionID: id).storage(repository: repository.repository, oauth: oauth)
                 }
-                try await DatabricksCatalogSchema.save(DatabricksCatalogSchema("main.dahlia"), connectionID: id, repository: repository)
-                #expect(try await DatabricksCatalogSchema.load(connectionID: id, repository: repository)?.description == "main.dahlia")
+                try await DatabricksCatalogSchema.save(DatabricksCatalogSchema("main.dahlia"), connectionID: id, repository: repository.repository)
+                #expect(try await DatabricksCatalogSchema.load(connectionID: id, repository: repository.repository)?.description == "main.dahlia")
                 #expect(ProviderAccount.databricks(connectionID: id).capabilities.contains(.storage))
             }
         }

@@ -1,37 +1,48 @@
 import Combine
 import CoreAudio
-import DahliaMeetingAccess
+import DahliaAI
+import DahliaCapture
+import DahliaStorage
 import Dispatch
 import Foundation
 import GRDB
 import os
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct CaptionViewModelTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         private let testWorkspaceURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
 
         @Test
         func errorMessageShowsOnlyOnTheMeetingItConcernsUntilDismissed() {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
             let failedMeetingId = UUID.v7()
-            viewModel.currentMeetingId = failedMeetingId
+            viewModel.details.currentMeetingId = failedMeetingId
             viewModel.setErrorMessage("capture failed", meetingId: failedMeetingId)
             #expect(viewModel.errorMessage == "capture failed")
 
-            viewModel.currentMeetingId = UUID.v7()
+            viewModel.details.currentMeetingId = UUID.v7()
             #expect(viewModel.errorMessage == nil)
             viewModel.setErrorMessage("speech unavailable", meetingId: nil)
             #expect(viewModel.errorMessage == "speech unavailable")
 
-            viewModel.currentMeetingId = failedMeetingId
+            viewModel.details.currentMeetingId = failedMeetingId
             #expect(viewModel.errorMessage == "capture failed")
             viewModel.dismissErrorMessage()
             #expect(viewModel.errorMessage == "speech unavailable")
@@ -44,27 +55,31 @@ import os
             source: ScreenshotCaptureSource,
             usesMenuBar: Bool
         ) throws {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
-            viewModel.selectScreenshotSource(.window(42))
-            viewModel.selectScreenshotWindow(openedBy: Task { nil }, titlesBeforeOpening: Task { [:] })
-            let selectionTask = try #require(viewModel.meetingWindowSelectionTask)
+            viewModel.screenshotCapture.selectScreenshotSource(.window(42))
+            viewModel.screenshotCapture.selectScreenshotWindow(openedBy: Task { nil }, titlesBeforeOpening: Task { [:] })
+            let selectionTask = try #require(viewModel.screenshotCapture.meetingWindowSelectionTask)
 
             if usesMenuBar {
                 MenuBarRecordingState(viewModel: viewModel).selectScreenshotSource(source)
             } else {
-                viewModel.selectScreenshotSource(source)
+                viewModel.screenshotCapture.selectScreenshotSource(source)
             }
 
             #expect(selectionTask.isCancelled)
-            #expect(viewModel.screenshotCaptureSource == source)
+            #expect(viewModel.screenshotCapture.screenshotCaptureSource == source)
         }
 
         @Test
         func failedRecordingStartCancelsMeetingWindowSelectionBeforePlainRetry() async throws {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -72,11 +87,11 @@ import os
             viewModel.isSystemAudioEnabled = false
             let database = try AppDatabaseManager(path: ":memory:")
             let reservation = try #require(viewModel.reserveRecordingStart())
-            viewModel.selectScreenshotWindow(openedBy: Task { nil }, titlesBeforeOpening: Task { [:] })
-            let selectionTask = try #require(viewModel.meetingWindowSelectionTask)
+            viewModel.screenshotCapture.selectScreenshotWindow(openedBy: Task { nil }, titlesBeforeOpening: Task { [:] })
+            let selectionTask = try #require(viewModel.screenshotCapture.meetingWindowSelectionTask)
 
             await viewModel.startListening(
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 workspaceId: .v7(),
                 projectId: nil,
@@ -89,12 +104,16 @@ import os
             #expect(selectionTask.isCancelled)
             _ = try #require(viewModel.reserveRecordingStart())
             #expect(selectionTask.isCancelled)
-            #expect(viewModel.screenshotCaptureSource == .none)
+            #expect(viewModel.screenshotCapture.screenshotCaptureSource == .none)
         }
 
         @Test
-        func recordingStartReservationRejectsMeetingCreationAndDraftMaterialization() throws {
-            let viewModel = CaptionViewModel()
+        func recordingStartReservationRejectsMeetingCreationAndDraftMaterialization() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let event = CalendarEvent(
                 id: "primary::event-1",
@@ -110,35 +129,35 @@ import os
                 isAllDay: false,
                 conferenceURI: nil
             )
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: testWorkspaceURL
             )
-            let draftId = viewModel.draftMeeting?.id
+            let draftId = viewModel.details.draftMeeting?.id
 
             _ = try #require(viewModel.reserveRecordingStart())
             let recordingMeetingId = UUID.v7()
-            viewModel.currentMeetingId = recordingMeetingId
-            viewModel.createEmptyMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.currentMeetingId = recordingMeetingId
+            await viewModel.details.createEmptyMeeting(
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 workspaceId: UUID.v7(),
                 projectId: nil,
                 workspaceURL: testWorkspaceURL
             )
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: testWorkspaceURL
             )
 
             #expect(viewModel.isRecordingLifecycleBusy)
             #expect(!viewModel.canBeginRecording)
             #expect(viewModel.reserveRecordingStart() == nil)
-            #expect(viewModel.currentMeetingId == recordingMeetingId)
-            #expect(viewModel.draftMeeting?.id == draftId)
-            #expect(viewModel.materializeDraftMeeting() == nil)
+            #expect(viewModel.details.currentMeetingId == recordingMeetingId)
+            #expect(viewModel.details.draftMeeting?.id == draftId)
+            #expect(await viewModel.details.materializeDraftMeeting() == nil)
         }
 
         @Test
@@ -150,7 +169,9 @@ import os
                     MicrophoneDevice(id: 202, name: "MacBook Pro Mic", isBuiltIn: true),
                 ]
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -171,7 +192,9 @@ import os
 
         @Test
         func explicitMicrophoneSelectionPinsCaptureDevice() {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [MicrophoneDevice(id: 101, name: "USB Mic")] },
                 defaultInputDeviceIDProvider: { AudioDeviceID(202) }
             )
@@ -183,7 +206,9 @@ import os
 
         @Test
         func inputVolumeControlTargetsOnlyTheSelectedBuiltInMicrophone() async {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: {
                     [
                         MicrophoneDevice(id: 101, name: "MacBook Pro Microphone", isBuiltIn: true),
@@ -212,7 +237,9 @@ import os
                     MicrophoneDevice(id: 202, name: "MacBook Pro Mic"),
                 ]
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -232,7 +259,9 @@ import os
                 defaultDeviceID: AudioDeviceID(101),
                 devices: [MicrophoneDevice(id: 101, name: "USB Mic")]
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { inputProvider.devices },
                 defaultInputDeviceIDProvider: { inputProvider.defaultDeviceID }
             )
@@ -255,7 +284,7 @@ import os
                 Locale(identifier: "ja_JP"),
             ]
 
-            let resolved = CaptionViewModel.resolvedSupportedLocaleIdentifier(
+            let resolved = RecordingStore.resolvedSupportedLocaleIdentifier(
                 preferredIdentifier: "en_JP",
                 supportedLocales: supportedLocales
             )
@@ -270,7 +299,7 @@ import os
                 Locale(identifier: "ja_JP"),
             ]
 
-            let resolved = CaptionViewModel.resolvedSupportedLocaleIdentifier(
+            let resolved = RecordingStore.resolvedSupportedLocaleIdentifier(
                 preferredIdentifier: "ja_JP@calendar=iso8601",
                 supportedLocales: supportedLocales
             )
@@ -280,7 +309,7 @@ import os
 
         @Test
         func liveBatchTranslationVisibilityUsesLiveRecognitionLocale() {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previousValues = (
                 settings.transcriptionLocale,
                 settings.liveSubtitleLocale,
@@ -298,7 +327,11 @@ import os
             settings.liveSubtitleTranslationEnabled = true
             settings.liveSubtitleTranslationTargetLanguage = "en"
 
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.isListening = true
             #expect(viewModel.showsTranscriptTranslations)
 
@@ -308,7 +341,7 @@ import os
 
         @Test
         func liveSubtitleTranslationUsesCurrentRecognitionLanguage() {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previousValues = (
                 settings.transcriptionLocale,
                 settings.liveSubtitleLocale,
@@ -335,7 +368,11 @@ import os
 
         @Test
         func selectingActiveRecordingMeetingKeepsLiveTranscriptStore() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let dbQueue = try DatabaseQueue(path: ":memory:")
             let meetingId = UUID.v7()
             let initialSegment = TranscriptSegment(
@@ -346,28 +383,32 @@ import os
             )
 
             viewModel.isListening = true
-            viewModel.currentMeetingId = meetingId
-            viewModel.currentWorkspaceURL = testWorkspaceURL
-            viewModel.store.loadSegments([initialSegment])
+            viewModel.details.currentMeetingId = meetingId
+            viewModel.details.currentWorkspaceURL = testWorkspaceURL
+            viewModel.details.store.loadSegments([initialSegment])
 
-            let storeIdentity = ObjectIdentifier(viewModel.store)
+            let storeIdentity = ObjectIdentifier(viewModel.details.store)
 
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 meetingId,
-                dbQueue: dbQueue,
+                dbQueue: AppDataStore(writer: dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: testWorkspaceURL
             )
 
-            #expect(ObjectIdentifier(viewModel.store) == storeIdentity)
-            #expect(viewModel.store.segments == [initialSegment])
+            #expect(ObjectIdentifier(viewModel.details.store) == storeIdentity)
+            #expect(viewModel.details.store.segments == [initialSegment])
             #expect(viewModel.recordingMeetingId == meetingId)
         }
 
         @Test
         func currentMeetingHasTranscriptSegmentsTracksStoreContents() {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let segment = TranscriptSegment(
                 startTime: Date(),
                 text: "confirmed transcript",
@@ -375,84 +416,96 @@ import os
                 audioSource: "mic"
             )
 
-            #expect(!viewModel.currentMeetingHasTranscriptSegments)
+            #expect(!viewModel.details.currentMeetingHasTranscriptSegments)
 
-            viewModel.store.loadSegments([segment])
-            #expect(viewModel.currentMeetingHasTranscriptSegments)
+            viewModel.details.store.loadSegments([segment])
+            #expect(viewModel.details.currentMeetingHasTranscriptSegments)
 
-            viewModel.store.clear()
-            #expect(!viewModel.currentMeetingHasTranscriptSegments)
+            viewModel.details.store.clear()
+            #expect(!viewModel.details.currentMeetingHasTranscriptSegments)
         }
 
         @Test
         func structuredActionItemsCountAsDisplayableSummaryContent() {
-            let viewModel = CaptionViewModel()
-            viewModel.currentSummaryDocument = SummaryDocument(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.summaries.currentSummaryDocument = SummaryDocument(
                 title: "",
                 sections: [],
                 actionItems: [SummaryActionItem(title: "Send notes", assignee: "Aki")]
             )
 
-            #expect(viewModel.hasCurrentMeetingSummary)
+            #expect(viewModel.summaries.hasCurrentMeetingSummary)
         }
 
         @Test
         func canGenerateSummaryRemainsEnabledWhileListening() {
             let viewModel = summaryReadyViewModel()
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
 
             viewModel.isListening = true
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
         }
 
         @Test
         func commandsAreDisabledWhileFinalizingRecording() {
             let viewModel = summaryReadyViewModel()
-            let freshViewModel = CaptionViewModel()
+            let freshViewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
             #expect(freshViewModel.canSwitchWorkspace)
 
             viewModel.isFinalizingRecording = true
             freshViewModel.isFinalizingRecording = true
-            viewModel.triggerManualSummary()
+            viewModel.summaries.triggerManualSummary()
 
-            #expect(!viewModel.canGenerateSummary)
+            #expect(!viewModel.summaries.canGenerateSummary)
             #expect(!freshViewModel.canSwitchWorkspace)
-            #expect(!viewModel.requestShowSummaryTab)
-            #expect(viewModel.summaryGeneratingMeetingIDs.isEmpty)
+            #expect(!viewModel.summaries.requestShowSummaryTab)
+            #expect(viewModel.summaries.summaryGeneratingMeetingIDs.isEmpty)
         }
 
         @Test
         func canGenerateSummaryRemainsEnabledWhileAnotherMeetingSummaryIsGenerating() {
             let viewModel = summaryReadyViewModel()
-            let currentMeetingID = viewModel.currentMeetingId
+            let currentMeetingID = viewModel.details.currentMeetingId
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
 
-            viewModel.summaryGeneratingMeetingIDs = [UUID.v7()]
+            viewModel.summaries.summaryGeneratingMeetingIDs = [UUID.v7()]
 
-            #expect(viewModel.canGenerateSummary)
+            #expect(viewModel.summaries.canGenerateSummary)
             #expect(currentMeetingID != nil)
         }
 
         @Test
         func canGenerateSummaryIsDisabledForTheGeneratingMeeting() throws {
             let viewModel = summaryReadyViewModel()
-            let currentMeetingID = try #require(viewModel.currentMeetingId)
+            let currentMeetingID = try #require(viewModel.details.currentMeetingId)
 
-            viewModel.summaryGeneratingMeetingIDs = [currentMeetingID]
+            viewModel.summaries.summaryGeneratingMeetingIDs = [currentMeetingID]
 
-            #expect(!viewModel.canGenerateSummary)
+            #expect(!viewModel.summaries.canGenerateSummary)
         }
 
         @Test
         func retryInitialMeetingLoadRestoresMetadataAsWellAsTranscriptPage() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let meetingId = UUID.v7()
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let workspace = WorkspaceRecord(
                 id: .v7(),
                 path: testWorkspaceURL.path,
@@ -479,59 +532,59 @@ import os
                 try db.execute(sql: "ALTER TABLE notes RENAME TO notes_unavailable")
             }
 
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 meetingId,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: testWorkspaceURL
             )
-            try await waitUntil { viewModel.store.requiresFullMeetingReload }
+            try await waitUntil { viewModel.details.store.requiresFullMeetingReload }
             try await database.dbQueue.write { db in
                 try db.execute(sql: "ALTER TABLE notes_unavailable RENAME TO notes")
             }
 
-            viewModel.retryInitialMeetingLoad()
+            viewModel.details.retryInitialMeetingLoad()
             try await waitUntil {
-                !viewModel.store.isLoadingInitialPage && viewModel.store.pageLoadError == nil
+                !viewModel.details.store.isLoadingInitialPage && viewModel.details.store.pageLoadError == nil
             }
 
-            #expect(viewModel.noteText == "metadata restored")
-            #expect(!viewModel.store.requiresFullMeetingReload)
+            #expect(viewModel.notes.text == "metadata restored")
+            #expect(!viewModel.details.store.requiresFullMeetingReload)
         }
 
         @Test
-        func noMeetingSwitchResetsTheStoreWhileFinalizingRecording() throws {
+        func noMeetingSwitchResetsTheStoreWhileFinalizingRecording() async throws {
             /// Every entry point that swaps the current meeting must leave the in-flight recording's
             /// segments alone until finalization completes.
-            func expectStorePreserved(_ switchMeeting: (CaptionViewModel) throws -> Void) throws {
+            func expectStorePreserved(_ switchMeeting: (RecordingStore) async throws -> Void) async throws {
                 let viewModel = summaryReadyViewModel()
-                let originalMeetingId = try #require(viewModel.currentMeetingId)
-                let originalSegments = viewModel.store.segments
+                let originalMeetingId = try #require(viewModel.details.currentMeetingId)
+                let originalSegments = viewModel.details.store.segments
 
                 viewModel.isFinalizingRecording = true
-                try switchMeeting(viewModel)
+                try await switchMeeting(viewModel)
 
-                #expect(viewModel.currentMeetingId == originalMeetingId)
-                #expect(viewModel.store.segments == originalSegments)
+                #expect(viewModel.details.currentMeetingId == originalMeetingId)
+                #expect(viewModel.details.store.segments == originalSegments)
             }
 
-            try expectStorePreserved { viewModel in
+            try await expectStorePreserved { viewModel in
                 let dbQueue = try DatabaseQueue(path: ":memory:")
-                viewModel.loadMeeting(
+                viewModel.details.loadMeeting(
                     UUID.v7(),
-                    dbQueue: dbQueue,
+                    dbQueue: AppDataStore(writer: dbQueue),
                     projectURL: nil,
                     projectId: nil,
                     workspaceURL: testWorkspaceURL
                 )
             }
-            try expectStorePreserved { viewModel in
-                viewModel.clearCurrentMeeting()
+            try await expectStorePreserved { viewModel in
+                viewModel.details.clearCurrentMeeting()
             }
-            try expectStorePreserved { viewModel in
-                try viewModel.createEmptyMeeting(
-                    dbQueue: DatabaseQueue(path: ":memory:"),
+            try await expectStorePreserved { viewModel in
+                try await viewModel.details.createEmptyMeeting(
+                    dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
                     projectURL: nil,
                     workspaceId: UUID.v7(),
                     projectId: nil,
@@ -540,8 +593,12 @@ import os
             }
         }
 
-        private func summaryReadyViewModel() -> CaptionViewModel {
-            let viewModel = CaptionViewModel()
+        private func summaryReadyViewModel() -> RecordingStore {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let segment = TranscriptSegment(
                 startTime: Date(),
                 text: "confirmed transcript",
@@ -549,16 +606,20 @@ import os
                 audioSource: "mic"
             )
 
-            viewModel.currentMeetingId = UUID.v7()
-            viewModel.currentWorkspaceURL = testWorkspaceURL
-            viewModel.store.loadSegments([segment])
+            viewModel.details.currentMeetingId = UUID.v7()
+            viewModel.details.currentWorkspaceURL = testWorkspaceURL
+            viewModel.details.store.loadSegments([segment])
 
             return viewModel
         }
 
         @Test
         func beginDraftMeetingDoesNotPersistMeetingRecord() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let event = CalendarEvent(
                 id: "primary::event-1",
@@ -585,9 +646,9 @@ import os
                 ).insert(db)
             }
 
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: testWorkspaceURL
             )
 
@@ -598,15 +659,19 @@ import os
                 )
             }
 
-            #expect(viewModel.hasDraftMeeting)
-            #expect(viewModel.draftMeetingTitle == "Design review")
+            #expect(viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.draftMeetingTitle == "Design review")
             #expect(counts.0 == 0)
             #expect(counts.1 == 0)
         }
 
         @Test
         func clearCurrentMeetingDiscardsDraftMeeting() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let event = CalendarEvent(
                 id: "primary::event-1",
                 calendarID: "primary",
@@ -622,20 +687,24 @@ import os
                 conferenceURI: nil
             )
 
-            try viewModel.beginDraftMeeting(
+            try viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: DatabaseQueue(path: ":memory:"),
+                dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
                 workspaceURL: testWorkspaceURL
             )
-            viewModel.clearCurrentMeeting()
+            viewModel.details.clearCurrentMeeting()
 
-            #expect(!viewModel.hasDraftMeeting)
-            #expect(viewModel.currentMeetingId == nil)
+            #expect(!viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.currentMeetingId == nil)
         }
 
         @Test
         func projectNavigationPreservesDraftMeeting() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let event = CalendarEvent(
                 id: "primary::event-1",
                 calendarID: "primary",
@@ -650,22 +719,24 @@ import os
                 isAllDay: false,
                 conferenceURI: nil
             )
-            try viewModel.beginDraftMeeting(
+            try viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: DatabaseQueue(path: ":memory:"),
+                dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
                 workspaceURL: testWorkspaceURL
             )
-            viewModel.updateDraftMeetingTitle("Edited title")
+            viewModel.details.updateDraftMeetingTitle("Edited title")
 
-            viewModel.clearCurrentMeetingForProjectNavigation()
+            viewModel.details.clearCurrentMeetingForProjectNavigation()
 
-            #expect(viewModel.hasDraftMeeting)
-            #expect(viewModel.draftMeetingTitle == "Edited title")
+            #expect(viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.draftMeetingTitle == "Edited title")
         }
 
         @Test
         func failedQuickRecordingPreservesDraftMeeting() async throws {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -689,21 +760,21 @@ import os
                 isAllDay: false,
                 conferenceURI: URL(string: "https://meet.google.com/test-link")
             )
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: dbQueue,
+                dbQueue: AppDataStore(writer: dbQueue),
                 projectURL: projectURL,
                 projectId: projectId,
                 projectName: "Projects/Design",
                 workspaceURL: testWorkspaceURL
             )
-            viewModel.updateDraftMeetingTitle("Edited design review")
+            viewModel.details.updateDraftMeetingTitle("Edited design review")
             let reportedStartFailure = OSAllocatedUnfairLock(initialState: false)
-            let errorObservation = viewModel.$recordingStartFailures.sink { failures in
+            let errorObservation = MainActorObservation(read: { viewModel.recordingStartFailures }, receive: { failures in
                 if !failures.isEmpty {
                     reportedStartFailure.withLock { $0 = true }
                 }
-            }
+            })
             defer { errorObservation.cancel() }
             let databaseAccessStarted = AsyncStream<Void>.makeStream()
             let releaseDatabase = DispatchSemaphore(value: 0)
@@ -720,7 +791,7 @@ import os
 
             let recordingStartTask = Task {
                 await viewModel.startListening(
-                    dbQueue: dbQueue,
+                    dbQueue: AppDataStore(writer: dbQueue),
                     projectURL: nil,
                     workspaceId: UUID.v7(),
                     projectId: nil,
@@ -729,31 +800,35 @@ import os
                     usesDraftMeeting: false
                 )
             }
-            try await waitUntil { viewModel.currentProjectId == nil }
-            viewModel.updateDraftMeetingTitle("Edited while recording starts")
-            viewModel.noteText = "Keep the latest draft note"
-            viewModel.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
+            try await waitUntil { viewModel.details.currentProjectId == nil }
+            viewModel.details.updateDraftMeetingTitle("Edited while recording starts")
+            viewModel.notes.text = "Keep the latest draft note"
+            viewModel.details.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
             releaseDatabase.signal()
             await recordingStartTask.value
             try await blockingDatabaseTask.value
 
-            #expect(viewModel.hasDraftMeeting)
-            #expect(viewModel.draftMeetingTitle == "Edited while recording starts")
-            #expect(viewModel.draftMeeting?.linkedCalendarEvent == event)
-            #expect(viewModel.currentProjectURL == nil)
-            #expect(viewModel.currentProjectId == nil)
-            #expect(viewModel.currentProjectName == nil)
-            #expect(viewModel.noteText == "Keep the latest draft note")
+            #expect(viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.draftMeetingTitle == "Edited while recording starts")
+            #expect(viewModel.details.draftMeeting?.linkedCalendarEvent == event)
+            #expect(viewModel.details.currentProjectURL == nil)
+            #expect(viewModel.details.currentProjectId == nil)
+            #expect(viewModel.details.currentProjectName == nil)
+            #expect(viewModel.notes.text == "Keep the latest draft note")
             #expect(!viewModel.isListening)
             #expect(reportedStartFailure.withLock { $0 })
         }
 
         @Test
-        func materializeDraftMeetingWithoutExportFolderPersistsMeetingAndCalendarEvent() throws {
-            let viewModel = CaptionViewModel()
+        func materializeDraftMeetingWithoutExportFolderPersistsMeetingAndCalendarEvent() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceId = UUID.v7()
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try WorkspaceRecord(
                     id: workspaceId,
                     path: nil,
@@ -762,17 +837,17 @@ import os
                     lastOpenedAt: Date()
                 ).insert(db)
             }
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = WorkspaceRecord(
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = WorkspaceRecord(
                 id: workspaceId,
                 path: nil,
                 name: "Test Workspace",
                 createdAt: Date(),
                 lastOpenedAt: Date()
             )
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: CalendarEvent(
                     id: "primary::event-1",
                     calendarID: "primary",
@@ -787,14 +862,14 @@ import os
                     isAllDay: false,
                     conferenceURI: URL(string: "https://meet.google.com/test-link")
                 ),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: nil
             )
 
             let meetingId = try #require(
-                viewModel.materializeDraftMeeting()
+                await viewModel.details.materializeDraftMeeting()
             )
-            let persisted = try database.dbQueue.read { db in
+            let persisted = try await database.dbQueue.read { db in
                 let meeting = try MeetingRecord.fetchOne(db, key: meetingId)
                 let calendarEvent = try linkedCalendarEvent(meetingId: meetingId, in: db)
                 let source = try CalendarEventSourceRecord
@@ -813,64 +888,76 @@ import os
             #expect(persisted.0.calendarEventRecurrenceId?.isEmpty == true)
             #expect(persisted.1.conferenceURI == "https://meet.google.com/test-link")
             #expect(persisted.2.platformId == "event-1")
-            #expect(!viewModel.hasDraftMeeting)
-            #expect(viewModel.currentMeetingId == meetingId)
+            #expect(!viewModel.details.hasDraftMeeting)
+            #expect(viewModel.details.currentMeetingId == meetingId)
         }
 
         @Test
         func updatingWorkspaceExportFolderRefreshesDraftProjectURL() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
-            viewModel.beginDraftMeeting(
-                dbQueue: database.dbQueue,
+            viewModel.details.beginDraftMeeting(
+                dbQueue: database.dataStore,
                 projectName: "Parent/Child",
                 workspaceURL: nil
             )
 
-            viewModel.updateWorkspaceExportFolder(testWorkspaceURL)
+            viewModel.details.updateWorkspaceExportFolder(testWorkspaceURL)
 
             let expected = testWorkspaceURL.appending(path: "Parent/Child", directoryHint: .isDirectory)
-            #expect(viewModel.currentWorkspaceURL == testWorkspaceURL)
-            #expect(viewModel.currentProjectURL == expected)
-            #expect(viewModel.draftMeeting?.projectURL == expected)
+            #expect(viewModel.details.currentWorkspaceURL == testWorkspaceURL)
+            #expect(viewModel.details.currentProjectURL == expected)
+            #expect(viewModel.details.draftMeeting?.projectURL == expected)
         }
 
         @Test
         func removingWorkspaceExportFolderRefreshesNavigatedRecordingContext() throws {
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let recordingMeetingID = UUID.v7()
             viewModel.isListening = true
-            viewModel.currentMeetingId = recordingMeetingID
-            viewModel.currentWorkspaceURL = testWorkspaceURL
-            viewModel.setExplicitProjectContext(
+            viewModel.details.currentMeetingId = recordingMeetingID
+            viewModel.details.currentWorkspaceURL = testWorkspaceURL
+            viewModel.details.setExplicitProjectContext(
                 projectURL: testWorkspaceURL.appending(path: "Parent/Child", directoryHint: .isDirectory),
                 projectId: UUID.v7(),
                 projectName: "Parent/Child"
             )
-            viewModel.loadMeeting(
+            viewModel.details.loadMeeting(
                 UUID.v7(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: testWorkspaceURL
             )
 
-            viewModel.updateWorkspaceExportFolder(nil)
-            viewModel.returnToRecordingMeeting()
+            viewModel.details.updateWorkspaceExportFolder(nil)
+            viewModel.details.returnToRecordingMeeting()
 
-            #expect(viewModel.currentMeetingId == recordingMeetingID)
-            #expect(viewModel.currentWorkspaceURL == nil)
-            #expect(viewModel.currentProjectURL == nil)
-            #expect(viewModel.currentProjectName == "Parent/Child")
+            #expect(viewModel.details.currentMeetingId == recordingMeetingID)
+            #expect(viewModel.details.currentWorkspaceURL == nil)
+            #expect(viewModel.details.currentProjectURL == nil)
+            #expect(viewModel.details.currentProjectName == "Parent/Child")
         }
 
         @Test
-        func materializeDraftMeetingPersistsMacCalendarEventPlatform() throws {
-            let viewModel = CaptionViewModel()
+        func materializeDraftMeetingPersistsMacCalendarEventPlatform() async throws {
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             let database = try AppDatabaseManager(path: ":memory:")
             let workspaceId = UUID.v7()
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try WorkspaceRecord(
                     id: workspaceId,
                     path: testWorkspaceURL.path,
@@ -879,17 +966,17 @@ import os
                     lastOpenedAt: Date()
                 ).insert(db)
             }
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = WorkspaceRecord(
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = WorkspaceRecord(
                 id: workspaceId,
                 path: testWorkspaceURL.path,
                 name: "Test Workspace",
                 createdAt: Date(),
                 lastOpenedAt: Date()
             )
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            viewModel.beginDraftMeeting(
+            viewModel.details.beginDraftMeeting(
                 from: CalendarEvent(
                     id: "local::mac-event-1",
                     calendarID: "local",
@@ -905,14 +992,14 @@ import os
                     isAllDay: false,
                     conferenceURI: URL(string: "https://zoom.us/j/123456789")
                 ),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: testWorkspaceURL
             )
 
             let meetingId = try #require(
-                viewModel.materializeDraftMeeting()
+                await viewModel.details.materializeDraftMeeting()
             )
-            let persisted = try database.dbQueue.read { db in
+            let persisted = try await database.dbQueue.read { db in
                 let calendarEvent = try linkedCalendarEvent(meetingId: meetingId, in: db)
                 let source = try CalendarEventSourceRecord
                     .filter(Column("platform") == CalendarEventPlatform.macOSCalendar)

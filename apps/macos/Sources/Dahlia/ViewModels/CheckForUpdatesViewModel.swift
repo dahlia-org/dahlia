@@ -1,13 +1,17 @@
 import Combine
+import Observation
 import Sparkle
 
 /// Sparkle の KVO 状態を SwiftUI のメニュー項目へ公開する。
 @MainActor
-final class CheckForUpdatesViewModel: ObservableObject {
-    @Published private(set) var canCheckForUpdates = false
+@Observable
+final class CheckForUpdatesViewModel {
+    private(set) var canCheckForUpdates = false
+
+    @ObservationIgnored private var subscription: AnyCancellable?
 
     init(updater: SPUUpdater) {
-        updater.publisher(for: \.canCheckForUpdates)
-            .assign(to: &$canCheckForUpdates)
+        subscription = updater.publisher(for: \.canCheckForUpdates)
+            .sink { [weak self] in self?.canCheckForUpdates = $0 }
     }
 }

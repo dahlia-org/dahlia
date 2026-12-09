@@ -1,7 +1,9 @@
 import CoreGraphics
 import Foundation
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -57,6 +59,34 @@ import Foundation
             #expect(fetches == 1)
             guard case .loaded = model.state else {
                 Issue.record("Expected the cached image")
+                return
+            }
+        }
+
+        @Test
+        func independentViewsShareOnlyTheInjectedCacheAndItsInvalidation() async throws {
+            let image = try #require(makeImage(width: 64, height: 64))
+            let data = try #require(ImageEncoder.encode(image, quality: 0.8))
+            let loader = ScreenshotImageLoader(contentProvider: ScreenshotContentProvider())
+            let first = ScreenshotImageLoadModel()
+            let second = ScreenshotImageLoadModel()
+            let id = UUID.v7()
+            await first.load(using: loader, screenshotID: id, contentHash: "same", maxPixelSize: 32, isAvailable: { true }) { data }
+            await second.load(using: loader, screenshotID: id, contentHash: "same", maxPixelSize: 32, isAvailable: { true }) {
+                Issue.record("Another view should reuse the injected cache")
+                return nil
+            }
+            guard case .loaded = second.state else { Issue.record("Expected a shared cache hit")
+                return
+            }
+            await loader.remove(screenshotID: id)
+            var fetches = 0
+            await second.load(using: loader, screenshotID: id, contentHash: "same", maxPixelSize: 32, isAvailable: { true }) {
+                fetches += 1
+                return data
+            }
+            #expect(fetches == 1)
+            guard case .loaded = second.state else { Issue.record("Expected a fresh image after invalidation")
                 return
             }
         }

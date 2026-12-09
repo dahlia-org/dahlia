@@ -1,8 +1,11 @@
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AgentSkillSettingsTests {
         @MainActor
@@ -37,7 +40,7 @@
 
         @Test func historyOnlySkillCanUnlockAndUndoDeletion() async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
-            let service = AgentSkillService(dbQueue: db)
+            let service = AgentSkillService(dbQueue: AppDataStore(writer: db))
             let root = URL(filePath: PiSandbox.realPath(FileManager.default.temporaryDirectory)).appending(path: "skill-settings-\(UUID())")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }

@@ -13,9 +13,8 @@ let hydration: DocumentEditorHydration;
 let initialized = false;
 let pending: Uint8Array[] = [];
 let pendingRecovery: DocumentBlock[] = [];
-let sendTimer: ReturnType<typeof setTimeout> | undefined;
 function preserveRecovery(blocks: DocumentBlock[]) {
-  pendingRecovery.push(...blocks); sendTimer ??= setTimeout(sendPending, 50);
+  pendingRecovery.push(...blocks); sendPending();
 }
 function sendPending() {
   const batch = window.dahliaDocument.drain();
@@ -36,8 +35,8 @@ window.dahliaDocument = {
       if (origin !== "remote" && initialized && editor?.isEditable) {
         hydration.edited();
         pending.push(update);
-        // Throttle continuous typing without delaying it until the user stops.
-        sendTimer ??= setTimeout(sendPending, 50);
+        // Hand accepted edits to the native save queue before WebContent can terminate.
+        sendPending();
       }
     });
   },
@@ -45,7 +44,7 @@ window.dahliaDocument = {
     if (!pending.length && !pendingRecovery.length) return null;
     const update = hydration.captureLocalUpdate(Y.mergeUpdates(pending));
     const recovery = pendingRecovery.length ? JSON.stringify(pendingRecovery) : undefined;
-    clearTimeout(sendTimer); sendTimer = undefined; pending = [];
+    pending = [];
     pendingRecovery = [];
     return { update: encodeBinary(update), ...(recovery ? { recovery } : {}) };
   },

@@ -1,5 +1,8 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -32,7 +35,7 @@ import Foundation
             defaults.set(true, forKey: "excludeCalendarEventsWithoutOtherAttendees")
             defaults.set(false, forKey: "includesCalendarEventsWithoutConferenceURI")
 
-            AppSettings.migrateCalendarEventFilterSettings(in: defaults)
+            AppPreferences.migrateCalendarEventFilterSettings(in: defaults)
 
             #expect(defaults.bool(forKey: "includesAllDayCalendarEvents"))
             #expect(!defaults.bool(forKey: "includesCalendarEventsWithoutOtherAttendees"))
@@ -46,13 +49,13 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
 
-            #expect(AppSettings.enabledCalendarSources(in: defaults) == CalendarSource.defaultEnabledSources)
+            #expect(AppPreferences.enabledCalendarSources(in: defaults) == CalendarSource.defaultEnabledSources)
             defaults.set("macOS", forKey: "calendarSource")
-            #expect(AppSettings.enabledCalendarSources(in: defaults) == [.macOS])
+            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.macOS])
             defaults.set("[\"google\",\"macOS\"]", forKey: CalendarSource.enabledSourcesUserDefaultsKey)
-            #expect(AppSettings.enabledCalendarSources(in: defaults) == [.google, .macOS])
+            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.google, .macOS])
             defaults.set("[\"google\"]", forKey: CalendarSource.accountEnabledSourcesUserDefaultsKey)
-            #expect(AppSettings.enabledCalendarSources(in: defaults) == [.google])
+            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.google])
         }
 
         @Test

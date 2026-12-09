@@ -1,8 +1,11 @@
+@testable import DahliaAI
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
 
     @MainActor
     struct AgentMemoryEditorTests {
@@ -11,7 +14,7 @@
             ["", String(repeating: "長いメモリーの内容\n", count: 100)]
         )
         func editorKeepsABoundedViewportAndRoomForActions(size: CGSize, content: String) throws {
-            let model = AgentLearningSettingsModel()
+            let model = AgentLearningSettingsModel(service: ChatSessionEngine(runtime: PiRuntimeService()))
             let host = NSHostingView(rootView: AgentMemoryEditor(
                 model: model, target: "user", content: content, onClose: {}, onSave: { _ in }
             ))

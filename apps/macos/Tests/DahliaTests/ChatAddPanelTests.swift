@@ -1,3 +1,6 @@
+import DahliaFoundation
+@testable import DahliaDomain
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI
@@ -18,7 +21,8 @@
             settings.save(defaults: defaults)
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             let session = ChatSessionModel(service: TestChatService(mode: .complete))
-            let composer = ChatComposer(session: session, configurationPresentation: nil, mcpSettingsDefaults: defaults)
+            let composer = ChatComposer(session: session, configurationPresentation: nil)
+                .environment(PreferencesStore(defaults: defaults))
             let measurement = NSHostingView(rootView: composer.environment(navigation))
             measurement.frame.size.width = size.width
             let composerHeight = measurement.fittingSize.height

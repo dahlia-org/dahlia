@@ -1,5 +1,9 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -30,7 +34,7 @@ import Foundation
             let created = try repository.createInstruction(
                 workspaceId: firstWorkspace.id,
                 name: "customer_meeting",
-                content: AppSettings.defaultSummaryPrompt
+                content: AppPreferences.defaultSummaryPrompt
             )
             _ = try repository.createInstruction(
                 workspaceId: secondWorkspace.id,
@@ -39,7 +43,7 @@ import Foundation
             )
 
             #expect(try repository.fetchInstructions(workspaceId: firstWorkspace.id).map(\.id) == [created.id])
-            #expect(created.content == AppSettings.defaultSummaryPrompt)
+            #expect(created.content == AppPreferences.defaultSummaryPrompt)
 
             try repository.updateInstruction(
                 id: created.id,

@@ -1,7 +1,19 @@
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    @testable import Dahlia
     import Foundation
     import Testing
+    @testable import Dahlia
+    @testable import DahliaUI
+
+    enum TestProviderAccounts {
+        @TaskLocal static var connections: [ProviderAccountDirectory.Connection] = []
+        @TaskLocal static var googleAccounts: [GoogleProviderAccount] = []
+
+        static var directory: ProviderAccountDirectory {
+            ProviderAccountDirectory(connections: connections, googleAccounts: googleAccounts)
+        }
+    }
 
     /// Gives each test the Databricks connections it names, instead of the app database's.
     struct ProviderAccountsTrait: TestTrait, SuiteTrait, TestScoping {
@@ -12,7 +24,7 @@
         func provideScope(
             for _: Test, testCase _: Test.Case?, performing function: @Sendable () async throws -> Void
         ) async throws {
-            try await ProviderAccountDirectory.$connections.withValue(connections) { try await function() }
+            try await TestProviderAccounts.$connections.withValue(connections) { try await function() }
         }
     }
 
@@ -24,9 +36,10 @@
 #endif
 
 #if canImport(Testing)
-    @testable import Dahlia
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
+    @testable import Dahlia
+    @testable import DahliaUI
 
     /// The catalog tests read a gateway as a provider account under the ID every Databricks account used before; the
     /// ID itself does not change what the catalog builds.

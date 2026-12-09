@@ -1,6 +1,9 @@
+import DahliaFoundation
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     /// Restore is synchronous database work. Running it on a `@MainActor` suite's executor would

@@ -1,7 +1,9 @@
+@testable import DahliaCalendar
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct CalendarEventHoverPreviewWorkerTests {
         private let worker = CalendarEventHoverPreviewWorker()

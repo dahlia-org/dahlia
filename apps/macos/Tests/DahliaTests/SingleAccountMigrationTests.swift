@@ -1,9 +1,13 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct SingleAccountMigrationTests {
         enum CopyFailure: Error { case interrupted }
@@ -16,7 +20,7 @@
             await startup.start(onReady: { activated = true }) {
                 try await Task.detached {
                     try SingleAccountMigration(
-                        dbQueue: fixture.database.dbQueue, locator: fixture.locator, defaults: fixture.defaults,
+                        dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
                         loadSecret: { _ in throw CopyFailure.interrupted }, saveSecret: { _, _ in }
                     ).run()
                 }.value
@@ -40,7 +44,7 @@
         func interruptedSkillCopyIsNotPublishedAndRetryCopiesTheWholeSkill() throws {
             let fixture = try Fixture()
             let migration = SingleAccountMigration(
-                dbQueue: fixture.database.dbQueue, locator: fixture.locator, defaults: fixture.defaults,
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
                 loadSecret: { fixture.secrets[$0] }, saveSecret: { fixture.secrets[$0] = $1 },
                 copyItem: { source, target in
                     if source.lastPathComponent == "skills" {
@@ -63,7 +67,7 @@
         func failedSecretReadOrWriteLeavesMigrationRetryable(failRead: Bool) throws {
             let fixture = try Fixture()
             let migration = SingleAccountMigration(
-                dbQueue: fixture.database.dbQueue, locator: fixture.locator, defaults: fixture.defaults,
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
                 loadSecret: { key in
                     if failRead { throw CopyFailure.interrupted }
                     return fixture.secrets[key]
@@ -77,35 +81,26 @@
             #expect(fixture.defaults.bool(forKey: SingleAccountMigration.completedKey))
         }
 
-        @Test(arguments: [true, false])
-        func serverArchivesAreAdoptedOnlyWhenTheirAudioIsVerifiedOnThisMac(filePresent: Bool) throws {
+        @Test
+        func cleanupFailurePreservesTheSourceAndCannotBlockMigratedData() throws {
             let fixture = try Fixture()
-            let root = fixture.root.appending(path: "audio")
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let file = root.appending(path: "archive.m4a")
-            try Data("prepared recording".utf8).write(to: file)
-            let prepared = try RecordingArchiveEncoder.Prepared(
-                relativePath: "archive.m4a", size: 18, checksum: RecordingArchiveEncoder.checksum(file),
-                manifest: .init(sampleRate: 16000, frameCount: 16000, ranges: [])
-            )
-            if !filePresent { try FileManager.default.removeItem(at: file) }
-            let sessionID = UUID.v7()
-            try fixture.database.dbQueue.write { db in
-                let workspace = try #require(try WorkspaceRecord.fetchOne(db))
-                let meeting = MeetingRecord(id: .v7(), workspaceId: workspace.id, projectId: nil, name: "M", createdAt: .now, updatedAt: .now)
-                try meeting.insert(db)
-                try RecordingSessionRecord(id: sessionID, meetingId: meeting.id, startedAt: .now, offsetSeconds: 0, createdAt: .now, updatedAt: .now)
-                    .insert(db)
-                try RecordingArchiveRecord(
-                    sessionId: sessionID, meetingId: meeting.id, workspaceId: workspace.id, connectionId: fixture.connectionID,
-                    preparedJSON: String(decoding: SyncJSON.encoder.encode(["mic": prepared]), as: UTF8.self), state: "verified"
-                ).insert(db)
-            }
+            fixture.defaults.set("live provider setting", forKey: "providerSetting.\(fixture.key)")
+            fixture.defaults.set(true, forKey: "useManagedPi.\(fixture.key)")
             try SingleAccountMigration(
-                dbQueue: fixture.database.dbQueue, locator: fixture.locator, defaults: fixture.defaults,
-                loadSecret: { fixture.secrets[$0] }, saveSecret: { fixture.secrets[$0] = $1 }, recordingRoot: root
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
+                loadSecret: { fixture.secrets[$0] }, saveSecret: { fixture.secrets[$0] = $1 },
+                moveLegacyItem: { _, _ in throw CopyFailure.interrupted }
             ).run()
-            #expect(try fixture.database.dbQueue.read { try RecordingArchiveRecord.isAvailable(sessionId: sessionID, in: $0) } == filePresent)
+            #expect(fixture.read("accounts/local/pi/skills/shared/SKILL.md") == "local skill")
+            #expect(fixture.read("pi/skills/shared/SKILL.md") == "databricks skill")
+            #expect(fixture.defaults.bool(forKey: SingleAccountMigration.completedKey))
+            try fixture.run()
+            #expect(fixture.read("accounts/local/pi/skills/shared/SKILL.md") == nil)
+            #expect(fixture.defaults.string(forKey: "providerSetting.\(fixture.key)") == "live provider setting")
+            #expect(fixture.defaults.object(forKey: "useManagedPi.\(fixture.key)") == nil)
+            #expect(fixture.defaults.bool(forKey: "useManagedPi.local"))
+            #expect(fixture.defaults.string(forKey: "agentMCPs.local") == "dbc-1.cloud.databricks.com")
+            #expect(fixture.secrets[PiLaunchSettings.secretKey(id: fixture.secretID)] == "secret")
         }
 
         /// A Mac that used a Databricks account, with a little Local Account data too.
@@ -127,7 +122,7 @@
                 root = FileManager.default.temporaryDirectory.appending(path: "dahlia-single-account-\(UUID().uuidString)")
                 locator = PiAgentDirectoryLocator(applicationSupportURL: root)
                 defaults = try #require(UserDefaults(suiteName: suite))
-                let connection = DahliaAccountConnectionRecord(
+                let connection = ProviderAccountRecord(
                     DatabricksConnection(id: connectionID, host: "https://dbc-1.cloud.databricks.com"), createdAt: .now
                 )
                 try database.dbQueue.write { db in
@@ -196,7 +191,7 @@
 
             func run() throws {
                 try SingleAccountMigration(
-                    dbQueue: database.dbQueue, locator: locator, defaults: defaults,
+                    dbQueue: database.dataStore, locator: locator, defaults: defaults,
                     loadSecret: { self.secrets[$0] }, saveSecret: { self.secrets[$0] = $1 }
                 ).run()
             }
@@ -221,12 +216,12 @@
             #expect(skill.count == 1 && skill.first?["createdBy"] == "databricks")
             try fixture.database.dbQueue.read { db throws in
                 #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workspaces WHERE databricksConnectionId IS NOT NULL") == 0)
-                #expect(try DahliaAccountConnectionRecord.fetchOne(db, key: fixture.connectionID) != nil)
+                #expect(try ProviderAccountRecord.fetchOne(db, key: fixture.connectionID) != nil)
             }
-            // The account used the Databricks account's settings, so they win; the old keys stay.
+            // The account used the Databricks settings; the retired keys are archived after copying.
             // The MCP registrations then name the connection by its host, as Pi does now.
             #expect(fixture.defaults.string(forKey: "agentMCPs.local") == "dbc-1.cloud.databricks.com")
-            #expect(fixture.defaults.string(forKey: "agentMCPs.\(fixture.key)") == "databricks")
+            #expect(fixture.defaults.object(forKey: "agentMCPs.\(fixture.key)") == nil)
             #expect(fixture.defaults.data(forKey: "accountInferenceSettings.local") == Data("inference".utf8))
             #expect(fixture.secrets[PiLaunchSettings.secretKey(id: fixture.secretID)] == "secret")
 
@@ -237,8 +232,19 @@
             #expect(fixture.read("pi/dahlia-device-id") == "device")
             let signIns = try JSONDecoder().decode(JSONValue.self, from: Data(fixture.read("pi/auth.json")?.utf8 ?? "".utf8))
             #expect(signIns.objectValue.map { Set($0.keys) } == ["openai", "dbc-2.cloud.databricks.com"])
-            // The old folders stay for a release.
-            #expect(fixture.read("accounts/local/pi/skills/shared/SKILL.md") == "local skill")
+            // A conflicting source skill remains complete in the private recovery archive.
+            #expect(fixture.read("accounts/local/pi/skills/shared/SKILL.md") == nil)
+            let archiveRoot = fixture.root.appending(path: "Dahlia/MigrationArchive/SingleAccount")
+            let archives = try FileManager.default.contentsOfDirectory(at: archiveRoot, includingPropertiesForKeys: nil)
+            let local = try #require(archives.first { $0.lastPathComponent.hasPrefix("local-") })
+            #expect(try String(contentsOf: local.appending(path: "skills/shared/SKILL.md"), encoding: .utf8) == "local skill")
+            let savedSettings = try #require(archives.first { $0.pathExtension == "plist" })
+            let settings = try PropertyListSerialization.propertyList(from: Data(contentsOf: savedSettings), format: nil) as? [String: Any]
+            #expect(settings?["agentMCPs.\(fixture.key)"] as? String == "databricks")
+            #expect(settings?["piLaunch.\(fixture.key)"] is Data)
+            #expect(fixture.defaults.object(forKey: "piLaunch.\(fixture.key)") == nil)
+            #expect(try FileManager.default.attributesOfItem(atPath: savedSettings.path)[.posixPermissions] as? Int == 0o600)
+            #expect(try FileManager.default.attributesOfItem(atPath: archiveRoot.path)[.posixPermissions] as? Int == 0o700)
             #expect(try fixture.locator.agentURL() == fixture.locator.piDirectoryURL)
         }
 
@@ -293,9 +299,9 @@
         }
 
         @Test
-        func aServerWorkspaceBecomesTheAccountsAndKeepsItsMeetings() throws {
+        func retiredServerMetadataAndMeetingsRemainUntouched() throws {
             let fixture = try Fixture()
-            let server = DahliaAccountConnectionRecord(id: .v7(), origin: "https://dahlia.example.com", clientID: "c", createdAt: .now)
+            let server = ProviderAccountRecord(id: .v7(), origin: "https://dahlia.example.com", clientID: "c", createdAt: .now, kind: "dahlia")
             let workspaceID = UUID.v7()
             let meetingID = UUID.v7()
             let serverThread = UUID.v7().uuidString
@@ -317,7 +323,7 @@
             }
 
             try fixture.run()
-            // Every launch moves it again, which changes nothing.
+            // Repeated launch migration leaves retired metadata untouched.
             try fixture.run()
 
             let row = try #require(try fixture.database.dbQueue.read { db in
@@ -328,9 +334,12 @@
                 FROM workspaces WHERE id = ?
                 """, arguments: [workspaceID])
             })
-            #expect(row["accountConnectionId"] as UUID? == nil && row["organizationId"] as UUID? == nil)
-            #expect(row["syncRole"] as String? == nil && row["syncConfirmedConnectionId"] as UUID? == nil)
-            #expect(row["syncPullCursor"] as String? == nil && row["location"] as String? == "local")
+            #expect(row["accountConnectionId"] as UUID? == server.id)
+            #expect(row["organizationId"] as UUID? != nil)
+            #expect(row["syncRole"] as String? == "editor")
+            #expect(row["syncConfirmedConnectionId"] as UUID? == server.id)
+            #expect(row["syncPullCursor"] as String? == "cursor")
+            #expect(row["location"] as String? == "remote")
             #expect(row["meetings"] as Int == 1)
             // The Server account's chats were a separate account's and stay under it.
             #expect(try fixture.threadAccounts()[serverThread] == server.id.uuidString.lowercased())

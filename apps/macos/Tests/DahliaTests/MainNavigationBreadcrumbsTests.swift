@@ -1,7 +1,9 @@
 import AppKit
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import SwiftUI
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -55,7 +57,7 @@ import SwiftUI
                         projects: projects,
                         projectID: child.id,
                         meetingTitle: String(repeating: "全体プロジェクト会議・設計のリカバリープラン", count: 10),
-                        dbQueue: nil,
+                        meetings: nil,
                         onOpenMeeting: { _ in },
                         appearanceForProject: { _ in .workspaceDefault },
                         onSelectWorkspace: { _ in },

@@ -1,4 +1,6 @@
+import DahliaFoundation
 import Foundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -6,6 +8,22 @@ import Foundation
 
     @MainActor
     struct LiveCaptionStoreTests {
+        @Test
+        func overlayObserversReceiveSynchronouslyAndReleaseIndependently() {
+            let store = LiveCaptionStore()
+            var first = 0
+            var second = 0
+            var observation: LiveCaptionStore.OverlayObservation? = store.observeOverlay { _ in first += 1 }
+            let retained = store.observeOverlay { _ in second += 1 }
+            #expect(observation != nil)
+            store.start(sessionId: .v7())
+            #expect(first == 1 && second == 1)
+            observation = nil
+            store.start(sessionId: .v7())
+            #expect(first == 1 && second == 2)
+            withExtendedLifetime(retained) {}
+        }
+
         @Test
         func previewUpsertIsIndependentForEachSource() {
             let sessionID = UUID.v7()

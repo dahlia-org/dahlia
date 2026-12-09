@@ -1,8 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
 #if canImport(Testing)
     import AppKit
     import Testing
     import UniformTypeIdentifiers
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct ScreenshotPasteboardWriterTests {

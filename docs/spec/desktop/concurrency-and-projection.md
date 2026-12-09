@@ -12,11 +12,27 @@ MainActor の store を debounce 保存すると、描画停止が確定文字�
 
 機能ではなく処理段階を recording-critical、durable、interactive UI、rebuildable UI に分類する。小さく有界で I/O・外部 callback・長い lock 待機のない処理は同期のまま保ち、capture ごとの Task / actor hop を増やさない。
 
-DB、disk、network、同期 OS query、入力依存の decode / parse は lifecycle を持つ MainActor 外の owner へ置く。`Task.detached` は MainActor を避ける一般的な手段にせず、新しい呼び出しは lint で拒否する。DB の読み取りは GRDB の非同期読み取りを使う。Task で包んだだけで isolation が変わると考えず、actor を専用 thread / priority queue とも扱わない。mutable runtime は actor 等が所有し、ViewModel は要求と UI 状態を扱う。
+DB、disk、network、同期 OS query、入力依存の decode / parse は lifecycle を持つ MainActor 外の owner へ置く。ソース内の `Task.detached` は lint で拒否する。MainActor 外の disk・同期 OS query・解析は、処理内容が明確な `@concurrent` メソッドへ置く。DB の読み取りは GRDB の非同期読み取りを使う。Task で包んだだけで isolation が変わると考えず、actor を専用 thread / priority queue とも扱わない。mutable runtime は actor 等が所有し、ViewModel は要求と UI 状態を扱う。
 
 操作受付と shell / progress は処理完了前に示す。user-initiated work を prefetch より優先し、不要処理を cancel、identity / generation で stale result を破棄する。queue ごとに容量、overflow の意味、cancel / finish owner、drain 範囲、最初の失敗の返却先を定める。
 
 負荷時は不要な speculative work、再生成可能な表示の頻度・範囲・品質の順に下げる。interactive UI は進行を伝え、durable は順序を守って待つか明示失敗、recording-critical は UI を待たず容量超過を録音 error にする。
+
+## 確定イベントの backlog
+
+pipeline ingress と SQLite writer retry は、それぞれ最大 4,096 event / UTF-8 text 8 MiB とする。
+書き込み中の batch も使用量へ含める。単独で 8 MiB を超える event は、他の pending event がないときだけ
+1 件を受け付け、本文を切り詰めない。これは全 transcript の保持上限ではなく、未 commit の backlog の予算である。
+
+容量不足時は認識結果・確定翻訳の送り手を suspension で待たせる。per-event Task や第二の retry queue を作らず、
+audio router / segmented audio writer はこの待機を通らない。producer は enqueue を await し、未完了の enqueue を
+所有したまま recognition を drain する。pipeline は worker へ flush を要求し、容量が空いてから durable ingress を確定する。
+UI と observer を待つ前に ingress を確定する順序は維持する。
+
+writer は retry backlog に空きができるまで既存 batch を single-flight で flush し、失敗時は既存の指数 backoff で待つ。
+待機中の新規 batch は呼び出し元が所有し、同じ event を二重登録しない。正常停止は認識・翻訳と受付待機を drain してから
+pipeline を閉じ、最後に writer を flush する。保存不能時に成功を返したり、未 commit の本文を破棄したりしない。
+ストレージの長時間停止では確定処理・停止完了が待機する。MainActor 停止とストレージ停止の保証範囲は分ける。
 
 ## Transcript projection
 
@@ -40,7 +56,7 @@ Markdown は markdown-it で解析する。生の HTML は文字として表示�
 
 ## 未適合・未検証
 
-- 未確定: lossless persistence の unbounded backlog は未解決。[Remediation Plan](../../../ARCHITECTURE.md#remediation-plan) の計測後に backpressure / recovery を決める。
+- 検証対象: SQLite stall 中の ingress / retry 上限、backpressure 解除後の全件保存、独立した音声受付と正常停止の drain。
 - 未確定: 録音 helper process の要否。再現・損失・復旧要件を計測してから別判断にする。
 - 未検証: UI sink 停止中の保存進行、同時刻 pagination、世代変更、flush failure、停止順序。
 - 未検証: ライブ字幕とライブ文字起こしの応答性は、録音を伴うため実機で計測していない。
@@ -50,6 +66,4 @@ Markdown は markdown-it で解析する。生の HTML は文字として表示�
 
 - 全同期 API の actor 化: 不要な lifecycle と priority inversion を増やすため。
 - 単一 global worker: 不要な lifecycle と priority inversion を増やすため。
-- 新規 Meeting 作成（`createEmptyMeeting`、`materializeDraftMeeting`）の DB 書き込みの非同期化: `DatabasePool` で待つのは実行中の書き込み1件だけで、呼び出し元が同期で受け取る ID と失敗時の巻き戻しの作り直しに見合わない（2026-11-20）。
-- `CaptionViewModel` の分割: 頻繁に変わる値は既に別の store にあり、分割の効果を示す計測結果がない（2026-11-20）。
 - サイドバーの `NSTableView` 化: 行のフレーム追跡と行ごとの設定監視を外した `List` で、250 ms 以上の停止がなくなった。予定・Project の開閉・複数選択・名前変更の作り直しに見合わない（2026-11-20）。

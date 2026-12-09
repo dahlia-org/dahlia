@@ -19,7 +19,7 @@ Desktop は upstream より先に要約を打ち切らず、応答がない場�
 
 値は2026-09-01の調査に基づく設計判断であり、外部 provider の恒久的な上限保証ではない。
 
-実装は [PiRuntimeService](../../../apps/macos/Sources/Dahlia/Services/PiRuntimeService.swift)、[GatewayService](../../../apps/server/src/ai-gateway/service.ts)、[DatabricksTokenProvider](../../../apps/server/src/databricks/token.ts)。更新時は [固定版 Codex](https://github.com/openai/codex/blob/ff29a44391deccde0aba0f8390337d7f3c319ea4/codex-rs/model-provider-info/src/lib.rs)、[Databricks limits](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits)、[Node HTTP](https://nodejs.org/api/http.html) と各境界を再確認する。
+実装は [PiRuntimeService](../../../apps/macos/Sources/DahliaAI/Pi/PiRuntimeService.swift)、[GatewayService](../../../apps/server/src/ai-gateway/service.ts)、[DatabricksTokenProvider](../../../apps/server/src/databricks/token.ts)。更新時は [固定版 Codex](https://github.com/openai/codex/blob/ff29a44391deccde0aba0f8390337d7f3c319ea4/codex-rs/model-provider-info/src/lib.rs)、[Databricks limits](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits)、[Node HTTP](https://nodejs.org/api/http.html) と各境界を再確認する。
 
 ## 却下した案
 

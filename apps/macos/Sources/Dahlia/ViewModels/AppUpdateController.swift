@@ -1,3 +1,4 @@
+import DahliaUI
 import Observation
 import Sparkle
 
@@ -6,7 +7,7 @@ import Sparkle
 /// feed without UI for the badge, and lets the badge start a fresh user-initiated check.
 @MainActor
 @Observable
-final class AppUpdateController: NSObject, @MainActor SPUUpdaterDelegate {
+final class AppUpdateController: NSObject, AppUpdating, @MainActor SPUUpdaterDelegate {
     private static let updateInformationCheckInterval: Duration = .seconds(60 * 60)
 
     private(set) var availableVersion: String?
@@ -22,6 +23,11 @@ final class AppUpdateController: NSObject, @MainActor SPUUpdaterDelegate {
     var updater: SPUUpdater {
         updaterController.updater
     }
+
+    @ObservationIgnored private lazy var updateCheck = CheckForUpdatesViewModel(updater: updater)
+
+    var canCheckForUpdates: Bool { updateCheck.canCheckForUpdates }
+    func checkForUpdates() { updater.checkForUpdates() }
 
     var isUpdateAvailable: Bool {
         availableVersion != nil

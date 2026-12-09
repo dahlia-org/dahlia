@@ -1,14 +1,19 @@
 @preconcurrency import AVFoundation
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Darwin
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
-    // swiftlint:disable:next type_body_length
+
     struct RecordingAudioStoreTests {
         @Test
         func productionSegmentsTargetSixtySeconds() {
@@ -276,7 +281,7 @@ import GRDB
                 capacityCheckInterval: .seconds(5)
             )
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
@@ -306,7 +311,7 @@ import GRDB
             }
 
             let store = try RecordingAudioStore(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 configuration: segmentedConfiguration
             )
@@ -334,7 +339,7 @@ import GRDB
                 capacityCheckInterval: .seconds(5)
             )
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
@@ -854,7 +859,7 @@ import GRDB
 
         private func makeRecorder(_ fixture: BatchAudioTestFixture) throws -> BatchAudioRecordingSession {
             try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
@@ -866,7 +871,7 @@ import GRDB
 
         private func makeStore(_ fixture: BatchAudioTestFixture) throws -> RecordingAudioStore {
             try RecordingAudioStore(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 configuration: configuration
             )

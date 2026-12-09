@@ -1,8 +1,10 @@
 #if canImport(Testing)
     import AppKit
-    import DahliaRuntimeSupport
+    import DahliaAI
+    import DahliaFoundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct AgentProviderRegistrationTests {

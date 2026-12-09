@@ -1,8 +1,11 @@
-import DahliaMeetingAccess
+import DahliaAI
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -13,53 +16,63 @@ import GRDB
         @Test
         func reloadPicksUpExternalSummaryChangesWithoutOverwritingTheNoteDraft() async throws {
             let context = try Self.makeContext()
-            let viewModel = CaptionViewModel()
-            viewModel.loadMeeting(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.loadMeeting(
                 context.meetingID,
-                dbQueue: context.manager.dbQueue,
+                dbQueue: AppDataStore(writer: context.manager.dbQueue),
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: context.workspaceURL
             )
-            #expect(await pollUntil { viewModel.currentSummaryDocument?.title == "Original title" })
+            #expect(await pollUntil { viewModel.summaries.currentSummaryDocument?.title == "Original title" })
 
-            viewModel.noteText = "Draft the user is still editing"
+            viewModel.notes.text = "Draft the user is still editing"
             try context.replaceSummary(title: "Corrected title", body: "Tanaka approved the plan")
 
-            viewModel.reloadSummaryDocument()
+            viewModel.summaries.reloadSummaryDocument()
 
-            #expect(await pollUntil { viewModel.currentSummaryDocument?.title == "Corrected title" })
-            #expect(viewModel.noteText == "Draft the user is still editing")
+            #expect(await pollUntil { viewModel.summaries.currentSummaryDocument?.title == "Corrected title" })
+            #expect(viewModel.notes.text == "Draft the user is still editing")
         }
 
         @Test
         func reloadIsIgnoredWithoutALoadedMeeting() {
-            let viewModel = CaptionViewModel()
-            viewModel.reloadSummaryDocument()
-            #expect(viewModel.currentSummaryDocument == nil)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.summaries.reloadSummaryDocument()
+            #expect(viewModel.summaries.currentSummaryDocument == nil)
         }
 
         @Test
         func promotionUpdatesOnlyTheMatchingMeetingAndPreservesTheNoteDraft() async throws {
             let context = try Self.makeContext()
             defer { try? FileManager.default.removeItem(at: context.workspaceURL) }
-            let viewModel = CaptionViewModel()
-            defer { viewModel.clearCurrentMeeting() }
-            viewModel.loadMeeting(
-                context.meetingID, dbQueue: context.manager.dbQueue, projectURL: nil, projectId: nil, workspaceURL: context.workspaceURL
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            #expect(await pollUntil { viewModel.currentSummaryDocument?.title == "Original title" })
-            viewModel.noteText = "Keep this draft"
-            viewModel.currentSummaryGoogleFileId = "stale-export"
-            viewModel.lastSummaryURL = context.workspaceURL.appending(path: "old.md")
+            defer { viewModel.details.clearCurrentMeeting() }
+            viewModel.details.loadMeeting(
+                context.meetingID, dbQueue: AppDataStore(writer: context.manager.dbQueue), projectURL: nil, projectId: nil,
+                workspaceURL: context.workspaceURL
+            )
+            #expect(await pollUntil { viewModel.summaries.currentSummaryDocument?.title == "Original title" })
+            viewModel.notes.text = "Keep this draft"
+            viewModel.summaries.currentSummaryGoogleFileId = "stale-export"
+            viewModel.summaries.lastSummaryURL = context.workspaceURL.appending(path: "old.md")
             let promoted = SummaryDocument(title: "Promoted", sections: [])
-            viewModel.applyPromotedSummary(promoted, meetingID: .v7())
-            #expect(viewModel.currentSummaryDocument?.title == "Original title")
-            viewModel.applyPromotedSummary(promoted, meetingID: context.meetingID)
-            #expect(viewModel.currentSummaryDocument == promoted)
-            #expect(viewModel.currentSummaryGoogleFileId == nil)
-            #expect(viewModel.lastSummaryURL == nil)
-            #expect(viewModel.noteText == "Keep this draft")
+            viewModel.summaries.applyPromotedSummary(promoted, meetingID: .v7())
+            #expect(viewModel.summaries.currentSummaryDocument?.title == "Original title")
+            viewModel.summaries.applyPromotedSummary(promoted, meetingID: context.meetingID)
+            #expect(viewModel.summaries.currentSummaryDocument == promoted)
+            #expect(viewModel.summaries.currentSummaryGoogleFileId == nil)
+            #expect(viewModel.summaries.lastSummaryURL == nil)
+            #expect(viewModel.notes.text == "Keep this draft")
         }
 
         // MARK: - Helpers

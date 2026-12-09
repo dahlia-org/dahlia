@@ -1,7 +1,9 @@
 import CryptoKit
+import DahliaFoundation
 import Foundation
 import Synchronization
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing

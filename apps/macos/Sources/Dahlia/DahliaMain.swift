@@ -1,3 +1,5 @@
+import DahliaUI
+
 /// Starts the app, or runs `--install-pi` without opening it so `pi update` can call Dahlia.
 @main
 enum DahliaMain {
@@ -5,6 +7,7 @@ enum DahliaMain {
     static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.first == PiInstaller.commandLineFlag {
+            ErrorReportingService.start()
             PiInstaller.runCommandLine(Array(arguments.dropFirst()))
         }
         DahliaApp.main()

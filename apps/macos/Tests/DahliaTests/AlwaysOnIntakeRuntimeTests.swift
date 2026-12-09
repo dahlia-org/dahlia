@@ -1,17 +1,21 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     extension AlwaysOnRuntimeTests {
         @Suite(.timeLimit(.minutes(1)))
         struct AlwaysOnIntakeRuntimeTests {
             private struct Fixture {
                 let pi: TestPiRuntime
-                let service: PiChatService
+                let service: ChatSessionEngine
                 let db: any DatabaseWriter
                 let source: String
                 let transports: TestPiTransportLog
@@ -45,7 +49,13 @@
                 let settings = AgentMCPSettings(
                     providers: [gateway], servers: [
                         AgentMCPServer(id: .v7(), name: "gmail", providerID: gateway.id, service: service),
-                        AgentMCPServer(id: .v7(), name: "unrelated", providerID: nil, service: "unrelated", direct: .init(command: "unrelated-command")),
+                        AgentMCPServer(
+                            id: .v7(),
+                            name: "unrelated",
+                            providerID: nil,
+                            service: "unrelated",
+                            direct: .init(command: "unrelated-command")
+                        ),
                     ]
                 )
                 let registry = Mutex(settings)
@@ -88,7 +98,7 @@
                         lastIntakeAt: nil, createdAt: .now, updatedAt: .now, connectionID: settings.connectionID(for: "gmail")!
                     ).insert($0)
                 }
-                let chat = PiChatService(
+                let chat = ChatSessionEngine(
                     runtime: pi.service, historyStore: ChatThreadStore(dbQueue: db),
                     agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), mcpSettings: {
                         onMCPSettings(contextStore)
@@ -100,8 +110,8 @@
             }
 
             private func drain(_ fixture: Fixture, at now: Date = .now) async {
-                await fixture.service.drainAlwaysOn(now: now)
-                await fixture.service.intakeTask?.value
+                await fixture.service.orchestrator.drainAlwaysOn(now: now)
+                await fixture.service.orchestrator.intakeTask?.value
             }
 
             private func expectTransportClosed(_ transport: TestPiTransport) async throws {
@@ -225,8 +235,8 @@
                 }
                 try expectReadPosition(source, runs: runs, complete: scenario == "success")
                 // A failed Source waits for its interval instead of running again on the next tick.
-                await fixture.service.drainAlwaysOn()
-                #expect(await fixture.service.intakeTask == nil && fixture.pi.launches.all.count { $0.profile == .intake } == 1)
+                await fixture.service.orchestrator.drainAlwaysOn()
+                #expect(await fixture.service.orchestrator.intakeTask == nil && fixture.pi.launches.all.count { $0.profile == .intake } == 1)
             }
 
             @Test(arguments: ["before", "during"])
@@ -311,7 +321,7 @@
             @Test func displayReaderOverflowDoesNotEndIntake() async throws {
                 let fixture = try fixture(calls: [("eventRecord", Self.twoItems)], ending: [])
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-                await fixture.service.drainAlwaysOn()
+                await fixture.service.orchestrator.drainAlwaysOn()
                 let transport = await fixture.transports.transport(at: 0)
                 _ = await transport.command { $0["type"] == .string("extension_ui_response") && $0["id"] == .string("r2") }
                 let attached = try await fixture.service.attach(threadID: fixture.source)
@@ -319,7 +329,7 @@
                 await fixture.service.overflowIntakeDisplayReaders(threadID: fixture.source)
                 await transport.emit(TestPiTransport.assistantEnd("Recorded."))
                 await transport.emit(TestPiTransport.settled())
-                await fixture.service.intakeTask?.value
+                await fixture.service.orchestrator.intakeTask?.value
 
                 let (source, runs, events) = try await saved(fixture)
                 #expect(runs.last?.status == "completed" && events.count == 2)
@@ -330,18 +340,26 @@
             func intakeDeadlineCoversStartupAndAPromptThatIsNeverAcknowledged(pausesActivation: Bool) async throws {
                 let (deadline, trigger) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
                 defer { trigger.finish() }
-                let fixture = try fixture(calls: [], ending: [], acknowledgesPrompt: false, pausesActivation: pausesActivation, waitForIntakeTimeout: {
-                    for await _ in deadline { return }
-                })
+                let fixture = try fixture(
+                    calls: [],
+                    ending: [],
+                    acknowledgesPrompt: false,
+                    pausesActivation: pausesActivation,
+                    waitForIntakeTimeout: {
+                        for await _ in deadline {
+                            return
+                        }
+                    }
+                )
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-                await fixture.service.drainAlwaysOn()
+                await fixture.service.orchestrator.drainAlwaysOn()
                 let transport = await fixture.transports.transport(at: 0)
                 _ = await transport.command(pausesActivation ? "get_state" : "prompt")
                 trigger.yield(())
-                await fixture.service.intakeTask?.value
+                await fixture.service.orchestrator.intakeTask?.value
 
                 try await expectTransportClosed(transport)
-                #expect(await fixture.service.intakeTask == nil)
+                #expect(await fixture.service.orchestrator.intakeTask == nil)
                 fixture.pi.contextStore.apply()
                 if pausesActivation { #expect(await transport.commands.allSatisfy { $0["type"] != .string("prompt") }) }
                 let (source, runs, _) = try await saved(fixture)
@@ -353,10 +371,12 @@
                 let (deadline, trigger) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
                 defer { trigger.finish() }
                 let fixture = try fixture(calls: [], ending: [], waitForIntakeTimeout: {
-                    for await _ in deadline { return }
+                    for await _ in deadline {
+                        return
+                    }
                 })
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-                await fixture.service.drainAlwaysOn()
+                await fixture.service.orchestrator.drainAlwaysOn()
                 let transport = await fixture.transports.transport(at: 0)
                 _ = await transport.command { $0["type"] == .string("extension_ui_response") && $0["id"] == .string("r1") }
                 // Registration proves prompt acknowledgement returned and awaitIntake is consuming state updates.
@@ -366,7 +386,7 @@
                     try await Task.sleep(for: .milliseconds(1))
                 }
                 try #require(await !fixture.service.stateReaders.isEmpty)
-                let task = try #require(await fixture.service.intakeTask)
+                let task = try #require(await fixture.service.orchestrator.intakeTask)
                 let before = try await saved(fixture).0
                 trigger.yield(())
                 await task.value
@@ -377,37 +397,49 @@
                 #expect(source.cursor == before.cursor)
                 try expectReadPosition(source, runs: runs, complete: false)
                 let status = try await fixture.db.read { db in
-                    try String.fetchOne(db, sql: "SELECT status FROM chat_runs WHERE threadID=? ORDER BY createdAt DESC LIMIT 1", arguments: [fixture.source])
+                    try String.fetchOne(
+                        db,
+                        sql: "SELECT status FROM chat_runs WHERE threadID=? ORDER BY createdAt DESC LIMIT 1",
+                        arguments: [fixture.source]
+                    )
                 }
                 #expect(status == "interrupted")
-                #expect(await fixture.service.intakeTask == nil)
+                #expect(await fixture.service.orchestrator.intakeTask == nil)
                 try await expectTransportClosed(transport)
             }
 
             @Test func intakeDeadlineCancelsPreparationBeforeOpeningExists() async throws {
                 let (preparation, paused) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
                 let (deadline, trigger) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-                defer { paused.finish(); trigger.finish() }
+                defer { paused.finish()
+                    trigger.finish()
+                }
                 let settingsReads = Mutex(0)
                 let fixture = try fixture(calls: [], ending: [], onMCPSettings: { context in
                     // The third snapshot is the last source validation, before fresh-session preparation.
-                    let pause = settingsReads.withLock { $0 += 1; return $0 == 3 }
+                    let pause = settingsReads.withLock { $0 += 1
+                        return $0 == 3
+                    }
                     if pause {
                         context.beginActivation()
                         paused.yield(())
                     }
                 }, waitForIntakeTimeout: {
-                    for await _ in deadline { return }
+                    for await _ in deadline {
+                        return
+                    }
                 })
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-                await fixture.service.drainAlwaysOn()
-                for await _ in preparation { break }
-                let task = try #require(await fixture.service.intakeTask)
+                await fixture.service.orchestrator.drainAlwaysOn()
+                for await _ in preparation {
+                    break
+                }
+                let task = try #require(await fixture.service.orchestrator.intakeTask)
                 #expect(fixture.transports.all.isEmpty)
                 trigger.yield(())
                 await task.value
 
-                #expect(await fixture.service.intakeTask == nil)
+                #expect(await fixture.service.orchestrator.intakeTask == nil)
                 let (source, runs, _) = try await saved(fixture)
                 #expect(runs.last?.status == "interrupted")
                 #expect(runs.last?.finishedAt != nil)
@@ -436,7 +468,7 @@
                 let fixture = try fixture(calls: [], ending: [])
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
                 try await fixture.db.write { try $0.execute(sql: "UPDATE agent_event_sources SET enabled=0 WHERE id=?", arguments: [fixture.source]) }
-                #expect(try await fixture.service.intakeThread(sourceID: fixture.source) == fixture.source)
+                #expect(try await fixture.service.orchestrator.intakeThread(sourceID: fixture.source) == fixture.source)
             }
 
             @Test func intakeToolLimitClosesTheProcessWithoutWaitingForSettle() async throws {
@@ -581,7 +613,7 @@
             @Test func aLateIntakeCompletionCannotRestoreDeletedHistory() async throws {
                 let fixture = try fixture(calls: [], ending: [])
                 defer { try? FileManager.default.removeItem(at: fixture.pi.rootURL) }
-                await fixture.service.drainAlwaysOn()
+                await fixture.service.orchestrator.drainAlwaysOn()
                 let transport = await fixture.transports.transport(at: 0)
                 _ = await transport.command { $0["type"] == .string("extension_ui_response") && $0["id"] == .string("r1") }
                 let (source, runs, _) = try await saved(fixture)
@@ -592,7 +624,7 @@
                 }
                 await transport.emit(TestPiTransport.assistantEnd("Done."))
                 await transport.emit(TestPiTransport.settled())
-                await fixture.service.intakeTask?.value
+                await fixture.service.orchestrator.intakeTask?.value
                 #expect(try await fixture.db.read { try AgentSystemRunRecord.fetchCount($0) } == 0)
                 #expect(try await fixture.db.read { try AgentSourceRecord.fetchCount($0) } == 0)
             }
@@ -624,9 +656,10 @@
             }
         }
     }
-    extension PiChatService {
+
+    fileprivate extension ChatSessionEngine {
         /// A burst on the service actor prevents a display consumer from draining its bounded buffer between deltas.
-        fileprivate func overflowIntakeDisplayReaders(threadID: String) {
+        func overflowIntakeDisplayReaders(threadID: String) {
             for _ in 0 ..< 300 {
                 sessions[threadID]?.turn?.broadcast.yield(.delta(itemID: "burst", text: "x"))
             }

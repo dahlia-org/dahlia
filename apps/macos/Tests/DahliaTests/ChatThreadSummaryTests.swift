@@ -1,7 +1,9 @@
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ChatThreadSummaryTests {
         @Test(arguments: [

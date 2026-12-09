@@ -1,6 +1,7 @@
+import DahliaStorage
+@testable import DahliaUI
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import ImageIO
@@ -8,9 +9,28 @@
     import Testing
     import UniformTypeIdentifiers
     @testable import Dahlia
+    @testable import DahliaDomain
 
     @MainActor
     struct ScreenshotFilePersistenceTests {
+
+        @Test
+        func transientProjectionReadsTheInjectedProviderWithoutGlobalConfiguration() async throws {
+            let fixture = try Fixture()
+            defer { fixture.removeFiles() }
+            let provider = ScreenshotContentProvider(database: fixture.database.dbQueue, cache: fixture.files)
+            try await provider.persistCapture(fixture.image, dbQueue: fixture.database.dbQueue)
+            let loader = ScreenshotImageLoader(contentProvider: provider)
+            let projection = ScreenshotImageLoadModel()
+            await projection.loadTransient(using: loader, screenshotID: fixture.image.id, data: nil, maxPixelSize: 64, requestedAt: .now)
+            guard case .loaded = projection.state else {
+                Issue.record("The injected provider must resolve originals without any global configuration")
+                return
+            }
+            await #expect(throws: ScreenshotContentError.unavailable) {
+                try await ScreenshotContentProvider().content(id: fixture.image.id)
+            }
+        }
 
         @Test
         func localThumbnailsAreStoredOnFirstReadAndReusedAfterward() async throws {

@@ -1,18 +1,20 @@
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
+    import DahliaAI
     import Testing
 
     struct ChatToolActivityTests {
         @Test
         func liveEventsCarryTheCommandAndTheTextOutputToOneRow() throws {
-            let start = try #require(PiChatService.toolActivity([
+            let start = try #require(ChatToolActivity.fromEvent([
                 "type": .string("tool_execution_start"), "toolName": .string("bash"), "toolCallId": .string("call"),
                 "args": .object(["command": .string("ls -la"), "timeout": .number(5)]),
             ]))
-            let end = try #require(PiChatService.toolActivity([
+            let end = try #require(ChatToolActivity.fromEvent([
                 "type": .string("tool_execution_end"), "toolName": .string("bash"), "toolCallId": .string("call"),
                 "result": .object(["content": .array([
                     .object(["type": .string("text"), "text": .string("a")]),

@@ -1,6 +1,7 @@
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ProjectCatalogObservationTrackerTests {
         @Test

@@ -1,8 +1,14 @@
+import DahliaFoundation
+import DahliaProviderAccounts
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ProviderAccountTests {
         @Test
@@ -54,18 +60,19 @@
             defer { defaults.removePersistentDomain(forName: suite) }
             let first = try ProviderAccountDirectory.Connection(id: .v7(), workspaceURL: #require(URL(string: "https://first.example.com")))
             let second = try ProviderAccountDirectory.Connection(id: .v7(), workspaceURL: #require(URL(string: "https://second.example.com")))
-            ProviderAccountDirectory.$connections.withValue([first, second]) {
+            TestProviderAccounts.$connections.withValue([first, second]) {
                 defaults.set(second.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .databricks(connectionID: second.id))
+                #expect(GoogleCalendarProvider
+                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .databricks(connectionID: second.id))
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults) == .unassigned)
+                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
             }
         }
 
         @Test
         func signingInAgainKeepsTheNameTheUserGaveTheConnection() throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let storage = DatabricksOAuthStorage.local(database: { database.dbQueue })
+            let storage = DatabricksOAuthStorage.local(database: { database.dataStore })
             let connection = DatabricksConnection(id: .v7(), host: "https://dbc-1.cloud.databricks.com")
             try storage.saveConnections([connection])
             try storage.renameConnection(connection.id, "Work")
@@ -75,7 +82,7 @@
             signedInAgain.email = "me@example.com"
             try storage.saveConnections([signedInAgain])
 
-            let record = try #require(try database.dbQueue.read { try DahliaAccountConnectionRecord.fetchOne($0, key: connection.id) })
+            let record = try #require(try database.dbQueue.read { try ProviderAccountRecord.fetchOne($0, key: connection.id) })
             #expect(record.name == "Work" && record.email == "me@example.com")
 
             // Clearing the name shows the workspace and email again.
@@ -91,14 +98,14 @@
                 workspaceURL: #require(URL(string: "https://dbc.cloud.databricks.com"))
             )
 
-            #expect(ProviderAccountDirectory.$connections.withValue([]) { ProviderAccountDirectory.accounts.isEmpty })
-            ProviderAccountDirectory.$connections.withValue([connection]) {
-                #expect(ProviderAccountDirectory.accounts == [.databricks(connectionID: databricksID)])
+            #expect(TestProviderAccounts.$connections.withValue([]) { TestProviderAccounts.directory.accounts.isEmpty })
+            TestProviderAccounts.$connections.withValue([connection]) {
+                #expect(TestProviderAccounts.directory.accounts == [.databricks(connectionID: databricksID)])
                 for capability in [ProviderCapability.model, .mcp, .calendar, .storage] {
-                    #expect(ProviderAccountDirectory.account(offering: capability) == .databricks(connectionID: databricksID))
+                    #expect(TestProviderAccounts.directory.account(offering: capability) == .databricks(connectionID: databricksID))
                 }
                 // Database is defined for later; nothing offers it yet.
-                #expect(ProviderAccountDirectory.account(offering: .database) == nil)
+                #expect(TestProviderAccounts.directory.account(offering: .database) == nil)
             }
         }
 
@@ -109,24 +116,28 @@
                 id: .v7(),
                 workspaceURL: #require(URL(string: "https://dbc-2.cloud.databricks.com:8443"))
             )
-            ProviderAccountDirectory.$connections.withValue([first, second]) {
-                #expect(ProviderAccountDirectory.accounts == [.databricks(connectionID: first.id), .databricks(connectionID: second.id)])
-                #expect(PiProviderConfiguration.bridgedProviderIDs == ["dbc-1.cloud.databricks.com", "dbc-2.cloud.databricks.com:8443"])
-                #expect(PiProviderConfiguration.providerIDs == [
+            TestProviderAccounts.$connections.withValue([first, second]) {
+                #expect(TestProviderAccounts.directory.accounts == [.databricks(connectionID: first.id), .databricks(connectionID: second.id)])
+                #expect(PiProviderConfiguration.bridgedProviderIDs(in: TestProviderAccounts.directory) == [
+                    "dbc-1.cloud.databricks.com",
+                    "dbc-2.cloud.databricks.com:8443",
+                ])
+                #expect(PiProviderConfiguration.providerIDs(in: TestProviderAccounts.directory) == [
                     "openai",
                     "anthropic",
                     "dbc-1.cloud.databricks.com",
                     "dbc-2.cloud.databricks.com:8443",
                 ])
-                #expect(ProviderAccountDirectory.account(piProviderID: "dbc-2.cloud.databricks.com:8443") == .databricks(connectionID: second.id))
-                #expect(ProviderAccountDirectory.account(piProviderID: "openai") == nil)
-                #expect(PiProviderConfiguration.isOwnProvider("dbc-1.cloud.databricks.com"))
-                #expect(!PiProviderConfiguration.isOwnProvider("other.cloud.databricks.com"))
-                #expect(AgentMCPProvider(workspaceURL: first.workspaceURL).isAccount)
+                #expect(TestProviderAccounts.directory
+                    .account(piProviderID: "dbc-2.cloud.databricks.com:8443") == .databricks(connectionID: second.id))
+                #expect(TestProviderAccounts.directory.account(piProviderID: "openai") == nil)
+                #expect(PiProviderConfiguration.isOwnProvider("dbc-1.cloud.databricks.com", directory: TestProviderAccounts.directory))
+                #expect(!PiProviderConfiguration.isOwnProvider("other.cloud.databricks.com", directory: TestProviderAccounts.directory))
+                #expect(AgentMCPProvider(workspaceURL: first.workspaceURL).isAccount(in: TestProviderAccounts.directory))
             }
-            ProviderAccountDirectory.$connections.withValue([]) {
-                #expect(PiProviderConfiguration.bridgedProviderIDs.isEmpty)
-                #expect(PiProviderConfiguration.providerIDs == ["openai", "anthropic"])
+            TestProviderAccounts.$connections.withValue([]) {
+                #expect(PiProviderConfiguration.bridgedProviderIDs(in: TestProviderAccounts.directory).isEmpty)
+                #expect(PiProviderConfiguration.providerIDs(in: TestProviderAccounts.directory) == ["openai", "anthropic"])
             }
         }
     }

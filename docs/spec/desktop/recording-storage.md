@@ -73,14 +73,11 @@ partial と final が両方あれば期待 metadata と一致する方だけを�
 
 ファイル数、DB 行、I/O と reconciliation が増える代わりに損失範囲を限定する。
 
-## 新規バッチ録音の結合保存
+## 新規バッチ録音と互換 M4A
 
-新規バッチ録音の保存形式は、Local と Server で次のように分ける。詳細な結合形式・API・同期は [録音音声の結合保存と Server 保管](../shared/recording-audio-archive.md) に従う。
+Desktop の新規バッチ録音は M4A へ結合せず、検証済み CAF を保持期間の正本とする。既存のローカル M4A は互換入力として読み取り、期限前に削除・再変換しない。準備途中の旧ローカル archive は再開せず保持し、期限到達時は CAF と同じ purge 処理で削除する。
 
-- Local Workspace: 新規バッチ録音は M4A へ結合せず、検証済み CAF を保持期間の正本とする。既存の Local M4A と準備途中の archive は互換入力として読み取り、期限前に削除・再変換しない。準備途中の旧 Local archive は Local のままでは再開せず、保持対象として残し、Server への移行時だけ upload job として再開する。期限到達時は CAF と同じ既存 purge 処理で削除する。
-- Server Workspace: 全バッチ録音を音源別 M4A に変換してアップロードし、確定・再取得照合の後に元 CAF を削除する。Server の確定音声は期限なく保管する。
-- 保持期間は Local の CAF と互換 M4A にだけ適用し、Server の確定 M4A には適用しない。
-- 結合形式、検証、削除の順序、API・同期の詳細は [録音音声の結合保存と Server 保管](../shared/recording-audio-archive.md) に従う。
+Desktop は Server Workspace、Server への音声アップロード、Server の保持期間判定を実行しない。出荷済み DB の旧カラムと行は維持する。Server 側の保管契約は [録音音声の結合保存と Server 保管](../shared/recording-audio-archive.md) に従う。
 
 ## 制約と検証
 

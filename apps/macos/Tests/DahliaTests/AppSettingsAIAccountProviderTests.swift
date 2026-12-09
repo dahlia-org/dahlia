@@ -1,4 +1,6 @@
+import DahliaFoundation
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -6,9 +8,14 @@
     @Suite(.serialized)
     @MainActor
     struct AppSettingsAIAccountProviderTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func providerChangesClearDatabricksProfileButRepeatedSelectionDoesNot() {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let originalProvider = settings.aiAccountProviderRawValue
             let originalProfile = settings.aiDatabricksProfile
             defer {

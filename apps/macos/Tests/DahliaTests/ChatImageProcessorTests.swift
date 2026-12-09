@@ -1,10 +1,12 @@
 import CoreGraphics
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 import ImageIO
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
+    import DahliaAI
     import Testing
 
     struct ChatImageProcessorTests {
@@ -22,7 +24,7 @@ import ImageIO
             let sourceImage = try #require(context.makeImage())
             let sourceData = try #require(ImageEncoder.encode(sourceImage, quality: 0.9))
 
-            let attachment = try #require(await ChatImageProcessor.shared.process(sourceData))
+            let attachment = try #require(await ChatImageProcessor.process(sourceData))
             let imageSource = try #require(CGImageSourceCreateWithData(attachment.data as CFData, nil))
             let properties = try #require(CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any])
             let width = try #require(properties[kCGImagePropertyPixelWidth] as? Int)
@@ -34,14 +36,14 @@ import ImageIO
 
         @Test
         func invalidImageIsRejected() async {
-            let attachment = await ChatImageProcessor.shared.process(Data("not an image".utf8))
+            let attachment = await ChatImageProcessor.process(Data("not an image".utf8))
             #expect(attachment == nil)
         }
 
         @Test
         func oversizedInputIsRejectedBeforeDecoding() async {
             let data = Data(count: ChatImageAttachment.maximumInputByteCount + 1)
-            let attachment = await ChatImageProcessor.shared.process(data)
+            let attachment = await ChatImageProcessor.process(data)
             #expect(attachment == nil)
         }
 

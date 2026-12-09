@@ -1,16 +1,19 @@
 @preconcurrency import AVFoundation
-import DahliaMeetingAccess
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct ProjectWorkspaceServiceTests {
         @Test
-        func childAppearanceIsNotStoredOrUploaded() throws {
+        func childAppearanceEditsAreIgnoredAndRootAppearanceSurvivesReparenting() throws {
             let context = try makeContext(usesExportFolder: false)
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
             let style = ProjectAppearance(icon: .book, color: .green)
@@ -28,7 +31,9 @@ import GRDB
             )
             #expect(promoted.appearance == style)
             let demoted = try context.service.reparentProject(id: child.id, parentProjectId: parent.id, expectedRevision: promoted.revision)
-            #expect(demoted.appearance == nil)
+            #expect(demoted.appearance == style)
+            let renamed = try context.service.renameProject(id: child.id, newName: "Renamed", expectedRevision: demoted.revision)
+            #expect(renamed.appearance == style)
             #expect(try context.repository.fetchProject(id: parent.id)?.appearance == style)
         }
 
@@ -651,7 +656,7 @@ import GRDB
                 context: context,
                 writeFile: true
             )
-            try context.repository.dbQueue.write { db in
+            try context.database.dbQueue.write { db in
                 try SummaryExportRecord.setURL(
                     SummaryExportRecord.googleDocsURL(fileId: "google-document-id"),
                     meetingId: meeting.id,
@@ -1157,7 +1162,7 @@ import GRDB
                 )
             }
             let store = try RecordingAudioStore(
-                dbQueue: context.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: context.database.dbQueue),
                 managedRootURL: context.rootURL.appending(path: "ManagedAudio", directoryHint: .isDirectory)
             )
             let started = AsyncStream<Void>.makeStream()
@@ -1324,7 +1329,7 @@ import GRDB
     private extension ProjectWorkspaceServiceTests {
         private func makeContext(
             summaryFileResolver: @escaping ProjectWorkspaceService.SummaryFileResolver =
-                ProjectWorkspaceService.resolveSummaryFile,
+                ProjectDomainService.resolveSummaryFile,
             stagedAudioRestorer: @escaping ProjectWorkspaceService.StagedAudioRestorer =
                 BatchAudioCleanupService.restoreStagedFiles,
             usesExportFolder: Bool = true
@@ -1459,7 +1464,7 @@ import GRDB
             )
             let managedRootURL = context.rootURL.appending(path: "ManagedAudio", directoryHint: .isDirectory)
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: context.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: context.database.dbQueue),
                 managedRootURL: managedRootURL,
                 meetingId: meetingId,
                 recordingSessionId: session.id,

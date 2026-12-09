@@ -1,9 +1,13 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct AgentInboxServiceTests {
         private let account = UUID.v7().uuidString
@@ -444,7 +448,7 @@
         }
 
         @Test func sendersPassByAddressOrByDomainAndItsSubdomains() {
-            let senders: Set<String> = ["boss@other.com"]
+            let senders: Set = ["boss@other.com"]
             let domains = ["example.com"]
             #expect(AgentInboxService.allows("Boss@Other.com", senders: senders, domains: domains))
             #expect(AgentInboxService.allows("Ann <ann@mail.example.com>", senders: senders, domains: domains))

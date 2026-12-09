@@ -4,7 +4,7 @@
 
 ## 契約
 
-- 設定の一覧（カタログ）は `SettingsCatalog.swift` が唯一の定義で、各設定の ID・型と選択肢・既定値・画面の場所・反映の時期・AI が変えられるかを持つ。保存先は変えず、画面と同じ値（`AppSettings`、`WorkspaceAISettingsModel`、`agents.settingsJSON`）を読み書きする。
+- 設定の一覧は `SettingsCatalog.swift` が唯一の定義で、UI に依存しない `SettingsCatalogDomain` が型付きアクセスと変更可否を、`SettingsUIRouter` が画面遷移を受け持つ。カタログは各設定の ID・型と選択肢・既定値・画面の場所・反映の時期・AI が変えられるかを持つ。保存先は変えず、画面と同じ値（`AppSettings`、`WorkspaceAISettingsModel`、`agents.settingsJSON`）を読み書きする。
 - AI が変えられるのは、次をすべて満たす設定だけとする。既定は「変えられない」。
   1. 値を書くだけで完結する（削除、再構成、ファイルの書き出し、通信、起動と停止を伴わない）。
   2. 変更前の値を書けば元に戻る。

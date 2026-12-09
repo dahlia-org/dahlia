@@ -1,0 +1,122 @@
+import DahliaAI
+import DahliaDomain
+import DahliaFoundation
+import Foundation
+
+/// The user's installed `pi` command and the Dahlia resources (extension, skills) it runs with.
+package enum PiBundle {
+    package nonisolated static func useManagedPiDefaultsKey() -> String {
+        "useManagedPi.\(AppAccount.key)"
+    }
+
+    /// Preserve accounts that already selected Dahlia's installation; other old paths become PATH discovery.
+    package nonisolated static func usesManagedPi(
+        defaults: UserDefaults,
+        managedExecutableURL: URL = PiInstaller.executableURL
+    ) -> Bool {
+        let key = useManagedPiDefaultsKey()
+        if defaults.object(forKey: key) != nil { return defaults.bool(forKey: key) }
+        let legacyPath = defaults.string(forKey: "piExecutablePath.\(AppAccount.key)")?
+            .trimmingCharacters(in: .whitespaces)
+        return legacyPath == managedExecutableURL.path || legacyPath == PiInstaller.legacyExecutableURL.path
+    }
+
+    package nonisolated static func usesManagedPi(preferences: PreferencesAccess) -> Bool {
+        preferences.withDefaults { usesManagedPi(defaults: $0) }
+    }
+
+    /// Every Pi process uses the account's managed installation or discovers `pi` on its launch PATH.
+    package nonisolated static func executableURL(
+        defaults: UserDefaults,
+        managedExecutableURL: URL = PiInstaller.executableURL,
+        secret: (String) -> String? = { KeychainService.load(key: $0) }
+    ) throws -> URL {
+        if usesManagedPi(defaults: defaults, managedExecutableURL: managedExecutableURL) {
+            if CommandLineToolLocator.isExecutableFile(atPath: managedExecutableURL.path) { return managedExecutableURL }
+            // The binary an earlier release installed runs until Settings installs Pi from npm.
+            let legacy = PiInstaller.legacyExecutableURL
+            guard CommandLineToolLocator.isExecutableFile(atPath: legacy.path) else {
+                throw PiRuntimeError.piCommandNotFound(managedExecutableURL.path)
+            }
+            return legacy
+        }
+        let environment = ProcessInfo.processInfo.environment
+            .merging(PiLaunchSettings.load(defaults: defaults).commandDiscovery
+                .resolvedEnvironment(secret: secret)) { $1 }
+        guard let url = CommandLineToolLocator.executableURL(named: "pi", environment: environment) else {
+            throw PiRuntimeError.piCommandNotFound(nil)
+        }
+        return url
+    }
+
+    /// Dahlia-managed Pi's `bin/pi` links to Pi's `#!/usr/bin/env node` entry point, and macOS has no Node, so its Bun
+    /// runs it; `BUN_INSTALL` lets `pi update` find Bun's global folder.
+    package nonisolated static func processCommand(
+        _ executable: URL, _ arguments: [String], environment: [String: String]
+    ) -> (executable: URL, arguments: [String], environment: [String: String]) {
+        guard executable == PiInstaller.executableURL else { return (executable, arguments, environment) }
+        return (PiInstaller.bunURL, [executable.path] + arguments, environment.merging(["BUN_INSTALL": PiInstaller.directoryURL.path]) { $1 })
+    }
+
+    package nonisolated static func resourceURL(_ name: String) throws -> URL {
+        guard let url = Bundle.appModule.url(forResource: name, withExtension: nil, subdirectory: "PiExtension") else {
+            throw PiRuntimeError.helperNotBundled
+        }
+        return url
+    }
+
+    /// Dahlia's bundled skills. Like upstream's `.bundled_manifest`, the Curator never archives or consolidates them.
+    /// The skills shared with `dahlia-mcp` come first, then the app-only skills in `AgentSkills`.
+    package nonisolated static let presetSkillNames = DahliaBundledSkills.names + ["skill-creator"]
+
+    /// The app-only skills directory, which the chat sandbox reads alongside the shared skills.
+    package nonisolated static var appSkillsDirectoryURL: URL? {
+        Bundle.appModule.url(forResource: "AgentSkills", withExtension: nil)
+    }
+
+    /// Intake's own procedure. It is not a chat preset: only intake runs load it, and only through `/skill:intake`.
+    package nonisolated static func intakeSkillURL() -> URL? {
+        Bundle.appModule.url(forResource: "intake", withExtension: nil, subdirectory: "AgentSkills")
+    }
+
+    package nonisolated static func presetSkillURLs() -> [URL] {
+        presetSkillNames.compactMap {
+            Bundle.appModule.url(forResource: $0, withExtension: nil, subdirectory: "AgentSkills")
+                ?? DahliaBundledSkills.url(named: $0)
+        }
+    }
+}
+
+package enum DahliaMCPBundle {
+    package nonisolated static func expectedExecutableURL(in bundle: Bundle = .main) -> URL {
+        bundle.bundleURL.appending(path: "Contents/Helpers/dahlia-mcp")
+    }
+
+    package nonisolated static func executableURL(in bundle: Bundle = .main) throws -> URL {
+        let url = expectedExecutableURL(in: bundle)
+        guard FileManager.default.isExecutableFile(atPath: url.path) else {
+            throw PiRuntimeError.helperNotBundled
+        }
+        return url
+    }
+}
+
+package extension PiBundle {
+    @concurrent
+    static func isAvailable(preferences: PreferencesAccess) async -> Bool {
+        (try? preferences.withDefaults { try executableURL(defaults: $0) }) != nil
+    }
+
+    @concurrent
+    static func installation(preferences: PreferencesAccess) async -> (Result<String, PiRuntimeError>, String?) {
+        let url = Result { try preferences.withDefaults { try executableURL(defaults: $0) } }
+            .mapError { $0 as? PiRuntimeError ?? .piCommandNotFound(nil) }
+        return (url.map(\.path), PiInstaller.installedVersion())
+    }
+
+    @concurrent
+    static func managedInstallationExists() async -> Bool {
+        CommandLineToolLocator.isExecutableFile(atPath: PiInstaller.executableURL.path)
+    }
+
+}

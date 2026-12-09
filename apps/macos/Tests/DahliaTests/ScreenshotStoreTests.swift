@@ -1,6 +1,12 @@
-import Combine
+import DahliaAI
+import DahliaCapture
+import DahliaFoundation
+import DahliaStorage
 import Foundation
+import Observation
+import os
 @testable import Dahlia
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -58,29 +64,30 @@ import Foundation
 
         @Test
         func screenshotProjectionDoesNotPublishThroughCaptionViewModel() {
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 audioHardwareQueryService: AudioHardwareQueryService(
                     availableInputDevicesProvider: { [] },
                     defaultInputDeviceIDProvider: { nil }
-                )
+                ),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            var captionViewModelChangeCount = 0
-            var screenshotStoreChangeCount = 0
-            let captionViewModelCancellable = viewModel.objectWillChange.sink {
-                captionViewModelChangeCount += 1
+            let captionViewModelChangeCount = OSAllocatedUnfairLock(initialState: 0)
+            let screenshotStoreChangeCount = OSAllocatedUnfairLock(initialState: 0)
+            withObservationTracking { _ = viewModel.isListening } onChange: {
+                captionViewModelChangeCount.withLock { $0 += 1 }
             }
-            let screenshotStoreCancellable = viewModel.screenshotStore.objectWillChange.sink {
-                screenshotStoreChangeCount += 1
+            withObservationTracking { _ = viewModel.screenshotCapture.screenshotStore.records } onChange: {
+                screenshotStoreChangeCount.withLock { $0 += 1 }
             }
 
             let meetingID = UUID.v7()
-            viewModel.screenshotStore.replace(meetingID: meetingID, records: [
+            viewModel.screenshotCapture.screenshotStore.replace(meetingID: meetingID, records: [
                 makeScreenshot(meetingID: meetingID, capturedAt: .now),
             ])
 
-            #expect(captionViewModelChangeCount == 0)
-            #expect(screenshotStoreChangeCount == 1)
-            withExtendedLifetime((captionViewModelCancellable, screenshotStoreCancellable)) {}
+            #expect(captionViewModelChangeCount.withLock { $0 } == 0)
+            #expect(screenshotStoreChangeCount.withLock { $0 } == 1)
         }
 
         private func makeScreenshot(meetingID: UUID, capturedAt: Date) -> MeetingScreenshotRecord {

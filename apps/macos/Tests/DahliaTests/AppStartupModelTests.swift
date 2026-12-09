@@ -1,7 +1,12 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 import os
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -200,8 +205,11 @@ import os
             sidebar.setAppDatabase(database)
             defer { sidebar.setAppDatabase(nil) }
             let model = AppStartupModel()
-            let viewModel = CaptionViewModel()
-            let coordinator = RecordingCoordinator(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel,
                 sidebarViewModel: sidebar,
                 mainWindowNavigation: MainWindowNavigation(openMainWindow: {}, openMainWindowWithoutActivation: {}),
@@ -213,7 +221,7 @@ import os
             await model.start { "Restore warning" }
             coordinator.createEmptyMeeting()
             coordinator.createDraftMeeting()
-            #expect(!viewModel.hasDraftMeeting)
+            #expect(!viewModel.details.hasDraftMeeting)
             #expect(try await database.dbQueue.read(MeetingRecord.fetchCount) == 0)
             #expect(!coordinator.canStartNewMeeting)
             model.continueAfterWarning()

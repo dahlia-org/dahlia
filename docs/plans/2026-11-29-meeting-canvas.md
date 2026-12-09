@@ -43,7 +43,7 @@ desk-tools の `slides/v1` から、配置と意味だけを書く考え方を�
 - 1 回の更新は 50 操作、引数全体 1 MiB まで。入力 schema に書き、超過は DB transaction に入る前に拒否する。
   同じブロックを大量に置き換える更新を止め、録音中の書き込み transaction を短く保つため。
 
-検証は `DahliaRuntimeSupport` に置き、helper とアプリが同じものを使う。
+検証は `DahliaFoundation` に置き、helper とアプリが同じものを使う。
 
 ## 書き込み（local MCP）
 

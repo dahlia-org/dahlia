@@ -1,7 +1,11 @@
+import DahliaAI
+import DahliaRecordingWorkflow
 import Foundation
 import GRDB
 @testable import Dahlia
-@testable import DahliaRuntimeSupport
+@testable import DahliaDomain
+@testable import DahliaFoundation
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -13,7 +17,8 @@ import GRDB
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
             var events: [UsageTelemetryEvent] = []
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: { input in
                     .init(
                         document: SummaryDocument(title: "Generated", sections: []),
@@ -28,9 +33,9 @@ import GRDB
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(await waitUntil { viewModel.canGenerateSummary })
-            #expect(viewModel.triggerManualSummary(options: options))
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { viewModel.summaries.canGenerateSummary })
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(events == [
                 .summary(.started, trigger: .manual),
                 .summary(.completed, trigger: .manual),
@@ -43,7 +48,8 @@ import GRDB
             defer { fixture.removeFiles() }
             let runner = BlockingSummaryRunner()
             var events: [UsageTelemetryEvent] = []
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: runner.run,
                 usageTelemetryReporter: { events.append($0) }
             )
@@ -52,14 +58,14 @@ import GRDB
             )
 
             await fixture.select(fixture.first, in: viewModel, note: "note")
-            #expect(await waitUntil { viewModel.canGenerateSummary })
-            #expect(viewModel.triggerManualSummary(options: options))
+            #expect(await waitUntil { viewModel.summaries.canGenerateSummary })
+            #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
             try await fixture.database.dbQueue.write { db in
                 try db.execute(sql: "DROP TABLE summaries")
             }
             runner.complete(meetingID: fixture.first.id, title: "Generated")
-            #expect(await waitUntil { !viewModel.isSummaryGenerating(meetingId: fixture.first.id) })
+            #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
 
             #expect(events == [
                 .summary(.started, trigger: .manual),
@@ -98,26 +104,30 @@ import GRDB
                 dbQueue: batch.database.dbQueue
             )
             var events: [UsageTelemetryEvent] = []
-            let viewModel = CaptionViewModel(usageTelemetryReporter: { events.append($0) })
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
+                usageTelemetryReporter: { events.append($0) }
+            )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: batch.session.id,
                 meetingID: batch.meeting.id,
                 options: .manual,
-                dbQueue: batch.database.dbQueue,
+                dbQueue: AppDataStore(writer: batch.database.dbQueue),
                 workspaceURL: batch.workspaceURL,
                 processing: processing
             )
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: batch.meeting.id,
                 state: .queued(sessionId: batch.session.id)
             ))
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             let cancel = try #require(job.cancel)
             cancel()
             #expect(await waitUntil { job.isCancelled })
 
             #expect(viewModel.pendingBatchSummaryRequestCountForTesting == 0)
-            await viewModel.handleBatchTranscriptionUpdate(.init(
+            await viewModel.batch.handleBatchTranscriptionUpdate(.init(
                 meetingId: batch.meeting.id,
                 state: .queued(sessionId: batch.session.id)
             ))

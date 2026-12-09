@@ -1,13 +1,17 @@
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
+    @testable import DahliaAI
 
     struct ChatMCPApprovalTests {
         @Test
         func extensionConfirmationsShowTheirWholeTextAndContinueOrCancel() throws {
-            let request = try #require(PiChatService.approvalRequest(id: "c", payload: .object([
+            let request = try #require(ChatSessionEngine.approvalRequest(id: "c", payload: .object([
                 "kind": .string("confirmation"), "title": .string("MCP server \"gateway\" asks you to open example.com"),
                 "message": .string("Approve\n\nhttps://example.com/approve?x=1"),
             ])))
@@ -15,9 +19,9 @@ import Foundation
             #expect(request.reason == "MCP server \"gateway\" asks you to open example.com\n\nApprove\n\nhttps://example.com/approve?x=1")
             #expect(request.actions == [.allowOnce, .deny])
             #expect(request.canApprove)
-            let empty = PiChatService.approvalRequest(id: "d", payload: .object(["kind": .string("confirmation")]))
+            let empty = ChatSessionEngine.approvalRequest(id: "d", payload: .object(["kind": .string("confirmation")]))
             #expect(empty?.canApprove == false)
-            let oversized = try #require(PiChatService.approvalRequest(id: "long", payload: .object([
+            let oversized = try #require(ChatSessionEngine.approvalRequest(id: "long", payload: .object([
                 "kind": .string("confirmation"), "title": .string("Open page?"),
                 "message": .string(String(repeating: "x", count: 4096) + "\nhttps://example.com/approve"),
             ])))
@@ -49,7 +53,7 @@ import Foundation
             let encodedArguments = try #require(request.mcpArguments)
             #expect(request.reviewability == .ready)
             #expect(request.canApprove)
-            #expect(encodedArguments.utf8.count > 20_000)
+            #expect(encodedArguments.utf8.count > 20000)
             let decodedArguments = try JSONDecoder().decode(JSONValue.self, from: Data(encodedArguments.utf8))
             #expect(decodedArguments.objectValue?["summary"]?.stringValue == summary)
         }

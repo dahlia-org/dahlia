@@ -1,10 +1,14 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @Suite(.timeLimit(.minutes(1)))
     struct SkillCuratorRuntimeTests {
@@ -22,7 +26,10 @@
                 "candidates": .string("Agent-created skills (1):\n\n- sample  provenance=agent"),
             ])
             let pendingCommand = OSAllocatedUnfairLock<JSONValue?>(initialState: nil)
-            let pi = TestPiRuntime { options in
+            let suite = "SkillCuratorRuntimeTests.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let pi = TestPiRuntime(preferences: PreferencesAccess(defaults: defaults)) { options in
                 let transport = TestPiTransport { command in
                     guard let id = command["id"] else { return [] }
                     switch command["type"]?.stringValue {
@@ -49,11 +56,10 @@
             }
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
             let account = AppAccount.key
-            UserDefaults.standard.set(
+            defaults.set(
                 !["consolidationOff", "drainDuringTransitions"].contains(scenario),
                 forKey: SkillCuratorSettings.consolidateKey(account)
             )
-            defer { UserDefaults.standard.removeObject(forKey: SkillCuratorSettings.consolidateKey(account)) }
             let locator = PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL)
             let root = try locator.agentURL().appending(path: "skills/sample")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -65,8 +71,8 @@
                     arguments: [account, Date()]
                 )
             }
-            let service = PiChatService(runtime: pi.service, historyStore: ChatThreadStore(dbQueue: db), agentLocator: locator)
-            let run = Task { await service.runCurator() }
+            let service = ChatSessionEngine(runtime: pi.service, historyStore: ChatThreadStore(dbQueue: db), agentLocator: locator)
+            let run = Task { await service.learning.runCurator() }
             if scenario == "drainDuringTransitions" {
                 let transport = await transports.transport(at: 0)
                 _ = await transport.command("prompt")
@@ -76,7 +82,7 @@
             } else if scenario == "drainDuringConsolidation" {
                 let transport = await transports.transport(at: 0)
                 _ = await transport.command { $0["type"]?.stringValue == "prompt" && $0["message"]?.stringValue != "/hermes-curator" }
-                UserDefaults.standard.set(false, forKey: SkillCuratorSettings.consolidateKey(account))
+                defaults.set(false, forKey: SkillCuratorSettings.consolidateKey(account))
                 await service.drainLearningWork()
                 #expect(await transport.isClosed)
             }

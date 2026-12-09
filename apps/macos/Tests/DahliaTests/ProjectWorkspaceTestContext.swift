@@ -1,6 +1,10 @@
+import DahliaFoundation
+import DahliaStorage
 import Foundation
+@testable import DahliaDomain
 #if canImport(Testing)
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct ProjectWorkspaceTestContext {
         let rootURL: URL

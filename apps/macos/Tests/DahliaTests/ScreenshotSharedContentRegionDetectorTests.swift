@@ -1,7 +1,9 @@
 import CoreGraphics
-import DahliaRuntimeSupport
+import DahliaFoundation
 import Foundation
 @testable import Dahlia
+@testable import DahliaCapture
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -229,9 +231,9 @@ import Foundation
             let image = try makeSolidImage(width: Int(imageSize.width), height: Int(imageSize.height))
             let staleRegion = CGRect(x: 10, y: 10, width: 80, height: 60)
             let gate = SharedContentRegionDetectionGate(result: staleRegion)
-            let processor = AutomaticScreenshotFrameProcessor { image in
+            let processor = AutomaticScreenshotFrameProcessor(detectSharedContentRegion: { image in
                 await gate.detect(in: image)
-            }
+            })
             let task = Task {
                 await processor.prepare(
                     image,
@@ -296,9 +298,9 @@ import Foundation
             detectedRegion: CGRect?,
             expectsSharedContent: Bool
         ) async throws {
-            let processor = AutomaticScreenshotFrameProcessor { _ in detectedRegion }
-            let prepared = await processor.prepare(
-                try makeSolidImage(width: 100, height: 80),
+            let processor = AutomaticScreenshotFrameProcessor(detectSharedContentRegion: { _ in detectedRegion })
+            let prepared = try await processor.prepare(
+                makeSolidImage(width: 100, height: 80),
                 detectsChangesInSharedContentOnly: true,
                 cropsToSharedContent: false
             )
@@ -343,13 +345,13 @@ import Foundation
         @Test
         func savedImageLongEdgeIsCappedWithItsAspectRatio() throws {
             let maximum = ImageEncoder.screenshotMaximumLongEdge
-            let retina = AutomaticScreenshotFrameProcessor.downscaledForSaving(
-                try makeSolidImage(width: 3456, height: 2234)
+            let retina = try AutomaticScreenshotFrameProcessor.downscaledForSaving(
+                makeSolidImage(width: 3456, height: 2234)
             )
             #expect((retina.width, retina.height) == (maximum, 1014))
 
-            let portrait = AutomaticScreenshotFrameProcessor.downscaledForSaving(
-                try makeSolidImage(width: 1440, height: 3440)
+            let portrait = try AutomaticScreenshotFrameProcessor.downscaledForSaving(
+                makeSolidImage(width: 1440, height: 3440)
             )
             #expect((portrait.width, portrait.height) == (656, maximum))
 

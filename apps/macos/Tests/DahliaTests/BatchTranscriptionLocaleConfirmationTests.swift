@@ -1,12 +1,23 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct BatchTranscriptionLocaleConfirmationTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func confirmationRestoresAutomaticSelectionFromLegacyWorkspaceSettings() async throws {
             let batch = try BatchAudioTestFixture(name: "legacy-language-selection", endedAt: .now, duration: 1)
@@ -15,7 +26,11 @@ import GRDB
             let workspace = try await batch.database.dbQueue.read { db in
                 try #require(try WorkspaceRecord.fetchOne(db, key: batch.meeting.workspaceId))
             }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "fr_FR"), Locale(identifier: "ja_JP")]
             let processing = viewModel.processingSnapshot(
                 workspace: workspace,
@@ -34,7 +49,7 @@ import GRDB
             json["workspaceSettings"] = workspaceSettings
             json.removeValue(forKey: "automaticLanguageDetection")
             json.removeValue(forKey: "automaticLanguageCandidates")
-            let processingJSON = String(decoding: try JSONSerialization.data(withJSONObject: json), as: UTF8.self)
+            let processingJSON = try String(decoding: JSONSerialization.data(withJSONObject: json), as: UTF8.self)
             try await batch.database.dbQueue.write { db in
                 try db.execute(
                     sql: "UPDATE recording_sessions SET processingJSON = ? WHERE id = ?",
@@ -42,18 +57,18 @@ import GRDB
                 )
             }
 
-            await viewModel.presentBatchTranscriptionConfirmation(
-                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: batch.database.dbQueue
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
+                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.initialLanguageSelection == .automatic)
             #expect(confirmation.automaticLanguageCandidateSnapshot?.identifierSet == ["en", "fr"])
         }
 
         @Test(arguments: [false, true])
         func confirmationPreservesStoredLocale(retry: Bool) async throws {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previous = (settings.appLanguageScope, settings.enabledLanguageIdentifiers)
             defer {
                 settings.appLanguageScope = previous.0
@@ -73,12 +88,16 @@ import GRDB
                     try session.update(db)
                 }
             }
-            let viewModel = CaptionViewModel()
-            viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "ja_JP")]
-            await viewModel.presentBatchTranscriptionConfirmation(
-                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: batch.database.dbQueue
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "ja_JP")]
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
+                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: AppDataStore(writer: batch.database.dbQueue)
+            )
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.initialLanguageSelection == .manual(localeIdentifier: "en_US"))
             #expect(confirmation.automaticLanguageCandidateSnapshot?.identifierSet == ["en", "ja"])
             _ = try await BatchTranscriptionConfirmationService.confirm(
@@ -101,7 +120,11 @@ import GRDB
                 duration: 1
             )
             defer { batch.removeFiles() }
-            let viewModel = CaptionViewModel()
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
             if capturesProcessing {
                 let workspace = try await batch.database.dbQueue.read { db in
                     try #require(try WorkspaceRecord.fetchOne(db, key: batch.meeting.workspaceId))
@@ -134,13 +157,13 @@ import GRDB
                 ).insert(db)
             }
 
-            await viewModel.presentBatchTranscriptionConfirmation(
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: batch.database.dbQueue
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.initialLanguageSelection == .recorded)
             _ = try await BatchTranscriptionConfirmationService.confirm(
                 sessionId: batch.session.id,
@@ -209,14 +232,18 @@ import GRDB
                 ).insert(db)
             }
 
-            let viewModel = CaptionViewModel()
-            await viewModel.presentBatchTranscriptionConfirmation(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: secondSession.id,
                 meetingId: batch.meeting.id,
-                dbQueue: batch.database.dbQueue
+                dbQueue: AppDataStore(writer: batch.database.dbQueue)
             )
 
-            let confirmation = try #require(viewModel.pendingBatchTranscriptionConfirmation)
+            let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.initialLanguageSelection == .recorded)
         }
     }

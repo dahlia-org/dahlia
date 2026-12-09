@@ -1,4 +1,6 @@
 import AppKit
+import DahliaFoundation
+import DahliaUI
 import Foundation
 import os
 
@@ -10,14 +12,7 @@ import os
 /// Sentry SDK 既定の app hang 検出（2 秒）が担当し、`hangContext()` のタグが付く。
 final class MainActorHangMonitor: Sendable {
     /// 停止直前にユーザーが見ていた画面。`mark(_:)` で更新し、停止開始の 2 秒前以降の印だけを使う。
-    enum Surface: String, Sendable {
-        case sidebar
-        case screenshots
-        case transcript
-        case liveSubtitle
-        case chat
-        case other
-    }
+    typealias Surface = ApplicationDiagnostics.Surface
 
     struct State {
         var surface = Surface.other

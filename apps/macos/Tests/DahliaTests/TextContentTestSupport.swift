@@ -1,8 +1,11 @@
+import DahliaFoundation
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
     import Foundation
     import GRDB
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     func fetchTranscriptContent(id: UUID, in db: Database) throws -> TranscriptContent? {
         guard let metadata = try TranscriptSegmentRecord.fetchOne(db, key: id) else { return nil }

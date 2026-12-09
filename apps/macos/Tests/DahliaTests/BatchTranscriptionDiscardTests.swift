@@ -1,8 +1,12 @@
 @preconcurrency import AVFoundation
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -128,7 +132,7 @@ import GRDB
                 capacityCheckInterval: .seconds(5)
             )
             let recorder = try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
@@ -149,7 +153,7 @@ import GRDB
             try await recorder.finish()
 
             let store = try RecordingAudioStore(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 configuration: configuration
             )
@@ -223,7 +227,7 @@ import GRDB
                 try audio.insert(db)
             }
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 speechRecognizer: TestBatchSpeechRecognizer(),
                 supportedLocalesProvider: { testSupportedSpeechLocales },

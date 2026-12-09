@@ -1,9 +1,13 @@
-import DahliaMeetingAccess
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 import SQLite3
 import Synchronization
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -26,14 +30,14 @@ import Synchronization
             }
 
             let firstPage = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingSidebarPage(
+                try SearchQueryService.fetchMeetingSidebarPage(
                     workspaceId: fixture.workspace.id,
                     limit: 50,
                     in: db
                 )
             }
             let secondPage = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingSidebarPage(
+                try SearchQueryService.fetchMeetingSidebarPage(
                     workspaceId: fixture.workspace.id,
                     after: firstPage.nextCursor,
                     limit: 50,
@@ -70,7 +74,7 @@ import Synchronization
             }
 
             let page = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingSidebarPage(
+                try SearchQueryService.fetchMeetingSidebarPage(
                     workspaceId: fixture.workspace.id,
                     limit: 50,
                     in: db
@@ -129,12 +133,12 @@ import Synchronization
             }
             let page = try queue.read { db in
                 _ = try TextContentAccess.availability(entity: .transcript, id: meetingID, in: db)
-                return try MeetingRepository.fetchMeetingProjectPage(
+                return try SearchQueryService.fetchMeetingProjectPage(
                     key: .project(.v7()), workspaceId: workspace.id, after: nil, limit: 50, in: db
                 )
             }
             let unassigned = try queue.read { db in
-                try MeetingRepository.fetchMeetingProjectPage(key: .unassigned, workspaceId: workspace.id, after: nil, limit: 50, in: db)
+                try SearchQueryService.fetchMeetingProjectPage(key: .unassigned, workspaceId: workspace.id, after: nil, limit: 50, in: db)
             }
             _ = try MeetingRepository(dbQueue: queue).fetchSummaryScreenshots(forMeetingId: meetingID)
             try queue.writeWithoutTransaction { $0.trace(nil) }
@@ -146,7 +150,6 @@ import Synchronization
                 for (marker, index) in [
                     ("meetings.projectId = ", "meetings_on_workspace_id_projectId_recordingStartedAt_createdAt_id"),
                     ("meetings.projectId IS NULL", "meetings_on_workspace_id_projectId_recordingStartedAt_createdAt_id"),
-                    ("FROM sync_content_state", "sync_content_state_on_entity_entityId"),
                     ("informativeReason", "sqlite_autoindex_files_1"),
                 ] {
                     let sql = try #require(captured.first { $0.contains(marker) && !$0.hasPrefix("EXPLAIN") })
@@ -161,7 +164,7 @@ import Synchronization
         func searchesIndexedMetadataButNotTranscriptText() async throws {
             let fixture = try MeetingSidebarRepositoryFixture()
             let expected = try fixture.insertSearchFixtures()
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
             #expect(try await fixture.resultIDs(query: "Quarterly") == [expected.title])
             #expect(try await fixture.resultIDs(query: "budget") == [expected.description])
@@ -183,9 +186,9 @@ import Synchronization
                 startDate: startDate,
                 endDate: endDate
             )
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
-            let page = try await MeetingRepository.searchMeetingSidebarPage(
+            let page = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: fixture.workspace.id,
                 criteria: MeetingSearchCriteria(
                     text: "Needle",
@@ -206,9 +209,9 @@ import Synchronization
         func reportsTheMetadataThatMatchedFreeText() async throws {
             let fixture = try MeetingSidebarRepositoryFixture()
             _ = try fixture.insertSearchFixtures()
-            await fixture.manager.searchIndexer.drain()
+            await fixture.searchIndexer.drain()
 
-            let page = try await MeetingRepository.searchMeetingSidebarPage(
+            let page = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: fixture.workspace.id,
                 criteria: MeetingSearchCriteria(text: "budget"),
                 limit: 50,
@@ -220,7 +223,7 @@ import Synchronization
             #expect(page.items.first?.searchMatchContext?.text.contains("budget") == true)
             #expect(page.items.first?.searchMatchContext?.text.hasPrefix("…") == true)
 
-            let tagPage = try await MeetingRepository.searchMeetingSidebarPage(
+            let tagPage = try await SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: fixture.workspace.id,
                 criteria: MeetingSearchCriteria(text: "Customer"),
                 limit: 50,
@@ -236,7 +239,7 @@ import Synchronization
             let meetingID = try fixture.insertSelectedDetailFixture()
 
             let overview = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingDetail(
+                try SearchQueryService.fetchMeetingDetail(
                     id: meetingID,
                     workspaceId: fixture.workspace.id,
                     in: db
@@ -264,14 +267,14 @@ import Synchronization
             }
 
             let description = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingDescription(
+                try SearchQueryService.fetchMeetingDescription(
                     id: meetingID,
                     workspaceId: fixture.workspace.id,
                     in: db
                 )
             }
             let outsideWorkspace = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingDescription(
+                try SearchQueryService.fetchMeetingDescription(
                     id: meetingID,
                     workspaceId: UUID.v7(),
                     in: db
@@ -290,7 +293,7 @@ import Synchronization
             }
 
             let items = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingSidebarItems(
+                try SearchQueryService.fetchMeetingSidebarItems(
                     ids: [meetingID],
                     workspaceId: fixture.workspace.id,
                     in: db
@@ -318,7 +321,7 @@ import Synchronization
             }
 
             let references = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingReferences(workspaceId: fixture.workspace.id, in: db)
+                try SearchQueryService.fetchMeetingReferences(workspaceId: fixture.workspace.id, in: db)
             }
 
             #expect(references.map(\.id) == [recordedID, unrecordedID])
@@ -351,7 +354,7 @@ import Synchronization
             }
 
             let projection = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectProjection(
+                try SearchQueryService.fetchMeetingProjectProjection(
                     workspaceId: fixture.workspace.id,
                     recentLimit: 5,
                     totalLimit: SidebarViewModel.maximumVisibleMeetings,
@@ -403,7 +406,7 @@ import Synchronization
             var expandedLimits: [MeetingProjectKey: Int] = [.project(expandedID): 7]
             if expandUnassigned { expandedLimits[.unassigned] = 7 }
             let projection = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectProjection(
+                try SearchQueryService.fetchMeetingProjectProjection(
                     workspaceId: fixture.workspace.id, recentLimit: 5, expandedLimits: expandedLimits,
                     totalLimit: totalLimit, in: db
                 )
@@ -448,7 +451,7 @@ import Synchronization
                 db.trace { event in queries.withLock { $0.append(event.expandedDescription) } }
             }
             _ = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectProjection(
+                try SearchQueryService.fetchMeetingProjectProjection(
                     workspaceId: fixture.workspace.id, recentLimit: 5,
                     expandedLimits: expanded ? [.project(projectID): 15, .unassigned: 10] : [:],
                     totalLimit: 500, in: db
@@ -467,7 +470,10 @@ import Synchronization
             let index = "meetings_on_workspace_id_projectId_recordingStartedAt_createdAt_id"
             let seeks = plan.filter { $0.contains("SEARCH meetings USING COVERING INDEX " + index) && $0.contains("workspace_id=? AND projectId=?") }
             #expect(seeks.count == (expanded ? 3 : 1), Comment(rawValue: plan.joined(separator: " | ")))
-            #expect(!plan.contains { $0.hasPrefix("SCAN meetings") || $0.hasPrefix("SCAN candidate ") }, Comment(rawValue: plan.joined(separator: " | ")))
+            #expect(
+                !plan.contains { $0.hasPrefix("SCAN meetings") || $0.hasPrefix("SCAN candidate ") },
+                Comment(rawValue: plan.joined(separator: " | "))
+            )
         }
 
         @Test
@@ -487,7 +493,7 @@ import Synchronization
                 return projectID
             }
             let firstFive = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectProjection(
+                try SearchQueryService.fetchMeetingProjectProjection(
                     workspaceId: fixture.workspace.id,
                     recentLimit: 5,
                     totalLimit: SidebarViewModel.maximumVisibleMeetings,
@@ -495,7 +501,7 @@ import Synchronization
                 ).itemsByKey[.project(projectID)] ?? []
             }
             let page = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectPage(
+                try SearchQueryService.fetchMeetingProjectPage(
                     key: .project(projectID),
                     workspaceId: fixture.workspace.id,
                     after: firstFive.last.map(MeetingSidebarCursor.init),
@@ -529,7 +535,7 @@ import Synchronization
             }
 
             let projection = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchMeetingProjectProjection(
+                try SearchQueryService.fetchMeetingProjectProjection(
                     workspaceId: fixture.workspace.id,
                     recentLimit: 5,
                     totalLimit: SidebarViewModel.maximumVisibleMeetings,
@@ -558,7 +564,7 @@ import Synchronization
             }
 
             let page = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchProjectHierarchyMeetingPage(
+                try SearchQueryService.fetchProjectHierarchyMeetingPage(
                     projectIds: [values.0, values.1],
                     workspaceId: fixture.workspace.id,
                     dateInterval: DateInterval(start: start, end: end),
@@ -589,7 +595,7 @@ import Synchronization
             }
 
             let page = try fixture.manager.dbQueue.read { db in
-                try MeetingRepository.fetchProjectHierarchyMeetingPage(
+                try SearchQueryService.fetchProjectHierarchyMeetingPage(
                     projectIds: [projectID],
                     workspaceId: fixture.workspace.id,
                     limit: SidebarViewModel.maximumVisibleMeetings,
@@ -604,10 +610,15 @@ import Synchronization
 
     private struct MeetingSidebarRepositoryFixture {
         let manager: AppDatabaseManager
+        let searchIndexer: BackgroundJobWorker
         let workspace: WorkspaceRecord
 
         init() throws {
             manager = try AppDatabaseManager(path: ":memory:")
+            searchIndexer = BackgroundJobWorker(
+                dbQueue: manager.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
+            )
             workspace = WorkspaceRecord(
                 id: .v7(),
                 path: "/tmp/sidebar-repository-tests",
@@ -768,7 +779,7 @@ import Synchronization
         }
 
         func resultIDs(query: String) async throws -> Set<UUID> {
-            try await Set(MeetingRepository.searchMeetingSidebarPage(
+            try await Set(SearchQueryService.searchMeetingSidebarPage(
                 workspaceId: workspace.id,
                 query: query,
                 limit: 50,

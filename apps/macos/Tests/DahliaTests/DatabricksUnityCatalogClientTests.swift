@@ -1,8 +1,11 @@
+import DahliaProviderAccounts
+@testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct DatabricksUnityCatalogClientTests {
         private let host = "catalog-\(UUID().uuidString.lowercased()).example"

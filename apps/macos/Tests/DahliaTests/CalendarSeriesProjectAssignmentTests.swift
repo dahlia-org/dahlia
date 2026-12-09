@@ -1,12 +1,22 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
 
     @MainActor
     struct CalendarSeriesProjectAssignmentTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func newMeetingInheritsProjectFromMostRecentEarlierOccurrence() async throws {
             let (database, workspace) = try makeDatabase()
@@ -47,7 +57,7 @@ import GRDB
 
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
                 initialName: "Current occurrence",
@@ -89,7 +99,7 @@ import GRDB
 
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
                 initialName: "Current occurrence",
@@ -123,7 +133,7 @@ import GRDB
 
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: selectedProject.id,
                 initialName: "Current occurrence",
@@ -156,7 +166,7 @@ import GRDB
 
             let service = try await MeetingPersistenceService.createNew(
                 store: TranscriptStore(),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceId: workspace.id,
                 projectId: nil,
                 initialName: "Current occurrence",
@@ -171,13 +181,13 @@ import GRDB
         }
 
         @Test
-        func materializedDraftInheritsProjectAndUpdatesViewModelContext() throws {
+        func materializedDraftInheritsProjectAndUpdatesViewModelContext() async throws {
             let (database, workspace) = try makeDatabase()
             let inheritedProject = project(named: "Planning", workspaceId: workspace.id)
             let previousStart = Date(timeIntervalSince1970: 1_776_300_000)
             let currentStart = Date(timeIntervalSince1970: 1_776_400_000)
 
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try inheritedProject.insert(db)
                 try insertSeriesMeeting(
                     event: seriesEvent(startDate: previousStart, recurrenceId: "20260415T090000Z"),
@@ -188,39 +198,43 @@ import GRDB
                 )
             }
 
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = workspace
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = workspace
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            let viewModel = CaptionViewModel()
-            viewModel.beginDraftMeeting(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.beginDraftMeeting(
                 from: seriesEvent(startDate: currentStart, recurrenceId: "20260416T090000Z"),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: workspace.url
             )
 
             let meetingId = try #require(
-                viewModel.materializeDraftMeeting()
+                await viewModel.details.materializeDraftMeeting()
             )
             let meeting = try fetchMeeting(id: meetingId, from: database.dbQueue)
 
             #expect(meeting.projectId == inheritedProject.id)
-            #expect(viewModel.currentProjectId == inheritedProject.id)
-            #expect(viewModel.currentProjectName == inheritedProject.name)
+            #expect(viewModel.details.currentProjectId == inheritedProject.id)
+            #expect(viewModel.details.currentProjectName == inheritedProject.name)
             #expect(
-                viewModel.currentProjectURL
+                viewModel.details.currentProjectURL
                     == workspace.url?.appending(path: inheritedProject.name, directoryHint: .isDirectory)
             )
         }
 
         @Test
-        func materializedDraftPreservesExplicitNoProjectSelection() throws {
+        func materializedDraftPreservesExplicitNoProjectSelection() async throws {
             let (database, workspace) = try makeDatabase()
             let inheritedProject = project(named: "Planning", workspaceId: workspace.id)
             let previousStart = Date(timeIntervalSince1970: 1_776_300_000)
             let currentStart = Date(timeIntervalSince1970: 1_776_400_000)
 
-            try database.dbQueue.write { db in
+            try await database.dbQueue.write { db in
                 try inheritedProject.insert(db)
                 try insertSeriesMeeting(
                     event: seriesEvent(startDate: previousStart, recurrenceId: "20260415T090000Z"),
@@ -231,27 +245,31 @@ import GRDB
                 )
             }
 
-            let previousWorkspace = AppSettings.shared.currentWorkspace
-            AppSettings.shared.currentWorkspace = workspace
-            defer { AppSettings.shared.currentWorkspace = previousWorkspace }
+            let previousWorkspace = testSettings.currentWorkspace
+            testSettings.currentWorkspace = workspace
+            defer { testSettings.currentWorkspace = previousWorkspace }
 
-            let viewModel = CaptionViewModel()
-            viewModel.beginDraftMeeting(
+            let viewModel = RecordingStore(
+                settings: testSettings,
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            viewModel.details.beginDraftMeeting(
                 from: seriesEvent(startDate: currentStart, recurrenceId: "20260416T090000Z"),
-                dbQueue: database.dbQueue,
+                dbQueue: database.dataStore,
                 workspaceURL: workspace.url
             )
-            viewModel.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
+            viewModel.details.setExplicitProjectContext(projectURL: nil, projectId: nil, projectName: nil)
 
             let meetingId = try #require(
-                viewModel.materializeDraftMeeting()
+                await viewModel.details.materializeDraftMeeting()
             )
             let meeting = try fetchMeeting(id: meetingId, from: database.dbQueue)
 
             #expect(meeting.projectId == nil)
-            #expect(viewModel.currentProjectId == nil)
-            #expect(viewModel.currentProjectName == nil)
-            #expect(viewModel.currentProjectURL == nil)
+            #expect(viewModel.details.currentProjectId == nil)
+            #expect(viewModel.details.currentProjectName == nil)
+            #expect(viewModel.details.currentProjectURL == nil)
         }
     }
 

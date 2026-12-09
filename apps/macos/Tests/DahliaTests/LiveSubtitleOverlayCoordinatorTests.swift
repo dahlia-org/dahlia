@@ -1,25 +1,31 @@
+import DahliaAI
+import DahliaFoundation
 import Foundation
 
 #if canImport(Testing)
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     @Suite(.serialized)
     struct LiveSubtitleOverlayCoordinatorTests {
         @Test
         func overlayReadsEphemeralCaptionStoreInsteadOfAuthoritativeTranscript() throws {
-            let settingsSnapshot = UserDefaultsValueSnapshot(key: "liveSubtitleOverlayEnabled")
-            AppSettings.shared.liveSubtitleOverlayEnabled = true
-            defer { settingsSnapshot.restore() }
+            let fixture = try makeSettings()
+            defer { fixture.cleanup() }
+            let settings = fixture.settings
+            settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
             let sessionID = UUID.v7()
             viewModel.isListening = true
-            viewModel.store.addSegment(
+            viewModel.details.store.addSegment(
                 TranscriptSegment(
                     sessionId: sessionID,
                     startTime: .now,
@@ -50,12 +56,15 @@ import Foundation
         }
 
         @Test
-        func availableUpdateSlotConsumesStoreChangeSynchronously() {
-            let settingsSnapshot = UserDefaultsValueSnapshot(key: "liveSubtitleOverlayEnabled")
-            AppSettings.shared.liveSubtitleOverlayEnabled = true
-            defer { settingsSnapshot.restore() }
+        func availableUpdateSlotConsumesStoreChangeSynchronously() throws {
+            let fixture = try makeSettings()
+            defer { fixture.cleanup() }
+            let settings = fixture.settings
+            settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -77,12 +86,15 @@ import Foundation
         }
 
         @Test
-        func clearImmediatelyFollowedByFinalizedDoesNotHideOverlay() async {
-            let settingsSnapshot = UserDefaultsValueSnapshot(key: "liveSubtitleOverlayEnabled")
-            AppSettings.shared.liveSubtitleOverlayEnabled = true
-            defer { settingsSnapshot.restore() }
+        func clearImmediatelyFollowedByFinalizedDoesNotHideOverlay() async throws {
+            let fixture = try makeSettings()
+            defer { fixture.cleanup() }
+            let settings = fixture.settings
+            settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -122,11 +134,14 @@ import Foundation
 
         @Test
         func continuouslyChangingPreviewPublishesLatestAtBoundedCadence() async throws {
-            let settingsSnapshot = UserDefaultsValueSnapshot(key: "liveSubtitleOverlayEnabled")
-            AppSettings.shared.liveSubtitleOverlayEnabled = true
-            defer { settingsSnapshot.restore() }
+            let fixture = try makeSettings()
+            defer { fixture.cleanup() }
+            let settings = fixture.settings
+            settings.liveSubtitleOverlayEnabled = true
 
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -143,6 +158,8 @@ import Foundation
             var index = 0
 
             while clock.now < end {
+                // Settings unrelated to captions must not bypass their publish cadence.
+                settings.exportBatchSummaryToWorkspace = index.isMultiple(of: 2)
                 viewModel.liveCaptionStore.apply(event: .preview(
                     TranscriptSegment(
                         sessionId: sessionID,
@@ -171,24 +188,17 @@ import Foundation
         }
 
         @Test
-        func microphoneSettingUpdatesVisibleCaptionsWhileRecording() async {
-            let settingsSnapshots = [
-                UserDefaultsValueSnapshot(key: "liveSubtitleOverlayEnabled"),
-                UserDefaultsValueSnapshot(key: "liveSubtitleOverlaySegmentCount"),
-                UserDefaultsValueSnapshot(key: "liveSubtitleSourceMode"),
-            ]
-            defer {
-                for snapshot in settingsSnapshots {
-                    snapshot.restore()
-                }
-            }
-
-            let settings = AppSettings.shared
+        func microphoneSettingUpdatesVisibleCaptionsWhileRecording() async throws {
+            let fixture = try makeSettings()
+            defer { fixture.cleanup() }
+            let settings = fixture.settings
             settings.liveSubtitleOverlayEnabled = true
             settings.liveSubtitleOverlaySegmentCount = 2
             settings.liveSubtitleSourceMode = .includeMicrophone
 
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: settings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
@@ -235,26 +245,18 @@ import Foundation
             withExtendedLifetime(coordinator) {}
         }
 
+        private func makeSettings() throws -> (settings: AppSettings, cleanup: () -> Void) {
+            let suite = "LiveSubtitleOverlayCoordinatorTests.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            return (
+                AppSettings(appearanceDefaults: defaults, generalDefaults: defaults),
+                { defaults.removePersistentDomain(forName: suite) }
+            )
+        }
+
         private func waitUntil(_ predicate: @MainActor () -> Bool) async -> Bool {
             await pollUntil { predicate() }
         }
     }
 
-    private struct UserDefaultsValueSnapshot {
-        let key: String
-        let value: Any?
-
-        init(key: String) {
-            self.key = key
-            value = UserDefaults.standard.object(forKey: key)
-        }
-
-        func restore() {
-            if let value {
-                UserDefaults.standard.set(value, forKey: key)
-            } else {
-                UserDefaults.standard.removeObject(forKey: key)
-            }
-        }
-    }
 #endif

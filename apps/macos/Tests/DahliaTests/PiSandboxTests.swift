@@ -1,7 +1,10 @@
-import DahliaMeetingAccess
-import DahliaRuntimeSupport
+import DahliaFoundation
+import DahliaStorage
 import Foundation
 @testable import Dahlia
+@testable import DahliaAI
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -488,7 +491,9 @@ import Foundation
         func anArchivedThreadUpdatesItsStubBeforePiValidatesTheWorkingDirectory() throws {
             let file = FileManager.default.temporaryDirectory.appending(path: "PiSandboxTests-\(UUID()).jsonl")
             let archive = URL(fileURLWithPath: file.path + ".zst")
-            defer { for url in [file, archive] { try? FileManager.default.removeItem(at: url) } }
+            defer { for url in [file, archive] {
+                try? FileManager.default.removeItem(at: url)
+            } }
             let stub = Data((#"{"type":"session","id":"s","cwd":"/old"}"# + "\n").utf8)
             try stub.write(to: file)
             try Data().write(to: archive)

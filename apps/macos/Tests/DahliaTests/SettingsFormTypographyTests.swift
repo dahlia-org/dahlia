@@ -1,3 +1,4 @@
+@testable import DahliaUI
 #if canImport(Testing)
     import AppKit
     import SwiftUI

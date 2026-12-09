@@ -1,6 +1,12 @@
+import DahliaAI
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -18,17 +24,23 @@ import GRDB
                 sessionIDs: [sessionID], stage: .cancelled, transcriptionOnly: transcriptionOnly
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            let viewModel = CaptionViewModel()
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            let job = try #require(viewModel.summaryGenerationJobs.first)
+            let viewModel = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             #expect(job.isCancelled)
             #expect(!job.hasFailure)
-            viewModel.dismissSummaryGenerationJob(job.id)
-            try #require(await pollUntil { viewModel.summaryGenerationJobs.isEmpty })
+            viewModel.summaries.dismissSummaryGenerationJob(job.id)
+            try #require(await pollUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
 
-            let restarted = CaptionViewModel()
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dbQueue)
-            #expect(restarted.summaryGenerationJobs.isEmpty)
+            let restarted = RecordingStore(
+                liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
+            )
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: fixture.database.dataStore)
+            #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
             var saved = try #require(try await fixture.database.dbQueue.read { db in
                 try RecordingProcessing.load(sessionID: sessionID, in: db)
             })

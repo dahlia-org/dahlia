@@ -1,6 +1,10 @@
+import DahliaAI
+import DahliaFoundation
 import Foundation
 import os
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -8,19 +12,26 @@ import os
     @MainActor
     @Suite(.serialized)
     struct MeetingLinkOpeningTests {
+        private let testSettingsFixture: SettingsCatalogFixture
+        private var testSettings: AppSettings { testSettingsFixture.settings }
+
+        init() throws { testSettingsFixture = try SettingsCatalogFixture() }
+
         @Test
         func preOpeningWindowSnapshotRunsOffMainThread() async throws {
-            let settings = AppSettings.shared
+            let settings = testSettings
             let previousValue = settings.automaticScreenshotSelectsMeetingWindow
             defer { settings.automaticScreenshotSelectsMeetingWindow = previousValue }
             settings.automaticScreenshotSelectsMeetingWindow = true
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
             let ranOnMainThread = OSAllocatedUnfairLock(initialState: true)
 
-            let snapshot = try #require(viewModel.windowTitlesBeforeOpeningMeetingLink {
+            let snapshot = try #require(viewModel.screenshotCapture.windowTitlesBeforeOpeningMeetingLink {
                 ranOnMainThread.withLock { $0 = Thread.isMainThread }
                 return [42: "Meeting"]
             })
@@ -61,11 +72,11 @@ import os
         @Test
         func settingsPersistDefaultsAndServiceOverrides() {
             let keys = [
-                AppSettings.defaultMeetingLinkOpenTargetUserDefaultsKey,
-                AppSettings.googleMeetMeetingLinkOpenTargetUserDefaultsKey,
-                AppSettings.zoomMeetingLinkOpenTargetUserDefaultsKey,
-                AppSettings.teamsMeetingLinkOpenTargetUserDefaultsKey,
-                AppSettings.slackMeetingLinkOpenTargetUserDefaultsKey,
+                AppPreferences.defaultMeetingLinkOpenTargetUserDefaultsKey,
+                AppPreferences.googleMeetMeetingLinkOpenTargetUserDefaultsKey,
+                AppPreferences.zoomMeetingLinkOpenTargetUserDefaultsKey,
+                AppPreferences.teamsMeetingLinkOpenTargetUserDefaultsKey,
+                AppPreferences.slackMeetingLinkOpenTargetUserDefaultsKey,
             ]
             let snapshots = keys.map(UserDefaultsValueSnapshot.init)
             defer { snapshots.forEach { $0.restore() } }
@@ -74,10 +85,10 @@ import os
             let settings = AppSettings()
             #expect(settings.defaultMeetingLinkOpenTarget == .systemDefault)
             #expect(MeetingLinkService.allCases.allSatisfy {
-                settings.meetingLinkOpenTarget(for: $0) == .inheritGlobal
+                settings.values.meetingLinkOpenTarget(for: $0) == .inheritGlobal
             })
             settings.defaultMeetingLinkOpenTarget = .application(bundleIdentifier: "com.google.Chrome")
-            settings.setMeetingLinkOpenTarget(.application(bundleIdentifier: "us.zoom.xos"), for: .zoom)
+            settings.values.setMeetingLinkOpenTarget(.application(bundleIdentifier: "us.zoom.xos"), for: .zoom)
             settings.googleMeetMeetingLinkOpenTargetRawValue = "invalid"
 
             let reloadedSettings = AppSettings()
@@ -86,7 +97,7 @@ import os
             #expect(reloadedSettings.meetingLinkOpenTarget(for: .googleMeet) == .inheritGlobal)
 
             reloadedSettings.defaultMeetingLinkOpenTargetRawValue = MeetingLinkOpenTarget.inheritGlobal.rawValue
-            reloadedSettings.normalizeMeetingLinkOpenTargets()
+            reloadedSettings.values.normalizeMeetingLinkOpenTargets()
             #expect(reloadedSettings.defaultMeetingLinkOpenTarget == .systemDefault)
             #expect(reloadedSettings.defaultMeetingLinkOpenTargetRawValue == MeetingLinkOpenTarget.systemDefault.rawValue)
         }
@@ -137,7 +148,7 @@ import os
         }
 
         @Test
-        func chromeApplicationsResolveServiceFromShortcutURL() throws {
+        func chromeApplicationsResolveServiceFromShortcutURL() {
             func service(_ shortcutURL: String) -> MeetingLinkService? {
                 MeetingLinkApplicationCatalog.chromeApplicationShortcutURL(
                     infoDictionary: ["CrAppModeShortcutURL": shortcutURL]
@@ -189,13 +200,15 @@ import os
                 settings: TestSettings(globalTarget: .systemDefault),
                 workspace: workspace
             )
-            let viewModel = CaptionViewModel(
+            let viewModel = RecordingStore(
+                settings: testSettings, liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
+                summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 availableInputDevicesProvider: { [] },
                 defaultInputDeviceIDProvider: { nil }
             )
             viewModel.isListening = isListening
             var recordingStarts = 0
-            let coordinator = RecordingCoordinator(
+            let coordinator = MeetingLaunchCoordinator(
                 viewModel: viewModel,
                 sidebarViewModel: SidebarViewModel(settings: AppSettings()),
                 mainWindowNavigation: MainWindowNavigation(
@@ -234,19 +247,15 @@ import os
 
         @Test
         func openingMeetingLinkDoesNotWaitForMainActor() async throws {
-            let workspace = TestMeetingLinkWorkspace()
+            let probe = OpeningProbe()
             let opener = MeetingLinkOpener(
                 settings: TestSettings(globalTarget: .systemDefault),
-                workspace: workspace
+                workspace: OpeningProbeWorkspace(probe: probe)
             )
-
-            let opening = try MeetingLinkOpeningTaskContext.$isMainActorCaller.withValue(true) {
-                try opener.open(url("https://meet.google.com/abc"))
-            }
-
+            let opening = try opener.open(url("https://meet.google.com/abc"))
+            // Deliberately stall MainActor until the worker opens; no executor hop may be required to start it.
+            #expect(probe.waitUntilOpened())
             #expect(await opening.value != nil)
-            #expect(await workspace.attemptedApplications() == [nil])
-            #expect(await workspace.observedMainActorCallerValues() == [false])
         }
 
         @Test
@@ -364,7 +373,6 @@ import os
             private let applicationURLs: [String: URL]
             private let failedApplicationURLs: Set<URL>
             private var attempts: [URL?] = []
-            private var inheritedMainActorCallerValues: [Bool] = []
             private var resolvedBundleIdentifiersStorage: [String] = []
 
             init(
@@ -382,7 +390,6 @@ import os
 
             func open(_: URL, withApplicationAt applicationURL: URL?) async -> String? {
                 attempts.append(applicationURL)
-                inheritedMainActorCallerValues.append(MeetingLinkOpeningTaskContext.isMainActorCaller)
                 guard let applicationURL else { return "default.browser" }
                 return failedApplicationURLs.contains(applicationURL) ? nil : applicationURL.lastPathComponent
             }
@@ -391,18 +398,42 @@ import os
                 attempts
             }
 
-            func observedMainActorCallerValues() -> [Bool] {
-                inheritedMainActorCallerValues
-            }
-
             func resolvedBundleIdentifiers() -> [String] {
                 resolvedBundleIdentifiersStorage
             }
         }
     }
 
-    private enum MeetingLinkOpeningTaskContext {
-        @TaskLocal static var isMainActorCaller = false
+    private struct OpeningProbeWorkspace: MeetingLinkWorkspaceOpening {
+        let probe: OpeningProbe
+        func applicationURL(forBundleIdentifier _: String) async -> URL? { nil }
+        func open(_: URL, withApplicationAt _: URL?) async -> String? {
+            probe.markOpened()
+            return "default.browser"
+        }
+    }
+
+    /// Only the condition owns this test handshake; its bounded wait intentionally stalls MainActor.
+    private final class OpeningProbe: @unchecked Sendable {
+        private let condition = NSCondition()
+        private var opened = false
+
+        func markOpened() {
+            condition.lock()
+            defer { condition.unlock() }
+            opened = true
+            condition.signal()
+        }
+
+        func waitUntilOpened() -> Bool {
+            condition.lock()
+            defer { condition.unlock() }
+            let deadline = Date.now.addingTimeInterval(1)
+            while !opened {
+                guard condition.wait(until: deadline) else { return opened }
+            }
+            return true
+        }
     }
 
     private func webURLHandlerInfo(documentType: [String: Any]? = nil) -> [String: Any] {

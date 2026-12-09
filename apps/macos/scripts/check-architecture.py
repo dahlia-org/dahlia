@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Prevent new layer violations while the existing architecture is migrated."""
+
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+BASELINE = Path(__file__).with_name("architecture-allowlist.json")
+RULES = {
+    "navigation-view": (re.compile(r"\bAnyView\b"),
+                        "retain typed destinations in window navigation; construct views at the host"),
+    "app-storage": (re.compile(r"@AppStorage\b"),
+                    "route preference bindings through PreferencesStore"),
+    "default-preferences": (re.compile(r"\bUserDefaults\s*\.\s*standard\b|\bUserDefaults\s*\(|"
+                                       r"\bUserDefaults\??\s*=\s*\.standard\b"),
+                            "inject preferences; resolve UserDefaults only at the preference boundary"),
+    "viewmodel-defaults": (re.compile(r"\b(?:let|var)\s+\w+\s*:\s*UserDefaults\b"),
+                           "retain typed preferences instead of raw UserDefaults in view models"),
+    "view-grdb": (re.compile(r"^\s*(?:(?:@\w+|public|package|internal|fileprivate|private)\s+)*import\s+(?:(?:class|enum|func|let|protocol|struct|typealias|var)\s+)?GRDB\b", re.MULTILINE),
+                  "route UI persistence through a domain store"),
+    "shared": (re.compile(r"\bstatic\s+(?:let|var)\s+shared\b"),
+               "inject an owned instance instead of a singleton"),
+    "observation": (re.compile(r"\bObservableObject\b|@Published\b"),
+                    "use @Observable and observe only the state a view needs"),
+}
+
+
+MODULE_DEPENDENCIES = {
+    "Dahlia": {"DahliaUI", "DahliaFoundation", "DahliaDomain", "DahliaCapture", "DahliaRecordingWorkflow",
+               "DahliaAI", "DahliaCalendar", "DahliaProviderAccounts", "DahliaMCPServerLib"},
+    "DahliaUI": {"DahliaFoundation", "DahliaDomain", "DahliaCapture", "DahliaRecordingWorkflow",
+                 "DahliaAI", "DahliaCalendar", "DahliaProviderAccounts", "DahliaWebSupport"},
+    "DahliaFoundation": set(),
+    "DahliaStorage": {"DahliaFoundation", "DahliaLindera"},
+    "DahliaCapture": {"DahliaFoundation", "DahliaAEC3"},
+    "DahliaRecordingWorkflow": {"DahliaCapture", "DahliaDomain", "DahliaFoundation"},
+    "DahliaDomain": {"DahliaFoundation", "DahliaStorage"},
+    "DahliaProviderAccounts": {"DahliaDomain", "DahliaFoundation"},
+    "DahliaCalendar": {"DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts"},
+    "DahliaAI": {"DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts"},
+    "DahliaMCPServerLib": {"DahliaFoundation", "DahliaDomain", "DahliaWebSupport"},
+    "DahliaWebSupport": set(),
+    "DahliaSearchRankingBenchmark": {"DahliaDomain", "DahliaStorage"},
+}
+FORBIDDEN_IMPORTS = {
+    "Dahlia": {"GRDB", "GRDBSQLite", "DahliaStorage", "DahliaAEC3"},
+    "DahliaUI": {"GRDB", "GRDBSQLite", "DahliaStorage", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaFoundation": {"GRDB", "GRDBSQLite", "SwiftUI", "AppKit", "Network", "AVFoundation", "Speech", "WhisperKit"},
+    "DahliaCapture": {"GRDB", "GRDBSQLite", "SwiftUI", "AppKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaRecordingWorkflow": {"GRDB", "GRDBSQLite", "DahliaStorage", "SwiftUI", "AppKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaStorage": {"SwiftUI", "AppKit", "Network", "WhisperKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaDomain": {"SwiftUI", "AppKit", "Network", "WhisperKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaProviderAccounts": {"AppKit", "SwiftUI", "GRDB", "GRDBSQLite", "WhisperKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaAI": {"GRDB", "GRDBSQLite", "SwiftUI", "AppKit", "DahliaStorage", "DahliaCapture", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaCalendar": {"AppKit", "Combine", "GRDB", "GRDBSQLite", "SwiftUI", "WhisperKit", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaWebSupport": {"GRDB", "GRDBSQLite", "DahliaStorage", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaMCPServerLib": {"GRDB", "GRDBSQLite", "DahliaStorage", "Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaSearchRankingBenchmark": {"AppKit", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
+}
+# Combine is reserved for the SwiftUI event adapter and Sparkle's KVO boundary.
+for forbidden in FORBIDDEN_IMPORTS.values():
+    forbidden.add("Combine")
+
+PRODUCT_DEPENDENCIES = {
+    "Dahlia": {"Sentry", "TelemetryDeck", "Sparkle"},
+    "DahliaFoundation": {"libwebp"},
+    "DahliaStorage": {"GRDB", "GRDBSQLite"},
+    "DahliaDomain": {"GRDB", "GRDBSQLite"},
+    "DahliaCapture": {"WhisperKit"},
+    "DahliaSearchRankingBenchmark": {"GRDB"},
+}
+SOURCE_DIRECTORIES = {"DahliaSearchRankingBenchmark": "Tools/SearchRankingBenchmark"}
+# Native browser presentation and EventKit color conversion stay at these OS adapter boundaries.
+IMPORT_EXCEPTIONS = {
+    "Combine": {
+        "apps/macos/Sources/DahliaUI/Utilities/AppNotifications.swift",
+        "apps/macos/Sources/Dahlia/ViewModels/CheckForUpdatesViewModel.swift",
+    },
+    "AppKit": {
+        "apps/macos/Sources/DahliaProviderAccounts/GoogleSignInAdapter.swift",
+        "apps/macos/Sources/DahliaProviderAccounts/DatabricksProxyGoogleSignInProvider.swift",
+        "apps/macos/Sources/DahliaProviderAccounts/DatabricksOAuthService.swift",
+        "apps/macos/Sources/DahliaCalendar/GoogleCalendarStore.swift",
+        "apps/macos/Sources/DahliaCalendar/EventKitMacCalendarEventStore.swift",
+    },
+}
+IMPORT = re.compile(r"^\s*(?:(?:@\w+|public|package|internal|fileprivate|private)\s+)*import\s+"
+                    r"(?:(?:class|enum|func|let|protocol|struct|typealias|var)\s+)?(\w+)", re.MULTILINE)
+
+
+def target_violations(root):
+    manifest = root / "Package.swift"
+    if not manifest.exists():
+        return
+    # Runtime dependency arrays contain literal target names and PackageDescription.product calls.
+    # Check the manifest as well as imports: an unused dependency still weakens the compiler boundary.
+    targets = re.finditer(
+        r'\.(?:target|executableTarget)\(\s*name:\s*"([^"]+)"\s*,\s*dependencies:\s*\[([^\]]*)\]',
+        manifest.read_text(), re.DOTALL)
+    for match in targets:
+        target, declaration = match.groups()
+        if target not in MODULE_DEPENDENCIES:
+            continue
+        products = set(re.findall(r'\.product\(\s*name:\s*"([^"]+)"[^)]*\)', declaration))
+        local_names = re.sub(r'\.product\([^)]*\)', '', declaration)
+        dependencies = set(re.findall(r'"([^"]+)"', local_names))
+        for dependency in sorted(dependencies - MODULE_DEPENDENCIES[target]):
+            yield f"Package.swift: {target} must not depend on {dependency}"
+        for product in sorted(products - PRODUCT_DEPENDENCIES.get(target, set())):
+            yield f"Package.swift: {target} must not depend on product {product}"
+
+
+def module_violations(root):
+    # Swift can import transitively visible modules; keep those from bypassing the target DAG.
+    for target, dependencies in MODULE_DEPENDENCIES.items():
+        directory = SOURCE_DIRECTORIES.get(target, f"apps/macos/Sources/{target}")
+        for path in sorted((root / directory).rglob("*.swift")):
+            for imported in sorted(set(IMPORT.findall(path.read_text()))):
+                if ((imported.startswith("Dahlia") and imported not in dependencies)
+                        or (imported in FORBIDDEN_IMPORTS[target]
+                            and path.relative_to(root).as_posix() not in IMPORT_EXCEPTIONS.get(imported, set()))):
+                    yield f"{path.relative_to(root)}: {target} must not import {imported}"
+
+
+def inventory(root):
+    result = {name: {} for name in RULES}
+    for path in sorted((root / "apps/macos/Sources").rglob("*.swift")):
+        relative = path.relative_to(root).as_posix()
+        source = path.read_text()
+        for name, (pattern, _) in RULES.items():
+            if name == "default-preferences" and (
+                    relative in {"apps/macos/Sources/DahliaDomain/PreferencesStore.swift",
+                                 "apps/macos/Sources/DahliaDomain/PreferencesAccess.swift"}
+                    or relative.startswith("apps/macos/Sources/DahliaStorage/Migrations/Frozen/")):
+                continue
+            if name == "viewmodel-defaults" and "DahliaUI/ViewModels/" not in relative:
+                continue
+            if name == "view-grdb":
+                parts = path.relative_to(root / "apps/macos/Sources").parts
+                if parts[0] != "DahliaUI" and not {"Views", "ViewModels"}.intersection(parts):
+                    continue
+            if name == "navigation-view" and path.name != "MainWindowNavigation.swift":
+                continue
+            count = len(pattern.findall(source))
+            if count:
+                result[name][relative] = count
+    return result
+
+
+def violations(current, baseline):
+    for rule, files in current.items():
+        for path, count in files.items():
+            allowed = baseline.get(rule, {}).get(path, 0)
+            if count > allowed:
+                yield f"{path}: {rule}: {count} occurrences (allowed {allowed}); {RULES[rule][1]}"
+
+
+def main():
+    baseline = json.loads(BASELINE.read_text())
+    failures = (list(violations(inventory(ROOT), baseline)) + list(module_violations(ROOT))
+                + list(target_violations(ROOT)))
+    if failures:
+        print("\n".join(failures), file=sys.stderr)
+        return 1
+    print("Architecture policy: passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

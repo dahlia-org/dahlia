@@ -1,11 +1,13 @@
+import DahliaStorage
 #if canImport(Testing)
-    import DahliaMeetingAccess
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import Synchronization
     import Testing
     @testable import Dahlia
+    @testable import DahliaDomain
+    @testable import DahliaUI
 
     @MainActor
     struct TextContentTests {
@@ -18,7 +20,13 @@
             let screenshotId = fixture.firstScreenshotID
             let response = try JSONEncoder().encode(fixture.store(workspaceID: workspaceId).meeting(id: meetingId))
             try fixture.manager.dbQueue.write { db in
-                let connection = DahliaAccountConnectionRecord(id: .v7(), origin: "https://references.invalid", clientID: "test", createdAt: .now)
+                let connection = ProviderAccountRecord(
+                    id: .v7(),
+                    origin: "https://references.invalid",
+                    clientID: "test",
+                    createdAt: .now,
+                    kind: "dahlia"
+                )
                 try connection.insert(db)
                 try db.execute(
                     sql: """

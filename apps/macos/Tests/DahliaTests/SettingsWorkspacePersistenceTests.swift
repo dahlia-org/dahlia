@@ -1,10 +1,15 @@
+import DahliaAI
+import DahliaProviderAccounts
+import DahliaStorage
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     @MainActor
     struct SettingsWorkspacePersistenceTests {
@@ -21,12 +26,12 @@
                 defaults = try #require(UserDefaults(suiteName: suite))
                 model = WorkspaceAISettingsModel(
                     setupDefaults: defaults, activateRuntime: { _ in },
-                    databricksService: DatabricksOAuthService(storage: DatabricksTestStorage().storage)
+                    databricksService: DatabricksOAuthService(directory: TestProviderAccounts.directory, storage: DatabricksTestStorage().storage)
                 )
                 workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Target", createdAt: .now, lastOpenedAt: .now)
                 let record = workspace
                 try await database.dbQueue.write { try record.insert($0) }
-                model.configure(dbQueue: database.dbQueue)
+                model.configure(dbQueue: database.dataStore)
                 model.activate(workspace: workspace)
             }
 
@@ -37,8 +42,12 @@
 
             func tool() -> SettingsToolService {
                 SettingsToolService(
-                    catalog: [SettingsCatalog.workspaceOutputLanguage { model }], agents: { [] },
-                    workspaceID: { model.workspaceID }, show: { _, _ in }
+                    runtime: PiRuntimeService(),
+                    chat: ChatSessionEngine(runtime: PiRuntimeService()),
+                    catalog: [SettingsCatalog.workspaceOutputLanguage { model }],
+                    agents: { [] },
+                    workspaceID: { model.workspaceID },
+                    show: { _, _ in }
                 )
             }
 

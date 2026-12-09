@@ -1,10 +1,14 @@
+import DahliaStorage
+@testable import DahliaAI
+@testable import DahliaDomain
 #if canImport(Testing)
-    import DahliaRuntimeSupport
+    import DahliaFoundation
     import Foundation
     import GRDB
     import os
     import Testing
     @testable import Dahlia
+    @testable import DahliaUI
 
     struct PiLearningRuntimeTests {
         private func store() throws -> ChatThreadStore {
@@ -52,7 +56,7 @@
                 items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("machine statement")])],
                 runID: machine.id
             )
-            let chat = PiChatService(historyStore: store)
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
             try await chat.enqueueReview(user, account: "synthetic")
             let job = try await store.dbQueue.read { db in
                 try #require(try AgentReviewRecord.fetchOne(db, sql: "SELECT * FROM agent_reviews"))
@@ -62,7 +66,7 @@
             #expect(!job.snapshot.contains("unknown origin") && !job.snapshot.contains("machine statement"))
             #expect(job.snapshot.contains("user-conversation") && !job.snapshot.contains("machine-or-unknown"))
             #expect(try store.thread(id: thread, accountID: "synthetic").memoryTurns == 0)
-            let memory = AgentMemoryService(dbQueue: store.dbQueue)
+            let memory = AgentMemoryService(dbQueue: AppDataStore(writer: store.dbQueue))
             _ = try memory.execute(
                 .object([
                     "target": .string("user"),
@@ -84,8 +88,8 @@
                 approvalMethod: "ask",
                 createdAt: .now
             ))
-            try await chat.finishReview(job, status: "completed")
-            try await chat.finishReview(job, status: "completed")
+            try await chat.learning.finishReview(job, status: "completed")
+            try await chat.learning.finishReview(job, status: "completed")
             let notifications = try store.listItems(threadID: thread).filter { $0.data.contains("review_id") }
             #expect(notifications.count == 1)
             #expect(notifications.first?.runID == nil)
@@ -103,8 +107,8 @@
                 snapshot: "saved", model: nil, effort: "medium", status: "running", createdAt: .now
             )
             try await store.dbQueue.write { try job.insert($0) }
-            let chat = PiChatService(historyStore: store)
-            try await chat.finishReview(job, status: status)
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
+            try await chat.learning.finishReview(job, status: status)
             let run = try await store.dbQueue.read { db in
                 try #require(try AgentSystemRunRecord.fetchOne(db))
             }
@@ -112,15 +116,13 @@
             #expect(run.status == status)
         }
 
-        @Test func memoryAndSkillReviewsKeepIndependentModelsAndEffort() {
+        @Test func memoryAndSkillReviewsKeepIndependentModelsAndEffort() throws {
             let account = "review-model-\(UUID())"
-            let defaults = UserDefaults.standard
+            let suite = "ReviewModels.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
             let legacyModel = "agentReviewModel.\(account)"
             let legacyEffort = "agentReviewEffort.\(account)"
-            let keys = AgentLearningSettings.ReviewKind.allCases.flatMap {
-                [AgentLearningSettings.reviewModelKey(account, kind: $0), AgentLearningSettings.reviewEffortKey(account, kind: $0)]
-            } + [legacyModel, legacyEffort]
-            defer { keys.forEach { defaults.removeObject(forKey: $0) } }
             let model = { (reference: String) in
                 AIModel(
                     id: reference,
@@ -135,17 +137,17 @@
                 )
             }
             let models = [model("openai/gpt-6.1-sol"), model("openai/gpt-6-luna")]
-            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: models) == "openai/gpt-6-luna")
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory) == "medium")
+            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: models, defaults: defaults) == "openai/gpt-6-luna")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: defaults) == "medium")
             // A changed catalog/chat default does not replace the saved review selection.
-            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: [models[0]]) == "openai/gpt-6-luna")
+            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: [models[0]], defaults: defaults) == "openai/gpt-6-luna")
             defaults.set("anthropic/claude-haiku-5-5", forKey: legacyModel)
             defaults.set("low", forKey: legacyEffort)
-            #expect(AgentLearningSettings.reviewModel(account, kind: .skill) == "anthropic/claude-haiku-5-5")
+            #expect(AgentLearningSettings.reviewModel(account, kind: .skill, defaults: defaults) == "anthropic/claude-haiku-5-5")
             defaults.set("high", forKey: AgentLearningSettings.reviewEffortKey(account, kind: .memory))
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .skill) == "low")
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory) == "high")
-            #expect(AgentLearningSettings.reviewModel(account, kind: .memory) == "openai/gpt-6-luna")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .skill, defaults: defaults) == "low")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: defaults) == "high")
+            #expect(AgentLearningSettings.reviewModel(account, kind: .memory, defaults: defaults) == "openai/gpt-6-luna")
         }
 
         @Test func simultaneousReviewsQueueSeparatelyAndPreserveLegacySnapshots() async throws {
@@ -172,7 +174,7 @@
             try store.appendItems(
                 threadID: thread, items: [.object(["type": .string("message"), "role": .string("user"), "content": .string("hello")])], runID: run.id
             )
-            let chat = PiChatService(historyStore: store)
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
             try await chat.enqueueReview(run, account: account)
             try await chat.enqueueReview(run, account: account)
             let jobs = try await store.dbQueue.read { try AgentReviewRecord.fetchAll($0) }
@@ -196,7 +198,7 @@
                 try db.execute(sql: "DELETE FROM agent_reviews")
                 try legacy.insert(db)
             }
-            try await chat.splitCombinedReview(legacy)
+            try await chat.learning.splitCombinedReview(legacy)
             let split = try await store.dbQueue.read { try AgentReviewRecord.fetchAll($0) }
             #expect(split.count == 2)
             #expect(Set(split.map(\.kind)) == ["memory", "skill"])
@@ -224,30 +226,30 @@
             }
             try append(hasUserItem ? "user" : "thread", "FIRST_ITEM")
             try append("thread", "MACHINE_ITEM")
-            let snapshot = PiChatService.ReviewSnapshot(
+            let snapshot = AgentLearningEngine.ReviewSnapshot(
                 conversation: "FIRST_ITEM MACHINE_ITEM", arguments: [], environment: [:], memoryPrompt: nil
             )
             var legacy = try AgentReviewRecord(
                 id: UUID.v7().uuidString, accountID: "synthetic", threadID: thread, kind: kind,
-                snapshot: HermesLearning.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
+                snapshot: AgentLearningText.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
             )
             legacy.throughSeq = 1
             let queued = legacy
             try await store.dbQueue.write { try queued.insert($0) }
             try append("user", "AFTER_SNAPSHOT")
-            let chat = PiChatService(historyStore: store)
+            let chat = ChatSessionEngine(runtime: PiRuntimeService(), historyStore: store)
             if kind == "combined" {
-                try await chat.splitCombinedReview(legacy)
+                try await chat.learning.splitCombinedReview(legacy)
                 legacy = try await store.dbQueue.read {
                     try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='memory'"))
                 }
             }
-            let claimed = try #require(try await chat.claimReview(legacy, kind: "memory"))
-            let filtered = try JSONDecoder().decode(PiChatService.ReviewSnapshot.self, from: Data(claimed.snapshot.utf8))
+            let claimed = try #require(try await chat.learning.claimReview(legacy, kind: "memory"))
+            let filtered = try JSONDecoder().decode(AgentLearningEngine.ReviewSnapshot.self, from: Data(claimed.snapshot.utf8))
             #expect(filtered.conversation.contains("FIRST_ITEM") == hasUserItem)
             #expect(!filtered.conversation.contains("MACHINE_ITEM") && !filtered.conversation.contains("AFTER_SNAPSHOT"))
             #expect(claimed.status == "running" && claimed.throughSeq == 1)
-            #expect(try await chat.claimReview(legacy, kind: "memory") == nil)
+            #expect(try await chat.learning.claimReview(legacy, kind: "memory") == nil)
             if kind == "combined" {
                 let skill = try await store.dbQueue.read {
                     try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='skill'"))
@@ -262,27 +264,32 @@
             let account = "empty-review-\(UUID())"
             let thread = UUID.v7().uuidString
             try store.createThread(ChatThreadRecord(id: thread, accountID: account, title: "test", createdAt: .now, updatedAt: .now))
-            let snapshot = PiChatService.ReviewSnapshot(conversation: "legacy unknown origin", arguments: [], environment: [:], memoryPrompt: nil)
+            let snapshot = AgentLearningEngine.ReviewSnapshot(
+                conversation: "legacy unknown origin",
+                arguments: [],
+                environment: [:],
+                memoryPrompt: nil
+            )
             let legacy = try AgentReviewRecord(
                 id: UUID.v7().uuidString, accountID: account, threadID: thread, kind: kind,
-                snapshot: HermesLearning.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
+                snapshot: AgentLearningText.json(snapshot), model: nil, effort: "medium", status: "pending", createdAt: .now
             )
             try await store.dbQueue.write { try legacy.insert($0) }
             let pi = TestPiRuntime { _ in TestPiTransport(reply: TestPiRuntime.modelsReply([])) }
             defer { try? FileManager.default.removeItem(at: pi.rootURL) }
-            let chat = PiChatService(runtime: pi.service, historyStore: store)
-            if kind == "combined" { try await chat.splitCombinedReview(legacy) }
+            let chat = ChatSessionEngine(runtime: pi.service, historyStore: store)
+            if kind == "combined" { try await chat.learning.splitCombinedReview(legacy) }
             let memory = try await store.dbQueue.read {
                 try #require(try AgentReviewRecord.fetchOne($0, sql: "SELECT * FROM agent_reviews WHERE kind='memory'"))
             }
-            await chat.runReview(memory)
+            await chat.learning.runReview(memory)
             let result = try await store.dbQueue.read { try AgentReviewRecord.fetchOne($0, key: memory.id) }
             #expect(result?.status == "completed")
             #expect(pi.launches.all.isEmpty)
         }
 
         @Test func disabledReviewLaunchOmitsOnlyFrozenMemoryInjection() {
-            let snapshot = PiChatService.ReviewSnapshot(
+            let snapshot = AgentLearningEngine.ReviewSnapshot(
                 conversation: "history",
                 arguments: ["--system-prompt", "base", "--append-system-prompt", "custom"],
                 environment: [:],
@@ -326,10 +333,10 @@
                 createdAt: .now
             )
             try await store.dbQueue.write { try review.insert($0) }
-            let authorize = PiChatService.reviewAuthorization(review, runtime: pi.service)
+            let authorize = AgentLearningEngine.reviewAuthorization(review, runtime: pi.service)
             try await store.dbQueue.read { try authorize($0) }
             try await store.dbQueue.write { try $0.execute(sql: "UPDATE agent_reviews SET status='cancelled' WHERE id=?", arguments: [review.id]) }
-            let memory = AgentMemoryService(dbQueue: store.dbQueue)
+            let memory = AgentMemoryService(dbQueue: AppDataStore(writer: store.dbQueue))
             let payload: JSONValue = .object([
                 "target": .string("user"),
                 "operations": .array([.object(["action": .string("add"), "content": .string("Must not be saved")])]),
@@ -337,7 +344,7 @@
             let result = try memory.execute(payload, account: "local", thread: thread, review: review.id, authorize: authorize)
             #expect(result.objectValue?["success"] == .bool(false))
             #expect(try memory.entries(account: "local").isEmpty)
-            let skills = AgentSkillService(dbQueue: store.dbQueue)
+            let skills = AgentSkillService(dbQueue: AppDataStore(writer: store.dbQueue))
             let root = URL(filePath: PiSandbox.realPath(pi.rootURL)).appending(path: "managed-skills")
             let create: JSONValue = .object(["operations": .array([.object([
                 "action": .string("create"),

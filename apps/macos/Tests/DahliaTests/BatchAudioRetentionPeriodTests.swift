@@ -1,5 +1,9 @@
+import DahliaFoundation
+import DahliaRecordingWorkflow
 import Foundation
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -16,33 +20,33 @@ import Foundation
 
         @Test
         func usesThreeDayDefaultWithoutPersistingAnUnselectedValue() {
-            let retentionSnapshot = UserDefaultsValueSnapshot(key: AppSettings.batchAudioRetentionPeriodUserDefaultsKey)
+            let retentionSnapshot = UserDefaultsValueSnapshot(key: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey)
             let legacySnapshot = UserDefaultsValueSnapshot(key: "retainAudioAfterBatchTranscription")
             defer {
                 retentionSnapshot.restore()
                 legacySnapshot.restore()
             }
-            UserDefaults.standard.removeObject(forKey: AppSettings.batchAudioRetentionPeriodUserDefaultsKey)
+            UserDefaults.standard.removeObject(forKey: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey)
             UserDefaults.standard.set(false, forKey: "retainAudioAfterBatchTranscription")
 
             #expect(AppSettings().batchAudioRetentionPeriod == .threeDays)
-            #expect(UserDefaults.standard.object(forKey: AppSettings.batchAudioRetentionPeriodUserDefaultsKey) == nil)
+            #expect(UserDefaults.standard.object(forKey: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey) == nil)
         }
 
         @Test
         func migratesLegacyKeepAudioSelectionToForever() {
-            let retentionSnapshot = UserDefaultsValueSnapshot(key: AppSettings.batchAudioRetentionPeriodUserDefaultsKey)
+            let retentionSnapshot = UserDefaultsValueSnapshot(key: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey)
             let legacySnapshot = UserDefaultsValueSnapshot(key: "retainAudioAfterBatchTranscription")
             defer {
                 retentionSnapshot.restore()
                 legacySnapshot.restore()
             }
-            UserDefaults.standard.removeObject(forKey: AppSettings.batchAudioRetentionPeriodUserDefaultsKey)
+            UserDefaults.standard.removeObject(forKey: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey)
             UserDefaults.standard.set(true, forKey: "retainAudioAfterBatchTranscription")
 
             #expect(AppSettings().batchAudioRetentionPeriod == .forever)
             #expect(
-                UserDefaults.standard.integer(forKey: AppSettings.batchAudioRetentionPeriodUserDefaultsKey)
+                UserDefaults.standard.integer(forKey: AppPreferences.batchAudioRetentionPeriodUserDefaultsKey)
                     == BatchAudioRetentionPeriod.forever.rawValue
             )
         }

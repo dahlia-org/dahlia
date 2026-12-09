@@ -1,0 +1,14 @@
+# Large test fixtures/suites retain the previous limits; app sources use .swiftlint.yml.
+parent_config: .swiftlint.yml
+file_length:
+  warning: 1810
+  error: 2000
+type_body_length:
+  warning: 2900
+  error: 3000
+function_body_length:
+  warning: 165
+  error: 200
+cyclomatic_complexity:
+  warning: 21
+  error: 25

@@ -1,7 +1,13 @@
 @preconcurrency import AVFoundation
+import DahliaCapture
+import DahliaFoundation
+import DahliaRecordingWorkflow
+import DahliaStorage
 import Foundation
 import GRDB
 @testable import Dahlia
+@testable import DahliaDomain
+@testable import DahliaUI
 
 #if canImport(Testing)
     import Testing
@@ -77,7 +83,7 @@ import GRDB
             defer { Task { await stateProbe.releaseProgressCallback() } }
             let recognizer = ProgressSpeechRecognizer()
             let coordinator = BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: ProgressLanguageDetector(
                     detections: Array(repeating: "ja", count: fileCount)
@@ -124,7 +130,7 @@ import GRDB
             stateProbe: BatchProgressStateProbe
         ) -> BatchTranscriptionCoordinator {
             BatchTranscriptionCoordinator(
-                dbQueue: fixture.database.dbQueue,
+                persistence: BatchTranscriptionPersistenceStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 languageDetector: detector,
                 speechRecognizer: recognizer,
@@ -248,7 +254,7 @@ import GRDB
             targetSegmentDuration: Duration
         ) throws -> BatchAudioRecordingSession {
             try BatchAudioRecordingSession(
-                dbQueue: fixture.database.dbQueue,
+                metadata: RecordingAudioMetadataStore(database: fixture.database.dbQueue),
                 managedRootURL: fixture.managedRootURL,
                 meetingId: fixture.meeting.id,
                 recordingSessionId: fixture.session.id,
