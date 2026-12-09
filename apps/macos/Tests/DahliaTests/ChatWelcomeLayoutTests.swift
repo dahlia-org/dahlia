@@ -57,7 +57,7 @@ import DahliaFoundation
             let fixture = try SettingsCatalogFixture()
             let coordinator = ChatCoordinator(service: TestChatService(mode: .complete), settings: fixture.settings)
             if hasLongDraft {
-                coordinator.dockedSession.draft = Array(repeating: "A draft with many lines", count: 15).joined(separator: "\n")
+                coordinator.dockedSession.composer.draft = Array(repeating: "A draft with many lines", count: 15).joined(separator: "\n")
             }
             let view = ChatView(
                 session: coordinator.dockedSession,

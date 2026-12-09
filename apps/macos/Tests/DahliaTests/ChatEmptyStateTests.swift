@@ -10,7 +10,7 @@ import DahliaStorage
     struct ChatEmptyStateTests {
         @Test
         func newChatCanShowEditableEmptyState() {
-            let session = ChatSessionModel(service: TestChatService(mode: .complete), settings: AppSettings())
+            let session = ChatSessionController(service: TestChatService(mode: .complete), settings: AppSettings())
             #expect(session.canShowEditableEmptyState)
         }
 
@@ -26,9 +26,9 @@ import DahliaStorage
             settings.currentWorkspace = WorkspaceRecord(
                 id: .v7(), path: "/tmp/chat-empty-state-test", name: "Test", createdAt: .now, lastOpenedAt: .now
             )
-            let session = ChatSessionModel(backendThreadID: "thread-1", service: service, settings: settings)
+            let session = ChatSessionController(backendThreadID: "thread-1", service: service, settings: settings)
 
-            #expect(session.needsRestore)
+            #expect(session.turnControl.needsRestore)
             #expect(!session.canShowEditableEmptyState)
             let restoreTask = Task { await session.restore() }
             let isLoadWaiting = await pollUntil { await service.isLoadWaiting }
@@ -37,15 +37,15 @@ import DahliaStorage
                 await service.resumeDelayedLoad()
             }
             try #require(isLoadWaiting)
-            #expect(session.isRestoring)
+            #expect(session.turnControl.isRestoring)
             #expect(!session.canShowEditableEmptyState)
 
             await service.resumeDelayedLoad()
             await restoreTask.value
 
-            #expect(!session.needsRestore)
-            #expect(!session.isRestoring)
-            #expect(session.messages.isEmpty)
+            #expect(!session.turnControl.needsRestore)
+            #expect(!session.turnControl.isRestoring)
+            #expect(session.timeline.messages.isEmpty)
             #expect(session.isReadOnly == readOnly)
             #expect(session.canShowEditableEmptyState == !readOnly)
         }

@@ -4,7 +4,7 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func runTurn(
         text: String?,
         images: [ChatImageAttachment] = [],
@@ -19,13 +19,13 @@ package extension ChatSessionModel {
         let updateLimiter = ChatStreamingUpdateLimiter(
             minimumInterval: streamingUpdateInterval
         ) { [weak self, accumulator] in
-            self?.updateTurnResponse(id: responseID, from: accumulator)
+            self?.timeline.updateTurnResponse(id: responseID, from: accumulator)
         }
         do {
             let backendThreadID = try await prepareTurnThread(text: text, images: images, submissionID: submissionID)
 
-            guard images.isEmpty || selectedModelSupportsImages else {
-                noticeMessage = L10n.chatModelDoesNotSupportImages
+            guard images.isEmpty || composer.selectedModelSupportsImages else {
+                turnControl.noticeMessage = L10n.chatModelDoesNotSupportImages
                 recordFailedSubmission(
                     text: text,
                     images: images,
@@ -34,14 +34,14 @@ package extension ChatSessionModel {
                 )
                 return false
             }
-            activeTurnSupportsImages = selectedModelSupportsImages
-            activeTurnIsCommand = text?.hasPrefix("/") == true
+            turnControl.activeTurnSupportsImages = composer.selectedModelSupportsImages
+            turnControl.activeTurnIsCommand = text?.hasPrefix("/") == true
             let inputs = makeAgentInputs(
                 text: text,
                 context: context,
                 images: images
             )
-            let startsFreshSession = preparingSubmission?.input.startsFreshSession == true
+            let startsFreshSession = turnControl.preparingSubmission?.input.startsFreshSession == true
             let turn = try await beginPreparedTurn(
                 threadID: backendThreadID, inputs: inputs, approvalMethod: approvalMethod,
                 startsFreshSession: startsFreshSession, submissionID: submissionID
@@ -60,8 +60,8 @@ package extension ChatSessionModel {
                 retry: MissingThreadRetry(
                     threadID: backendThreadID,
                     inputs: inputs,
-                    model: selectedModelID.nilIfBlank,
-                    effort: selectedEffort,
+                    model: composer.selectedModelID.nilIfBlank,
+                    effort: composer.selectedEffort,
                     approvalMethod: approvalMethod
                 ),
                 accumulator: accumulator,
@@ -82,10 +82,10 @@ package extension ChatSessionModel {
             return turnCompleted
         } catch is CancellationError {
             updateLimiter.submit(force: true)
-            completeTurnResponse(responseID: responseID, accumulator: accumulator)
+            timeline.completeTurnResponse(responseID: responseID, accumulator: accumulator)
             return false
         } catch {
-            guard activeSubmissionID == submissionID else { return false }
+            guard turnControl.activeSubmissionID == submissionID else { return false }
             errorMessage = error.localizedDescription
             recordFailedSubmission(
                 text: text,
@@ -94,7 +94,7 @@ package extension ChatSessionModel {
                 meetingTarget: meetingTarget
             )
             updateLimiter.submit(force: true)
-            completeTurnResponse(responseID: responseID, accumulator: accumulator)
+            timeline.completeTurnResponse(responseID: responseID, accumulator: accumulator)
             return false
         }
     }
@@ -111,8 +111,8 @@ package extension ChatSessionModel {
             turn = try await requestTurnHandle(
                 threadID: threadID,
                 inputs: inputs,
-                model: selectedModelID.nilIfBlank,
-                effort: selectedEffort,
+                model: composer.selectedModelID.nilIfBlank,
+                effort: composer.selectedEffort,
                 approvalMethod: approvalMethod,
                 startsFreshSession: startsFreshSession
             )
@@ -121,50 +121,50 @@ package extension ChatSessionModel {
             throw error.underlyingError
         }
         consumePreparingFreshSession()
-        preparingSubmission = nil
+        turnControl.preparingSubmission = nil
         applyEffectiveApprovalMethod(turn.approvalMethod ?? approvalMethod, requested: approvalMethod)
         do {
             try ensureSubmissionCanContinue(submissionID)
         } catch {
-            if !isReleased || isStopRequested {
+            if !turnControl.isReleased || turnControl.isStopRequested {
                 await service.stopTurn(turn.id)
             }
             throw error
         }
-        activeTurnHandleID = turn.id
+        turnControl.activeTurnHandleID = turn.id
         return turn
     }
 
     private func commitTurnProjection(
         _ submission: ChatManualSubmission, context: ChatContext?, turnID: UUID, responseID: String, startsFreshSession: Bool
     ) {
-        lastSubmittedText = submission.text
-        lastManualSubmission = submission
+        turnControl.lastSubmittedText = submission.text
+        turnControl.lastManualSubmission = submission
         var userMessage = ChatMessage(
-            id: preparingUserMessage?.id ?? UUID.v7().uuidString,
+            id: timeline.preparingUserMessage?.id ?? UUID.v7().uuidString,
             role: .user,
             text: submission.text,
             context: context,
             images: submission.images,
             runID: turnID,
-            timestamp: preparingUserMessage?.timestamp ?? .now
+            timestamp: timeline.preparingUserMessage?.timestamp ?? .now
         )
         userMessage.startsFreshSession = startsFreshSession
-        messages.append(userMessage)
-        preparingUserMessage = nil
+        timeline.messages.append(userMessage)
+        timeline.preparingUserMessage = nil
 
-        messages.append(ChatMessage(
+        timeline.messages.append(ChatMessage(
             id: responseID,
             role: .assistant,
             text: "",
             isStreaming: true,
-            runID: activeTurnHandleID,
+            runID: turnControl.activeTurnHandleID,
             timestamp: .now
         ))
-        activeResponseID = responseID
-        isAwaitingTurnOutput = true
-        isPreparingTurn = false
-        preparingManualComposerSnapshot = nil
+        turnControl.activeResponseID = responseID
+        turnControl.isAwaitingTurnOutput = true
+        turnControl.isPreparingTurn = false
+        turnControl.preparingManualComposerSnapshot = nil
     }
 
     func consumeTurnEvents(
@@ -190,7 +190,7 @@ package extension ChatSessionModel {
             }
         } catch is ChatTurnBroadcast.ReaderOverflow {
             try ensureSubmissionCanContinue(submissionID)
-            lostRunEvents = true
+            turnControl.lostRunEvents = true
             // The service still owns the run. Recover its projection without offering to resend the input.
         }
         return false
@@ -206,14 +206,14 @@ package extension ChatSessionModel {
         text: String?
     ) async {
         updateLimiter.submit(force: true)
-        completeTurnResponse(responseID: responseID, accumulator: accumulator)
+        timeline.completeTurnResponse(responseID: responseID, accumulator: accumulator)
         if turnCompleted {
-            isFinalizingTurn = true
+            turnControl.isFinalizingTurn = true
             await reconcileFromRollout(
                 preservingReasoningFrom: responseID,
                 submissionID: submissionID
             )
-        } else if !isStopRequested,
+        } else if !turnControl.isStopRequested,
                   errorMessage != nil {
             recordFailedSubmission(
                 text: text,

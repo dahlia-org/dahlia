@@ -3,7 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatThreadPicker: View {
-    package let session: ChatSessionModel
+    package let session: ChatSessionController
     package let onSelect: (ChatThreadSummary) -> Void
     @State private var threads: [ChatThreadSummary] = []
     @State private var cursor: String?

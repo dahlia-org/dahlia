@@ -3,7 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatComposerInputRow: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let configurationPresentation: Binding<Bool>?
     package let addPanel: ((CGRect) -> ChatAddPanel)?
     package let onDismissAddPanel: () -> Void
@@ -23,9 +23,10 @@ package struct ChatComposerInputRow: View {
     @State private var addPanelSize: CGSize = .zero
 
     package var body: some View {
+        @Bindable var composer = session.composer
         VStack(spacing: 0) {
             ChatComposerTextEditor(
-                text: $session.draft,
+                text: $composer.draft,
                 isFocused: $isComposerFocused,
                 onSubmit: onSubmit,
                 onMoveCommand: onMoveCommand,
@@ -82,12 +83,12 @@ package struct ChatComposerInputRow: View {
 
             Spacer(minLength: 0)
 
-            if session.isLoading, session.models.isEmpty {
+            if session.composer.isLoading, session.composer.models.isEmpty {
                 ProgressView()
                     .controlSize(.small)
                     .frame(width: ChatDesign.controlSize, height: ChatDesign.controlSize)
                     .accessibilityLabel(L10n.chatModelLoading)
-            } else if !session.models.isEmpty {
+            } else if !session.composer.models.isEmpty {
                 ChatConfigurationButton(
                     session: session,
                     externalPresentation: configurationPresentation

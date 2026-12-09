@@ -3,50 +3,52 @@ import DahliaDomain
 import DahliaFoundation
 import Foundation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func resumeQueue() {
-        guard isBoundToCurrentAccount, !isReleased, canDispatchPendingInputs else { return }
-        isQueuePaused = false
+        guard isBoundToCurrentAccount, !turnControl.isReleased, canDispatchPendingInputs else { return }
+        turnControl.isQueuePaused = false
         processPendingInputIfPossible()
     }
 
     /// Priority changes stay within a session, including while the queue is paused.
     func canPromotePendingInput(_ input: ChatManualSubmission) -> Bool {
-        guard let index = pendingManualInputs.firstIndex(where: { $0.id == input.id }) else { return false }
-        return index == 0 || !pendingManualInputs[...index].contains(where: \.startsFreshSession)
+        guard let index = turnControl.pendingManualInputs.firstIndex(where: { $0.id == input.id }) else { return false }
+        return index == 0 || !turnControl.pendingManualInputs[...index].contains(where: \.startsFreshSession)
     }
 
     func canSendPendingInput(_ input: ChatManualSubmission) -> Bool {
-        isBoundToCurrentAccount && !isReleased && !isRestoring && !needsRestore
-            && canDispatchPendingInputs && editingPendingInputID == nil && !isTurnCleanupPending
+        isBoundToCurrentAccount && !turnControl.isReleased && !turnControl.isRestoring && !turnControl.needsRestore
+            && canDispatchPendingInputs && composer.editingPendingInputID == nil && !turnControl.isTurnCleanupPending
             && canPromotePendingInput(input)
-            && (!isGenerating || !isPreparingTurn && !input.text.hasPrefix("/") && !startsFreshSession && !input.startsFreshSession)
-            && (input.images.isEmpty || selectedModelSupportsImages)
+            &&
+            (!turnControl.isGenerating || !turnControl.isPreparingTurn && !input.text.hasPrefix("/") && !composer.startsFreshSession && !input
+                .startsFreshSession)
+            && (input.images.isEmpty || composer.selectedModelSupportsImages)
             && compactImageValidationMessage(text: input.text, hasImages: !input.images.isEmpty) == nil
     }
 
     func sendPendingInputNow(id: UUID) {
-        guard let index = pendingManualInputs.firstIndex(where: { $0.id == id }),
-              canSendPendingInput(pendingManualInputs[index]) else { return }
-        var input = pendingManualInputs.remove(at: index)
+        guard let index = turnControl.pendingManualInputs.firstIndex(where: { $0.id == id }),
+              canSendPendingInput(turnControl.pendingManualInputs[index]) else { return }
+        var input = turnControl.pendingManualInputs.remove(at: index)
         input.deliveryMode = .steer
-        pendingManualInputs.insert(input, at: 0)
+        turnControl.pendingManualInputs.insert(input, at: 0)
         resumeQueue()
     }
 
     func removePendingInput(id: UUID) {
-        pendingManualInputs.removeAll { $0.id == id }
-        if editingPendingInputID == id { clearPendingInputEdit() }
+        turnControl.pendingManualInputs.removeAll { $0.id == id }
+        if composer.editingPendingInputID == id { clearPendingInputEdit() }
         processPendingInputIfPossible()
         notifyGenerationCompletionIfIdle()
     }
 
     func beginEditingPendingInput(id: UUID) {
-        guard editingPendingInputID == nil,
-              let input = pendingManualInputs.first(where: { $0.id == id }) else { return }
-        pendingInputEditDraft = input.composerSnapshot?.draft ?? input.text
-        pendingInputEditImages = input.images
-        editingPendingInputID = id
+        guard composer.editingPendingInputID == nil,
+              let input = turnControl.pendingManualInputs.first(where: { $0.id == id }) else { return }
+        composer.pendingInputEditDraft = input.composerSnapshot?.draft ?? input.text
+        composer.pendingInputEditImages = input.images
+        composer.editingPendingInputID = id
     }
 
     func cancelEditingPendingInput() {
@@ -55,15 +57,15 @@ package extension ChatSessionModel {
     }
 
     private func clearPendingInputEdit() {
-        editingPendingInputID = nil
-        pendingInputEditDraft = ""
-        pendingInputEditImages = []
+        composer.editingPendingInputID = nil
+        composer.pendingInputEditDraft = ""
+        composer.pendingInputEditImages = []
     }
 
     func savePendingInput(id: UUID, draft: String, images: [ChatImageAttachment]) {
-        guard editingPendingInputID == id,
-              let index = pendingManualInputs.firstIndex(where: { $0.id == id }) else { return }
-        let previous = pendingManualInputs[index]
+        guard composer.editingPendingInputID == id,
+              let index = turnControl.pendingManualInputs.firstIndex(where: { $0.id == id }) else { return }
+        let previous = turnControl.pendingManualInputs[index]
         let snapshot = ChatComposerSnapshot(
             draft: draft,
             referenceIDs: previous.composerSnapshot?.referenceIDs ?? [],
@@ -75,7 +77,7 @@ package extension ChatSessionModel {
         let blocks = draft.hasPrefix("/") ? [text, references] : [references, text]
         let serialized = blocks.filter { !$0.isEmpty }.joined(separator: " ")
         guard serialized.nilIfBlank != nil || !images.isEmpty else { return }
-        pendingManualInputs[index] = ChatManualSubmission(
+        turnControl.pendingManualInputs[index] = ChatManualSubmission(
             id: id,
             deliveryMode: previous.deliveryMode,
             startsFreshSession: previous.startsFreshSession,
@@ -84,7 +86,7 @@ package extension ChatSessionModel {
             composerSnapshot: snapshot,
             includesCurrentContext: !draft.hasPrefix("/")
         )
-        pendingManualInputs[index].clearsComposerOnDelivery = false
+        turnControl.pendingManualInputs[index].clearsComposerOnDelivery = false
         cancelEditingPendingInput()
     }
 }

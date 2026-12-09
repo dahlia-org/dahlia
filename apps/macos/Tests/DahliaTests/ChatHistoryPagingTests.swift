@@ -19,21 +19,21 @@ import DahliaStorage
             )
             let session = session(service: service)
             await session.restore()
-            #expect(session.lastLoadedItemSeq == 1)
+            #expect(session.timeline.lastLoadedItemSeq == 1)
             if !keepsNotice { await session.loadEarlierMessages() }
-            session.draft = "Next question"
+            session.composer.draft = "Next question"
             session.sendDraft()
-            #expect(await pollUntil { session.activeTurnID != nil })
+            #expect(await pollUntil { session.turnControl.activeTurnID != nil })
             if keepsNotice { await service.yieldBlockedEvent(.notice(message: "Connected")) }
             await service.yieldBlockedEvent(.completed(itemID: "answer", text: "Final answer"))
             await service.completeBlockedTurn()
             #expect(await pollUntil { !session.hasPendingGenerationWork })
-            #expect(session.lastLoadedItemSeq == 3)
-            #expect(session.messages.last?.text == "Final answer")
+            #expect(session.timeline.lastLoadedItemSeq == 3)
+            #expect(session.timeline.messages.last?.text == "Final answer")
             if keepsNotice {
-                #expect(session.messages.contains { $0.role == .notice(.info) })
+                #expect(session.timeline.messages.contains { $0.role == .notice(.info) })
             } else {
-                #expect(session.messages.first == older)
+                #expect(session.timeline.messages.first == older)
             }
             session.release()
         }
@@ -49,12 +49,12 @@ import DahliaStorage
             let session = session(service: service)
             await session.restore()
             if retained == "history" { await session.loadEarlierMessages() }
-            session.draft = "Next question"
+            session.composer.draft = "Next question"
             session.sendDraft()
-            #expect(await pollUntil { session.activeTurnID != nil })
+            #expect(await pollUntil { session.turnControl.activeTurnID != nil })
             if retained == "notice" { await service.yieldBlockedEvent(.notice(message: "Connected")) }
             if retained == "steer" {
-                session.draft = "Also docs"
+                session.composer.draft = "Also docs"
                 session.sendDraft(mode: .steer)
                 #expect(await pollUntil { await service.steeredTextBlocks.count == 1 })
             }
@@ -63,8 +63,8 @@ import DahliaStorage
             await service.yieldBlockedEvent(.completed(itemID: "answer", text: "Final answer"))
             await service.completeBlockedTurn()
             #expect(await pollUntil { !session.hasPendingGenerationWork })
-            let items = ChatConversationItem.build(from: session.messages)
-            let final = try #require(session.messages.last { $0.role == .assistant })
+            let items = ChatConversationItem.build(from: session.timeline.messages)
+            let final = try #require(session.timeline.messages.last { $0.role == .assistant })
             #expect(final.text == "Final answer")
             #expect(items.contains { item in
                 if case let .work(_, steps, _) = item { return steps.contains { $0.text == "Investigating" } }
@@ -87,18 +87,18 @@ import DahliaStorage
             )
             let session = session(service: service)
             await session.restore()
-            #expect(session.messages.count == 2)
-            #expect(session.earlierMessagesCursor == "older")
+            #expect(session.timeline.messages.count == 2)
+            #expect(session.timeline.earlierMessagesCursor == "older")
             #expect(await service.earlierRequests.isEmpty)
-            let latest = session.messages
+            let latest = session.timeline.messages
             await session.loadEarlierMessages()
-            #expect(session.messages == [older] + latest)
-            #expect(session.earlierMessagesCursor == "oldest")
-            #expect(!session.isLoadingEarlierMessages)
+            #expect(session.timeline.messages == [older] + latest)
+            #expect(session.timeline.earlierMessagesCursor == "oldest")
+            #expect(!session.timeline.isLoadingEarlierMessages)
             await session.loadEarlierMessages()
-            #expect(session.earlierMessagesError != nil)
-            #expect(session.messages == [older] + latest)
-            #expect(session.earlierMessagesCursor == "oldest")
+            #expect(session.timeline.earlierMessagesError != nil)
+            #expect(session.timeline.messages == [older] + latest)
+            #expect(session.timeline.earlierMessagesCursor == "oldest")
             #expect(await service.earlierRequests == ["older", "oldest"])
             session.release()
         }
@@ -113,16 +113,16 @@ import DahliaStorage
             )
             let session = session(service: service)
             await session.restore()
-            let unchanged = session.messages
+            let unchanged = session.timeline.messages
             // The native button observes these availability flags, independently of web row updates.
-            session.isGenerating = true
+            session.turnControl.isGenerating = true
             await session.loadEarlierMessages()
             #expect(await service.earlierRequests.isEmpty)
-            session.isGenerating = false
-            #expect(session.messages == unchanged)
+            session.turnControl.isGenerating = false
+            #expect(session.timeline.messages == unchanged)
             await session.loadEarlierMessages()
             #expect(await service.earlierRequests == ["older"])
-            #expect(session.messages == [older] + unchanged)
+            #expect(session.timeline.messages == [older] + unchanged)
             session.release()
         }
 
@@ -139,26 +139,26 @@ import DahliaStorage
             )
             let session = session(service: service)
             await session.restore()
-            let latest = session.messages
+            let latest = session.timeline.messages
             let loading = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
-            #expect(session.isLoadingEarlierMessages)
+            #expect(session.timeline.isLoadingEarlierMessages)
             // A second click must not launch the same request twice.
             await session.loadEarlierMessages()
             #expect(await service.earlierRequests == ["older"])
             if release { session.release() } else { loading.cancel() }
             await service.completeEarlierLoad()
             await loading.value
-            #expect(session.messages == latest)
-            #expect(session.earlierMessagesCursor == "older")
-            #expect(!session.isLoadingEarlierMessages)
+            #expect(session.timeline.messages == latest)
+            #expect(session.timeline.earlierMessagesCursor == "older")
+            #expect(!session.timeline.isLoadingEarlierMessages)
             session.release()
         }
 
-        private func session(service: TestChatService) -> ChatSessionModel {
+        private func session(service: TestChatService) -> ChatSessionController {
             let settings = AppSettings()
             settings.currentWorkspace = WorkspaceRecord(id: .v7(), path: nil, name: "History", createdAt: .now, lastOpenedAt: .now)
-            return ChatSessionModel(backendThreadID: "thread", service: service, settings: settings)
+            return ChatSessionController(backendThreadID: "thread", service: service, settings: settings)
         }
     }
 #endif

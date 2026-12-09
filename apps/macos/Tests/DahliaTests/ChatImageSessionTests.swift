@@ -19,14 +19,14 @@ import Foundation
 
             await session.prepare()
             await session.addImageData([png])
-            #expect(session.attachedImages.count == 1)
+            #expect(session.composer.attachedImages.count == 1)
             #expect(session.canSend)
 
             session.sendDraft()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
-            #expect(!session.isPreparingTurn)
-            #expect(session.attachedImages.count == 1)
+            #expect(!session.turnControl.isPreparingTurn)
+            #expect(session.composer.attachedImages.count == 1)
             let firstInputs = await service.sentInputs
             #expect(firstInputs.count == 1)
             guard case .imageDataURI = firstInputs[0][0] else {
@@ -36,8 +36,8 @@ import Foundation
             #expect(await service.threadNames == [L10n.chatImage])
 
             session.retry()
-            await waitUntil { !session.isGenerating }
-            #expect(session.attachedImages.isEmpty)
+            await waitUntil { !session.turnControl.isGenerating }
+            #expect(session.composer.attachedImages.isEmpty)
             let retriedInputs = await service.sentInputs
             #expect(retriedInputs.count == 2)
             #expect(retriedInputs[1] == retriedInputs[0])
@@ -50,20 +50,20 @@ import Foundation
             let png = try testPNGData()
 
             await session.prepare()
-            session.draft = "Original"
+            session.composer.draft = "Original"
             await session.addImageData([png])
             session.sendDraft()
-            #expect(session.draft.isEmpty)
-            #expect(session.attachedImages.isEmpty)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.composer.attachedImages.isEmpty)
             await waitUntilAsync { await service.isSendWaiting }
 
-            session.draft = "New draft"
+            session.composer.draft = "New draft"
             await session.addImageData([png])
             await service.resumeDelayedSend()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
-            #expect(session.draft == "New draft")
-            #expect(session.attachedImages.count == 1)
+            #expect(session.composer.draft == "New draft")
+            #expect(session.composer.attachedImages.count == 1)
         }
 
         @Test
@@ -73,21 +73,21 @@ import Foundation
             let png = try testPNGData()
 
             await session.prepare()
-            session.draft = "Start"
+            session.composer.draft = "Start"
             session.sendDraft()
-            await waitUntil { session.activeTurnID != nil }
+            await waitUntil { session.turnControl.activeTurnID != nil }
 
-            session.draft = "Follow up"
+            session.composer.draft = "Follow up"
             await session.addImageData([png])
             session.sendDraft()
             await waitUntilAsync { await service.steeredInputs.count == 1 }
 
             let steeredInputs = await service.steeredInputs[0]
             #expect(steeredInputs.last?.isImage == true)
-            #expect(session.draft.isEmpty)
-            #expect(session.attachedImages.isEmpty)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.composer.attachedImages.isEmpty)
             await service.completeBlockedTurn()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
         }
 
         @Test
@@ -97,11 +97,11 @@ import Foundation
             let png = try testPNGData()
 
             await session.prepare()
-            session.draft = "Start"
+            session.composer.draft = "Start"
             session.sendDraft()
-            await waitUntil { session.activeTurnID != nil }
+            await waitUntil { session.turnControl.activeTurnID != nil }
 
-            session.draft = "Follow up"
+            session.composer.draft = "Follow up"
             await session.addImageData([png])
             session.sendDraft()
             await waitUntilAsync { await service.isSteerWaiting }
@@ -115,7 +115,7 @@ import Foundation
 
             #expect(await service.steeredInputs.count == 1)
             await service.completeBlockedTurn()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
         }
 
         @Test
@@ -123,24 +123,24 @@ import Foundation
             let service = ImageChatService(supportsImages: true, sendBehavior: .blockSteer)
             let session = makeSession(service: service)
 
-            session.draft = "Start"
+            session.composer.draft = "Start"
             session.sendDraft()
-            await waitUntil { session.activeTurnID != nil }
+            await waitUntil { session.turnControl.activeTurnID != nil }
 
-            session.draft = "Follow up"
+            session.composer.draft = "Follow up"
             session.sendDraft()
             await waitUntilAsync { await service.isSteerWaiting }
 
             await service.yieldBlockedEvent(.delta(itemID: "response", text: "Output while steering"))
-            await waitUntil { session.messages.last?.text == "Output while steering" }
-            #expect(!session.showsStandaloneThinking)
+            await waitUntil { session.timeline.messages.last?.text == "Output while steering" }
+            #expect(!session.turnControl.showsStandaloneThinking)
 
             await service.resumeDelayedSteer()
-            await waitUntil { session.messages.filter { $0.role == .user }.count == 2 }
-            #expect(!session.showsStandaloneThinking)
+            await waitUntil { session.timeline.messages.filter { $0.role == .user }.count == 2 }
+            #expect(!session.turnControl.showsStandaloneThinking)
 
             await service.completeBlockedTurn()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
         }
 
         @Test
@@ -148,24 +148,24 @@ import Foundation
             let service = ImageChatService(supportsImages: true, sendBehavior: .blockSteer)
             let session = makeSession(service: service)
 
-            session.draft = "Start"
+            session.composer.draft = "Start"
             session.sendDraft()
-            await waitUntil { session.activeTurnID != nil }
+            await waitUntil { session.turnControl.activeTurnID != nil }
 
-            session.draft = "Follow up"
+            session.composer.draft = "Follow up"
             session.sendDraft()
             await waitUntilAsync { await service.isSteerWaiting }
 
             session.stop()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
             await service.resumeDelayedSteer()
             for _ in 0 ..< 10 {
                 await Task.yield()
             }
 
-            #expect(session.messages.filter { $0.role == .user }.map(\.text) == ["Start"])
-            #expect(session.draft == "Follow up")
-            #expect(!session.showsStandaloneThinking)
+            #expect(session.timeline.messages.filter { $0.role == .user }.map(\.text) == ["Start"])
+            #expect(session.composer.draft == "Follow up")
+            #expect(!session.turnControl.showsStandaloneThinking)
         }
 
         @Test
@@ -181,10 +181,10 @@ import Foundation
                 name: "Planning",
                 recordingStartedAt: .now
             ))
-            session.draft = "Explain these"
+            session.composer.draft = "Explain these"
             await session.addImageData([png, png])
             session.sendDraft()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
             let inputs = await service.sentInputs[0]
             #expect(inputs.count == 3)
@@ -199,23 +199,23 @@ import Foundation
             let session = makeSession(service: service)
             await session.prepare()
             if running {
-                session.draft = "Start"
+                session.composer.draft = "Start"
                 session.sendDraft()
-                await waitUntil { session.activeTurnID != nil }
+                await waitUntil { session.turnControl.activeTurnID != nil }
             }
-            session.draft = "/compact include this picture"
+            session.composer.draft = "/compact include this picture"
             try await session.addImageData([testPNGData()])
-            let images = session.attachedImages
+            let images = session.composer.attachedImages
             session.sendDraft()
             #expect(!session.canSend)
             #expect(session.attachmentValidationMessage == L10n.chatCompactDoesNotSupportImages)
-            #expect(session.draft == "/compact include this picture")
-            #expect(session.attachedImages == images)
-            #expect(session.pendingManualInputs.isEmpty)
+            #expect(session.composer.draft == "/compact include this picture")
+            #expect(session.composer.attachedImages == images)
+            #expect(session.turnControl.pendingManualInputs.isEmpty)
             #expect(await service.sentInputs.count == (running ? 1 : 0))
             if running {
                 await service.completeBlockedTurn()
-                await waitUntil { !session.isGenerating }
+                await waitUntil { !session.turnControl.isGenerating }
             }
         }
 
@@ -226,19 +226,19 @@ import Foundation
             await session.prepare()
             let image = ChatImageAttachment(data: Data([1]), mimeType: "image/png")
             let queued = ChatManualSubmission(deliveryMode: .queue, text: "/compact", images: [image])
-            session.pendingManualInputs = [queued]
+            session.turnControl.pendingManualInputs = [queued]
             session.processPendingInputIfPossible()
-            #expect(session.pendingManualInputs == [queued])
-            #expect(!session.isGenerating)
-            #expect(session.noticeMessage == L10n.chatCompactDoesNotSupportImages)
+            #expect(session.turnControl.pendingManualInputs == [queued])
+            #expect(!session.turnControl.isGenerating)
+            #expect(session.turnControl.noticeMessage == L10n.chatCompactDoesNotSupportImages)
             #expect(await service.sentInputs.isEmpty)
             #expect(!session.canSendPendingInput(queued))
             session.beginEditingPendingInput(id: queued.id)
-            #expect(session.pendingInputEditImages == [image])
+            #expect(session.composer.pendingInputEditImages == [image])
             session.savePendingInput(id: queued.id, draft: "/compact", images: [])
             await waitUntilAsync { await service.sentInputs.count == 1 }
-            await waitUntil { !session.isGenerating }
-            #expect(session.pendingManualInputs.isEmpty)
+            await waitUntil { !session.turnControl.isGenerating }
+            #expect(session.turnControl.pendingManualInputs.isEmpty)
             #expect(await service.sentInputs == [[.text("/compact")]])
         }
 
@@ -248,8 +248,8 @@ import Foundation
             let session = makeSession(service: service)
             let image = ChatImageAttachment(data: Data([1]), mimeType: "image/png")
             session.submit("/compact", images: [image])
-            #expect(!session.isGenerating)
-            #expect(session.noticeMessage == L10n.chatCompactDoesNotSupportImages)
+            #expect(!session.turnControl.isGenerating)
+            #expect(session.turnControl.noticeMessage == L10n.chatCompactDoesNotSupportImages)
             #expect(await service.sentInputs.isEmpty)
         }
 
@@ -263,7 +263,7 @@ import Foundation
             #expect(!session.canSend)
             await session.prepare()
 
-            #expect(session.attachedImages.count == 10)
+            #expect(session.composer.attachedImages.count == 10)
             #expect(!session.canSend)
             #expect(session.attachmentValidationMessage == L10n.chatModelDoesNotSupportImages)
         }
@@ -277,18 +277,18 @@ import Foundation
             await session.prepare()
             await session.addImageData([png])
             session.sendDraft()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
             session.selectModel("text-only-model")
             session.retry()
             await Task.yield()
 
             #expect(await service.sentInputs.count == 1)
-            #expect(session.attachedImages.count == 1)
+            #expect(session.composer.attachedImages.count == 1)
             #expect(session.attachmentValidationMessage == L10n.chatModelDoesNotSupportImages)
         }
 
-        private func makeSession(service: ImageChatService) -> ChatSessionModel {
+        private func makeSession(service: ImageChatService) -> ChatSessionController {
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = WorkspaceRecord(
                 id: .v7(),
@@ -297,7 +297,7 @@ import Foundation
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,

@@ -15,16 +15,16 @@ import GRDB
         @Test func restoringAndReusingLiveChatPreservesTheOtherDraft() {
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: AppSettings())
             let previous = coordinator.dockedSession
-            previous.draft = "unsent work"
+            previous.composer.draft = "unsent work"
             let live = coordinator.restoreLiveSession(threadID: "live-thread")
             #expect(live.previous == previous.id)
             #expect(live.session.backendThreadID == "live-thread")
             #expect(coordinator.dockedSession === live.session)
-            live.session.draft = "live question"
+            live.session.composer.draft = "live question"
             #expect(coordinator.showLiveSession(previous.id) == live.session.id)
             #expect(coordinator.dockedSession === previous)
-            #expect(previous.draft == "unsent work")
-            #expect(coordinator.session(for: live.session.id)?.draft == "live question")
+            #expect(previous.composer.draft == "unsent work")
+            #expect(coordinator.session(for: live.session.id)?.composer.draft == "live question")
         }
 
         @Test func committedShelfChangesRefreshHistoryWithoutRuntimeChanges() async throws {
@@ -290,46 +290,46 @@ import GRDB
         func reloadingAfterABackgroundRunKeepsTheModelPickedForTheNextMessage() async {
             let service = CoordinatorTestChatService()
             await service.saveInitialHistory()
-            let session = ChatSessionModel(backendThreadID: "history-thread", service: service, settings: AppSettings())
+            let session = ChatSessionController(backendThreadID: "history-thread", service: service, settings: AppSettings())
             session.selectModel("picked-model")
             await service.finishBackgroundRun(notify: false)
-            session.runtimeState = Self.settled()
+            session.turnControl.runtimeState = Self.settled()
             await session.synchronizeThread()
-            #expect(session.messages.last?.text == "Saved result")
-            #expect(session.selectedModelID == "picked-model")
+            #expect(session.timeline.messages.last?.text == "Saved result")
+            #expect(session.composer.selectedModelID == "picked-model")
         }
 
         @Test
         func anotherThreadsActivityNeverReloadsThisView() async {
             let service = CoordinatorTestChatService()
             await service.saveInitialHistory()
-            let session = ChatSessionModel(backendThreadID: "history-thread", service: service, settings: AppSettings())
+            let session = ChatSessionController(backendThreadID: "history-thread", service: service, settings: AppSettings())
             let settled = Self.settled()
-            session.runtimeState = settled
+            session.turnControl.runtimeState = settled
             await session.synchronizeThread()
-            #expect(session.messages.map(\.text) == ["Original"])
+            #expect(session.timeline.messages.map(\.text) == ["Original"])
             // History moved on, but this thread's settled run is the one already shown: nothing reloads.
             await service.finishBackgroundRun(notify: false)
             await session.synchronizeThread()
-            #expect(session.messages.map(\.text) == ["Original"])
+            #expect(session.timeline.messages.map(\.text) == ["Original"])
         }
 
         @Test
         func staleHistoryReadCannotReplaceANewerBackgroundResult() async {
             let service = CoordinatorTestChatService()
             await service.saveInitialHistory()
-            let session = ChatSessionModel(backendThreadID: "history-thread", service: service, settings: AppSettings())
-            session.runtimeState = Self.settled()
+            let session = ChatSessionController(backendThreadID: "history-thread", service: service, settings: AppSettings())
+            session.turnControl.runtimeState = Self.settled()
             await service.blockNextHistoryRead()
             let stale = Task { await session.synchronizeThread() }
             await waitUntil { await service.isHistoryReadWaiting }
             await service.finishBackgroundRun(notify: false)
-            session.runtimeState = Self.settled()
+            session.turnControl.runtimeState = Self.settled()
             await session.synchronizeThread()
-            #expect(session.messages.last?.text == "Saved result")
+            #expect(session.timeline.messages.last?.text == "Saved result")
             await service.releaseHistoryRead()
             await stale.value
-            #expect(session.messages.map(\.text) == ["Original", "Delegated request", "Saved result"])
+            #expect(session.timeline.messages.map(\.text) == ["Original", "Delegated request", "Saved result"])
         }
 
         private static func settled() -> ChatRuntimeState {
@@ -347,7 +347,7 @@ import GRDB
                 Issue.record("Missing loaded session")
                 return
             }
-            #expect(session.messages.map(\.text) == ["Original"])
+            #expect(session.timeline.messages.map(\.text) == ["Original"])
             await waitUntil { await service.isObservingThreads }
             // The running snapshot has coalesced away; only the settled state arrives.
             await service.finishBackgroundRun(notify: true, accountID: session.accountID ?? "local")
@@ -356,9 +356,9 @@ import GRDB
             } else if surface == "detached" {
                 #expect(await coordinator.openHistoryThreadInDetachedWindow(thread) == id)
             }
-            await waitUntil { await MainActor.run { session.messages.count == 3 } }
-            #expect(session.messages.map(\.text) == ["Original", "Delegated request", "Saved result"])
-            #expect(!session.isGenerating)
+            await waitUntil { await MainActor.run { session.timeline.messages.count == 3 } }
+            #expect(session.timeline.messages.map(\.text) == ["Original", "Delegated request", "Saved result"])
+            #expect(!session.turnControl.isGenerating)
             #expect(session.errorMessage == nil)
         }
 
@@ -369,14 +369,14 @@ import GRDB
             settings.currentWorkspace = Self.workspace(name: "First")
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let original = coordinator.dockedSession
-            original.draft = "Continue across workspaces"
+            original.composer.draft = "Continue across workspaces"
             original.sendDraft()
-            await waitUntil { await MainActor.run { original.activeTurnID != nil } }
+            await waitUntil { await MainActor.run { original.turnControl.activeTurnID != nil } }
             let workspace = Self.workspace(name: "Second")
             settings.currentWorkspace = workspace
             coordinator.activateWorkspace(workspace)
             #expect(coordinator.dockedSession === original)
-            #expect(original.isGenerating)
+            #expect(original.turnControl.isGenerating)
             #expect(await service.interruptCount == 0)
             await service.completeBlockedTurn()
             await waitUntil { await MainActor.run { !original.hasPendingGenerationWork } }
@@ -413,7 +413,7 @@ import GRDB
             #expect(!coordinator.showsHistory)
             #expect(coordinator.dockedSessionID != previousID)
             // Submitted at the click, so the context is the meeting selected then, not after models load.
-            #expect(coordinator.dockedSession.isGenerating)
+            #expect(coordinator.dockedSession.turnControl.isGenerating)
             await waitUntil { await !service.sentTextBlocks.isEmpty }
             #expect(await service.sentTextBlocks.first?.joined().contains("Export the summary") == true)
         }
@@ -463,23 +463,23 @@ import GRDB
             settings.currentWorkspace = Self.workspace(name: "Related Stop")
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let child = coordinator.dockedSession
-            child.draft = "Start"
+            child.composer.draft = "Start"
             child.sendDraft()
-            try #require(await pollUntil { child.activeTurnID != nil })
+            try #require(await pollUntil { child.turnControl.activeTurnID != nil })
             let threadID = try #require(child.backendThreadID)
-            child.draft = "Next"
+            child.composer.draft = "Next"
             child.sendDraft(mode: .queue)
             _ = coordinator.popOutDocked()
             await coordinator.stopThread(threadID)
-            let queueWasPaused = child.isQueuePaused
+            let queueWasPaused = child.turnControl.isQueuePaused
             if !queueWasPaused { child.stop() }
             #expect(queueWasPaused)
-            try #require(await pollUntil { !child.isGenerating && !child.isTurnCleanupPending })
-            #expect(child.pendingManualInputs.map(\.text) == ["Next"])
+            try #require(await pollUntil { !child.turnControl.isGenerating && !child.turnControl.isTurnCleanupPending })
+            #expect(child.turnControl.pendingManualInputs.map(\.text) == ["Next"])
             #expect(await service.sentTextBlocks.count == 1)
             child.resumeQueue()
             try #require(await pollUntil { await service.sentTextBlocks.count == 2 })
-            try #require(await pollUntil { child.activeTurnID != nil })
+            try #require(await pollUntil { child.turnControl.activeTurnID != nil })
             await service.completeBlockedTurn()
             try #require(await pollUntil { !child.hasPendingGenerationWork })
         }
@@ -492,10 +492,10 @@ import GRDB
             #expect(await service.interruptedThreadIDs == ["not-open"])
             let id = await coordinator.openHistoryThread(Self.threadSummary(id: "history"))
             let session = try #require(coordinator.session(for: id))
-            session.pendingManualInputs = [ChatManualSubmission(deliveryMode: .queue, text: "Held", images: [])]
+            session.turnControl.pendingManualInputs = [ChatManualSubmission(deliveryMode: .queue, text: "Held", images: [])]
             await coordinator.stopThread("history")
-            #expect(session.isQueuePaused)
-            #expect(session.pendingManualInputs.map(\.text) == ["Held"])
+            #expect(session.turnControl.isQueuePaused)
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["Held"])
             #expect(await service.interruptedThreadIDs == ["not-open", "history"])
         }
 
@@ -504,11 +504,11 @@ import GRDB
             let coordinator = ChatCoordinator(service: TestChatService(mode: .block), settings: AppSettings())
             let session = coordinator.dockedSession
             let queued = ChatManualSubmission(deliveryMode: .queue, text: "Held", images: [])
-            session.isQueuePaused = true
-            session.pendingManualInputs = [queued]
+            session.turnControl.isQueuePaused = true
+            session.turnControl.pendingManualInputs = [queued]
             coordinator.newDockedChat()
             #expect(coordinator.session(for: session.id) === session)
-            #expect(session.pendingManualInputs == [queued])
+            #expect(session.turnControl.pendingManualInputs == [queued])
             session.removePendingInput(id: queued.id)
             #expect(coordinator.session(for: session.id) == nil)
         }
@@ -521,11 +521,11 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let backgroundSession = coordinator.dockedSession
 
-            backgroundSession.draft = "Long-running question"
+            backgroundSession.composer.draft = "Long-running question"
             backgroundSession.sendDraft()
             await waitUntil {
                 await MainActor.run {
-                    backgroundSession.isGenerating && backgroundSession.backendThreadID == "thread-1"
+                    backgroundSession.turnControl.isGenerating && backgroundSession.backendThreadID == "thread-1"
                 }
             }
 
@@ -536,10 +536,10 @@ import GRDB
             let reopenedID = await coordinator.openHistoryThread(Self.threadSummary(id: "thread-1"))
             #expect(reopenedID == backgroundSession.id)
             #expect(coordinator.dockedSession === backgroundSession)
-            #expect(backgroundSession.isGenerating)
+            #expect(backgroundSession.turnControl.isGenerating)
 
             backgroundSession.stop()
-            await waitUntil { await MainActor.run { !backgroundSession.isGenerating } }
+            await waitUntil { await MainActor.run { !backgroundSession.turnControl.isGenerating } }
         }
 
         @Test
@@ -550,10 +550,10 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let backgroundSession = coordinator.dockedSession
 
-            backgroundSession.draft = "Detached question"
+            backgroundSession.composer.draft = "Detached question"
             backgroundSession.sendDraft()
             // Thread creation precedes stream registration; wait for the turn before completing it.
-            await waitUntil { await MainActor.run { backgroundSession.activeTurnID != nil } }
+            await waitUntil { await MainActor.run { backgroundSession.turnControl.activeTurnID != nil } }
 
             let detachedID = coordinator.popOutDocked()
             coordinator.detachedWindowClosed(sessionID: detachedID)
@@ -575,21 +575,21 @@ import GRDB
             let backgroundSession = coordinator.dockedSession
             backgroundSession.deliveryMode = .steer
 
-            backgroundSession.draft = "Original question"
+            backgroundSession.composer.draft = "Original question"
             backgroundSession.sendDraft()
             await waitUntil {
                 await MainActor.run {
-                    backgroundSession.isGenerating && backgroundSession.backendThreadID == "new-thread"
+                    backgroundSession.turnControl.isGenerating && backgroundSession.backendThreadID == "new-thread"
                 }
             }
 
-            backgroundSession.draft = "Follow-up question"
+            backgroundSession.composer.draft = "Follow-up question"
             backgroundSession.sendDraft()
             await waitUntil { await service.isSteerWaiting }
             coordinator.newDockedChat()
 
             await service.completeBlockedTurn()
-            await waitUntil { await MainActor.run { !backgroundSession.isGenerating } }
+            await waitUntil { await MainActor.run { !backgroundSession.turnControl.isGenerating } }
             #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
 
             await service.resumeDelayedSteer()
@@ -608,10 +608,10 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let backgroundSession = coordinator.dockedSession
 
-            backgroundSession.draft = "Stop this question"
+            backgroundSession.composer.draft = "Stop this question"
             backgroundSession.sendDraft()
             await waitUntil {
-                await MainActor.run { backgroundSession.activeTurnID != nil }
+                await MainActor.run { backgroundSession.turnControl.activeTurnID != nil }
             }
 
             backgroundSession.stop()
@@ -632,11 +632,11 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let backgroundSession = coordinator.dockedSession
 
-            backgroundSession.draft = "Original question"
+            backgroundSession.composer.draft = "Original question"
             backgroundSession.sendDraft()
             await waitUntil { await service.isThreadStartWaiting }
 
-            backgroundSession.draft = "Queued follow-up"
+            backgroundSession.composer.draft = "Queued follow-up"
             backgroundSession.sendDraft()
             coordinator.newDockedChat()
             #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
@@ -657,11 +657,11 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let previous = coordinator.dockedSession
             let referenceID = UUID.v7()
-            previous.draft = "Unaccepted work"
-            previous.selectedMeetingReferenceIDs = [referenceID]
+            previous.composer.draft = "Unaccepted work"
+            previous.composer.selectedMeetingReferenceIDs = [referenceID]
             previous.sendDraft()
             try #require(await pollUntil { await service.isThreadStartWaiting })
-            #expect(!previous.hasComposerContent)
+            #expect(!previous.composer.hasComposerContent)
             #expect(previous.backendThreadID == nil)
 
             let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
@@ -673,9 +673,9 @@ import GRDB
             #expect(preservedID == previous.id)
             #expect(coordinator.detachedSessionIDs.contains(previous.id))
             #expect(coordinator.session(for: previous.id) === previous)
-            #expect(previous.draft == "Unaccepted work")
-            #expect(previous.selectedMeetingReferenceIDs == [referenceID])
-            #expect(!previous.isReleased)
+            #expect(previous.composer.draft == "Unaccepted work")
+            #expect(previous.composer.selectedMeetingReferenceIDs == [referenceID])
+            #expect(!previous.turnControl.isReleased)
             coordinator.detachedWindowClosed(sessionID: previous.id)
         }
 
@@ -704,12 +704,12 @@ import GRDB
             let previous = coordinator.dockedSession
             let location = coordinator.dockedLocation
             if hasActiveReply {
-                previous.draft = "Original prompt"
+                previous.composer.draft = "Original prompt"
                 previous.sendDraft()
-                try #require(await pollUntil { previous.activeTurnID != nil })
+                try #require(await pollUntil { previous.turnControl.activeTurnID != nil })
             }
-            let originalTurnID = previous.activeTurnID
-            previous.draft = "Unsent work"
+            let originalTurnID = previous.turnControl.activeTurnID
+            previous.composer.draft = "Unsent work"
             let navigation = MainWindowNavigation(openMainWindow: {})
             navigation.resetNavigationHistory(to: location)
             navigation.recordNavigation(to: .chat)
@@ -731,27 +731,27 @@ import GRDB
             #expect(coordinator.dockedSession === previous)
             #expect(coordinator.dockedLocation == location)
             #expect(!coordinator.detachedSessionIDs.contains(previous.id))
-            #expect(previous.draft == "Unsent work")
-            #expect(!previous.isReleased)
+            #expect(previous.composer.draft == "Unsent work")
+            #expect(!previous.turnControl.isReleased)
             #expect(navigation.canGoForward)
             if hasActiveReply {
-                #expect(previous.activeTurnID == originalTurnID)
+                #expect(previous.turnControl.activeTurnID == originalTurnID)
                 #expect(previous.hasPendingGenerationWork)
                 await service.yieldBlockedEvent(.delta(itemID: "reply", text: "Still streaming"))
-                try #require(await pollUntil { previous.messages.contains { $0.text.contains("Still streaming") } })
+                try #require(await pollUntil { previous.timeline.messages.contains { $0.text.contains("Still streaming") } })
                 await service.completeBlockedTurn()
                 try #require(await pollUntil { !previous.hasPendingGenerationWork })
-                #expect(previous.draft == "Unsent work")
+                #expect(previous.composer.draft == "Unsent work")
             }
 
             // Going Forward must not discard the draft, and the closing window may report after navigation has moved on.
             _ = await coordinator.openHistoryThread(Self.threadSummary(id: "another-thread"), showDockedSidebar: false)
             coordinator.detachedWindowClosed(sessionID: previous.id)
             #expect(coordinator.session(for: previous.id) === previous)
-            #expect(!previous.isReleased)
+            #expect(!previous.turnControl.isReleased)
             _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
             #expect(coordinator.dockedSession === previous)
-            #expect(previous.draft == "Unsent work")
+            #expect(previous.composer.draft == "Unsent work")
             try #require(await pollUntil { !learningSession.hasPendingGenerationWork })
         }
 
@@ -780,11 +780,11 @@ import GRDB
             let coordinator = ChatCoordinator(service: CoordinatorTestChatService(), settings: TestChatFixtures.appSettings())
             _ = await coordinator.openHistoryThread(Self.threadSummary(id: "agent-a"))
             let main = coordinator.dockedSession
-            main.draft = "Main window draft"
+            main.composer.draft = "Main window draft"
             let thread = Self.threadSummary(id: "agent-b")
             let detached = await coordinator.openHistoryThreadInDetachedWindow(thread)
             let session = try #require(coordinator.session(for: detached))
-            session.draft = "Unsent work"
+            session.composer.draft = "Unsent work"
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             panel.open(agentID: "a", tab: .events)
 
@@ -803,19 +803,19 @@ import GRDB
                 #expect(panel.agentID == "b" && panel.tab == .settings)
                 #expect(!coordinator.detachedSessionIDs.contains(detached))
                 coordinator.detachedWindowClosed(sessionID: detached)
-                #expect(!session.isReleased && session.draft == "Unsent work")
+                #expect(!session.turnControl.isReleased && session.composer.draft == "Unsent work")
                 #expect(displaced == [main.id])
                 #expect(coordinator.detachedSessionIDs.contains(main.id))
                 #expect(coordinator.session(for: main.id) === main)
-                #expect(!main.isReleased && main.draft == "Main window draft")
+                #expect(!main.turnControl.isReleased && main.composer.draft == "Main window draft")
                 _ = await coordinator.openHistoryThread(Self.threadSummary(id: "agent-a"), reattachDetachedSession: true)
-                #expect(coordinator.dockedSession === main && main.draft == "Main window draft")
-                #expect(coordinator.session(for: session.id) === session && session.draft == "Unsent work")
+                #expect(coordinator.dockedSession === main && main.composer.draft == "Main window draft")
+                #expect(coordinator.session(for: session.id) === session && session.composer.draft == "Unsent work")
             } else {
                 #expect(coordinator.dockedSession === main)
                 #expect(panel.agentID == "a" && panel.tab == .events)
                 #expect(coordinator.detachedSessionIDs.contains(detached))
-                #expect(displaced.isEmpty && main.draft == "Main window draft")
+                #expect(displaced.isEmpty && main.composer.draft == "Main window draft")
             }
         }
 
@@ -827,18 +827,18 @@ import GRDB
             let thread = Self.threadSummary(id: "agent-target")
             if target == "detached" { _ = await coordinator.openHistoryThreadInDetachedWindow(thread) }
             switch work {
-            case "draft": previous.draft = "Unsent question"
-            case "references": previous.selectedMeetingReferenceIDs = [.v7()]
-            case "image": previous.attachedImages = [ChatImageAttachment(data: Data([1]), mimeType: "image/png")]
-            case "preparing": previous.pendingImagePreparationCount = 1
-            case "queued": previous.pendingManualInputs = [ChatManualSubmission(deliveryMode: .queue, text: "Queued", images: [])]
+            case "draft": previous.composer.draft = "Unsent question"
+            case "references": previous.composer.selectedMeetingReferenceIDs = [.v7()]
+            case "image": previous.composer.attachedImages = [ChatImageAttachment(data: Data([1]), mimeType: "image/png")]
+            case "preparing": previous.composer.pendingImagePreparationCount = 1
+            case "queued": previous.turnControl.pendingManualInputs = [ChatManualSubmission(deliveryMode: .queue, text: "Queued", images: [])]
             case "running":
-                previous.draft = "Running question"
+                previous.composer.draft = "Running question"
                 previous.sendDraft()
-                try #require(await pollUntil { previous.activeTurnID != nil })
+                try #require(await pollUntil { previous.turnControl.activeTurnID != nil })
             default: break
             }
-            defer { previous.pendingImagePreparationCount = 0 }
+            defer { previous.composer.pendingImagePreparationCount = 0 }
             if work != "running" { #expect(previous.backendThreadID == nil) }
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             var exposed: [ChatSessionID] = []
@@ -846,18 +846,18 @@ import GRDB
                 // The host can immediately open a window, even before the target finishes loading.
                 #expect(coordinator.session(for: id) === previous)
                 #expect(coordinator.detachedSessionIDs.contains(id))
-                #expect(!previous.isReleased)
+                #expect(!previous.turnControl.isReleased)
                 exposed.append(id)
             }, isCurrent: { true })
             #expect(panel.agentID == "target" && panel.tab == .settings)
             #expect(exposed == (work == "empty" ? [] : [previous.id]))
-            #expect(previous.isReleased == (work == "empty"))
+            #expect(previous.turnControl.isReleased == (work == "empty"))
             switch work {
-            case "draft": #expect(previous.draft == "Unsent question")
-            case "references": #expect(previous.selectedMeetingReferenceIDs.count == 1)
-            case "image": #expect(previous.attachedImages.count == 1)
-            case "preparing": #expect(previous.pendingImagePreparationCount == 1)
-            case "queued": #expect(previous.pendingManualInputs.first?.text == "Queued")
+            case "draft": #expect(previous.composer.draft == "Unsent question")
+            case "references": #expect(previous.composer.selectedMeetingReferenceIDs.count == 1)
+            case "image": #expect(previous.composer.attachedImages.count == 1)
+            case "preparing": #expect(previous.composer.pendingImagePreparationCount == 1)
+            case "queued": #expect(previous.turnControl.pendingManualInputs.first?.text == "Queued")
             case "running":
                 #expect(previous.hasPendingGenerationWork)
                 await service.completeBlockedTurn()
@@ -872,7 +872,7 @@ import GRDB
             let thread = Self.threadSummary(id: "current")
             _ = await coordinator.openHistoryThread(thread)
             let current = coordinator.dockedSession
-            current.draft = "Keep here"
+            current.composer.draft = "Keep here"
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             var exposed: [ChatSessionID] = []
             await panel.open(
@@ -883,7 +883,7 @@ import GRDB
                 onDisplacedSession: { exposed.append($0) },
                 isCurrent: { true }
             )
-            #expect(coordinator.dockedSession === current && current.draft == "Keep here")
+            #expect(coordinator.dockedSession === current && current.composer.draft == "Keep here")
             #expect(exposed.isEmpty && coordinator.detachedSessionIDs.isEmpty)
         }
 
@@ -961,10 +961,10 @@ import GRDB
             }
             if action == "reattachSelection" {
                 #expect(coordinator.dockedSession === session)
-                #expect(!session.isReleased)
+                #expect(!session.turnControl.isReleased)
             } else if action != "backToOrigin" {
                 #expect(coordinator.session(for: selectedID) == nil)
-                #expect(session.isReleased)
+                #expect(session.turnControl.isReleased)
             }
             if action == "replace" {
                 #expect(windowSessionID != selectedID)
@@ -999,10 +999,10 @@ import GRDB
             await mainView.value
 
             #expect(coordinator.dockedSession === session)
-            #expect(!session.isReleased)
-            #expect(!session.needsRestore)
-            #expect(!session.isRestoring)
-            #expect(session.messages.map(\.text) == ["Question", "Final answer"])
+            #expect(!session.turnControl.isReleased)
+            #expect(!session.turnControl.needsRestore)
+            #expect(!session.turnControl.isRestoring)
+            #expect(session.timeline.messages.map(\.text) == ["Question", "Final answer"])
             #expect(session.errorMessage == nil)
             #expect(await service.resumedThreadIDs == [thread.id])
             #expect(await service.acquiredThreadLeaseCount == 1)
@@ -1055,7 +1055,7 @@ import GRDB
             let session = coordinator.dockedSession
 
             #expect(coordinator.activity(for: "new-thread") == nil)
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
             await waitUntil { await MainActor.run { coordinator.activity(for: "new-thread") == .running } }
             coordinator.newDockedChat()
@@ -1096,7 +1096,7 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let backgroundSession = coordinator.dockedSession
 
-            backgroundSession.draft = "Question"
+            backgroundSession.composer.draft = "Question"
             backgroundSession.sendDraft()
             await waitUntil { await service.isThreadStartWaiting }
 
@@ -1124,10 +1124,10 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let session = coordinator.dockedSession
 
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
             await waitUntil {
-                await MainActor.run { session.activeTurnID != nil }
+                await MainActor.run { session.turnControl.activeTurnID != nil }
             }
 
             #expect(await service.historyRequests == 0)
@@ -1144,9 +1144,9 @@ import GRDB
             await coordinator.refreshHistory()
             #expect(coordinator.history.map(\.id) == ["history-thread"])
 
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
-            await waitUntil { await MainActor.run { session.activeTurnID != nil } }
+            await waitUntil { await MainActor.run { session.turnControl.activeTurnID != nil } }
             // Still generating: the service may not have saved the thread yet.
             #expect(!coordinator.isHistoryStale)
 
@@ -1171,9 +1171,9 @@ import GRDB
             let session = coordinator.dockedSession
             await coordinator.refreshHistory()
 
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
-            await waitUntil { await MainActor.run { session.activeTurnID != nil } }
+            await waitUntil { await MainActor.run { session.turnControl.activeTurnID != nil } }
             await service.completeBlockedTurn()
             await waitUntil { await MainActor.run { !session.hasPendingGenerationWork } }
             #expect(coordinator.isHistoryStale)
@@ -1193,9 +1193,9 @@ import GRDB
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let session = coordinator.dockedSession
 
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
-            await waitUntil { await MainActor.run { session.activeTurnID != nil } }
+            await waitUntil { await MainActor.run { session.turnControl.activeTurnID != nil } }
             await service.completeBlockedTurn()
             await waitUntil { await MainActor.run { !session.hasPendingGenerationWork } }
             #expect(coordinator.isHistoryStale)
@@ -1218,7 +1218,7 @@ import GRDB
             let sessionID = coordinator.newDetachedChat()
             let session = try #require(coordinator.session(for: sessionID))
 
-            session.draft = "Detached question"
+            session.composer.draft = "Detached question"
             session.sendDraft()
             await waitUntil { await service.isThreadStartWaiting }
 
@@ -1305,9 +1305,9 @@ import GRDB
                 dbQueue: nil
             )
 
-            coordinator.dockedSession.draft = "First question"
+            coordinator.dockedSession.composer.draft = "First question"
             coordinator.dockedSession.sendDraft()
-            await waitUntil { await MainActor.run { !coordinator.dockedSession.isGenerating } }
+            await waitUntil { await MainActor.run { !coordinator.dockedSession.turnControl.isGenerating } }
 
             let detachedID = coordinator.newDetachedChat()
             let detachedSession = try #require(coordinator.session(for: detachedID))
@@ -1317,9 +1317,9 @@ import GRDB
                 draftMeeting: DraftMeeting(id: UUID.v7(), title: "Second draft"),
                 dbQueue: nil
             )
-            detachedSession.draft = "Second question"
+            detachedSession.composer.draft = "Second question"
             detachedSession.sendDraft()
-            await waitUntil { await MainActor.run { !detachedSession.isGenerating } }
+            await waitUntil { await MainActor.run { !detachedSession.turnControl.isGenerating } }
 
             let historyID = await coordinator.openHistoryThreadInDetachedWindow(Self.threadSummary(id: "history"))
             let historySession = try #require(coordinator.session(for: historyID))
@@ -1329,9 +1329,9 @@ import GRDB
                 draftMeeting: DraftMeeting(id: UUID.v7(), title: "History draft"),
                 dbQueue: nil
             )
-            historySession.draft = "History question"
+            historySession.composer.draft = "History question"
             historySession.sendDraft()
-            await waitUntil { await MainActor.run { !historySession.isGenerating } }
+            await waitUntil { await MainActor.run { !historySession.turnControl.isGenerating } }
 
             let prompts = await service.sentTextBlocks
             #expect(prompts.allSatisfy { $0.count == 2 })
@@ -1353,16 +1353,16 @@ import GRDB
                 dbQueue: nil
             )
 
-            coordinator.dockedSession.draft = "Meeting question"
+            coordinator.dockedSession.composer.draft = "Meeting question"
             coordinator.dockedSession.sendDraft()
-            await waitUntil { await MainActor.run { !coordinator.dockedSession.isGenerating } }
+            await waitUntil { await MainActor.run { !coordinator.dockedSession.turnControl.isGenerating } }
 
             coordinator.showDocked()
             #expect(coordinator.isDockedVisible)
             coordinator.enterFullScreen(workspaceID: workspace.id)
-            coordinator.dockedSession.draft = "Full-screen question"
+            coordinator.dockedSession.composer.draft = "Full-screen question"
             coordinator.dockedSession.sendDraft()
-            await waitUntil { await MainActor.run { !coordinator.dockedSession.isGenerating } }
+            await waitUntil { await MainActor.run { !coordinator.dockedSession.turnControl.isGenerating } }
 
             let prompts = await service.sentTextBlocks
             let contextNames = prompts.map { ChatPromptCodec.decodeTextBlocks($0).context?.meetingName }

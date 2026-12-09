@@ -17,44 +17,44 @@ import Foundation
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = DelayedChatContextProvider()
             let session = Self.session(service: service, settings: settings, contextProvider: contextProvider)
-            session.draft = "Start"
+            session.composer.draft = "Start"
             session.sendDraft()
             try #require(await pollUntil { contextProvider.isWaiting })
             contextProvider.resume()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             let image = ChatImageAttachment(data: Data([1]), mimeType: "image/png")
-            session.draft = "Next"
-            session.selectedMeetingReferenceIDs = [.v7()]
-            session.attachedImages = hasImage ? [image] : []
+            session.composer.draft = "Next"
+            session.composer.selectedMeetingReferenceIDs = [.v7()]
+            session.composer.attachedImages = hasImage ? [image] : []
             session.sendDraft(mode: .queue)
-            let next = try #require(session.pendingManualInputs.first)
-            session.draft = "Last"
+            let next = try #require(session.turnControl.pendingManualInputs.first)
+            session.composer.draft = "Last"
             session.sendDraft(mode: .queue)
-            let last = try #require(session.pendingManualInputs.last)
+            let last = try #require(session.turnControl.pendingManualInputs.last)
             await service.completeBlockedTurn()
             try #require(await pollUntil { contextProvider.isWaiting })
-            session.draft = "Independent draft"
+            session.composer.draft = "Independent draft"
             session.stop()
-            try #require(await pollUntil { !session.isGenerating && !session.isTurnCleanupPending })
+            try #require(await pollUntil { !session.turnControl.isGenerating && !session.turnControl.isTurnCleanupPending })
             contextProvider.resume()
-            #expect(session.isQueuePaused)
-            #expect(session.pendingManualInputs == [next, last])
-            #expect(session.draft == "Independent draft")
+            #expect(session.turnControl.isQueuePaused)
+            #expect(session.turnControl.pendingManualInputs == [next, last])
+            #expect(session.composer.draft == "Independent draft")
             #expect(await service.sentInputs.count == 1)
             session.resumeQueue()
             try #require(await pollUntil { contextProvider.isWaiting })
             contextProvider.resume()
             try #require(await pollUntil { await service.sentInputs.count == 2 })
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             #expect(await service.sentInputs.last?.compactMap(\.textValue) == [next.text])
-            #expect(session.messages.last(where: { $0.role == .user })?.images == next.images)
-            #expect(session.pendingManualInputs == [last])
-            #expect(session.draft == "Independent draft")
+            #expect(session.timeline.messages.last(where: { $0.role == .user })?.images == next.images)
+            #expect(session.turnControl.pendingManualInputs == [last])
+            #expect(session.composer.draft == "Independent draft")
             await service.completeBlockedTurn()
             try #require(await pollUntil { contextProvider.isWaiting })
             contextProvider.resume()
             try #require(await pollUntil { await service.sentInputs.count == 3 })
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             await service.completeBlockedTurn()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
         }
@@ -66,21 +66,21 @@ import Foundation
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = DelayedChatContextProvider()
             let session = Self.session(service: service, settings: settings, contextProvider: contextProvider)
-            session.draft = "/mcp"
+            session.composer.draft = "/mcp"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = "Next"
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = "Next"
             session.sendDraft(mode: .steer)
-            let next = try #require(session.pendingManualInputs.first)
-            session.draft = "Independent draft"
+            let next = try #require(session.turnControl.pendingManualInputs.first)
+            session.composer.draft = "Independent draft"
             await service.completeBlockedTurn()
             try #require(await pollUntil { contextProvider.isWaiting })
             session.stop()
-            try #require(await pollUntil { !session.isGenerating && !session.isTurnCleanupPending })
+            try #require(await pollUntil { !session.turnControl.isGenerating && !session.turnControl.isTurnCleanupPending })
             contextProvider.resume()
-            #expect(session.pendingManualInputs == [next])
-            #expect(session.draft == "Independent draft")
-            #expect(session.isQueuePaused)
+            #expect(session.turnControl.pendingManualInputs == [next])
+            #expect(session.composer.draft == "Independent draft")
+            #expect(session.turnControl.isQueuePaused)
         }
 
         @Test
@@ -90,16 +90,16 @@ import Foundation
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = DelayedChatContextProvider()
             let session = Self.session(service: service, settings: settings, contextProvider: contextProvider)
-            session.draft = "Do not start"
+            session.composer.draft = "Do not start"
 
             session.sendDraft()
             await waitUntil { contextProvider.isWaiting }
             session.stop()
             contextProvider.resume()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
-            #expect(session.draft == "Do not start")
-            #expect(session.messages.isEmpty)
+            #expect(session.composer.draft == "Do not start")
+            #expect(session.timeline.messages.isEmpty)
             #expect(await service.sentTextBlocks.isEmpty)
         }
 
@@ -115,16 +115,16 @@ import Foundation
                 settings: settings,
                 contextProvider: contextProvider
             )
-            session.draft = "Use the submitted permission"
+            session.composer.draft = "Use the submitted permission"
 
             session.sendDraft()
             await waitUntil { contextProvider.isWaiting }
             session.selectApprovalMethod(.autoReview)
             contextProvider.resume()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
 
             #expect(await service.turnApprovalMethods == [.ask])
-            #expect(session.selectedApprovalMethod == .autoReview)
+            #expect(session.approval.selectedApprovalMethod == .autoReview)
         }
 
         private static func session(
@@ -132,8 +132,8 @@ import Foundation
             service: any ChatServicing,
             settings: AppSettings,
             contextProvider: DelayedChatContextProvider
-        ) -> ChatSessionModel {
-            ChatSessionModel(
+        ) -> ChatSessionController {
+            ChatSessionController(
                 backendThreadID: backendThreadID,
                 modelID: "default-model",
                 effort: "medium",

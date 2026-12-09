@@ -20,7 +20,7 @@ import DahliaFoundation
             ])
             settings.save(defaults: defaults)
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
-            let session = ChatSessionModel(service: TestChatService(mode: .complete))
+            let session = ChatSessionController(service: TestChatService(mode: .complete))
             let composer = ChatComposer(session: session, configurationPresentation: nil)
                 .environment(PreferencesStore(defaults: defaults))
             let measurement = NSHostingView(rootView: composer.environment(navigation))

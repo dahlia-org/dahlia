@@ -2,7 +2,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatApprovalMethodButton: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
 
     @State private var isHovering = false
     @State private var isPresented = false
@@ -10,7 +10,7 @@ package struct ChatApprovalMethodButton: View {
 
     package var body: some View {
         Button(action: togglePanel) {
-            Label(session.selectedApprovalMethod.title, systemImage: session.selectedApprovalMethod.systemImage)
+            Label(session.approval.selectedApprovalMethod.title, systemImage: session.approval.selectedApprovalMethod.systemImage)
                 .padding(.horizontal, 10)
                 .frame(height: ChatDesign.controlSize)
                 .contentShape(Capsule())
@@ -29,7 +29,7 @@ package struct ChatApprovalMethodButton: View {
             if isPresented {
                 ChatApprovalMethodPanel(
                     session: session,
-                    selectedMethod: session.selectedApprovalMethod,
+                    selectedMethod: session.approval.selectedApprovalMethod,
                     width: panelWidth,
                     onDismiss: dismissPanel
                 )

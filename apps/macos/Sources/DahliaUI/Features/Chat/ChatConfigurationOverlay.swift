@@ -1,7 +1,7 @@
 import SwiftUI
 
 package struct ChatConfigurationOverlay: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     @Binding var isPresented: Bool
 
     @State private var showsModels = false

@@ -1,13 +1,13 @@
-package extension ChatSessionModel {
+package extension ChatSessionController {
     var showsMeetingReviewShortcut: Bool {
-        backendThreadID == nil && messages.isEmpty
+        backendThreadID == nil && timeline.messages.isEmpty
     }
 
     var canSendMeetingReviewShortcut: Bool {
         showsMeetingReviewShortcut
             && isBoundToCurrentAccount
-            && !isGenerating
-            && !isTurnCleanupPending
+            && !turnControl.isGenerating
+            && !turnControl.isTurnCleanupPending
     }
 
     func sendMeetingReviewShortcut() {

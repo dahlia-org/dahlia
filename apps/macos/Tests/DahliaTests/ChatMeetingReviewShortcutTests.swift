@@ -37,7 +37,7 @@ import Foundation
                 name: "Current meeting",
                 calendarEvent: nil
             ))
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
@@ -49,19 +49,19 @@ import Foundation
             let attachment = ChatImageAttachment(data: Data([0x01]), mimeType: "image/png")
             session.updateAvailableMeetings([meeting], catalogWorkspaceID: workspace.id)
             session.addMeetingReference(meeting)
-            session.attachedImages = [attachment]
-            session.draft = "Keep draft"
+            session.composer.attachedImages = [attachment]
+            session.composer.draft = "Keep draft"
 
             session.sendMeetingReviewShortcut()
-            #expect(await pollUntil { !session.isGenerating })
+            #expect(await pollUntil { !session.turnControl.isGenerating })
 
             #expect(await service.sentTextBlocks == [ChatPromptCodec.encodeTextBlocks(
                 text: ChatMeetingReviewShortcut.prompt,
                 context: context
             )])
-            #expect(session.draft == "Keep draft")
-            #expect(session.selectedMeetingReferenceIDs == [meeting.id])
-            #expect(session.attachedImages == [attachment])
+            #expect(session.composer.draft == "Keep draft")
+            #expect(session.composer.selectedMeetingReferenceIDs == [meeting.id])
+            #expect(session.composer.attachedImages == [attachment])
             #expect(contextProvider.requestCount == 1)
             #expect(telemetryEvents == [.aiChatPromptSubmitted])
         }
@@ -77,7 +77,7 @@ import Foundation
                 name: "Meeting selected after the click",
                 calendarEvent: nil
             ))
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
@@ -90,9 +90,9 @@ import Foundation
             )
 
             session.sendMeetingReviewShortcut()
-            #expect(await pollUntil { !session.isGenerating })
+            #expect(await pollUntil { !session.turnControl.isGenerating })
             session.retry()
-            #expect(await pollUntil { await service.sentTextBlocks.count == 2 && !session.isGenerating })
+            #expect(await pollUntil { await service.sentTextBlocks.count == 2 && !session.turnControl.isGenerating })
 
             #expect(await service.sentTextBlocks == [prompt, prompt])
             #expect(contextProvider.requestCount == 2)
@@ -105,7 +105,7 @@ import Foundation
             let boundWorkspace = Self.testWorkspace()
             settings.currentWorkspace = boundWorkspace
             var telemetryEvents: [UsageTelemetryEvent] = []
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
@@ -113,11 +113,11 @@ import Foundation
                 usageTelemetryReporter: { telemetryEvents.append($0) }
             )
 
-            session.isTurnCleanupPending = true
+            session.turnControl.isTurnCleanupPending = true
             session.sendMeetingReviewShortcut()
-            #expect(!session.isGenerating)
+            #expect(!session.turnControl.isGenerating)
             #expect(await service.sentTextBlocks.isEmpty)
-            session.isTurnCleanupPending = false
+            session.turnControl.isTurnCleanupPending = false
 
             settings.currentWorkspace = boundWorkspace
             session.sendMeetingReviewShortcut()
@@ -127,7 +127,7 @@ import Foundation
             #expect(await service.sentTextBlocks.count == 1)
             #expect(telemetryEvents == [.aiChatPromptSubmitted])
             session.stop()
-            #expect(await pollUntil { !session.isGenerating })
+            #expect(await pollUntil { !session.turnControl.isGenerating })
         }
 
         @Test
@@ -136,7 +136,7 @@ import Foundation
             let settings = AppSettings()
             let workspace = Self.testWorkspace()
             settings.currentWorkspace = workspace
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "history-thread",
                 modelID: "default-model",
                 effort: "medium",
@@ -144,7 +144,7 @@ import Foundation
                 settings: settings
             )
 
-            #expect(session.messages.isEmpty)
+            #expect(session.timeline.messages.isEmpty)
             #expect(!session.showsMeetingReviewShortcut)
             #expect(!session.canSendMeetingReviewShortcut)
 

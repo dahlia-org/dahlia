@@ -13,34 +13,34 @@ import DahliaStorage
         @Test(arguments: [false, true])
         func queuedResetStaysWithItsSubmissionThroughEditingAndRemoval(removeReset: Bool) async throws {
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "Root"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Root"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = "A"
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = "A"
             session.sendDraft(mode: .queue)
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft(mode: .steer)
-            session.draft = "C"
+            session.composer.draft = "C"
             session.sendDraft(mode: .steer)
-            #expect(session.pendingManualInputs.map(\.startsFreshSession) == [false, true, false])
-            let reset = try #require(session.pendingManualInputs.first { $0.startsFreshSession })
+            #expect(session.turnControl.pendingManualInputs.map(\.startsFreshSession) == [false, true, false])
+            let reset = try #require(session.turnControl.pendingManualInputs.first { $0.startsFreshSession })
             #expect(!session.canSendPendingInput(reset))
             #expect(await service.steeredTextBlocks.isEmpty)
             session.beginEditingPendingInput(id: reset.id)
             session.savePendingInput(id: reset.id, draft: "B edited", images: [])
-            #expect(session.pendingManualInputs.first { $0.id == reset.id }?.startsFreshSession == true)
+            #expect(session.turnControl.pendingManualInputs.first { $0.id == reset.id }?.startsFreshSession == true)
             if removeReset {
                 session.removePendingInput(id: reset.id)
                 try #require(await pollUntil { await service.steeredTextBlocks.count == 1 })
-                #expect(!session.pendingManualInputs.contains { $0.startsFreshSession })
+                #expect(!session.turnControl.pendingManualInputs.contains { $0.startsFreshSession })
             } else {
                 await service.completeBlockedTurn()
-                try #require(await pollUntil { await service.freshSessionStarts.count == 2 && session.activeTurnID != nil })
+                try #require(await pollUntil { await service.freshSessionStarts.count == 2 && session.turnControl.activeTurnID != nil })
                 #expect(await service.freshSessionStarts == [false, false])
                 await service.completeBlockedTurn()
-                try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.activeTurnID != nil })
+                try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.turnControl.activeTurnID != nil })
                 #expect(await service.freshSessionStarts == [false, false, true])
                 try #require(await pollUntil { await service.steeredTextBlocks.count == 1 })
             }
@@ -51,36 +51,36 @@ import DahliaStorage
         @Test
         func idleSendNowCannotCrossAResetInEitherDirection() async throws {
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "Root"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Root"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = "A"
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = "A"
             session.sendDraft(mode: .queue)
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft(mode: .queue)
-            session.draft = "C"
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
             session.stop()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
-            let queued = session.pendingManualInputs
+            let queued = session.turnControl.pendingManualInputs
             try #require(queued.count == 3)
             #expect(session.canSendPendingInput(queued[0]))
             #expect(!session.canSendPendingInput(queued[1]))
             #expect(!session.canSendPendingInput(queued[2]))
             session.sendPendingInputNow(id: queued[2].id)
             session.sendPendingInputNow(id: queued[1].id)
-            #expect(session.pendingManualInputs == queued)
+            #expect(session.turnControl.pendingManualInputs == queued)
             #expect(await service.freshSessionStarts == [false])
             session.removePendingInput(id: queued[0].id)
             #expect(session.canSendPendingInput(queued[1]))
             #expect(!session.canSendPendingInput(queued[2]))
             session.sendPendingInputNow(id: queued[1].id)
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, true])
             await service.completeBlockedTurn()
-            try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.activeTurnID != nil })
+            try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, true, false])
             session.stop()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
@@ -89,25 +89,27 @@ import DahliaStorage
         @Test
         func newInputAfterFailureWaitsBehindTheQueuedReset() async throws {
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "A"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "A"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft(mode: .queue)
             await service.completeBlockedTurn(with: .failed(message: "Test failure"))
-            try #require(await pollUntil { !session.isGenerating && !session.isTurnCleanupPending && session.errorMessage != nil })
+            try #require(await pollUntil {
+                !session.turnControl.isGenerating && !session.turnControl.isTurnCleanupPending && session.errorMessage != nil
+            })
             try #require(session.errorMessage != nil)
-            session.draft = "C"
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
-            #expect(session.pendingManualInputs.map(\.text) == ["B", "C"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["B", "C"])
             #expect(await service.freshSessionStarts == [false])
             session.retry()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, false])
             await service.completeBlockedTurn()
-            try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.activeTurnID != nil })
+            try #require(await pollUntil { await service.freshSessionStarts.count == 3 && session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, false, true])
             session.stop()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
@@ -116,32 +118,32 @@ import DahliaStorage
         @Test(arguments: [false, true])
         func skippingRepeatedFailurePreservesResetAndFollowingQueue(paused: Bool) async throws {
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "A"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "A"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft(mode: .queue)
             await service.completeBlockedTurn(with: .failed(message: "Test failure"))
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
-            session.draft = "C"
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
             await service.failNextTurn(with: .invalidProtocolResponse)
             session.retry()
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
             #expect(await service.sentTextBlocks == [["A"], ["A"]])
-            #expect(session.pendingManualInputs.map(\.text) == ["B", "C"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["B", "C"])
             if paused { session.stop() }
             #expect(session.canSkipFailedSubmission)
             session.skipFailedSubmissionAndResumeQueue()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             #expect(session.errorMessage == nil)
             #expect(!session.canSkipFailedSubmission)
             #expect(await service.freshSessionStarts == [false, false, true])
-            #expect(session.pendingManualInputs.map(\.text) == ["C"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["C"])
             await service.completeBlockedTurn()
-            try #require(await pollUntil { await service.freshSessionStarts.count == 4 && session.activeTurnID != nil })
+            try #require(await pollUntil { await service.freshSessionStarts.count == 4 && session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, false, true, false])
             #expect(await service.sentTextBlocks == [["A"], ["A"], ["B"], ["C"]])
             session.stop()
@@ -153,48 +155,48 @@ import DahliaStorage
             let service = TestChatService(
                 mode: .failThenComplete, commitsFreshSessionBeforeFailure: committed, delaysFreshSessionStart: true
             )
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft()
             try #require(await pollUntil { await service.isSendWaiting })
-            session.draft = "C"
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
             await service.resumeDelayedSend()
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
-            let next = try #require(session.pendingManualInputs.first)
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
+            let next = try #require(session.turnControl.pendingManualInputs.first)
             if editingNext { session.beginEditingPendingInput(id: next.id) }
             session.skipFailedSubmissionAndResumeQueue()
             if editingNext {
-                #expect(!session.isGenerating)
-                #expect(session.pendingManualInputs.first?.startsFreshSession == !committed)
+                #expect(!session.turnControl.isGenerating)
+                #expect(session.turnControl.pendingManualInputs.first?.startsFreshSession == !committed)
                 session.savePendingInput(id: next.id, draft: "C edited", images: [])
             }
             try #require(await pollUntil { await service.freshSessionStarts.count == 2 && !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [true, !committed])
             #expect(await service.sentTextBlocks == [["B"], [editingNext ? "C edited" : "C"]])
-            #expect(!session.startsFreshSession)
+            #expect(!session.composer.startsFreshSession)
         }
 
         @Test
         func newInputsAfterFailedResetWaitForExplicitRecovery() async throws {
             let service = TestChatService(mode: .failThenComplete)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft()
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
-            session.draft = "C"
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
-            session.draft = "D"
+            session.composer.draft = "D"
             session.sendDraft(mode: .queue)
-            #expect(session.pendingManualInputs.map(\.text) == ["C", "D"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["C", "D"])
             #expect(await service.freshSessionStarts == [true])
             #expect(session.canSkipFailedSubmission)
             session.skipFailedSubmissionAndResumeQueue()
@@ -206,20 +208,20 @@ import DahliaStorage
         @Test(arguments: [false, true], [false, true])
         func modelRefreshKeepsFailedResetBlocked(retry: Bool, queuedBeforeFailure: Bool) async throws {
             let service = TestChatService(mode: .failThenComplete, delaysFreshSessionStart: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft()
             try #require(await pollUntil { await service.isSendWaiting })
             if queuedBeforeFailure {
-                session.draft = "C"
+                session.composer.draft = "C"
                 session.sendDraft(mode: .queue)
             }
             await service.resumeDelayedSend()
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
             let failureMessage = try #require(session.errorMessage)
             await session.prepare(forceRefresh: true)
             #expect(session.errorMessage == failureMessage)
@@ -227,17 +229,17 @@ import DahliaStorage
             session.errorMessage = nil
             #expect(session.errorMessage == failureMessage)
             if !queuedBeforeFailure {
-                session.draft = "C"
+                session.composer.draft = "C"
                 session.sendDraft(mode: .queue)
             }
-            session.draft = "D"
+            session.composer.draft = "D"
             session.sendDraft(mode: .queue)
-            let next = try #require(session.pendingManualInputs.first)
+            let next = try #require(session.turnControl.pendingManualInputs.first)
             #expect(!session.canSendPendingInput(next))
             session.sendPendingInputNow(id: next.id)
             session.resumeQueue()
             session.processPendingInputIfPossible()
-            #expect(session.pendingManualInputs.map(\.text) == ["C", "D"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["C", "D"])
             #expect(await service.freshSessionStarts == [true])
             #expect(session.canSkipFailedSubmission)
             if retry {
@@ -255,22 +257,22 @@ import DahliaStorage
         @Test(arguments: ["/mcp", "Queued question"])
         func modelRefreshRestoresOrdinaryQueueOrdering(queuedText: String) async throws {
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "A"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "A"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = queuedText
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = queuedText
             session.sendDraft(mode: .queue)
             await service.completeBlockedTurn(with: .failed(message: "Test failure"))
-            try #require(await pollUntil { !session.isGenerating && session.errorMessage != nil })
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
             await session.prepare(forceRefresh: true)
             #expect(session.errorMessage == nil)
-            session.draft = "C"
+            session.composer.draft = "C"
             session.sendDraft(mode: .queue)
-            try #require(await pollUntil { await service.sentTextBlocks.count == 2 && session.activeTurnID != nil })
+            try #require(await pollUntil { await service.sentTextBlocks.count == 2 && session.turnControl.activeTurnID != nil })
             #expect(await service.sentTextBlocks == [["A"], [queuedText]])
             await service.completeBlockedTurn()
-            try #require(await pollUntil { await service.sentTextBlocks.count == 3 && session.activeTurnID != nil })
+            try #require(await pollUntil { await service.sentTextBlocks.count == 3 && session.turnControl.activeTurnID != nil })
             #expect(await service.sentTextBlocks == [["A"], [queuedText], ["C"]])
             #expect(await service.freshSessionStarts == [false, false, false])
             session.stop()
@@ -280,14 +282,14 @@ import DahliaStorage
         @Test
         func skipWithoutAFailedSubmissionDoesNotClearAnUnrelatedError() async {
             let service = TestChatService(mode: .complete)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
             let input = ChatManualSubmission(text: "Queued", images: [])
-            session.pendingManualInputs = [input]
+            session.turnControl.pendingManualInputs = [input]
             session.errorMessage = "Connection error"
             #expect(!session.canSkipFailedSubmission)
             session.skipFailedSubmissionAndResumeQueue()
             #expect(session.errorMessage == "Connection error")
-            #expect(session.pendingManualInputs == [input])
+            #expect(session.turnControl.pendingManualInputs == [input])
             #expect(await service.sentTextBlocks.isEmpty)
         }
 
@@ -296,24 +298,24 @@ import DahliaStorage
             let service = TestChatService(
                 mode: .blockBeforeOutput, commitsFreshSessionBeforeFailure: committed, delaysFreshSessionStart: true
             )
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
-            session.draft = "Root"
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Root"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             session.armFreshSession()
-            session.draft = "B"
+            session.composer.draft = "B"
             session.sendDraft(mode: .queue)
             await service.completeBlockedTurn()
             try #require(await pollUntil { await service.isSendWaiting })
             session.stop()
             await service.resumeDelayedSend()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
-            let queued = try #require(session.pendingManualInputs.first)
+            let queued = try #require(session.turnControl.pendingManualInputs.first)
             #expect(queued.text == "B")
             #expect(queued.startsFreshSession == !committed)
-            #expect(!session.startsFreshSession)
+            #expect(!session.composer.startsFreshSession)
             session.resumeQueue()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
             #expect(await service.freshSessionStarts == [false, true, !committed])
             session.stop()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
@@ -322,17 +324,17 @@ import DahliaStorage
         @Test
         func committedResetFailureRetriesWithoutAnotherReset() async throws {
             let service = TestChatService(mode: .failThenComplete, commitsFreshSessionBeforeFailure: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             session.armFreshSession()
-            session.draft = "Fresh question"
+            session.composer.draft = "Fresh question"
             session.sendDraft()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(session.errorMessage != nil)
-            #expect(!session.startsFreshSession)
-            #expect(session.lastManualSubmission?.startsFreshSession == false)
+            #expect(!session.composer.startsFreshSession)
+            #expect(session.turnControl.lastManualSubmission?.startsFreshSession == false)
             session.retry()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [true, false])
@@ -341,19 +343,19 @@ import DahliaStorage
         @Test
         func retryOfAnEarlierSubmissionDoesNotConsumeLaterArming() async throws {
             let service = TestChatService(mode: .failThenComplete)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
-            session.draft = "A"
+            session.composer.draft = "A"
             session.sendDraft()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             session.armFreshSession()
             session.retry()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [false, false])
-            #expect(session.startsFreshSession)
-            session.draft = "B"
+            #expect(session.composer.startsFreshSession)
+            session.composer.draft = "B"
             session.sendDraft()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [false, false, true])
@@ -362,26 +364,26 @@ import DahliaStorage
         @Test(arguments: ["image", "meeting", "thread"])
         func typedClearPreservesAttachmentsForTheNextMessage(attachment: String) async {
             let service = ImageChatService(supportsImages: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             await session.prepare()
             switch attachment {
-            case "image": session.attachedImages = [ChatImageAttachment(data: Data([1]), mimeType: "image/png")]
-            case "meeting": session.selectedMeetingReferenceIDs = [.v7()]
-            default: session.selectedThreadReferences = [ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)]
+            case "image": session.composer.attachedImages = [ChatImageAttachment(data: Data([1]), mimeType: "image/png")]
+            case "meeting": session.composer.selectedMeetingReferenceIDs = [.v7()]
+            default: session.composer.selectedThreadReferences = [ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)]
             }
-            let images = session.attachedImages
-            let meetings = session.selectedMeetingReferenceIDs
-            let threads = session.selectedThreadReferences
-            session.draft = "/clear"
+            let images = session.composer.attachedImages
+            let meetings = session.composer.selectedMeetingReferenceIDs
+            let threads = session.composer.selectedThreadReferences
+            session.composer.draft = "/clear"
             session.sendDraft()
-            #expect(session.startsFreshSession && session.draft.isEmpty)
-            #expect(!session.isGenerating)
-            #expect(session.attachedImages == images)
-            #expect(session.selectedMeetingReferenceIDs == meetings)
-            #expect(session.selectedThreadReferences == threads)
+            #expect(session.composer.startsFreshSession && session.composer.draft.isEmpty)
+            #expect(!session.turnControl.isGenerating)
+            #expect(session.composer.attachedImages == images)
+            #expect(session.composer.selectedMeetingReferenceIDs == meetings)
+            #expect(session.composer.selectedThreadReferences == threads)
             #expect(await service.sentInputs.isEmpty)
         }
 
@@ -394,24 +396,24 @@ import DahliaStorage
                 createdAt: .now, lastOpenedAt: .now
             )
             let contextProvider = TestChatContextProvider(shouldBlock: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: settings, contextProvider: contextProvider
             )
-            session.draft = "Already submitted"
+            session.composer.draft = "Already submitted"
             session.sendDraft()
             try #require(await pollUntil { contextProvider.requestCount == 1 })
             session.armFreshSession()
             contextProvider.resume()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [false])
-            #expect(session.startsFreshSession)
+            #expect(session.composer.startsFreshSession)
 
-            session.draft = "Next submission"
+            session.composer.draft = "Next submission"
             session.sendDraft()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [false, true])
-            #expect(!session.startsFreshSession)
+            #expect(!session.composer.startsFreshSession)
         }
 
         @Test(arguments: [false, true])
@@ -423,15 +425,15 @@ import DahliaStorage
                 createdAt: .now, lastOpenedAt: .now
             )
             let contextProvider = TestChatContextProvider(shouldBlock: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: settings, contextProvider: contextProvider
             )
             session.armFreshSession()
-            session.draft = "Fresh question"
+            session.composer.draft = "Fresh question"
             session.sendDraft()
-            #expect(!session.startsFreshSession)
-            #expect(session.preparingUserMessage?.startsFreshSession == true)
+            #expect(!session.composer.startsFreshSession)
+            #expect(session.timeline.preparingUserMessage?.startsFreshSession == true)
             try #require(await pollUntil { contextProvider.requestCount == 1 })
             if cancel {
                 session.stop()
@@ -440,8 +442,8 @@ import DahliaStorage
             }
             contextProvider.resume()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
-            #expect(session.startsFreshSession == cancel)
-            if !cancel { #expect(session.lastManualSubmission?.startsFreshSession == true) }
+            #expect(session.composer.startsFreshSession == cancel)
+            if !cancel { #expect(session.turnControl.lastManualSubmission?.startsFreshSession == true) }
             #expect(await service.freshSessionStarts.isEmpty)
 
             contextProvider.error = nil
@@ -452,53 +454,53 @@ import DahliaStorage
             }
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [true])
-            #expect(!session.startsFreshSession)
+            #expect(!session.composer.startsFreshSession)
         }
 
         @Test
         func cancellingAnAcceptedFreshTurnDoesNotRearmIt() async throws {
             let service = TestChatService(mode: .delayTurnHandleIgnoringCancellation)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1", messages: [ChatMessage(role: .assistant, text: "Earlier answer")],
                 service: service, settings: TestChatFixtures.appSettings()
             )
             session.armFreshSession()
-            session.draft = "Fresh question"
+            session.composer.draft = "Fresh question"
             session.sendDraft()
             try #require(await pollUntil { await service.isSendWaiting })
             session.stop()
             await service.resumeDelayedSend()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [true])
-            #expect(!session.startsFreshSession)
+            #expect(!session.composer.startsFreshSession)
         }
 
         @Test
         func clearArmsTheNextTurnWithoutReachingPiAndCanBeUndone() async throws {
             let service = TestChatService(mode: .complete)
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
             #expect(!session.canStartFreshSession)
-            session.draft = "Hello"
+            session.composer.draft = "Hello"
             session.sendDraft()
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.canStartFreshSession })
             #expect(try await session.slashCommands().first?.name == "clear")
 
-            session.draft = "/clear"
+            session.composer.draft = "/clear"
             session.sendDraft()
-            #expect(session.startsFreshSession && session.draft.isEmpty)
-            session.startsFreshSession = false
+            #expect(session.composer.startsFreshSession && session.composer.draft.isEmpty)
+            session.composer.startsFreshSession = false
             // Choosing the suggestion arms it from the partial query, with nothing to send.
-            session.draft = "/cle"
+            session.composer.draft = "/cle"
             session.armFreshSession()
-            #expect(session.startsFreshSession && session.draft.isEmpty)
+            #expect(session.composer.startsFreshSession && session.composer.draft.isEmpty)
             #expect(await service.sentTextBlocks.count == 1)
 
-            session.draft = "Next"
+            session.composer.draft = "Next"
             session.sendDraft()
             try #require(await pollUntil { await service.freshSessionStarts.count == 2 && !session.hasPendingGenerationWork })
             #expect(await service.freshSessionStarts == [false, true])
-            #expect(!session.startsFreshSession)
-            #expect(session.messages.filter { $0.role == .user }.map(\.startsFreshSession) == [false, true])
+            #expect(!session.composer.startsFreshSession)
+            #expect(session.timeline.messages.filter { $0.role == .user }.map(\.startsFreshSession) == [false, true])
         }
 
         @Test
@@ -506,15 +508,15 @@ import DahliaStorage
             let settings = TestChatFixtures.appSettings()
             settings.chatDeliveryMode = .steer
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: settings)
-            session.draft = "Start"
+            let session = ChatSessionController(service: service, settings: settings)
+            session.composer.draft = "Start"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = "/clear"
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = "/clear"
             session.sendDraft()
-            session.draft = "Follow-up"
+            session.composer.draft = "Follow-up"
             session.sendDraft()
-            #expect(session.pendingManualInputs.map(\.text) == ["Follow-up"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["Follow-up"])
             await service.completeBlockedTurn()
             try #require(await pollUntil { await service.freshSessionStarts.count == 2 })
             #expect(await service.steeredTextBlocks.isEmpty)

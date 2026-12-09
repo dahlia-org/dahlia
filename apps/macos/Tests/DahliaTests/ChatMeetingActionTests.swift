@@ -23,7 +23,7 @@ import DahliaStorage
                 workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dataStore
             ))
             let session = coordinator.dockedSession
-            if !failsBeforeMount { #expect(session.isGenerating) }
+            if !failsBeforeMount { #expect(session.turnControl.isGenerating) }
             try #require(await pollUntil { await service.modelsWaitingCount == 1 })
             let backgroundListings = await service.modelListings
             if failsBeforeMount {
@@ -40,7 +40,7 @@ import DahliaStorage
             try #require(await pollUntil { !session.hasPendingGenerationWork })
             await service.resumeDelayedModels()
             await attachment.value
-            #expect(!session.models.isEmpty)
+            #expect(!session.composer.models.isEmpty)
             #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
             #expect(session.hasRetryableSubmission)
             #expect(await service.sentTextBlocks.isEmpty)
@@ -54,11 +54,11 @@ import DahliaStorage
             settings.currentWorkspace = workspace("Live window")
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let previous = coordinator.dockedSession
-            previous.draft = "Keep streaming"
+            previous.composer.draft = "Keep streaming"
             previous.sendDraft()
             try #require(await pollUntil { await service.isSendWaiting })
             #expect(previous.backendThreadID != nil)
-            #expect(previous.messages.isEmpty)
+            #expect(previous.timeline.messages.isEmpty)
             #expect(coordinator.sendInNewDockedChat("Create Canvas") == previous.id)
             coordinator.dockedSession.stop()
 
@@ -72,13 +72,13 @@ import DahliaStorage
                 return await service.isLoadWaiting
             })
             await service.resumeDelayedSend()
-            try #require(await pollUntil { previous.activeTurnID != nil })
+            try #require(await pollUntil { previous.turnControl.activeTurnID != nil })
             // Force an already-started history restore to finish after live rows have been published.
             if await service.isLoadWaiting { await service.resumeDelayedLoad() }
             await attachment.value
             await service.yieldBlockedEvent(.delta(itemID: "item-1", text: "Still streaming"))
-            #expect(await pollUntil { previous.messages.contains { $0.role == .assistant && $0.text.contains("Still streaming") } })
-            #expect(previous.messages.filter { $0.role == .user }.map(\.text) == ["Keep streaming"])
+            #expect(await pollUntil { previous.timeline.messages.contains { $0.role == .assistant && $0.text.contains("Still streaming") } })
+            #expect(previous.timeline.messages.filter { $0.role == .user }.map(\.text) == ["Keep streaming"])
             #expect(await service.resumedThreadIDs.isEmpty)
             previous.stop()
             try #require(await pollUntil { !previous.hasPendingGenerationWork })
@@ -94,15 +94,15 @@ import DahliaStorage
             let previous = coordinator.dockedSession
             let image = ChatImageAttachment(data: Data([1]), mimeType: "image/png")
             switch content {
-            case "text": previous.draft = "Unsent work"
-            case "image": previous.attachedImages = [image]
-            case "meeting": previous.selectedMeetingReferenceIDs = [.v7()]
+            case "text": previous.composer.draft = "Unsent work"
+            case "image": previous.composer.attachedImages = [image]
+            case "meeting": previous.composer.selectedMeetingReferenceIDs = [.v7()]
             case "thread":
-                previous.selectedThreadReferences = [ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)]
-            case "preparingImage": previous.pendingImagePreparationCount = 1
+                previous.composer.selectedThreadReferences = [ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)]
+            case "preparingImage": previous.composer.pendingImagePreparationCount = 1
             default:
-                previous.isQueuePaused = true
-                previous.pendingManualInputs = [ChatManualSubmission(text: "Queued work", images: [])]
+                previous.turnControl.isQueuePaused = true
+                previous.turnControl.pendingManualInputs = [ChatManualSubmission(text: "Queued work", images: [])]
             }
             #expect(previous.backendThreadID == nil)
 
@@ -112,17 +112,18 @@ import DahliaStorage
             #expect(coordinator.detachedSessionIDs.contains(previous.id))
             #expect(coordinator.session(for: previous.id) === previous)
             #expect(coordinator.dockedSessionID != previous.id)
-            #expect(!previous.isReleased)
-            #expect(previous.hasComposerContent || previous.pendingImagePreparationCount > 0 || !previous.pendingManualInputs.isEmpty)
-            if content == "text" { #expect(previous.draft == "Unsent work") }
-            if content == "image" { #expect(previous.attachedImages == [image]) }
+            #expect(!previous.turnControl.isReleased)
+            #expect(previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0 || !previous.turnControl
+                .pendingManualInputs.isEmpty)
+            if content == "text" { #expect(previous.composer.draft == "Unsent work") }
+            if content == "image" { #expect(previous.composer.attachedImages == [image]) }
             try #require(await pollUntil { !coordinator.dockedSession.hasPendingGenerationWork })
 
             // Closing a view intentionally keeps recoverable queued input alive until it is handled.
-            previous.pendingManualInputs.removeAll()
+            previous.turnControl.pendingManualInputs.removeAll()
             coordinator.detachedWindowClosed(sessionID: previous.id)
             #expect(coordinator.session(for: previous.id) == nil)
-            #expect(previous.isReleased)
+            #expect(previous.turnControl.isReleased)
         }
 
         @Test(arguments: [false, true])

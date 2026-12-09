@@ -3,15 +3,15 @@ import DahliaDomain
 import DahliaFoundation
 import Foundation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func acceptedImageCandidates<Item>(from items: [Item]) -> [Item] {
         let availableSlots = max(
             0,
-            Self.maximumAttachedImages - attachedImages.count - pendingImagePreparationCount
+            Self.maximumAttachedImages - composer.attachedImages.count - composer.pendingImagePreparationCount
         )
         let acceptedItems = Array(items.prefix(availableSlots))
         if acceptedItems.count < items.count {
-            noticeMessage = L10n.chatImageLimitReached(Self.maximumAttachedImages)
+            turnControl.noticeMessage = L10n.chatImageLimitReached(Self.maximumAttachedImages)
         }
         return acceptedItems
     }
@@ -35,40 +35,40 @@ package extension ChatSessionModel {
         queuedSubmission: ChatManualSubmission? = nil
     ) {
         guard isBoundToCurrentAccount,
-              !isRestoring,
-              !needsRestore,
-              !isGenerating,
-              !isTurnCleanupPending,
+              !turnControl.isRestoring,
+              !turnControl.needsRestore,
+              !turnControl.isGenerating,
+              !turnControl.isTurnCleanupPending,
               text.nilIfBlank != nil || !images.isEmpty else { return }
         if let message = compactImageValidationMessage(text: text, hasImages: !images.isEmpty) {
-            noticeMessage = message
+            turnControl.noticeMessage = message
             return
         }
-        guard images.isEmpty || models.isEmpty || selectedModelSupportsImages else {
-            noticeMessage = L10n.chatModelDoesNotSupportImages
+        guard images.isEmpty || composer.models.isEmpty || composer.selectedModelSupportsImages else {
+            turnControl.noticeMessage = L10n.chatModelDoesNotSupportImages
             return
         }
         prepareFailureStateForSubmission()
         let input = queuedSubmission ?? ChatManualSubmission(
-            startsFreshSession: freshSession ?? startsFreshSession, text: text, images: images,
+            startsFreshSession: freshSession ?? composer.startsFreshSession, text: text, images: images,
             composerSnapshot: composerSnapshot, includesCurrentContext: includesCurrentContext,
             meetingTarget: meetingTarget
         )
-        preparingSubmission = (input: input, fromQueue: queuedSubmission != nil)
-        isGenerating = true
-        isPreparingTurn = true
-        isAwaitingTurnOutput = false
-        preparingManualComposerSnapshot = composerSnapshot
-        preparingUserMessage = ChatMessage(role: .user, text: text, images: images, timestamp: .now)
-        preparingUserMessage?.startsFreshSession = input.startsFreshSession
-        if freshSession == nil { startsFreshSession = false }
-        clearComposer(ifMatching: composerSnapshot)
+        turnControl.preparingSubmission = (input: input, fromQueue: queuedSubmission != nil)
+        turnControl.isGenerating = true
+        turnControl.isPreparingTurn = true
+        turnControl.isAwaitingTurnOutput = false
+        turnControl.preparingManualComposerSnapshot = composerSnapshot
+        timeline.preparingUserMessage = ChatMessage(role: .user, text: text, images: images, timestamp: .now)
+        timeline.preparingUserMessage?.startsFreshSession = input.startsFreshSession
+        if freshSession == nil { composer.startsFreshSession = false }
+        composer.clearComposer(ifMatching: composerSnapshot)
         errorMessage = nil
         let submissionID = UUID.v7()
-        activeSubmissionID = submissionID
-        let approvalMethod = selectedApprovalMethod
+        turnControl.activeSubmissionID = submissionID
+        let approvalMethod = approval.selectedApprovalMethod
 
-        turnTask = Task { [weak self] in
+        turnControl.turnTask = Task { [weak self] in
             await self?.resolveContextAndRunTurn(
                 text: text,
                 images: images,
@@ -115,7 +115,7 @@ package extension ChatSessionModel {
         } catch is CancellationError {
             return
         } catch {
-            guard activeSubmissionID == submissionID else { return }
+            guard turnControl.activeSubmissionID == submissionID else { return }
             errorMessage = error.localizedDescription
             recordFailedSubmission(
                 text: text,
@@ -125,8 +125,8 @@ package extension ChatSessionModel {
             )
             return
         }
-        guard !isReleased, isBoundToCurrentAccount else { return }
-        preparingUserMessage?.context = context
+        guard !turnControl.isReleased, isBoundToCurrentAccount else { return }
+        timeline.preparingUserMessage?.context = context
         let responseID = "pending-\(UUID.v7().uuidString)"
 
         _ = await runTurn(
@@ -142,49 +142,26 @@ package extension ChatSessionModel {
     }
 
     func enqueueManualInput(_ submission: ChatManualSubmission) {
-        lastSubmittedText = submission.text
-        lastManualSubmission = submission
+        turnControl.lastSubmittedText = submission.text
+        turnControl.lastManualSubmission = submission
         var queued = submission
         if submission.deliveryMode == .queue || submission.text.hasPrefix("/") || submission.startsFreshSession {
-            clearComposer(ifMatching: submission.composerSnapshot)
+            composer.clearComposer(ifMatching: submission.composerSnapshot)
             queued.clearsComposerOnDelivery = false
         }
-        pendingManualInputs.append(queued)
+        turnControl.pendingManualInputs.append(queued)
         processPendingInputIfPossible()
     }
 
-    var serializedComposerText: String {
-        let text = ChatMeetingReference.serializedText(referenceIDs: selectedMeetingReferenceIDs, draft: draft)
-        let references = selectedThreadReferences.map { "thread:" + $0.id }.joined(separator: " ")
-        guard !references.isEmpty else { return text }
-        return draft.hasPrefix("/") ? [text, references].joined(separator: " ") : [references, text].filter { !$0.isEmpty }.joined(separator: " ")
-    }
-
-    func clearComposer(ifMatching snapshot: ChatComposerSnapshot?) {
-        guard let snapshot else { return }
-        if draft == snapshot.draft {
-            draft = ""
-        }
-        if selectedMeetingReferenceIDs == snapshot.referenceIDs {
-            selectedMeetingReferenceIDs = []
-        }
-        if selectedThreadReferences.map(\.id) == snapshot.threadReferenceIDs {
-            selectedThreadReferences = []
-        }
-        if attachedImages == snapshot.images {
-            attachedImages = []
-        }
-    }
-
     func retryManualSubmission(_ submission: ChatManualSubmission) {
-        let currentText = serializedComposerText
+        let currentText = composer.serializedComposerText
         let composerSnapshot: ChatComposerSnapshot? = if currentText == submission.text,
-                                                         attachedImages == submission.images {
+                                                         composer.attachedImages == submission.images {
             ChatComposerSnapshot(
-                draft: draft,
-                referenceIDs: selectedMeetingReferenceIDs,
-                images: attachedImages,
-                threadReferences: selectedThreadReferences
+                draft: composer.draft,
+                referenceIDs: composer.selectedMeetingReferenceIDs,
+                images: composer.attachedImages,
+                threadReferences: composer.selectedThreadReferences
             )
         } else {
             nil

@@ -19,20 +19,20 @@ import DahliaStorage
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            let session = ChatSessionModel(backendThreadID: "thread-1", service: service, settings: settings)
+            let session = ChatSessionController(backendThreadID: "thread-1", service: service, settings: settings)
             await session.restore()
-            #expect(await pollUntil { @MainActor in session.isReadOnly && session.isGenerating })
-            #expect(session.isReadOnly && session.isGenerating)
-            session.draft = "Must not send"
+            #expect(await pollUntil { @MainActor in session.isReadOnly && session.turnControl.isGenerating })
+            #expect(session.isReadOnly && session.turnControl.isGenerating)
+            session.composer.draft = "Must not send"
             session.sendDraft()
             #expect(!session.canSend)
             #expect(await service.sentTextBlocks.isEmpty)
             session.stop()
-            #expect(await pollUntil { @MainActor in !session.isGenerating })
+            #expect(await pollUntil { @MainActor in !session.turnControl.isGenerating })
             #expect(await pollUntil { await service.interruptCount == 1 })
             #expect(await service.interruptCount == 1)
-            #expect(!session.isGenerating)
-            #expect(session.messages.contains { $0.text == "Saved partial" })
+            #expect(!session.turnControl.isGenerating)
+            #expect(session.timeline.messages.contains { $0.text == "Saved partial" })
         }
 
     }

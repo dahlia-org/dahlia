@@ -2,7 +2,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatConfigurationPanel: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     @Binding var showsModels: Bool
 
     package var body: some View {
@@ -25,7 +25,7 @@ package struct ChatConfigurationPanel: View {
                     ForEach(effortLevels) { effort in
                         ChatConfigurationRow(
                             title: effort.displayName,
-                            isSelected: effort.reasoningEffort == session.selectedEffort,
+                            isSelected: effort.reasoningEffort == session.composer.selectedEffort,
                             isEnabled: supportedEfforts.contains(effort.reasoningEffort),
                             action: { session.selectEffort(effort.reasoningEffort) }
                         )
@@ -55,13 +55,13 @@ package struct ChatConfigurationPanel: View {
     }
 
     private var supportedEfforts: Set<String> {
-        Set(session.effortOptions.map(\.reasoningEffort))
+        Set(session.composer.effortOptions.map(\.reasoningEffort))
     }
 
     /// Pi's levels, then any other level the model offers.
     private var effortLevels: [ReasoningEffortOption] {
         ChatDesign.reasoningEfforts.map { ReasoningEffortOption(reasoningEffort: $0, description: "") }
-            + session.effortOptions.filter { !ChatDesign.reasoningEfforts.contains($0.reasoningEffort) }
+            + session.composer.effortOptions.filter { !ChatDesign.reasoningEfforts.contains($0.reasoningEffort) }
     }
 
     private var panelHeight: CGFloat {
@@ -69,8 +69,8 @@ package struct ChatConfigurationPanel: View {
     }
 
     private var selectedModelName: String {
-        session.models.first(where: { $0.model == session.selectedModelID })?.displayName
-            ?? session.selectedModelID
+        session.composer.models.first(where: { $0.model == session.composer.selectedModelID })?.displayName
+            ?? session.composer.selectedModelID
     }
 
     private func toggleModels() {

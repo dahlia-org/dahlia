@@ -4,72 +4,72 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func apply(
         _ event: ChatTurnEvent,
         accumulator: ChatTurnAccumulator,
         updateLimiter: ChatStreamingUpdateLimiter
     ) {
-        if event.terminalCompletion != nil { toolActivity = nil }
+        if event.terminalCompletion != nil { turnControl.toolActivity = nil }
         switch event {
         case let .started(turnID):
-            activeTurnID = turnID
-            noticeMessage = nil
-            mcpServersNeedingSignIn = []
-            if isStopRequested, let backendThreadID {
+            turnControl.activeTurnID = turnID
+            turnControl.noticeMessage = nil
+            turnControl.mcpServersNeedingSignIn = []
+            if turnControl.isStopRequested, let backendThreadID {
                 Task { await service.interrupt(threadID: backendThreadID, turnID: turnID) }
             }
             processPendingInputIfPossible()
         case let .delta(itemID, text):
             markResponseAfterTools()
-            if toolActivity != nil { toolActivity = nil }
+            if turnControl.toolActivity != nil { turnControl.toolActivity = nil }
             accumulator.appendResponseDelta(itemID: itemID, text: text)
-            publishStreamingOutput(itemID: itemID, using: updateLimiter)
+            turnControl.publishStreamingOutput(itemID: itemID, using: updateLimiter)
         case let .completed(itemID?, text):
             markResponseAfterTools()
-            if toolActivity != nil { toolActivity = nil }
+            if turnControl.toolActivity != nil { turnControl.toolActivity = nil }
             accumulator.completeResponse(itemID: itemID, text: text)
-            completeStreamingOutput(itemID: itemID, using: updateLimiter)
+            turnControl.completeStreamingOutput(itemID: itemID, using: updateLimiter)
         case .completed(itemID: nil, text: _), .interrupted:
             updateLimiter.submit(force: true)
-            activeOutputItemIDs.removeAll()
-            isAwaitingTurnOutput = false
-            activeTurnID = nil
+            turnControl.activeOutputItemIDs.removeAll()
+            turnControl.isAwaitingTurnOutput = false
+            turnControl.activeTurnID = nil
         case let .reasoningDelta(itemID, summaryIndex, text):
             accumulator.appendReasoningDelta(itemID: itemID, summaryIndex: summaryIndex, text: text)
-            publishStreamingOutput(itemID: itemID, using: updateLimiter)
+            turnControl.publishStreamingOutput(itemID: itemID, using: updateLimiter)
         case let .reasoningCompleted(itemID, text):
             accumulator.completeReasoning(itemID: itemID, text: text)
-            completeStreamingOutput(itemID: itemID, using: updateLimiter)
+            turnControl.completeStreamingOutput(itemID: itemID, using: updateLimiter)
         case let .toolActivity(activity):
-            toolActivity = activity
+            turnControl.toolActivity = activity
             recordToolActivity(activity)
         case let .approvalRequested(request):
             updateLimiter.submit(force: true)
-            if !pendingApprovals.contains(where: { $0.id == request.id }) {
-                pendingApprovals.append(request)
-                if pendingApprovals.count == 1 {
-                    approvalDecisionReadyID = request.id
+            if !approval.pendingApprovals.contains(where: { $0.id == request.id }) {
+                approval.pendingApprovals.append(request)
+                if approval.pendingApprovals.count == 1 {
+                    approval.approvalDecisionReadyID = request.id
                 }
             }
         case let .userInputRequested(request):
-            pendingUserInput = request
+            approval.pendingUserInput = request
         case let .approvalResolved(id):
-            resolvePendingApproval(id)
-            resolvePendingUserInput(id)
+            approval.resolvePendingApproval(id)
+            approval.resolvePendingUserInput(id)
         case let .failed(message):
             errorMessage = PiRuntimeError.turnFailed(message).localizedDescription
             updateLimiter.submit(force: true)
-            activeOutputItemIDs.removeAll()
-            isAwaitingTurnOutput = false
-            activeTurnID = nil
+            turnControl.activeOutputItemIDs.removeAll()
+            turnControl.isAwaitingTurnOutput = false
+            turnControl.activeTurnID = nil
         case let .mcpSignInRequired(servers):
-            mcpServersNeedingSignIn = servers
+            turnControl.mcpServersNeedingSignIn = servers
         case let .notice(message, level):
             insertBeforeActiveResponse(ChatMessage(role: .notice(level), text: message))
         case .compactionStarted:
-            isCompacting = true
-            insertBeforeActiveResponse(ChatMessage(role: .compaction(nil), text: "", runID: activeTurnHandleID))
+            turnControl.isCompacting = true
+            insertBeforeActiveResponse(ChatMessage(role: .compaction(nil), text: "", runID: turnControl.activeTurnHandleID))
         case let .compactionEnded(compaction):
             endCompaction(compaction)
         }
@@ -77,104 +77,71 @@ package extension ChatSessionModel {
 
     /// The progress row becomes the result, or goes away when the compaction failed or was stopped.
     func endCompaction(_ compaction: ChatCompaction?) {
-        isCompacting = false
-        guard let index = messages.lastIndex(where: { $0.role == .compaction(nil) }) else { return }
+        turnControl.isCompacting = false
+        guard let index = timeline.messages.lastIndex(where: { $0.role == .compaction(nil) }) else { return }
         if let compaction {
-            messages[index] = ChatMessage(
-                id: messages[index].id, role: .compaction(compaction), text: "", runID: messages[index].runID, timestamp: .now
+            timeline.messages[index] = ChatMessage(
+                id: timeline.messages[index].id, role: .compaction(compaction), text: "", runID: timeline.messages[index].runID, timestamp: .now
             )
         } else {
-            messages.remove(at: index)
+            timeline.messages.remove(at: index)
         }
     }
 
     func insertBeforeActiveResponse(_ notice: ChatMessage) {
-        if let index = messages.firstIndex(where: {
-            $0.id == activeResponseID && $0.text.isEmpty && $0.reasoning.isEmpty
+        if let index = timeline.messages.firstIndex(where: {
+            $0.id == turnControl.activeResponseID && $0.text.isEmpty && $0.reasoning.isEmpty
         }) {
-            messages.insert(notice, at: index)
+            timeline.messages.insert(notice, at: index)
         } else {
-            messages.append(notice)
+            timeline.messages.append(notice)
         }
     }
 
     /// `keepingSelection` is for following a run this view did not start: the model and effort stay as the user left them.
     func apply(_ thread: ChatThread, preservingPendingMessages: Bool = false, keepingSelection: Bool = false) {
-        historySynchronizationGeneration += 1
+        timeline.historySynchronizationGeneration += 1
         backendThreadID = thread.id
         parentThread = thread.parentThread
         intakeContext = thread.intakeContext
         isReadOnly = thread.isReadOnly
         title = thread.title
         if !preservingPendingMessages {
-            messages = thread.messages
-            lastLoadedItemSeq = thread.lastItemSeq
-            earlierMessagesCursor = thread.earlierMessagesCursor
-            earlierMessagesError = nil
+            timeline.messages = thread.messages
+            timeline.lastLoadedItemSeq = thread.lastItemSeq
+            timeline.earlierMessagesCursor = thread.earlierMessagesCursor
+            timeline.earlierMessagesError = nil
         }
         guard !keepingSelection else { return }
         if let model = thread.model?.nilIfBlank {
-            selectedModelID = model
+            composer.selectedModelID = model
         }
         if let effort = thread.reasoningEffort?.nilIfBlank {
-            selectedEffort = effort
+            composer.selectedEffort = effort
         }
     }
 
     func markResponseAfterTools() {
-        guard let index = messages.firstIndex(where: { $0.id == activeResponseID }) else { return }
-        messages[index].endsWithToolActivity = false
-    }
-
-    func completeTurnResponse(responseID: String, accumulator: ChatTurnAccumulator) {
-        guard let index = messages.firstIndex(where: { $0.id == responseID }) else { return }
-        messages[index].isStreaming = false
-        // Saved responses are stamped when they end; the collapsed steps measure up to this.
-        messages[index].timestamp = .now
-        if !messages[index].hasResponseContent {
-            messages.remove(at: index)
-        } else if !messages[index].endsWithToolActivity, accumulator.responseParts.count > 1 {
-            let steps = ChatMessage(
-                id: responseID + "-steps", role: .assistant,
-                text: accumulator.responseParts.dropLast().joined(separator: "\n\n"),
-                runID: messages[index].runID
-            )
-            messages[index].text = accumulator.responseParts.last ?? ""
-            messages.insert(steps, at: index)
-        }
+        guard let index = timeline.messages.firstIndex(where: { $0.id == turnControl.activeResponseID }) else { return }
+        timeline.messages[index].endsWithToolActivity = false
     }
 
     func finalizeActiveResponseForCancellation() {
-        guard let activeResponseID,
-              let index = messages.firstIndex(where: { $0.id == activeResponseID }) else { return }
-        messages[index].isStreaming = false
-        if activeTurnID == nil, !messages[index].hasResponseContent {
-            messages.remove(at: index)
-        }
-    }
-
-    func updateTurnResponse(id: String, from accumulator: ChatTurnAccumulator) {
-        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        ApplicationDiagnostics.measure(.chat) { applyTurnResponse(at: index, from: accumulator) }
-    }
-
-    func applyTurnResponse(at index: Int, from accumulator: ChatTurnAccumulator) {
-        let responseText = accumulator.responseText
-        let reasoningText = accumulator.reasoningText
-        if messages[index].text != responseText {
-            messages[index].text = responseText
-        }
-        if messages[index].reasoning != reasoningText {
-            messages[index].reasoning = reasoningText
+        guard let activeResponseID = turnControl.activeResponseID,
+              let index = timeline.messages.firstIndex(where: { $0.id == activeResponseID }) else { return }
+        timeline.messages[index].isStreaming = false
+        if turnControl.activeTurnID == nil, !timeline.messages[index].hasResponseContent {
+            timeline.messages.remove(at: index)
         }
     }
 
     func recordToolActivity(_ activity: ChatToolActivity) {
         let existing = activity.callID.flatMap { callID in
-            messages.lastIndex { $0.runID == activeTurnHandleID && $0.toolActivities.contains { $0.callID == callID } }
+            timeline.messages.lastIndex { $0.runID == turnControl.activeTurnHandleID && $0.toolActivities.contains { $0.callID == callID } }
         }
-        guard let index = existing ?? messages.lastIndex(where: { $0.role == .assistant && $0.runID == activeTurnHandleID }) else { return }
-        messages[index].recordToolActivity(activity)
+        guard let index = existing ?? timeline.messages.lastIndex(where: { $0.role == .assistant && $0.runID == turnControl.activeTurnHandleID })
+        else { return }
+        timeline.messages[index].recordToolActivity(activity)
     }
 
     func reconcileFromRollout(
@@ -184,8 +151,8 @@ package extension ChatSessionModel {
         guard let backendThreadID,
               let thread = try? await service.loadThread(id: backendThreadID)
         else { return }
-        guard activeSubmissionID == submissionID, !Task.isCancelled, !isReleased else { return }
-        let streamedReasoning = messages
+        guard turnControl.activeSubmissionID == submissionID, !Task.isCancelled, !turnControl.isReleased else { return }
+        let streamedReasoning = timeline.messages
             .first(where: { $0.id == responseID })?
             .reasoning
             .nilIfBlank
@@ -198,11 +165,12 @@ package extension ChatSessionModel {
         var reconciledThread = thread
         reconciledThread.messages = reconciledMessages
         // Pi does not write handled commands or their notifications into its rollout.
-        let hasNotices = messages.contains { if case .notice = $0.role { true } else { false } }
+        let hasNotices = timeline.messages.contains { if case .notice = $0.role { true } else { false } }
         apply(
-            reconciledThread, preservingPendingMessages: hasNotices || thread.messages.count < messages.count, keepingSelection: isFollowingRun
+            reconciledThread, preservingPendingMessages: hasNotices || thread.messages.count < timeline.messages.count,
+            keepingSelection: turnControl.isFollowingRun
         )
         // Reconciliation observed this saved boundary even when notices or older messages keep the streamed projection.
-        lastLoadedItemSeq = thread.lastItemSeq
+        timeline.lastLoadedItemSeq = thread.lastItemSeq
     }
 }

@@ -93,7 +93,7 @@ struct PiRuntimeContextTests {
         try workspaceSettings.activate(workspace: #require(settings.currentWorkspace))
         workspaceSettings.chatModelID = "unavailable-model"
         workspaceSettings.chatReasoningEffort = "high"
-        let session = ChatSessionModel(
+        let session = ChatSessionController(
             modelID: "unavailable-model",
             effort: "high",
             service: service,
@@ -103,8 +103,8 @@ struct PiRuntimeContextTests {
 
         await session.prepare()
 
-        #expect(session.selectedModelID == "default-model")
-        #expect(session.selectedEffort == "medium")
+        #expect(session.composer.selectedModelID == "default-model")
+        #expect(session.composer.selectedEffort == "medium")
         #expect(workspaceSettings.chatModelID == "unavailable-model")
         #expect(workspaceSettings.chatReasoningEffort == "high")
 

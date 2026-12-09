@@ -2,7 +2,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatConfigurationButton: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let externalPresentation: Binding<Bool>?
 
     @State private var isHovering = false
@@ -45,11 +45,11 @@ package struct ChatConfigurationButton: View {
     }
 
     private var configurationLabel: String {
-        let modelName = session.models.first(where: { $0.model == session.selectedModelID })?.displayName
-            ?? session.selectedModelID
-        let effortName = session.effortOptions.first(where: {
-            $0.reasoningEffort == session.selectedEffort
-        })?.displayName ?? session.selectedEffort
+        let modelName = session.composer.models.first(where: { $0.model == session.composer.selectedModelID })?.displayName
+            ?? session.composer.selectedModelID
+        let effortName = session.composer.effortOptions.first(where: {
+            $0.reasoningEffort == session.composer.selectedEffort
+        })?.displayName ?? session.composer.selectedEffort
         return [modelName, effortName]
             .filter { !$0.isEmpty }
             .joined(separator: " ")

@@ -20,8 +20,8 @@ import DahliaFoundation
                 .init(name: "skill:meeting-reviewer", description: "Review a meeting", source: "skill"),
                 .init(name: "skill:projects-optimizer", description: "Organize projects", source: "skill"),
             ])
-            let session = ChatSessionModel(service: service)
-            session.draft = "/"
+            let session = ChatSessionController(service: service)
+            session.composer.draft = "/"
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             let host = NSHostingView(rootView: VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -70,7 +70,7 @@ import DahliaFoundation
                 ))
                 window.sendEvent(event)
             }
-            #expect(session.draft == "/skill:meeting-reviewer ")
+            #expect(session.composer.draft == "/skill:meeting-reviewer ")
             #expect(await service.sentTextBlocks.isEmpty)
         }
 

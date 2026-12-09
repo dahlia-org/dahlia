@@ -258,7 +258,7 @@ private struct MainSidebarChatThreadRow: View {
     private var title: String {
         ChatMeetingReference.displayText(
             for: thread.title.nilIfBlank ?? L10n.newChat,
-            namesByID: coordinator.dockedSession.meetingNamesByID
+            namesByID: coordinator.dockedSession.composer.meetingNamesByID
         )
     }
 

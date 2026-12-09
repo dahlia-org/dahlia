@@ -4,14 +4,14 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func restoreApprovalMethod(
         _ approvalMethod: ChatApprovalMethod?,
         ifSelectionGenerationUnchangedSince selectionGeneration: UInt
     ) {
-        syncedApprovalMethod = approvalMethod
-        if approvalMethodSelectionGeneration == selectionGeneration {
-            selectedApprovalMethod = approvalMethod ?? .autoReview
+        approval.syncedApprovalMethod = approvalMethod
+        if approval.approvalMethodSelectionGeneration == selectionGeneration {
+            approval.selectedApprovalMethod = approvalMethod ?? .autoReview
         }
         synchronizeApprovalMethodIfNeeded()
     }
@@ -20,38 +20,38 @@ package extension ChatSessionModel {
         _ effectiveMethod: ChatApprovalMethod,
         requested requestedMethod: ChatApprovalMethod
     ) {
-        syncedApprovalMethod = effectiveMethod
-        if selectedApprovalMethod == requestedMethod {
-            selectedApprovalMethod = effectiveMethod
+        approval.syncedApprovalMethod = effectiveMethod
+        if approval.selectedApprovalMethod == requestedMethod {
+            approval.selectedApprovalMethod = effectiveMethod
         }
         clearApprovalMethodUpdateError()
         synchronizeApprovalMethodIfNeeded()
     }
 
     func clearApprovalMethodUpdateError() {
-        if errorMessage == approvalMethodUpdateErrorMessage {
+        if errorMessage == approval.approvalMethodUpdateErrorMessage {
             errorMessage = nil
         }
-        approvalMethodUpdateErrorMessage = nil
+        approval.approvalMethodUpdateErrorMessage = nil
     }
 
     func synchronizeApprovalMethodIfNeeded() {
-        guard !isRestoring,
-              !needsRestore,
+        guard !turnControl.isRestoring,
+              !turnControl.needsRestore,
               backendThreadID != nil,
-              syncedApprovalMethod != selectedApprovalMethod,
-              approvalMethodUpdateTask == nil else { return }
-        approvalMethodUpdateTask = Task {
+              approval.syncedApprovalMethod != approval.selectedApprovalMethod,
+              approval.approvalMethodUpdateTask == nil else { return }
+        approval.approvalMethodUpdateTask = Task {
             await synchronizeApprovalMethod()
         }
     }
 
     func synchronizeApprovalMethod() async {
-        defer { approvalMethodUpdateTask = nil }
+        defer { approval.approvalMethodUpdateTask = nil }
         while !Task.isCancelled,
               let backendThreadID,
-              syncedApprovalMethod != selectedApprovalMethod {
-            let approvalMethod = selectedApprovalMethod
+              approval.syncedApprovalMethod != approval.selectedApprovalMethod {
+            let approvalMethod = approval.selectedApprovalMethod
             do {
                 let effectiveMethod = try await service.updateApprovalMethod(
                     threadID: backendThreadID,
@@ -62,7 +62,7 @@ package extension ChatSessionModel {
                 return
             } catch {
                 let message = L10n.chatApprovalUpdateFailed(error.localizedDescription)
-                approvalMethodUpdateErrorMessage = message
+                approval.approvalMethodUpdateErrorMessage = message
                 errorMessage = message
                 return
             }
@@ -81,8 +81,8 @@ package extension ChatSessionModel {
             throw PiRuntimeError.invalidProtocolResponse
         }
         let thread = try await service.startThread(
-            model: selectedModelID.nilIfBlank,
-            effort: selectedEffort
+            model: composer.selectedModelID.nilIfBlank,
+            effort: composer.selectedEffort
         )
         try ensureSubmissionCanContinue(submissionID)
         apply(thread, preservingPendingMessages: true)
@@ -102,22 +102,22 @@ package extension ChatSessionModel {
     }
 
     func ensureSubmissionCanContinue(_ submissionID: UUID) throws {
-        guard activeSubmissionID == submissionID, !Task.isCancelled, !isReleased else {
+        guard turnControl.activeSubmissionID == submissionID, !Task.isCancelled, !turnControl.isReleased else {
             throw CancellationError()
         }
 
-        guard !isStopRequested else {
+        guard !turnControl.isStopRequested else {
             throw CancellationError()
         }
     }
 
     func consumePreparingFreshSession() {
-        preparingSubmission?.input.startsFreshSession = false
-        preparingUserMessage?.startsFreshSession = false
+        turnControl.preparingSubmission?.input.startsFreshSession = false
+        timeline.preparingUserMessage?.startsFreshSession = false
     }
 
     func prepareFailureStateForSubmission() {
-        failedSubmission = nil
+        turnControl.failedSubmission = nil
     }
 
     func recordFailedSubmission(
@@ -128,7 +128,7 @@ package extension ChatSessionModel {
     ) {
         if text?.nilIfBlank != nil || !images.isEmpty {
             recordFailedManualSubmission(ChatManualSubmission(
-                startsFreshSession: preparingSubmission?.input.startsFreshSession == true,
+                startsFreshSession: turnControl.preparingSubmission?.input.startsFreshSession == true,
                 text: text ?? "", images: images, includesCurrentContext: includesCurrentContext,
                 meetingTarget: meetingTarget
             ))
@@ -136,57 +136,49 @@ package extension ChatSessionModel {
     }
 
     func recordFailedManualSubmission(_ submission: ChatManualSubmission) {
-        lastSubmittedText = submission.text
-        lastManualSubmission = submission
-        let message = submission.startsFreshSession ? errorMessage ?? noticeMessage : nil
-        failedSubmission = SubmissionFailure(input: submission, message: message)
-        if submission.startsFreshSession { operationErrorMessage = nil }
+        turnControl.lastSubmittedText = submission.text
+        turnControl.lastManualSubmission = submission
+        let message = submission.startsFreshSession ? errorMessage ?? turnControl.noticeMessage : nil
+        turnControl.failedSubmission = ChatTurnControlState.SubmissionFailure(input: submission, message: message)
+        if submission.startsFreshSession { turnControl.operationErrorMessage = nil }
     }
 
     func unsubscribeIfPossible() {
-        guard isReleased,
-              !isGenerating,
-              !isTurnCleanupPending,
-              !isLoading,
-              !didUnsubscribe,
+        guard turnControl.isReleased,
+              !turnControl.isGenerating,
+              !turnControl.isTurnCleanupPending,
+              !composer.isLoading,
+              !turnControl.didUnsubscribe,
               let backendThreadID,
-              let threadLeaseID
+              let threadLeaseID = turnControl.threadLeaseID
         else { return }
-        didUnsubscribe = true
-        self.threadLeaseID = nil
+        turnControl.didUnsubscribe = true
+        self.turnControl.threadLeaseID = nil
         Task {
             await service.releaseThreadLease(threadID: backendThreadID, leaseID: threadLeaseID)
         }
     }
 
     func ensureThreadLease(_ threadID: String) async throws {
-        guard threadLeaseID == nil else { return }
+        guard turnControl.threadLeaseID == nil else { return }
         let leaseID = await service.acquireThreadLease(threadID: threadID)
-        guard !isReleased else {
+        guard !turnControl.isReleased else {
             await service.releaseThreadLease(threadID: threadID, leaseID: leaseID)
             throw CancellationError()
         }
-        threadLeaseID = leaseID
+        turnControl.threadLeaseID = leaseID
     }
 
     func resolveSelections() {
-        guard !models.isEmpty else { return }
-        if !models.contains(where: { $0.model == selectedModelID }) {
-            let request = AgentRequest(model: selectedModelID, developerInstructions: "", inputs: [], outputSchema: Data())
-            selectedModelID = (try? PiRuntimeService.resolvedModel(for: request, in: models, directory: service.providerDirectory))?.model
-                ?? PiRuntimeService.ownProvidersFirst(models, directory: service.providerDirectory, \.first)?.model ?? models[0].model
+        guard !composer.models.isEmpty else { return }
+        if !composer.models.contains(where: { $0.model == composer.selectedModelID }) {
+            let request = AgentRequest(model: composer.selectedModelID, developerInstructions: "", inputs: [], outputSchema: Data())
+            composer.selectedModelID = (try? PiRuntimeService.resolvedModel(for: request, in: composer.models, directory: service.providerDirectory))?
+                .model
+                ?? PiRuntimeService.ownProvidersFirst(composer.models, directory: service.providerDirectory, \.first)?.model ?? composer.models[0]
+                .model
         }
-        resolveEffort()
-    }
-
-    func resolveEffort() {
-        let options = effortOptions
-        guard !options.isEmpty else { return }
-        if !options.contains(where: { $0.reasoningEffort == selectedEffort }) {
-            selectedEffort = options.first(where: { $0.reasoningEffort == ReasoningEffortOption.defaultValue })?.reasoningEffort
-                ?? models.first(where: { $0.model == selectedModelID })?.defaultReasoningEffort
-                ?? options[0].reasoningEffort
-        }
+        composer.resolveEffort()
     }
 
     func persistChatModelID(_ modelID: String) {

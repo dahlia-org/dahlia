@@ -7,7 +7,7 @@ import Observation
 @MainActor
 @Observable
 package final class ChatCoordinator {
-    package internal(set) var sessions: [ChatSessionID: ChatSessionModel] = [:]
+    package internal(set) var sessions: [ChatSessionID: ChatSessionController] = [:]
     package private(set) var runtimeStates: [ChatRuntimeState] = []
     @ObservationIgnored private var threadStates: [String: ChatRuntimeState] = [:]
     @ObservationIgnored private var runtimeTask: Task<Void, Never>?
@@ -51,7 +51,7 @@ package final class ChatCoordinator {
         contextWorkspaceID = settings.currentWorkspace?.id
         let contextProvider = ChatContextProvider()
         self.contextProvider = contextProvider
-        let session = ChatSessionModel(
+        let session = ChatSessionController(
             service: service,
             settings: settings,
             contextProvider: contextProvider
@@ -80,7 +80,7 @@ package final class ChatCoordinator {
         }
         for session in sessions.values {
             guard let threadID = session.backendThreadID, changed.contains(threadID) else { continue }
-            session.runtimeState = current[threadID]
+            session.turnControl.runtimeState = current[threadID]
             await session.synchronizeThread()
         }
         let isNewThread = changed.contains { id in current[id] != nil && !history.contains { $0.id == id } }
@@ -90,14 +90,14 @@ package final class ChatCoordinator {
 
     deinit { runtimeTask?.cancel() }
 
-    package var dockedSession: ChatSessionModel {
+    package var dockedSession: ChatSessionController {
         guard let session = sessions[dockedSessionID] else {
             preconditionFailure("Docked chat session must always exist")
         }
         return session
     }
 
-    package func session(for id: ChatSessionID) -> ChatSessionModel? {
+    package func session(for id: ChatSessionID) -> ChatSessionController? {
         sessions[id]
     }
 
@@ -116,7 +116,7 @@ package final class ChatCoordinator {
         let matchingSessions = sessions.values.filter {
             $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID
         }
-        let hasActiveSession = matchingSessions.contains { $0.isGenerating }
+        let hasActiveSession = matchingSessions.contains { $0.turnControl.isGenerating }
         for session in matchingSessions {
             session.stop()
         }
@@ -138,7 +138,7 @@ package final class ChatCoordinator {
         guard let session = sessions.values.first(where: {
             $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID
         }) else { return nil }
-        if session.pendingUserInput != nil || session.pendingApproval != nil {
+        if session.approval.pendingUserInput != nil || session.approval.pendingApproval != nil {
             return .waitingForUser
         }
         return session.hasPendingGenerationWork ? .running : nil
@@ -187,7 +187,7 @@ package final class ChatCoordinator {
     }
 
     /// Returns a prior chat with unfinished work for the caller to show in a separate window.
-    package func restoreLiveSession(threadID: String) -> (session: ChatSessionModel, previous: ChatSessionID?) {
+    package func restoreLiveSession(threadID: String) -> (session: ChatSessionController, previous: ChatSessionID?) {
         if let session = sessions.values.first(where: { $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID }) {
             return (session, showLiveSession(session.id))
         }
@@ -206,8 +206,8 @@ package final class ChatCoordinator {
             return nil
         }
         let previous = dockedSession
-        let preserve = previous.hasComposerContent || previous.pendingImagePreparationCount > 0
-            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
+        let preserve = previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0
+            || !previous.turnControl.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
         if preserve { detachedSessionIDs.insert(previous.id) }
         if detachedSessionIDs.remove(id) != nil { reattachedSessionIDs.insert(id) }
         replaceDockedSession(with: session, isVisible: true)
@@ -225,7 +225,7 @@ package final class ChatCoordinator {
         let session = dockedSession
         // Submit now, before models load (the composer also allows this), so the context is the meeting selected at the click.
         session.submit(prompt, meetingTarget: meetingTarget)
-        if session.isGenerating { session.usageTelemetryReporter(.aiChatPromptSubmitted) }
+        if session.turnControl.isGenerating { session.usageTelemetryReporter(.aiChatPromptSubmitted) }
         return previousID
     }
 
@@ -291,7 +291,7 @@ package final class ChatCoordinator {
               !detachedSessionIDs.contains(id),
               let session = sessions[id],
               !reattachedSessionIDs.contains(id)
-              || (!session.hasComposerContent && session.pendingImagePreparationCount == 0),
+              || (!session.composer.hasComposerContent && session.composer.pendingImagePreparationCount == 0),
               !preservesGeneratingSession || (!session.hasPendingGenerationWork && !session.hasRecoverablePendingInputs)
         else { return false }
         sessions.removeValue(forKey: id)
@@ -302,7 +302,7 @@ package final class ChatCoordinator {
     }
 
     func replaceDockedSession(
-        with session: ChatSessionModel,
+        with session: ChatSessionController,
         isVisible: Bool,
         preservesGeneratingPreviousSession: Bool = true,
         onDisplacedSession: (@MainActor (ChatSessionID) -> Void)? = nil
@@ -323,8 +323,8 @@ package final class ChatCoordinator {
     /// Retain unfinished work only when the caller can expose its session in another window.
     private func detachDockedSessionWithUnfinishedWork() -> ChatSessionID? {
         let previous = dockedSession
-        guard previous.hasComposerContent || previous.pendingImagePreparationCount > 0
-            || !previous.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork else { return nil }
+        guard previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0
+            || !previous.turnControl.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork else { return nil }
         detachedSessionIDs.insert(previous.id)
         return previous.id
     }
@@ -333,8 +333,8 @@ package final class ChatCoordinator {
         id: ChatSessionID = ChatSessionID(),
         backendThreadID: String? = nil,
         title: String = ""
-    ) -> ChatSessionModel {
-        let session = ChatSessionModel(
+    ) -> ChatSessionController {
+        let session = ChatSessionController(
             id: id,
             backendThreadID: backendThreadID,
             title: title,
@@ -342,12 +342,12 @@ package final class ChatCoordinator {
             settings: settings,
             contextProvider: contextProvider
         )
-        session.runtimeState = backendThreadID.flatMap { threadStates[$0] }
+        session.turnControl.runtimeState = backendThreadID.flatMap { threadStates[$0] }
         configureSessionHandlers(for: session)
         return session
     }
 
-    private func configureSessionHandlers(for session: ChatSessionModel) {
+    private func configureSessionHandlers(for session: ChatSessionController) {
 
         session.setThreadDidStartHandler { [weak self, weak session] in
             guard let self, let session, session.id != self.dockedSessionID else { return }

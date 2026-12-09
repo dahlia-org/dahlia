@@ -81,34 +81,34 @@ import DahliaFoundation
                 earlierPages: ["seed": .init(messages: seed, earlierCursor: "merge"), "merge": .init(messages: [call], earlierCursor: nil)],
                 initialEarlierCursor: "seed", delaysEarlierMessages: true
             )
-            let session = ChatSessionModel(backendThreadID: "thread", service: service, settings: AppSettings())
+            let session = ChatSessionController(backendThreadID: "thread", service: service, settings: AppSettings())
             await session.restore()
             let initial = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
             await service.completeEarlierLoad()
             await initial.value
-            session.conversationWindow.latest(in: session.conversationMessages)
-            session.conversationWindow.earlier(in: session.conversationMessages)
-            #expect(session.conversationWindow.range == 0 ..< 40)
+            session.timeline.conversationWindow.latest(in: session.timeline.conversationMessages)
+            session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages)
+            #expect(session.timeline.conversationWindow.range == 0 ..< 40)
             let load = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
-            if navigation != "stay" { session.conversationWindow.later(in: session.conversationMessages) }
-            if navigation == "later-back" { session.conversationWindow.earlier(in: session.conversationMessages) }
-            let selectedIDs = Array(session.messages[session.conversationWindow.range]).map(\.id).filter { $0 != "result" }
-            let revision = session.conversationWindow.revision
+            if navigation != "stay" { session.timeline.conversationWindow.later(in: session.timeline.conversationMessages) }
+            if navigation == "later-back" { session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages) }
+            let selectedIDs = Array(session.timeline.messages[session.timeline.conversationWindow.range]).map(\.id).filter { $0 != "result" }
+            let revision = session.timeline.conversationWindow.revision
             await service.completeEarlierLoad()
             await load.value
-            #expect(session.messages.count == 80)
-            #expect(session.messages.first?.id == "call")
-            #expect(session.messages.first?.toolActivities.first?.status == .succeeded)
-            #expect(!session.conversationWindow.isFollowingLatest)
+            #expect(session.timeline.messages.count == 80)
+            #expect(session.timeline.messages.first?.id == "call")
+            #expect(session.timeline.messages.first?.toolActivities.first?.status == .succeeded)
+            #expect(!session.timeline.conversationWindow.isFollowingLatest)
             if navigation == "stay" {
-                #expect(Array(session.messages[session.conversationWindow.range]).map(\.id) == ["call"])
-                session.conversationWindow.later(in: session.conversationMessages)
+                #expect(Array(session.timeline.messages[session.timeline.conversationWindow.range]).map(\.id) == ["call"])
+                session.timeline.conversationWindow.later(in: session.timeline.conversationMessages)
             } else {
-                #expect(session.conversationWindow.revision == revision)
+                #expect(session.timeline.conversationWindow.revision == revision)
             }
-            #expect(Array(session.messages[session.conversationWindow.range]).map(\.id) == selectedIDs)
+            #expect(Array(session.timeline.messages[session.timeline.conversationWindow.range]).map(\.id) == selectedIDs)
             session.release()
         }
 
@@ -154,42 +154,42 @@ import DahliaFoundation
                     earlierPages: ["seed": .init(messages: seed, earlierCursor: "merge"), "merge": .init(messages: fetched, earlierCursor: nil)],
                     initialEarlierCursor: "seed", delaysEarlierMessages: true
                 )
-                let session = ChatSessionModel(backendThreadID: "thread", service: service, settings: AppSettings())
+                let session = ChatSessionController(backendThreadID: "thread", service: service, settings: AppSettings())
                 await session.restore()
                 let initial = Task { await session.loadEarlierMessages() }
                 #expect(await pollUntil { await service.isEarlierWaiting })
                 await service.completeEarlierLoad()
                 await initial.value
-                session.conversationWindow.latest(in: session.conversationMessages)
-                session.conversationWindow.earlier(in: session.conversationMessages)
-                #expect(session.conversationWindow.range == 0 ..< 1)
+                session.timeline.conversationWindow.latest(in: session.timeline.conversationMessages)
+                session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages)
+                #expect(session.timeline.conversationWindow.range == 0 ..< 1)
                 let load = Task { await session.loadEarlierMessages() }
                 #expect(await pollUntil { await service.isEarlierWaiting })
-                if navigation != "stay" { session.conversationWindow.later(in: session.conversationMessages) }
-                if navigation == "later-back" { session.conversationWindow.earlier(in: session.conversationMessages) }
-                if navigation == "latest" { session.conversationWindow.latest(in: session.conversationMessages) }
-                let revision = session.conversationWindow.revision
+                if navigation != "stay" { session.timeline.conversationWindow.later(in: session.timeline.conversationMessages) }
+                if navigation == "later-back" { session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages) }
+                if navigation == "latest" { session.timeline.conversationWindow.latest(in: session.timeline.conversationMessages) }
+                let revision = session.timeline.conversationWindow.revision
                 await service.completeEarlierLoad()
                 await load.value
                 switch navigation {
                 case "stay":
                     let revealed = max(0, count - 40) ..< count
-                    #expect(session.conversationWindow.range == revealed)
-                    #expect(Array(session.messages[revealed]).map(\.id) == Array(fetched.suffix(40)).map(\.id))
-                    session.conversationWindow.later(in: session.conversationMessages)
-                    #expect(session.conversationWindow.range == count ..< count + 40)
-                    session.conversationWindow.earlier(in: session.conversationMessages)
-                    #expect(session.conversationWindow.range == revealed)
+                    #expect(session.timeline.conversationWindow.range == revealed)
+                    #expect(Array(session.timeline.messages[revealed]).map(\.id) == Array(fetched.suffix(40)).map(\.id))
+                    session.timeline.conversationWindow.later(in: session.timeline.conversationMessages)
+                    #expect(session.timeline.conversationWindow.range == count ..< count + 40)
+                    session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages)
+                    #expect(session.timeline.conversationWindow.range == revealed)
                 case "later-back":
                     let callIndex = callFirst ? 0 : count - 1
-                    #expect(session.conversationWindow.range == callIndex ..< callIndex + 1)
-                    #expect(session.conversationWindow.revision == revision)
+                    #expect(session.timeline.conversationWindow.range == callIndex ..< callIndex + 1)
+                    #expect(session.timeline.conversationWindow.revision == revision)
                 case "latest":
-                    #expect(session.conversationWindow.range == count ..< count + 40)
-                    #expect(session.conversationWindow.isFollowingLatest)
+                    #expect(session.timeline.conversationWindow.range == count ..< count + 40)
+                    #expect(session.timeline.conversationWindow.isFollowingLatest)
                 default:
-                    #expect(session.conversationWindow.range == count ..< count + 40)
-                    #expect(session.conversationWindow.revision == revision)
+                    #expect(session.timeline.conversationWindow.range == count ..< count + 40)
+                    #expect(session.timeline.conversationWindow.revision == revision)
                 }
                 session.release()
             }
@@ -290,34 +290,34 @@ import DahliaFoundation
                 earlierPages: ["seed": .init(messages: seed, earlierCursor: "retry"), "retry": .init(messages: older, earlierCursor: nil)],
                 initialEarlierCursor: "seed", delaysEarlierMessages: true
             )
-            let session = ChatSessionModel(backendThreadID: "thread", service: service, settings: AppSettings())
+            let session = ChatSessionController(backendThreadID: "thread", service: service, settings: AppSettings())
             await session.restore()
             let initialLoad = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
             await service.completeEarlierLoad()
             await initialLoad.value
-            #expect(session.messages.count == 81)
+            #expect(session.timeline.messages.count == 81)
             // A real failed load exposes the same Retry entry point as the banner.
             await service.failNextEarlierLoad()
             let failure = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
             await service.completeEarlierLoad()
             await failure.value
-            #expect(session.earlierMessagesError != nil)
-            while session.conversationWindow.range.lowerBound > 0 {
-                session.conversationWindow.earlier(in: session.conversationMessages)
+            #expect(session.timeline.earlierMessagesError != nil)
+            while session.timeline.conversationWindow.range.lowerBound > 0 {
+                session.timeline.conversationWindow.earlier(in: session.timeline.conversationMessages)
             }
             if fails { await service.failNextEarlierLoad() }
             let retry = Task { await session.loadEarlierMessages() }
             #expect(await pollUntil { await service.isEarlierWaiting })
-            session.conversationWindow.later(in: session.conversationMessages)
-            let selectedIDs = Array(session.conversationMessages[session.conversationWindow.range]).map(\.id)
-            let revision = session.conversationWindow.revision
+            session.timeline.conversationWindow.later(in: session.timeline.conversationMessages)
+            let selectedIDs = Array(session.timeline.conversationMessages[session.timeline.conversationWindow.range]).map(\.id)
+            let revision = session.timeline.conversationWindow.revision
             await service.completeEarlierLoad()
             await retry.value
-            #expect(Array(session.conversationMessages[session.conversationWindow.range]).map(\.id) == selectedIDs)
-            #expect(session.conversationWindow.revision == revision)
-            #expect(session.messages.count == (fails ? 81 : 121))
+            #expect(Array(session.timeline.conversationMessages[session.timeline.conversationWindow.range]).map(\.id) == selectedIDs)
+            #expect(session.timeline.conversationWindow.revision == revision)
+            #expect(session.timeline.messages.count == (fails ? 81 : 121))
             session.release()
         }
 

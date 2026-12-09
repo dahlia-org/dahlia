@@ -29,7 +29,7 @@ package struct ChatConversationPageContext {
 package struct ChatConversationView: View {
     @Environment(\.resourceLocator) private var resources
     package let conversationID: ChatSessionID
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let showsStandaloneThinking: Bool
     package let meetingNamesByID: [UUID: String]
     package let meetingReferencesByID: [UUID: ChatMeetingReference]
@@ -55,10 +55,10 @@ package struct ChatConversationView: View {
     @State private var deciding: Set<String> = []
     @State private var decisionError: String?
 
-    private var messages: [ChatMessage] { session.conversationMessages }
+    private var messages: [ChatMessage] { session.timeline.conversationMessages }
     private var window: ChatConversationWindow {
-        get { session.conversationWindow }
-        nonmutating set { session.conversationWindow = newValue }
+        get { session.timeline.conversationWindow }
+        nonmutating set { session.timeline.conversationWindow = newValue }
     }
 
     private var relatedThreadsRevision: String {

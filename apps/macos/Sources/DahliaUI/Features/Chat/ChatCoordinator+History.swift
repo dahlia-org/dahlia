@@ -49,7 +49,7 @@ package extension ChatCoordinator {
     func openHistoryThreadInDetachedWindow(_ thread: ChatThreadSummary) async -> ChatSessionID {
         let id = selectHistoryThreadInDetachedWindow(thread)
         guard let session = sessions[id] else { return id }
-        if session.needsRestore {
+        if session.turnControl.needsRestore {
             await restoreSession(session)
         } else {
             await session.synchronizeThread()
@@ -83,14 +83,14 @@ package extension ChatCoordinator {
         return session.id
     }
 
-    func restoreSession(_ session: ChatSessionModel) async {
+    func restoreSession(_ session: ChatSessionController) async {
         await session.restore()
         await markThreadSeen(in: session)
     }
 
-    private func markThreadSeen(in session: ChatSessionModel) async {
-        guard let threadID = session.backendThreadID, let seq = session.lastLoadedItemSeq, session.isBoundToCurrentAccount,
-              !session.needsRestore, !session.isRestoring, session.errorMessage == nil,
+    private func markThreadSeen(in session: ChatSessionController) async {
+        guard let threadID = session.backendThreadID, let seq = session.timeline.lastLoadedItemSeq, session.isBoundToCurrentAccount,
+              !session.turnControl.needsRestore, !session.turnControl.isRestoring, session.errorMessage == nil,
               session.accountID == dockedSession.accountID else { return }
         let accountID = session.accountID
         do {

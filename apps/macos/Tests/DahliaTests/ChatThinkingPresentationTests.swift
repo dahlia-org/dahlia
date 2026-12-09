@@ -16,48 +16,48 @@ import Foundation
             let service = TestChatService(mode: .delayTurnHandleIgnoringCancellation)
             let settings = AppSettings()
             settings.currentWorkspace = Self.testWorkspace()
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: existingThread ? "existing-thread" : nil,
                 messages: existingThread ? [ChatMessage(role: .assistant, text: "Previous response")] : [],
                 service: service,
                 settings: settings
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
 
-            #expect(!session.showsStandaloneThinking)
+            #expect(!session.turnControl.showsStandaloneThinking)
             session.sendDraft()
             // The welcome screen must disappear before context lookup or Pi startup can suspend.
-            let submittedMessage = try #require(session.conversationMessages.last)
+            let submittedMessage = try #require(session.timeline.conversationMessages.last)
             #expect(submittedMessage.role == .user)
             #expect(submittedMessage.text == "Question")
             #expect(submittedMessage.timestamp != nil)
-            #expect(session.showsStandaloneThinking)
-            #expect(session.draft.isEmpty)
+            #expect(session.turnControl.showsStandaloneThinking)
+            #expect(session.composer.draft.isEmpty)
 
             await waitUntilAsync { await service.isSendWaiting }
-            #expect(session.isPreparingTurn)
-            #expect(session.showsStandaloneThinking)
-            #expect(session.draft.isEmpty)
-            #expect(session.conversationMessages.last == submittedMessage)
+            #expect(session.turnControl.isPreparingTurn)
+            #expect(session.turnControl.showsStandaloneThinking)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.timeline.conversationMessages.last == submittedMessage)
 
             if stop { session.stop() }
             await service.resumeDelayedSend()
             if !stop {
-                await waitUntil { session.activeTurnID != nil }
-                #expect(!session.isPreparingTurn)
-                #expect(session.showsStandaloneThinking)
-                #expect(session.conversationMessages.filter { $0.role == .user }.map(\.id) == [submittedMessage.id])
-                #expect(session.messages.first { $0.id == submittedMessage.id }?.timestamp == submittedMessage.timestamp)
-                #expect(session.messages.last?.timestamp != nil)
+                await waitUntil { session.turnControl.activeTurnID != nil }
+                #expect(!session.turnControl.isPreparingTurn)
+                #expect(session.turnControl.showsStandaloneThinking)
+                #expect(session.timeline.conversationMessages.filter { $0.role == .user }.map(\.id) == [submittedMessage.id])
+                #expect(session.timeline.messages.first { $0.id == submittedMessage.id }?.timestamp == submittedMessage.timestamp)
+                #expect(session.timeline.messages.last?.timestamp != nil)
                 await service.completeBlockedTurn()
             }
             await waitUntil { !session.hasPendingGenerationWork }
-            #expect(!session.showsStandaloneThinking)
-            #expect(session.draft == (stop ? "Question" : ""))
-            #expect(session.preparingUserMessage == nil)
-            #expect(session.conversationMessages == session.messages)
+            #expect(!session.turnControl.showsStandaloneThinking)
+            #expect(session.composer.draft == (stop ? "Question" : ""))
+            #expect(session.timeline.preparingUserMessage == nil)
+            #expect(session.timeline.conversationMessages == session.timeline.messages)
             if stop {
-                #expect(!session.conversationMessages.contains { $0.role == .user })
+                #expect(!session.timeline.conversationMessages.contains { $0.role == .user })
             }
         }
 
@@ -67,25 +67,25 @@ import Foundation
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(error: .invalidProtocolResponse, shouldBlock: true)
-            let session = ChatSessionModel(service: service, settings: settings, contextProvider: contextProvider)
-            session.draft = "Question"
+            let session = ChatSessionController(service: service, settings: settings, contextProvider: contextProvider)
+            session.composer.draft = "Question"
 
             session.sendDraft()
-            #expect(session.conversationMessages.map(\.text) == ["Question"])
-            #expect(session.draft.isEmpty)
+            #expect(session.timeline.conversationMessages.map(\.text) == ["Question"])
+            #expect(session.composer.draft.isEmpty)
             try #require(await pollUntil { contextProvider.requestCount == 1 })
             contextProvider.resume()
-            try #require(await pollUntil { !session.isGenerating })
+            try #require(await pollUntil { !session.turnControl.isGenerating })
             #expect(session.errorMessage != nil)
-            #expect(session.conversationMessages.isEmpty)
-            #expect(session.draft == "Question")
+            #expect(session.timeline.conversationMessages.isEmpty)
+            #expect(session.composer.draft == "Question")
 
             contextProvider.error = nil
             session.retry()
-            #expect(session.conversationMessages.map(\.text) == ["Question"])
+            #expect(session.timeline.conversationMessages.map(\.text) == ["Question"])
             try #require(await pollUntil { !session.hasPendingGenerationWork })
-            #expect(session.conversationMessages.filter { $0.role == .user }.map(\.text) == ["Question"])
-            #expect(session.draft.isEmpty)
+            #expect(session.timeline.conversationMessages.filter { $0.role == .user }.map(\.text) == ["Question"])
+            #expect(session.composer.draft.isEmpty)
         }
 
         @Test(arguments: [false, true], ["", "Question", "Next question"])
@@ -97,26 +97,26 @@ import Foundation
                 error: fails ? .invalidProtocolResponse : nil,
                 shouldBlock: true
             )
-            let session = ChatSessionModel(service: service, settings: settings, contextProvider: contextProvider)
+            let session = ChatSessionController(service: service, settings: settings, contextProvider: contextProvider)
             let reference = ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)
             let meetingID = UUID.v7()
-            session.draft = "Question"
-            session.selectedMeetingReferenceIDs = [meetingID]
-            session.selectedThreadReferences = [reference]
+            session.composer.draft = "Question"
+            session.composer.selectedMeetingReferenceIDs = [meetingID]
+            session.composer.selectedThreadReferences = [reference]
 
             session.sendDraft()
-            #expect(session.draft.isEmpty)
-            #expect(session.selectedMeetingReferenceIDs.isEmpty)
-            #expect(session.selectedThreadReferences.isEmpty)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.composer.selectedMeetingReferenceIDs.isEmpty)
+            #expect(session.composer.selectedThreadReferences.isEmpty)
             try #require(await pollUntil { contextProvider.requestCount == 1 })
-            session.draft = nextDraft
+            session.composer.draft = nextDraft
             contextProvider.resume()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
 
             let restoresComposer = fails && nextDraft.isEmpty
-            #expect(session.draft == (restoresComposer ? "Question" : nextDraft))
-            #expect(session.selectedMeetingReferenceIDs == (restoresComposer ? [meetingID] : []))
-            #expect(session.selectedThreadReferences == (restoresComposer ? [reference] : []))
+            #expect(session.composer.draft == (restoresComposer ? "Question" : nextDraft))
+            #expect(session.composer.selectedMeetingReferenceIDs == (restoresComposer ? [meetingID] : []))
+            #expect(session.composer.selectedThreadReferences == (restoresComposer ? [reference] : []))
         }
 
         @Test
@@ -125,18 +125,18 @@ import Foundation
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(error: .invalidProtocolResponse, shouldBlock: true)
-            let session = ChatSessionModel(service: service, settings: settings, contextProvider: contextProvider)
-            session.draft = "/mcp"
+            let session = ChatSessionController(service: service, settings: settings, contextProvider: contextProvider)
+            session.composer.draft = "/mcp"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
 
             let reference = ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)
-            session.draft = "Question"
-            session.selectedThreadReferences = [reference]
+            session.composer.draft = "Question"
+            session.composer.selectedThreadReferences = [reference]
             session.sendDraft(mode: .steer)
-            let queued = try #require(session.pendingManualInputs.first)
-            session.draft = ""
-            session.selectedThreadReferences = []
+            let queued = try #require(session.turnControl.pendingManualInputs.first)
+            session.composer.draft = ""
+            session.composer.selectedThreadReferences = []
 
             await service.completeBlockedTurn()
             try #require(await pollUntil { contextProvider.requestCount == 1 })
@@ -144,9 +144,9 @@ import Foundation
             try #require(await pollUntil { !session.hasPendingGenerationWork })
 
             #expect(session.errorMessage != nil)
-            #expect(session.draft == "Question")
-            #expect(session.selectedThreadReferences == [reference])
-            #expect(session.serializedComposerText == queued.text)
+            #expect(session.composer.draft == "Question")
+            #expect(session.composer.selectedThreadReferences == [reference])
+            #expect(session.composer.serializedComposerText == queued.text)
         }
 
         @Test(arguments: [false, true])
@@ -155,7 +155,7 @@ import Foundation
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(error: .invalidProtocolResponse, shouldBlock: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
@@ -163,8 +163,8 @@ import Foundation
                 contextProvider: contextProvider
             )
             await session.prepare()
-            session.draft = "Previous question"
-            session.attachedImages = (0 ..< ChatSessionModel.maximumAttachedImages).map { _ in
+            session.composer.draft = "Previous question"
+            session.composer.attachedImages = (0 ..< ChatSessionController.maximumAttachedImages).map { _ in
                 ChatImageAttachment(data: Data([1]), mimeType: "image/png")
             }
             try #require(session.canSend)
@@ -172,16 +172,16 @@ import Foundation
             try #require(await pollUntil { contextProvider.requestCount == 1 })
 
             // Model the interval after image import accepts the next image and before decoding completes.
-            session.pendingImagePreparationCount = 1
+            session.composer.pendingImagePreparationCount = 1
             if stop { session.stop() }
             contextProvider.resume()
             try #require(await pollUntil { !session.hasPendingGenerationWork })
-            #expect(session.draft.isEmpty)
-            #expect(session.attachedImages.isEmpty)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.composer.attachedImages.isEmpty)
 
-            session.attachedImages.append(ChatImageAttachment(data: Data([2]), mimeType: "image/png"))
-            session.pendingImagePreparationCount = 0
-            #expect(session.attachedImages.count == 1)
+            session.composer.attachedImages.append(ChatImageAttachment(data: Data([2]), mimeType: "image/png"))
+            session.composer.pendingImagePreparationCount = 0
+            #expect(session.composer.attachedImages.count == 1)
             #expect(session.canSend)
         }
 
@@ -191,34 +191,34 @@ import Foundation
             let settings = AppSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(shouldBlock: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings,
                 contextProvider: contextProvider
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
 
             session.sendDraft()
-            #expect(session.showsStandaloneThinking)
+            #expect(session.turnControl.showsStandaloneThinking)
             await waitUntil { contextProvider.requestCount == 1 }
-            #expect(session.isPreparingTurn)
-            #expect(session.messages.isEmpty)
-            #expect(session.showsStandaloneThinking)
+            #expect(session.turnControl.isPreparingTurn)
+            #expect(session.timeline.messages.isEmpty)
+            #expect(session.turnControl.showsStandaloneThinking)
             #expect(ChatConversationItem.build(
-                from: session.conversationMessages,
-                showsStandaloneThinking: session.showsStandaloneThinking
+                from: session.timeline.conversationMessages,
+                showsStandaloneThinking: session.turnControl.showsStandaloneThinking
             ).count == 2)
-            #expect(session.conversationMessages.last?.text == "Question")
+            #expect(session.timeline.conversationMessages.last?.text == "Question")
 
             contextProvider.resume()
-            await waitUntil { session.activeTurnID != nil }
-            #expect(!session.isPreparingTurn)
-            #expect(session.showsStandaloneThinking)
+            await waitUntil { session.turnControl.activeTurnID != nil }
+            #expect(!session.turnControl.isPreparingTurn)
+            #expect(session.turnControl.showsStandaloneThinking)
             let waitingItems = ChatConversationItem.build(
-                from: session.messages,
-                showsStandaloneThinking: session.showsStandaloneThinking
+                from: session.timeline.messages,
+                showsStandaloneThinking: session.turnControl.showsStandaloneThinking
             )
             #expect(waitingItems.count == 2)
             if case let .message(message) = waitingItems.first {
@@ -230,24 +230,24 @@ import Foundation
             #expect(waitingItems.last == .thinking)
 
             await service.yieldBlockedEvent(.delta(itemID: "item-1", text: "Partial"))
-            await waitUntil { session.messages.last?.text == "Partial" }
-            #expect(!session.showsStandaloneThinking)
+            await waitUntil { session.timeline.messages.last?.text == "Partial" }
+            #expect(!session.turnControl.showsStandaloneThinking)
 
             await service.yieldBlockedEvent(.completed(itemID: "item-1", text: "Partial"))
-            await waitUntil { session.showsStandaloneThinking }
-            #expect(session.messages.last?.text == "Partial")
-            #expect(session.messages.last?.isStreaming == true)
+            await waitUntil { session.turnControl.showsStandaloneThinking }
+            #expect(session.timeline.messages.last?.text == "Partial")
+            #expect(session.timeline.messages.last?.isStreaming == true)
 
             await service.yieldBlockedEvent(.reasoningDelta(
                 itemID: "reasoning-1",
                 summaryIndex: 0,
                 text: "More reasoning"
             ))
-            await waitUntil { !session.showsStandaloneThinking }
-            #expect(session.messages.last?.reasoning == "More reasoning")
+            await waitUntil { !session.turnControl.showsStandaloneThinking }
+            #expect(session.timeline.messages.last?.reasoning == "More reasoning")
             let reasoningItems = ChatConversationItem.build(
-                from: session.messages,
-                showsStandaloneThinking: session.showsStandaloneThinking
+                from: session.timeline.messages,
+                showsStandaloneThinking: session.turnControl.showsStandaloneThinking
             )
             #expect(!reasoningItems.contains(.thinking))
             if case .message = reasoningItems.last {
@@ -257,15 +257,15 @@ import Foundation
             }
 
             await service.yieldBlockedEvent(.reasoningCompleted(itemID: "reasoning-1", text: "More reasoning"))
-            await waitUntil { session.showsStandaloneThinking }
+            await waitUntil { session.turnControl.showsStandaloneThinking }
 
             await service.yieldBlockedEvent(.delta(itemID: "item-2", text: "Next"))
-            await waitUntil { !session.showsStandaloneThinking }
-            #expect(session.messages.last?.text == "Partial\n\nNext")
+            await waitUntil { !session.turnControl.showsStandaloneThinking }
+            #expect(session.timeline.messages.last?.text == "Partial\n\nNext")
 
             session.stop()
-            await waitUntil { !session.isGenerating }
-            #expect(!session.showsStandaloneThinking)
+            await waitUntil { !session.turnControl.isGenerating }
+            #expect(!session.turnControl.showsStandaloneThinking)
         }
 
         @Test(arguments: [ChatDeliveryMode.steer, .queue])
@@ -274,27 +274,27 @@ import Foundation
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(shouldBlock: true)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings,
                 contextProvider: contextProvider
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.deliveryMode = mode
 
             session.sendDraft()
             await waitUntil { contextProvider.requestCount == 1 }
-            #expect(session.isPreparingTurn)
+            #expect(session.turnControl.isPreparingTurn)
 
             session.sendDraft()
-            #expect(session.pendingManualInputs.isEmpty)
+            #expect(session.turnControl.pendingManualInputs.isEmpty)
 
             contextProvider.resume()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
             #expect(await service.sentTextBlocks == [["Question"]])
-            #expect(session.messages.filter { $0.role == .user }.map(\.text) == ["Question"])
+            #expect(session.timeline.messages.filter { $0.role == .user }.map(\.text) == ["Question"])
         }
 
         @Test(arguments: [ChatDeliveryMode.steer, .queue], [false, true])
@@ -303,32 +303,32 @@ import Foundation
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider(shouldBlock: blocksContext)
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings,
                 contextProvider: contextProvider
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft()
             if blocksContext {
                 try #require(await pollUntil { contextProvider.requestCount == 1 })
             } else {
                 try #require(await pollUntil { await service.isSendWaiting })
             }
-            #expect(session.draft.isEmpty)
+            #expect(session.composer.draft.isEmpty)
 
-            session.draft = "Question"
+            session.composer.draft = "Question"
             session.sendDraft(mode: mode)
-            #expect(session.pendingManualInputs.map(\.text) == ["Question"])
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["Question"])
             session.sendDraft(mode: mode)
-            #expect(session.pendingManualInputs.count == 1)
+            #expect(session.turnControl.pendingManualInputs.count == 1)
 
             session.stop()
             contextProvider.resume()
             await service.resumeDelayedSend()
-            try #require(await pollUntil { !session.isGenerating && !session.isTurnCleanupPending })
+            try #require(await pollUntil { !session.turnControl.isGenerating && !session.turnControl.isTurnCleanupPending })
         }
 
         @Test
@@ -337,23 +337,23 @@ import Foundation
             let settings = AppSettings()
             settings.currentWorkspace = Self.testWorkspace()
             let contextProvider = TestChatContextProvider()
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings,
                 contextProvider: contextProvider
             )
-            session.draft = "Old question"
+            session.composer.draft = "Old question"
 
             session.sendDraft()
             await waitUntilAsync { await service.isSendWaiting }
             session.stop()
 
             contextProvider.block()
-            session.draft = "New question"
+            session.composer.draft = "New question"
             session.sendDraft()
-            #expect(session.pendingManualInputs.count == 1)
+            #expect(session.turnControl.pendingManualInputs.count == 1)
             #expect(contextProvider.requestCount == 1)
             #expect(await service.sentTextBlocks == [["Old question"]])
 
@@ -361,13 +361,13 @@ import Foundation
             await waitUntilAsync { await service.returnedSendCount == 1 }
             await waitUntil { contextProvider.requestCount == 2 }
 
-            #expect(session.isPreparingTurn)
-            #expect(session.showsStandaloneThinking)
-            #expect(session.draft.isEmpty)
-            #expect(session.messages.isEmpty)
+            #expect(session.turnControl.isPreparingTurn)
+            #expect(session.turnControl.showsStandaloneThinking)
+            #expect(session.composer.draft.isEmpty)
+            #expect(session.timeline.messages.isEmpty)
 
             session.sendDraft()
-            #expect(session.pendingManualInputs.isEmpty)
+            #expect(session.turnControl.pendingManualInputs.isEmpty)
 
             session.stop()
             contextProvider.resume()
@@ -378,36 +378,36 @@ import Foundation
             let service = TestChatService(mode: .block)
             let settings = AppSettings()
             settings.currentWorkspace = Self.testWorkspace()
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings,
                 streamingUpdateInterval: .zero
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
 
             session.sendDraft()
-            await waitUntil { session.messages.last?.text == "Partial" }
+            await waitUntil { session.timeline.messages.last?.text == "Partial" }
 
             await service.yieldBlockedEvent(.reasoningDelta(
                 itemID: "reasoning-1",
                 summaryIndex: 0,
                 text: "More reasoning"
             ))
-            await waitUntil { session.messages.last?.reasoning == "More reasoning" }
+            await waitUntil { session.timeline.messages.last?.reasoning == "More reasoning" }
 
             await service.yieldBlockedEvent(.reasoningCompleted(itemID: "reasoning-1", text: "More reasoning"))
             for _ in 0 ..< 10 {
                 await Task.yield()
             }
-            #expect(!session.showsStandaloneThinking)
+            #expect(!session.turnControl.showsStandaloneThinking)
 
             await service.yieldBlockedEvent(.completed(itemID: "item-1", text: "Partial"))
-            await waitUntil { session.showsStandaloneThinking }
+            await waitUntil { session.turnControl.showsStandaloneThinking }
 
             session.stop()
-            await waitUntil { !session.isGenerating }
+            await waitUntil { !session.turnControl.isGenerating }
         }
 
         @Test
@@ -415,25 +415,25 @@ import Foundation
             let service = TestChatService(mode: .complete, delaysLoad: true)
             let settings = AppSettings()
             settings.currentWorkspace = Self.testWorkspace()
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 modelID: "default-model",
                 effort: "medium",
                 service: service,
                 settings: settings
             )
-            session.draft = "Question"
+            session.composer.draft = "Question"
 
             session.sendDraft()
             await waitUntilAsync { await service.isLoadWaiting }
 
-            #expect(session.isGenerating)
-            #expect(session.messages.last?.text == "Final answer")
-            #expect(session.messages.last?.isStreaming == false)
-            #expect(session.showsStandaloneThinking)
+            #expect(session.turnControl.isGenerating)
+            #expect(session.timeline.messages.last?.text == "Final answer")
+            #expect(session.timeline.messages.last?.isStreaming == false)
+            #expect(session.turnControl.showsStandaloneThinking)
 
             await service.resumeDelayedLoad()
-            await waitUntil { !session.isGenerating }
-            #expect(!session.showsStandaloneThinking)
+            await waitUntil { !session.turnControl.isGenerating }
+            #expect(!session.turnControl.showsStandaloneThinking)
         }
 
         private static func testWorkspace() -> WorkspaceRecord {

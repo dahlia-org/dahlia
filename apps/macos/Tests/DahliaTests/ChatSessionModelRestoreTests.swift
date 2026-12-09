@@ -15,7 +15,7 @@ import Foundation
                 restoredApprovalMethod: .ask
             )
             let settings = TestChatFixtures.appSettings()
-            let session = ChatSessionModel(
+            let session = ChatSessionController(
                 backendThreadID: "thread-1",
                 service: service,
                 settings: settings
@@ -32,7 +32,7 @@ import Foundation
             }
             #expect(await pollUntil { secondRestoreStarted })
 
-            #expect(session.isRestoring)
+            #expect(session.turnControl.isRestoring)
             #expect(!secondRestoreFinished)
             #expect(await service.resumedThreadIDs == ["thread-1"])
             await service.resumeDelayedLoad()
@@ -40,8 +40,8 @@ import Foundation
             await secondRestore.value
 
             #expect(secondRestoreFinished)
-            #expect(!session.needsRestore)
-            #expect(!session.messages.isEmpty)
+            #expect(!session.turnControl.needsRestore)
+            #expect(!session.timeline.messages.isEmpty)
             #expect(await service.acquiredThreadLeaseCount == 1)
         }
 
@@ -52,7 +52,7 @@ import Foundation
                 delaysLoad: true,
                 respectsLoadCancellation: respectsCancellation
             )
-            let session = ChatSessionModel(backendThreadID: "thread-1", service: service, settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(backendThreadID: "thread-1", service: service, settings: TestChatFixtures.appSettings())
             let loading = Task { await session.restore() }
             #expect(await pollUntil { await service.isLoadWaiting })
 
@@ -60,10 +60,10 @@ import Foundation
             await service.resumeDelayedLoad()
             await loading.value
 
-            #expect(session.isReleased)
-            #expect(session.needsRestore)
-            #expect(session.messages.isEmpty)
-            #expect(!session.isRestoring)
+            #expect(session.turnControl.isReleased)
+            #expect(session.turnControl.needsRestore)
+            #expect(session.timeline.messages.isEmpty)
+            #expect(!session.turnControl.isRestoring)
             #expect(session.errorMessage == nil)
             #expect(await service.acquiredThreadLeaseCount == 0)
             await session.restore()

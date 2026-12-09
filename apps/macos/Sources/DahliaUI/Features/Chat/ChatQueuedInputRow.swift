@@ -2,19 +2,20 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatQueuedInputRow: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let input: ChatManualSubmission
     @State private var isSendNowHovered = false
 
-    private var isEditing: Bool { session.editingPendingInputID == input.id }
+    private var isEditing: Bool { session.composer.editingPendingInputID == input.id }
 
     private var canSave: Bool {
-        session.pendingInputEditDraft.nilIfBlank != nil || !session.pendingInputEditImages.isEmpty
+        session.composer.pendingInputEditDraft.nilIfBlank != nil || !session.composer.pendingInputEditImages.isEmpty
             || input.composerSnapshot?.referenceIDs.isEmpty == false
             || input.composerSnapshot?.threadReferenceIDs.isEmpty == false
     }
 
     package var body: some View {
+        @Bindable var composer = session.composer
         HStack(alignment: .top) {
             Spacer(minLength: 72)
             VStack(alignment: .trailing, spacing: 6) {
@@ -25,20 +26,20 @@ package struct ChatQueuedInputRow: View {
                             .foregroundStyle(DahliaDesign.secondaryTextColor)
                     }
                     if isEditing {
-                        TextField(L10n.messageDahliaAI, text: $session.pendingInputEditDraft, axis: .vertical)
+                        TextField(L10n.messageDahliaAI, text: $composer.pendingInputEditDraft, axis: .vertical)
                             .textFieldStyle(.plain)
                             .lineLimit(2 ... 8)
-                        if !session.pendingInputEditImages.isEmpty {
-                            ChatAttachmentStrip(attachments: session.pendingInputEditImages) { id in
-                                session.pendingInputEditImages.removeAll { $0.id == id }
+                        if !session.composer.pendingInputEditImages.isEmpty {
+                            ChatAttachmentStrip(attachments: session.composer.pendingInputEditImages) { id in
+                                session.composer.pendingInputEditImages.removeAll { $0.id == id }
                             }
                         }
                     } else {
                         ChatUserMessageContent(
                             rawText: input.text,
                             images: input.images,
-                            meetingNamesByID: session.meetingNamesByID,
-                            meetingReferencesByID: session.meetingReferencesByID
+                            meetingNamesByID: session.composer.meetingNamesByID,
+                            meetingReferencesByID: session.composer.meetingReferencesByID
                         )
                         .lineLimit(3)
                     }
@@ -55,7 +56,11 @@ package struct ChatQueuedInputRow: View {
                     if isEditing {
                         Button(L10n.cancel, action: session.cancelEditingPendingInput)
                         Button(L10n.save) {
-                            session.savePendingInput(id: input.id, draft: session.pendingInputEditDraft, images: session.pendingInputEditImages)
+                            session.savePendingInput(
+                                id: input.id,
+                                draft: session.composer.pendingInputEditDraft,
+                                images: session.composer.pendingInputEditImages
+                            )
                         }
                         .disabled(!canSave)
                     } else {
@@ -77,7 +82,7 @@ package struct ChatQueuedInputRow: View {
                         ChatIconButton(label: L10n.edit, systemImage: "pencil") {
                             session.beginEditingPendingInput(id: input.id)
                         }
-                        .disabled(session.editingPendingInputID != nil)
+                        .disabled(session.composer.editingPendingInputID != nil)
                         ChatIconButton(label: L10n.delete, systemImage: "xmark") {
                             session.removePendingInput(id: input.id)
                         }

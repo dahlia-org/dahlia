@@ -14,14 +14,14 @@ import DahliaFoundation
             let settings = TestChatFixtures.appSettings()
             settings.chatDeliveryMode = mode
             let service = TestChatService(mode: .blockBeforeOutput)
-            let session = ChatSessionModel(service: service, settings: settings)
-            session.draft = "Start"
+            let session = ChatSessionController(service: service, settings: settings)
+            session.composer.draft = "Start"
             session.sendDraft()
-            try #require(await pollUntil { session.activeTurnID != nil })
-            session.draft = "Follow-up"
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            session.composer.draft = "Follow-up"
             session.sendDraft(commandPressed: commandPressed)
             if mode.resolved(commandPressed: commandPressed) == .queue {
-                #expect(session.pendingManualInputs.map(\.text) == ["Follow-up"])
+                #expect(session.turnControl.pendingManualInputs.map(\.text) == ["Follow-up"])
                 #expect(await service.steeredTextBlocks.isEmpty)
             } else {
                 try #require(await pollUntil { await service.steeredTextBlocks.count == 1 })
@@ -41,7 +41,7 @@ import DahliaFoundation
             settings.chatDeliveryMode = .steer
             #expect(defaults.string(forKey: AppPreferences.chatDeliveryModeUserDefaultsKey) == "steer")
             let restored = AppSettings(generalDefaults: defaults)
-            let session = ChatSessionModel(service: TestChatService(mode: .complete), settings: restored)
+            let session = ChatSessionController(service: TestChatService(mode: .complete), settings: restored)
             #expect(session.deliveryMode == .steer)
             settings.chatDeliveryMode = .queue
             #expect(session.deliveryMode == .queue)
@@ -49,7 +49,7 @@ import DahliaFoundation
 
         @Test(arguments: [CGFloat(320), 900])
         func shortQueuedMessagesStayCompact(width: CGFloat) throws {
-            let session = ChatSessionModel(service: TestChatService(mode: .complete), settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(service: TestChatService(mode: .complete), settings: TestChatFixtures.appSettings())
             let input = ChatManualSubmission(deliveryMode: .queue, text: "Short", images: [])
             let host = NSHostingView(rootView: ChatQueuedInputRow(session: session, input: input)
                 .frame(width: width, height: 160, alignment: .top)
@@ -80,9 +80,9 @@ import DahliaFoundation
             let suite = "CodexChatComposerModifierTests.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let session = ChatSessionModel(service: TestChatService(mode: .complete), settings: AppSettings(generalDefaults: defaults))
-            session.isGenerating = true
-            session.draft = "Follow-up"
+            let session = ChatSessionController(service: TestChatService(mode: .complete), settings: AppSettings(generalDefaults: defaults))
+            session.turnControl.isGenerating = true
+            session.composer.draft = "Follow-up"
             func button(commandPressed: Bool) -> some View {
                 ChatSendButton(session: session, isCommandPressed: commandPressed)
                     .environment(session.settings.preferences)
@@ -102,7 +102,7 @@ import DahliaFoundation
             try #require(await pollUntil { (try? snapshot(host).tiffRepresentation) == steer })
             host.rootView = button(commandPressed: true)
             #expect(try snapshot(host).tiffRepresentation == queue)
-            session.draft = ""
+            session.composer.draft = ""
             let stop = try #require(snapshot(host).tiffRepresentation)
             #expect(stop != queue)
             #expect(stop != steer)

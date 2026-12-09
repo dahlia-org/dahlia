@@ -14,7 +14,7 @@
 
         @Test(arguments: [false, true], ["left", "right", "top", "bottom"])
         func paddingTogglesTheSelectionPanel(isApproval: Bool, edge: String) async throws {
-            let session = ChatSessionModel(service: TestChatService(mode: .complete))
+            let session = ChatSessionController(service: TestChatService(mode: .complete))
             let presentation = ModelPanelPresentation()
             let modelPresentation = Binding(
                 get: { presentation.isPresented },

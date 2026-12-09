@@ -10,7 +10,7 @@
                 mode: .complete, delaysModels: true,
                 modelErrors: catalogFails ? [.invalidProtocolResponse] : []
             )
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
             if errorBeforeLoading { session.errorMessage = "Submission failed" }
             let loading = Task { await session.prepare() }
             try #require(await pollUntil { await service.modelsWaitingCount == 1 })
@@ -18,20 +18,20 @@
             await service.resumeDelayedModels()
             await loading.value
             #expect(session.errorMessage == "Submission failed")
-            #expect(session.models.isEmpty == catalogFails)
+            #expect(session.composer.models.isEmpty == catalogFails)
         }
 
         @Test
         func recoveredModelCatalogClearsItsConnectionError() async {
             let service = TestChatService(mode: .complete, modelErrors: [.invalidProtocolResponse])
-            let session = ChatSessionModel(service: service, settings: TestChatFixtures.appSettings())
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
             await session.restore()
-            #expect(session.models.isEmpty)
+            #expect(session.composer.models.isEmpty)
             #expect(session.errorMessage != nil)
 
             await session.restore()
 
-            #expect(!session.models.isEmpty)
+            #expect(!session.composer.models.isEmpty)
             #expect(session.errorMessage == nil)
             #expect(await service.modelListings == 2)
         }

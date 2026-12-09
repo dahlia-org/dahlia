@@ -105,7 +105,7 @@ package final class LiveCanvasCoordinator {
         startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }
     }
 
-    private func trackThread(of session: ChatSessionModel, meetingID: UUID) {
+    private func trackThread(of session: ChatSessionController, meetingID: UUID) {
         let sessionID = session.id
         liveSessions[meetingID] = sessionID
         session.setBackendThreadDidBindHandler { [weak self] threadID in

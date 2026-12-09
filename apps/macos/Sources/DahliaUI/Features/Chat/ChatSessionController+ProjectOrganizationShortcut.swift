@@ -1,12 +1,12 @@
 import Foundation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     var showsProjectOrganizationShortcut: Bool {
-        backendThreadID == nil && messages.isEmpty
+        backendThreadID == nil && timeline.messages.isEmpty
     }
 
     var canSendProjectOrganizationShortcut: Bool {
-        showsProjectOrganizationShortcut && isBoundToCurrentAccount && !isGenerating
+        showsProjectOrganizationShortcut && isBoundToCurrentAccount && !turnControl.isGenerating
     }
 
     func sendProjectOrganizationShortcut(

@@ -5,7 +5,7 @@ import SwiftUI
 
 package struct ChatView: View {
     @Environment(LiveCanvasCoordinator.self) private var liveCanvas
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     @Bindable var coordinator: ChatCoordinator
     package let sidebarViewModel: SidebarViewModel
     package let meetingReferences: [ChatMeetingReference]
@@ -36,7 +36,7 @@ package struct ChatView: View {
             ChatHeader(
                 title: session.displayTitle,
                 showsHistory: showsHistory,
-                hasConversation: !session.messages.isEmpty,
+                hasConversation: !session.timeline.messages.isEmpty,
                 onBack: hideHistory,
                 onNewChat: startNewChat,
                 onShowFullScreen: onShowFullScreen,
@@ -46,7 +46,7 @@ package struct ChatView: View {
                 showsTitle: !isSidePanel || session.parentThread != nil || session.intakeContext != nil,
                 showsNewChatButton: showsNewChatButton,
                 parentTitle: session.parentThread.map {
-                    ChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.meetingNamesByID)
+                    ChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.composer.meetingNamesByID)
                 },
                 onOpenParent: session.parentThread.map { parent in { openHistoryThread(parent) } },
                 agent: agent ?? session.intakeContext?.agent,
@@ -66,7 +66,7 @@ package struct ChatView: View {
                     if showsHistory {
                         ChatHistoryView(
                             threads: coordinator.history,
-                            meetingNamesByID: session.meetingNamesByID,
+                            meetingNamesByID: session.composer.meetingNamesByID,
                             hasMore: coordinator.historyCursor != nil,
                             isLoading: coordinator.isLoadingHistory,
                             contentMaxWidth: contentMaxWidth,
@@ -94,16 +94,16 @@ package struct ChatView: View {
                         ChatConversationView(
                             conversationID: session.id,
                             session: session,
-                            showsStandaloneThinking: session.showsStandaloneThinking,
-                            meetingNamesByID: session.meetingNamesByID,
-                            meetingReferencesByID: session.meetingReferencesByID,
+                            showsStandaloneThinking: session.turnControl.showsStandaloneThinking,
+                            meetingNamesByID: session.composer.meetingNamesByID,
+                            meetingReferencesByID: session.composer.meetingReferencesByID,
                             contentMaxWidth: contentMaxWidth,
-                            hasStoredEarlierMessages: session.earlierMessagesCursor != nil,
-                            isLoadingEarlierMessages: session.isLoadingEarlierMessages,
-                            canLoadEarlierMessages: !session.isGenerating && !session.isRestoring,
+                            hasStoredEarlierMessages: session.timeline.earlierMessagesCursor != nil,
+                            isLoadingEarlierMessages: session.timeline.isLoadingEarlierMessages,
+                            canLoadEarlierMessages: !session.turnControl.isGenerating && !session.turnControl.isRestoring,
                             onLoadEarlierMessages: { await session.loadEarlierMessages() },
                             parentThreadID: session.backendThreadID,
-                            currentRunID: session.runtimeState?.turnID,
+                            currentRunID: session.turnControl.runtimeState?.turnID,
                             agent: agent,
                             coordinator: coordinator,
                             onOpenThread: openHistoryThread,
@@ -118,7 +118,7 @@ package struct ChatView: View {
                             onSkipAndContinue: session.canSkipFailedSubmission ? { session.skipFailedSubmissionAndResumeQueue() } : nil
                         )
                         .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    } else if let earlierMessagesError = session.earlierMessagesError {
+                    } else if let earlierMessagesError = session.timeline.earlierMessagesError {
                         ChatErrorView(message: earlierMessagesError, onRetry: {
                             Task { await session.loadEarlierMessages() }
                         })
@@ -181,12 +181,12 @@ package struct ChatView: View {
 
     @ViewBuilder
     private var conversationControls: some View {
-        if !session.pendingManualInputs.isEmpty {
+        if !session.turnControl.pendingManualInputs.isEmpty {
             VStack(alignment: .trailing, spacing: 0) {
                 HStack {
                     Spacer()
-                    Label(session.isQueuePaused ? L10n.chatQueuePaused : L10n.chatQueue, systemImage: "clock")
-                    if session.isQueuePaused {
+                    Label(session.turnControl.isQueuePaused ? L10n.chatQueuePaused : L10n.chatQueue, systemImage: "clock")
+                    if session.turnControl.isQueuePaused {
                         Button(L10n.chatResumeQueue, action: session.resumeQueue)
                             .buttonStyle(.borderless)
                     }
@@ -195,7 +195,7 @@ package struct ChatView: View {
                 .padding(.horizontal, ChatDesign.contentHorizontalPadding)
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(session.pendingManualInputs) { input in
+                        ForEach(session.turnControl.pendingManualInputs) { input in
                             ChatQueuedInputRow(session: session, input: input)
                         }
                     }
@@ -218,7 +218,7 @@ package struct ChatView: View {
             .padding(.vertical, 6)
         }
 
-        if session.startsFreshSession {
+        if session.composer.startsFreshSession {
             HStack(alignment: .firstTextBaseline) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
@@ -230,7 +230,7 @@ package struct ChatView: View {
                 }
                 Spacer()
                 ChatIconButton(label: L10n.chatKeepCurrentSession, systemImage: "xmark") {
-                    session.startsFreshSession = false
+                    session.composer.startsFreshSession = false
                 }
             }
             .font(.dahliaBody)
@@ -239,8 +239,8 @@ package struct ChatView: View {
             .padding(.vertical, 6)
         }
 
-        if !session.mcpServersNeedingSignIn.isEmpty {
-            Label(L10n.chatMCPSignInRequired(session.mcpServersNeedingSignIn.formatted(.list(type: .and))), systemImage: "key.fill")
+        if !session.turnControl.mcpServersNeedingSignIn.isEmpty {
+            Label(L10n.chatMCPSignInRequired(session.turnControl.mcpServersNeedingSignIn.formatted(.list(type: .and))), systemImage: "key.fill")
                 .font(.dahliaBody)
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -248,7 +248,7 @@ package struct ChatView: View {
                 .padding(.vertical, 6)
         }
 
-        if let noticeMessage = session.noticeMessage {
+        if let noticeMessage = session.turnControl.noticeMessage {
             Label(noticeMessage, systemImage: "info.circle.fill")
                 .font(.dahliaBody)
                 .foregroundStyle(DahliaDesign.secondaryTextColor)
@@ -262,21 +262,21 @@ package struct ChatView: View {
                 Text(session.intakeContext.map { L10n.chatIntakeReadOnly($0.sourceName) } ?? L10n.chatReadOnly)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if session.isGenerating {
+                if session.turnControl.isGenerating {
                     ChatActionButton(
                         label: L10n.stopGenerating,
                         systemImage: "stop.fill",
-                        isEnabled: !session.isTurnCleanupPending,
+                        isEnabled: !session.turnControl.isTurnCleanupPending,
                         action: session.stop
                     )
                 }
             }
             .font(.dahliaBody)
             .padding()
-        } else if let request = session.pendingUserInput {
+        } else if let request = session.approval.pendingUserInput {
             ChatUserInputView(
                 request: request,
-                isEnabled: session.respondingUserInputID == nil,
+                isEnabled: session.approval.respondingUserInputID == nil,
                 onSubmit: { answer in
                     session.respondToUserInput(id: request.id, answer: answer)
                 },
@@ -284,7 +284,7 @@ package struct ChatView: View {
             )
             .padding(.horizontal, ChatDesign.composerHorizontalPadding)
             .padding(.bottom, ChatDesign.composerBottomPadding)
-        } else if let pendingApproval = session.pendingApproval {
+        } else if let pendingApproval = session.approval.pendingApproval {
             ChatApprovalView(
                 request: pendingApproval,
                 isDecisionEnabled: session.canDecidePendingApproval,
@@ -315,7 +315,7 @@ package struct ChatView: View {
     }
 
     private var showsEmptyState: Bool {
-        session.messages.isEmpty && session.earlierMessagesCursor == nil && !session.showsStandaloneThinking
+        session.timeline.messages.isEmpty && session.timeline.earlierMessagesCursor == nil && !session.turnControl.showsStandaloneThinking
     }
 
     private var emptyState: some View {

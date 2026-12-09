@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The chat's models, grouped under their providers in the order Pi lists them.
 package struct ChatModelPickerPanel: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let height: CGFloat
 
     package var body: some View {
@@ -30,7 +30,7 @@ package struct ChatModelPickerPanel: View {
                     ForEach(group.models) { model in
                         ChatConfigurationRow(
                             title: name(of: model, in: group.providerID),
-                            isSelected: model.model == session.selectedModelID,
+                            isSelected: model.model == session.composer.selectedModelID,
                             action: { session.selectModel(model.model) }
                         )
                     }
@@ -46,8 +46,8 @@ package struct ChatModelPickerPanel: View {
     }
 
     private var groups: [(providerID: String, models: [AIModel])] {
-        let sorted = session.models.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        let providerIDs = session.models.map(providerID).reduce(into: [String]()) { ids, id in
+        let sorted = session.composer.models.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        let providerIDs = session.composer.models.map(providerID).reduce(into: [String]()) { ids, id in
             if !ids.contains(id) { ids.append(id) }
         }
         return providerIDs.map { id in (id, sorted.filter { providerID(of: $0) == id }) }

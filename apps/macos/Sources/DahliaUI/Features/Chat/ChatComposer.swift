@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 package struct ChatComposer: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let configurationPresentation: Binding<Bool>?
     @Environment(PreferencesStore.self) private var preferences
     @Environment(MainWindowNavigation.self) private var navigation
@@ -32,29 +32,29 @@ package struct ChatComposer: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: ChatDesign.floatingPanelSpacing) {
             VStack(alignment: .leading, spacing: 6) {
-                if !session.attachedImages.isEmpty {
+                if !session.composer.attachedImages.isEmpty {
                     ChatAttachmentStrip(
-                        attachments: session.attachedImages,
+                        attachments: session.composer.attachedImages,
                         onRemove: session.removeAttachedImage
                     )
                 }
 
-                if !session.selectedMeetingReferenceIDs.isEmpty {
+                if !session.composer.selectedMeetingReferenceIDs.isEmpty {
                     ChatMeetingReferenceBar(
-                        referenceIDs: session.selectedMeetingReferenceIDs,
-                        referencesByID: session.meetingReferencesByID,
-                        onRemove: session.removeMeetingReference
+                        referenceIDs: session.composer.selectedMeetingReferenceIDs,
+                        referencesByID: session.composer.meetingReferencesByID,
+                        onRemove: session.composer.removeMeetingReference
                     )
                 }
 
-                if !session.selectedThreadReferences.isEmpty {
+                if !session.composer.selectedThreadReferences.isEmpty {
                     FlowLayout(spacing: 6, rowSpacing: 6) {
-                        ForEach(session.selectedThreadReferences) { thread in
+                        ForEach(session.composer.selectedThreadReferences) { thread in
                             HStack(spacing: 4) {
                                 Label(thread.title.nilIfBlank ?? L10n.newChat, systemImage: "bubble.left.and.bubble.right")
                                     .lineLimit(1)
                                 Button(L10n.chatRemoveThreadReference, systemImage: "xmark.circle.fill") {
-                                    session.selectedThreadReferences.removeAll { $0.id == thread.id }
+                                    session.composer.selectedThreadReferences.removeAll { $0.id == thread.id }
                                 }
                                 .labelStyle(.iconOnly)
                                 .buttonStyle(.plain)
@@ -78,7 +78,7 @@ package struct ChatComposer: View {
                         ChatAddPanel(
                             windowBounds: bounds,
                             showsMeetingPicker: showsMeetingPicker,
-                            showsConnectors: session.backendThreadID == nil && session.messages.isEmpty,
+                            showsConnectors: session.backendThreadID == nil && session.timeline.messages.isEmpty,
                             meetingReferences: suggestions,
                             highlightedMeetingID: highlightedMeetingID,
                             mcpSettings: mcpSettings,
@@ -146,7 +146,7 @@ package struct ChatComposer: View {
             }
         }
         .onChange(of: session.id) { dismissPanels() }
-        .onAppear { handleDraftChange("", session.draft) }
+        .onAppear { handleDraftChange("", session.composer.draft) }
         .task(id: showsSlashCommands) {
             guard showsSlashCommands else { return }
             isLoadingCommands = true
@@ -166,11 +166,11 @@ package struct ChatComposer: View {
                 isLoadingCommands = false
             }
         }
-        .onChange(of: session.draft, handleDraftChange)
-        .onChange(of: session.availableMeetingReferences) {
+        .onChange(of: session.composer.draft, handleDraftChange)
+        .onChange(of: session.composer.availableMeetingReferences) {
             refreshSuggestionsIfPresented()
         }
-        .onChange(of: session.selectedMeetingReferenceIDs) {
+        .onChange(of: session.composer.selectedMeetingReferenceIDs) {
             refreshSuggestionsIfPresented()
         }
         .fileImporter(
@@ -268,7 +268,7 @@ package struct ChatComposer: View {
         }
 
         guard let textView = NSApp.keyWindow?.firstResponder as? NSTextView else {
-            session.draft.append("\n")
+            session.composer.draft.append("\n")
             return
         }
 
@@ -320,16 +320,16 @@ package struct ChatComposer: View {
     }
 
     private var commandSuggestions: [ChatSlashCommand] {
-        guard let query = ChatSlashCommand.query(in: session.draft) else { return [] }
+        guard let query = ChatSlashCommand.query(in: session.composer.draft) else { return [] }
         return ChatSlashCommand.suggestions(from: slashCommands, query: query)
     }
 
     private func selectCommand(_ command: ChatSlashCommand) {
         // `/clear` takes no arguments, so choosing it arms the next message at once.
-        if command == ChatSessionModel.clearCommand {
+        if command == ChatSessionController.clearCommand {
             session.armFreshSession()
         } else {
-            session.draft = "/" + command.name + " "
+            session.composer.draft = "/" + command.name + " "
         }
         showsSlashCommands = false
         isComposerFocused = true
@@ -344,8 +344,8 @@ package struct ChatComposer: View {
     }
 
     private func selectMeeting(_ reference: ChatMeetingReference) {
-        session.draft = ChatMeetingReference.draftAfterSelectingReference(
-            session.draft,
+        session.composer.draft = ChatMeetingReference.draftAfterSelectingReference(
+            session.composer.draft,
             consumesTrailingMention: consumesTrailingMentionOnSelection
         )
         session.addMeetingReference(reference)
@@ -359,8 +359,8 @@ package struct ChatComposer: View {
 
     private func refreshSuggestions() {
         suggestions = ChatMeetingReference.suggestions(
-            from: session.availableMeetingReferences,
-            excluding: session.selectedMeetingReferenceIDs,
+            from: session.composer.availableMeetingReferences,
+            excluding: session.composer.selectedMeetingReferenceIDs,
             query: meetingQuery
         )
         updateHighlightedMeeting()

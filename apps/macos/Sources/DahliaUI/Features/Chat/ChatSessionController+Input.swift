@@ -4,29 +4,29 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func selectModel(_ modelID: String) {
-        selectedModelID = modelID
+        composer.selectedModelID = modelID
         persistChatModelID(modelID)
-        resolveEffort()
-        persistChatReasoningEffort(selectedEffort)
+        composer.resolveEffort()
+        persistChatReasoningEffort(composer.selectedEffort)
         processPendingInputIfPossible()
     }
 
     func selectEffort(_ effort: String) {
-        selectedEffort = effort
+        composer.selectedEffort = effort
         persistChatReasoningEffort(effort)
     }
 
     var hasApprovalMethodUpdateFailure: Bool {
-        approvalMethodUpdateErrorMessage != nil
+        approval.approvalMethodUpdateErrorMessage != nil
     }
 
     func selectApprovalMethod(_ approvalMethod: ChatApprovalMethod) {
-        approvalMethodSelectionGeneration &+= 1
-        guard selectedApprovalMethod != approvalMethod else { return }
-        selectedApprovalMethod = approvalMethod
-        if syncedApprovalMethod == approvalMethod {
+        approval.approvalMethodSelectionGeneration &+= 1
+        guard approval.selectedApprovalMethod != approvalMethod else { return }
+        approval.selectedApprovalMethod = approvalMethod
+        if approval.syncedApprovalMethod == approvalMethod {
             clearApprovalMethodUpdateError()
             processPendingInputIfPossible()
             return
@@ -39,25 +39,25 @@ package extension ChatSessionModel {
     }
 
     func sendDraft(commandPressed: Bool) {
-        sendDraft(mode: isGenerating ? deliveryMode.resolved(commandPressed: commandPressed) : deliveryMode)
+        sendDraft(mode: turnControl.isGenerating ? deliveryMode.resolved(commandPressed: commandPressed) : deliveryMode)
     }
 
     func sendDraft(mode: ChatDeliveryMode) {
         guard canSend else { return }
-        if canStartFreshSession, draft.trimmingCharacters(in: .whitespacesAndNewlines) == "/" + Self.clearCommand.name {
+        if canStartFreshSession, composer.draft.trimmingCharacters(in: .whitespacesAndNewlines) == "/" + Self.clearCommand.name {
             armFreshSession()
             return
         }
-        let draftSnapshot = draft
-        let referenceIDsSnapshot = selectedMeetingReferenceIDs
-        let imagesSnapshot = attachedImages
+        let draftSnapshot = composer.draft
+        let referenceIDsSnapshot = composer.selectedMeetingReferenceIDs
+        let imagesSnapshot = composer.attachedImages
         let composerSnapshot = ChatComposerSnapshot(
             draft: draftSnapshot,
             referenceIDs: referenceIDsSnapshot,
             images: imagesSnapshot,
-            threadReferences: selectedThreadReferences
+            threadReferences: composer.selectedThreadReferences
         )
-        let text = serializedComposerText
+        let text = composer.serializedComposerText
         let submission = ChatManualSubmission(
             deliveryMode: mode,
             text: text,
@@ -73,23 +73,23 @@ package extension ChatSessionModel {
         _ submission: ChatManualSubmission,
         reportsUsage: Bool = true
     ) {
-        let shouldEnqueue = isGenerating || isTurnCleanupPending
-            || failedSubmission?.input.startsFreshSession == true
-            || pendingManualInputs.contains(where: \.startsFreshSession)
-            || (errorMessage == nil && !pendingManualInputs.isEmpty)
+        let shouldEnqueue = turnControl.isGenerating || turnControl.isTurnCleanupPending
+            || turnControl.failedSubmission?.input.startsFreshSession == true
+            || turnControl.pendingManualInputs.contains(where: \.startsFreshSession)
+            || (errorMessage == nil && !turnControl.pendingManualInputs.isEmpty)
         if shouldEnqueue, let composerSnapshot = submission.composerSnapshot {
-            let isDuplicate = (activeSteeringManualSubmission?.clearsComposerOnDelivery == true
-                && activeSteeringManualSubmission?.composerSnapshot == composerSnapshot)
-                || pendingManualInputs.contains(where: { $0.clearsComposerOnDelivery && $0.composerSnapshot == composerSnapshot })
+            let isDuplicate = (turnControl.activeSteeringManualSubmission?.clearsComposerOnDelivery == true
+                && turnControl.activeSteeringManualSubmission?.composerSnapshot == composerSnapshot)
+                || turnControl.pendingManualInputs.contains(where: { $0.clearsComposerOnDelivery && $0.composerSnapshot == composerSnapshot })
             guard !isDuplicate else { return }
         }
         if reportsUsage {
             usageTelemetryReporter(.aiChatPromptSubmitted)
         }
         var submission = submission
-        submission.startsFreshSession = startsFreshSession
-        startsFreshSession = false
-        isQueuePaused = false
+        submission.startsFreshSession = composer.startsFreshSession
+        composer.startsFreshSession = false
+        turnControl.isQueuePaused = false
         if shouldEnqueue {
             enqueueManualInput(submission)
             return
@@ -98,44 +98,45 @@ package extension ChatSessionModel {
     }
 
     var canDispatchPendingInputs: Bool {
-        errorMessage == nil && failedSubmission?.input.startsFreshSession != true
+        errorMessage == nil && turnControl.failedSubmission?.input.startsFreshSession != true
     }
 
     var canSkipFailedSubmission: Bool {
-        isBoundToCurrentAccount && !isReleased && !isRestoring && !needsRestore && !isGenerating && !isTurnCleanupPending
-            && failedSubmission != nil && !pendingManualInputs.isEmpty && errorMessage != nil
-            && errorMessage != approvalMethodUpdateErrorMessage
+        isBoundToCurrentAccount && !turnControl.isReleased && !turnControl.isRestoring && !turnControl.needsRestore && !turnControl
+            .isGenerating && !turnControl.isTurnCleanupPending
+            && turnControl.failedSubmission != nil && !turnControl.pendingManualInputs.isEmpty && errorMessage != nil
+            && errorMessage != approval.approvalMethodUpdateErrorMessage
     }
 
     func skipFailedSubmissionAndResumeQueue() {
         guard canSkipFailedSubmission else { return }
-        if failedSubmission?.input.startsFreshSession == true {
-            pendingManualInputs[0].startsFreshSession = true
+        if turnControl.failedSubmission?.input.startsFreshSession == true {
+            turnControl.pendingManualInputs[0].startsFreshSession = true
         }
-        failedSubmission = nil
+        turnControl.failedSubmission = nil
         errorMessage = nil
         resumeQueue()
     }
 
     func retry() {
-        if let approvalMethodUpdateErrorMessage,
+        if let approvalMethodUpdateErrorMessage = approval.approvalMethodUpdateErrorMessage,
            errorMessage == approvalMethodUpdateErrorMessage {
             clearApprovalMethodUpdateError()
             synchronizeApprovalMethodIfNeeded()
             return
         }
-        guard let submission = failedSubmission?.input ?? lastManualSubmission else { return }
+        guard let submission = turnControl.failedSubmission?.input ?? turnControl.lastManualSubmission else { return }
         retryManualSubmission(submission)
     }
 
     func respondToApproval(id: String, decision: ChatApprovalDecision) {
-        guard respondingApprovalID == nil,
-              approvalDecisionReadyID == id,
-              let approval = pendingApprovals.first(where: { $0.id == id }),
-              approval.actions.contains(where: { $0.decision == decision })
-              || approval.rejectionDecision == decision,
-              let activeTurnHandleID else { return }
-        respondingApprovalID = id
+        guard approval.respondingApprovalID == nil,
+              approval.approvalDecisionReadyID == id,
+              let request = approval.pendingApprovals.first(where: { $0.id == id }),
+              request.actions.contains(where: { $0.decision == decision })
+              || request.rejectionDecision == decision,
+              let activeTurnHandleID = turnControl.activeTurnHandleID else { return }
+        approval.respondingApprovalID = id
         Task {
             do {
                 try await service.decideApproval(
@@ -144,22 +145,22 @@ package extension ChatSessionModel {
                     decision: decision
                 )
             } catch PiRuntimeError.approvalNoLongerPending {
-                resolvePendingApproval(id)
+                approval.resolvePendingApproval(id)
             } catch {
                 errorMessage = error.localizedDescription
-                if respondingApprovalID == id {
-                    respondingApprovalID = nil
+                if approval.respondingApprovalID == id {
+                    approval.respondingApprovalID = nil
                 }
             }
         }
     }
 
     func respondToUserInput(id: String, answer: String) {
-        guard respondingUserInputID == nil,
-              pendingUserInput?.id == id,
+        guard approval.respondingUserInputID == nil,
+              approval.pendingUserInput?.id == id,
               answer.nilIfBlank != nil,
-              let activeTurnHandleID else { return }
-        respondingUserInputID = id
+              let activeTurnHandleID = turnControl.activeTurnHandleID else { return }
+        approval.respondingUserInputID = id
         Task {
             do {
                 try await service.respondToUserInput(
@@ -168,26 +169,26 @@ package extension ChatSessionModel {
                     answer: answer
                 )
             } catch PiRuntimeError.approvalNoLongerPending {
-                resolvePendingUserInput(id)
+                approval.resolvePendingUserInput(id)
             } catch {
                 errorMessage = error.localizedDescription
-                if respondingUserInputID == id {
-                    respondingUserInputID = nil
+                if approval.respondingUserInputID == id {
+                    approval.respondingUserInputID = nil
                 }
             }
         }
     }
 
     func stop() {
-        isQueuePaused = true
-        guard isGenerating, !isStopRequested else { return }
-        isStopRequested = true
-        let approvals = pendingApprovals
-        let activeTask = turnTask
-        let localTurnID = activeTurnHandleID
-        let mustDrainActiveTask = localTurnID != nil || isRequestingTurnHandle
-        let submissionID = activeSubmissionID
-        isTurnCleanupPending = true
+        turnControl.isQueuePaused = true
+        guard turnControl.isGenerating, !turnControl.isStopRequested else { return }
+        turnControl.isStopRequested = true
+        let approvals = approval.pendingApprovals
+        let activeTask = turnControl.turnTask
+        let localTurnID = turnControl.activeTurnHandleID
+        let mustDrainActiveTask = localTurnID != nil || turnControl.isRequestingTurnHandle
+        let submissionID = turnControl.activeSubmissionID
+        turnControl.isTurnCleanupPending = true
         activeTask?.cancel()
         Task {
             if let localTurnID {
@@ -198,13 +199,13 @@ package extension ChatSessionModel {
                 }
             }
             guard mustDrainActiveTask else {
-                isTurnCleanupPending = false
+                turnControl.isTurnCleanupPending = false
                 finishGeneration(submissionID: submissionID)
                 return
             }
             await activeTask?.value
-            pendingApprovals.removeAll()
-            isTurnCleanupPending = false
+            approval.pendingApprovals.removeAll()
+            turnControl.isTurnCleanupPending = false
             unsubscribeIfPossible()
             processPendingInputIfPossible()
             notifyGenerationCompletionIfIdle()

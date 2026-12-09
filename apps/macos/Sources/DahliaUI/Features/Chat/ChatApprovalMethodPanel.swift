@@ -3,7 +3,7 @@ import DahliaFoundation
 import SwiftUI
 
 package struct ChatApprovalMethodPanel: View {
-    @Bindable var session: ChatSessionModel
+    @Bindable var session: ChatSessionController
     package let selectedMethod: ChatApprovalMethod
     package let width: CGFloat
     package let onDismiss: () -> Void

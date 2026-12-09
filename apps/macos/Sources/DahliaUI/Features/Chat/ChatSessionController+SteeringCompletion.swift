@@ -15,22 +15,22 @@ package struct ChatSteerCompletionState {
     }
 }
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func completeSuccessfulSteer(
         _ input: ChatManualSubmission,
         context: ChatContext?,
         state: ChatSteerCompletionState
     ) async {
         guard !Task.isCancelled,
-              isGenerating,
-              activeSubmissionID == state.submissionID,
-              activeTurnID == state.turnID,
+              turnControl.isGenerating,
+              turnControl.activeSubmissionID == state.submissionID,
+              turnControl.activeTurnID == state.turnID,
               backendThreadID == state.threadID else { return }
 
         await applySuccessfulSteer(
             input,
             context: context,
-            awaitsOutput: turnOutputGeneration == state.outputGeneration
+            awaitsOutput: turnControl.turnOutputGeneration == state.outputGeneration
         )
     }
 }

@@ -4,53 +4,54 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-package extension ChatSessionModel {
+package extension ChatSessionController {
     func finishGeneration(
         submissionID: UUID?
     ) {
-        guard activeSubmissionID == submissionID else { return }
-        let restoresQueuedInput = isStopRequested && preparingSubmission?.fromQueue == true
-        if restoresQueuedInput, let preparingSubmission {
+        guard turnControl.activeSubmissionID == submissionID else { return }
+        let restoresQueuedInput = turnControl.isStopRequested && turnControl.preparingSubmission?.fromQueue == true
+        if restoresQueuedInput, let preparingSubmission = turnControl.preparingSubmission {
             requeue(preparingSubmission.input)
         }
-        if !hasComposerContent, pendingImagePreparationCount == 0, pendingManualInputs.isEmpty,
-           let snapshot = preparingManualComposerSnapshot {
-            draft = snapshot.draft
-            selectedMeetingReferenceIDs = snapshot.referenceIDs
-            selectedThreadReferences = snapshot.threadReferences
-            attachedImages = snapshot.images
+        if !composer.hasComposerContent, composer.pendingImagePreparationCount == 0, turnControl.pendingManualInputs.isEmpty,
+           let snapshot = turnControl.preparingManualComposerSnapshot {
+            composer.draft = snapshot.draft
+            composer.selectedMeetingReferenceIDs = snapshot.referenceIDs
+            composer.selectedThreadReferences = snapshot.threadReferences
+            composer.attachedImages = snapshot.images
         }
         // A cancelled direct submission returns to the composer; failed and queued inputs retain their own intent.
-        if isStopRequested, !restoresQueuedInput, preparingSubmission?.input.startsFreshSession == true { startsFreshSession = true }
-        preparingSubmission = nil
-        preparingUserMessage = nil
-        historySynchronizationGeneration += 1
+        if turnControl.isStopRequested, !restoresQueuedInput,
+           turnControl.preparingSubmission?.input.startsFreshSession == true { composer.startsFreshSession = true }
+        turnControl.preparingSubmission = nil
+        timeline.preparingUserMessage = nil
+        timeline.historySynchronizationGeneration += 1
         // What this view showed to the end needs no reload; it also holds what history does not, such as command notices.
-        if !lostRunEvents, let runID = activeTurnHandleID { displayedRunID = runID }
-        isFollowingRun = false
-        isGenerating = false
+        if !turnControl.lostRunEvents, let runID = turnControl.activeTurnHandleID { turnControl.displayedRunID = runID }
+        turnControl.isFollowingRun = false
+        turnControl.isGenerating = false
         endCompaction(nil)
-        toolActivity = nil
-        isPreparingTurn = false
-        pendingApprovals.removeAll()
-        pendingUserInput = nil
-        approvalDecisionReadyID = nil
-        approvalRearmTask?.cancel()
-        approvalRearmTask = nil
-        preparingManualComposerSnapshot = nil
-        activeOutputItemIDs.removeAll()
-        isAwaitingTurnOutput = false
-        isFinalizingTurn = false
-        activeTurnID = nil
-        activeTurnHandleID = nil
-        respondingApprovalID = nil
-        respondingUserInputID = nil
-        isStopRequested = false
-        activeTurnSupportsImages = nil
-        activeTurnIsCommand = false
-        activeSubmissionID = nil
-        activeResponseID = nil
-        turnTask = nil
+        turnControl.toolActivity = nil
+        turnControl.isPreparingTurn = false
+        approval.pendingApprovals.removeAll()
+        approval.pendingUserInput = nil
+        approval.approvalDecisionReadyID = nil
+        approval.approvalRearmTask?.cancel()
+        approval.approvalRearmTask = nil
+        turnControl.preparingManualComposerSnapshot = nil
+        turnControl.activeOutputItemIDs.removeAll()
+        turnControl.isAwaitingTurnOutput = false
+        turnControl.isFinalizingTurn = false
+        turnControl.activeTurnID = nil
+        turnControl.activeTurnHandleID = nil
+        approval.respondingApprovalID = nil
+        approval.respondingUserInputID = nil
+        turnControl.isStopRequested = false
+        turnControl.activeTurnSupportsImages = nil
+        turnControl.activeTurnIsCommand = false
+        turnControl.activeSubmissionID = nil
+        turnControl.activeResponseID = nil
+        turnControl.turnTask = nil
         unsubscribeIfPossible()
         processPendingInputIfPossible()
         notifyGenerationCompletionIfIdle()
@@ -60,40 +61,6 @@ package extension ChatSessionModel {
     func notifyGenerationCompletionIfIdle() {
         guard !hasPendingGenerationWork else { return }
         generationCompletionHandler?()
-    }
-
-    func rearmNextApprovalAfterInteractionBoundary() {
-        approvalRearmTask?.cancel()
-        guard let nextID = pendingApprovals.first?.id else {
-            approvalDecisionReadyID = nil
-            approvalRearmTask = nil
-            return
-        }
-        approvalDecisionReadyID = nil
-        approvalRearmTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled,
-                  self?.pendingApprovals.first?.id == nextID else { return }
-            self?.approvalDecisionReadyID = nextID
-            self?.approvalRearmTask = nil
-        }
-    }
-
-    func resolvePendingApproval(_ id: String) {
-        let wasPresented = pendingApprovals.first?.id == id
-        pendingApprovals.removeAll { $0.id == id }
-        if respondingApprovalID == id {
-            respondingApprovalID = nil
-        }
-        if wasPresented {
-            rearmNextApprovalAfterInteractionBoundary()
-        }
-    }
-
-    func resolvePendingUserInput(_ id: String) {
-        guard pendingUserInput?.id == id else { return }
-        pendingUserInput = nil
-        respondingUserInputID = nil
     }
 
     static let maximumEventsBetweenYields = 64
@@ -134,7 +101,7 @@ package extension ChatSessionModel {
             let thread = try await service.resumeThread(id: retry.threadID)
             try ensureSubmissionCanContinue(submissionID)
             apply(thread, preservingPendingMessages: true)
-            syncedApprovalMethod = thread.approvalMethod
+            approval.syncedApprovalMethod = thread.approvalMethod
             let retryTurn = try await requestTurnHandle(
                 threadID: thread.id,
                 inputs: retry.inputs,
@@ -147,10 +114,10 @@ package extension ChatSessionModel {
                 requested: retry.approvalMethod
             )
             try ensureSubmissionCanContinue(submissionID)
-            let previousRunID = activeTurnHandleID
-            activeTurnHandleID = retryTurn.id
-            for index in messages.indices where previousRunID != nil && messages[index].runID == previousRunID {
-                messages[index].runID = retryTurn.id
+            let previousRunID = turnControl.activeTurnHandleID
+            turnControl.activeTurnHandleID = retryTurn.id
+            for index in timeline.messages.indices where previousRunID != nil && timeline.messages[index].runID == previousRunID {
+                timeline.messages[index].runID = retryTurn.id
             }
             return try await consumeTurnEvents(
                 retryTurn.events,
@@ -170,8 +137,8 @@ package extension ChatSessionModel {
         approvalMethod: ChatApprovalMethod,
         startsFreshSession: Bool = false
     ) async throws -> ChatTurnHandle {
-        isRequestingTurnHandle = true
-        defer { isRequestingTurnHandle = false }
+        turnControl.isRequestingTurnHandle = true
+        defer { turnControl.isRequestingTurnHandle = false }
         return try await service.beginTurn(
             threadID: threadID,
             inputs: inputs,
