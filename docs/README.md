@@ -9,6 +9,7 @@ Dahlia は Desktop、Server / Private Web、公開サイトを持つモノレポ
 | 全体 | [Product](../PRODUCT.md) | 機能の採否、tenet、AI と人の役割 |
 | 全体・runtime 境界 | [Architecture](../ARCHITECTURE.md) | ownership、同期境界、Desktop の信頼性・応答性、適合状況 |
 | Desktop | [README](../README.md) / [日本語](../README_ja.md) | macOS の導入・ビルド・利用 |
+| Desktop | [Desktop architecture](architecture/desktop-architecture.md) | macOS の内部設計思想、モジュールトポロジー、所有権境界、CI ガードレール |
 | Desktop | [音声・文字起こし](architecture/audio-transcription-data-flow.md) | capture、保存、開始・停止・異常時の data flow |
 | Desktop | [Project workspaces](project-workspaces.md) | ローカル Project、Workspace、MCP の操作契約 |
 | Desktop / Server | [MCP transcript access](live-mcp.md) | 全ワークスペースの読み書き、確定文字起こしの差分取得と待機（日英） |

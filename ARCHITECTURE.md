@@ -5,17 +5,17 @@
 `AGENTS.md`、機能を作るかどうかの判断基準は [`PRODUCT.md`](PRODUCT.md)、テーマ別の契約は
 [Spec index](docs/spec/README.md) を参照する。判断の経緯は commit と pull request に残す。
 
-- `AGENTS.md`: Codex が最初に読む、短いルーティングと必須ガードレール
+- `AGENTS.md`: エージェントが最初に読む、短いルーティングと必須ガードレール
 - `PRODUCT.md`: 何を作り何を作らないかを決める product tenet と、競合時の優先順位
-- `ARCHITECTURE.md`: 現在の構成、横断的な設計原則、未適合箇所、修正の到達条件
-- `docs/architecture/`: 特定領域の現在の data flow、runtime scenario、永続化境界
+- `ARCHITECTURE.md`: 現在の構成、横断的な設計原則、未適合箇所
+- `docs/architecture/`: 特定領域の内部アーキテクチャ、現在の data flow、runtime scenario、永続化境界
 - `docs/spec/`: テーマごとの現在の契約、未適合・未検証の事項、却下した案。判断の経緯は commit と pull request に残す
 
 `Reliability Scope` から `Failure and Overload Policy` までは normative な target state である。
 `Runtime Data Flow` と `Conformance Status` は現在の実装を記述する。未適合箇所は既成事実として追認せず、保証範囲、
-source of truth、再生成可能性、実測値に基づいて target state を再評価するか、`Remediation Plan` に従って減らす。
+source of truth、再生成可能性、実測値に基づいて target state を再評価するか、計画的に減らす。
 
-最終確認日: 2026-08-12
+最終確認日: 2026-12-10
 
 ## Document Scope
 
@@ -23,7 +23,7 @@ source of truth、再生成可能性、実測値に基づいて target state を
 
 | 範囲 | 適用先 |
 | --- | --- |
-| Reliability Scope、Execution Context、UI、Failure / Overload、Conformance / Remediation | Desktop の録音・保存・応答性。Server の可用性や process crash 耐性の保証へ一般化しない |
+| Reliability Scope、Execution Context、UI、Failure / Overload、Conformance | Desktop の録音・保存・応答性。Server の可用性や process crash 耐性の保証へ一般化しない |
 | Runtime Data Flow のローカル処理 | Desktop / local MCP / 内蔵 Pi |
 | Runtime Data Flow の Server・同期・認証境界 | Desktop と Server。API・運用の詳細は [Server README](apps/server/README.md) |
 | Electron alpha（`apps/desktop`） | Server オンライン専用の開発用クライアント。録音・ローカル保存を持たず、Reliability Scope の保証対象外。構成は [Electron README](apps/desktop/README.md) |
@@ -58,51 +58,15 @@ UI の応答性と録音データの保全は別の品質軸として扱う。�
 
 ### Desktop module boundaries
 
-Desktop の共有型・レンダラー・日英ローカライズ・同梱 Skills は `DahliaFoundation` に置く。アプリと
-`Contents/Helpers/dahlia-mcp` は同じ Foundation リソースバンドルを読む。アプリ固有リソースとの 2 バンドル構成を維持する。`Dahlia` と `dahlia-mcp` の実行ターゲットが配布位置を解決し、Foundation の不変値 `ResourceLocator` または個別 URL を下位のサービスと画面へ注入する。下位モジュールはアプリバンドルを探索しない。
+macOS デスクトップアプリ（14 の SwiftPM ターゲット・2 バンドル構成）の設計思想、Layer 0〜4 のモジュールトポロジー、所有権境界、CI ガードレールの正本は [`Desktop Architecture`](docs/architecture/desktop-architecture.md) に置く。要点:
 
-単一アカウント移行後の旧Piディレクトリと廃止設定は、移行済みデータと競合する内容も含め、旧Application Supportルートの `MigrationArchive/SingleAccount` へ退避してから実行時の場所から除く。退避先はディレクトリ `0700`・設定アーカイブ `0600` とし、Keychainと現在のプロバイダー設定は残す。後片付けの失敗は記録して次の起動で再試行し、移行済みアプリの利用を妨げない。
+- **依存境界**: `DahliaCapture` は DB / UI / AI / Network に依存しない。`DahliaUI` / `Dahlia` / `DahliaMCPServerLib` は `GRDB` / `DahliaStorage` を import しない。SwiftUI の画面は `DahliaUI` と `Dahlia` に置き、MCP の Canvas / Slides 画像描画は `DahliaMCPServerLib` が AppKit / WebKit で行う。`DahliaAI` は `DahliaCapture` に依存せず、`DahliaMCPServerLib` は `DahliaAI` / `DahliaCapture` / `DahliaCalendar` に依存しない。
+- **永続化と起動**: `DahliaStorage` が `ReadDatabase` / `WriteDatabase` capability、Frozen Migration、内部専用 Record、`ScreenshotFileStore` を所有し、Layer 2 の各機能 Store が SQL を扱う。実行ターゲット `Dahlia`（`AppBootstrap` → `PreparedAppDatabase` → `AppContainer` → `AppLifecycleCoordinator` / `ShutdownCoordinator`）が起動・グラフ構築・終了 drain・`ResourceLocator` 注入を単一所有する。
+- **UI と WebView**: `DahliaUI` は `Features/`・`DesignSystem/`・`Composition/` で構成し、型付き Scope・`@Observable`・型付き `PreferencesStore` / `PreferencesAccess`・5 系統共通ホスト `DahliaWebSurfaceHost` を使う。
+- **安全な親削除**: 録音音声を持つ Meeting / Workspace / Project の削除は `RecordingAudioDeletion` が清掃計画を永続化し、原本を元パスに保ったまま MainActor 外で DB commit した後にボリューム・ファイル・親経路の同一性を確認して清掃する。
+- **非同期処理とバックグラウンドジョブ**: `DahliaAI.BackgroundJobWorker` が検索・画像解析を `jobs_background`（全体 2 枠、検索 1・画像 2）で実行する。`DahliaRecordingWorkflow.PostRecordingPipeline` と `SummaryWorkflowCoordinator` が録音後処理・復旧・要約生成を MainActor 外で直列／並行制御する。
 
-`DahliaStorage` は共有 Record の GRDB mapping、Storage / Domain 専用 Record の定義と mapping、検索 tokenizer、FileStore、読み取りと書き込みの capability を所有する。Storage / Domain 専用の型は Foundation へ公開しない。チャットとAgentの共有値は `DahliaFoundation` に置き、DBのprotocol conformance・テーブル名・SQLはStorage側に限定する。
-`DahliaDomain` はアプリと Local MCP が共用するデータ操作を所有し、`DahliaMCPServerLib` は MCP の受付・検証・応答と画像描画を担当する。
-MCP adapter は DB 接続を受け取らず、Domain の問い合わせ・変更 API を使う。検索・画像解析ワーカーの起動と停止は
-DB の初期化から分離し、アプリの composition root が所有する。`DahliaAI.BackgroundJobWorker` は解析の並行実行・停止・再試行を、`DahliaDomain.SearchIndexStore` はジョブのリース・取得・解放と索引トランザクションを所有する。ワーカーへ DB 接続を渡さず、画像解析サービスと設定・診断 adapter を注入する。チャット索引は Foundation の文脈コーデックで表示対象本文を取り出す。画像解析結果の `file_text_bodies` への反映と検索 projection の更新は `ScreenshotWriteStore` が同じトランザクションで行い、削除済み・利用不能・stale な画像へ解析結果を書き戻さない。
-
-`DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバック、Pi のインストール・パッケージ操作・Sandbox プロファイル生成はAI側が所有する。同梱カタログ・学習用プロンプト・検証規則は、実行ターゲットから渡されたリソースで解決する。検証規則が欠落した学習内容は保存しない。
-
-`DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有せず、AppKit を import しない。ブラウザー認証の提示・復帰は Foundation の `AuthenticationWindowPresenting` を介し、UI の `NativeAuthenticationWindow` が呼出元ウィンドウとブラウザーを操作する。Databricks OAuth のブラウザー認可処理も UI から注入する。Apple Calendar の色は CoreGraphics で文字列へ変換して公開する。非 UI ターゲットへの AppKit import は依存検査で拒否する。
-
-`dahlia-search-ranking-benchmark` はアプリへ同梱しない開発用CLIであり、Domain・Storage・GRDBへ依存する。明示された検証用DBを読取専用で開き、索引世代と候補ごとの検索順位を計測する。アプリとLocal MCPにはDB接続を公開しない。
-
-`DahliaAI.ChatSessionEngine` はユーザーとAgentのスレッドの接続・要求・実行状態・承認・イベントを単一所有する。AgentOrchestratorは取り込みの実行方針・timeout・cursor commit、AgentLearningEngineは学習処理を所有する。セッションの共有actorには同期履歴問い合わせが残り、優先度や障害ドメインの完全分離は保証していない。履歴・Agent・Inbox・学習のデータ操作は同じ AI ターゲットの機能別 Store が所有し、Storage の capability と GRDB を使う。設定ツールはMainActorのprotocol、Calendar書き込みはDomainのprotocolを使う。アプリは `ChatSessionAdapters` を通じてバンドル解決・学習内容の検証・再起動方針・診断・Omnigent実行を注入する。
-
-`DahliaUI` は native Views、表示モデル、Feature Stores、画面操作サービスと全5系統のWebViewを所有する。チャットの入力・履歴・ターン状態・承認は独立した観察モデルが持ち、`ChatSessionController` はサービス呼び出しと状態間の遷移を調整する。入力の変更は履歴ウィンドウを更新せず、確定履歴と送信準備中の表示は同じ timeline が管理する。UI と app、MCP は GRDB / Storage を import せず、SQL と監視クエリは Domain または機能を所有するターゲットの Store が扱う。接続 capability は Storage の `ReadDatabase` / `WriteDatabase` に統一し、`DatabaseEngine` が同じ SQLite 接続を提供する。構成側は capability を機能別 Store の生成へ使い、表示専用モデルには機能別 Store を渡す。SQL と監視クエリはデータ操作層に限定する。アプリの構成ルートは同じ設定・Pi Runtime・録音Storeを Runtime / Calendar / Recording / Navigation の型付きスコープへ束ねて画面へ渡す。画面はアプリ全体のサービス一覧を参照しない。起動側の AppBootstrap が構成ルートを保持し、ウィンドウの有無でサービスの寿命を変えない。更新UIは `AppUpdating` 経由で app の Sparkle adapter を呼ぶ。復元準備フラグは同じグラフの `BackupRestoreState` を録音とバックアップで共有する。
-
-全5系統の WebView は `DahliaWebSurfaceHost` が非永続構成・外観・受信元検証・後始末・復帰タスクを所有する。Transcript / Chatは共通watchdog、Canvas / Slidesは1件ずつの描画受付と共通watchdogを使う。非表示時はフレームを待たず、再読込は古い完了通知を無効にする。Notesの編集はネイティブへ即時に渡し、WebContent終了時は受理済み編集を保存してから通常文書・下書きの保存状態を再構築する。保存失敗時は未保存編集を保持して再試行し、古いcheckpointへ置換しない。全5系統の受信bridgeは `WebSurfaceMessage` が型と入力値を検証する。UI と MCP のローカルファイル scheme adapter は `DahliaWebSupport` で共有する。リソースは app / Foundation の2バンドルに保持し、アプリ所有の `ResourceLocator` を画面の environment とサービスの initializer に渡す。独立ウィンドウも同じリソースを使う。各機能は表示差分とフロー制御、再読込または保存を伴う復帰手順をホストへ渡す。ホストは文書の復帰を重複実行せず、取り消した旧処理の完了で新しい復帰を解除しない。
-
-Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Workspace・Agent・provider の永続設定は各機能の Store、secret は Credential Store が所有する。Views の `@Preference` も同じ保存と無効化を使う。ViewModelは生のUserDefaultsを保持せず、同じsuiteを読む `PreferencesAccess` の型付きキーと機能設定APIを使う。既存serializerは下層の設定オーナーに保持し、旧値の補正と削除済みproviderの拒否を維持する。Pi モデル変更は各 runtime、provider 一覧・選択・資格情報とアカウント設定変更は注入した ProviderAccountDirectory が所有する型付きイベントで伝える。同じ provider account の Calendar と Drive はイベントを共有し、別の構成グラフには配送しない。購読は同期登録し、即時無効化は直接観察、非同期処理は順序を保つストリームを使う。NotificationCenter は OS・プロセス間の境界に限定し、サインアウト時の世代無効化・資格情報削除・イベント配送の順序を維持する。
-
-[Desktop architecture plan](docs/plans/2026-12-09-desktop-architecture-zero-base-redesign.md) の各ターゲット境界は lint で固定する。署名済みアプリでの録音・認証・復元は実機検証ゲートとする。
-Record と出荷済みマイグレーションは `DahliaStorage`、Project の変更とファイル移動・ロールバック、検索 SQL、Meeting の読み取り・書き込み、要約ファイルの保存先解決と書き込みは `DahliaDomain` が所有する。
-会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は共通の `RecordingAudioDeletion` が清掃計画を永続化し、原本を元パスに保持したまま DB transaction を実行する。DB commit 後だけ音声を清掃する。起動時は親が残る計画を取り消し、削除済みの清掃を再試行する。清掃失敗は削除成功や起動を妨げない。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
-録音と要約が共有する処理状態とその更新 Store は Domain に置き、AI から Capture へ依存させない。
-`DahliaRecordingWorkflow` は SQLite への transcript 保存、録音音声の登録と reconciliation、バッチ文字起こしと録音後処理の復旧判定を所有する。
-`PostRecordingPipeline` が未完了録音の復旧対象を判定し、ジョブ ID を検証して処理段階、再試行、キャンセル、失敗通知の既読状態を更新する。
-全 session の SQLite 完了マーカーから要約の準備完了を判定し、Foundation の `PostRecordingSummaryTrigger` へ一度だけ依頼する。録音停止後の自動処理と起動時復旧は同じ再開処理を通り、確認画面を介さず保存済みの言語設定を復元する。通常時も復旧時も同じ処理 ID が有効な場合だけ確認を commit する。後続処理は enqueue 前に登録し、登録中のキャンセルでも再開しない。要約の全文入力読み取り、生成時点の期待値検証、生成結果の保存と Workspace 書き出しは `SummaryWorkflowEngine` が MainActor 外で実行し、表示側へ型付きの進捗を返す。確認画面は提示時点の処理 ID を保持し、後から再試行された処理を変更しない。`PostRecordingSummaryExecutor` は画面モデルなしで生成から書き出しまで実行できる。保存済み処理型と言語識別子の互換デコードは Domain / Foundation が所有し、Domain と Local MCP は Capture / WhisperKit に依存しない。要約エンジンの stage イベントは有界ストリームで表示へ渡し、SQLite 保存・Workspace 書き出しは MainActor の消費を待たない。生成と画像入力準備は MainActor 外で行う。`SummaryRequestQueue` は文字起こし入力群の完了・失敗、旧入力の同一保存先での統合、会議ごとの受付状態を所有し、表示ジョブの進捗から実行可否を判定しない。`SummaryWorkflowCoordinator` は受け付けた実行を保持し、同じ会議の保存・書き出しを直列化しながら別会議を並行処理する。手動と録音後・復旧の実行経路はこのオーナーを共有し、画面の購読終了は実行を取り消さない。明示キャンセルは保存済み処理 ID を検証した後に対象実行を取り消す。アプリ終了では実行を取り消して完了を待ち、未完了の保存済み段階を次回の復旧用に保持する。
-表示状態はMainActor上のObservationで管理する。`MeetingDetailStore` は会議の読込・下書き・編集キューと表示コンテキスト、`BatchTranscriptionStore` は復旧・確認・再試行・バッチ進捗、`RecordingStore` は録音操作と停止調整を所有する。`MeetingNotesStore` はノートのdebounceと受理済み編集、`ScreenshotCaptureStore` は撮影対象・自動撮影・削除と表示projection、`SummaryWorkflowStore` は要約の要求キュー・表示ジョブ・文書projectionを所有する。会議読込と要約読込は世代で古い完了を退け、生成・保存と表示の購読終了を分離する。設定モーダルは `SettingsModalDestination` の入力値と識別子をwindow navigationに保持し、window hostがViewを構築する。チャット遷移は型付きコマンドをホストが受理するまで保持する。
-
-`RecordingActivitySource` は Capture の準備から停止完了までの lease とアプリの前後処理を合成し、型付きストリームを配信する。
-AI は注入された `RecordingActivityObserving` を購読し、同期的な保存直前の適格性チェックにも同じ現在値を使う。
-`DahliaFoundation.PreferencesStore` が既存キーと suite を保って設定アクセスと変更通知を所有する。`AppSettings` と設定 View は Observation / Bindable を使い、移行を注入された suite 内で実行する。画面の `Preference` binding も同じストアを使い、明示した suite または environment のストアを優先する。設定キー・保存形式・登録済みデフォルトは維持する。録音とライブ字幕も注入した設定を監視し、録音再構成は変更された入力に限定する。
-`DahliaProviderAccounts` は Databricks / Google の OAuth、Google Calendar の HTTP 通信と Databricks プロキシ認証、Drive / Volume の通信、Unity Catalog metadata、共通 HTTP / OAuth 値処理を所有する。プロバイダー設定の共有値は Foundation、JSON 更新 Store は ProviderAccounts が所有する。通信処理と SQL は別の型へ分ける。
-`DahliaCalendar` は Apple / Google のカレンダーストアと接続コレクションを所有し、SwiftUI・AI に依存しない。予定書込 Store は Storage / GRDB を使う。カレンダー選択と有効接続は Foundation の `CalendarPreferences` を介して注入した `PreferencesStore` へ保存する。既存の JSON 文字列・配列・未設定と空選択の区別を保つ。ストア・接続コレクション・自動録音予約・上位の会議検出は Observation を使い、コレクションの予定・接続状態は各ストアから導出する。使い捨ての予定キャッシュは専用 actor が読み書きし、書き込みと接続解除時の削除を同じ順序付きレーンで処理する。アプリは接続・ストアの factory、OAuth 完了ページ、サニタイズ済み診断 adapter を注入する。プロバイダー一覧の同期参照は起動時と保存成功後に公開するメモリスナップショットを使い、SQLite を読まない。
-プロバイダー接続一覧は AppContainer が所有する `ProviderAccountDirectory` のインスタンスに保持し、OAuth・Google 登録・Pi・Calendar・Backup・Tracing に同じ一覧を注入する。DB 保存に成功してから公開し、別のグラフへ接続を共有しない。設定アクセスは `PreferencesStore` と同じ suite を持つ `PreferencesAccess` を介する。出荷済みマイグレーション内の既定値参照は履歴の一部として凍結する。
-
-設定カタログの型付きアクセスと変更可否は Domain の `SettingsCatalogDomain`、画面の遷移はアプリの `SettingsUIRouter` が所有する。AI の設定ツールとカレンダー読み取りは起動時にサービスを注入し、画面と同じカレンダー選択・接続状態を使う。`AppBootstrap` が復元・DB 準備・単一アカウント移行を完了してから `AppContainer` を構築する。サービス起動まで成功してから各 Scene へ同じグラフを公開する。準備中の OS リンク・通知アクションは AppDelegate の一時キューで受け取り、準備後に既存のウィンドウ操作・通知サービスへ順に渡す。Databricks OAuth、Pi Runtime / Chat、画像 Content Provider / Loader はこのグラフで一度だけ生成し、認証・Calendar・Backup・Tracing・Omnigent・要約・画像検索・画面へ同じインスタンスを渡す。Pi の認証変更は対応する Runtime の Chat にだけ通知し、機能サービスの `static let shared` は持たない。`AppLifecycleCoordinator` が DB 準備後のサービス起動と実行時の DB・画像配信・検索ワーカーを所有する。`ShutdownCoordinator` は Document 保存・起動との同期・録音と保存の drain が成功した後だけ、サービスと Pi を停止する。会議検出とカレンダー取得の停止は保存済み選択を変えず、停止前の取得結果を受理しない。会議通知・カレンダー・メニューからの起動は `MeetingLaunchCoordinator` に集約する。カレンダー、通知、ウィンドウ操作、ナビゲーション、ライブ Canvas、音声プロセス監視と保守タイマーは `AppContainer` が所有し、画面とサービスへ注入する。会議検出の停止では監視解除と通知取り消しを待つ。保守タイマーは実行中の同名処理を重ねず、他の処理の完了で次の tick を遅らせない。終了時はタイマーと実行中の処理を取り消して完了を待つ。
-`AppSettings`、インスタンス単位の `SettingsCatalog`、Workspace AI 設定、トレーシング設定、Google アカウント一覧、Pi パッケージ管理とヘッダーヘルプ timeline も同じルートが所有する。Pi の準備状態は Runtime が所有するストアで管理し、UI モデルへ問い合わせない。最初の設定反映の enqueue 前に待機状態を確立し、準備済みの設定変更では初期化を繰り返さない。トレーシング設定の停止は監視・取得タスクの取り消しと完了待ちを行い、終了前の取得結果を拒否する。Google 認証解除マーカー、Agent 学習設定と起動復元の画像変換マーカーも注入した設定 suite を使い、キー・値型・旧設定 fallback を保つ。画像変換の終了時にはタスクの取り消しと完了待ちを行う。
-認証 DB の接続 capability もルートが所有し、OAuth・Google 登録・設定カタログ・ストレージ保存先の読み書きへ注入する。別グラフの DB を全体共有から取得する経路は持たない。履歴の準備に失敗した場合は起動を停止し、途中まで起動したサービスも終了する。Pi の Runtime / Chat は `PreferencesStore` と同じ suite の reader を使い、プロセス起動・モデル選択・MCP・学習・Curator・履歴復旧も注入した設定を参照する。ターゲット依存と import の制約はアーキテクチャ検査で固定する。
-
-Server のバックグラウンド処理は共通の永続キューから実行し、Node の子プロセス数と各プロセスの並列数を設定できる。Cloudflare は一つの起床通知 Queue から同じ claim・lease・種類別上限を使う。Server の実行状態・lease・試行回数・待機時刻は `jobs.queue` だけが保持する。インフラ障害・入力準備待ちは別の `dispatch_attempts` で3回までとし、用途別の処理試行上限や rate limit の返却条件は維持する。UUIDv7 ID と一意な `dedupe_key`、種類別に検証した運用情報の `payload` を使い、正本更新と同じ transaction で登録する。要約の暗号化入力・stage・公開 ID は専用テーブルに残す。保存は queue の ID・lease・generation・期限と正本の revision/hash・認可を同じ transaction で検証する。キャンセルや実行中の更新でも有効な lease を保持し、現行の種類のジョブは並列数と同一 target の排他に数える（退役した種類の行は数えない）。Desktop の `BackgroundJobWorker` は検索・画像解析を `jobs_background` で管理し、全体2枠、検索1・画像2を上限とする。録音と文字起こしの永続化、バッチ文字起こし、同期トランザクション、Documents は既存の専用経路を維持する。
+Server のバックグラウンド処理は共通の永続キューから実行し、Node の子プロセス数と各プロセスの並列数を設定できる。Cloudflare は一つの起床通知 Queue から同じ claim・lease・種類別上限を使う。Server の実行状態・lease・試行回数・待機時刻は `jobs.queue` だけが保持する。インフラ障害・入力準備待ちは別の `dispatch_attempts` で3回までとし、用途別の処理試行上限や rate limit の返却条件は維持する。UUIDv7 ID と一意な `dedupe_key`、種類別に検証した運用情報の `payload` を使い、正本更新と同じ transaction で登録する。要約の暗号化入力・stage・公開 ID は専用テーブルに残す。保存は queue の ID・lease・generation・期限と正本の revision/hash・認可を同じ transaction で検証する。キャンセルや実行中の更新でも有効な lease を保持し、現行の種類のジョブは並列数と同一 target の排他に数える（退役した種類の行は数えない）。Desktop の録音と文字起こしの永続化、バッチ文字起こし、同期トランザクション、Documents は既存の専用経路を維持する。
 
 音声と文字起こしの mode／ライブ機能の組み合わせ、データごとの永続化境界、開始・停止・異常時の runtime scenario は
 [`音声・文字起こしデータフロー`](docs/architecture/audio-transcription-data-flow.md) を正本とする。
@@ -436,7 +400,7 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 
 ## Conformance Status
 
-2026-07-25 時点の実装を target state と照合した結果を示す。`Partial`、`Gap`、`Unverified` は修正、証明、または target state
+2026-12-10 時点の実装を target state と照合した結果を示す。`Partial`、`Gap`、`Unverified` は修正、証明、または target state
 自体の再評価が必要である。意図的な unbounded queue や OS-owned stage は根拠と保証範囲を表中に明記し、記載範囲を超えた前例にしない。
 
 | Area | Status | Evidence and deviation |
@@ -446,7 +410,7 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 | UI／persistence separation | Conforms | `enqueue` は suspension より前に durable ingress を確定する。逐次 recognition producer は MainActor を直接待たず、ライブ字幕は bounded relay への短い actor enqueue 後に独立して配送する |
 | Bounded UI projection | Conforms | preview と文字起こしは集約／window 化する。batch mode の一時的なライブ字幕は DB reload で復元できないため、100 event 上限で preview／translation を latest-wins にする専用 relay から `LiveCaptionStore` へ分離する。`LiveCaptionStore` は録音セッション中の履歴を保持する一方、overlay は最大 5 Hz で最新 1〜5 件だけを表示し、1 回の layout でパネルの高さを決める。reloadable な `TranscriptStore` projection だけを bounded UI lane に置く。文字起こしの行は WebContent プロセスで描画する（[送信と回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。AI チャットの会話も WebContent プロセスで描画し、stream 中は変わった行と、その中の変わったブロックだけを送り直す（[会話の契約](docs/spec/desktop/concurrency-and-projection.md#チャットの会話)） |
 | Realtime recognition backlog | Conforms (documented unbounded) | batch 音声がない realtime mode は再生成不能な入力を落とさない lossless queue、batch mode は bounded latest-wins を使う。長時間の Speech stall による process-wide memory exhaustion は保証対象外 |
-| Persistence overload | Validation in progress | ingress／retry backlog を件数と text bytes で制限し、容量不足時は durable producer が待機する。SQLite stall と復旧時の全件保存、停止中の受付 drain をテストで検証する。計測値は OSLog と test snapshot で取得する |
+| Persistence overload | Conforms | ingress／retry backlog にそれぞれ 4,096 event / 8 MiB UTF-8 text の予算を適用し、容量不足時は durable producer が待機する。SQLite stall と復旧時の全件保存、停止中の受付 drain を自動回帰テストで検証済み（2026-12-08）。契約は [確定イベントの backlog](docs/spec/desktop/concurrency-and-projection.md#確定イベントの-backlog) |
 | Recording-start MainActor I/O | Conforms | `createNew`／`createAppending` が DB transaction を非同期実行し、MainActor は完了後の store／context 反映だけを行う |
 | System-audio runtime isolation | Conforms (app-owned boundary) | manager actor が generation ごとの single-flight stop と callback drain を所有する。delegate adapter の lock は sample admission だけに限定し、停止前に受理済みの callback は routing まで完了させる。concrete `SCStream` の動作は OS integration validation として別に扱う |
 | Normal stop drain and failure | Conforms | capture の新規受付を閉じて in-flight callback、recognition、batch writer を drain する。realtime stop が失敗した場合は controller が runtime 参照を保持し、呼び出し側が `abort()` で capture／recognition／batch resource を解放してから state を reset する。capture の最初の失敗は realtime では throw し、batch では有効な録音結果と併せて返して batch 専用の failure state で明示する |
@@ -454,133 +418,6 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 | Screenshot interactive scheduling | Conforms | overlay shell と既存 thumbnail を先に表示し、cacheable decode と非 cache の interactive decode を別 lane にする。decode は状態を持たないので並列に動き、一覧の decode が拡大表示の decode を待たせない。一覧と検索結果の thumbnail は content hash を鍵に符号化済みのバイト列を cache し（32 MB、約 1,500 枚）、内容が変わると鍵が変わる。検索結果で cache を再利用する場合も、現在の Workspace・画像の存在・接続先をメタデータで確認する。鍵を持たない呼び出しは decode 済み画像の cache と同一 miss の集約を使う。削除は両方の cache を無効化し、スクロールで外れたセルの要求は読み込み前に取り消す |
 | UI-lane isolation proof | Conforms | 停止した UI sink の解放前に audio acceptance と finalized persistence が進み、解放後に UI が追いつくことを回帰テストで検証する |
 | Process-wide isolation | Partial (rendering only) | 文字起こしと AI チャットの会話の描画は WebContent プロセスで動き、その停止はアプリの MainActor を止めない（[回復の契約](docs/spec/desktop/concurrency-and-projection.md#transcript-projection)）。録音の helper process は導入せず、process-wide hang の証拠が得られた場合に、保証範囲の変更として判断する |
-
-## Remediation Plan
-
-修正は次の順序で行う。すべてを一度に refactor せず、各項目を独立した変更として受け入れ条件まで検証する。
-
-### R1: Durable ingress を observer より先に確定する
-
-実施状況: Completed (2026-07-24)
-
-`TranscriptionEventPipeline.enqueue` では、acceptance check と durable event の persistence ingress の間に `await` を置かない。
-UI projection と optional observer はその後に処理する。逐次 producer が後続 event を生成できるよう、MainActor や外部 I/O を
-observer callback 内で直接待たない。observer が独自に backlog を持つ場合は rebuildable lane として容量と集約規則を定め、
-callback はその lane への短い enqueue だけを行う。
-
-完了条件:
-
-- block した observer を解放する前に finalized event が persistence sink へ到達する。
-- observer の停止中も、後続の finalized event と translation event の順序が persistence lane で維持される。
-- MainActor の同期停止中も逐次 recognition producer が後続 finalized event を durable ingress へ渡せる。
-- `finish()` と同時に `enqueue` が再開しても、close 済み stream へ受理済み扱いで書き込まない。
-
-### R2: 録音開始時の同期 DB transaction を MainActor から外す
-
-実施状況: Completed (2026-07-24)
-
-`DahliaRecordingWorkflow.MeetingPersistenceService` は UI projection を参照せず、MainActor 外の async factory で
-meeting、recording session、継承 project を一つの transaction として準備する。呼び出し側は返された値を録音元の UI state へ反映する。
-停止や保存再試行でも、画面の選択先ではなく録音元の projection を保存成功後に更新する。
-DB transaction 自体は非同期化する正当な理由があるが、結果の値変換や store 更新まで別 actor に移さない。
-
-完了条件:
-
-- `@MainActor` initializer と同期 UI callback から `DatabaseQueue.read/write` が呼ばれない。
-- DB を意図的に遅延させても操作受付後の MainActor が応答し、録音 runtime は transaction 成功前に部分開始しない。
-- 新規 meeting、追記、開始失敗 rollback の既存 transaction 境界とデータを維持する。
-
-### R3: MainActor stall に対する保証を同期的に検証する
-
-実施状況: Completed (2026-07-24)
-
-有限時間 MainActor を同期的に占有する test harness を追加し、その間に別 executor から audio ingestion と finalized event を進める。
-async gate だけを使った既存テストは残し、異なる failure mode として扱う。
-
-完了条件:
-
-- MainActor 解放前に audio writer の accepted frame count と persistence probe の進行を観測できる。
-- MainActor 復帰後に UI projection が再読込または集約済み状態へ追いつく。
-- test は timeout を持ち、失敗時にも MainActor と worker を必ず解放する。
-
-### R4: 正当な suspension がない async API を同期化する
-
-実施状況: Completed (2026-07-24)
-
-`preparedCaptureFormat` は同期関数へ戻す。未使用の `endActiveRanges` は、protocol requirement でなければ削除し、
-必要なら実際の lifecycle operation を表す名前と契約に置き換える。機械的に周辺 API まで同期化せず、各 `await` の理由を確認する。
-
-完了条件:
-
-- 変更対象に `await`、isolation crossing、非同期 cleanup がないことを call site と test で確認する。
-- recording start、reconfiguration、finish の順序が変わらない。
-
-### R5: Persistence backlog の上限と failure mode
-
-実施状況: bounded backpressure 実装・自動回帰検証済み（2026-12-08）。
-
-合成 DB で SQLite write を停止し、4,096 event / 1,048,576 UTF-8 text bytes の ingress と解除後の全件保存を確認した。
-pipeline ingress と writer retry に、それぞれ 4,096 event / 8 MiB の予算を適用する。書き込み中の batch を含めて計数し、
-単一の巨大 event は単独で受け付ける。本文の切り詰めや silent drop は行わない。
-
-容量不足時は認識結果・翻訳の送り手を await し、pipeline は worker に flush を要求する。writer は retry backlog を
-single-flight で flush し、SQLite failure には指数 backoff で再試行する。audio router と録音音声 writer はこの待機を通らない。
-停止は進行中の admission と認識を drain してから stream を閉じ、永続化完了を待つ。UI / observer の待機はこの容量制御に含めない。
-
-queue の予算と所有権は [実行コンテキスト](docs/spec/desktop/concurrency-and-projection.md#確定イベントの-backlog) に定める。
-process-wide OOM、Speech 自体の長時間停止、OS・ストレージ障害までを保証するものではない。
-
-完了条件:
-
-- SQLite stall 中に ingress／retry の使用量が予算内に留まり、音声受付が独立して進む。
-- producer を再開した後、確定本文と翻訳が全件保存される。
-- 停止時に受付待機と in-flight write が drain され、保存できなければ成功を返さない。
-
-### R6: `@unchecked Sendable` の ownership を狭める
-
-実施状況: Completed for the app-owned `SystemAudioCaptureManager` lifecycle (2026-07-24)。
-署名済み debug build／launch smoke も同日に完了した。実 `SCStream` の start／stop を伴う手動 integration scenario は未実施であり、
-app-owned lifecycle の完了状況とは分けて扱う。
-
-Apple delegate callback を受ける adapter と、可変 capture state の owner を分離する。`@unchecked Sendable` が必要な場合は
-最小の adapter に限定し、各 mutable property が actor、serial queue、lock のどれで保護されるかを型またはコード上で一意にする。
-同じ generation の重複 stop は一つの framework operation を共有し、停止完了は serial audio callback queue の drain 後にだけ返す。
-format／converter はその serial queue に閉じ込め、lock は sample admission の短い更新と参照だけに使う。
-
-完了条件:
-
-- `SystemAudioCaptureManager` の start、callback、stop が同じ state をどの executor から変更するか説明できる。
-- strict concurrency を抑制する範囲が拡大せず、start／stop／unexpected stop の race test を維持する。
-
-ScreenCaptureKit の concrete stream 自体を fake 化するためだけの abstraction は追加しない。抽出した lifecycle state、
-sample admission、serial callback drain を決定的に検証する。実 `SCStream` の start／stop は自動 test の完了条件と混同せず、
-framework wiring を変更した場合の署名済み debug app による手動 integration scenario として扱う。
-
-### R7: Interactive UI と speculative work の競合を計測して解消する
-
-実施状況: Completed for app-owned screenshot enlargement stages (2026-07-24)
-
-スクリーンショット一覧の cacheable decode と拡大表示の interactive decode は別 worker lane を使う。
-クリック時は collection item が保持する thumbnail を overlay へ渡して shell と同時に表示し、詳細 decode 完了後に置き換える。
-拡大画像は共有 cache を読み書きせず、閉じると解放し、再度開いた場合は再 decode する。操作から overlay 表示、
-worker queue wait、decode、適用までを content／identifier なしで OSLog に記録する。cacheable lane の同一 key miss は
-single-flight に集約し、削除中の decode 完了は cache へ再挿入しない。
-
-操作受付、SwiftUI overlay の挿入、worker queue wait、実処理、MainActor への画像適用を別々に計測する。
-SwiftUI から compositor の最初の frame presentation を正確には観測できないため、app log の「overlay 表示」「画像適用」を
-compositor paint と呼ばない。pixel presentation が必要な性能検証では Instruments など外部 trace を使う。
-user-initiated request が共有直列 worker の
-background backlog 後方で待つことが確認された場合、cache ownership は共有したまま admission lane を分離するか、
-不要な speculative work をキャンセルする。すべての UI 処理へ新しい scheduler を導入しない。
-
-完了条件:
-
-- background workload 中でも、操作受付と画面 shell の表示が重い処理の完了を待たない。
-- user-initiated work が開始済みの bounded unit を超えて speculative backlog の後ろへ滞留しない。
-- cancellation、cache cost、stale-result rejection の既存保証を維持する。
-
-R1〜R4 と R6 は完了した。R7 は報告されたスクリーンショット拡大経路について app-owned stage の計測点を追加し、
-lane を分離した。R5 は bounded backpressure を実装し、自動回帰検証を完了した。
 
 ## Related Specs
 

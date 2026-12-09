@@ -2,7 +2,7 @@
 
 対象: macOS の内蔵 Pi。Local Account / Server Account 共通。Private Web / Electron は内蔵 Pi がないため対象外。
 状態: 3A-0、3A-2、3A-5 を実装・自動検証済み（2026-11-23）。3A-1、3A-3、3A-4、3B 以降は未着手。実モデル（isaac の Claude Opus 5.5）では、本物の Pi と Dahlia の拡張機能で Router と Worker を動かして確かめた（2026-11-23）。Router は3回とも、依頼と顧客の質問をそれぞれ案件にし、指示を埋め込んだニュースレターを閉じた。Worker は、許された Gmail だけを読み取り専用で検索して報告した。実アプリでの画面の確認が残る。
-前提: [Always-on エージェント](2026-11-19-always-on-agent.md)の段階0〜2（取り込みまで）が土台になる。この計画は、その段階3以降を置き換える。
+前提: [Always-on エージェントの仕様](../spec/desktop/always-on-agent.md)（取り込みまで実装済み）が土台になる。この計画は、その段階3以降を扱う。
 アプリ起動中だけ動く。常駐 daemon とクラウド実行は作らない。
 
 ## コンセプト
@@ -21,7 +21,7 @@ Dahlia Bot は、1人のユーザーに仕える AI 秘書である。仕事も�
 
 ## 用語
 
-[Always-on エージェントの用語](2026-11-19-always-on-agent.md#用語)に、次を足す。
+[Always-on エージェントの用語](../spec/desktop/always-on-agent.md#用語)に、次を足す。
 
 | 名前 | 役割 | テーブル |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ MCP を使わず、Dahlia のデータだけを読む。外部には何も書か
 
 - 続けて10回失敗した Source と見回りは、自動で無効にし、報告の Item を出す。
 
-書き込みの関所、自動化レベル、Router と Worker の権限は、[Always-on エージェントの決まり](2026-11-19-always-on-agent.md#決まり)のままとする。
+書き込みの関所、自動化レベル、Router と Worker の権限は、[Always-on エージェントの契約](../spec/desktop/always-on-agent.md#制約)に従う。
 
 ## 段階と完了条件
 
@@ -203,4 +203,3 @@ MCP を使わず、Dahlia のデータだけを読む。外部には何も書か
 
 - Orca Bots（stablyai/orca、commit `74bc9fb`）: Items、Look around、waits、会話をまたぐ把握、記憶の出どころ、`SOUL.md`、実モデルでの評価。社内の調査メモを読んだもので、コードは読み直していない。
 - [Genie One](https://docs.databricks.com/aws/en/genie-one/): AI Coworker の位置づけ、スケジュールされたタスク、MCP コネクタ。
-- [Always-on エージェント](2026-11-19-always-on-agent.md)の参考（DeepSeek、Anthropic、Cursor、Microsoft Research）。

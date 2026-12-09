@@ -47,7 +47,7 @@ Use the [Spec index](../../docs/spec/README.md) when a theme's contract or a con
 - Preserve the durable cursor delta feed and its high-water pagination boundary. SSE sends invalidations and cursors only; clients recover from missed events through canonical reads. A commit receipt cursor must not advance a client's separate delta pull checkpoint.
 - Desktop records local edits and retryable operations atomically, applies receipts without losing newer local edits, and applies remote records without enqueueing echoes. Keep authorization, validation, revision conflicts, and retryable transport failures distinct. Validate both client and Server paths when changing this wire contract.
 - Signing in does not implicitly migrate a Local Account Workspace. Removing a local working copy or signing out does not delete Server records. Keep deletion of canonical data explicit and authorized.
-- Organizations own Workspaces. Workspace admin manages sharing and the Workspace; admin/editor can mutate content and viewer can read. Organization membership alone grants no Workspace access. Server meeting MCP remains read-only. Dahlia Memory mutations require their dedicated scope and current owner/Workspace authorization; follow docs/spec/server/dahlia-memory.md. Follow docs/spec/shared/organization-vaults.md.
+- Organizations own Workspaces. Workspace admin manages sharing and the Workspace; admin/editor can mutate content and viewer can read. Organization membership alone grants no Workspace access. Server meeting MCP remains read-only. Dahlia Memory mutations require their dedicated scope and current owner/Workspace authorization; follow docs/spec/server/dahlia-memory.md. Follow docs/spec/shared/organization-personal-workspaces.md.
 
 ## Model Catalog Maintenance
 
