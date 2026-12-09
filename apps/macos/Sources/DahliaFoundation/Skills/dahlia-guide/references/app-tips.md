@@ -67,6 +67,8 @@ See `summary-generation.md` for how screenshots reach a summary.
 
 ## Recording
 
+- Deleting a Meeting, Workspace, or Project stages its managed audio until the database deletion commits. A failed database deletion restores the audio; active recording or batch readers can prevent deletion. Workspace removal preserves audio explicitly retained in its export folder.
+
 - Start or stop with the Record button or Cmd+Shift+R. With a Meeting selected, recording appends to it; otherwise a
   new Meeting starts. Cmd+N creates a new Meeting.
 - During recording startup and finalization, Meeting selection and Show All / すべて表示 are unavailable. The current Meeting or draft
@@ -533,3 +535,15 @@ New batch recordings stay as CAF files for the selected retention period. Existi
 Dahlia prepares restored data and database migrations before making its features available. Links and notification actions received during preparation wait until it succeeds. If database preparation or chat history recovery fails at app startup, Dahlia shows a startup error and stops any background services it already started. Quit and reopen the app after resolving the reported problem; existing history is retained.
 
 When recording processing fails, Dahlia reports a recording-processing error. Saved recording audio and finalized transcript remain available; this message does not indicate a Server summary failure.
+
+### Interrupted audio deletion
+
+When deleting a Meeting, Project with its Meetings, or Workspace, Dahlia leaves original audio at its
+existing paths until the database deletion commits. An interrupted deletion therefore leaves surviving
+Meetings' audio untouched. Cleanup after a committed deletion is retried on launch; cleanup errors do
+not turn a completed deletion into failure or prevent the app from opening. Disconnected volumes keep
+their cleanup plans. Automatic cleanup requires a persistent volume UUID and matching file identity;
+if that identity cannot be established, Dahlia retains the audio and plan, so disk space may remain used.
+Archive files and their recorded parent paths are checked before removal. If a parent directory has
+been replaced, cleanup leaves its descendants untouched and retains the plan. Replaced files and contents added while cleanup was pending
+are preserved; directories are removed only when empty.

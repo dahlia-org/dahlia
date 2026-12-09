@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaStorage
 #if canImport(Testing)
     import DahliaFoundation

@@ -1,10 +1,9 @@
+import DahliaFoundation
 import DahliaProviderAccounts
 import Foundation
 @testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
-@testable import DahliaUI
-
 #if canImport(Testing)
     import Testing
 
@@ -40,11 +39,11 @@ import Foundation
             let firstStorage = DatabricksOAuthStorage.local(database: first.current)
             let secondStorage = DatabricksOAuthStorage.local(database: second.current)
             let connection = DatabricksConnection(id: .v7(), host: "https://first.example.com")
-            #expect(throws: ProviderStorageError.self) { try first.repository() }
+            #expect(throws: ProviderStorageError.self) { try first.settingsStore() }
             #expect(throws: OAuthError.self) { try firstStorage.saveConnections([connection]) }
 
-            first.configure(AppDataStore(writer: firstDB.dbQueue))
-            second.configure(AppDataStore(writer: secondDB.dbQueue))
+            first.configure(firstDB.dbQueue)
+            second.configure(secondDB.dbQueue)
             try firstStorage.saveConnections([connection])
             #expect(try firstStorage.loadConnections() == [connection])
             #expect(try secondStorage.loadConnections().isEmpty)

@@ -42,10 +42,9 @@ package struct CanvasWebSurface: NSViewRepresentable {
     package func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     package func makeNSView(context: Context) -> WKWebView {
-        let configuration = DahliaWebSurface.configuration(handler: context.coordinator, name: "canvas")
+        let configuration = context.coordinator.host.configuration(handler: context.coordinator)
         let view = WebView(frame: .zero, configuration: configuration)
-        DahliaWebSurface.configure(view, navigation: context.coordinator)
-        context.coordinator.view = view
+        context.coordinator.host.configure(view, navigation: context.coordinator)
         context.coordinator.load()
         return view
     }
@@ -57,7 +56,7 @@ package struct CanvasWebSurface: NSViewRepresentable {
 
     package static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.stop()
-        DahliaWebSurface.dismantle(view, messageName: "canvas")
+        coordinator.host.dismantle(view)
     }
 
     enum NavigationDecision: Equatable {
@@ -79,10 +78,11 @@ package struct CanvasWebSurface: NSViewRepresentable {
 
     @MainActor package final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: CanvasWebSurface
-        weak var view: WKWebView?
+        let host = DahliaWebSurfaceHost(messageName: "canvas")
+        var view: WKWebView? { host.view }
         var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
         private var isReady = false
-        private let presentation = WebSurfacePresentation()
+        private var presentation: WebSurfacePresentation { host.presentation }
         private var sentBlocks: [String: JSONValue] = [:]
         private var sentOrder: [String] = []
         private var sentTitle: String?
@@ -101,8 +101,8 @@ package struct CanvasWebSurface: NSViewRepresentable {
 
         func stop() {
             isReady = false
-            presentation.reset()
-            view = nil
+            host.stop()
+            host.view = nil
         }
 
         func send() {
@@ -143,13 +143,14 @@ package struct CanvasWebSurface: NSViewRepresentable {
         }
 
         private func reload() {
-            sentContentID = nil
-            load()
+            host.recoverProjection {
+                sentContentID = nil
+                load()
+            }
         }
 
         package func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.webView === view, message.frameInfo.isMainFrame,
-                  WebSurfaceMessage(message.body) == .ready else { return }
+            guard host.message(message) == .ready else { return }
             isReady = true
             sentContentID = nil
             send()

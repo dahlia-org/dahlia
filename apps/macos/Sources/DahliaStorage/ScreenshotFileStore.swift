@@ -21,8 +21,13 @@ public final class ScreenshotFileStore: Sendable {
         if !readOnly { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         var configuration = Configuration()
         configuration.readonly = readOnly
+        configuration.busyMode = .timeout(5)
         index = try DatabaseQueue(path: directory.appending(path: "index.sqlite").path, configuration: configuration)
         if !readOnly {
+            // WAL keeps helper reads independent of writes and avoids DELETE-mode lock upgrades.
+            try index.writeWithoutTransaction { db in
+                try db.execute(sql: "PRAGMA journal_mode = WAL")
+            }
             try index.write { db in
                 try db.execute(sql: """
                 CREATE TABLE IF NOT EXISTS images (
@@ -132,10 +137,13 @@ public final class ScreenshotFileStore: Sendable {
         let keys = [ScreenshotVariant.original, .thumbnail].map { source.cacheKey(variant: $0) }
         try index.write { db in
             for key in keys {
-                let file = directory.appending(path: key)
-                if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
                 try db.execute(sql: "DELETE FROM images WHERE key = ?", arguments: [key])
             }
+        }
+        // A failed commit must leave every original available; unindexed files are safe to retain.
+        for key in keys {
+            let file = directory.appending(path: key)
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         }
     }
 

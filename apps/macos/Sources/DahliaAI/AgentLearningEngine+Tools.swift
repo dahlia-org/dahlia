@@ -16,7 +16,7 @@ extension AgentLearningEngine {
         guard !isStopped, runtime.isConfigured else { throw CancellationError() }
         switch method {
         case "memory":
-            guard preferences.withDefaults({ AgentLearningSettings.memoryEnabled(account, defaults: $0) })
+            guard AgentLearningSettings.memoryEnabled(account, defaults: preferences)
             else { throw AgentLearningText.failure("Memory is disabled.") }
             if profile == .bot, agentID == nil { throw AgentLearningText.failure("Only the agent's own thread saves memory.") }
             if run.origin == "user" { try learningReset(thread: run.threadID, column: "memoryTurns", authorization: authorization) }

@@ -2,6 +2,7 @@ import DahliaFoundation
 import Darwin
 import Dispatch
 import Foundation
+import os
 
 /// Process stdio adapter. All potentially blocking pipe operations stay outside Swift's cooperative executor.
 package actor AgentProcessTransport: AgentTransport {
@@ -15,7 +16,12 @@ package actor AgentProcessTransport: AgentTransport {
     private let ioQueue = DispatchQueue(label: "app.dahlia.codex-app-server-stdio")
     private var activeOutputReadID: UUID?
     private var isErrorDrainStarted = false
-    private var isErrorDrainFinished = false
+    private struct StderrState {
+        var tail = Data()
+        var isFinished = false
+    }
+
+    private let stderr = OSAllocatedUnfairLock(initialState: StderrState())
     private var stdoutPending = Data()
     private var isDiscardingOversizeLine = false
     private var outputLines: [Data] = []
@@ -27,7 +33,6 @@ package actor AgentProcessTransport: AgentTransport {
     private let baseMaximumOutputLineBytes: Int
     private var maximumOutputLineBytes: Int
     private var isClosed = false
-    private var stderrTail = Data()
     private let minimumConsumedOutputLinesBeforeCompaction = 256
     #if DEBUG
         private var outputReadTestGate: AgentOutputReadTestGate?
@@ -204,15 +209,8 @@ package actor AgentProcessTransport: AgentTransport {
     #endif
 
     private var stderrDescription: String? {
-        String(data: stderrTail, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
-    }
-
-    private func appendStderr(_ data: Data) {
-        stderrTail.append(data)
-        let maximumBytes = 16 * 1024
-        if stderrTail.count > maximumBytes {
-            stderrTail.removeFirst(stderrTail.count - maximumBytes)
-        }
+        let tail = stderr.withLock { $0.tail }
+        return String(data: tail, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
     }
 
     private func startOutputReadIfNeeded() {
@@ -247,10 +245,17 @@ package actor AgentProcessTransport: AgentTransport {
         // read from a torn-down descriptor instead of reporting the closure to the caller.
         guard !isClosed, !isErrorDrainStarted else { return }
         isErrorDrainStarted = true
-        errorChannel.read(offset: 0, length: Int.max, queue: ioQueue) { [weak self] done, data, _ in
+        let stderr = stderr
+        errorChannel.read(offset: 0, length: Int.max, queue: ioQueue) { done, data, _ in
             let chunk = data.map { Data($0) } ?? Data()
-            Task {
-                await self?.consumeStderr(chunk, done: done)
+            // Preserve callback order without queueing a task for every chunk behind the actor.
+            stderr.withLock { state in
+                state.tail.append(chunk)
+                let maximumBytes = 16 * 1024
+                if state.tail.count > maximumBytes {
+                    state.tail.removeFirst(state.tail.count - maximumBytes)
+                }
+                if done { state.isFinished = true }
             }
         }
     }
@@ -318,15 +323,6 @@ package actor AgentProcessTransport: AgentTransport {
         ))
     }
 
-    private func consumeStderr(_ data: Data, done: Bool) {
-        if !data.isEmpty {
-            appendStderr(data)
-        }
-        if done {
-            isErrorDrainFinished = true
-        }
-    }
-
     private func enqueueOutputLine(_ line: Data) {
         if let waiter = outputWaiter {
             outputWaiter = nil
@@ -355,7 +351,7 @@ package actor AgentProcessTransport: AgentTransport {
     }
 
     private func finishOutput(throwing error: (any Error)? = nil) async {
-        for _ in 0 ..< 20 where !isErrorDrainFinished {
+        for _ in 0 ..< 20 where !stderr.withLock({ $0.isFinished }) {
             try? await Task.sleep(for: .milliseconds(5))
         }
         didReachOutputEOF = true

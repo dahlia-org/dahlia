@@ -3,6 +3,9 @@ import os
 
 /// Lossy diagnostic callbacks installed by the executable; feature modules never import an SDK.
 package enum ApplicationDiagnostics {
+    /// Local Instruments intervals only; never forwarded to diagnostic or telemetry sinks.
+    package static let performance = OSSignposter(subsystem: "com.dahlia", category: "Performance")
+
     package enum Surface: String, Sendable {
         case sidebar, screenshots, transcript, liveSubtitle, chat, other
     }

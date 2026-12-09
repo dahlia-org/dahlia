@@ -73,7 +73,7 @@ package final class CalendarAutoRecordingStore {
     }
 
     private static func loadSelections(from preferences: PreferencesStore) -> [CalendarAutoRecordingSelection] {
-        guard let data = preferences.read({ $0.data(forKey: selectionsUserDefaultsKey) }),
+        guard let data = preferences.read({ $0.optionalValue(for: PreferenceKey<Data>(selectionsUserDefaultsKey)) }),
               let decoded = try? JSONDecoder().decode([CalendarAutoRecordingSelection].self, from: data)
         else { return [] }
         return decoded.sorted { $0.eventID.sortKey < $1.eventID.sortKey }

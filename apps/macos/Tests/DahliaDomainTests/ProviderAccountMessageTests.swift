@@ -7,21 +7,35 @@
     @MainActor
     struct ProviderAccountMessageTests {
         @Test
+        func credentialsShareEventsOnlyWithinTheSameAccountAndDirectory() {
+            let directory = ProviderAccountDirectory()
+            let otherDirectory = ProviderAccountDirectory()
+            let id = UUID()
+            let calendar = directory.googleCredentialChanges(accountID: id)
+            let drive = directory.googleCredentialChanges(accountID: id)
+            #expect(calendar === drive)
+            #expect(calendar !== directory.googleCredentialChanges(accountID: UUID()))
+            #expect(calendar !== directory.googleCredentialChanges(accountID: nil))
+            #expect(calendar !== otherDirectory.googleCredentialChanges(accountID: id))
+        }
+
+        @Test
         func typedPostsKeepAccountIdentityAndInvalidateSynchronously() {
-            let center = NotificationCenter()
+            let directory = ProviderAccountDirectory()
             let id = UUID()
             var settingsID: UUID?
             var session: GoogleProviderAccountSessionChange?
-            let settingsObserver = MainActorNotificationObservation(message: ProviderAccountSettingsChanged.self, center: center) {
+            let settings = directory.settingsChanges
+            let settingsObserver = settings.observe {
                 settingsID = $0.accountID
             }
-            let sessionObserver = MainActorNotificationObservation(message: GoogleProviderAccountSessionChange.self, center: center) {
+            let sessionObserver = directory.googleSessionChanges.observe {
                 session = $0
             }
             withExtendedLifetime((settingsObserver, sessionObserver)) {
-                center.post(ProviderAccountSettingsChanged(accountID: id))
+                settings.send(ProviderAccountSettingsChanged(accountID: id))
                 #expect(settingsID == id)
-                center.post(GoogleProviderAccountSessionChange(accountID: id, disconnected: true))
+                directory.googleSessionChanges.send(GoogleProviderAccountSessionChange(accountID: id, disconnected: true))
                 #expect(session?.accountID == id)
                 #expect(session?.disconnected == true)
             }

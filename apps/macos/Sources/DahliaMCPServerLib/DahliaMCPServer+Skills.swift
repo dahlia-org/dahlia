@@ -30,22 +30,27 @@ struct DahliaMCPSkill {
     var requiresWrites: Bool { Self.writeOnlyNames.contains(name) }
     var uri: String { Self.uri(name, "SKILL.md") }
 
-    var entry: [String: Any] {
+    var entry: [String: MCPValue] {
         [
-            "uri": uri,
-            "frontmatter": frontmatter,
-            "resources": files.map { file in
+            "uri": MCPValue(uri),
+            "frontmatter": MCPValue(frontmatter.mapValues(MCPValue.string)),
+            "resources": .array(files.map { file in
                 let digest = SHA256.hash(data: file.data).map { String(format: "%02x", $0) }.joined()
-                return ["uri": file.uri, "digest": "sha256:\(digest)", "size": file.data.count] as [String: Any]
-            },
+                return .object(["uri": MCPValue(file.uri), "digest": MCPValue("sha256:\(digest)"), "size": MCPValue(file.data.count)])
+            }),
         ]
     }
 
-    var resources: [[String: Any]] {
+    var resources: [[String: MCPValue]] {
         files.map { file in
             file.path == "SKILL.md"
-                ? ["uri": file.uri, "name": name, "description": frontmatter["description"] ?? "", "mimeType": file.mimeType]
-                : ["uri": file.uri, "name": "\(name)/\(file.path)", "mimeType": file.mimeType]
+                ? [
+                    "uri": MCPValue(file.uri),
+                    "name": MCPValue(name),
+                    "description": MCPValue(frontmatter["description"] ?? ""),
+                    "mimeType": MCPValue(file.mimeType),
+                ]
+                : ["uri": MCPValue(file.uri), "name": MCPValue("\(name)/\(file.path)"), "mimeType": MCPValue(file.mimeType)]
         }
     }
 
@@ -92,13 +97,13 @@ extension DahliaMCPServer {
         }
     }
 
-    func skill(_ params: Any?) -> DahliaMCPSkill? {
-        let uri = (params as? [String: Any])?["uri"] as? String
+    func skill(_ params: MCPValue?) -> DahliaMCPSkill? {
+        let uri = params?.objectValue?["uri"]?.stringValue
         return skills.first { $0.uri == uri }
     }
 
-    func skillFile(_ params: Any?) -> DahliaMCPSkill.File? {
-        let uri = (params as? [String: Any])?["uri"] as? String
+    func skillFile(_ params: MCPValue?) -> DahliaMCPSkill.File? {
+        let uri = params?.objectValue?["uri"]?.stringValue
         return skills.lazy.flatMap(\.files).first { $0.uri == uri }
     }
 }

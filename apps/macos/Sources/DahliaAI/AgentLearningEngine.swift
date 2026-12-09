@@ -109,12 +109,10 @@ package actor AgentLearningEngine {
                 .kind {
                 await runtime.close(activeReview.connection)
             }
-            let curatorPolicy = self.preferences.withDefaults { defaults in
-                (
-                    enabled: SkillCuratorSettings.enabled(account, defaults: defaults),
-                    consolidates: SkillCuratorSettings.consolidate(account, defaults: defaults)
-                )
-            }
+            let curatorPolicy = (
+                enabled: SkillCuratorSettings.enabled(account, defaults: preferences),
+                consolidates: SkillCuratorSettings.consolidate(account, defaults: preferences)
+            )
             if let activeCurator, activeCurator.account != account || runtime.recordingActivity.current.isActive || isInteractiveBusy() ||
                 !curatorPolicy.enabled || (activeCurator.consolidating && !curatorPolicy.consolidates) {
                 await runtime.close(activeCurator.connection)
@@ -123,11 +121,11 @@ package actor AgentLearningEngine {
             guard !runtime.recordingActivity.current.isActive, !isInteractiveBusy() else { return }
             // Reviews and the Curator's consolidation share one background lane.
             guard !isStopped, !isInteractiveBusy(), reviewTask == nil, curatorTask == nil,
-                  preferences.withDefaults({ AgentLearningSettings.reviewEnabled(account, defaults: $0) }) else { return }
+                  AgentLearningSettings.reviewEnabled(account, defaults: preferences) else { return }
             if let job = try await learningStore().nextReview(account: account) {
                 // The database read suspends; another tick or the Curator can claim the lane meanwhile.
                 guard !isStopped, !isInteractiveBusy(), reviewTask == nil, curatorTask == nil, !runtime.recordingActivity.current.isActive,
-                      self.preferences.withDefaults({ AgentLearningSettings.reviewEnabled(account, defaults: $0) }) else { return }
+                      AgentLearningSettings.reviewEnabled(account, defaults: self.preferences) else { return }
                 reviewTask = Task { await self.runReview(job) }
             }
         } catch {
@@ -164,7 +162,7 @@ package actor AgentLearningEngine {
             let models = try await runtime.models(forceRefresh: false)
             guard let model = runtime.prepareReviewModel(account: job.accountID, kind: reviewKind, models: models)
             else { throw PiRuntimeError.requestedModelUnavailable("") }
-            let effort = self.preferences.withDefaults { AgentLearningSettings.reviewEffort(job.accountID, kind: reviewKind, defaults: $0) }
+            let effort = AgentLearningSettings.reviewEffort(job.accountID, kind: reviewKind, defaults: self.preferences)
             let memoryEnabled = kind != "skill"
             let work = try agentLocator.agentURL()
             var environment = snapshot.environment
@@ -226,7 +224,7 @@ package actor AgentLearningEngine {
               runtime.isConfigured, PiExecutionProfile.review.allows(method) else { throw CancellationError() }
         if method == "memory" {
             guard active.kind != "skill",
-                  self.preferences.withDefaults({ AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: $0) })
+                  AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: self.preferences)
             else { throw AgentLearningText.failure("Memory is unavailable for this review.") }
             return try memoryService().execute(
                 payload,
@@ -237,7 +235,7 @@ package actor AgentLearningEngine {
             )
         }
         guard active.kind != "memory",
-              self.preferences.withDefaults({ AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: $0) })
+              AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: self.preferences)
         else { throw AgentLearningText.failure("Skills are unavailable for this review.") }
         let service = try skillService()
         try await service.setCatalog(runtime.skills(), account: job.accountID)
@@ -260,12 +258,10 @@ package actor AgentLearningEngine {
         AgentLearningStore.reviewAuthorization(id: job.id) {
             try Task.checkCancellation()
             guard runtime.isConfigured, !runtime.recordingActivity.current.isActive,
-                  requiresMemory ? runtime.preferences
-                  .withDefaults({ AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: $0) }) : runtime
-                  .preferences.withDefaults({ AgentLearningSettings.skillReviewEnabled(
-                      job.accountID,
-                      defaults: $0
-                  ) }) else { throw CancellationError() }
+                  requiresMemory
+                  ? AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: runtime.preferences)
+                  : AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: runtime.preferences)
+            else { throw CancellationError() }
         }
     }
 
@@ -308,7 +304,7 @@ package actor AgentLearningEngine {
 
     private func canStartReview(_ job: AgentLearningStore.Review) -> Bool {
         !isStopped && !isInteractiveBusy() && !runtime.recordingActivity.current.isActive &&
-            preferences.withDefaults { AgentLearningSettings.reviewEnabled(job.accountID, defaults: $0) } && runtime.isConfigured
+            AgentLearningSettings.reviewEnabled(job.accountID, defaults: preferences) && runtime.isConfigured
     }
 
     private func configureReview(_ connection: PiRPCConnection, model: String, effort: String) async throws {

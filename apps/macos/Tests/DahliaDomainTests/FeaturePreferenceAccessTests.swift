@@ -33,10 +33,10 @@
             let stale = AgentMCPSettings(providers: [provider], servers: [])
             access.agentMCPSettings = stale
             #expect(access.agentMCPSettings.providers == [provider])
-            AgentMCPSettings.retireProviderAccount(provider.id, defaults: defaults)
+            AgentMCPSettings.retireProviderAccount(provider.id, defaults: PreferencesAccess(defaults: defaults))
             access.agentMCPSettings = stale
             #expect(access.agentMCPSettings.providers.isEmpty)
-            #expect(AgentMCPSettings.load(defaults: defaults).providers.isEmpty)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).providers.isEmpty)
         }
     }
 #endif

@@ -14,7 +14,7 @@ package extension RecordingSessionController {
         guard case .idle = state else {
             throw RecordingSessionControllerError.sessionAlreadyActive
         }
-        var configurations = Self.uniqueSortedConfigurations(request.sources)
+        var configurations = RecordingSessionPlanner.configurations(request.sources)
         guard !configurations.isEmpty else {
             throw RecordingSessionControllerError.noAudioSource
         }
@@ -38,9 +38,7 @@ package extension RecordingSessionController {
                             locale: request.liveRecognitionLocale,
                             source: configuration.source,
                             sourceFormat: request.plan.recordsBatchAudio ? batchFormat : nil,
-                            bufferingMode: request.plan.recordsBatchAudio
-                                ? .lowLatency(maximumInputCount: 64)
-                                : .lossless,
+                            bufferingMode: RecordingSessionPlanner(request.plan).inputBuffering,
                             translateSegment: request.translateSegment
                         )
                         if let recognition {

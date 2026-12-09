@@ -124,7 +124,7 @@ import GRDB
         }
 
         private func createV20SummaryDatabase(
-            in dbQueue: any DatabaseWriter,
+            in dbQueue: any WriteDatabase,
             validMeetingId: UUID,
             legacyGoogleMeetingId: UUID,
             nilDocumentMeetingId: UUID,

@@ -30,7 +30,11 @@ import Foundation
             }
             try defaults.set(JSONSerialization.data(withJSONObject: json), forKey: CalendarAutoRecordingStore.selectionsUserDefaultsKey)
             if knownProvider { defaults.set(original.uuidString, forKey: CalendarPreferences.originalConnectionKey) }
-            GoogleCalendarProvider.save(.databricks(connectionID: other), defaults: defaults)
+            GoogleCalendarProvider.save(
+                .databricks(connectionID: other),
+                defaults: PreferencesAccess(defaults: defaults),
+                directory: TestProviderAccounts.directory
+            )
             let store = CalendarAutoRecordingStore(preferences: PreferencesStore(defaults: defaults))
             store.activateAfterAccountMigration()
             #expect(store.isEnabled(for: google.scoped(to: providerID)) == knownProvider)

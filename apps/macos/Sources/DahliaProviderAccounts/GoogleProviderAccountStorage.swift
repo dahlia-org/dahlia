@@ -7,7 +7,7 @@ package struct GoogleProviderAccountStorage: Sendable {
     package var save: @Sendable (GoogleProviderAccount) throws -> Void
     package var remove: @Sendable (UUID) throws -> Void
 
-    package static func local(database: @escaping @Sendable () -> AppDataStore? = { nil }) -> Self {
+    package static func local(database: @escaping @Sendable () -> (any WriteDatabase)? = { nil }) -> Self {
         Self(
             load: {
                 guard let queue = database() else { return [] }
@@ -53,7 +53,7 @@ package actor GoogleProviderAccountWorker {
         pendingDisconnects: (@Sendable () async -> [UUID])? = nil
     ) {
         self.storage = storage
-        self.pendingDisconnects = pendingDisconnects ?? { preferences.withDefaults { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: $0) } }
+        self.pendingDisconnects = pendingDisconnects ?? { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: preferences) }
     }
 
     package func pendingDisconnectIDs() async -> [UUID] { await pendingDisconnects() }

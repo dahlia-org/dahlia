@@ -55,7 +55,7 @@ DB と file は同一 atomic commit にできないため、中間状態から r
 
 partial と final が両方あれば期待 metadata と一致する方だけを採用し、他方を同じ処理内で消さない。選べない場合は両方保持して failed。未知 generation / orphan を age だけで削除せず、permission / volume unavailable を missing や corruption と混同しない。再試行可能な unlink 失敗では参照と purgePending を保持する。
 
-文字起こしは検証済み ready segment だけを使い、結果一式と `batchCompletedAt` の DB commit 前に元音声を消さない。削除は DB の purgePending → unlink → 不在確認 → purged の順。Meeting / Project 削除も、file 削除前に cascade で唯一の参照を失わない。録音中、文字起こし中、曖昧な状態は削除を拒否する。
+文字起こしは検証済み ready segment だけを使い、結果一式と `batchCompletedAt` の DB commit 前に元音声を消さない。保存期間による削除と session 単位の破棄は DB の purgePending → unlink → 不在確認 → purged の順。Meeting / Workspace / Project の明示削除は capture／reader lease を保持し、清掃計画を永続化 → 原本を元パスに残して親レコードの DB commit → 音声の清掃とする。DB 失敗時は計画だけを取り消し、音声の復元を必要としない。途中終了後は親レコードが残る計画をファイルに触れず取り消し、削除済みなら清掃を再試行する。清掃前に永続ボリューム UUID を確認し、各ファイルは記録した親パスの同一性をルート側から検証した後に inode・作成時刻を照合する。親パスが差し替えられていれば配下に触れず計画を保持する。計画を消す前にもボリュームの同一性と利用可能性を再確認する。不在・同一性不明・UUID 未提供のボリュームでは原本と計画を保持し、自動的な容量回収を保証しない。同じパスに置き換えられたファイルは削除しない。アーカイブも配下のファイルを個別に計画・照合し、シンボリックリンクをたどらない。ディレクトリは空の場合だけ非再帰的に削除し、計画後に追加された内容を保持する。DB commit 後の清掃失敗は削除の成功を変えず、記録を残して次回起動時に再試行する。清掃の失敗は他の Workspace へのアクセスやアプリ起動を妨げない。録音中、文字起こし中、finalizing／purgePending は親削除を拒否する。Workspace 登録解除では明示的に Workspace 内へ保存した旧音声を保持する。
 
 現在の retention は次節の保存期間を適用する。非公開の grace copy は作らない。purged は live path の不在であり、backup / snapshot を含む secure erase を意味しない。
 

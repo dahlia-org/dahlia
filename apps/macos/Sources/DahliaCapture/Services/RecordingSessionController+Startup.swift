@@ -121,9 +121,7 @@ package extension RecordingSessionController {
             )
             pipeline.router.setLiveConsumer(
                 recognition.liveConsumer,
-                bufferingMode: snapshot.plan.recordsBatchAudio
-                    ? .lowLatency(maximumFrameCount: 8)
-                    : .lossless,
+                bufferingMode: RecordingSessionPlanner(snapshot.plan).frameBuffering,
                 onFailure: liveFailureHandler(
                     source: source,
                     pipelineID: recognition.pipelineID,

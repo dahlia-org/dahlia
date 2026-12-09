@@ -75,8 +75,7 @@ extension PiRuntimeService {
     }
 
     func notifyModelsDidChange() {
-        Self.modelsGeneration.withLock { $0 += 1 }
-        NotificationCenter.default.post(PiModelsChanged())
+        modelChanges.advance()
     }
 
     // MARK: Unity AI Gateway models

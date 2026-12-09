@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaFoundation
 import DahliaRecordingWorkflow
 import DahliaStorage
@@ -49,7 +50,7 @@ import GRDB
             try database.close()
 
             // Simulate process death: no model dismissal or transfer cleanup runs before launch.
-            let (reopened, outcome) = try await AppStartupModel.prepareDatabase(
+            let (reopened, outcome) = try await PreparedAppDatabase.prepareDatabase(
                 applicationSupportURL: root, databaseURL: databaseURL, preferences: settings.settings.preferences, onPhase: { _ in }
             )
             defer { try? reopened.close() }
@@ -138,7 +139,7 @@ import GRDB
             // A backup that write-locks the source or waits on that queue cannot finish.
             let generation = try await Task.detached {
                 var generation: BackupGeneration?
-                try dbQueue.writeWithoutTransaction { db in
+                try dbQueue.writer.writeWithoutTransaction { db in
                     try db.inTransaction(.immediate) {
                         try db.execute(sql: "UPDATE workspaces SET name = 'Uncommitted' WHERE id = ?", arguments: [workspace.id])
                         generation = try BackupService.createGeneration(
@@ -212,7 +213,10 @@ import GRDB
                 ).insert(db)
                 try transcript.insert(db)
             }
-            await fixture.searchIndexer.drain()
+            await BackgroundJobWorker(
+                dbQueue: fixture.database.dataStore,
+                screenshotAnalyzer: ScreenshotAnalysisService(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
+            ).drain()
 
             let service = BackupService(
                 dbQueue: fixture.database.dbQueue,

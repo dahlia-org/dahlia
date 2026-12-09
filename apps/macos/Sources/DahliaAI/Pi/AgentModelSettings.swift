@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 /// Model visibility choices in Dahlia, by Pi reference (`provider/id`), kept in account-local app defaults.
@@ -14,13 +15,13 @@ package enum AgentModelSettings {
         "agentGatewayModels.\(AppAccount.key)"
     }
 
-    package static func choices(defaults: UserDefaults) -> [String: Bool] {
-        defaults.dictionary(forKey: defaultsKey()) as? [String: Bool] ?? [:]
+    package static func choices(defaults: PreferencesAccess) -> [String: Bool] {
+        defaults.optionalValue(for: PreferenceKey<[String: Any]>(defaultsKey())) as? [String: Bool] ?? [:]
     }
 
-    package static func setModel(_ reference: String, on: Bool, defaults: UserDefaults) {
+    package static func setModel(_ reference: String, on: Bool, defaults: PreferencesAccess) {
         var choices = choices(defaults: defaults)
         choices[reference] = on
-        defaults.set(choices, forKey: defaultsKey())
+        defaults.set(choices, for: PreferenceKey(defaultsKey()))
     }
 }

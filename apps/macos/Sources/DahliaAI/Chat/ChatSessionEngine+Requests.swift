@@ -5,9 +5,7 @@ import Foundation
 import os
 
 package extension ChatSessionEngine {
-    func models(forceRefresh: Bool) async throws -> [AIModel] {
-        try await runtime.models(forceRefresh: forceRefresh)
-    }
+    nonisolated func models(forceRefresh: Bool) async throws -> [AIModel] { try await runtime.models(forceRefresh: forceRefresh) }
 
     // MARK: Threads
 
@@ -156,7 +154,7 @@ package extension ChatSessionEngine {
         try await beginTurn(threadID: threadID, inputs: inputs, model: model, effort: effort, approvalMethod: .autoReview).events
     }
 
-    func beginTurn(
+    nonisolated func beginTurn(
         threadID: String,
         inputs: [AgentInput],
         model: String?,
@@ -164,6 +162,24 @@ package extension ChatSessionEngine {
         approvalMethod: ChatApprovalMethod,
         startsFreshSession: Bool = false
     ) async throws -> ChatTurnHandle {
+        let interval = ApplicationDiagnostics.performance.beginInterval("ChatTurnAdmission")
+        defer { ApplicationDiagnostics.performance.endInterval("ChatTurnAdmission", interval) }
+        return try await prepareInteractiveTurn(
+            threadID: threadID, inputs: inputs, model: model, effort: effort,
+            approvalMethod: approvalMethod, startsFreshSession: startsFreshSession
+        )
+    }
+
+    private func prepareInteractiveTurn(
+        threadID: String,
+        inputs: [AgentInput],
+        model: String?,
+        effort: String,
+        approvalMethod: ChatApprovalMethod,
+        startsFreshSession: Bool = false
+    ) async throws -> ChatTurnHandle {
+        let interval = ApplicationDiagnostics.performance.beginInterval("ChatTurnPreparation")
+        defer { ApplicationDiagnostics.performance.endInterval("ChatTurnPreparation", interval) }
         guard startingTurns[threadID] == nil else { throw PiRuntimeError.rpcError(code: nil, message: "turn already starting") }
         startingTurns[threadID] = 1
         let wasSuperAgent = isSuperAgentThread(threadID)

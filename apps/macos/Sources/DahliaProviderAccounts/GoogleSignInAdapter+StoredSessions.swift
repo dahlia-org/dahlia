@@ -76,12 +76,9 @@ extension GoogleSignInAdapter {
     }
 
     func postSessionChange(disconnected: Bool) {
-        NotificationCenter.default.post(
-            name: sessionDidChangeNotification,
-            object: disconnected ? GoogleAuthSessionChangeReason.disconnected : nil
-        )
+        sessionChanges.send(disconnected)
         if let accountID = sessionKind.accountID {
-            NotificationCenter.default.post(GoogleProviderAccountSessionChange(accountID: accountID, disconnected: disconnected))
+            directory.googleSessionChanges.send(GoogleProviderAccountSessionChange(accountID: accountID, disconnected: disconnected))
         }
     }
 
@@ -111,9 +108,9 @@ extension GoogleSignInAdapter {
     }
 
     /// Failed first registrations have no SQLite row, so recover their cleanup identity from the durable marker.
-    package nonisolated static func pendingDisconnectAccountIDs(defaults: UserDefaults) -> [UUID] {
+    package nonisolated static func pendingDisconnectAccountIDs(defaults: PreferencesAccess) -> [UUID] {
         let prefix = "\(disconnectPendingUserDefaultsKeyPrefix).\(GoogleAuthSessionKind.keychainKey)."
-        return defaults.dictionaryRepresentation().compactMap { key, value in
+        return defaults.propertyListSnapshot.compactMap { key, value in
             guard key.hasPrefix(prefix), value as? Bool == true else { return nil }
             return UUID(uuidString: String(key.dropFirst(prefix.count)))
         }.sorted { $0.uuidString < $1.uuidString }

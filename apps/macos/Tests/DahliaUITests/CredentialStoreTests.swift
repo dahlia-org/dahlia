@@ -1,3 +1,4 @@
+import DahliaFoundation
 import DahliaUI
 #if canImport(Testing)
     import Foundation
@@ -85,7 +86,7 @@ import DahliaUI
             #expect(model.settings.variables.map(\.id) == [id])
             #expect(model.settings.variables.first?.isSecret == true)
             #expect(model.storedSecretIDs == [id])
-            #expect(PiLaunchSettings.load(defaults: defaults) == model.settings)
+            #expect(PiLaunchSettings.load(defaults: PreferencesAccess(defaults: defaults)) == model.settings)
             await #expect(throws: Failure.self) { try await model.setSecret(false, of: id) }
             #expect(model.settings.variables.first?.isSecret == true)
             memory.state.withLock { $0.locked = false }

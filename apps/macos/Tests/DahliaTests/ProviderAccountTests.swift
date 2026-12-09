@@ -1,14 +1,13 @@
 import DahliaFoundation
 import DahliaProviderAccounts
 import DahliaStorage
+@testable import Dahlia
 @testable import DahliaAI
 @testable import DahliaDomain
 #if canImport(Testing)
     import Foundation
     import GRDB
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
     struct ProviderAccountTests {
         @Test
@@ -28,16 +27,16 @@ import DahliaStorage
                 servers: [removed, kept].map { .init(id: .v7(), name: $0.id, providerID: $0.id, service: "system.ai.github") },
                 listedServices: [removed.id: ["system.ai.github"]]
             )
-            stale.save(defaults: defaults)
+            stale.save(defaults: PreferencesAccess(defaults: defaults))
             try PiProviderConfiguration.write([removed.id: .object([:]), kept.id: .object([:])], agentURL: root)
             try PiProviderConfiguration.writeMCPServers(stale.piServers, agentURL: root)
             let auth = Data(#"{"removed.example.com":{"type":"oauth","refresh":"synthetic"}}"#.utf8)
             try auth.write(to: root.appending(path: "auth.json"))
 
-            try AgentMCPSettings.removeProviderAccount(removed.id, agentURL: root, defaults: defaults)
+            try AgentMCPSettings.removeProviderAccount(removed.id, agentURL: root, defaults: PreferencesAccess(defaults: defaults))
             // An old window or service listing cannot restore the retired host on its next save.
-            stale.save(defaults: defaults)
-            let saved = AgentMCPSettings.load(defaults: defaults)
+            stale.save(defaults: PreferencesAccess(defaults: defaults))
+            let saved = AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults))
             #expect(saved.providers == [kept])
             #expect(saved.servers.map(\.providerID) == [kept.id])
             #expect(saved.listedServices?[removed.id] == nil)
@@ -48,9 +47,9 @@ import DahliaStorage
             #expect(mcp.objectValue?["mcpServers"]?.objectValue?.isEmpty == true)
             #expect(saved.piServers.keys.sorted() == [kept.id])
 
-            AgentMCPSettings.allowProviderAccount(removed.id, defaults: defaults)
-            stale.save(defaults: defaults)
-            #expect(AgentMCPSettings.load(defaults: defaults).providers == [removed, kept])
+            AgentMCPSettings.allowProviderAccount(removed.id, defaults: PreferencesAccess(defaults: defaults))
+            stale.save(defaults: PreferencesAccess(defaults: defaults))
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).providers == [removed, kept])
         }
 
         @Test
@@ -63,9 +62,11 @@ import DahliaStorage
             TestProviderAccounts.$connections.withValue([first, second]) {
                 defaults.set(second.id.uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
                 #expect(GoogleCalendarProvider
-                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .databricks(connectionID: second.id))
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
+                    .databricks(connectionID: second.id))
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
         }
 

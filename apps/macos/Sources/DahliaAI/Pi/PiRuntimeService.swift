@@ -12,9 +12,8 @@ package actor PiRuntimeService {
     package nonisolated static let loginTimeout = Duration.seconds(600)
 
     /// Posted when listed models may have changed (sign-in, sign-out, account switch); model pickers reload.
-    package nonisolated static let modelsDidChange = PiModelsChanged.name
     /// Counts those changes, so a chat that was hidden when one was posted lists again when it shows.
-    package nonisolated static let modelsGeneration = OSAllocatedUnfairLock(initialState: 0)
+    package nonisolated let modelChanges = RevisionSignal()
 
     package struct LaunchOptions: Sendable {
         package typealias Mode = PiProcessMode
@@ -65,6 +64,8 @@ package actor PiRuntimeService {
     /// Native-only provenance: overwritten at RPC ingress, never trusted from a Pi payload.
     package nonisolated static let traceGenerationKey = "_dahlia_otel_generation"
 
+    package nonisolated let resources: ResourceLocator
+    package nonisolated let learning: HermesLearning
     package nonisolated let directory: ProviderAccountDirectory
     package nonisolated let preferences: PreferencesAccess
     let agentLocator: PiAgentDirectoryLocator
@@ -98,6 +99,7 @@ package actor PiRuntimeService {
 
     package init(
         adapters: PiRuntimeAdapters,
+        resources: ResourceLocator = .unavailable,
         directory: ProviderAccountDirectory,
         agentLocator: PiAgentDirectoryLocator = PiAgentDirectoryLocator(),
         preferences: PreferencesAccess = PreferencesAccess(),
@@ -107,6 +109,8 @@ package actor PiRuntimeService {
         modelChoices: (@Sendable () -> [String: Bool])? = nil,
         gatewayWorkspaces: (@Sendable () -> [AgentMCPProvider])? = nil
     ) {
+        self.resources = resources
+        self.learning = HermesLearning(resources: resources)
         self.agentLocator = agentLocator
         self.directory = directory
         self.preferences = preferences
@@ -129,10 +133,10 @@ package actor PiRuntimeService {
         presetSkillURLs = adapters.presetSkillURLs
         removeSecrets = adapters.removeSecrets
         self.tokenResolver = tokenResolver
-        self.modelChoices = modelChoices ?? { preferences.withDefaults { AgentModelSettings.choices(defaults: $0) } }
+        self.modelChoices = modelChoices ?? { AgentModelSettings.choices(defaults: preferences) }
         self
             .gatewayWorkspaces = gatewayWorkspaces ??
-            { preferences.withDefaults { AgentMCPSettings.load(defaults: $0).providers.filter { !$0.isAccount(in: directory) } } }
+            { AgentMCPSettings.load(defaults: preferences).providers.filter { !$0.isAccount(in: directory) } }
     }
 
     func requireBackgroundActivityAllowed(_ options: LaunchOptions) async throws {

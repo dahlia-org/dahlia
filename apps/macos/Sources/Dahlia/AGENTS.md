@@ -52,7 +52,7 @@ for continuous progress and latest-wins for replaceable projections. Never drop 
 ## Implementation Conventions
 
 - Use time-sortable `UUID.v7()` values for new table-row and domain-entity IDs.
-- Use the shared styles in `Views/DahliaTypography.swift`: `.dahliaBody` for normal text, controls, and window headers (14 pt),
+- Use the shared styles in `../DahliaUI/DesignSystem/DahliaTypography.swift`: `.dahliaBody` for normal text, controls, and window headers (14 pt),
   `.dahliaHeadline` for bold body text, `.dahliaSectionHeader` for section names (12 pt), and `.dahliaSecondary` for metadata,
   badges, tags, chips, and hover help (12 pt). AppKit text and measurements use the matching `NSFont` styles. Use `.dahliaTitle`, `.dahliaTitle2`,
   `.dahliaTitle3`, and `.dahliaLargeTitle` for larger content titles. Manage sizes as offsets from the default 14 pt base with

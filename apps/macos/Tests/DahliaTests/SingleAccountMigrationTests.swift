@@ -20,7 +20,7 @@ import DahliaStorage
             await startup.start(onReady: { activated = true }) {
                 try await Task.detached {
                     try SingleAccountMigration(
-                        dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
+                        dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: PreferencesAccess(defaults: fixture.defaults),
                         loadSecret: { _ in throw CopyFailure.interrupted }, saveSecret: { _, _ in }
                     ).run()
                 }.value
@@ -44,7 +44,7 @@ import DahliaStorage
         func interruptedSkillCopyIsNotPublishedAndRetryCopiesTheWholeSkill() throws {
             let fixture = try Fixture()
             let migration = SingleAccountMigration(
-                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: PreferencesAccess(defaults: fixture.defaults),
                 loadSecret: { fixture.secrets[$0] }, saveSecret: { fixture.secrets[$0] = $1 },
                 copyItem: { source, target in
                     if source.lastPathComponent == "skills" {
@@ -67,7 +67,7 @@ import DahliaStorage
         func failedSecretReadOrWriteLeavesMigrationRetryable(failRead: Bool) throws {
             let fixture = try Fixture()
             let migration = SingleAccountMigration(
-                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: PreferencesAccess(defaults: fixture.defaults),
                 loadSecret: { key in
                     if failRead { throw CopyFailure.interrupted }
                     return fixture.secrets[key]
@@ -87,7 +87,7 @@ import DahliaStorage
             fixture.defaults.set("live provider setting", forKey: "providerSetting.\(fixture.key)")
             fixture.defaults.set(true, forKey: "useManagedPi.\(fixture.key)")
             try SingleAccountMigration(
-                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: fixture.defaults,
+                dbQueue: fixture.database.dataStore, locator: fixture.locator, defaults: PreferencesAccess(defaults: fixture.defaults),
                 loadSecret: { fixture.secrets[$0] }, saveSecret: { fixture.secrets[$0] = $1 },
                 moveLegacyItem: { _, _ in throw CopyFailure.interrupted }
             ).run()
@@ -191,7 +191,7 @@ import DahliaStorage
 
             func run() throws {
                 try SingleAccountMigration(
-                    dbQueue: database.dataStore, locator: locator, defaults: defaults,
+                    dbQueue: database.dataStore, locator: locator, defaults: PreferencesAccess(defaults: defaults),
                     loadSecret: { self.secrets[$0] }, saveSecret: { self.secrets[$0] = $1 }
                 ).run()
             }

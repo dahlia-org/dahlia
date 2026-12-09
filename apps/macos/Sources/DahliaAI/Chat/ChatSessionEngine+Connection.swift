@@ -84,7 +84,7 @@ package extension ChatSessionEngine {
         // Connection settings and tools share one launch snapshot. Existing processes keep their connections.
         let mcp = mcpSettings()
         let mcpServers = mcp.piServers
-        let scope = try launchScope(profile, threadID: threadID, workRoot: preferences.withDefaults { try workingDirectory.url(defaults: $0) })
+        let scope = try launchScope(profile, threadID: threadID, workRoot: workingDirectory.url(defaults: preferences))
         let workURL = scope.cwd
         let fileAccess = scope.fileAccess ?? fileAccessSettings()
         // Pi runs a thread in the folder its session file names, so an older thread moves to the folder set now.
@@ -110,7 +110,7 @@ package extension ChatSessionEngine {
         }
         let threadTools = PiExecutionProfile.readThreadTools + (isChild ? [] : PiExecutionProfile.manageThreadTools)
             + (omnigentConnectionID == nil ? [] : Self.readOmnigentTools + (isChild ? [] : ["omni_create_session"]))
-        let memorySetting = self.preferences.withDefaults { AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: $0) }
+        let memorySetting = AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: self.preferences)
         let memoryEnabled = profile != .bot && memorySetting
         // An agent saves from its own thread, mostly to its own notes (`learningTool` decides per run); its helpers only read.
         let agentMemory = profile == .bot && !isChild && memorySetting
@@ -375,7 +375,7 @@ package extension ChatSessionEngine {
     private func isCurrentConfiguration(_ session: Session, threadID: String, tracingCurrent: Bool) throws -> Bool {
         try tracingCurrent && session.providerGeneration == providerGeneration &&
             (session.profile == .bot || session.fileAccess == fileAccessSettings()) && session.profile == launchProfile(threadID) &&
-            session.memoryEnabled == preferences.withDefaults { AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: $0) } &&
+            session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: preferences) &&
             session.omnigentConnectionID == omnigentConnection()
     }
 

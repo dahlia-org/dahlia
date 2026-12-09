@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 package extension GoogleDriveStorage {
@@ -6,7 +7,7 @@ package extension GoogleDriveStorage {
     init(
         accountID: UUID,
         signIn: any GoogleSignInProviding,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         baseURL: URL = GoogleCalendarAPIClient.googleAPIBaseURL,
         session: URLSession = .shared
     ) async throws {

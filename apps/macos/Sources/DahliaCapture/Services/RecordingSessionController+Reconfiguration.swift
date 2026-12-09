@@ -49,17 +49,13 @@ package extension RecordingSessionController {
         replacing snapshot: Snapshot,
         translateSegment: ProgressiveSegmentTranslationHandler?
     ) async throws -> Snapshot {
-        if snapshot.plan.finalMode == .batch,
-           !snapshot.plan.requiresLiveRecognition,
-           updatedPlan.requiresLiveRecognition {
-            try await enableBatchLiveRecognition(
-                snapshot: snapshot,
-                translateSegment: translateSegment
-            )
-        } else if snapshot.plan.finalMode == .batch,
-                  snapshot.plan.requiresLiveRecognition,
-                  !updatedPlan.requiresLiveRecognition {
+        switch RecordingSessionPlanner(snapshot.plan).recognitionChange(to: updatedPlan) {
+        case .attach:
+            try await enableBatchLiveRecognition(snapshot: snapshot, translateSegment: translateSegment)
+        case .detach:
             await disableBatchLiveRecognition()
+        case .keep:
+            break
         }
         return try commitLiveRecognitionPlan(updatedPlan, sessionId: snapshot.sessionId)
     }
@@ -80,7 +76,7 @@ package extension RecordingSessionController {
 
         var attachedCount = 0
         var firstFailureMessage: String?
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             do {
                 if try await attachBatchLiveRecognition(
                     source: source,
@@ -175,7 +171,7 @@ package extension RecordingSessionController {
     }
 
     private func disableBatchLiveRecognition() async {
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             guard let runtime = sourceRuntimes[source] else { continue }
             let runtimeID = runtime.id
             let pipelineID = runtime.recognition?.pipelineID
@@ -309,7 +305,7 @@ package extension RecordingSessionController {
 
         var replacements: [RecordingAudioSource: LocaleRecognitionReplacement] = [:]
         do {
-            for source in Self.sortedSources(sourceRuntimes.keys) {
+            for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
                 if let replacement = try await prepareLocaleReplacement(
                     source: source,
                     locale: locale,
@@ -353,9 +349,7 @@ package extension RecordingSessionController {
                 locale: locale,
                 source: source,
                 sourceFormat: runtime.pipeline.captureFormat,
-                bufferingMode: snapshot.plan.recordsBatchAudio
-                    ? .lowLatency(maximumInputCount: 64)
-                    : .lossless,
+                bufferingMode: RecordingSessionPlanner(snapshot.plan).inputBuffering,
                 translateSegment: translateSegment
             )
             prepared = replacement
@@ -405,7 +399,7 @@ package extension RecordingSessionController {
         snapshot: Snapshot
     ) async throws -> [RecordingAudioSource: LocaleRecognitionReplacement] {
         var valid: [RecordingAudioSource: LocaleRecognitionReplacement] = [:]
-        for source in Self.sortedSources(replacements.keys) {
+        for source in RecordingSessionPlanner.sortedSources(replacements.keys) {
             guard let replacement = replacements[source] else { continue }
             do {
                 try requireCurrentSourceRuntime(
@@ -444,7 +438,7 @@ package extension RecordingSessionController {
         _ replacements: [RecordingAudioSource: LocaleRecognitionReplacement],
         sessionId: UUID
     ) throws {
-        for source in Self.sortedSources(replacements.keys) {
+        for source in RecordingSessionPlanner.sortedSources(replacements.keys) {
             guard let replacement = replacements[source] else { continue }
             try consumePendingRecognitionStart(
                 pipelineID: replacement.prepared.session.pipelineID,
@@ -460,7 +454,7 @@ package extension RecordingSessionController {
     ) -> [RetiredRecognition] {
         var retired: [RetiredRecognition] = []
 
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             guard var runtime = sourceRuntimes[source] else { continue }
             if let replacement = replacements[source] {
                 if let previous = runtime.recognition {
@@ -473,9 +467,7 @@ package extension RecordingSessionController {
                 runtime.recognition = replacement.prepared.session
                 runtime.pipeline.router.setLiveConsumer(
                     replacement.prepared.session.liveConsumer,
-                    bufferingMode: snapshot.plan.recordsBatchAudio
-                        ? .lowLatency(maximumFrameCount: 8)
-                        : .lossless,
+                    bufferingMode: RecordingSessionPlanner(snapshot.plan).frameBuffering,
                     onFailure: liveFailureHandler(
                         source: source,
                         pipelineID: replacement.prepared.session.pipelineID,

@@ -59,32 +59,33 @@ UI の応答性と録音データの保全は別の品質軸として扱う。�
 ### Desktop module boundaries
 
 Desktop の共有型・レンダラー・日英ローカライズ・同梱 Skills は `DahliaFoundation` に置く。アプリと
-`Contents/Helpers/dahlia-mcp` は同じ Foundation リソースバンドルを読む。アプリ固有リソースとの 2 バンドル構成を維持する。
+`Contents/Helpers/dahlia-mcp` は同じ Foundation リソースバンドルを読む。アプリ固有リソースとの 2 バンドル構成を維持する。`Dahlia` と `dahlia-mcp` の実行ターゲットが配布位置を解決し、Foundation の不変値 `ResourceLocator` または個別 URL を下位のサービスと画面へ注入する。下位モジュールはアプリバンドルを探索しない。
 
 単一アカウント移行後の旧Piディレクトリと廃止設定は、移行済みデータと競合する内容も含め、旧Application Supportルートの `MigrationArchive/SingleAccount` へ退避してから実行時の場所から除く。退避先はディレクトリ `0700`・設定アーカイブ `0600` とし、Keychainと現在のプロバイダー設定は残す。後片付けの失敗は記録して次の起動で再試行し、移行済みアプリの利用を妨げない。
 
-`DahliaStorage` はRecordのGRDB mapping、検索 tokenizer、FileStore、読み取りと書き込みの capability を所有する。チャットとAgentの共有値は `DahliaFoundation` に置き、DBのprotocol conformance・テーブル名・SQLはStorage側に限定する。
+`DahliaStorage` は共有 Record の GRDB mapping、Storage / Domain 専用 Record の定義と mapping、検索 tokenizer、FileStore、読み取りと書き込みの capability を所有する。Storage / Domain 専用の型は Foundation へ公開しない。チャットとAgentの共有値は `DahliaFoundation` に置き、DBのprotocol conformance・テーブル名・SQLはStorage側に限定する。
 `DahliaDomain` はアプリと Local MCP が共用するデータ操作を所有し、`DahliaMCPServerLib` は MCP の受付・検証・応答と画像描画を担当する。
 MCP adapter は DB 接続を受け取らず、Domain の問い合わせ・変更 API を使う。検索・画像解析ワーカーの起動と停止は
 DB の初期化から分離し、アプリの composition root が所有する。`DahliaAI.BackgroundJobWorker` は解析の並行実行・停止・再試行を、`DahliaDomain.SearchIndexStore` はジョブのリース・取得・解放と索引トランザクションを所有する。ワーカーへ DB 接続を渡さず、画像解析サービスと設定・診断 adapter を注入する。チャット索引は Foundation の文脈コーデックで表示対象本文を取り出す。画像解析結果の `file_text_bodies` への反映と検索 projection の更新は `ScreenshotWriteStore` が同じトランザクションで行い、削除済み・利用不能・stale な画像へ解析結果を書き戻さない。
 
-`DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバックはAI側、バンドルからのカタログ読込はアプリadapterが所有する。
+`DahliaAI.PiRuntimeService` は接続・モデル一覧・生成・サインインの実行を所有し、`PiRuntimeManager` が子プロセスの受付・有界再試行・終了を管理する。実行本体はアプリの型を参照せず、起動コマンド、同梱リソースのURL、バックグラウンド実行方針、シークレット削除、トレース認可を `PiRuntimeAdapters` から受け取る。PiのOAuthのブラウザー操作はUI adapter、`OTelCollector` はアプリ側に置く。トレースのシークレットはプロセス終了時に失効させ、親子トレースの連結は現在の世代に限定する。モデルカタログの解釈とユーザー選択・フォールバック、Pi のインストール・パッケージ操作・Sandbox プロファイル生成はAI側が所有する。同梱カタログ・学習用プロンプト・検証規則は、実行ターゲットから渡されたリソースで解決する。検証規則が欠落した学習内容は保存しない。
 
-`DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有しない。AppKitの使用は、ProviderAccountsの `GoogleSignInAdapter` / `DatabricksProxyGoogleSignInProvider` / `DatabricksOAuthService` によるブラウザー認証と提示・復帰、Calendarの `GoogleCalendarStore` による提示ウィンドウの受渡しと `EventKitMacCalendarEventStore` による色変換だけに限定する。認証adapterは呼出元のウィンドウを使い、画面を構築しない。色は文字列へ変換して公開する。これら5ファイル以外のAppKit importは依存検査で拒否する。
+`DahliaProviderAccounts` と `DahliaCalendar` は画面や描画状態を所有せず、AppKit を import しない。ブラウザー認証の提示・復帰は Foundation の `AuthenticationWindowPresenting` を介し、UI の `NativeAuthenticationWindow` が呼出元ウィンドウとブラウザーを操作する。Databricks OAuth のブラウザー認可処理も UI から注入する。Apple Calendar の色は CoreGraphics で文字列へ変換して公開する。非 UI ターゲットへの AppKit import は依存検査で拒否する。
 
 `dahlia-search-ranking-benchmark` はアプリへ同梱しない開発用CLIであり、Domain・Storage・GRDBへ依存する。明示された検証用DBを読取専用で開き、索引世代と候補ごとの検索順位を計測する。アプリとLocal MCPにはDB接続を公開しない。
 
-`DahliaAI.ChatSessionEngine` はユーザーとAgentのスレッドの接続・要求・実行状態・承認・イベントを単一所有する。AgentOrchestratorは取り込みの実行方針・timeout・cursor commit、AgentLearningEngineは学習処理を所有する。セッションの共有actorには同期履歴問い合わせが残り、優先度や障害ドメインの完全分離は保証していない。履歴・Agent・Inbox・学習のデータ操作はDomainの機能別capabilityを呼び、StorageとGRDBをimportしない。設定ツールはMainActorのprotocol、Calendar書き込みはDomainのprotocolを使う。アプリは `ChatSessionAdapters` を通じてバンドル解決・学習内容の検証・再起動方針・診断・Omnigent実行を注入する。
+`DahliaAI.ChatSessionEngine` はユーザーとAgentのスレッドの接続・要求・実行状態・承認・イベントを単一所有する。AgentOrchestratorは取り込みの実行方針・timeout・cursor commit、AgentLearningEngineは学習処理を所有する。セッションの共有actorには同期履歴問い合わせが残り、優先度や障害ドメインの完全分離は保証していない。履歴・Agent・Inbox・学習のデータ操作は同じ AI ターゲットの機能別 Store が所有し、Storage の capability と GRDB を使う。設定ツールはMainActorのprotocol、Calendar書き込みはDomainのprotocolを使う。アプリは `ChatSessionAdapters` を通じてバンドル解決・学習内容の検証・再起動方針・診断・Omnigent実行を注入する。
 
-`DahliaUI` は native Views、表示モデル、Feature Stores、画面操作サービスと全5系統のWebViewを所有する。UI と app、RecordingWorkflow、MCP は GRDB / Storage を import せず、SQL と監視クエリは Domain Store が所有する。UI が受け渡す `AppDataStore` はSQLを公開しない接続capabilityであり、表示専用モデルには機能別Storeを渡す。アプリの構成ルートは `AppPresentationServices` を実装し、同じ設定・Pi Runtime・録音Storeを画面へ渡す。更新UIは `AppUpdating` 経由で app の Sparkle adapter を呼ぶ。復元準備フラグは同じグラフの `BackupRestoreState` を録音とバックアップで共有する。
+`DahliaUI` は native Views、表示モデル、Feature Stores、画面操作サービスと全5系統のWebViewを所有する。チャットの入力・履歴・ターン状態・承認は独立した観察モデルが持ち、`ChatSessionController` はサービス呼び出しと状態間の遷移を調整する。入力の変更は履歴ウィンドウを更新せず、確定履歴と送信準備中の表示は同じ timeline が管理する。UI と app、MCP は GRDB / Storage を import せず、SQL と監視クエリは Domain または機能を所有するターゲットの Store が扱う。接続 capability は Storage の `ReadDatabase` / `WriteDatabase` に統一し、`DatabaseEngine` が同じ SQLite 接続を提供する。構成側は capability を機能別 Store の生成へ使い、表示専用モデルには機能別 Store を渡す。SQL と監視クエリはデータ操作層に限定する。アプリの構成ルートは同じ設定・Pi Runtime・録音Storeを Runtime / Calendar / Recording / Navigation の型付きスコープへ束ねて画面へ渡す。画面はアプリ全体のサービス一覧を参照しない。起動側の AppBootstrap が構成ルートを保持し、ウィンドウの有無でサービスの寿命を変えない。更新UIは `AppUpdating` 経由で app の Sparkle adapter を呼ぶ。復元準備フラグは同じグラフの `BackupRestoreState` を録音とバックアップで共有する。
 
-WebViewは非永続構成・外観・後始末を共有する。Transcript / Chatは共通watchdog、Canvas / Slidesは1件ずつの描画受付と共通watchdogを使う。非表示時はフレームを待たず、再読込は古い完了通知を無効にする。Notesの編集はネイティブへ即時に渡し、WebContent終了時は受理済み編集を保存してから通常文書・下書きの保存状態を再構築する。保存失敗時は未保存編集を保持して再試行し、古いcheckpointへ置換しない。全5系統の受信bridgeは `WebSurfaceMessage` が型と入力値を検証する。UI と MCP のローカルファイル scheme adapter は `DahliaWebSupport` で共有する。リソースは app / Foundation の2バンドルに保持し、UIの `Bundle.appModule` adapter は SwiftPM test runner と配布アプリから同じ app 所有バンドルを解決する。各機能のbridge・フロー制御・クラッシュ回復は機能側が所有する。
+全5系統の WebView は `DahliaWebSurfaceHost` が非永続構成・外観・受信元検証・後始末・復帰タスクを所有する。Transcript / Chatは共通watchdog、Canvas / Slidesは1件ずつの描画受付と共通watchdogを使う。非表示時はフレームを待たず、再読込は古い完了通知を無効にする。Notesの編集はネイティブへ即時に渡し、WebContent終了時は受理済み編集を保存してから通常文書・下書きの保存状態を再構築する。保存失敗時は未保存編集を保持して再試行し、古いcheckpointへ置換しない。全5系統の受信bridgeは `WebSurfaceMessage` が型と入力値を検証する。UI と MCP のローカルファイル scheme adapter は `DahliaWebSupport` で共有する。リソースは app / Foundation の2バンドルに保持し、アプリ所有の `ResourceLocator` を画面の environment とサービスの initializer に渡す。独立ウィンドウも同じリソースを使う。各機能は表示差分とフロー制御、再読込または保存を伴う復帰手順をホストへ渡す。ホストは文書の復帰を重複実行せず、取り消した旧処理の完了で新しい復帰を解除しない。
 
-Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Workspace・Agent・provider の永続設定は Domain Store、secret は Credential Store が所有する。Views の `@Preference` も同じ保存と無効化を使う。ViewModelは生のUserDefaultsを保持せず、同じsuiteを読む `PreferencesAccess` の型付きキーと機能設定APIを使う。既存serializerは下層の設定オーナーに保持し、旧値の補正と削除済みproviderの拒否を維持する。Pi モデル変更、provider 一覧・選択、アカウント設定変更は型付きNotificationCenterメッセージで伝える。OS・認証・プロセス間の通知adapterは境界に限定し、同期登録とサインアウト時の無効化順序を維持する。
+Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Workspace・Agent・provider の永続設定は各機能の Store、secret は Credential Store が所有する。Views の `@Preference` も同じ保存と無効化を使う。ViewModelは生のUserDefaultsを保持せず、同じsuiteを読む `PreferencesAccess` の型付きキーと機能設定APIを使う。既存serializerは下層の設定オーナーに保持し、旧値の補正と削除済みproviderの拒否を維持する。Pi モデル変更は各 runtime、provider 一覧・選択・資格情報とアカウント設定変更は注入した ProviderAccountDirectory が所有する型付きイベントで伝える。同じ provider account の Calendar と Drive はイベントを共有し、別の構成グラフには配送しない。購読は同期登録し、即時無効化は直接観察、非同期処理は順序を保つストリームを使う。NotificationCenter は OS・プロセス間の境界に限定し、サインアウト時の世代無効化・資格情報削除・イベント配送の順序を維持する。
 
-[Desktop architecture plan](docs/plans/2026-12-08-desktop-architecture-review-plan.md) の各ターゲット境界は lint で固定する。署名済みアプリでの録音・認証・復元は実機検証ゲートとする。
+[Desktop architecture plan](docs/plans/2026-12-09-desktop-architecture-zero-base-redesign.md) の各ターゲット境界は lint で固定する。署名済みアプリでの録音・認証・復元は実機検証ゲートとする。
 Record と出荷済みマイグレーションは `DahliaStorage`、Project の変更とファイル移動・ロールバック、検索 SQL、Meeting の読み取り・書き込み、要約ファイルの保存先解決と書き込みは `DahliaDomain` が所有する。
-`MeetingRepository` は既存 caller へのアダプタとして残るが、DB 接続は外へ公開しない。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
+会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は共通の `RecordingAudioDeletion` が清掃計画を永続化し、原本を元パスに保持したまま DB transaction を実行する。DB commit 後だけ音声を清掃する。起動時は親が残る計画を取り消し、削除済みの清掃を再試行する。清掃失敗は削除成功や起動を妨げない。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
+録音と要約が共有する処理状態とその更新 Store は Domain に置き、AI から Capture へ依存させない。
 `DahliaRecordingWorkflow` は SQLite への transcript 保存、録音音声の登録と reconciliation、バッチ文字起こしと録音後処理の復旧判定を所有する。
 `PostRecordingPipeline` が未完了録音の復旧対象を判定し、ジョブ ID を検証して処理段階、再試行、キャンセル、失敗通知の既読状態を更新する。
 全 session の SQLite 完了マーカーから要約の準備完了を判定し、Foundation の `PostRecordingSummaryTrigger` へ一度だけ依頼する。録音停止後の自動処理と起動時復旧は同じ再開処理を通り、確認画面を介さず保存済みの言語設定を復元する。通常時も復旧時も同じ処理 ID が有効な場合だけ確認を commit する。後続処理は enqueue 前に登録し、登録中のキャンセルでも再開しない。要約の全文入力読み取り、生成時点の期待値検証、生成結果の保存と Workspace 書き出しは `SummaryWorkflowEngine` が MainActor 外で実行し、表示側へ型付きの進捗を返す。確認画面は提示時点の処理 ID を保持し、後から再試行された処理を変更しない。`PostRecordingSummaryExecutor` は画面モデルなしで生成から書き出しまで実行できる。保存済み処理型と言語識別子の互換デコードは Domain / Foundation が所有し、Domain と Local MCP は Capture / WhisperKit に依存しない。要約エンジンの stage イベントは有界ストリームで表示へ渡し、SQLite 保存・Workspace 書き出しは MainActor の消費を待たない。生成と画像入力準備は MainActor 外で行う。`SummaryRequestQueue` は文字起こし入力群の完了・失敗、旧入力の同一保存先での統合、会議ごとの受付状態を所有し、表示ジョブの進捗から実行可否を判定しない。`SummaryWorkflowCoordinator` は受け付けた実行を保持し、同じ会議の保存・書き出しを直列化しながら別会議を並行処理する。手動と録音後・復旧の実行経路はこのオーナーを共有し、画面の購読終了は実行を取り消さない。明示キャンセルは保存済み処理 ID を検証した後に対象実行を取り消す。アプリ終了では実行を取り消して完了を待ち、未完了の保存済み段階を次回の復旧用に保持する。
@@ -92,9 +93,9 @@ Record と出荷済みマイグレーションは `DahliaStorage`、Project の�
 
 `RecordingActivitySource` は Capture の準備から停止完了までの lease とアプリの前後処理を合成し、型付きストリームを配信する。
 AI は注入された `RecordingActivityObserving` を購読し、同期的な保存直前の適格性チェックにも同じ現在値を使う。
-`DahliaDomain.PreferencesStore` が既存キーと suite を保って設定アクセスと変更通知を所有する。`AppSettings` と設定 View は Observation / Bindable を使い、移行を注入された suite 内で実行する。画面の `Preference` binding も同じストアを使い、明示した suite または environment のストアを優先する。設定キー・保存形式・登録済みデフォルトは維持する。録音とライブ字幕も注入した設定を監視し、録音再構成は変更された入力に限定する。
-`DahliaProviderAccounts` は Databricks / Google の OAuth、Google Calendar の HTTP 通信と Databricks プロキシ認証、Drive / Volume の通信、Unity Catalog metadata、共通 HTTP / OAuth 値処理を所有する。プロバイダー設定の値型と JSON 更新 Store は Domain に置き、通信層へ GRDB やアプリの Repository を渡さない。
-`DahliaCalendar` は Apple / Google のカレンダーストアと接続コレクションを所有し、GRDB・SwiftUI・AI に依存しない。カレンダー選択と有効接続は Domain の `CalendarPreferences` を介して注入した `PreferencesStore` へ保存する。既存の JSON 文字列・配列・未設定と空選択の区別を保つ。ストア・接続コレクション・自動録音予約・上位の会議検出は Observation を使い、コレクションの予定・接続状態は各ストアから導出する。使い捨ての予定キャッシュは専用 actor が読み書きし、書き込みと接続解除時の削除を同じ順序付きレーンで処理する。アプリは接続・ストアの factory、OAuth 完了ページ、サニタイズ済み診断 adapter を注入する。プロバイダー一覧の同期参照は起動時と保存成功後に公開するメモリスナップショットを使い、SQLite を読まない。
+`DahliaFoundation.PreferencesStore` が既存キーと suite を保って設定アクセスと変更通知を所有する。`AppSettings` と設定 View は Observation / Bindable を使い、移行を注入された suite 内で実行する。画面の `Preference` binding も同じストアを使い、明示した suite または environment のストアを優先する。設定キー・保存形式・登録済みデフォルトは維持する。録音とライブ字幕も注入した設定を監視し、録音再構成は変更された入力に限定する。
+`DahliaProviderAccounts` は Databricks / Google の OAuth、Google Calendar の HTTP 通信と Databricks プロキシ認証、Drive / Volume の通信、Unity Catalog metadata、共通 HTTP / OAuth 値処理を所有する。プロバイダー設定の共有値は Foundation、JSON 更新 Store は ProviderAccounts が所有する。通信処理と SQL は別の型へ分ける。
+`DahliaCalendar` は Apple / Google のカレンダーストアと接続コレクションを所有し、SwiftUI・AI に依存しない。予定書込 Store は Storage / GRDB を使う。カレンダー選択と有効接続は Foundation の `CalendarPreferences` を介して注入した `PreferencesStore` へ保存する。既存の JSON 文字列・配列・未設定と空選択の区別を保つ。ストア・接続コレクション・自動録音予約・上位の会議検出は Observation を使い、コレクションの予定・接続状態は各ストアから導出する。使い捨ての予定キャッシュは専用 actor が読み書きし、書き込みと接続解除時の削除を同じ順序付きレーンで処理する。アプリは接続・ストアの factory、OAuth 完了ページ、サニタイズ済み診断 adapter を注入する。プロバイダー一覧の同期参照は起動時と保存成功後に公開するメモリスナップショットを使い、SQLite を読まない。
 プロバイダー接続一覧は AppContainer が所有する `ProviderAccountDirectory` のインスタンスに保持し、OAuth・Google 登録・Pi・Calendar・Backup・Tracing に同じ一覧を注入する。DB 保存に成功してから公開し、別のグラフへ接続を共有しない。設定アクセスは `PreferencesStore` と同じ suite を持つ `PreferencesAccess` を介する。出荷済みマイグレーション内の既定値参照は履歴の一部として凍結する。
 
 設定カタログの型付きアクセスと変更可否は Domain の `SettingsCatalogDomain`、画面の遷移はアプリの `SettingsUIRouter` が所有する。AI の設定ツールとカレンダー読み取りは起動時にサービスを注入し、画面と同じカレンダー選択・接続状態を使う。`AppBootstrap` が復元・DB 準備・単一アカウント移行を完了してから `AppContainer` を構築する。サービス起動まで成功してから各 Scene へ同じグラフを公開する。準備中の OS リンク・通知アクションは AppDelegate の一時キューで受け取り、準備後に既存のウィンドウ操作・通知サービスへ順に渡す。Databricks OAuth、Pi Runtime / Chat、画像 Content Provider / Loader はこのグラフで一度だけ生成し、認証・Calendar・Backup・Tracing・Omnigent・要約・画像検索・画面へ同じインスタンスを渡す。Pi の認証変更は対応する Runtime の Chat にだけ通知し、機能サービスの `static let shared` は持たない。`AppLifecycleCoordinator` が DB 準備後のサービス起動と実行時の DB・画像配信・検索ワーカーを所有する。`ShutdownCoordinator` は Document 保存・起動との同期・録音と保存の drain が成功した後だけ、サービスと Pi を停止する。会議検出とカレンダー取得の停止は保存済み選択を変えず、停止前の取得結果を受理しない。会議通知・カレンダー・メニューからの起動は `MeetingLaunchCoordinator` に集約する。カレンダー、通知、ウィンドウ操作、ナビゲーション、ライブ Canvas、音声プロセス監視と保守タイマーは `AppContainer` が所有し、画面とサービスへ注入する。会議検出の停止では監視解除と通知取り消しを待つ。保守タイマーは実行中の同名処理を重ねず、他の処理の完了で次の tick を遅らせない。終了時はタイマーと実行中の処理を取り消して完了を待つ。
@@ -155,7 +156,9 @@ Desktop のスクリーンショット本体は Application Support の共通フ
 表示・解析・書き出しは `ScreenshotContentProvider` が移行待ちの旧 BLOB と共通ファイルを解決する。
 一覧用 `thumb_480`（長辺最大480px）、`thumb_1280`（1280px）、プレビュー用 `thumb_1568`（1568px）、`thumb_1920`（1920px）は Node Server が要求時に生成し Volume に永続化する。生成非対応の環境は variant を広告しない。Web の画像リンクは1568px版を開き、原寸リンクも提供する。Desktop はスクリーンショットを長辺1568px以下の WebP で保存し（それ以前のローカル画像は起動後に一度だけ変換する）、要約・OCR・キャプション・MCP には保存済み画像をそのまま渡す。要約前のスクリーンショット選別だけは長辺480pxに縮小して渡す。チャットの添付画像は1280px上限を使う。
 MCP の本文・画像の cache miss は同梱 helper 用 broker でアプリの共通 provider に取得を依頼する。
-`files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。
+broker は非同期 I/O を使い、同時処理を2件に制限する。タイムアウトで取り消した取得も完了まで枠に数え、終了時は取得を drain してから provider を停止する。全文取得は既存のページ単位の期限を保つ。
+`files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。索引は WAL と5秒の busy timeout を使い、読み取り専用ヘルパーと書き込みを並行実行する。
+会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して清掃計画を永続化し、親レコードの DB commit まで音声を元パスに保持する。DB 失敗時は計画だけを取り消す。清掃は永続ボリューム UUID とファイルの inode・作成時刻の一致を確認し、確認不能なら原本と計画を残す。記録した親パスの同一性をルート側から確認してから配下を個別に照合し、ディレクトリは空の場合だけ非再帰的に削除する。清掃の失敗や外部ボリュームの不在は起動を妨げない。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
 Desktop は Dahlia Server と同期しない（2026-11-23 にユーザーが承認して削除した）。Server を正本とする Web の同期は Server 側に残る。
 Server 側の契約は [同期の仕様](docs/spec/shared/sync.md) を参照する。
 
@@ -267,6 +270,7 @@ Project は階層参照と meeting 絞り込みのためだけに同期し、Ser
 
 メインウィンドウは起動準備中も処理名と待機案内を表示する。プロセスロック取得後、
 バックアップ復元とDB変換をMainActor外で順に完了させてから、ワークスペースとサービスを構成する。
+実行ターゲットの `PreparedAppDatabase` が DB 準備を所有し、`AppStartupModel` は共有の起動段階値を表示して起動タスクと終了待機を管理する。
 DB初期化失敗は起動を止める。復元の失敗・一部失敗は利用可能なDBの準備完了後に確認を求め、
 「続ける」まで録音を開始しない。起動中の終了要求は、復元・DB初期化とサービスの終了処理登録までは
 所有された起動タスクの完了を待ち、その後のワークスペース取得はキャンセルしてサービスを停止する。
@@ -360,7 +364,7 @@ Databricks DAB の既存受付済み画像解析とWeb要約内の画像選別�
 Desktop の AI チャットは GRDB の `chat_threads`／追記専用 `chat_items` を正本にし、Pi ファイルは実行再開状態だけを持つ。
 手動送信でターンを開始するときは、Pi の起動を待たずに送信内容を表示して入力欄をクリアする。受付前の失敗・キャンセルでは、次の入力がなければ送信内容を入力欄へ戻す。
 `ChatSessionEngine` は `chat_runs` の実行・待機・承認を画面から独立して所有し、表示側は有界の購読と保存履歴から再接続する。
-`AgentLearningEngine` が学習ツール・Optimizer・レビューと Curator の実行枠・プロセス・完了通知を所有する。メモリとスキルの検証・台帳・保存は `DahliaDomain` の `AgentMemoryService` と `AgentSkillService` が所有し、アプリのリソースに依存する検証ルールと同梱スキル一覧は注入する。会話の終了はツールの書込権限を同期的に失効させ、停止後に届く Optimizer の結果を保存しない。対話の実行世代と実行中状態は同期スナップショットで参照し、Curator の保存前認可は新しい対話開始を拒否する。`AgentOrchestrator` が Always-on の取り込み・読取位置・タイマー・通知の受付、Agent の作成・設定・ホーム・ツール実行を所有する。会話 actor は承認 UI とセッションの生存確認を提供する。録音開始・期限切れ・終了時は取り込みの起動待ちも取り消し、結果を確定できない読み取りではカーソルを保持する。セッション実行側は各プロセスのツール呼出し上限を検証する。
+`AgentLearningEngine` が学習ツール・Optimizer・レビューと Curator の実行枠・プロセス・完了通知を所有する。メモリとスキルの検証・台帳・保存は `DahliaAI` の `AgentMemoryService` と `AgentSkillService` が所有し、アプリのリソースに依存する検証ルールと同梱スキル一覧は注入する。会話の終了はツールの書込権限を同期的に失効させ、停止後に届く Optimizer の結果を保存しない。対話の実行世代と実行中状態は同期スナップショットで参照し、Curator の保存前認可は新しい対話開始を拒否する。`AgentOrchestrator` が Always-on の取り込み・読取位置・タイマー・通知の受付、Agent の作成・設定・ホーム・ツール実行を所有する。会話 actor は承認 UI とセッションの生存確認を提供する。録音開始・期限切れ・終了時は取り込みの起動待ちも取り消し、結果を確定できない読み取りではカーソルを保持する。セッション実行側は各プロセスのツール呼出し上限を検証する。
 スレッド管理と自動結果通知の判断・境界・検証状態は[スレッド管理の仕様](docs/spec/desktop/chat-thread-orchestration.md)を参照。
 履歴表示は直近40メッセージを初期取得し、過去分を操作時に追加取得する。タイトルと各メッセージを別々の全文検索文書にし、
 追記では新しいメッセージだけを索引化して結果を Thread ごとにまとめる。推論文・ツール引数／結果・画像は索引化せず、
@@ -475,8 +479,9 @@ callback はその lane への短い enqueue だけを行う。
 
 実施状況: Completed (2026-07-24)
 
-`MeetingPersistenceService` の initializer から DB read／write を除き、MainActor 外の async factory または既存 repository 境界で
-meeting、recording session、継承 project を一つの transaction として準備する。MainActor は返された値を UI state へ反映する。
+`DahliaRecordingWorkflow.MeetingPersistenceService` は UI projection を参照せず、MainActor 外の async factory で
+meeting、recording session、継承 project を一つの transaction として準備する。呼び出し側は返された値を録音元の UI state へ反映する。
+停止や保存再試行でも、画面の選択先ではなく録音元の projection を保存成功後に更新する。
 DB transaction 自体は非同期化する正当な理由があるが、結果の値変換や store 更新まで別 actor に移さない。
 
 完了条件:

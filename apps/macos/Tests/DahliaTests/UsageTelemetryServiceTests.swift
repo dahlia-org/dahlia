@@ -210,7 +210,8 @@ import Foundation
         @Test
         func batchProgressEmitsOneStartAndOneTerminalEvent() async {
             var events: [UsageTelemetryEvent] = []
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { events.append($0) }
@@ -244,7 +245,8 @@ import Foundation
         @Test
         func batchRetryEmitsOneLifecyclePerAttempt() async {
             var events: [UsageTelemetryEvent] = []
-            let viewModel = RecordingStore(
+            let viewModel = RecordingFeatureComposition.makeStore(
+                resources: .application,
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService()),
                 usageTelemetryReporter: { events.append($0) }

@@ -15,13 +15,13 @@ package enum UserProfile {
         locator.piDirectoryURL.deletingLastPathComponent().appending(path: "profile.md")
     }
 
-    package static func url(defaults: UserDefaults, locator: PiAgentDirectoryLocator = .init()) -> URL {
-        guard let path = defaults.string(forKey: filePathKey()), !path.isEmpty else { return managedURL(locator: locator) }
+    package static func url(defaults: PreferencesAccess, locator: PiAgentDirectoryLocator = .init()) -> URL {
+        guard let path = defaults.string(for: PreferenceKey(filePathKey())), !path.isEmpty else { return managedURL(locator: locator) }
         return URL(filePath: path)
     }
 
     package static func load(locator: PiAgentDirectoryLocator = .init(), preferences: PreferencesAccess = PreferencesAccess()) async -> String {
-        await read(preferences.withDefaults { url(defaults: $0, locator: locator) })
+        await read(url(defaults: preferences, locator: locator))
     }
 
     /// Empty when the file is missing or unreadable, so a moved profile never stops a chat or a summary.

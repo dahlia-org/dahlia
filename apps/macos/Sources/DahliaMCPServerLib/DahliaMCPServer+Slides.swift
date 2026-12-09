@@ -4,10 +4,10 @@ import Foundation
 
 extension DahliaMCPServer {
     static var slidesToolNames: Set<String> {
-        Set((slidesReadToolDefinitions + [slidesWriteToolDefinition]).compactMap { $0["name"] as? String })
+        Set((slidesReadToolDefinitions + [slidesWriteToolDefinition]).compactMap { $0["name"]?.stringValue })
     }
 
-    func executeSlidesTool(named name: String, arguments: [String: Any]) throws -> [String: Any] {
+    func executeSlidesTool(named name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
         switch name {
         case "list_slides":
             try validate(arguments, allowedKeys: ["meeting_id", "limit"])
@@ -16,20 +16,20 @@ extension DahliaMCPServer {
                 throw MeetingAccessError.invalidLimit(maximum: SlidesArtifact.maximumListLimit)
             }
             let artifacts = try store.listSlides(meetingID: optionalUUID(arguments, key: "meeting_id"), limit: limit)
-            return try slidesResult(["artifacts": artifacts.map { artifact in
+            return try slidesResult(["artifacts": MCPValue(artifacts.map { artifact in
                 [
-                    "artifact_id": artifact.id.uuidString.lowercased(),
-                    "title": artifact.title,
-                    "page_count": artifact.pageCount,
-                    "meeting_ids": artifact.meetingIDs.map { $0.uuidString.lowercased() },
-                    "updated_at": ISO8601DateFormatter().string(from: artifact.updatedAt),
-                    "slides_url": SlidesLink.url(artifactID: artifact.id).absoluteString,
-                ] as [String: Any]
-            }])
+                    "artifact_id": MCPValue(artifact.id.uuidString.lowercased()),
+                    "title": MCPValue(artifact.title),
+                    "page_count": MCPValue(artifact.pageCount),
+                    "meeting_ids": MCPValue(artifact.meetingIDs.map { $0.uuidString.lowercased() }),
+                    "updated_at": MCPValue(ISO8601DateFormatter().string(from: artifact.updatedAt)),
+                    "slides_url": MCPValue(SlidesLink.url(artifactID: artifact.id).absoluteString),
+                ] as [String: MCPValue]
+            })])
         case "get_slides":
             try validate(arguments, allowedKeys: ["artifact_id", "page_ids"])
-            let pageIDs = try (arguments["page_ids"] as? [Any] ?? []).map { value in
-                guard let string = value as? String, let id = UUID(uuidString: string) else { throw ParameterError("page_ids must be page TypeIDs") }
+            let pageIDs = try (arguments["page_ids"]?.arrayValue ?? []).map { value in
+                guard let string = value.stringValue, let id = UUID(uuidString: string) else { throw ParameterError("page_ids must be page TypeIDs") }
                 return id
             }
             return try slidesResult(slidesObject(store.slides(artifactID: requiredUUID(arguments, key: "artifact_id"), pageIDs: pageIDs)))
@@ -46,26 +46,28 @@ extension DahliaMCPServer {
                 throw SlidesNotationError(message: "page_id: no page of this artifact has this id")
             }
             let image = try SlidesImageRenderer.renderBlocking(state, pageIndex: index, format: format, pageURL: slidesPageURL)
-            let object: [String: Any] = [
-                "artifact_id": artifactID.uuidString.lowercased(), "page_id": pageID.uuidString.lowercased(), "revision": state.revision,
-                "width": image.width, "height": image.height, "scale": image.scale, "mime_type": image.mimeType,
+            let object: [String: MCPValue] = [
+                "artifact_id": MCPValue(artifactID.uuidString.lowercased()), "page_id": MCPValue(pageID.uuidString.lowercased()),
+                "revision": MCPValue(state.revision),
+                "width": MCPValue(image.width), "height": MCPValue(image.height), "scale": MCPValue(image.scale),
+                "mime_type": MCPValue(image.mimeType),
             ]
-            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            let data = try MCPValue.object(object).data()
             return [
                 "content": [
-                    ["type": "text", "text": String(decoding: data, as: UTF8.self)],
-                    ["type": "image", "data": image.data.base64EncodedString(), "mimeType": image.mimeType],
+                    ["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))],
+                    ["type": "image", "data": MCPValue(image.data.base64EncodedString()), "mimeType": MCPValue(image.mimeType)],
                 ],
-                "structuredContent": object,
+                "structuredContent": MCPValue(object),
                 "isError": false,
             ]
         default:
             try validate(arguments, allowedKeys: ["artifact_id", "meeting_id", "operations"])
-            guard let operations = arguments["operations"] as? [Any], !operations.isEmpty else {
+            guard let operations = arguments["operations"]?.arrayValue, !operations.isEmpty else {
                 throw ParameterError("operations must be a non-empty array")
             }
             // Bounded before the write transaction, so a large update never holds the database the recording also writes.
-            let data = try JSONSerialization.data(withJSONObject: operations)
+            let data = try MCPValue.array(operations).data()
             guard data.count <= MeetingCanvas.maximumBytes else {
                 throw ParameterError("operations must be at most \(MeetingCanvas.maximumBytes) bytes; split the update")
             }
@@ -75,55 +77,59 @@ extension DahliaMCPServer {
                 operations: JSONDecoder().decode([DahliaFoundation.JSONValue].self, from: data)
             )
             var object = slidesObject(result.state)
-            object["inserted_page_ids"] = result.insertedPageIDs.map { $0.uuidString.lowercased() }
-            object["broken_links"] = result.brokenLinks.map { ["page_id": $0.pageID.uuidString.lowercased(), "target": $0.target] }
+            object["inserted_page_ids"] = MCPValue(result.insertedPageIDs.map { $0.uuidString.lowercased() })
+            object["broken_links"] = MCPValue(result.brokenLinks.map { ["page_id": $0.pageID.uuidString.lowercased(), "target": $0.target] })
             return try slidesResult(object)
         }
     }
 
     /// Built by hand: the snake_case encoder would rename the pages' own keys.
-    private func slidesObject(_ state: SlidesArtifactState) -> [String: Any] {
+    private func slidesObject(_ state: SlidesArtifactState) -> [String: MCPValue] {
         [
-            "artifact_id": state.id.uuidString.lowercased(),
-            "title": state.title,
-            "header": Self.foundationValue(state.header),
-            "revision": state.revision,
-            "pages": state.pages.map { page in
-                var object: [String: Any] = ["page_id": page.id.uuidString.lowercased(), "revision": page.revision]
+            "artifact_id": MCPValue(state.id.uuidString.lowercased()),
+            "title": MCPValue(state.title),
+            "header": MCPValue(Self.foundationValue(state.header)),
+            "revision": MCPValue(state.revision),
+            "pages": MCPValue(state.pages.map { page in
+                var object: [String: MCPValue] = ["page_id": MCPValue(page.id.uuidString.lowercased()), "revision": MCPValue(page.revision)]
                 if let body = page.body { object["body"] = Self.foundationValue(body) }
                 return object
-            },
-            "meeting_ids": state.meetingIDs.map { $0.uuidString.lowercased() },
-            "slides_url": SlidesLink.url(artifactID: state.id).absoluteString,
+            }),
+            "meeting_ids": MCPValue(state.meetingIDs.map { $0.uuidString.lowercased() }),
+            "slides_url": MCPValue(SlidesLink.url(artifactID: state.id).absoluteString),
         ]
     }
 
-    private func slidesResult(_ object: [String: Any]) throws -> [String: Any] {
-        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-        return ["content": [["type": "text", "text": String(decoding: data, as: UTF8.self)]], "structuredContent": object, "isError": false]
+    private func slidesResult(_ object: [String: MCPValue]) throws -> [String: MCPValue] {
+        let data = try MCPValue.object(object).data()
+        return [
+            "content": [["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))]],
+            "structuredContent": MCPValue(object),
+            "isError": false,
+        ]
     }
 
-    private static func foundationValue(_ value: JSONValue) -> Any {
+    private static func foundationValue(_ value: JSONValue) -> MCPValue {
         switch value {
-        case let .object(object): object.mapValues(foundationValue)
-        case let .array(array): array.map(foundationValue)
-        case let .string(string): string
-        case let .number(number): number
-        case let .bool(bool): bool
-        case .null: NSNull()
+        case let .object(object): .object(object.mapValues(foundationValue))
+        case let .array(array): .array(array.map(foundationValue))
+        case let .string(string): .string(string)
+        case let .number(number): MCPValue(number)
+        case let .bool(bool): .bool(bool)
+        case .null: MCPValue.null
         }
     }
 
-    private static var slidesURLSchema: [String: Any] {
+    private static var slidesURLSchema: MCPValue {
         ["type": "string", "description": "Dahlia deep link opening these slides in a separate window. Use it as a Markdown link in chat."]
     }
 
-    private static var slidesOutputSchema: [String: Any] {
+    private static var slidesOutputSchema: MCPValue {
         let page = objectSchema(
-            properties: ["page_id": idSchema(.page), "revision": ["type": "integer", "minimum": 1], "body": ["type": "object"]],
+            properties: ["page_id": MCPValue(idSchema(.page)), "revision": ["type": "integer", "minimum": 1], "body": ["type": "object"]],
             required: ["page_id", "revision"]
         )
-        let link = objectSchema(properties: ["page_id": idSchema(.page), "target": ["type": "string"]], required: ["page_id", "target"])
+        let link = objectSchema(properties: ["page_id": MCPValue(idSchema(.page)), "target": ["type": "string"]], required: ["page_id", "target"])
         return objectSchema(
             properties: [
                 "artifact_id": idSchema(.artifact),
@@ -140,7 +146,7 @@ extension DahliaMCPServer {
         )
     }
 
-    static var slidesReadToolDefinitions: [[String: Any]] {
+    static var slidesReadToolDefinitions: [[String: MCPValue]] {
         let summary = objectSchema(
             properties: [
                 "artifact_id": idSchema(.artifact),
@@ -156,29 +162,29 @@ extension DahliaMCPServer {
             [
                 "name": "list_slides",
                 "title": "List slides",
-                "description": "List the slides artifacts of a Workspace, newest first, with their page counts and linked meetings. "
-                    + "Pass meeting_id for the slides linked to that meeting.",
+                "description": .string("List the slides artifacts of a Workspace, newest first, with their page counts and linked meetings. "
+                    + "Pass meeting_id for the slides linked to that meeting."),
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "meeting_id": idSchema(.meeting),
-                        "limit": ["type": "integer", "minimum": 1, "maximum": SlidesArtifact.maximumListLimit, "default": 50],
+                        "meeting_id": MCPValue(idSchema(.meeting)),
+                        "limit": ["type": "integer", "minimum": 1, "maximum": MCPValue(SlidesArtifact.maximumListLimit), "default": 50],
                     ],
                     "additionalProperties": false,
                 ],
-                "outputSchema": objectSchema(properties: ["artifacts": ["type": "array", "items": summary]], required: ["artifacts"]),
+                "outputSchema": MCPValue(objectSchema(properties: ["artifacts": ["type": "array", "items": summary]], required: ["artifacts"])),
                 "annotations": annotations,
             ],
             [
                 "name": "get_slides",
                 "title": "Get slides",
-                "description": "Get one slides artifact: its title, header, revision, page ids in order, and linked meetings. "
-                    + "Page bodies are returned only for the page_ids you pass; edit a body and send it back with update.",
+                "description": .string("Get one slides artifact: its title, header, revision, page ids in order, and linked meetings. "
+                    + "Page bodies are returned only for the page_ids you pass; edit a body and send it back with update."),
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "artifact_id": idSchema(.artifact),
-                        "page_ids": ["type": "array", "items": idSchema(.page), "maxItems": SlidesArtifact.maximumPages],
+                        "artifact_id": MCPValue(idSchema(.artifact)),
+                        "page_ids": ["type": "array", "items": MCPValue(idSchema(.page)), "maxItems": MCPValue(SlidesArtifact.maximumPages)],
                     ],
                     "required": ["artifact_id"],
                     "additionalProperties": false,
@@ -189,24 +195,24 @@ extension DahliaMCPServer {
             [
                 "name": "get_slides_image",
                 "title": "Get slides image",
-                "description": "See one slides page as the user sees it: an image (WebP by default) of the page Dahlia draws in the slides "
+                "description": .string("See one slides page as the user sees it: an image (WebP by default) of the page Dahlia draws in the slides "
                     + "window with kumu and its bundled fonts (960 × 540 px, 2x). Use it after update_slides to check each changed "
                     + "page: text cut off or overflowing, crowded or empty areas, crossing arrows, unreadable contrast. A page that "
-                    + "cannot be built shows its error. Rendering takes about a second.",
+                    + "cannot be built shows its error. Rendering takes about a second."),
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "artifact_id": idSchema(.artifact),
-                        "page_id": idSchema(.page),
+                        "artifact_id": MCPValue(idSchema(.artifact)),
+                        "page_id": MCPValue(idSchema(.page)),
                         "format": [
-                            "type": "string", "enum": CanvasImageRenderer.Format.allCases.map(\.rawValue), "default": "webp",
+                            "type": "string", "enum": MCPValue(CanvasImageRenderer.Format.allCases.map(\.rawValue)), "default": "webp",
                             "description": "Image format. webp is smallest; use jpeg or png only for a client that cannot read WebP.",
                         ],
                     ],
                     "required": ["artifact_id", "page_id"],
                     "additionalProperties": false,
                 ],
-                "outputSchema": objectSchema(
+                "outputSchema": MCPValue(objectSchema(
                     properties: [
                         "artifact_id": idSchema(.artifact),
                         "page_id": idSchema(.page),
@@ -217,14 +223,14 @@ extension DahliaMCPServer {
                         "mime_type": ["type": "string"],
                     ],
                     required: ["artifact_id", "page_id", "revision", "width", "height", "scale", "mime_type"]
-                ),
+                )),
                 "annotations": annotations,
             ],
         ]
     }
 
     /// The notation summary lives here because agents that load no skills read only the tool definition.
-    static var slidesWriteToolDefinition: [String: Any] {
+    static var slidesWriteToolDefinition: [String: MCPValue] {
         writeTool(
             "update_slides",
             "Update slides",
@@ -257,7 +263,7 @@ extension DahliaMCPServer {
                 "operations": [
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": SlidesArtifact.maximumOperations,
+                    "maxItems": MCPValue(SlidesArtifact.maximumOperations),
                     "items": ["type": "object"],
                 ],
             ],

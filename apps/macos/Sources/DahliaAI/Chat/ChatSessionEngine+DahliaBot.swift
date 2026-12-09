@@ -187,7 +187,7 @@ package extension ChatSessionEngine {
     /// in Settings or the agent's panel, so an open conversation uses it without reopening.
     func memoryUpdate(threadID: String) -> (snapshot: String, input: AgentInput)? {
         guard let given = memoryAtLaunch[threadID],
-              preferences.withDefaults({ AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: $0) }) else { return nil }
+              AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: preferences) else { return nil }
         let agentID = sessions[threadID]?.profile == .bot ? agent(ofThread: threadID)?.id : nil
         guard let current = historyRead("chatAgentMemory", { try memoryService().snapshot(account: AppAccount.key, agent: agentID) }),
               current != given else { return nil }

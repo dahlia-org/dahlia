@@ -14,7 +14,7 @@ import GRDB
         func migrationFromV31PreservesTranscriptAndAddsNullableFeatureColumns() throws {
             let (queue, segmentID) = try makeV31Database()
 
-            try AppDatabaseManager.migrator.migrate(queue)
+            try AppDatabaseManager.migrator.migrate(queue.writer)
 
             let result = try queue.read { db in
                 try (
@@ -43,9 +43,9 @@ import GRDB
             ])
         }
 
-        private func makeV31Database() throws -> (any DatabaseWriter, UUID) {
+        private func makeV31Database() throws -> (any WriteDatabase, UUID) {
             let queue = try DatabaseQueue()
-            try AppDatabaseManager.migrator.migrate(queue, upTo: "v31_meetingConversationMetrics")
+            try AppDatabaseManager.migrator.migrate(queue.writer, upTo: "v31_meetingConversationMetrics")
             let now = Date(timeIntervalSince1970: 1_776_384_000)
             let workspace = WorkspaceRecord(
                 id: .v7(),

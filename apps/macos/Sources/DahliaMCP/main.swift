@@ -43,6 +43,8 @@ runMCPStandardIOWorker {
                 accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites, isAppInternal: configuredIsAppInternal
             )
         }
+        server.canvasPageURL = MCPApplicationResources.locator.url(forResource: "canvas-surface", withExtension: "html")
+        server.slidesPageURL = MCPApplicationResources.locator.url(forResource: "slides-surface", withExtension: "html")
         while let line = readLine() {
             if let response = server.handleLine(line) { server.emit(response) }
         }

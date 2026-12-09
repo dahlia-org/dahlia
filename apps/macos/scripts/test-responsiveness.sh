@@ -12,6 +12,7 @@ if [[ -z "${DEVELOPER_DIR:-}" ]] \
 fi
 
 suites=(
+    meetingMoveResolvesFilesOffMainActor # project mutations never resolve files on MainActor
     DraftMeetingTests                    # navigation cannot discard accepted asynchronous note edits
     MeetingEditQueueTests                 # failed snapshots retry without overwriting newer edits
     AgentLearningTests                  # bounded settings previews preserve the complete learning ledger
@@ -20,6 +21,7 @@ suites=(
     TranscriptionBackpressureTests         # bounded durable admission resumes without losing accepted events
     TranscriptionEventPipelineTests       # the UI lane never gates audio acceptance or durable persistence
     TranscriptionEventRouterTests         # realtime, batch, and live-caption projections stay separate
+    MeetingPersistenceStopTests           # save retries update the recording's projection after navigation
     LiveCaptionEventRelayTests            # bounded latest-wins relay for batch live captions
     LiveCaptionStoreTests                 # stale sessions cannot reach the caption projection
     LiveSubtitleOverlayCoordinatorTests   # bounded overlay publish cadence
@@ -53,6 +55,7 @@ suites=(
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
     MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
+    DahliaWebSurfaceHostTests              # cancelled document recovery cannot retire its replacement
     WebSurfacePresentationTests          # one projection frame, reload invalidates old completions
     DocumentEditorLifecycleTests         # WebContent recovery retains accepted edits and private drafts
     SlidesSurfaceTests                    # hidden slide updates preserve the displayed DOM

@@ -39,8 +39,8 @@ echo ""
 echo "=== Resource bundle policy ==="
 # SPM の Bundle.module は配布版 .app の Contents/Resources を探さず fatalError する。
 if grep -RnE 'Bundle\.module|bundle: \.module' apps/macos/Sources --include='*.swift' \
-    | grep -vE '/Bundle\+(AppModule|DahliaFoundation)\.swift:'; then
-    echo "error: use Bundle.appModule or Bundle.dahliaFoundation instead of Bundle.module" >&2
+    | grep -vE '/(Dahlia/Services/ApplicationResources|DahliaFoundation/Bundle\+DahliaFoundation)\.swift:'; then
+    echo "error: resolve app resources through ResourceLocator; Bundle.module is reserved for the owning bundle adapter" >&2
     exit 1
 fi
 echo "Resource bundle policy: done"

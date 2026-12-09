@@ -27,8 +27,8 @@ package final class CalendarProviderCollection: CalendarEventSourceStore {
     package private(set) var enabledIDs: Set<String>
     package private(set) var catalogError: String?
     package private(set) var stores: [String: any CalendarConnectionStore] = [:]
-    @ObservationIgnored private var routeObserver: MainActorNotificationObservation<GoogleCalendarRouteChanged>?
-    @ObservationIgnored private var accountObserver: MainActorNotificationObservation<DatabricksConnectionsChanged>?
+    @ObservationIgnored private var routeObserver: MainActorEventObservation?
+    @ObservationIgnored private var accountObserver: MainActorEventObservation?
     private var catalogRevision = 0
     private var readGeneration = 0
     private var didLoadCatalog = false
@@ -40,7 +40,7 @@ package final class CalendarProviderCollection: CalendarEventSourceStore {
     package init(
         preferences: PreferencesStore,
         observesChanges: Bool = true,
-        notificationCenter: NotificationCenter = .default,
+        directory: ProviderAccountDirectory = ProviderAccountDirectory(),
         loadConnections: @escaping @MainActor () async throws -> [CalendarProviderConnection],
         makeStore: @escaping @MainActor (CalendarProviderConnection) -> (any CalendarConnectionStore)?
     ) {
@@ -49,13 +49,10 @@ package final class CalendarProviderCollection: CalendarEventSourceStore {
         self.makeStore = makeStore
         enabledIDs = self.preferences.enabledConnectionIDs ?? []
         if observesChanges {
-            routeObserver = MainActorNotificationObservation(message: GoogleCalendarRouteChanged.self, center: notificationCenter) { [weak self] _ in
+            routeObserver = directory.googleRouteChanges.observe { [weak self] _ in
                 Task { await self?.reloadConnections() }
             }
-            accountObserver = MainActorNotificationObservation(
-                message: DatabricksConnectionsChanged.self,
-                center: notificationCenter
-            ) { [weak self] _ in
+            accountObserver = directory.databricksChanges.observe { [weak self] _ in
                 Task { await self?.reloadConnections() }
             }
         }

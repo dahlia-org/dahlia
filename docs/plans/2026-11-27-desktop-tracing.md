@@ -142,7 +142,7 @@ Pi の extension のイベントで span を切る。アプリが RPC のイベ�
 - モデル呼び出しは assistant のメッセージの始まりから終わりまでで測る。Pi には provider への要求の前後のイベント（`before_provider_request`、`after_provider_response`）もあるが、transport によっては届かないので使わない。
 - 1つの実行の中で `agent_start` は何度も来る（再試行、compaction の後のやり直し、queue に入ったメッセージ）。2回目以降は同じ実行の続きとして扱う。
 - 実行の終わりは `agent_settled` だけにする。`agent_end` の後も、再試行、自動 compaction、queue に入ったメッセージで実行が続くためである。
-- **compaction は実行を閉じない**。コンテキスト上限による自動 compaction（`threshold`、`overflow`）の後もモデルの実行は続く（[ChatSessionEngineTests](../../apps/macos/Tests/DahliaTests/ChatSessionEngineTests.swift) にそのイベント列がある）。実行の途中で起きた compaction は実行の子の span にする。実行の外で起きた手動の `/compact`（`manual`）は単独の span にする。`session_compact_failed` なら結果を `error`（`aborted` が付いていれば `aborted`）にする。`ok` に固定しない。
+- **compaction は実行を閉じない**。コンテキスト上限による自動 compaction（`threshold`、`overflow`）の後もモデルの実行は続く（[ChatSessionEngineTests](../../apps/macos/Tests/DahliaUITests/ChatSessionEngineTests.swift) にそのイベント列がある）。実行の途中で起きた compaction は実行の子の span にする。実行の外で起きた手動の `/compact`（`manual`）は単独の span にする。`session_compact_failed` なら結果を `error`（`aborted` が付いていれば `aborted`）にする。`ok` に固定しない。
 - 結果は固定の分類だけにする: `ok`、`error`、`aborted`、`authentication`。エラーの本文は送らない。
 - **span は終わるたびに送信の待機に入れる**。root が閉じるのを待たない。長いエージェントの実行でも、完了済みの span が root の終了までたまることがない。メモリに持ち続けるのは開いている span だけで、数は同時に動く tool の数で決まる。
 - process が終了したときに開いていた span は届かない。その実行が失敗したことは、アプリ側の log と metric で分かるようにする（「アプリ側」の節）。

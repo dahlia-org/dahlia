@@ -52,7 +52,7 @@ extension RecordingSessionController {
 
     private func finishRecognitions(isFatal: Bool) async -> Error? {
         var firstFailure: Error?
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             guard let recognition = sourceRuntimes[source]?.recognition else { continue }
             do {
                 try await recognition.finish()
@@ -93,7 +93,7 @@ extension RecordingSessionController {
 
     private func stopCaptures() async -> Error? {
         var firstFailure: Error?
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             do {
                 try await sourceRuntimes[source]?.capture.stop()
             } catch {

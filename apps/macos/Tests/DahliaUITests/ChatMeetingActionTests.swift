@@ -1,0 +1,217 @@
+import DahliaFoundation
+import DahliaStorage
+@testable import DahliaDomain
+@testable import DahliaUI
+#if canImport(Testing)
+    import DahliaAI
+    import Foundation
+    import GRDB
+    import Testing
+
+    @MainActor
+    struct ChatMeetingActionTests {
+        @Test(arguments: [false, true])
+        func mountingChatLoadsModelsAndPreservesContextFailure(failsBeforeMount: Bool) async throws {
+            let service = TestChatService(mode: .complete, delaysModels: true)
+            let database = try AppDatabaseManager(path: ":memory:")
+            let origin = workspace("Unavailable")
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = origin
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: ChatMeetingTarget(
+                workspaceID: origin.id, meetingID: .v7(), dbQueue: database.dataStore
+            ))
+            let session = coordinator.dockedSession
+            if !failsBeforeMount { #expect(session.turnControl.isGenerating) }
+            try #require(await pollUntil { await service.modelsWaitingCount == 1 })
+            let backgroundListings = await service.modelListings
+            if failsBeforeMount {
+                try #require(await pollUntil { !session.hasPendingGenerationWork })
+            }
+            let attachment = Task {
+                await coordinator.restoreSession(session)
+            }
+            try #require(await pollUntil {
+                let listings = await service.modelListings
+                let waiting = await service.modelsWaitingCount
+                return listings == backgroundListings + 1 && waiting == 2
+            })
+            try #require(await pollUntil { !session.hasPendingGenerationWork })
+            await service.resumeDelayedModels()
+            await attachment.value
+            #expect(!session.composer.models.isEmpty)
+            #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
+            #expect(session.hasRetryableSubmission)
+            #expect(await service.sentTextBlocks.isEmpty)
+            #expect(try await !(service.models(forceRefresh: false)).isEmpty)
+        }
+
+        @Test
+        func attachingPreservedWindowBeforeFirstAcceptanceKeepsLiveMessages() async throws {
+            let service = TestChatService(mode: .delayTurnHandleIgnoringCancellation, delaysLoad: true, returnsEmptyHistory: true)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = workspace("Live window")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let previous = coordinator.dockedSession
+            previous.composer.draft = "Keep streaming"
+            previous.sendDraft()
+            try #require(await pollUntil { await service.isSendWaiting })
+            #expect(previous.backendThreadID != nil)
+            #expect(previous.timeline.messages.isEmpty)
+            #expect(coordinator.sendInNewDockedChat("Create Canvas") == previous.id)
+            coordinator.dockedSession.stop()
+
+            var finishedAttaching = false
+            let attachment = Task {
+                await coordinator.restoreSession(previous)
+                finishedAttaching = true
+            }
+            try #require(await pollUntil {
+                if finishedAttaching { return true }
+                return await service.isLoadWaiting
+            })
+            await service.resumeDelayedSend()
+            try #require(await pollUntil { previous.turnControl.activeTurnID != nil })
+            // Force an already-started history restore to finish after live rows have been published.
+            if await service.isLoadWaiting { await service.resumeDelayedLoad() }
+            await attachment.value
+            await service.yieldBlockedEvent(.delta(itemID: "item-1", text: "Still streaming"))
+            #expect(await pollUntil { previous.timeline.messages.contains { $0.role == .assistant && $0.text.contains("Still streaming") } })
+            #expect(previous.timeline.messages.filter { $0.role == .user }.map(\.text) == ["Keep streaming"])
+            #expect(await service.resumedThreadIDs.isEmpty)
+            previous.stop()
+            try #require(await pollUntil { !previous.hasPendingGenerationWork })
+            coordinator.detachedWindowClosed(sessionID: previous.id)
+        }
+
+        @Test(arguments: ["text", "image", "meeting", "thread", "preparingImage", "queued"])
+        func freshActionKeepsUnsentWorkInDetachedSession(content: String) async throws {
+            let service = TestChatService(mode: .complete)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = workspace("Draft")
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let previous = coordinator.dockedSession
+            let image = ChatImageAttachment(data: Data([1]), mimeType: "image/png")
+            switch content {
+            case "text": previous.composer.draft = "Unsent work"
+            case "image": previous.composer.attachedImages = [image]
+            case "meeting": previous.composer.selectedMeetingReferenceIDs = [.v7()]
+            case "thread":
+                previous.composer.selectedThreadReferences = [ChatThreadSummary(id: "reference", title: "Reference", updatedAt: .now)]
+            case "preparingImage": previous.composer.pendingImagePreparationCount = 1
+            default:
+                previous.turnControl.isQueuePaused = true
+                previous.turnControl.pendingManualInputs = [ChatManualSubmission(text: "Queued work", images: [])]
+            }
+            #expect(previous.backendThreadID == nil)
+
+            let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
+
+            #expect(preservedID == previous.id)
+            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(coordinator.session(for: previous.id) === previous)
+            #expect(coordinator.dockedSessionID != previous.id)
+            #expect(!previous.turnControl.isReleased)
+            #expect(previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0 || !previous.turnControl
+                .pendingManualInputs.isEmpty)
+            if content == "text" { #expect(previous.composer.draft == "Unsent work") }
+            if content == "image" { #expect(previous.composer.attachedImages == [image]) }
+            try #require(await pollUntil { !coordinator.dockedSession.hasPendingGenerationWork })
+
+            // Closing a view intentionally keeps recoverable queued input alive until it is handled.
+            previous.turnControl.pendingManualInputs.removeAll()
+            coordinator.detachedWindowClosed(sessionID: previous.id)
+            #expect(coordinator.session(for: previous.id) == nil)
+            #expect(previous.turnControl.isReleased)
+        }
+
+        @Test(arguments: [false, true])
+        func targetedRetryKeepsOriginalMeetingAfterSelectionChanges(failsDuringOutput: Bool) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let origin = workspace("Origin")
+            let other = workspace("Other")
+            let meetingID = UUID.v7()
+            try await insertMeeting(id: meetingID, workspace: origin, database: database)
+            let service = TestChatService(mode: failsDuringOutput ? .complete : .failThenComplete)
+            if failsDuringOutput { await service.failNextTurn(with: .invalidProtocolResponse) }
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = origin
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let target = ChatMeetingTarget(workspaceID: origin.id, meetingID: meetingID, dbQueue: database.dataStore)
+            #expect(coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target) == nil)
+            let session = coordinator.dockedSession
+            try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
+            #expect(await service.sentTextBlocks.count == 1)
+
+            let otherDatabase = try AppDatabaseManager(path: ":memory:")
+            let otherMeetingID = UUID.v7()
+            try await insertMeeting(id: otherMeetingID, workspace: other, database: otherDatabase)
+            settings.currentWorkspace = other
+            coordinator.updateCurrentContext(
+                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: otherDatabase.dbQueue
+            )
+            try await database.dbQueue.write { db in
+                var meeting = try #require(try MeetingRecord.fetchOne(db, key: meetingID))
+                meeting.name = "Updated origin"
+                try meeting.update(db)
+            }
+            session.retry()
+            try #require(await pollUntil { !session.hasPendingGenerationWork })
+
+            let attempts = await service.sentTextBlocks
+            #expect(attempts.count == 2)
+            let retried = try ChatPromptCodec.decodeTextBlocks(#require(attempts.last))
+            #expect(retried.context == .meeting(id: meetingID, name: "Updated origin", calendarEvent: nil))
+            #expect(session.errorMessage == nil)
+        }
+
+        @Test(arguments: ["deleted", "crossWorkspace", "missingInitially"])
+        func targetedRetryRejectsUnavailableMeeting(state: String) async throws {
+            let database = try AppDatabaseManager(path: ":memory:")
+            let origin = workspace("Origin")
+            let other = workspace("Other")
+            let meetingID = UUID.v7()
+            if state != "missingInitially" { try await insertMeeting(id: meetingID, workspace: origin, database: database) }
+            let service = TestChatService(mode: .failThenComplete)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = origin
+            let coordinator = ChatCoordinator(service: service, settings: settings)
+            let target = ChatMeetingTarget(
+                workspaceID: state == "crossWorkspace" ? other.id : origin.id,
+                meetingID: meetingID, dbQueue: database.dataStore
+            )
+            _ = coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
+            let session = coordinator.dockedSession
+            try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
+            let otherMeetingID = UUID.v7()
+            try await insertMeeting(id: otherMeetingID, workspace: other, database: database)
+            settings.currentWorkspace = other
+            coordinator.updateCurrentContext(
+                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: database.dataStore
+            )
+            try await database.dbQueue.write { db in
+                if state == "deleted" {
+                    try MeetingRecord.deleteOne(db, key: meetingID)
+                }
+            }
+            session.retry()
+            try #require(await pollUntil { !session.hasPendingGenerationWork })
+            #expect(session.errorMessage == L10n.chatSelectedMeetingUnavailable)
+            #expect(await service.sentTextBlocks.count == (state == "deleted" ? 1 : 0))
+        }
+
+        private func workspace(_ name: String) -> WorkspaceRecord {
+            WorkspaceRecord(id: .v7(), path: "/tmp/chat-meeting-action-\(name)", name: name, createdAt: .now, lastOpenedAt: .now)
+        }
+
+        private func insertMeeting(id: UUID, workspace: WorkspaceRecord, database: AppDatabaseManager) async throws {
+            try await database.dbQueue.write { db in
+                try workspace.insert(db)
+                try MeetingRecord(
+                    id: id, workspaceId: workspace.id, projectId: nil, name: "Origin meeting", status: .ready,
+                    duration: nil, createdAt: .now, updatedAt: .now
+                ).insert(db)
+            }
+        }
+    }
+#endif

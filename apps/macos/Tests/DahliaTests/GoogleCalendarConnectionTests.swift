@@ -32,7 +32,11 @@ import Foundation
                 )
             }
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
-            GoogleCalendarProvider.save(.databricks(connectionID: other), defaults: defaults)
+            GoogleCalendarProvider.save(
+                .databricks(connectionID: other),
+                defaults: PreferencesAccess(defaults: defaults),
+                directory: TestProviderAccounts.directory
+            )
             #expect(store(other).selectedCalendarIDs.isEmpty)
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
         }
@@ -96,14 +100,14 @@ import Foundation
     private final class SignIn: GoogleSignInProviding {
         let isConfigured = true
         let hasPreviousSignIn = true
-        let sessionDidChangeNotification = Notification.Name("CalendarConnectionSignIn.\(UUID())")
+        let sessionChanges = MainActorEventSource<Bool>()
         let session = GoogleSession(
             account: .init(id: "fixture", displayName: "Fixture", email: "fixture@example.com"), accessToken: "fixture",
             grantedScopes: GoogleOAuthScope.calendar
         )
         func restorePreviousSignIn() async throws -> GoogleSession { session }
         func refreshCurrentSession() async throws -> GoogleSession? { session }
-        func signIn(withPresentingWindow _: NSWindow, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
+        func signIn(presentation _: any AuthenticationWindowPresenting, requestedScopes _: Set<String>) async throws -> GoogleSession { session }
         func disconnect() async throws {}
     }
 

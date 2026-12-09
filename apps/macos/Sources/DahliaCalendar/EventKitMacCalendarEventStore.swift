@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import CryptoKit
 import DahliaDomain
 import DahliaFoundation
@@ -41,7 +41,7 @@ package actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, Age
                 CalendarListItem(
                     id: calendar.calendarIdentifier,
                     title: calendar.title.nilIfBlank ?? L10n.macOSCalendarUntitledCalendar,
-                    colorHex: calendar.color?.hexString,
+                    colorHex: calendar.cgColor?.hexString,
                     isPrimary: calendar.calendarIdentifier == defaultCalendarID,
                     isWritable: calendar.allowsContentModifications
                 )
@@ -224,7 +224,7 @@ package actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, Age
             id: "\(calendar.calendarIdentifier)::\(platformId)",
             calendarID: calendar.calendarIdentifier,
             calendarName: calendar.title.nilIfBlank ?? L10n.macOSCalendarUntitledCalendar,
-            calendarColorHex: calendar.color?.hexString,
+            calendarColorHex: calendar.cgColor?.hexString,
             platform: CalendarEventPlatform.macOSCalendar,
             platformId: platformId,
             title: event.title.nilIfBlank ?? L10n.macOSCalendarUntitledEvent,
@@ -357,12 +357,13 @@ package actor EventKitMacCalendarEventStore: MacCalendarEventStoreProviding, Age
     }
 }
 
-private extension NSColor {
+private extension CGColor {
     var hexString: String? {
-        guard let color = usingColorSpace(.deviceRGB) else { return nil }
-        let red = Int(round(color.redComponent * 255))
-        let green = Int(round(color.greenComponent * 255))
-        let blue = Int(round(color.blueComponent * 255))
+        guard let color = converted(to: CGColorSpaceCreateDeviceRGB(), intent: .defaultIntent, options: nil),
+              let components = color.components, components.count >= 3 else { return nil }
+        let red = Int(round(components[0] * 255))
+        let green = Int(round(components[1] * 255))
+        let blue = Int(round(components[2] * 255))
         return String(format: "#%02X%02X%02X", red, green, blue)
     }
 }

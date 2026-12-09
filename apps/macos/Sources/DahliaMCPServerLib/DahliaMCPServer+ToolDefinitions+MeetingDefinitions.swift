@@ -3,23 +3,23 @@ import DahliaFoundation
 import Foundation
 
 extension DahliaMCPServer {
-    static var allMeetingToolDefinitions: [[String: Any]] { [
+    static var allMeetingToolDefinitions: [[String: MCPValue]] { [
         [
             "name": "query_meetings",
             "title": "Query meetings",
-            "description": "Find recent meetings in the configured workspace by meeting name, AI description, summary body, "
+            "description": .string("Find recent meetings in the configured workspace by meeting name, AI description, summary body, "
                 + "calendar title, or tag. Project names and paths are not searched by query; use project or project_id "
                 + "to filter by Project. Use ical_uid to find past meetings for the same calendar event. Use attendee to find "
                 + "meetings with a person. Transcript bodies are not searched. All parameters are optional filters. Omit unused properties entirely; do not "
-                + "send empty strings. Full-text search is used by default; set simple to true for literal substring matching.",
+                + "send empty strings. Full-text search is used by default; set simple to true for literal substring matching."),
             "inputSchema": [
                 "type": "object",
                 "properties": [
                     "query": [
                         "type": "string",
                         "maxLength": 1024,
-                        "description": "Search meeting name, AI description, summary body, calendar title, and tags. "
-                            + "Project names and paths are excluded; use project or project_id instead.",
+                        "description": .string("Search meeting name, AI description, summary body, calendar title, and tags. "
+                            + "Project names and paths are excluded; use project or project_id instead."),
                     ],
                     "simple": [
                         "type": "boolean",
@@ -39,9 +39,9 @@ extension DahliaMCPServer {
                     ],
                     "attendee": [
                         "type": "string",
-                        "description": "Part of an invited attendee's name or email address on the linked calendar event, "
+                        "description": .string("Part of an invited attendee's name or email address on the linked calendar event, "
                             + "matched case-insensitively. Meetings without a calendar event never match, and the "
-                            + "calendar owner is not listed as an attendee.",
+                            + "calendar owner is not listed as an attendee."),
                     ],
                     "created_from": ["type": "string", "format": "date-time"],
                     "created_before": ["type": "string", "format": "date-time"],
@@ -56,11 +56,11 @@ extension DahliaMCPServer {
         [
             "name": "query_screenshots",
             "title": "Query screenshots",
-            "description": "Search or list screenshots without returning images. With query, results are ranked by detected text and "
+            "description": .string("Search or list screenshots without returning images. With query, results are ranked by detected text and "
                 + "generated descriptions; without it, screenshots are listed in capture order (elapsed time within meeting_id). "
                 + "Each result includes its meeting ID, elapsed time, a detected-text excerpt, the caption, and the original's "
                 + "file_path when it is on disk. Process images through file_path; pass the IDs to get_screenshots to view "
-                + "images or read the full detected text.",
+                + "images or read the full detected text."),
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -86,11 +86,11 @@ extension DahliaMCPServer {
         [
             "name": "get_meetings",
             "title": "Get meetings",
-            "description": "Get metadata, calendar attendees, and the summary of 1 to \(maximumMeetingCount) meetings, in "
+            "description": .string("Get metadata, calendar attendees, and the summary of 1 to \(maximumMeetingCount) meetings, in "
                 + "request order, across workspaces. The summary is readable Markdown that keeps transcript and screenshot references. Use "
                 + "summary_format structured only for a meeting you will correct with update_meeting_summary; it returns "
                 + "structured_summary and summary_version instead of Markdown. IDs that cannot be returned are listed in "
-                + "errors and do not stop the others. If a response is too large, request fewer meetings.",
+                + "errors and do not stop the others. If a response is too large, request fewer meetings."),
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -98,7 +98,7 @@ extension DahliaMCPServer {
                         "type": "array",
                         "items": idSchema(.meeting),
                         "minItems": 1,
-                        "maxItems": maximumMeetingCount,
+                        "maxItems": MCPValue(maximumMeetingCount),
                         "uniqueItems": true,
                     ],
                     "summary_format": ["type": "string", "enum": ["markdown", "structured"], "default": "markdown"],
@@ -112,8 +112,8 @@ extension DahliaMCPServer {
         [
             "name": "get_meeting_transcript",
             "title": "Get meeting transcript",
-            "description": "Read confirmed original transcript segments for one meeting in the configured workspace. "
-                + "Use only after identifying a meeting and when original-text evidence is needed.",
+            "description": .string("Read confirmed original transcript segments for one meeting in the configured workspace. "
+                + "Use only after identifying a meeting and when original-text evidence is needed."),
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -137,10 +137,10 @@ extension DahliaMCPServer {
         [
             "name": "get_screenshots",
             "title": "Get screenshots",
-            "description": "Fetch 1 to \(maximumScreenshotCount) screenshots by ID from anywhere in the workspace, such as IDs from "
+            "description": .string("Fetch 1 to \(maximumScreenshotCount) screenshots by ID from anywhere in the workspace, such as IDs from "
                 + "query_screenshots. Returns images plus metadata with the full detected text, the AI-generated caption once "
                 + "analyzed, and the original's file_path when it is on disk. An ID that cannot be returned is listed in errors "
-                + "without failing the others. To only process the files, set include_images to false and use file_path.",
+                + "without failing the others. To only process the files, set include_images to false and use file_path."),
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -149,7 +149,7 @@ extension DahliaMCPServer {
                         // No TypeID pattern: a malformed ID is reported in errors instead of rejecting the call.
                         "items": ["type": "string", "description": "Screenshot TypeID"],
                         "minItems": 1,
-                        "maxItems": maximumScreenshotCount,
+                        "maxItems": MCPValue(maximumScreenshotCount),
                         "uniqueItems": true,
                     ],
                     "include_images": ["type": "boolean", "default": true],

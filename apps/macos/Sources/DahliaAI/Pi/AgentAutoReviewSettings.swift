@@ -16,8 +16,8 @@ package enum AgentAutoReviewSettings {
         "autoReviewTriage.\(AppAccount.key)"
     }
 
-    package static func triageEnabled(defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: triageDefaultsKey())
+    package static func triageEnabled(defaults: PreferencesAccess) -> Bool {
+        defaults.bool(for: PreferenceKey(triageDefaultsKey()))
     }
 
     package static func triageConfiguration(services: [JSONValue], gateway: AgentMCPProvider) -> JSONValue? {
@@ -36,7 +36,7 @@ package enum AgentAutoReviewSettings {
         "autoReviewModel.\(AppAccount.key)"
     }
 
-    package static func model(defaults: UserDefaults) -> String {
-        defaults.string(forKey: defaultsKey()) ?? ""
+    package static func model(defaults: PreferencesAccess) -> String {
+        defaults.string(for: PreferenceKey(defaultsKey())) ?? ""
     }
 }

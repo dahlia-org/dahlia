@@ -13,10 +13,7 @@ public enum SlidesImageRenderer {
     /// kumu's viewer keeps 12 px around the page.
     static let viewSize = CGSize(width: pageSize.width + 24, height: pageSize.height + 24)
 
-    /// The slides page beside the Canvas page in the app's resource bundle.
-    public nonisolated static var defaultPageURL: URL? {
-        CanvasImageRenderer.defaultPageURL?.deletingLastPathComponent().appending(path: "slides-surface.html")
-    }
+    // The slides page beside the Canvas page in the app's resource bundle.
 
     /// For the MCP helper's worker thread, which answers each request synchronously while the main thread runs WebKit.
     public nonisolated static func renderBlocking(

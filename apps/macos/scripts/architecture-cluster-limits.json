@@ -1,0 +1,15 @@
+{
+  "DahliaAI/ChatSessionEngine": 3733,
+  "DahliaCapture/RecordingSessionController": 2489,
+  "DahliaDomain/MeetingAccessStore": 1298,
+  "DahliaDomain/SearchQueryService": 1343,
+  "DahliaFoundation/L10n": 4019,
+  "DahliaMCPServerLib/DahliaMCPServer": 2832,
+  "DahliaRecordingWorkflow/RecordingAudioStore": 1512,
+  "DahliaUI/BatchTranscriptionStore": 1212,
+  "DahliaUI/ChatSessionController": 2054,
+  "DahliaUI/ContentView": 1313,
+  "DahliaUI/RecordingStore": 2329,
+  "DahliaUI/SettingsCatalog": 1283,
+  "DahliaUI/SidebarViewModel": 1701
+}

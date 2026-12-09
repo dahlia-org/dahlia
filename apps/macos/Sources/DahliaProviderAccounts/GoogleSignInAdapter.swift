@@ -1,4 +1,3 @@
-import AppKit
 import CryptoKit
 import DahliaDomain
 import DahliaFoundation
@@ -64,48 +63,7 @@ package struct GoogleAuthSessionKind: Hashable, Sendable {
 
     package func forAccount(_ id: UUID) -> Self { Self(accountID: id) }
     package var keychainKey: String { accountID.map { "\(Self.keychainKey).\($0.uuidString)" } ?? Self.keychainKey }
-    package var sessionDidChangeNotification: Notification.Name {
-        accountID.map { Notification.Name("GoogleProviderAccountSession.\($0.uuidString)") } ?? .googleSessionDidChange
-    }
-}
 
-package enum GoogleAuthSessionChangeReason: Equatable, Sendable {
-    case disconnected
-}
-
-/// NotificationCenter owns and may release its opaque token off the main actor.
-/// The buffered stream preserves notification order and returns to MainActor before touching Google account state.
-package final class GoogleAuthSessionObserver: @unchecked Sendable {
-    let token: NSObjectProtocol
-    private let continuation: AsyncStream<Bool>.Continuation
-    private let observationTask: Task<Void, Never>
-
-    package init(
-        notificationName: Notification.Name,
-        handler: @escaping @MainActor @Sendable (Bool) async -> Void
-    ) {
-        let (stream, continuation) = AsyncStream.makeStream(of: Bool.self)
-        self.continuation = continuation
-        token = NotificationCenter.default.addObserver(
-            forName: notificationName,
-            object: nil,
-            queue: .main
-        ) { notification in
-            let forceSignOut = notification.object as? GoogleAuthSessionChangeReason == .disconnected
-            continuation.yield(forceSignOut)
-        }
-        observationTask = Task { @MainActor in
-            for await forceSignOut in stream {
-                await handler(forceSignOut)
-            }
-        }
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(token)
-        continuation.finish()
-        observationTask.cancel()
-    }
 }
 
 package enum GoogleSignInError: LocalizedError {
@@ -190,10 +148,10 @@ package protocol GoogleSignInProviding: AnyObject {
     var hasPreviousSignIn: Bool { get async }
     /// The credential is disabled but its deletion still needs to complete.
     var isDisconnectPending: Bool { get }
-    var sessionDidChangeNotification: Notification.Name { get }
+    var sessionChanges: MainActorEventSource<Bool> { get }
 
     func restorePreviousSignIn() async throws -> GoogleSession
-    func signIn(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession
+    func signIn(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession
     func refreshCurrentSession() async throws -> GoogleSession?
     func disconnect() async throws
 }
@@ -204,6 +162,7 @@ package extension GoogleSignInProviding {
 
 @MainActor
 package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
+    let directory: ProviderAccountDirectory
     let preferences: PreferencesStore
     /// Keychain keys of the retired Google Drive export: the per-account key is `<prefix>.<scope>`.
     nonisolated static let retiredDriveKeychainKey = "googleDriveOAuthSession"
@@ -253,11 +212,10 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         }
     }
 
-    package var sessionDidChangeNotification: Notification.Name {
-        sessionKind.sessionDidChangeNotification
-    }
+    package var sessionChanges: MainActorEventSource<Bool> { directory.googleCredentialChanges(accountID: sessionKind.accountID) }
 
     package init(
+        directory: ProviderAccountDirectory = ProviderAccountDirectory(),
         callbackPage: @escaping @Sendable (Bool) -> String = { OAuthCallbackHTML.html(succeeded: $0) },
         preferences: PreferencesStore? = nil,
         accountID: UUID? = nil,
@@ -265,6 +223,7 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         sessionKind: GoogleAuthSessionKind = .calendar,
         urlSession: URLSession = .shared
     ) {
+        self.directory = directory
         self.preferences = preferences ?? PreferencesStore()
         self.callbackPage = callbackPage
         self.sessionKind = accountID.map { sessionKind.forAccount($0) } ?? sessionKind
@@ -294,7 +253,7 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         return refreshed.session
     }
 
-    package func signIn(withPresentingWindow window: NSWindow, requestedScopes: Set<String>) async throws -> GoogleSession {
+    package func signIn(presentation: any AuthenticationWindowPresenting, requestedScopes: Set<String>) async throws -> GoogleSession {
         if let id = sessionKind.accountID { Self.invalidateStorageAuthorization(accountID: id) }
         guard let clientID = GoogleCalendarConfiguration.clientID else {
             throw GoogleSignInError.notConfigured
@@ -321,14 +280,12 @@ package final class GoogleSignInAdapter: NSObject, GoogleSignInProviding {
         )
 
         try Task.checkCancellation()
-        window.orderFrontRegardless()
-        NSApp.activate(ignoringOtherApps: true)
-        guard NSWorkspace.shared.open(authorizationURL) else {
+        guard presentation.open(authorizationURL, activatesApp: true) else {
             throw GoogleSignInError.invalidAuthorizationResponse
         }
 
         let callbackURL = try await redirectServer.waitForCallback()
-        NSApp.activate(ignoringOtherApps: true)
+        presentation.activate()
 
         let code = try Self.extractAuthorizationCode(from: callbackURL, expectedState: state)
         let tokenResponse = try await exchangeAuthorizationCode(
