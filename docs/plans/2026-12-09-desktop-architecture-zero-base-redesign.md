@@ -43,7 +43,7 @@ PR #956 により、単一ターゲットからの脱却、`ObservableObject` �
 1. **ターゲットは 1 つも増やさない（既存 14 ターゲット維持・改名なし・2 バンドル名不変）**:
    新しい中間ターゲット（`DahliaApplication` 等）を UI の下に挟むと、`AppSettings` / `RecordingStore` / `SidebarViewModel` / `MainWindowNavigation` への依存を切るためのプロトコル量産が起き、かえって複雑化する。代わりに **純粋な非 UI 38 ファイルを既存の下位ターゲット（`DahliaAI`, `DahliaRecordingWorkflow`, `DahliaDomain`）へ戻し、DB 起動逆依存は `Dahlia`（または `DahliaDomain`）へ移し、UI に結びついた Coordinator は `DahliaUI/Features/` に整理する**ことで、最小の複雑さで最大の構造純度を得る。
 2. **確実な欠陥の即時修正＋全パフォーマンス項目の計測駆動ゲート**:
-   - **無条件に即修正（Phase 0）**: `MeetingRepository` / `ProjectWorkspaceService` の MainActor 同期 DB/ファイル I/O の非同期化＋既存 `BatchAudioCleanupService.stageFiles` 統一、`ScreenshotFileStore` の `busyMode` 設定と削除順序反転。
+   - **無条件に即修正（Phase 0）**: `MeetingRepository` / `ProjectWorkspaceService` の MainActor 同期 DB/ファイル I/O の非同期化＋原本を DB commit まで保持する親削除への統一、`ScreenshotFileStore` の `busyMode` 設定と削除順序反転。
    - **計測してから採否・範囲を決定（Phase 0 で計測 → Phase 1/4 で適用）**: ① 起動各ステップの区間時間（T3 保護のため `ScreenshotStorageMaintenance.compactAtStartup` の `VACUUM` は表示前に固定、遅い処理のみ安全条件付きで後ろ倒し）、② `SingleAccountDataMigration.moveRows` の実コスト、③ `PreferencesStore` の録音中発火頻度、④ `DocumentPersistence` の初期化コスト（共有時のユーザー編集直列化リスクを評価）、⑤ `ChatSessionEngine` の共有 Actor 競合遅延。
 3. **ボイラープレートと二重構造の大量削除**:
    51 本の `*+AppDataStore.swift`、`MeetingRepository` 互換ファサード、37 プロパティの `AppPresentationServices`、`Bundle.appModule` 動的探索ハック、30 個の内部専用 Record の最下層露出、同名重複ファイルを削ぎ落とす。
@@ -63,7 +63,7 @@ PR #956 により、単一ターゲットからの脱却、`ObservableObject` �
   - `MeetingRepository` は `@MainActor` クラスであり、`deleteMeeting(id:)`（`MeetingRepository.swift:133-140`）・`deleteMeetings(ids:)`（`143-151`）・`renameMeeting`・`addTag`・`removeTag`・`commitMeetingMove` が **`@MainActor` 同期メソッド**のまま残っている。
   - `SidebarViewModel+MeetingManagement.swift:36-83` と `SidebarViewModel+ProjectsAndInstructions.swift:19-217` から、`meetingRepository.deleteMeetingsSafely` / `renameMeeting` / `addTag` / `createInstruction` および `projectWorkspaceService.moveMeeting(s)` / `createProject` / `renameProject` / `reparentProject` / `updateRootProjectType` / `fetchOrCreateRootProject` が MainActor 上で同期実行されている（`ARCHITECTURE.md` の MainActor budget 違反）。
   - さらに `deleteWorkspace` / `deleteMeeting` / `deleteMeetings` は、`BatchAudioCleanupService.deleteFiles` でディスク上の音声ファイルを先に消してから `dbQueue.write` で DB 行を削除している。DB 削除が失敗すると「音声ファイルだけ欠落した不整合な会議レコード」が残る。
-  - 安全な 2 段階削除の仕組み（`BatchAudioCleanupService.stageFiles` / `restoreStagedFiles` / `discardStagedFiles`）は既に実装済みで `ProjectOperationsStore` が利用しているため、新規テーブルや起動時掃除を増やさずそこへ揃えるのが最小・安全である。
+  - 対象設計は原本を元パスに保持する共通の `RecordingAudioDeletion` とする。清掃計画の永続化 → DB commit → 同一性を確認した清掃とし、中断時も生存レコードの音声は移動しない。
 
 #### A2. `ScreenshotFileStore` の `busyMode` 欠如と削除順序逆転
 - **事実と根拠**:
@@ -146,7 +146,7 @@ PR #956 により、単一ターゲットからの脱却、`ObservableObject` �
 1. **Frozen Migration 不変性**: `ReleaseSchemaMigrationTests` が列挙する v3〜v74 の識別子・順序・SQL 本文を変更しない。**現行 `*Record` の形状・フィールド変更は Issue #955（Frozen Migration からの現行 Record 依存切り離し）の完了を必須前提**とする。
 2. **スキーマ変更ゼロとダウングレード安全**: 本再設計では **新規 DB マイグレーションを追加しない**（新スキーマは旧版アプリで開けなくなるため）。既存スキーマのままコードを洗練させる。
 3. **非破壊スキーマ保持**: 廃止された Server Sync / Customer Intelligence / Vector Search の物理テーブル・カラムは削除せず、ランタイムからの隔離のみ行う。
-4. **安全な削除順序と非 MainActor 実行**: 会議・Workspace 削除は既存の `BatchAudioCleanupService.stageFiles` → MainActor 外 `dbQueue.write` → `discardStagedFiles`（失敗時 `restoreStagedFiles`）に統一し、`ScreenshotFileStore.remove` は DB 行削除コミット後に実ファイルを削除する。誤削除リスクのある起動時無条件孤立ファイル掃除は導入しない。
+4. **安全な削除順序と非 MainActor 実行**: 会議・Workspace・Project 削除は清掃計画の永続化 → 原本を保持した MainActor 外 `dbQueue.write` → 同一性を確認した清掃に統一し、`ScreenshotFileStore.remove` は DB 行削除コミット後に実ファイルを削除する。誤削除リスクのある起動時無条件孤立ファイル掃除は導入しない。
 5. **T3 録音クリティカルパス不変**: capture callback は短時間・有界・同期・MainActor 非依存を維持し、確定文字起こし・翻訳・録音セグメントの永続化は UI・プレビュー・検索索引・AI を一切待たない。`ScreenshotStorageMaintenance.compactAtStartup`（`VACUUM`）も録音・画面読み取りと競合させない（表示前実行を維持）。
 6. **Yjs Document の終了時保全**: 受理済みの Notes 編集が SQLite へ永続化完了するまでアプリ終了を完了させない。
 7. **配布 2 バンドル契約の維持**: `Dahlia_Dahlia.bundle` と `Dahlia_DahliaFoundation.bundle` の 2 バンドル名・署名・`dahlia-mcp` 共有・Sparkle 更新互換を維持する。
@@ -236,9 +236,9 @@ Layer 0: Shared Kernel & Shared Resource Bundle
 
 ### 5.1 確実な修正（Phase 0 で即適用）
 
-1. **MainActor 同期 DB/ファイル I/O の根絶＋既存 staging 統一**:
+1. **MainActor 同期 DB/ファイル I/O の根絶＋親削除の安全順序統一**:
    - `MeetingRepository.deleteMeeting(s)` / `deleteWorkspace`（および `deleteMeeting(s)Safely`、`renameMeeting`, `addTag`, `removeTag`, `createInstruction`、`ProjectWorkspaceService.moveMeeting(s)` / `createProject` / `renameProject` / `reparentProject` / `updateRootProjectType` / `fetchOrCreateRootProject`）から MainActor 同期 DB 書込み・ファイル I/O を排除し、非同期化する。
-   - 音声削除は既存の **`BatchAudioCleanupService.stageFiles` → 非同期 `dbQueue.write` → `discardStagedFiles`（DB 失敗時 `restoreStagedFiles`）** へ統一する。
+   - 音声削除は**清掃計画の永続化 → 原本を元パスに保持した非同期 `dbQueue.write` → 同一性を確認した清掃（DB 失敗時は計画のみ取消）** へ統一する。
 2. **`ScreenshotFileStore` の並行性能・安全順序修正**:
    - `index.sqlite` に `busyMode = .timeout(5)` を設定し、`remove(_:)` を「DB 行削除コミット後 → 実ファイル削除」へ反転する。
    - WAL 化は `readOnly: true` 接続（`dahlia-mcp`）と既存 DELETE モード DB からの切替をテスト検証した上で採否を確定する。
@@ -280,7 +280,7 @@ Layer 0: Shared Kernel & Shared Resource Bundle
 **PR 運用方針（ユーザー指定）**: 実装作業と検証は **Phase 0 〜 Phase 6 の段階（フェーズ単位のコミット＋ゲート検証）** に分けて順次進め、**最終的に単一の PR としてまとめて提出する**。各 Phase の境界では必ず「ビルド通過・全テスト通過・リリース済みユーザーデータ無傷・配布 2 バンドル署名構成維持」を確認してコミットを区切る。また、**純粋なファイル移動（`git mv`・内容変更なし）と挙動変更のコミットを分離**し、単一 PR のレビュー性を保つ。
 
 ```text
-Phase 0 (確実な修正：MainActor 同期削除排除・staging 統一・ScreenshotFileStore ＋ 全項目の実測ベースライン取得)
+Phase 0 (確実な修正：MainActor 同期削除排除・親削除の安全順序統一・ScreenshotFileStore ＋ 全項目の実測ベースライン取得)
    │
    ▼
 Phase 1 (順序厳守：① ResourceLocator 導入＆Bundle.appModule 撤去 → ② 純粋非UI 38ファイル移設＆prepareDatabase 逆依存解消
@@ -308,15 +308,15 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 - **目的**: 計測を待たずに直すべき契約違反（MainActor 同期 I/O・削除順序不整合・FileStore 競合）を修正し、後続 Phase の採否判断と効果検証に使う実測ベースラインを確定する（DB スキーマ変更・新規マイグレーションなし）。
 - **具体的な変更**:
-  1. **MainActor 同期 DB/ファイル I/O 排除＋既存 staging 統一**:
+  1. **MainActor 同期 DB/ファイル I/O 排除＋親削除の安全順序統一**:
      - `MeetingRepository.deleteMeeting(s)` / `deleteWorkspace`（および `deleteMeeting(s)Safely`, `renameMeeting`, `addTag`, `removeTag`, `createInstruction`, `ProjectWorkspaceService.moveMeeting(s)` / `createProject` / `renameProject` / `reparentProject` / `updateRootProjectType` / `fetchOrCreateRootProject`）を MainActor 外の `async` 処理へ移す。
-     - 音声削除を既存の **`BatchAudioCleanupService.stageFiles` → 非同期 `dbQueue.write` → `discardStagedFiles`（失敗時 `restoreStagedFiles`）** へ統一。
+     - 音声削除を**清掃計画の永続化 → 原本を保持した非同期 `dbQueue.write` → 同一性を確認した清掃（DB 失敗時は計画のみ取消）** へ統一。
   2. **`ScreenshotFileStore` の強化**:
      - `index.sqlite` に `busyMode = .timeout(5)` を設定し、`remove(_:)` を「DB 行削除コミット後 → 実ファイル削除」へ反転。
      - WAL 化は `readOnly: true` 接続（`dahlia-mcp`）・既存 DELETE モード DB 切替の検証テスト通過を条件として採否を確定。
   3. **一時 `PreferencesStore()` フォールバック生成の除去**（`MainWindowNavigation.swift:121`, `SummaryGenerationSettings.swift:14`）。
   4. **失敗注入回帰テストの追加**:
-     - SQLite `BEFORE DELETE ON meetings BEGIN SELECT RAISE(ABORT, 'injected'); END;` トリガで DB 削除失敗を注入し、音声ファイルが元パスへ復元されること・MainActor をブロックしないことを検証。
+     - SQLite `BEFORE DELETE ON meetings BEGIN SELECT RAISE(ABORT, 'injected'); END;` トリガで DB 削除失敗を注入し、音声ファイルが元パスに保持されること・MainActor をブロックしないことを検証。
      - `ScreenshotFileStore` の `readOnly` 並行読取＋書込み（`SQLITE_BUSY` なし）および `BEFORE DELETE ON images` 失敗時の原本残存を検証。
   5. **ベースライン実測（PR 本文へ記録し、Phase 1/4 の条件付き項目の採否を決定）**:
      - 起動各ステップの区間時間（`PreparedAppDatabase`, `SingleAccountMigration.moveRows`, `initializeServices` の各処理）
@@ -332,7 +332,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 0 の実装・検証記録
 
-- 音声を持つ Meeting / Workspace / Project の削除は共通の `RecordingAudioDeletion` を使い、session lease を保持した staging と DB 失敗時の復元へ統一した。先行削除 API は削除した。未知の session 内ファイルは保持する。
+- 音声を持つ Meeting / Workspace / Project の削除は共通の `RecordingAudioDeletion` を使い、session lease を保持し、清掃計画の永続化 → 原本を保持した DB commit → 同一性を確認した清掃へ統一した。中断後は生存する親の計画を取り消し、削除済みの清掃だけを再試行する。ボリューム不在・UUID 不明時は清掃を保留し、起動を妨げない。先行削除 API は削除した。未知の session 内ファイルは保持する。
 - 会議・Project・Instruction の対象 mutation を MainActor 外へ移し、UI の呼出しを非同期化した。操作中の重複受付を止め、別 Meeting / Workspace へ移動した後の完了結果を表示へ反映しない。
 - `ScreenshotFileStore` は5秒の busy timeout、WAL、index commit 後の原本削除を使う。既存 DELETE 方式の index と行を保持した切替、同一プロセスの読み取り専用接続、別プロセスの `sqlite3 -readonly` を検証した。
 - WAL 採用の根拠: macOS 26.7.3 の標準 SQLite 3.51.0 で、独立した2接続の並行 read / write が `SQLITE_IOERR_LOCK`（3850、OS errno 9）になる。Dahlia / GRDB を使わない C の最小再現でも確認し、WAL では同じ1万回の並行処理が通過した。busy timeout の延長・テストの直列化・再試行では回避していない。
@@ -568,7 +568,7 @@ clean / 内容変更なしは各1回の参考値で、ホスト上の全処理�
 3. **Lint 回避のための水平分割禁止**: `file_length` / `type_body_length` を満たすためだけに同一クラス・actor を `+Part2.swift` 等へ分割しないこと。
 4. **互換ファサードの延命禁止**: `MeetingRepository` や `*+AppDataStore` のような移行用ラッパーを作り直さないこと。
 5. **Frozen Migration の書き換え＆新規マイグレーション追加禁止**: `apps/macos/Sources/DahliaStorage/Migrations/Frozen/` 配下の v3〜v74 の識別子・順序・SQL は一切変更しないこと。また Issue #955 完了前に現行 `*Record` の形状を変えないこと。本計画ではダウングレード安全のため新規マイグレーションを追加しない。
-6. **起動時の無条件な孤立ファイル自動削除禁止**: 録音中・`dahlia-mcp` 参照中のファイルを誤削除する危険があるため、削除は既存 staging 方式（Phase 0）に従うこと。
+6. **起動時の無条件な孤立ファイル自動削除禁止**: 録音中・`dahlia-mcp` 参照中のファイルを誤削除する危険があるため、削除は永続化した清掃計画に基づき、親の DB commit 後にボリューム・ファイルの同一性を確認して行うこと（Phase 0）。
 7. **暫定バックアップへの過剰投資禁止**: 既存バックアップ機能は暫定実装であり改変可能なため、重い改修をスコープに持ち込まないこと。
 8. **既存 `package` の無差別な一括書き換え禁止**: 単一 PR の差分肥大化を避けるため、今回新規作成・移設するファイルと境界 API に限定して `internal` 優先を徹底すること。
 9. **`swiftlint:disable` / `allowlist` / 外部依存の無断拡大禁止**: 構造違反は設計で直し、外部依存の追加・更新は必ずユーザー承認を得ること。

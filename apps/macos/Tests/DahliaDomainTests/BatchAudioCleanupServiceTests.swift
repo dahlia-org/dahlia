@@ -1,3 +1,4 @@
+import DahliaFoundation
 import Foundation
 @testable import DahliaDomain
 #if canImport(Testing)
@@ -5,63 +6,43 @@ import Foundation
 
     struct BatchAudioCleanupServiceTests {
         @Test
-        func discardSurfacesFailureAndAttemptsEveryStagedFile() {
-            let firstURL = URL(fileURLWithPath: "/tmp/first-staged-audio")
-            let secondURL = URL(fileURLWithPath: "/tmp/second-staged-audio")
-            let stagedFiles = [
-                BatchAudioCleanupService.StagedFile(originalURL: firstURL, stagedURL: firstURL),
-                BatchAudioCleanupService.StagedFile(originalURL: secondURL, stagedURL: secondURL),
-            ]
-            let expectedError = CocoaError(.fileWriteNoPermission)
-            var attemptedURLs: [URL] = []
-
-            do {
-                try BatchAudioCleanupService.discardStagedFiles(stagedFiles) { url in
-                    attemptedURLs.append(url)
-                    if url == firstURL {
-                        throw expectedError
-                    }
-                }
-                Issue.record("Expected staged audio cleanup to fail")
-            } catch let error as CocoaError {
-                #expect(error.code == expectedError.code)
-            } catch {
-                Issue.record("Unexpected error: \(error)")
+        func cleanupSurfacesFailureAndAttemptsEveryPlannedFile() throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for name in ["first.caf", "second.caf"] {
+                try Data([1]).write(to: root.appending(path: name))
             }
-
-            #expect(attemptedURLs == [firstURL, secondURL])
+            let files = try BatchAudioCleanupService.planFiles([
+                .init(baseURL: root, relativePath: "first.caf"),
+                .init(baseURL: root, relativePath: "second.caf"),
+            ])
+            var attempted: [URL] = []
+            #expect(throws: CocoaError(.fileWriteNoPermission)) {
+                try BatchAudioCleanupService.discardFiles(files) { url in
+                    attempted.append(url)
+                    if attempted.count == 1 { throw CocoaError(.fileWriteNoPermission) }
+                    try FileManager.default.removeItem(at: url)
+                }
+            }
+            #expect(attempted == files.map(\.url))
+            try BatchAudioCleanupService.discardFiles(files)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
         }
 
         @Test
-        func restoreSurfacesFailureAndAttemptsEveryStagedFile() {
-            let firstURL = URL(fileURLWithPath: "/tmp/first-staged-audio")
-            let secondURL = URL(fileURLWithPath: "/tmp/second-staged-audio")
-            let stagedFiles = [
-                BatchAudioCleanupService.StagedFile(originalURL: firstURL, stagedURL: firstURL),
-                BatchAudioCleanupService.StagedFile(originalURL: secondURL, stagedURL: secondURL),
-            ]
-            let expectedError = CocoaError(.fileWriteNoPermission)
-            var attemptedURLs: [URL] = []
-
-            do {
-                try BatchAudioCleanupService.restoreStagedFiles(
-                    stagedFiles,
-                    fileExists: { _ in true },
-                    moveItem: { stagedURL, _ in
-                        attemptedURLs.append(stagedURL)
-                        if stagedURL == secondURL {
-                            throw expectedError
-                        }
-                    }
-                )
-                Issue.record("Expected staged audio restore to fail")
-            } catch let error as CocoaError {
-                #expect(error.code == expectedError.code)
-            } catch {
-                Issue.record("Unexpected error: \(error)")
-            }
-
-            #expect(attemptedURLs == [secondURL, firstURL])
+        func planningLeavesOriginalFilesAndDirectoriesUntouched() throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let archive = root.appending(path: "archive")
+            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+            let file = archive.appending(path: "audio.caf")
+            let bytes = Data([1, 2, 3])
+            try bytes.write(to: file)
+            let files = try BatchAudioCleanupService.planFiles([.init(baseURL: root, relativePath: "archive")])
+            #expect(files.map(\.url.path) == [archive.path])
+            #expect(try Data(contentsOf: file) == bytes)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["archive"])
         }
     }
 #endif

@@ -5,7 +5,6 @@ import Foundation
 package final class ProjectWorkspaceService: Sendable {
     package typealias TrashHandler = @Sendable (URL) throws -> URL
     package typealias SummaryFileResolver = @Sendable (String?, URL) throws -> URL?
-    package typealias StagedAudioRestorer = @Sendable ([BatchAudioCleanupService.StagedFile]) throws -> Void
 
     private struct TrashedSummary {
         package let originalURL: URL
@@ -25,15 +24,13 @@ package final class ProjectWorkspaceService: Sendable {
     private var fileManager: FileManager { .default }
     private let trashHandler: TrashHandler
     private nonisolated let summaryFileResolver: SummaryFileResolver
-    private let stagedAudioRestorer: StagedAudioRestorer
 
     package init(
         database: any WriteDatabase,
         workspace: WorkspaceRecord,
         managedAudioRootURL: URL = BatchAudioStorage.managedRootURL,
         trashHandler: @escaping TrashHandler = ProjectWorkspaceService.moveToTrash,
-        summaryFileResolver: @escaping SummaryFileResolver = ProjectDomainService.resolveSummaryFile,
-        stagedAudioRestorer: @escaping StagedAudioRestorer = BatchAudioCleanupService.restoreStagedFiles
+        summaryFileResolver: @escaping SummaryFileResolver = ProjectDomainService.resolveSummaryFile
     ) {
         domain = ProjectDomainService(
             repository: ProjectStore(dbQueue: database),
@@ -46,7 +43,6 @@ package final class ProjectWorkspaceService: Sendable {
         self.managedAudioRootURL = managedAudioRootURL
         self.trashHandler = trashHandler
         self.summaryFileResolver = summaryFileResolver
-        self.stagedAudioRestorer = stagedAudioRestorer
     }
 
     @concurrent
@@ -228,8 +224,7 @@ package final class ProjectWorkspaceService: Sendable {
                     workspaceId: workspace.id,
                     meetingDisposition: meetingDisposition,
                     workspaceExportUpdates: movePlan?.workspaceExportUpdates ?? [],
-                    managedAudioRootURL: managedAudioRootURL,
-                    restoreStagedAudio: stagedAudioRestorer
+                    managedAudioRootURL: managedAudioRootURL
                 )
             }
         } catch {

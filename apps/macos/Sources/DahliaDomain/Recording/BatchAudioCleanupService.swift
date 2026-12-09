@@ -1,9 +1,10 @@
 import DahliaFoundation
 import DahliaStorage
+import Darwin
 import Foundation
 import GRDB
 
-/// Stages audio files while a parent deletion commits, restoring them if the database rejects it.
+/// Plans postcommit audio cleanup without changing files referenced by surviving rows.
 package enum BatchAudioCleanupService {
     package struct DeletionTarget: Sendable {
         package let baseURL: URL
@@ -15,14 +16,28 @@ package enum BatchAudioCleanupService {
         }
     }
 
-    package struct StagedFile: Codable, Sendable {
-        package let originalURL: URL
-        package let stagedURL: URL
+    struct FileIdentity: Codable, Equatable, Sendable {
+        let inode: UInt64
+        let birthSeconds: Int64
+        let birthNanoseconds: Int64
 
-        package init(originalURL: URL, stagedURL: URL) {
-            self.originalURL = originalURL
-            self.stagedURL = stagedURL
+        static func read(at url: URL) throws -> Self? {
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else {
+                if errno == ENOENT { return nil }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            return Self(
+                inode: UInt64(info.st_ino),
+                birthSeconds: Int64(info.st_birthtimespec.tv_sec),
+                birthNanoseconds: Int64(info.st_birthtimespec.tv_nsec)
+            )
         }
+    }
+
+    struct DeletionFile: Codable, Sendable {
+        let url: URL
+        let identity: FileIdentity
     }
 
     package static func deletionTargets(
@@ -78,97 +93,39 @@ package enum BatchAudioCleanupService {
         }
     }
 
-    package static func planFiles(_ targets: [DeletionTarget]) throws -> [StagedFile] {
-        var files: [StagedFile] = []
+    static func planFiles(_ targets: [DeletionTarget]) throws -> [DeletionFile] {
+        var files: [DeletionFile] = []
         var seenPaths: Set<String> = []
         for target in targets {
             guard let finalURL = BatchAudioStorage.safeURL(baseURL: target.baseURL, relativePath: target.relativePath) else {
                 throw RecordingAudioStoreError.invalidPath
             }
             let partialURL = finalURL.deletingPathExtension().appendingPathExtension("partial.caf")
-            for originalURL in [finalURL, partialURL]
-                where seenPaths.insert(originalURL.standardizedFileURL.path).inserted
-                && FileManager.default.fileExists(atPath: originalURL.path) {
-                let stagedURL = originalURL.deletingLastPathComponent()
-                    .appending(path: ".dahlia-delete-\(UUID().uuidString)-\(originalURL.lastPathComponent)")
-                files.append(StagedFile(originalURL: originalURL, stagedURL: stagedURL))
+            for url in [finalURL, partialURL] where seenPaths.insert(url.standardizedFileURL.path).inserted {
+                if let identity = try FileIdentity.read(at: url) {
+                    files.append(DeletionFile(url: url, identity: identity))
+                }
             }
         }
         return files
     }
 
-    static func stagePlannedFiles(_ files: [StagedFile]) throws {
-        var stagedFiles: [StagedFile] = []
-        do {
-            for file in files {
-                try FileManager.default.moveItem(at: file.originalURL, to: file.stagedURL)
-                stagedFiles.append(file)
-            }
-        } catch let operationError {
-            do {
-                try restoreStagedFiles(stagedFiles)
-            } catch let rollbackError {
-                throw ProjectWorkspaceError.rollbackFailed(
-                    operation: operationError.localizedDescription,
-                    rollback: rollbackError.localizedDescription
-                )
-            }
-            throw operationError
-        }
-    }
-
-    package static func restoreStagedFiles(_ stagedFiles: [StagedFile]) throws {
-        try restoreStagedFiles(
-            stagedFiles,
-            fileExists: {
-                do {
-                    _ = try FileManager.default.attributesOfItem(atPath: $0.path)
-                    return true
-                } catch CocoaError.fileReadNoSuchFile {
-                    return false
-                } catch CocoaError.fileNoSuchFile {
-                    return false
-                }
-            },
-            moveItem: { try FileManager.default.moveItem(at: $0, to: $1) }
-        )
-    }
-
-    package static func restoreStagedFiles(
-        _ stagedFiles: [StagedFile],
-        fileExists: (URL) throws -> Bool,
-        moveItem: (URL, URL) throws -> Void
-    ) throws {
-        var firstError: (any Error)?
-        for stagedFile in stagedFiles.reversed() {
-            do {
-                guard try fileExists(stagedFile.stagedURL) else { continue }
-                try moveItem(stagedFile.stagedURL, stagedFile.originalURL)
-            } catch {
-                firstError = firstError ?? error
-            }
-        }
-        if let firstError {
-            throw firstError
-        }
-    }
-
-    package static func discardStagedFiles(
-        _ stagedFiles: [StagedFile],
+    static func discardFiles(
+        _ files: [DeletionFile],
         removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     ) throws {
         var firstError: (any Error)?
-        for stagedFile in stagedFiles {
+        for file in files {
             do {
-                try removeItem(stagedFile.stagedURL)
+                guard let identity = try FileIdentity.read(at: file.url) else { continue }
+                guard identity == file.identity else { throw RecordingAudioStoreError.invalidPath }
+                try removeItem(file.url)
             } catch CocoaError.fileNoSuchFile {
                 continue
             } catch {
                 firstError = firstError ?? error
             }
         }
-        if let firstError {
-            throw firstError
-        }
+        if let firstError { throw firstError }
     }
 }

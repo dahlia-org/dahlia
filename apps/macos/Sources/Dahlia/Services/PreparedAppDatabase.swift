@@ -64,7 +64,7 @@ struct PreparedAppDatabase: Sendable {
         } else {
             try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true, onMigration: onMigration)
         }
-        try await MeetingDeletionStore(database: database.dataStore).recoverInterruptedAudioDeletions(
+        await MeetingDeletionStore(database: database.dataStore).recoverInterruptedAudioDeletions(
             managedRootURL: applicationSupportURL.appending(path: "BatchAudio", directoryHint: .isDirectory)
         )
         return (database, outcome)

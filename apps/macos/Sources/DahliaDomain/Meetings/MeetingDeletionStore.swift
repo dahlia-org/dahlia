@@ -3,7 +3,7 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-/// Parent deletion owns file staging, the database commit, and rollback as one workflow.
+/// Parent deletion preserves originals until commit and owns deferred audio cleanup.
 package struct MeetingDeletionStore: Sendable {
     private let database: any WriteDatabase
 
@@ -14,8 +14,8 @@ package struct MeetingDeletionStore: Sendable {
     }
 
     @concurrent
-    package func recoverInterruptedAudioDeletions(managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {
-        try RecordingAudioDeletionJournal.recover(database: database, managedRootURL: managedRootURL)
+    package func recoverInterruptedAudioDeletions(managedRootURL: URL = BatchAudioStorage.managedRootURL) async {
+        RecordingAudioDeletionJournal.recover(database: database, managedRootURL: managedRootURL)
     }
 
     @concurrent
@@ -27,7 +27,7 @@ package struct MeetingDeletionStore: Sendable {
                 _ = try MeetingRecord.filter(ids.contains(Column("id"))).deleteAll(db)
             }
         } catch {
-            try audio.restore(after: error)
+            try audio.cancel(after: error)
         }
         audio.discard()
     }
@@ -45,7 +45,7 @@ package struct MeetingDeletionStore: Sendable {
                 try WorkspaceStore.deleteWorkspaceRows(id: id, in: db)
             }
         } catch {
-            try audio.restore(after: error)
+            try audio.cancel(after: error)
         }
         audio.discard()
     }

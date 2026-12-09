@@ -6,7 +6,7 @@ import GRDB
 
 /// Holds the same session leases as capture and batch readers until parent deletion commits or rolls back.
 struct RecordingAudioDeletion: Sendable {
-    let files: [BatchAudioCleanupService.StagedFile]
+    let files: [BatchAudioCleanupService.DeletionFile]
     private let lease: RecordingAudioFileLease.Lease
     private let sessionDirectories: [URL]
     private let journal: RecordingAudioDeletionJournal
@@ -56,21 +56,10 @@ struct RecordingAudioDeletion: Sendable {
         journal = try RecordingAudioDeletionJournal(
             meetingIds: meetingIds, sessions: sessions, files: files, managedRootURL: managedRootURL
         )
-        try journal.validateVolumes()
-        try BatchAudioCleanupService.stagePlannedFiles(files)
     }
 
-    func restore(
-        after operationError: any Error,
-        restoreFiles: ([BatchAudioCleanupService.StagedFile]) throws -> Void = BatchAudioCleanupService.restoreStagedFiles
-    ) throws -> Never {
-        do {
-            try journal.validateVolumes()
-            try restoreFiles(files)
-            try journal.remove()
-        } catch {
-            throw ProjectWorkspaceError.rollbackFailed(operation: operationError.localizedDescription, rollback: error.localizedDescription)
-        }
+    func cancel(after operationError: any Error) throws -> Never {
+        journal.cancel()
         throw operationError
     }
 
@@ -78,15 +67,7 @@ struct RecordingAudioDeletion: Sendable {
         removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     ) {
         defer { withExtendedLifetime(lease) {} }
-        do {
-            try journal.validateVolumes()
-            try BatchAudioCleanupService.discardStagedFiles(files, removeItem: removeItem)
-            try journal.remove()
-        } catch {
-            // The database already committed; retain the journal for startup cleanup.
-            AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(AppLogger.fields(error))")
-            return
-        }
+        guard journal.discard(removeItem: removeItem) else { return }
         do {
             try removeEmptySessionDirectories()
         } catch {

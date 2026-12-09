@@ -161,9 +161,7 @@ package struct ProjectOperationsStore: Sendable {
         workspaceId: UUID,
         meetingDisposition: ProjectMeetingDisposition,
         workspaceExportUpdates: [MeetingWorkspaceExportUpdate] = [],
-        managedAudioRootURL: URL = BatchAudioStorage.managedRootURL,
-        restoreStagedAudio: ([BatchAudioCleanupService.StagedFile]) throws -> Void =
-            BatchAudioCleanupService.restoreStagedFiles
+        managedAudioRootURL: URL = BatchAudioStorage.managedRootURL
     ) throws {
         let meetingIds = try dbQueue.read { db in
             let projectIds = try ProjectRecord.hierarchy(projectId: projectId, workspaceId: workspaceId, in: db).map(\.id)
@@ -212,7 +210,7 @@ package struct ProjectOperationsStore: Sendable {
             }
         } catch let operationError {
             if let audio {
-                try audio.restore(after: operationError, restoreFiles: restoreStagedAudio)
+                try audio.cancel(after: operationError)
             }
             throw operationError
         }

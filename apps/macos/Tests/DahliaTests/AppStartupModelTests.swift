@@ -291,13 +291,12 @@ import os
         }
 
         @Test(arguments: [false, true])
-        func prepareDatabaseRecoversInterruptedAudioBeforeReturning(committed: Bool) async throws {
+        func prepareDatabaseReplaysCleanupWithoutMovingSurvivingAudio(committed: Bool) async throws {
             let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             let databaseURL = directory.appending(path: "dahlia.sqlite")
             let root = directory.appending(path: "BatchAudio")
             let original = root.appending(path: "recording.caf")
-            let staged = root.appending(path: ".dahlia-delete-test-recording.caf")
             let bytes = Data([1, 2, 3])
             try await Task.detached {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -309,12 +308,13 @@ import os
                     try workspace.insert(db)
                     try meeting.insert(db)
                 }
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                try bytes.write(to: original)
+                let files = try BatchAudioCleanupService.planFiles([.init(baseURL: root, relativePath: original.lastPathComponent)])
                 let journal = try RecordingAudioDeletionJournal(
-                    meetingIds: [meeting.id], sessions: [], files: [.init(originalURL: original, stagedURL: staged)], managedRootURL: root
+                    meetingIds: [meeting.id], sessions: [], files: files, managedRootURL: root
                 )
                 defer { withExtendedLifetime(journal) {} }
-                try bytes.write(to: original)
-                try FileManager.default.moveItem(at: original, to: staged)
                 if committed {
                     try database.dbQueue.write { try MeetingRecord.deleteOne($0, key: meeting.id) }
                 }
@@ -322,8 +322,56 @@ import os
             let (database, _) = try await PreparedAppDatabase.prepareDatabase(applicationSupportURL: directory, databaseURL: databaseURL) { _ in }
             defer { try? database.close() }
             #expect(FileManager.default.fileExists(atPath: original.path) == !committed)
-            #expect(!FileManager.default.fileExists(atPath: staged.path))
             if !committed { #expect(try Data(contentsOf: original) == bytes) }
+        }
+
+        @Test(arguments: [false, true])
+        func unavailableLegacyAudioDoesNotBlockOtherWorkspacesAtStartup(committed: Bool) async throws {
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let databaseURL = directory.appending(path: "dahlia.sqlite")
+            let root = directory.appending(path: "BatchAudio")
+            let volume = directory.appending(path: "legacy-volume")
+            let offline = directory.appending(path: "offline-volume")
+            let bytes = Data([7, 8, 9])
+            let otherWorkspaceId = try await Task.detached {
+                try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+                let database = try AppDatabaseManager.migratedFile(path: databaseURL.path)
+                defer { try? database.close() }
+                let workspace = WorkspaceRecord(id: .v7(), path: volume.path, name: "External", createdAt: .now, lastOpenedAt: .now)
+                let other = WorkspaceRecord(id: .v7(), name: "Local", createdAt: .now, lastOpenedAt: .now)
+                let meeting = MeetingRecord(id: .v7(), workspaceId: workspace.id, name: "Meeting", createdAt: .now, updatedAt: .now)
+                try database.dbQueue.write { db in
+                    try workspace.insert(db)
+                    try other.insert(db)
+                    try meeting.insert(db)
+                }
+                let original = volume.appending(path: "legacy.caf")
+                try bytes.write(to: original)
+                let files = try BatchAudioCleanupService.planFiles([.init(baseURL: volume, relativePath: "legacy.caf")])
+                let journal = try RecordingAudioDeletionJournal(meetingIds: [meeting.id], sessions: [], files: files, managedRootURL: root)
+                defer { withExtendedLifetime(journal) {} }
+                try FileManager.default.moveItem(at: volume, to: offline)
+                if committed { try database.dbQueue.write { try MeetingRecord.deleteOne($0, key: meeting.id) } }
+                return other.id
+            }.value
+            // A disposable directory rename simulates offline contents; force the volume check to fail too.
+            let journalRoot = root.appending(path: ".parent-deletions")
+            let intent = try #require(FileManager.default.contentsOfDirectory(at: journalRoot, includingPropertiesForKeys: nil).first)
+            let planURL = intent.appending(path: "plan.json")
+            var plan = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: planURL)) as? [String: Any])
+            var volumes = try #require(plan["volumes"] as? [[String: Any]])
+            for index in volumes.indices {
+                volumes[index]["uuid"] = UUID().uuidString
+            }
+            plan["volumes"] = volumes
+            try JSONSerialization.data(withJSONObject: plan).write(to: planURL)
+            let (database, _) = try await PreparedAppDatabase.prepareDatabase(applicationSupportURL: directory, databaseURL: databaseURL) { _ in }
+            defer { try? database.close() }
+            #expect(try await database.dbQueue.read { try WorkspaceRecord.fetchOne($0, key: otherWorkspaceId) } != nil)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: journalRoot.path).count == (committed ? 1 : 0))
+            try FileManager.default.moveItem(at: offline, to: volume)
+            #expect(try Data(contentsOf: volume.appending(path: "legacy.caf")) == bytes)
         }
 
         @Test

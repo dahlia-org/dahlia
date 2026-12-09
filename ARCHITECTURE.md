@@ -84,7 +84,7 @@ Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Work
 
 [Desktop architecture plan](docs/plans/2026-12-09-desktop-architecture-zero-base-redesign.md) の各ターゲット境界は lint で固定する。署名済みアプリでの録音・認証・復元は実機検証ゲートとする。
 Record と出荷済みマイグレーションは `DahliaStorage`、Project の変更とファイル移動・ロールバック、検索 SQL、Meeting の読み取り・書き込み、要約ファイルの保存先解決と書き込みは `DahliaDomain` が所有する。
-会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は `MeetingDeletionStore` が永続化した退避計画と DB transaction、rollback を一体で実行する。起動時は通常の音声復旧より先に未完了の退避を DB の確定状態に合わせて復元または清掃する。DB commit 後の清掃失敗は削除成功を変えず、次回起動で再試行する。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
+会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は共通の `RecordingAudioDeletion` が清掃計画を永続化し、原本を元パスに保持したまま DB transaction を実行する。DB commit 後だけ音声を清掃する。起動時は親が残る計画を取り消し、削除済みの清掃を再試行する。清掃失敗は削除成功や起動を妨げない。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
 録音と要約が共有する処理状態とその更新 Store は Domain に置き、AI から Capture へ依存させない。
 `DahliaRecordingWorkflow` は SQLite への transcript 保存、録音音声の登録と reconciliation、バッチ文字起こしと録音後処理の復旧判定を所有する。
 `PostRecordingPipeline` が未完了録音の復旧対象を判定し、ジョブ ID を検証して処理段階、再試行、キャンセル、失敗通知の既読状態を更新する。
@@ -158,7 +158,7 @@ Desktop のスクリーンショット本体は Application Support の共通フ
 MCP の本文・画像の cache miss は同梱 helper 用 broker でアプリの共通 provider に取得を依頼する。
 broker は非同期 I/O を使い、同時処理を2件に制限する。タイムアウトで取り消した取得も完了まで枠に数え、終了時は取得を drain してから provider を停止する。全文取得は既存のページ単位の期限を保つ。
 `files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。索引は WAL と5秒の busy timeout を使い、読み取り専用ヘルパーと書き込みを並行実行する。
-会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して音声を同一ボリューム内へ退避し、親レコードの DB commit 後に破棄する。DB 失敗時は元のパスへ復元し、復元失敗も明示する。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
+会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して清掃計画を永続化し、親レコードの DB commit まで音声を元パスに保持する。DB 失敗時は計画だけを取り消す。清掃は永続ボリューム UUID とファイルの inode・作成時刻の一致を確認し、確認不能なら原本と計画を残す。清掃の失敗や外部ボリュームの不在は起動を妨げない。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
 Desktop は Dahlia Server と同期しない（2026-11-23 にユーザーが承認して削除した）。Server を正本とする Web の同期は Server 側に残る。
 Server 側の契約は [同期の仕様](docs/spec/shared/sync.md) を参照する。
 

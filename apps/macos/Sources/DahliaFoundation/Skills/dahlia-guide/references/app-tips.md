@@ -538,8 +538,9 @@ When recording processing fails, Dahlia reports a recording-processing error. Sa
 
 ### Interrupted audio deletion
 
-When deleting a Meeting, Project with its Meetings, or Workspace, Dahlia preserves staged audio until
-its database deletion commits. After an interrupted deletion, the next launch restores audio for
-surviving Meetings before normal audio recovery. Cleanup left after a committed deletion is retried
-on launch; a cleanup error does not turn a completed deletion into a failed operation. If the audio
-volume is disconnected, Dahlia keeps the recovery plan until the same volume is available again.
+When deleting a Meeting, Project with its Meetings, or Workspace, Dahlia leaves original audio at its
+existing paths until the database deletion commits. An interrupted deletion therefore leaves surviving
+Meetings' audio untouched. Cleanup after a committed deletion is retried on launch; cleanup errors do
+not turn a completed deletion into failure or prevent the app from opening. Disconnected volumes keep
+their cleanup plans. Automatic cleanup requires a persistent volume UUID and matching file identity;
+if that identity cannot be established, Dahlia retains the audio and plan, so disk space may remain used.

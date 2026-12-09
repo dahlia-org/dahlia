@@ -3,7 +3,7 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-/// Written before the first rename, so SQLite remains the commit decision after process exit.
+/// A postcommit cleanup intent. Originals never move while database rows can survive.
 struct RecordingAudioDeletionJournal: Sendable {
     struct Volume: Codable, Hashable, Sendable {
         let url: URL
@@ -21,18 +21,25 @@ struct RecordingAudioDeletionJournal: Sendable {
         }
 
         func validate() throws {
-            // An unmounted volume's directory can still exist on its parent filesystem.
-            guard try Self(containing: url) == self else { throw RecordingAudioStoreError.storageUnavailable }
+            guard let uuid, !uuid.isEmpty, try Self(containing: url) == self else {
+                throw RecordingAudioStoreError.storageUnavailable
+            }
         }
     }
 
     private struct Plan: Codable, Sendable {
         let meetingIds: Set<UUID>
         let sessions: [RecordingAudioFileLease.Session]
-        let files: [BatchAudioCleanupService.StagedFile]
+        let files: [BatchAudioCleanupService.DeletionFile]
         let volumes: Set<Volume>
 
-        func remove(at directory: URL, validateVolume: (Volume) throws -> Void) throws {
+        func discard(
+            at directory: URL,
+            validateVolume: (Volume) throws -> Void,
+            removeItem: (URL) throws -> Void
+        ) throws {
+            try volumes.forEach(validateVolume)
+            try BatchAudioCleanupService.discardFiles(files, removeItem: removeItem)
             try volumes.forEach(validateVolume)
             try FileManager.default.removeItem(at: directory)
         }
@@ -45,74 +52,91 @@ struct RecordingAudioDeletionJournal: Sendable {
     init(
         meetingIds: Set<UUID>,
         sessions: [RecordingAudioFileLease.Session],
-        files: [BatchAudioCleanupService.StagedFile],
+        files: [BatchAudioCleanupService.DeletionFile],
         managedRootURL: URL
     ) throws {
         directory = Self.root(managedRootURL).appending(path: UUID().uuidString, directoryHint: .isDirectory)
         lock = try AdvisoryFileLock.acquire(at: directory.appending(path: ".lease"))
-        let volumes = try Set(files.map { try Volume(containing: $0.originalURL.deletingLastPathComponent()) })
+        let volumes = try Set(files.map { try Volume(containing: $0.url.deletingLastPathComponent()) })
         plan = Plan(meetingIds: meetingIds, sessions: sessions, files: files, volumes: volumes)
         try JSONEncoder().encode(plan).write(to: directory.appending(path: "plan.json"), options: .atomic)
     }
 
-    func validateVolumes() throws {
-        try plan.volumes.forEach { try $0.validate() }
+    func cancel() {
+        defer { withExtendedLifetime(lock) {} }
+        do {
+            try FileManager.default.removeItem(at: directory)
+        } catch {
+            Self.logDeferred(error)
+        }
     }
 
-    func remove(validateVolume: (Volume) throws -> Void = { try $0.validate() }) throws {
+    @discardableResult
+    func discard(
+        validateVolume: (Volume) throws -> Void = { try $0.validate() },
+        removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+    ) -> Bool {
         defer { withExtendedLifetime(lock) {} }
-        try plan.remove(at: directory, validateVolume: validateVolume)
+        do {
+            try plan.discard(at: directory, validateVolume: validateVolume, removeItem: removeItem)
+            return true
+        } catch {
+            Self.logDeferred(error)
+            return false
+        }
     }
 
     static func recover(
         database: any WriteDatabase,
         managedRootURL: URL,
         validateVolume: (Volume) throws -> Void = { try $0.validate() }
-    ) throws {
-        let root = root(managedRootURL)
-        let directories: [URL]
+    ) {
         do {
-            directories = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-        } catch CocoaError.fileReadNoSuchFile {
-            return
-        }
-        for directory in directories {
-            let lock: AdvisoryFileLock
-            do {
-                lock = try AdvisoryFileLock.acquire(at: directory.appending(path: ".lease"))
-            } catch AdvisoryFileLockError.alreadyLocked {
-                continue
-            }
-            defer { withExtendedLifetime(lock) {} }
-            let planURL = directory.appending(path: "plan.json")
-            // No audio has moved until the complete plan has been published atomically.
-            guard FileManager.default.fileExists(atPath: planURL.path) else { continue }
-            let plan = try JSONDecoder().decode(Plan.self, from: Data(contentsOf: planURL))
-            let sessionLease: RecordingAudioFileLease.Lease
-            do {
-                sessionLease = try RecordingAudioFileLease.acquireParentDeletionLease(sessions: plan.sessions, managedRootURL: managedRootURL)
-            } catch RecordingAudioStoreError.activeSession {
-                continue
-            }
-            defer { withExtendedLifetime(sessionLease) {} }
-            let hasSurvivingMeeting = try database.read { db in
-                try MeetingRecord.filter(plan.meetingIds.contains(Column("id"))).fetchCount(db) > 0
-            }
-            if hasSurvivingMeeting {
-                // Restore must succeed before ordinary reconciliation can inspect the original paths.
-                try plan.volumes.forEach(validateVolume)
-                try BatchAudioCleanupService.restoreStagedFiles(plan.files)
-                try plan.remove(at: directory, validateVolume: validateVolume)
-            } else {
+            let directories = try FileManager.default.contentsOfDirectory(at: root(managedRootURL), includingPropertiesForKeys: nil)
+            for directory in directories {
                 do {
-                    try plan.volumes.forEach(validateVolume)
-                    try BatchAudioCleanupService.discardStagedFiles(plan.files)
-                    try plan.remove(at: directory, validateVolume: validateVolume)
+                    try replay(at: directory, database: database, managedRootURL: managedRootURL, validateVolume: validateVolume)
+                } catch AdvisoryFileLockError.alreadyLocked {
+                    continue
+                } catch RecordingAudioStoreError.activeSession {
+                    continue
                 } catch {
-                    AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(AppLogger.fields(error))")
+                    logDeferred(error)
                 }
             }
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        } catch {
+            logDeferred(error)
         }
+    }
+
+    private static func replay(
+        at directory: URL,
+        database: any WriteDatabase,
+        managedRootURL: URL,
+        validateVolume: (Volume) throws -> Void
+    ) throws {
+        let lock = try AdvisoryFileLock.acquire(at: directory.appending(path: ".lease"))
+        defer { withExtendedLifetime(lock) {} }
+        let planURL = directory.appending(path: "plan.json")
+        guard FileManager.default.fileExists(atPath: planURL.path) else { return }
+        let plan = try JSONDecoder().decode(Plan.self, from: Data(contentsOf: planURL))
+        let hasSurvivingMeeting = try database.read { db in
+            try MeetingRecord.filter(plan.meetingIds.contains(Column("id"))).fetchCount(db) > 0
+        }
+        if hasSurvivingMeeting {
+            // The transaction did not commit. Originals were never moved, even if their volume is offline.
+            try FileManager.default.removeItem(at: directory)
+            return
+        }
+        let sessionLease = try RecordingAudioFileLease.acquireParentDeletionLease(sessions: plan.sessions, managedRootURL: managedRootURL)
+        defer { withExtendedLifetime(sessionLease) {} }
+        try plan.discard(at: directory, validateVolume: validateVolume, removeItem: { try FileManager.default.removeItem(at: $0) })
+    }
+
+    private static func logDeferred(_ error: any Error) {
+        AppLogger(category: "RecordingAudioDeletion").error("Audio deletion cleanup deferred: \(AppLogger.fields(error))")
     }
 
     private static func root(_ managedRootURL: URL) -> URL {

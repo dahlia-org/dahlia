@@ -1225,7 +1225,7 @@ import Synchronization
         }
 
         @Test
-        func restoresAudioWhenProjectDeleteDatabaseUpdateFails() async throws {
+        func keepsOriginalAudioWhenProjectDeleteDatabaseUpdateFails() async throws {
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
@@ -1249,43 +1249,6 @@ import Synchronization
                 )
             }
             #expect(FileManager.default.fileExists(atPath: audioURL.path))
-            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
-            #expect(try await context.database.dbQueue.read { db in
-                try MeetingRecord.fetchOne(db, key: meeting.id)
-            } != nil)
-        }
-
-        @Test
-        func reportsAudioRollbackFailureWhenProjectDeleteFails() async throws {
-            let rollbackError = CocoaError(.fileWriteNoPermission)
-            let context = try makeContext(stagedAudioRestorer: { _ in throw rollbackError })
-            defer { try? FileManager.default.removeItem(at: context.rootURL) }
-
-            let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
-            let meeting = try insertMeeting(projectId: project.id, context: context)
-            _ = try await insertAudio(meetingId: meeting.id, context: context)
-            try await context.database.dbQueue.write { db in
-                try db.execute(sql: """
-                CREATE TRIGGER fail_project_delete_audio_rollback
-                BEFORE DELETE ON projects
-                BEGIN
-                    SELECT RAISE(ABORT, 'forced delete failure with rollback failure');
-                END
-                """)
-            }
-
-            do {
-                try await context.service.deleteProjectHierarchy(
-                    id: project.id,
-                    meetingDisposition: .deleteMeetings
-                )
-                Issue.record("Expected project deletion to fail")
-            } catch let ProjectWorkspaceError.rollbackFailed(operation, rollback) {
-                #expect(operation.contains("forced delete failure"))
-                #expect(rollback == rollbackError.localizedDescription)
-            } catch {
-                Issue.record("Unexpected error: \(error)")
-            }
             #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
             #expect(try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
@@ -1356,8 +1319,6 @@ import Synchronization
         private func makeContext(
             summaryFileResolver: @escaping ProjectWorkspaceService.SummaryFileResolver =
                 ProjectDomainService.resolveSummaryFile,
-            stagedAudioRestorer: @escaping ProjectWorkspaceService.StagedAudioRestorer =
-                BatchAudioCleanupService.restoreStagedFiles,
             usesExportFolder: Bool = true
         ) throws -> ProjectWorkspaceTestContext {
             let rootURL = FileManager.default.temporaryDirectory
@@ -1386,8 +1347,7 @@ import Synchronization
                     try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
                     return destinationURL
                 },
-                summaryFileResolver: summaryFileResolver,
-                stagedAudioRestorer: stagedAudioRestorer
+                summaryFileResolver: summaryFileResolver
             )
             return ProjectWorkspaceTestContext(
                 rootURL: rootURL,
