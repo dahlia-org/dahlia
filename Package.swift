@@ -155,8 +155,6 @@ let package = Package(
             exclude: [
                 "AGENTS.md",
                 "CLAUDE.md",
-                "Database/AGENTS.md",
-                "Database/CLAUDE.md",
             ],
             resources: [.process("Resources"), .copy("AgentSkills"), .copy("PiExtension")],
             linkerSettings: [
@@ -232,10 +230,6 @@ let package = Package(
                 "DahliaSearchRankingBenchmark",
             ],
             path: "apps/macos/Tests/DahliaTests",
-            exclude: [
-                "AGENTS.md",
-                "CLAUDE.md",
-            ],
             resources: [.copy("Fixtures")]
         ),
     ]

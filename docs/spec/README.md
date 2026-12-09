@@ -46,7 +46,6 @@ Server / Private Web、配置、API、認可、storage。
 - [Server 全文・Hybrid 検索](server/search.md)
 - [Server の Remote MCP](server/remote-mcp.md)
 - [Dahlia Memory の個人領域と外部エージェント](server/dahlia-memory.md)
-- [Artifact storage / API / MCP / Web（廃止）](server/artifacts.md): 廃止した機能について残る制約
 
 ## Shared
 

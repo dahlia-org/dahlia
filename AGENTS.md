@@ -14,10 +14,11 @@ This file applies to the entire repository. Before editing a path covered by a m
 
 | Scope | Additional guidance |
 | --- | --- |
-| `apps/macos/Sources/Dahlia/` | Architecture, concurrency, and UI: `apps/macos/Sources/Dahlia/AGENTS.md` |
-| `apps/macos/Sources/DahliaStorage/` | GRDB and migrations: `apps/macos/Sources/DahliaStorage/AGENTS.md` |
-| `apps/macos/Sources/DahliaUI/` | Presentation, SwiftUI, and WebViews: `apps/macos/Sources/DahliaUI/AGENTS.md` |
-| `apps/macos/Tests/DahliaTests/` | Test implementation and verification: `apps/macos/Tests/DahliaTests/AGENTS.md` |
+| `apps/macos/Sources/` | Desktop module boundaries, safety invariants, concurrency, and review rules: `apps/macos/Sources/AGENTS.md` |
+| `apps/macos/Sources/Dahlia/` | Executable composition root, lifecycle, SDK adapters, and PiExtension: `apps/macos/Sources/Dahlia/AGENTS.md` |
+| `apps/macos/Sources/DahliaStorage/` | GRDB, records, and released-user migrations: `apps/macos/Sources/DahliaStorage/AGENTS.md` |
+| `apps/macos/Sources/DahliaUI/` | Presentation, SwiftUI features, DesignSystem, and WebViews: `apps/macos/Sources/DahliaUI/AGENTS.md` |
+| `apps/macos/Tests/` | Layer test placement, isolation, and verification: `apps/macos/Tests/AGENTS.md` |
 | `apps/macos/scripts/` | SwiftPM build, signing, notarization, and lint implementations |
 | `apps/server/` | Server tenant isolation, APIs, and runtime: `apps/server/AGENTS.md` |
 | `packages/ui/` | Shared Web UI, browser data layer, and Documents core: `packages/ui/AGENTS.md` |
@@ -35,13 +36,14 @@ Use progressive disclosure: read the scoped `AGENTS.md` first, then open only th
 | --- | --- |
 | Documentation navigation, ownership, or cleanup | [`Documentation index`](docs/README.md) |
 | Whether to build something, its product scope, or how AI and the user divide the work | [`PRODUCT.md`](PRODUCT.md), then the [`Tenets`](PRODUCT.md#tenets) that the change touches |
-| Current runtime ownership or workload boundaries | [`ARCHITECTURE.md`](ARCHITECTURE.md#runtime-data-flow) |
+| Desktop internal architecture, module topology, ownership rules, or CI boundary checks | [`Desktop Architecture`](docs/architecture/desktop-architecture.md) |
+| Current cross-runtime ownership or workload boundaries | [`ARCHITECTURE.md`](ARCHITECTURE.md#runtime-data-flow) |
 | Audio capture, recording, live subtitles, or realtime/batch transcript data flow | [`Audio and Transcription Data Flow`](docs/architecture/audio-transcription-data-flow.md) |
 | Recording, transcription, concurrency, persistence, or failure handling | [`ARCHITECTURE.md`](ARCHITECTURE.md#reliability-scope), then the relevant section |
-| UI interaction, rendering workload, or responsiveness | [`apps/macos/Sources/Dahlia/AGENTS.md`](apps/macos/Sources/Dahlia/AGENTS.md), then [`UI and Interaction Responsiveness`](ARCHITECTURE.md#ui-and-interaction-responsiveness) when workload behavior is affected |
+| UI interaction, rendering workload, or responsiveness | [`apps/macos/Sources/DahliaUI/AGENTS.md`](apps/macos/Sources/DahliaUI/AGENTS.md), then [`UI and Interaction Responsiveness`](ARCHITECTURE.md#ui-and-interaction-responsiveness) when workload behavior is affected |
 | Telemetry, metrics, analytics, Sentry, or external diagnostics | [`Anonymous Telemetry Collection Policy`](docs/telemetry.md), then [許可した集計](docs/spec/desktop/telemetry.md#許可した集計) and [収集と実行境界](docs/spec/desktop/telemetry.md#収集と実行境界) |
 | Code review | [`Code Review Guide`](docs/code-review.md), then the architecture references routed by the closest applicable `AGENTS.md` |
-| Fixing an identified architecture deviation | [`Conformance Status`](ARCHITECTURE.md#conformance-status), then the matching item in [`Remediation Plan`](ARCHITECTURE.md#remediation-plan) |
+| Checking architecture conformance gaps | [`Conformance Status`](ARCHITECTURE.md#conformance-status) |
 | The current contract of a theme, or a change to an existing decision | [`Spec index`](docs/spec/README.md), then only the relevant spec |
 | Why a rule exists | The commit and pull request that introduced it (`git log -S`, `gh pr view`) |
 
@@ -110,7 +112,7 @@ swift run Dahlia                       # Unsigned debug run; development profile
 ./scripts/build-app.sh                 # Release configuration, development profile; do not launch production builds locally
 swift test --experimental-maximum-parallelization-width 4 # Full test suite; matches CI
 swift test --filter SummaryServiceTests # Example targeted suite
-CI=true ./scripts/lint.sh              # Check SwiftFormat and SwiftLint without modifying files
+CI=true ./scripts/lint.sh              # Check SwiftFormat, SwiftLint, and architecture policy without modifying files
 (cd apps/macos/pi-extension-tests && node --run test) # Pi extension and bundled Pi package tests (TypeScript)
 ```
 

@@ -1,6 +1,6 @@
 # トレーシング（OpenTelemetry）
 
-対象: Desktop（macOS アプリ）と同梱の Pi package `pi-otel-exporter`。採択: 2026-11-29（[計画](../../plans/2026-11-27-desktop-tracing.md)）。開発元へ送る [匿名 telemetry](telemetry.md) とは別の仕組みで、利用者が選んだ自分の送信先へ送る。
+対象: Desktop（macOS アプリ）と同梱の Pi package `pi-otel-exporter`。採択: 2026-11-29。開発元へ送る [匿名 telemetry](telemetry.md) とは別の仕組みで、利用者が選んだ自分の送信先へ送る。
 
 ## 構成
 

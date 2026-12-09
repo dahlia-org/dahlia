@@ -26,9 +26,11 @@ GPT-5.6 には、手順を細かく固定するより、成果、重要な制約
 ## 階層
 
 - ルートの `AGENTS.md`: リポジトリ全体の目的、権限境界、技術的前提、共通の完了条件
-- `apps/macos/Sources/Dahlia/AGENTS.md`: アプリ固有の所有関係、並行処理、UI とローカライズ
-- `apps/macos/Sources/Dahlia/Database/AGENTS.md`: データ保全とマイグレーション
-- `apps/macos/Tests/DahliaTests/AGENTS.md`: テストの隔離、実装規約、実行結果の判定
+- `apps/macos/Sources/AGENTS.md`: macOS 全ターゲット共通のモジュール境界、安全性不変条件、並行処理、レビュー規則
+- `apps/macos/Sources/Dahlia/AGENTS.md`: 実行ターゲットの Composition Root、起動・終了、外部 SDK アダプタ、同梱 Pi 拡張
+- `apps/macos/Sources/DahliaStorage/AGENTS.md`: データ保全とマイグレーション
+- `apps/macos/Sources/DahliaUI/AGENTS.md`: Presentation、垂直 Feature 構造、DesignSystem、WebView、UI 規約
+- `apps/macos/Tests/AGENTS.md`: 層別テスト配置、隔離、実装規約、実行結果の判定
 - `apps/server/AGENTS.md`: Server のテナント分離、公開 API、実行環境の可搬性
 - `docs/code-review.md`: 複数のレビュー手段で共有する finding の採用基準、チェックリスト、保守手順
 

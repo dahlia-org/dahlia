@@ -111,6 +111,7 @@ OCR / caption の API 上限は OpenAPI `maxLength` の Unicode code point 数�
 - permission table に新しい access path を足す場合は、同等の認可境界が必要である。
 - チャットの共有は将来 thread 単位とする計画であり、共有機能、権限 table、Workspace 所有は未実装である。
 - 既存の開発 DB への forward migration は提供しない。
+- Server の Artifact 機能は廃止済み（2026-09-08）。REST API・Web 導線・MCP 書き込みツールと公開型を持たず、既存オブジェクトの実体は削除しない。共有ストレージ実装は `apps/server/src/storage/` に置き、`createApp` の引数は `objectStorage`（互換エイリアスなし）とする。Desktop は Server への Artifact 書き出しを行わず、既存の書き出し履歴は読み取り専用で保持する。
 
 ## 未適合・未検証
 
