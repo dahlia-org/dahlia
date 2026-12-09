@@ -3,7 +3,7 @@
 - **対象**: GA リリース済みの Swift 製 macOS デスクトップアプリ（`apps/macos/Sources` 配下の 13 ターゲット、`Tools/SearchRankingBenchmark`、および `PiExtension` / `packages/ui` との接続境界）。Server / Private Web / Electron alpha / Desktop v2 は対象外（共有契約の境界のみ扱う）。
 - **役割**: 既存実装の維持や改修コストを前提にしないゼロベースのアーキテクチャレビュー結果と、別担当の実装者へ引き渡すための目標アーキテクチャ・データ保護契約・計測駆動のパフォーマンス改善設計・段階的移行計画。
 - **実行範囲**: ユーザー指示により Phase 6 の実機手動検証は今回の対象外。自動検証と署名・パッケージ検証は実施する。
-- **状態**: 実装中（Phase 0 の修正・計測、Phase 1 のリソース注入・Pi 基盤と Phase 2 の OS プリミティブ・バックアップ隔離を実装、残工程を進行中）（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
+- **状態**: Phase 0〜5 の構造変更を実装済み。Phase 6 の層別テスト移設・ガバナンス・自動検証・署名パッケージ検証を完了。実機操作・実機負荷計測は対象外（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
 - **先行計画との関係**: [2026-12-08 デスクトップアプリ再構築計画](2026-12-08-desktop-architecture-review-plan.md)（PR #956）は、単一ターゲット `Dahlia` を 14 の SwiftPM ターゲットへ分離する「第 1 次分割」を完遂した。本計画はその成果を既成事実として追認せず、**現在のコードベース（`apps/macos/Sources` 1,619 `.swift` ファイル / 171,668 行）をゼロベースで再診断し、「シンプルさ（保守性）」「実測に基づく動作速度・応答性（パフォーマンス）」「リリース済みユーザーデータ保護」の 3 軸で洗練させる再設計プラン**である。
 
 ### 設計を貫く 4 つの基本方針（ユーザー合意・必須制約）
@@ -377,7 +377,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 起動中の `PreferencesInvalidated` は26件。未設定の空プロファイル1回だけでは通常操作・録音中の頻度を判定できない。文書編集・要約・chat の区間はこの起動では発火しておらず、0 ms と扱わない。
 
-**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と Pi 基盤8ファイルの AI 層移設は完了し、下位層のアプリバンドル探索を禁止した。残る機能整理は継続中。Phase 4 の stdio 修正は下記のとおり先行対応した。Phase 2 の OS プリミティブ移設とバックアップの薄い隔離にも着手した。Phase 2 の永続化 capability と残る共有 Record 整理、Phase 3・5・6 と残る Phase 4 は未完了であり、この検証表は全計画の完了を意味しない。
+**計測による採否**: 空プロファイルの起動実測では service 起動は13.822 ms、account 行の収束は1.151 msだった。起動後ろ倒しと account 移行スキップを採る根拠は得られず、順序と毎起動の収束を維持する。録音・要約・Always-on 負荷下の測定は実機検証とともに対象外とし、設定通知のキー単位化、DocumentPersistence 共有、ChatSessionEngine の actor 分割は採用しない。これらの推測最適化は完了条件に含めず、計測後に必要性を再判断する。今回の型付き設定アクセス・owner ごとのイベント分離は責務と構成間隔離の変更であり、PreferencesStore の無効化粒度は変えていない。構造変更の現在の検証結果は Phase 6 の表に集約する。
 
 ---
 
@@ -408,7 +408,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 2: 永続化ボイラープレート根絶（51 ファイル＆互換ファサード全廃）と内部 Record 閉鎖
 
-**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability を導入し、51 ラッパーと AppDataStore を撤廃した。MeetingRepository と層をまたぐ拡張も廃止し、設定・会議・Workspace・削除の caller を機能別 Store へ接続した。Meeting / TranscriptSegment / CalendarEvent / CalendarEventSource の変換・SQL helper は既存 Storage mapping ファイルへ統合した。Record のフィールドと出荷済み migration は変更していない。全体 3,523 tests / 474 suites、lint、19 件の Architecture Policy tests が通過した。
+**実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability を導入し、51 ラッパーと AppDataStore を撤廃した。MeetingRepository と層をまたぐ拡張も廃止し、設定・会議・Workspace・削除の caller を機能別 Store へ接続した。Meeting / TranscriptSegment / CalendarEvent / CalendarEventSource の変換・SQL helper は既存 Storage mapping ファイルへ統合した。Record のフィールドと出荷済み migration は変更していない。全体 3,523 tests / 474 suites、lint、19 件の Architecture Policy tests が通過した。
 
 - **前提条件**:
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。
@@ -430,7 +430,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 3: `DahliaDomain`（299 ファイル）の適所帰属・サブディレクトリ整理と `AppKit` 例外ゼロ化
 
-**一部対応済み**: 認証ウィンドウ操作を UI の注入 adapter、Calendar の色変換を CoreGraphics へ移し、非 UI の AppKit 例外を 0 件にした。認証・Google Calendar の 107 tests / 4 suites が通過。AI / Chat / Agent、録音・バッチ、Provider、予定書込の永続 Store と共通設定値を77ファイル移設した。録音と要約の両方が使う `RecordingProcessingStore` は Domain に維持し、AI から Capture への依存を避ける。設定・migration・Calendar が共用する Calendar 保存 adapter と Provider の共通値は Foundation に置き、保存形式を維持する。機能 Store の SQL 依存を manifest / import 検査に反映し、MCP の AI / Capture / Calendar 非依存を検証する。移設後の Debug build と全体3,523 tests / 474 suites（86.939秒）が通過。Domain の153ファイルを機能フォルダへ整理し、トップレベルの直置きを0件にした。直接配置の再導入は検査で拒否する。学習設定の保存 adapter と要約の共有 render context は Foundation に集約し、UI の JSONValue alias と履歴変換拡張を除去した。認証・Calendar の UI composition は、その役割が分かる別名へ整理した。
+**実装済み**: 認証ウィンドウ操作を UI の注入 adapter、Calendar の色変換を CoreGraphics へ移し、非 UI の AppKit 例外を 0 件にした。認証・Google Calendar の 107 tests / 4 suites が通過。AI / Chat / Agent、録音・バッチ、Provider、予定書込の永続 Store と共通設定値を77ファイル移設した。録音と要約の両方が使う `RecordingProcessingStore` は Domain に維持し、AI から Capture への依存を避ける。設定・migration・Calendar が共用する Calendar 保存 adapter と Provider の共通値は Foundation に置き、保存形式を維持する。機能 Store の SQL 依存を manifest / import 検査に反映し、MCP の AI / Capture / Calendar 非依存を検証する。移設後の Debug build と全体3,523 tests / 474 suites（86.939秒）が通過。Domain の153ファイルを機能フォルダへ整理し、トップレベルの直置きを0件にした。直接配置の再導入は検査で拒否する。学習設定の保存 adapter と要約の共有 render context は Foundation に集約し、UI の JSONValue alias と履歴変換拡張を除去した。認証・Calendar の UI composition は、その役割が分かる別名へ整理した。
 
 - **目的**: 299 ファイルのフラットモノリス `DahliaDomain` をスリムな会議中核ドメインへ整理し、非 UI ターゲットの `import AppKit` 例外を全廃する。
 - **具体的な変更**:
@@ -453,7 +453,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 4: 実測ベースの God Object 解体・型安全化・IPC 改善
 
-**先行対応済み**: 全体テストで異常終了した子プロセスの stderr 取りこぼしを確認した。`AgentProcessTransport` がチャンクごとに Task を作ると EOF が本文の前に actor へ届くため、DispatchIO の直列コールバック内で最大16 KiBの末尾と終了状態を同期して保持する方式へ変更した。待ち時間は延長していない。64 KiB以上の stderr の末尾保持を回帰テストへ追加し、transport の15 tests と全体3,517 tests が通過した。画像 broker は DispatchSource / DispatchIO と所有する resolver Task へ変更した。同時2件の枠はタイムアウト後の未完了処理にも適用し、終了時は resolver を待ってから provider を止める。転送・信頼する helper・全文取得・終了・タイムアウト後の入場制限を含む10 tests / 2 suites と lint が通過した。チャットは入力・履歴・ターン制御・承認の4状態モデルと ChatSessionController へ分割し、入力の直列化・履歴の更新・承認待ちの操作も各状態へ移した。UI とテストは状態モデルを直接参照し、旧プロパティの転送ファサードは残していない。チャット関連556 tests / 70 suites、lint / architecture policy が通過した。RecordingSessionController のソース追加・交換・削除と認識器着脱の判断、音源順序とバッファ方針を RecordingSessionPlanner へ抽出した。実リソースと rollback / drain は controller が所有し、録音関連68 tests / 15 suites が通過した。RecordingStore の Feature 所有と MCP の型付き境界は未完了。
+**実装済み**: 全体テストで異常終了した子プロセスの stderr 取りこぼしを確認した。`AgentProcessTransport` がチャンクごとに Task を作ると EOF が本文の前に actor へ届くため、DispatchIO の直列コールバック内で最大16 KiBの末尾と終了状態を同期して保持する方式へ変更した。待ち時間は延長していない。64 KiB以上の stderr の末尾保持を回帰テストへ追加し、transport の15 tests と全体3,517 tests が通過した。画像 broker は DispatchSource / DispatchIO と所有する resolver Task へ変更した。同時2件の枠はタイムアウト後の未完了処理にも適用し、終了時は resolver を待ってから provider を止める。転送・信頼する helper・全文取得・終了・タイムアウト後の入場制限を含む10 tests / 2 suites と lint が通過した。チャットは入力・履歴・ターン制御・承認の4状態モデルと ChatSessionController へ分割し、入力の直列化・履歴の更新・承認待ちの操作も各状態へ移した。UI とテストは状態モデルを直接参照し、旧プロパティの転送ファサードは残していない。チャット関連556 tests / 70 suites、lint / architecture policy が通過した。RecordingSessionController のソース追加・交換・削除と認識器着脱の判断、音源順序とバッファ方針を RecordingSessionPlanner へ抽出した。実リソースと rollback / drain は controller が所有し、録音関連68 tests / 15 suites が通過した。RecordingStore の5つの Feature Store は構成時に生成して注入し、lazy 子プロパティを撤去した。MCP の JSON-RPC 要求・応答・イベント・ツール入力は Codable の JSONValue に統一し、wire の JSON object 形状と既存ツール契約を維持する。Swift と Pi の bridge method 一覧は共有契約テストで照合する。共有 actor 分割と JSC 共有は、上記の計測による採否に従い実施しない。
 
 - **目的**: Phase 0 の計測結果を踏まえ、共有 Actor 競合・SwiftUI 再評価・MCP 動的辞書・IPC 同期スレッド待機を改善する。
 - **具体的な変更**:
@@ -474,7 +474,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 5: `DahliaUI` 垂直 Feature 構造化・5 WebView 共通ホスト統合・DI／設定／通知収束
 
-**一部実装済み**: UI の641ファイルを Features / DesignSystem / Composition へ移設し、横断的な Views・ViewModels・Models・Services・Utilities 配置を除去した。Typography、共通コントロールと WebSurface primitive は DesignSystem に集約した。依存検査と source 参照を新配置へ合わせ、UI モデルの生 UserDefaults 保持を全配置で検査する。ナビゲーションの幅・固定Project・表示設定と設定画面の選択を型付きアクセスへ変更し、保存キーと JSON Data 形式を維持した。関連69 tests / 4 suites が通過。5系統の WebView は DahliaWebSurfaceHost へ統合し、非永続設定・受信元検証・watchdog・後始末・復帰タスクを共有する。文書の保存を伴う復帰と projection の再読込は別の契約を保ち、取消後の旧復帰が新しい処理を解除しない回帰テストを含む100 tests / 15 suites が通過した。AppPresentationServices を削除し、Runtime / Calendar / Recording / Navigation の型付き scope を主画面・メニュー・独立ウィンドウへ渡す。構成グラフは AppBootstrap が保持し、AppContainer の長い initializer とカレンダー設定一覧の文字列パッチを除去した。設定カタログは読み取り closure を正式に受け取り、関連60 tests / 8 suites と全体3,529 tests / 476 suites（85.863秒）、lint / architecture policy が通過した。残る設定と通知の収束は未完了。
+**実装済み**: UI の641ファイルを Features / DesignSystem / Composition へ移設し、横断的な Views・ViewModels・Models・Services・Utilities 配置を除去した。Typography、共通コントロールと WebSurface primitive は DesignSystem に集約した。依存検査と source 参照を新配置へ合わせ、UI モデルの生 UserDefaults 保持を全配置で検査する。ナビゲーションの幅・固定Project・表示設定と設定画面の選択を型付きアクセスへ変更し、保存キーと JSON Data 形式を維持した。関連69 tests / 4 suites が通過。5系統の WebView は DahliaWebSurfaceHost へ統合し、非永続設定・受信元検証・watchdog・後始末・復帰タスクを共有する。文書の保存を伴う復帰と projection の再読込は別の契約を保ち、取消後の旧復帰が新しい処理を解除しない回帰テストを含む100 tests / 15 suites が通過した。AppPresentationServices を削除し、Runtime / Calendar / Recording / Navigation の型付き scope を主画面・メニュー・独立ウィンドウへ渡す。構成グラフは AppBootstrap が保持し、AppContainer の長い initializer とカレンダー設定一覧の文字列パッチを除去した。設定カタログは読み取り closure を正式に受け取り、関連60 tests / 8 suites と全体3,529 tests / 476 suites（85.863秒）、lint / architecture policy が通過した。型付き設定アクセスは Platform と Frozen Migration 外の生 UserDefaults API を0件にし、保存キー・形式・既定値を保持した。モデル一覧は runtime、provider の変更は注入したアカウントディレクトリのイベントへ移し、OS・プロセス間境界以外の NotificationCenter を撤去した。イベントは同期登録し、サインアウトの即時無効化と非同期ハンドラの順序を保つ。
 
 - **目的**: `DahliaUI` を保守しやすい垂直 Feature 構造へ統一し、5 系統 WebView 基盤・Scoped DI・設定/通知配線を収束させる。
 - **具体的な変更**:
@@ -492,6 +492,26 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 ---
 
 ### Phase 6: テスト層別移設・ガバナンス最終化・ベースライン比較・実機署名ゲート
+
+**自動検証完了（2026-12-09）**: テストは移動専用コミットと import・fixture 調整コミットに分離した。実体ファイル476件（共有 Support・WindowHarnesses と symlink は除外）のうち DahliaTests は46件、9.7%で、20%以下の目標を満たす。層別テストの上位層 import と依存 manifest、統合テスト比率、型クラスタ総行数、新構造・設定・通知の規則を CI の architecture policy で固定した。ARCHITECTURE・scoped guide・spec・同梱 guide は現在の所有と削除契約へ同期した。設定キー・既定値・カタログの利用者向け契約は維持し、生成済み設定リファレンスの一致も全テストで検証する。
+
+| 最終検証 | 結果 |
+| --- | --- |
+| Swift 全体（Xcode 指定、native、parallelization width 4） | 3,542 tests / 481 suites、104.979秒、全通過 |
+| provider・認証・バックアップ・イベント | 241 tests / 25 suites、1.092秒、全通過 |
+| 応答性（同じビルドの `--skip-build`） | 484 tests / 57 suites、8.883秒、全通過 |
+| Foundation 単独フィルタ（`--skip-build --filter DahliaFoundationTests`） | 78 tests / 20 suites、2.195秒、全通過 |
+| Pi extension（インストール済み Pi の `PI_DIST` 指定） | 177 tests、全通過、skip 0 |
+| `CI=true ./scripts/lint.sh` | SwiftFormat・SwiftLint・architecture policy 通過（policy 自体の28 tests を含む） |
+| `./scripts/run-dev.sh --build-only` | Debug app・helper のビルドと署名検証通過。アプリの手動操作は未実施 |
+| `test-run-dev.py` / `test-release-scripts.sh` | fixture による全検証通過 |
+| `test-packaged-mcp.py Dahlia.app` | 署名・初期化・Workspace 読取・移設済み skill 一覧／読取・fixture 非変更、全通過 |
+| `node scripts/check-docs.mjs` | 154 Markdown files、通過 |
+| 出荷済み migration / `Package.resolved` の基準コミットとの差分 | 0件 |
+
+層別実行時間はコンパイルを含まない。全スイートと Foundation だけでは対象件数が違うため、2.195秒をリファクタ前後の速度向上率へ換算しない。全体の実行時間にも他のビルドとホスト負荷が影響し、以前の82.111秒（3,508 tests）との厳密な性能比較には使わない。
+
+実機の起動再計測、MainActor 最大停止時間、録音中の設定無効化頻度、要約の JSC 初期化、Always-on と対話の競合は今回の除外範囲に残る。実機ゲートを通過したとは扱わない。採用しなかった条件付き最適化を除き、実装・自動検証の未完了項目はない。
 
 - **目的**: `DahliaTests` への 96.3% モノリス集中を解消し、アーキテクチャ規約を CI で固定し、Phase 0 のベースラインに対して速度・ビルド・テスト改善を定量実証する。
 - **具体的な変更**:
@@ -518,6 +538,24 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 - **完了条件**:
   - `DahliaTests` 比率が 96.3% → 20% 以下。
   - 全自動テスト（Swift + PiExtension + Architecture Policy + Responsiveness + Release Scripts + Packaged MCP + Docs Check）と `CI=true ./scripts/lint.sh`、ベースライン比較表、および実機ゲート全通過。
+
+---
+
+### Phase 6 のビルド比較
+
+設計基準 `9a0fb7513` と実装 `6746f0b91` を別の一時ソースツリーへ展開し、同じ Xcode・依存 checkout / binary artifact を使い、`swift build --build-system native --disable-automatic-resolution` を計測した。テスト・署名・ネットワーク取得は時間に含めない。clean は依存の取得済み cache を持つがコンパイル成果物のない状態であり、OS の file cache まで消した cold build ではない。
+
+| 処理 | 設計基準 | 実装後 |
+| --- | ---: | ---: |
+| 全 product の clean build（各1回） | 99.820秒 | 88.765秒 |
+| 内容変更なしの全 product build（各1回） | 5.496秒 | 6.103秒 |
+| DahliaCapture の1ファイル差分（3回の中央値） | 1.927秒 | 1.984秒 |
+| DahliaDomain の1ファイル差分（3回の中央値） | 2.299秒 | 1.877秒 |
+| DahliaUI の1ファイル差分（3回の中央値） | 9.590秒 | 9.602秒 |
+
+差分 build は両ツリーの `AutomaticScreenshotCaptureService+Processing.swift`、`MeetingReadStore.swift`、`WebSurfaceWatchdog.swift` に同じコメント1行を加え、`--target <target>` で実行する。元へ戻して再ビルドした後、基準／実装を交互に3回ずつ計測した。保存先フォルダの移設以外は同じファイルを対象にした。表示値はコマンド全体の wall time で、コンパイラの表示する Build complete 時間だけではない。
+
+clean / 内容変更なしは各1回の参考値で、ホスト上の全処理を排他にはしていない。特に基準の clean build には別の検証のホスト負荷が重なっているため、88.765秒との差を速度向上率として主張しない。差分の中央値もこのMacの局所的な観測であり、アプリの起動・録音・UI 停止時間の証明には使わない。
 
 ---
 
@@ -560,7 +598,7 @@ swift test --experimental-maximum-parallelization-width 4
 CI=true ./scripts/lint.sh
 apps/macos/scripts/test-responsiveness.sh
 (cd apps/macos/pi-extension-tests && node --run test)
-python3 apps/macos/scripts/test-packaged-mcp.py       # バンドル・MCP に影響する Phase
+python3 apps/macos/scripts/test-packaged-mcp.py Dahlia.app # バンドル・MCP に影響する Phase
 python3 apps/macos/scripts/test-run-dev.py            # バンドル・ビルドスクリプトに影響する Phase
 ./apps/macos/scripts/test-release-scripts.sh          # バンドル・署名に影響する Phase
 node scripts/check-docs.mjs                           # ドキュメントを更新した Phase
@@ -580,7 +618,7 @@ node scripts/check-docs.mjs                           # ドキュメントを更
 ### 未確認・検証対象外（限界）
 - `DahliaUI/Views/` 配下 390 ファイル個別の SwiftUI レンダリング性能・View 階層深さの全行精読（構造・依存・集計のみ実施）。
 - `packages/ui`（TypeScript/React/Yjs）および `PiExtension/*.ts` の内部実装の全行レビュー（Swift との契約境界のみ確認）。
-- 本レビュー時点での `swift build` / `swift test` 実行および実機・Instruments による実測プロファイリング（設計レビューフェーズのため未実行。ベースライン計測は Phase 0 で実施）。
+- 署名済みアプリでの各機能の手動確認と、録音・要約・Always-on を組み合わせた実機負荷計測。自動検証と空プロファイルの起動実測の範囲は Phase 0・6 の記録を参照する。
 
 ### 残余リスク
 - **単一 PR での大規模移設に伴う `main` 乖離・レビュー負荷リスク**: Phase 0〜6 を単一 PR にまとめるため、差分規模と `main` との競合リスクが大きくなる。必ず `[move-only]` 移動コミットと挙動変更コミットを分離し、Phase 境界で全自動テスト・lint を通した状態を維持すること（節目で `main` を取り込み、PR 本文に Phase 別サマリーと実測比較表を添付する）。
