@@ -7,7 +7,7 @@ import SwiftUI
 /// A native menu cannot show a logo and a second line, so this opens a popover list instead.
 package struct BackupDestinationPicker: View {
     @Environment(\.resourceLocator) private var resources
-    package let repository: MeetingRepository?
+    package let repository: ProviderAccountSettingsStore?
     package let oauth: DatabricksOAuthService
     package let options: [BackupStorageOption]
     package let selection: ProviderAccount?

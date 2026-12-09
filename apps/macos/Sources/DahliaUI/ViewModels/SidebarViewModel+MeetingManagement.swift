@@ -1,3 +1,4 @@
+import DahliaDomain
 import Foundation
 
 package extension SidebarViewModel {
@@ -8,11 +9,11 @@ package extension SidebarViewModel {
     ]
 
     func renameMeeting(id: UUID, newName: String) {
-        guard canEditCurrentWorkspace, let meetingRepository else { return }
+        guard canEditCurrentWorkspace, let dbQueue else { return }
         let workspaceID = currentWorkspace?.id
         Task {
             do {
-                try await meetingRepository.renameMeeting(id: id, newName: newName)
+                try await MeetingWriteStore(database: dbQueue).renameMeeting(id: id, newName: newName)
                 guard currentWorkspace?.id == workspaceID else { return }
                 updateCachedMeetingName(id: id, name: newName)
             } catch {
@@ -24,12 +25,12 @@ package extension SidebarViewModel {
 
     func addTagToMeeting(id: UUID, tag: String) {
         let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let meetingRepository else { return }
+        guard !trimmed.isEmpty, let dbQueue else { return }
         let colorHex = Self.tagColorPalette.randomElement() ?? "#808080"
         let workspaceID = currentWorkspace?.id
         Task {
             do {
-                try await meetingRepository.addTag(name: trimmed, toMeetingId: id, colorHex: colorHex)
+                try await MeetingWriteStore(database: dbQueue).addTag(name: trimmed, toMeetingId: id, colorHex: colorHex)
             } catch {
                 if currentWorkspace?.id == workspaceID { lastError = error.localizedDescription }
             }
@@ -38,11 +39,11 @@ package extension SidebarViewModel {
     }
 
     func removeTagFromMeeting(id: UUID, tag: String) {
-        guard let meetingRepository else { return }
+        guard let dbQueue else { return }
         let workspaceID = currentWorkspace?.id
         Task {
             do {
-                try await meetingRepository.removeTag(name: tag, fromMeetingId: id)
+                try await MeetingWriteStore(database: dbQueue).removeTag(name: tag, fromMeetingId: id)
             } catch {
                 if currentWorkspace?.id == workspaceID { lastError = error.localizedDescription }
             }
@@ -52,11 +53,11 @@ package extension SidebarViewModel {
 
     func deleteMeetings(ids: Set<UUID>) {
         guard canEditCurrentWorkspace, !ids.isEmpty else { return }
-        guard let meetingRepository else { return }
+        guard let dbQueue else { return }
         let workspaceID = currentWorkspace?.id
         Task {
             do {
-                try await meetingRepository.deleteMeetingsSafely(ids: ids)
+                try await MeetingDeletionStore(database: dbQueue).deleteMeetings(ids: ids)
                 guard currentWorkspace?.id == workspaceID else { return }
                 removeCachedMeetings(ids: ids)
                 selectedMeetingIds.subtract(ids)

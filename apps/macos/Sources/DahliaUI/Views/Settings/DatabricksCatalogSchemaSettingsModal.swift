@@ -10,7 +10,12 @@ package struct DatabricksCatalogSchemaSettingsModal: View {
     @State private var showsNewSchema = false
     @State private var creation: Task<Void, Never>?
 
-    package init(connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: MeetingRepository?, onClose: @escaping () -> Void) {
+    package init(
+        connection: DatabricksConnection,
+        oauth: DatabricksOAuthService,
+        repository: ProviderAccountSettingsStore?,
+        onClose: @escaping () -> Void
+    ) {
         self.connection = connection
         self.onClose = onClose
         _model = State(initialValue: DatabricksCatalogSchemaSettingsModel(connection: connection, repository: repository, oauth: oauth))
@@ -131,7 +136,7 @@ package struct DatabricksCatalogSchemaSettingsModal: View {
 
 package extension MainWindowNavigation {
     /// Every feature edits the provider account's common namespace through this modal.
-    func editDatabricksCatalogSchema(for connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: MeetingRepository?) {
+    func editDatabricksCatalogSchema(for connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: ProviderAccountSettingsStore?) {
         presentSettingsModal(.catalogSchema(
             connection: connection,
             oauth: oauth,

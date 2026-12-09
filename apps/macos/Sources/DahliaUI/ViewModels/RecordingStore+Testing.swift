@@ -30,7 +30,7 @@ package extension RecordingStore {
             generationSettings: SummaryGenerationSettings? = nil,
             processing: RecordingProcessing? = nil
         ) {
-            let meetingName = (try? MeetingRepository(dbQueue: dbQueue).fetchMeeting(id: meetingID)?.name.nilIfBlank)
+            let meetingName = (try? MeetingReadStore(database: dbQueue).fetchMeeting(id: meetingID)?.name.nilIfBlank)
                 ?? L10n.newMeeting
             let job = processing.map {
                 let job = SummaryGenerationJob(

@@ -21,8 +21,8 @@ package final class ProviderAccountDatabase: Sendable {
 
     @Sendable package func current() -> (any WriteDatabase)? { queue.withLock { $0 } }
 
-    package func repository() throws -> MeetingRepository {
+    package func settingsStore() throws -> ProviderAccountSettingsStore {
         guard let database = current() else { throw ProviderStorageError.authorizationRequired }
-        return MeetingRepository(dbQueue: database)
+        return ProviderAccountSettingsStore(dbQueue: database)
     }
 }

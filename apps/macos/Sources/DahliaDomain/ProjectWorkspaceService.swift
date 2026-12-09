@@ -18,7 +18,8 @@ package final class ProjectWorkspaceService: Sendable {
     }
 
     private nonisolated let domain: ProjectDomainService
-    private nonisolated let repository: MeetingRepository
+    private nonisolated let repository: ProjectStore
+    private nonisolated let operations: ProjectOperationsStore
     private nonisolated let workspace: WorkspaceRecord
     private let managedAudioRootURL: URL
     private var fileManager: FileManager { .default }
@@ -27,7 +28,7 @@ package final class ProjectWorkspaceService: Sendable {
     private let stagedAudioRestorer: StagedAudioRestorer
 
     package init(
-        repository: MeetingRepository,
+        database: any WriteDatabase,
         workspace: WorkspaceRecord,
         managedAudioRootURL: URL = BatchAudioStorage.managedRootURL,
         trashHandler: @escaping TrashHandler = ProjectWorkspaceService.moveToTrash,
@@ -35,11 +36,12 @@ package final class ProjectWorkspaceService: Sendable {
         stagedAudioRestorer: @escaping StagedAudioRestorer = BatchAudioCleanupService.restoreStagedFiles
     ) {
         domain = ProjectDomainService(
-            repository: repository.projectStore,
+            repository: ProjectStore(dbQueue: database),
             workspace: workspace,
             summaryFileResolver: summaryFileResolver
         )
-        self.repository = repository
+        repository = ProjectStore(dbQueue: database)
+        operations = ProjectOperationsStore(dbQueue: database)
         self.workspace = workspace
         self.managedAudioRootURL = managedAudioRootURL
         self.trashHandler = trashHandler
@@ -49,15 +51,16 @@ package final class ProjectWorkspaceService: Sendable {
 
     @concurrent
     package static func assignMeetingProject(
-        id: UUID, toProjectId: UUID?, repository: MeetingRepository
+        id: UUID, toProjectId: UUID?, database: any WriteDatabase
     ) async throws -> (workspace: WorkspaceRecord, project: ProjectRecord?)? {
-        guard let meeting = try repository.fetchMeeting(id: id),
-              let workspace = try repository.fetchAllWorkspaces().first(where: { $0.id == meeting.workspaceId }) else { return nil }
+        guard let meeting = try MeetingReadStore(database: database).fetchMeeting(id: id),
+              let workspace = try WorkspaceStore(database: database).fetchAllWorkspaces().first(where: { $0.id == meeting.workspaceId })
+        else { return nil }
         if meeting.projectId != toProjectId {
-            try ProjectDomainService(repository: repository.projectStore, workspace: workspace)
+            try ProjectDomainService(repository: ProjectStore(dbQueue: database), workspace: workspace)
                 .moveMeeting(id: id, toProjectId: toProjectId)
         }
-        return try (workspace, toProjectId.flatMap(repository.fetchProject(id:)))
+        return try (workspace, toProjectId.flatMap(ProjectStore(dbQueue: database).fetchProject(id:)))
     }
 
     @concurrent
@@ -222,7 +225,7 @@ package final class ProjectWorkspaceService: Sendable {
         let stagedAudio: [BatchAudioCleanupService.StagedFile]
         do {
             stagedAudio = try performSummaryRelocations(relocations) {
-                try repository.deleteProjectHierarchy(
+                try operations.deleteProjectHierarchy(
                     projectId: id,
                     workspaceId: workspace.id,
                     meetingDisposition: meetingDisposition,

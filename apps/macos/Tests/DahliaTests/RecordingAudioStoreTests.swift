@@ -537,25 +537,22 @@ import GRDB
         }
 
         @Test
-        func meetingDeletionRequiresTombstoneBeforeCascade() async throws {
+        func meetingDeletionStagesAudioBeforeCascade() async throws {
             let fixture = try BatchAudioTestFixture(name: "MeetingDeletion")
             defer { fixture.removeFiles() }
             let ready = try await makeReadySegment(fixture: fixture)
             let finalURL = fixture.managedRootURL.appending(path: ready.finalRelativePath)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
 
-            await #expect(throws: RecordingAudioStoreError.invalidState) {
-                try await repository.deleteMeeting(id: fixture.meeting.id)
-            }
             #expect(FileManager.default.fileExists(atPath: finalURL.path))
-            #expect(try repository.fetchMeeting(id: fixture.meeting.id) != nil)
+            #expect(try MeetingReadStore(database: repository).fetchMeeting(id: fixture.meeting.id) != nil)
 
-            try await repository.deleteMeetingSafely(
+            try await MeetingDeletionStore(database: repository).deleteMeeting(
                 id: fixture.meeting.id,
                 managedRootURL: fixture.managedRootURL
             )
             #expect(!FileManager.default.fileExists(atPath: finalURL.path))
-            #expect(try repository.fetchMeeting(id: fixture.meeting.id) == nil)
+            #expect(try MeetingReadStore(database: repository).fetchMeeting(id: fixture.meeting.id) == nil)
         }
 
         @Test
@@ -566,15 +563,15 @@ import GRDB
             let finalURL = fixture.managedRootURL.appending(path: ready.finalRelativePath)
             let store = try makeStore(fixture)
             try await store.fail(segmentId: ready.id, stage: "test", code: "damaged")
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
 
-            try await repository.deleteMeetingSafely(
+            try await MeetingDeletionStore(database: repository).deleteMeeting(
                 id: fixture.meeting.id,
                 managedRootURL: fixture.managedRootURL
             )
 
             #expect(!FileManager.default.fileExists(atPath: finalURL.path))
-            #expect(try repository.fetchMeeting(id: fixture.meeting.id) == nil)
+            #expect(try MeetingReadStore(database: repository).fetchMeeting(id: fixture.meeting.id) == nil)
             let sessionDirectory = fixture.managedRootURL
                 .appending(path: fixture.meeting.id.uuidString)
                 .appending(path: fixture.session.id.uuidString)

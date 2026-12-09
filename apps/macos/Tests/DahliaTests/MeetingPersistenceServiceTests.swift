@@ -716,9 +716,9 @@ import os
             }
             #expect(linkedMeetingCount == 2)
 
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             #expect(
-                try repository.resolveMeetingIdForCalendarEvent(
+                try await MeetingWriteStore(database: repository).resolveMeetingIdForCalendarEvent(
                     event,
                     workspaceId: testWorkspace.id
                 ) == secondMeetingId
@@ -733,7 +733,7 @@ import os
                 }
             }
 
-            try await repository.deleteMeeting(id: firstMeetingId)
+            try await MeetingDeletionStore(database: repository).deleteMeeting(id: firstMeetingId)
 
             let calendarEventCount = try await database.dbQueue.read { db in
                 try CalendarEventRecord.fetchCount(db)
@@ -741,7 +741,7 @@ import os
 
             #expect(calendarEventCount == 1)
 
-            try await repository.deleteMeeting(id: secondMeetingId)
+            try await MeetingDeletionStore(database: repository).deleteMeeting(id: secondMeetingId)
 
             let finalCalendarEventCount = try await database.dbQueue.read { db in
                 try CalendarEventRecord.fetchCount(db)
@@ -774,8 +774,8 @@ import os
                 ).insert(db)
             }
 
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
-            let resolvedMeetingId = try repository.resolveMeetingIdForCalendarEvent(
+            let repository = database.dbQueue
+            let resolvedMeetingId = try MeetingWriteStore(database: repository).resolveMeetingIdForCalendarEvent(
                 event,
                 workspaceId: testWorkspace.id
             )

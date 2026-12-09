@@ -15,6 +15,16 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_meeting_calls_use_feature_stores(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/DahliaUI/Feature.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text("let store: MeetingRepository")
+            self.assertEqual(len(policy.inventory(root)["meeting-repository"]), 1)
+            path.write_text("let store: MeetingReadStore")
+            self.assertEqual(policy.inventory(root)["meeting-repository"], {})
+
     def test_feature_stores_use_the_shared_database_capability(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -155,6 +165,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
             current = policy.inventory(root)
             path = view.relative_to(root).as_posix()
             self.assertEqual(current, {
+                "meeting-repository": {},
                 "app-data-store": {},
                 "app-resource-discovery": {},
                 "navigation-view": {}, "app-storage": {}, "default-preferences": {}, "viewmodel-defaults": {},

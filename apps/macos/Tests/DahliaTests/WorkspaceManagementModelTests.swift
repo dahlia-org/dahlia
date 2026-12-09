@@ -70,7 +70,7 @@ import DahliaStorage
 
             // A Databricks sign-in adds a provider account; the account opens the workspace it already has.
             #expect(await settings.accountWorkspace()?.id == source.id)
-            let saved = try await MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspacesAsync()
+            let saved = try await WorkspaceStore(database: database.dbQueue).fetchAllWorkspacesAsync()
             #expect(saved.map(\.id) == [source.id])
             let connectionID = try await database.dbQueue.read { db in
                 try UUID.fetchOne(
@@ -178,7 +178,7 @@ import DahliaStorage
             #expect(workspace.name == "Selected")
             #expect(workspace.lastOpenedAt == .distantPast)
             #expect(FileManager.default.fileExists(atPath: selectedURL.path))
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().map(\.id) == [workspace.id])
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().map(\.id) == [workspace.id])
         }
 
         @Test
@@ -188,7 +188,7 @@ import DahliaStorage
             await model.configure(appDatabase: database)
 
             let workspace = try #require(await model.createWorkspace(named: "  Cloud only  "))
-            let stored = try #require(MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().first)
+            let stored = try #require(WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().first)
 
             #expect(workspace.name == "Cloud only")
             #expect(workspace.path == nil)
@@ -249,7 +249,7 @@ import DahliaStorage
             let selectedURL = rootURL.appending(path: "Selected", directoryHint: .isDirectory)
             defer { try? FileManager.default.removeItem(at: rootURL) }
             _ = try #require(await model.createWorkspace(at: selectedURL))
-            let storedWorkspace = try #require(MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().first)
+            let storedWorkspace = try #require(WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().first)
 
             #expect(storedWorkspace.localProvider == .chatGPTSubscription)
             #expect(storedWorkspace.databricksProfile.isEmpty)
@@ -272,7 +272,7 @@ import DahliaStorage
         @Test
         func setupMarksWorkspaceOpenedOnlyAfterTheExplicitPersistenceStep() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
             let rootURL = temporaryDirectoryURL()
@@ -280,9 +280,9 @@ import DahliaStorage
             defer { try? FileManager.default.removeItem(at: rootURL) }
             let workspace = try #require(await model.createWorkspace(at: selectedURL))
 
-            #expect(try repository.fetchLastOpenedWorkspace() == nil)
+            #expect(try WorkspaceStore(database: repository).fetchLastOpenedWorkspace() == nil)
             #expect(await model.markWorkspaceOpened(workspace))
-            #expect(try repository.fetchLastOpenedWorkspace()?.id == workspace.id)
+            #expect(try WorkspaceStore(database: repository).fetchLastOpenedWorkspace()?.id == workspace.id)
             #expect(model.workspaces.first(where: { $0.id == workspace.id })?.lastOpenedAt != .distantPast)
         }
 
@@ -305,32 +305,32 @@ import DahliaStorage
         @Test
         func preservesAnExistingLastOpenedWorkspaceAtStartup() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let existingWorkspace = makeWorkspace(name: "Existing", lastOpenedAt: .now)
-            try repository.insertWorkspace(existingWorkspace)
+            try WorkspaceStore(database: repository).insertWorkspace(existingWorkspace)
             let model = WorkspaceManagementModel()
             let defaultWorkspaceURL = temporaryDirectoryURL().appending(path: "Dahlia", directoryHint: .isDirectory)
 
             let startupWorkspace = await model.resolveExistingStartupWorkspace(appDatabase: database)
 
             #expect(startupWorkspace?.id == existingWorkspace.id)
-            #expect(try repository.fetchAllWorkspaces().map(\.id) == [existingWorkspace.id])
+            #expect(try WorkspaceStore(database: repository).fetchAllWorkspaces().map(\.id) == [existingWorkspace.id])
             #expect(!FileManager.default.fileExists(atPath: defaultWorkspaceURL.path))
         }
 
         @Test
         func doesNotCreateDefaultWorkspaceWhenExistingWorkspaceHasNeverBeenOpened() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let existingWorkspace = makeWorkspace(name: "Unopened", lastOpenedAt: .distantPast)
-            try repository.insertWorkspace(existingWorkspace)
+            try WorkspaceStore(database: repository).insertWorkspace(existingWorkspace)
             let model = WorkspaceManagementModel()
             let defaultWorkspaceURL = temporaryDirectoryURL().appending(path: "Dahlia", directoryHint: .isDirectory)
 
             let startupWorkspace = await model.resolveExistingStartupWorkspace(appDatabase: database)
 
             #expect(startupWorkspace == nil)
-            #expect(try repository.fetchAllWorkspaces() == [existingWorkspace])
+            #expect(try WorkspaceStore(database: repository).fetchAllWorkspaces() == [existingWorkspace])
             #expect(!FileManager.default.fileExists(atPath: defaultWorkspaceURL.path))
         }
 
@@ -351,17 +351,17 @@ import DahliaStorage
             #expect(startupWorkspace == nil)
             #expect(model.isShowingError)
             #expect(model.errorMessage == L10n.workspaceAddFailed)
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().isEmpty)
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().isEmpty)
         }
 
         @Test
         func configureLoadsWorkspacesByLastOpenedDate() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let older = makeWorkspace(name: "Older", lastOpenedAt: Date(timeIntervalSince1970: 1))
             let newer = makeWorkspace(name: "Newer", lastOpenedAt: Date(timeIntervalSince1970: 2))
-            try repository.insertWorkspace(older)
-            try repository.insertWorkspace(newer)
+            try WorkspaceStore(database: repository).insertWorkspace(older)
+            try WorkspaceStore(database: repository).insertWorkspace(newer)
 
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
@@ -388,9 +388,9 @@ import DahliaStorage
         @Test
         func registeringWorkspaceFromManagementDoesNotMarkItAsOpened() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let currentWorkspace = makeWorkspace(name: "Current", lastOpenedAt: Date(timeIntervalSince1970: 1))
-            try repository.insertWorkspace(currentWorkspace)
+            try WorkspaceStore(database: repository).insertWorkspace(currentWorkspace)
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
 
@@ -403,13 +403,13 @@ import DahliaStorage
             ))
 
             #expect(registeredWorkspace.lastOpenedAt == .distantPast)
-            #expect(try repository.fetchLastOpenedWorkspace()?.id == currentWorkspace.id)
+            #expect(try WorkspaceStore(database: repository).fetchLastOpenedWorkspace()?.id == currentWorkspace.id)
         }
 
         @Test
         func registeringFirstWorkspaceFromManagementDoesNotMakeItLastOpened() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
 
@@ -421,7 +421,7 @@ import DahliaStorage
                 markAsOpened: false
             ))
 
-            #expect(try repository.fetchLastOpenedWorkspace() == nil)
+            #expect(try WorkspaceStore(database: repository).fetchLastOpenedWorkspace() == nil)
         }
 
         @Test
@@ -438,7 +438,7 @@ import DahliaStorage
 
             #expect(didRemove)
             #expect(model.workspaces.isEmpty)
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().isEmpty)
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().isEmpty)
         }
 
         @Test
@@ -455,7 +455,7 @@ import DahliaStorage
 
             #expect(renamedWorkspace.name == "Customer Interviews")
             #expect(model.workspaces.first?.name == "Customer Interviews")
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().first?.name == "Customer Interviews")
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().first?.name == "Customer Interviews")
         }
 
         @Test
@@ -464,14 +464,14 @@ import DahliaStorage
             let model = WorkspaceManagementModel()
             await model.configure(appDatabase: database)
             let workspace = makeWorkspace(name: "Original", lastOpenedAt: .now)
-            try MeetingRepository(dbQueue: database.dbQueue).insertWorkspace(workspace)
+            try WorkspaceStore(database: database.dbQueue).insertWorkspace(workspace)
             await model.loadWorkspaces()
 
             let renamedWorkspace = await model.renameWorkspace(workspace, to: "  \n  ")
 
             #expect(renamedWorkspace == nil)
             #expect(model.workspaces.first?.name == "Original")
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().first?.name == "Original")
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().first?.name == "Original")
         }
 
         @Test
@@ -488,7 +488,7 @@ import DahliaStorage
 
             #expect(!didRemove)
             #expect(model.workspaces.map(\.id) == [workspace.id])
-            #expect(try MeetingRepository(dbQueue: database.dbQueue).fetchAllWorkspaces().map(\.id) == [workspace.id])
+            #expect(try WorkspaceStore(database: database.dbQueue).fetchAllWorkspaces().map(\.id) == [workspace.id])
         }
 
         @Test
@@ -505,9 +505,9 @@ import DahliaStorage
         @Test
         func configuringAfterDatabaseBecomesAvailableLoadsWorkspaces() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let workspace = makeWorkspace(name: "Available", lastOpenedAt: .now)
-            try repository.insertWorkspace(workspace)
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
             let model = WorkspaceManagementModel()
 
             await model.configure(appDatabase: nil)

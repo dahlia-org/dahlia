@@ -408,14 +408,14 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 2: 永続化ボイラープレート根絶（51 ファイル＆互換ファサード全廃）と内部 Record 閉鎖
 
-**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability を導入し、51 ラッパーと AppDataStore を撤廃した。MeetingRepository 廃止と残る共有 Record の整理は未完了。
+**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability を導入し、51 ラッパーと AppDataStore を撤廃した。MeetingRepository と層をまたぐ拡張も廃止し、設定・会議・Workspace・削除の caller を機能別 Store へ接続した。Meeting / TranscriptSegment / CalendarEvent / CalendarEventSource の変換・SQL helper は既存 Storage mapping ファイルへ統合した。Record のフィールドと出荷済み migration は変更していない。全体 3,523 tests / 474 suites、lint、19 件の Architecture Policy tests が通過した。
 
 - **前提条件**:
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。
   - **既存 `*Record` のフィールド名・型・形状を変更する作業**は、必ず **Issue #955（Frozen Migration からの現行 Record 依存切り離し）の完了後**に行う。
 - **具体的な変更**:
   1. **`ReadDatabase` / `WriteDatabase` 導入と 51 ファイル削除（完了）**: `DahliaStorage` に Read/Write capability を導入し、`AppDataStore` と 51 個の `*+AppDataStore.swift` を全削除する。 実装後は 0 件。SQLite の接続同一性、同期・非同期トランザクションの rollback、既存の監視・復元・削除フェンスを保ち、全体 3,523 tests / 474 suites、lint、18 件の Architecture Policy tests を通過した。
-  2. **`MeetingRepository` 完全廃止**: 残存 23 呼び出し元を集約別 Store へ移行し、`MeetingRepository*.swift` と `DahliaUI/Database/MeetingRepository+ScreenshotSearch.swift` を削除する。
+  2. **`MeetingRepository` 完全廃止（完了）**: 残存 23 呼び出し元を集約別 Store へ移行し、`MeetingRepository*.swift` と `DahliaUI/Database/MeetingRepository+ScreenshotSearch.swift` を削除する。
   3. **内部専用 30 Record の `DahliaStorage` 閉鎖＋SQL ヘルパ回収**:
      - `DahliaStorage`/`DahliaDomain` 外から未参照の 30 Record を `DahliaFoundation` から `DahliaStorage/Records/` の単一ファイルへ統合（形状不変）。
      - 共有 26 値型は「値型は `DahliaFoundation`、GRDB 準拠は `DahliaStorage`」を維持し、`DahliaDomain` の同名ファイル上の生 SQL ヘルパを Store へ回収して 3 ターゲット分断を 0 件にする。

@@ -36,7 +36,7 @@ import GRDB
                 tags: ["team"]
             )
 
-            try context.repo.applyGeneratedSummary(
+            try MeetingWriteStore(database: context.repo).applyGeneratedSummary(
                 toMeetingId: context.meeting.id,
                 document: document,
                 tags: ["team"]
@@ -49,11 +49,11 @@ import GRDB
                     arguments: [context.meeting.id]
                 )
             }
-            let fetchedSummary = try context.repo.fetchSummary(forMeetingId: context.meeting.id)
+            let fetchedSummary = try MeetingReadStore(database: context.repo).fetchSummary(forMeetingId: context.meeting.id)
             let summary = try #require(fetchedSummary)
 
             #expect(try summary.loadDocument() == document)
-            let meeting = try #require(try context.repo.fetchMeeting(id: context.meeting.id))
+            let meeting = try #require(try MeetingReadStore(database: context.repo).fetchMeeting(id: context.meeting.id))
             #expect(meeting.name == "Weekly sync")
             #expect(meeting.description == "Planning and launch decisions")
             #expect(result.count == 1)
@@ -80,7 +80,7 @@ import GRDB
         func regeneratingSummaryClearsStaleExportLocations() throws {
             let context = try makeRepositoryContext()
             let oldDocument = try SummaryDocument(title: "Old", sections: []).databaseJSONString()
-            try context.repo.upsertSummary(
+            try MeetingWriteStore(database: context.repo).upsertSummary(
                 SummaryContent(
                     meetingId: context.meeting.id,
                     title: "Old",
@@ -88,7 +88,7 @@ import GRDB
                     createdAt: .now
                 )
             )
-            try context.repo.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: context.repo).updateSummaryWorkspaceRelativePath(
                 forMeetingId: context.meeting.id,
                 relativePath: "Acme/Existing.md"
             )
@@ -106,17 +106,17 @@ import GRDB
                 tags: []
             )
 
-            try context.repo.applyGeneratedSummary(
+            try MeetingWriteStore(database: context.repo).applyGeneratedSummary(
                 toMeetingId: context.meeting.id,
                 document: document,
                 tags: []
             )
 
-            #expect(try context.repo.fetchSummaryExport(
+            #expect(try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .workspace
             ) == nil)
-            #expect(try context.repo.fetchSummaryExport(
+            #expect(try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .googleDocs
             ) == nil)
@@ -126,7 +126,7 @@ import GRDB
         func storesWorkspaceAndGoogleDocsExportsIndependently() throws {
             let context = try makeRepositoryContext()
             let document = try SummaryDocument(title: "Summary", sections: []).databaseJSONString()
-            try context.repo.upsertSummary(
+            try MeetingWriteStore(database: context.repo).upsertSummary(
                 SummaryContent(
                     meetingId: context.meeting.id,
                     title: "Summary",
@@ -135,7 +135,7 @@ import GRDB
                 )
             )
 
-            try context.repo.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: context.repo).updateSummaryWorkspaceRelativePath(
                 forMeetingId: context.meeting.id,
                 relativePath: "Acme/Summary.md"
             )
@@ -148,11 +148,11 @@ import GRDB
                 )
             }
 
-            let workspace = try context.repo.fetchSummaryExport(
+            let workspace = try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .workspace
             )
-            let googleDocs = try context.repo.fetchSummaryExport(
+            let googleDocs = try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .googleDocs
             )
@@ -161,16 +161,16 @@ import GRDB
             #expect(workspace?.workspaceRelativePath == "Acme/Summary.md")
             #expect(googleDocs?.url == "https://docs.google.com/document/d/google-123/edit")
 
-            try context.repo.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: context.repo).updateSummaryWorkspaceRelativePath(
                 forMeetingId: context.meeting.id,
                 relativePath: nil
             )
 
-            #expect(try context.repo.fetchSummaryExport(
+            #expect(try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .workspace
             ) == nil)
-            #expect(try context.repo.fetchSummaryExport(
+            #expect(try MeetingReadStore(database: context.repo).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .googleDocs
             )?.googleDocumentID == "google-123")
@@ -179,7 +179,7 @@ import GRDB
         @Test
         func regeneratingSummaryUpdatesMeetingMetadataAndKeepsNameForBlankTitle() throws {
             let context = try makeRepositoryContext()
-            try context.repo.applyGeneratedSummary(
+            try MeetingWriteStore(database: context.repo).applyGeneratedSummary(
                 toMeetingId: context.meeting.id,
                 document: SummaryDocument(
                     title: "Renamed\nby AI",
@@ -188,7 +188,7 @@ import GRDB
                 ),
                 tags: []
             )
-            try context.repo.applyGeneratedSummary(
+            try MeetingWriteStore(database: context.repo).applyGeneratedSummary(
                 toMeetingId: context.meeting.id,
                 document: SummaryDocument(
                     title: "  ",
@@ -198,7 +198,7 @@ import GRDB
                 tags: []
             )
 
-            let meeting = try #require(try context.repo.fetchMeeting(id: context.meeting.id))
+            let meeting = try #require(try MeetingReadStore(database: context.repo).fetchMeeting(id: context.meeting.id))
             #expect(meeting.name == "Renamed by AI")
             #expect(meeting.description == "First description")
         }
@@ -235,20 +235,21 @@ import GRDB
                     ),
                 ]
             )
-            try context.repo.applyGeneratedSummary(
+            try MeetingWriteStore(database: context.repo).applyGeneratedSummary(
                 toMeetingId: context.meeting.id,
                 document: document,
                 tags: []
             )
 
-            let deletedScreenshots = try await context.repo.deleteScreenshots(
+            let deletedScreenshots = try await MeetingWriteStore(database: context.repo).deleteScreenshots(
                 ids: [referencedScreenshot.id, unreferencedScreenshot.id],
                 meetingId: context.meeting.id
             )
 
             #expect(deletedScreenshots.map(\.id) == [unreferencedScreenshot.id])
-            #expect(try context.repo.fetchScreenshots(forMeetingId: context.meeting.id).map(\.id) == [referencedScreenshot.id])
-            #expect(try context.repo.fetchSummary(forMeetingId: context.meeting.id)?.loadDocument() == document)
+            #expect(try MeetingReadStore(database: context.repo).fetchScreenshots(forMeetingId: context.meeting.id)
+                .map(\.id) == [referencedScreenshot.id])
+            #expect(try MeetingReadStore(database: context.repo).fetchSummary(forMeetingId: context.meeting.id)?.loadDocument() == document)
         }
 
         @Test
@@ -272,8 +273,12 @@ import GRDB
                 try file.update(db)
             }
 
-            #expect(try context.repo.fetchSummaryScreenshots(forMeetingId: context.meeting.id).map(\.id) == [screenshots[0].id, screenshots[2].id])
-            #expect(try context.repo.fetchScreenshots(forMeetingId: context.meeting.id).map(\.id) == screenshots.map(\.id))
+            #expect(try MeetingReadStore(database: context.repo).fetchSummaryScreenshots(forMeetingId: context.meeting.id).map(\.id) == [
+                screenshots[0].id,
+                screenshots[2].id,
+            ])
+            #expect(try MeetingReadStore(database: context.repo).fetchScreenshots(forMeetingId: context.meeting.id).map(\.id) == screenshots
+                .map(\.id))
         }
 
         @Test
@@ -293,25 +298,25 @@ import GRDB
                 title: "Summary",
                 sections: [SummarySection(id: .v7(), heading: "Notes", blocks: [.paragraph("No screenshot reference")])]
             )
-            try context.repo.upsertSummary(SummaryContent(
+            try MeetingWriteStore(database: context.repo).upsertSummary(SummaryContent(
                 meetingId: context.meeting.id,
                 title: document.title,
                 document: document.databaseJSONString(),
                 createdAt: .now
             ))
 
-            let deletedScreenshots = try await context.repo.deleteScreenshots(
+            let deletedScreenshots = try await MeetingWriteStore(database: context.repo).deleteScreenshots(
                 ids: [screenshot.id],
                 meetingId: context.meeting.id
             )
 
             #expect(deletedScreenshots.map(\.id) == [screenshot.id])
-            #expect(try context.repo.fetchSummary(forMeetingId: context.meeting.id)?.loadDocument() == document)
+            #expect(try MeetingReadStore(database: context.repo).fetchSummary(forMeetingId: context.meeting.id)?.loadDocument() == document)
         }
 
         private func makeRepositoryContext() throws -> RepositoryContext {
             let manager = try AppDatabaseManager(path: ":memory:")
-            let repo = MeetingRepository(dbQueue: manager.dbQueue)
+            let repo = manager.dbQueue
 
             let workspace = WorkspaceRecord(
                 id: .v7(),
@@ -320,9 +325,9 @@ import GRDB
                 createdAt: Date(),
                 lastOpenedAt: Date()
             )
-            try repo.insertWorkspace(workspace)
+            try WorkspaceStore(database: repo).insertWorkspace(workspace)
 
-            let project = try repo.fetchOrCreateProject(name: "Acme", workspaceId: workspace.id)
+            let project = try ProjectOperationsStore(dbQueue: repo).fetchOrCreateProject(name: "Acme", workspaceId: workspace.id)
 
             let meeting = MeetingRecord(
                 id: .v7(),
@@ -341,7 +346,7 @@ import GRDB
 
         private struct RepositoryContext {
             let manager: AppDatabaseManager
-            let repo: MeetingRepository
+            let repo: any WriteDatabase
             let workspace: WorkspaceRecord
             let project: ProjectRecord
             let meeting: MeetingRecord

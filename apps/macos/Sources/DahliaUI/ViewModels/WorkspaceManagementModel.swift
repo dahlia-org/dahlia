@@ -29,7 +29,7 @@ package final class WorkspaceManagementModel {
 
     private var appDatabase: AppDatabaseManager?
     package private(set) var hasLoadedWorkspaces = false
-    private var repository: MeetingRepository?
+    private var database: (any WriteDatabase)?
     @ObservationIgnored private var initialLocalWorkspaceTask: Task<WorkspaceRecord?, Never>?
     private var workspaceObservation: StoreObservationToken?
 
@@ -40,7 +40,7 @@ package final class WorkspaceManagementModel {
         }
         self.appDatabase = appDatabase
         hasLoadedWorkspaces = false
-        repository = appDatabase.map { MeetingRepository(dbQueue: $0.dataStore) }
+        database = appDatabase.map(\.dataStore)
         workspaceObservation?.cancel()
         if let dbQueue = appDatabase?.dataStore {
             workspaceObservation = SidebarReadStore(database: dbQueue).workspaces().start(onError: { _ in }, onChange: { [weak self] workspaces in
@@ -54,7 +54,7 @@ package final class WorkspaceManagementModel {
     }
 
     package func loadWorkspaces() async {
-        guard let repository else {
+        guard let database else {
             workspaces = []
             hasLoadedWorkspaces = false
             return
@@ -63,7 +63,7 @@ package final class WorkspaceManagementModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            workspaces = try await repository.fetchAllWorkspacesAsync()
+            workspaces = try await WorkspaceStore(database: database).fetchAllWorkspacesAsync()
             hasLoadedWorkspaces = true
         } catch {
             hasLoadedWorkspaces = false
@@ -104,7 +104,7 @@ package final class WorkspaceManagementModel {
     }
 
     package func createWorkspace(named proposedName: String) async -> WorkspaceRecord? {
-        guard let repository else {
+        guard let database else {
             presentError(L10n.workspaceAddFailed, source: "createWorkspace")
             return nil
         }
@@ -120,7 +120,7 @@ package final class WorkspaceManagementModel {
         )
         workspaceSettings.snapshot(for: workspace.id).applyAISettings(to: &workspace)
         do {
-            try await repository.insertWorkspaceAsync(workspace)
+            try await WorkspaceStore(database: database).insertWorkspaceAsync(workspace)
             await loadWorkspaces()
             return workspace
         } catch {
@@ -130,7 +130,7 @@ package final class WorkspaceManagementModel {
     }
 
     package func registerWorkspace(at url: URL, markAsOpened: Bool = true) async -> WorkspaceRecord? {
-        guard let repository else {
+        guard let database else {
             presentError(L10n.workspaceAddFailed, source: "registerWorkspace")
             return nil
         }
@@ -153,7 +153,7 @@ package final class WorkspaceManagementModel {
         workspaceSettings.snapshot(for: workspace.id).applyAISettings(to: &workspace)
 
         do {
-            try await repository.insertWorkspaceAsync(workspace)
+            try await WorkspaceStore(database: database).insertWorkspaceAsync(workspace)
             await loadWorkspaces()
             return workspace
         } catch {
@@ -163,13 +163,13 @@ package final class WorkspaceManagementModel {
     }
 
     package func markWorkspaceOpened(_ workspace: WorkspaceRecord) async -> Bool {
-        guard let repository else {
+        guard let database else {
             presentError(L10n.workspaceOperationFailed, source: "markWorkspaceOpened")
             return false
         }
 
         do {
-            guard let updatedWorkspace = try await repository.updateWorkspaceLastOpened(id: workspace.id) else {
+            guard let updatedWorkspace = try await WorkspaceStore(database: database).updateWorkspaceLastOpened(id: workspace.id) else {
                 presentError(L10n.workspaceOperationFailed, source: "markWorkspaceOpened")
                 return false
             }
@@ -184,7 +184,7 @@ package final class WorkspaceManagementModel {
     }
 
     package func setExportFolder(for workspace: WorkspaceRecord, to url: URL?) async -> WorkspaceRecord? {
-        guard let repository else { return nil }
+        guard let database else { return nil }
         let normalizedURL = url.map(Self.normalizedFileURL)
         if let normalizedURL,
            workspaces.contains(where: { $0.id != workspace.id && $0.url.map(Self.normalizedFileURL) == normalizedURL }) {
@@ -194,7 +194,7 @@ package final class WorkspaceManagementModel {
             if let normalizedURL {
                 try await Self.createDirectory(at: normalizedURL)
             }
-            guard let updated = try await repository.updateWorkspacePath(id: workspace.id, path: normalizedURL?.path) else {
+            guard let updated = try await WorkspaceStore(database: database).updateWorkspacePath(id: workspace.id, path: normalizedURL?.path) else {
                 return nil
             }
             if let index = workspaces.firstIndex(where: { $0.id == workspace.id }) {
@@ -208,11 +208,12 @@ package final class WorkspaceManagementModel {
     }
 
     package func setOutputLanguage(for workspace: WorkspaceRecord, to language: SummaryLanguage) async -> WorkspaceRecord? {
-        guard !isUpdatingOutputLanguage, let repository else { return nil }
+        guard !isUpdatingOutputLanguage, let database else { return nil }
         isUpdatingOutputLanguage = true
         defer { isUpdatingOutputLanguage = false }
         do {
-            guard let updated = try await repository.updateWorkspaceOutputLanguage(id: workspace.id, language: language) else { return nil }
+            guard let updated = try await WorkspaceStore(database: database).updateWorkspaceOutputLanguage(id: workspace.id, language: language)
+            else { return nil }
             if let index = workspaces.firstIndex(where: { $0.id == updated.id }) {
                 workspaces[index] = updated
             }
@@ -232,7 +233,7 @@ package final class WorkspaceManagementModel {
     package func removeWorkspace(_ workspace: WorkspaceRecord, currentWorkspaceId: UUID?, transferringTo destinationID: UUID? = nil) async -> Bool {
         guard workspace.id != currentWorkspaceId else { return false }
         guard !isRemovingWorkspace else { return false }
-        guard let repository else {
+        guard let database else {
             presentError(L10n.workspaceRemoveFailed, source: "removeWorkspace")
             return false
         }
@@ -241,9 +242,10 @@ package final class WorkspaceManagementModel {
         defer { isRemovingWorkspace = false }
         do {
             if let destinationID {
-                try await repository.transferAndDeleteWorkspace(id: workspace.id, destinationID: destinationID)
+                try await DocumentEditorModel.finishLocalSaves(databaseID: database.identity)
+                try await WorkspaceTransferStore(dbQueue: database).transferAndDeleteWorkspace(id: workspace.id, destinationID: destinationID)
             } else {
-                try await repository.deleteWorkspaceSafely(id: workspace.id)
+                try await MeetingDeletionStore(database: database).deleteWorkspace(id: workspace.id)
             }
             workspaces.removeAll(where: { $0.id == workspace.id })
             return true
@@ -262,7 +264,7 @@ package final class WorkspaceManagementModel {
         guard !name.isEmpty else { return nil }
         guard name != workspace.name || (appearance != nil && appearance != workspace.appearance) else { return workspace }
         guard !isRenamingWorkspace else { return nil }
-        guard let repository else {
+        guard let database else {
             presentError(L10n.workspaceRenameFailed, source: "renameWorkspace")
             return nil
         }
@@ -270,7 +272,11 @@ package final class WorkspaceManagementModel {
         isRenamingWorkspace = true
         defer { isRenamingWorkspace = false }
         do {
-            guard let renamedWorkspace = try await repository.updateWorkspaceName(id: workspace.id, name: name, appearance: appearance) else {
+            guard let renamedWorkspace = try await WorkspaceStore(database: database).updateWorkspaceName(
+                id: workspace.id,
+                name: name,
+                appearance: appearance
+            ) else {
                 presentError(L10n.workspaceRenameFailed, source: "renameWorkspace")
                 return nil
             }

@@ -15,9 +15,9 @@ import DahliaStorage
         @Test
         func keysetPagingCoversTenThousandEqualTimestampsWithoutGaps() throws {
             let fixture = try makePagingFixture(segmentCount: 10000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
 
-            var page = try repository.fetchTranscriptPage(
+            var page = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: 100
@@ -26,7 +26,7 @@ import DahliaStorage
 
             while page.hasEarlier {
                 let cursor = try TranscriptPageCursor(segment: #require(page.segments.first))
-                page = try repository.fetchTranscriptPage(
+                page = try MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .before(cursor),
                     limit: 100
@@ -39,7 +39,7 @@ import DahliaStorage
             #expect(loaded.map(\.id) == fixture.orderedIds)
 
             let middleCursor = TranscriptPageCursor(segment: loaded[4999])
-            let forward = try repository.fetchTranscriptPage(
+            let forward = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .after(middleCursor),
                 limit: 100
@@ -50,12 +50,12 @@ import DahliaStorage
         @Test
         func canonicalRefreshPreservesOlderWindowAndReflectsEditsAndDeletions() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId, direction: .latest, limit: TranscriptStore.initialPageSize
                 )
             )
@@ -87,12 +87,12 @@ import DahliaStorage
         @Test
         func loadEarliestReplacesLatestWindowWithTranscriptStart() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId, direction: .latest, limit: TranscriptStore.initialPageSize
                 )
             )
@@ -110,12 +110,12 @@ import DahliaStorage
         @Test
         func loadEarliestRequestedDuringInFlightPageRunsAfterIt() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId, direction: .latest, limit: TranscriptStore.initialPageSize
                 )
             )
@@ -143,12 +143,12 @@ import DahliaStorage
         @Test
         func loadEarliestKeepsLiveSegmentThatArrivesDuringQuery() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId, direction: .latest, limit: TranscriptStore.initialPageSize
                 )
             )
@@ -211,9 +211,9 @@ import DahliaStorage
                     audioSource: "mic"
                 ).insert(db)
             }
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
 
-            let latest = try repository.fetchTranscriptPage(
+            let latest = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: 2
@@ -222,7 +222,7 @@ import DahliaStorage
             #expect(latest.hasEarlier)
             #expect(!latest.hasLater)
 
-            let earlier = try repository.fetchTranscriptPage(
+            let earlier = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .before(TranscriptPageCursor(segment: #require(latest.segments.first))),
                 limit: 2
@@ -231,7 +231,7 @@ import DahliaStorage
             #expect(!earlier.hasEarlier)
             #expect(earlier.hasLater)
 
-            let all = try repository.fetchTranscriptPage(
+            let all = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: .max
@@ -243,8 +243,8 @@ import DahliaStorage
         @Test
         func storeKeepsAtMostThreeHundredConfirmedSegmentsAcrossPageShiftsAndLiveUpdates() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            let initialPage = try repository.fetchTranscriptPage(
+            let repository = fixture.database.dbQueue
+            let initialPage = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: TranscriptStore.initialPageSize
@@ -291,8 +291,8 @@ import DahliaStorage
         @Test
         func compactionReloadClearsPreviewThatCannotBeRestoredFromDatabase() async throws {
             let fixture = try makePagingFixture(segmentCount: 3)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            let initialPage = try repository.fetchTranscriptPage(
+            let repository = fixture.database.dbQueue
+            let initialPage = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: TranscriptStore.initialPageSize
@@ -353,12 +353,12 @@ import DahliaStorage
         @Test
         func compactionReloadWaitsForAnInFlightPageInsteadOfBeingDropped() async throws {
             let fixture = try makePagingFixture(segmentCount: 1000)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .latest,
                     limit: TranscriptStore.initialPageSize
@@ -391,12 +391,12 @@ import DahliaStorage
         @Test
         func latestPageMergePreservesLiveMutationThatArrivesDuringQuery() async throws {
             let fixture = try makePagingFixture(segmentCount: 3)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .latest,
                     limit: TranscriptStore.initialPageSize
@@ -430,13 +430,13 @@ import DahliaStorage
         @Test
         func latestPageMergePreservesDeferredLiveMutationThatIsNotYetPersisted() async throws {
             let fixture = try makePagingFixture(segmentCount: 3)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             let loader = TranscriptPageLoader(dbQueue: fixture.database.dbQueue)
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: loader,
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .latest,
                     limit: TranscriptStore.initialPageSize
@@ -472,12 +472,12 @@ import DahliaStorage
         @Test
         func deferredLiveTranslationIsPreservedWhenLatestPageIsOlder() async throws {
             let fixture = try makePagingFixture(segmentCount: 3)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .latest,
                     limit: TranscriptStore.initialPageSize
@@ -513,12 +513,12 @@ import DahliaStorage
         @Test
         func replacingPagingContextInvalidatesTheOldLoadingState() async throws {
             let fixture = try makePagingFixture(segmentCount: 3)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let store = TranscriptStore()
             try store.configurePaging(
                 meetingId: fixture.meetingId,
                 loader: TranscriptPageLoader(dbQueue: fixture.database.dbQueue),
-                initialPage: repository.fetchTranscriptPage(
+                initialPage: MeetingReadStore(database: repository).fetchTranscriptPage(
                     forMeetingId: fixture.meetingId,
                     direction: .latest,
                     limit: TranscriptStore.initialPageSize
@@ -553,8 +553,8 @@ import DahliaStorage
         @Test
         func fullTranscriptFormattingIncludesSegmentsOutsideTheInitialProjection() throws {
             let fixture = try makePagingFixture(segmentCount: 500)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            let page = try repository.fetchTranscriptPage(
+            let repository = fixture.database.dbQueue
+            let page = try MeetingReadStore(database: repository).fetchTranscriptPage(
                 forMeetingId: fixture.meetingId,
                 direction: .latest,
                 limit: TranscriptStore.initialPageSize

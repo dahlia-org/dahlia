@@ -373,9 +373,9 @@ package final class MeetingDetailStore {
         }
 
         do {
-            let repository = MeetingRepository(dbQueue: dbQueue)
+
             guard let (workspace, project) = try await ProjectWorkspaceService.assignMeetingProject(
-                id: meetingId, toProjectId: projectId, repository: repository
+                id: meetingId, toProjectId: projectId, database: dbQueue
             ) else { return L10n.meetingUnavailable }
             guard currentMeetingId == meetingId, currentDbQueue === dbQueue else { return L10n.meetingUnavailable }
             setExplicitProjectContext(

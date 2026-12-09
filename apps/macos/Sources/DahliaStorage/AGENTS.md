@@ -15,7 +15,7 @@ The production database is at `~/Library/Application Support/Dahlia/dahlia.sqlit
 ## Models and Access
 
 - Keep one table per `<Name>Record.swift` file, conforming to `Codable`, `FetchableRecord`, and `PersistableRecord`.
-- UI persistence goes through Domain read/write stores. `MeetingRepository` is a compatibility adapter and must not expose its database connection. Draft creation and accepted note edits use the asynchronous `MeetingWriteStore` path.
+- UI persistence goes through feature read/write stores. Parent deletion goes through `MeetingDeletionStore` so file staging, the database commit, and rollback stay coordinated. Draft creation and accepted note edits use the asynchronous `MeetingWriteStore` path.
 - Project identity and hierarchy are canonical in `projects.id` and `parentProjectId + name`. Workspace directories are
   derived Summary output locations; filesystem events must never create or restructure Project records.
 

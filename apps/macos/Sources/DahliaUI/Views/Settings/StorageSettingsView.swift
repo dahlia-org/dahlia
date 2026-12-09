@@ -17,7 +17,7 @@ package struct StorageSettingsView: View {
                     StorageLocationRow(title: google.displayName, icon: .googleLogo(resources: resources), accountID: google.id) {
                         try await ProviderAccount.google(connectionID: google.id)
                             .storageLocationDescription(
-                                repository: workspaceSettings.providerAccounts.repository(),
+                                repository: workspaceSettings.providerAccounts.settingsStore(),
                                 oauth: workspaceSettings.databricksService
                             )
                     }
@@ -26,7 +26,7 @@ package struct StorageSettingsView: View {
                     StorageLocationRow(title: connection.displayName, icon: .databricksLogo(resources: resources), accountID: connection.id) {
                         try await ProviderAccount.databricks(connectionID: connection.id)
                             .storageLocationDescription(
-                                repository: workspaceSettings.providerAccounts.repository(),
+                                repository: workspaceSettings.providerAccounts.settingsStore(),
                                 oauth: workspaceSettings.databricksService
                             )
                     } unset: {
@@ -34,7 +34,7 @@ package struct StorageSettingsView: View {
                             navigation.editDatabricksCatalogSchema(
                                 for: connection,
                                 oauth: workspaceSettings.databricksService,
-                                repository: try? workspaceSettings.providerAccounts.repository()
+                                repository: try? workspaceSettings.providerAccounts.settingsStore()
                             )
                         }
                         .buttonStyle(.dahlia())

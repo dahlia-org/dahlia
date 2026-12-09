@@ -103,7 +103,7 @@ import GRDB
 
         private static func makeContext() throws -> Context {
             let manager = try AppDatabaseManager(path: ":memory:")
-            let repo = MeetingRepository(dbQueue: manager.dbQueue)
+            let repo = manager.dbQueue
             let workspaceURL = URL.temporaryDirectory.appending(path: "dahlia-summary-reload-\(UUID.v7().uuidString)")
             try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
 
@@ -114,7 +114,7 @@ import GRDB
                 createdAt: Date(),
                 lastOpenedAt: Date()
             )
-            try repo.insertWorkspace(workspace)
+            try WorkspaceStore(database: repo).insertWorkspace(workspace)
             let meeting = MeetingRecord(
                 id: .v7(),
                 workspaceId: workspace.id,

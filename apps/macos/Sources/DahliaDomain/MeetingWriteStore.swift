@@ -58,8 +58,8 @@ package struct MeetingWriteStore: Sendable {
         }
     }
 
-    package func renameMeeting(id: UUID, newName: String) throws {
-        try database.write { db in
+    package func renameMeeting(id: UUID, newName: String) async throws {
+        try await database.write { db in
             if var record = try MeetingRecord.fetchOne(db, key: id) {
                 record.name = newName
                 record.updatedAt = .now
@@ -68,8 +68,8 @@ package struct MeetingWriteStore: Sendable {
         }
     }
 
-    package func addTag(name: String, toMeetingId meetingId: UUID, colorHex: String) throws {
-        try database.write { db in
+    package func addTag(name: String, toMeetingId meetingId: UUID, colorHex: String) async throws {
+        try await database.write { db in
             let tagId: Int64
             if let existing = try TagRecord.filter(Column("name") == name).fetchOne(db) {
                 guard let existingId = existing.id else { return }
@@ -86,8 +86,8 @@ package struct MeetingWriteStore: Sendable {
         }
     }
 
-    package func removeTag(name: String, fromMeetingId meetingId: UUID) throws {
-        try database.write { db in
+    package func removeTag(name: String, fromMeetingId meetingId: UUID) async throws {
+        try await database.write { db in
             guard let tag = try TagRecord.filter(Column("name") == name).fetchOne(db),
                   let tagId = tag.id else { return }
             _ = try MeetingTagRecord

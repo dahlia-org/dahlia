@@ -29,7 +29,7 @@ import GRDB
                 flags: [renameFlag, renameFlag]
             )
 
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .workspace
             )
@@ -64,8 +64,8 @@ import GRDB
                 flags: Array(repeating: renameFlag, count: 4)
             )
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: second.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: second.id) == nil)
         }
 
         @Test
@@ -105,7 +105,8 @@ import GRDB
                 flags: [renameFlag, renameFlag]
             )
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == "Project/Renamed.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == "Project/Renamed.md")
         }
 
         @Test
@@ -135,7 +136,7 @@ import GRDB
                 flags: [renameFlag, renameFlag]
             )
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
             #expect(FileManager.default.fileExists(atPath: unsafeURL.path))
         }
 
@@ -155,8 +156,8 @@ import GRDB
                 flags: [renameFlag, renameFlag]
             )
 
-            let fetchedProject = try context.repository.fetchProject(id: context.project.id)
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let fetchedProject = try ProjectStore(dbQueue: context.repository).fetchProject(id: context.project.id)
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: context.meeting.id,
                 type: .workspace
             )
@@ -173,7 +174,7 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: context.workspaceURL) }
             let secondProjectURL = context.workspaceURL.appending(path: "Second", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: secondProjectURL, withIntermediateDirectories: false)
-            let secondProject = try context.repository.fetchOrCreateProject(
+            let secondProject = try ProjectOperationsStore(dbQueue: context.repository).fetchOrCreateProject(
                 name: "Second",
                 workspaceId: context.project.workspaceId
             )
@@ -199,10 +200,10 @@ import GRDB
                 flags: Array(repeating: renameFlag, count: 4)
             )
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: second.id) == nil)
-            #expect(try context.repository.fetchProject(id: context.project.id)?.path == "First")
-            #expect(try context.repository.fetchProject(id: secondProject.id)?.path == "Second")
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: second.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: context.project.id)?.path == "First")
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: secondProject.id)?.path == "Second")
         }
 
         @Test
@@ -221,8 +222,8 @@ import GRDB
                 ]
             )
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
-            #expect(try context.repository.fetchProject(id: context.project.id)?.name == "Project")
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: context.meeting.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: context.project.id)?.name == "Project")
         }
 
         private func makeContext(
@@ -238,7 +239,7 @@ import GRDB
             )
 
             let manager = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: manager.dbQueue)
+            let repository = manager.dbQueue
             let workspace = WorkspaceRecord(
                 id: .v7(),
                 path: workspaceURL.path,
@@ -246,8 +247,8 @@ import GRDB
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try repository.insertWorkspace(workspace)
-            let project = try repository.fetchOrCreateProject(name: projectName, workspaceId: workspace.id)
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
+            let project = try ProjectOperationsStore(dbQueue: repository).fetchOrCreateProject(name: projectName, workspaceId: workspace.id)
             let meeting = MeetingRecord(
                 id: .v7(),
                 workspaceId: workspace.id,
@@ -259,7 +260,7 @@ import GRDB
             try manager.dbQueue.write { db in
                 try meeting.insert(db)
             }
-            try repository.upsertSummary(
+            try MeetingWriteStore(database: repository).upsertSummary(
                 SummaryContent(
                     meetingId: meeting.id,
                     title: "Summary",
@@ -267,7 +268,7 @@ import GRDB
                     createdAt: .now
                 )
             )
-            try repository.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: repository).updateSummaryWorkspaceRelativePath(
                 forMeetingId: meeting.id,
                 relativePath: summaryRelativePath
             )
@@ -290,7 +291,7 @@ import GRDB
         private func insertMeeting(
             project: ProjectRecord,
             summaryRelativePath: String,
-            repository: MeetingRepository,
+            repository: any WriteDatabase,
             database: AppDatabaseManager
         ) throws -> MeetingRecord {
             let meeting = MeetingRecord(
@@ -304,7 +305,7 @@ import GRDB
             try database.dbQueue.write { db in
                 try meeting.insert(db)
             }
-            try repository.upsertSummary(
+            try MeetingWriteStore(database: repository).upsertSummary(
                 SummaryContent(
                     meetingId: meeting.id,
                     title: "Summary",
@@ -312,7 +313,7 @@ import GRDB
                     createdAt: .now
                 )
             )
-            try repository.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: repository).updateSummaryWorkspaceRelativePath(
                 forMeetingId: meeting.id,
                 relativePath: summaryRelativePath
             )
@@ -322,7 +323,7 @@ import GRDB
         private struct TestContext {
             let workspaceURL: URL
             let database: AppDatabaseManager
-            let repository: MeetingRepository
+            let repository: any WriteDatabase
             let project: ProjectRecord
             let meeting: MeetingRecord
             let syncService: SummaryExportFileWatcher

@@ -626,7 +626,7 @@ import os
         @Test
         func deletingWorkspaceCascadesThroughNestedProjects() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let workspace = WorkspaceRecord(
                 id: .v7(),
                 path: "/tmp/nested-project-workspace",
@@ -634,15 +634,15 @@ import os
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try repository.insertWorkspace(workspace)
-            let root = try repository.createProject(
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
+            let root = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: nil,
                 name: "Root",
                 description: "",
                 projectType: .customer
             )
-            _ = try repository.createProject(
+            _ = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: root.id,
                 name: "Child",
@@ -650,7 +650,7 @@ import os
                 projectType: nil
             )
 
-            try await repository.deleteWorkspace(id: workspace.id)
+            try await MeetingDeletionStore(database: repository).deleteWorkspace(id: workspace.id)
 
             let counts = try await database.dbQueue.read { db in
                 try (
@@ -665,7 +665,7 @@ import os
         @Test
         func databaseBoundaryEnforcesOneSubprojectLevel() throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let workspace = WorkspaceRecord(
                 id: .v7(),
                 path: "/tmp/project-depth-boundary",
@@ -673,15 +673,15 @@ import os
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try repository.insertWorkspace(workspace)
-            let root = try repository.createProject(
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
+            let root = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: nil,
                 name: "Root",
                 description: "",
                 projectType: .customer
             )
-            let child = try repository.createProject(
+            let child = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: root.id,
                 name: "Child",
@@ -689,7 +689,7 @@ import os
                 projectType: nil
             )
             #expect(throws: ProjectWorkspaceError.typeOwnedByRoot) {
-                try repository.createProject(
+                try ProjectStore(dbQueue: repository).createProject(
                     workspaceId: workspace.id,
                     parentProjectId: root.id,
                     name: "Typed child",
@@ -697,7 +697,7 @@ import os
                     projectType: .personal
                 )
             }
-            let destination = try repository.createProject(
+            let destination = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: nil,
                 name: "Destination",
@@ -725,7 +725,7 @@ import os
                     )
                 }
             }
-            let childlessRoot = try repository.createProject(
+            let childlessRoot = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: workspace.id,
                 parentProjectId: nil,
                 name: "Childless",
@@ -738,13 +738,13 @@ import os
                     arguments: [destination.id, childlessRoot.id]
                 )
             }
-            #expect(try repository.fetchProject(id: childlessRoot.id)?.parentProjectId == destination.id)
+            #expect(try ProjectStore(dbQueue: repository).fetchProject(id: childlessRoot.id)?.parentProjectId == destination.id)
         }
 
         @Test
         func databaseBoundaryRejectsInvalidProjectParentsAndAllowsDuplicateRoots() throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let firstWorkspace = WorkspaceRecord(
                 id: .v7(),
                 path: "/tmp/project-parent-boundary",
@@ -759,16 +759,16 @@ import os
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try repository.insertWorkspace(firstWorkspace)
-            try repository.insertWorkspace(secondWorkspace)
-            let root = try repository.createProject(
+            try WorkspaceStore(database: repository).insertWorkspace(firstWorkspace)
+            try WorkspaceStore(database: repository).insertWorkspace(secondWorkspace)
+            let root = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: firstWorkspace.id,
                 parentProjectId: nil,
                 name: "Root",
                 description: "",
                 projectType: .customer
             )
-            let otherRoot = try repository.createProject(
+            let otherRoot = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: secondWorkspace.id,
                 parentProjectId: nil,
                 name: "Other root",
@@ -792,7 +792,7 @@ import os
                     )
                 }
             }
-            let duplicate = try repository.createProject(
+            let duplicate = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: firstWorkspace.id,
                 parentProjectId: nil,
                 name: "root",

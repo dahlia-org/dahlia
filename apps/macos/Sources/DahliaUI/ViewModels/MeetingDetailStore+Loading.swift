@@ -83,14 +83,15 @@ package extension MeetingDetailStore {
         dbQueue: any WriteDatabase,
         workspaceURL: URL?
     ) async throws -> LoadedMeetingData {
-        let repo = MeetingRepository(dbQueue: dbQueue)
-        let detail = try repo.fetchMeetingDetail(id: meetingId)
+
+        let detail = try MeetingReadStore(database: dbQueue).fetchMeetingDetail(id: meetingId)
         let recordingSessions = detail.recordingSessions.map(RecordingSessionTimeline.init)
-        let initialTranscriptPage = try [.ready, .stale, .empty].contains(detail.transcriptContent.state) ? repo.fetchTranscriptPage(
-            forMeetingId: meetingId,
-            direction: .latest,
-            limit: TranscriptStore.initialPageSize
-        ) : TranscriptWindow(segments: [], hasEarlier: false, hasLater: false)
+        let initialTranscriptPage = try [.ready, .stale, .empty].contains(detail.transcriptContent.state) ? MeetingReadStore(database: dbQueue)
+            .fetchTranscriptPage(
+                forMeetingId: meetingId,
+                direction: .latest,
+                limit: TranscriptStore.initialPageSize
+            ) : TranscriptWindow(segments: [], hasEarlier: false, hasLater: false)
         let workspaceExport = detail.summaryExports.first(where: { $0.type == .workspace })
         let googleDocsExport = detail.summaryExports.first(where: { $0.type == .googleDocs })
 

@@ -33,9 +33,12 @@ import DahliaStorage
                         .execute(sql: "CREATE TEMP TRIGGER fail_artifact_transfer BEFORE DELETE ON workspaces BEGIN SELECT RAISE(ABORT, 'test'); END")
                 }
             }
-            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
+            let repository = fixture.manager.dbQueue
             do {
-                try await repository.transferAndDeleteWorkspace(id: fixture.workspaceA, destinationID: fixture.workspaceB)
+                try await WorkspaceTransferStore(dbQueue: repository).transferAndDeleteWorkspace(
+                    id: fixture.workspaceA,
+                    destinationID: fixture.workspaceB
+                )
                 #expect(!rollsBack)
             } catch {
                 #expect(rollsBack)
@@ -72,7 +75,7 @@ import DahliaStorage
                 }
             }
             do {
-                try await MeetingRepository(dbQueue: database.dbQueue).transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
+                try await WorkspaceTransferStore(dbQueue: database.dbQueue).transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
                 #expect(!rollsBack)
             } catch {
                 #expect(rollsBack)
@@ -216,7 +219,7 @@ import DahliaStorage
         func transferClearsOnlySourceRelativeExportsAtomically(rollsBack: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let queue = database.dbQueue
-            let repository = MeetingRepository(dbQueue: queue)
+            let repository = queue
             try await Task.detached {
                 let folder = FileManager.default.temporaryDirectory.appending(path: UUID.v7().uuidString)
                 defer { try? FileManager.default.removeItem(at: folder) }
@@ -262,7 +265,7 @@ import DahliaStorage
                     }
                 }
                 do {
-                    try await repository.transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
+                    try await WorkspaceTransferStore(dbQueue: repository).transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
                     #expect(!rollsBack)
                 } catch {
                     #expect(rollsBack)
@@ -279,7 +282,7 @@ import DahliaStorage
                 }
                 if !rollsBack {
                     #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
-                        try repository.updateSummaryWorkspaceRelativePath(
+                        try MeetingWriteStore(database: repository).updateSummaryWorkspaceRelativePath(
                             forMeetingId: first.id, relativePath: "review.md", expectedWorkspaceID: source.id
                         )
                     }
@@ -312,7 +315,7 @@ import DahliaStorage
         func transferRejectsActiveExportAndSucceedsAfterItFinishes() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let queue = database.dbQueue
-            let repository = MeetingRepository(dbQueue: queue)
+            let repository = queue
             try await Task.detached {
                 let folder = FileManager.default.temporaryDirectory.appending(path: UUID.v7().uuidString)
                 defer { try? FileManager.default.removeItem(at: folder) }
@@ -337,7 +340,7 @@ import DahliaStorage
                 var events = held.stream.makeAsyncIterator()
                 _ = await events.next()
                 do {
-                    try await repository.transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
+                    try await WorkspaceTransferStore(dbQueue: repository).transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
                     Issue.record("Transfer must not race an active export")
                 } catch {
                     #expect(error as? ProjectWorkspaceError == .workspaceBusy)
@@ -348,7 +351,7 @@ import DahliaStorage
                     #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.workspaceId == source.id)
                     #expect(try WorkspaceRecord.fetchOne(db, key: source.id) != nil)
                 }
-                try await repository.transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
+                try await WorkspaceTransferStore(dbQueue: repository).transferAndDeleteWorkspace(id: source.id, destinationID: destination.id)
                 try await queue.read { (db: Database) throws in
                     #expect(try MeetingRecord.fetchOne(db, key: meeting.id)?.workspaceId == destination.id)
                     #expect(try WorkspaceRecord.fetchOne(db, key: source.id) == nil)

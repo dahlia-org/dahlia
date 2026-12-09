@@ -10,7 +10,7 @@ package enum SettingsModalDestination {
     case memory(model: AgentLearningSettingsModel, target: String, content: String, onSave: (String) -> Void)
     case skillDetail(ChatSlashCommand)
     case skillEditor(name: String, onSaved: () -> Void)
-    case catalogSchema(connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: MeetingRepository?)
+    case catalogSchema(connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: ProviderAccountSettingsStore?)
     case providerRegistration(
         model: AgentMCPSettingsModel,
         subscriptions: [PiSubscriptionController],

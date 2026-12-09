@@ -205,7 +205,7 @@ package final class WorkspaceAISettingsModel {
         )
         snapshot(for: created.id).applyAISettings(to: &created)
         do {
-            return try await MeetingRepository(dbQueue: dbQueue).accountWorkspace(creating: created)
+            return try await WorkspaceStore(database: dbQueue).accountWorkspace(creating: created)
         } catch {
             errorMessage = error.localizedDescription
             return nil
@@ -214,7 +214,7 @@ package final class WorkspaceAISettingsModel {
 
     package func inheritLocalAccountSettings(from dbQueue: any WriteDatabase) async throws {
         guard !setupPreferences.hasMigratedLocalAccountAISettings else { return }
-        let previousWorkspace = try await MeetingRepository(dbQueue: dbQueue).fetchLatestLocalAccountWorkspace()
+        let previousWorkspace = try await WorkspaceStore(database: dbQueue).fetchLatestLocalAccountWorkspace()
         isApplying = true
         if let previousWorkspace, previousWorkspace.aiSettingsBackfilled {
             localProvider = previousWorkspace.localProvider
@@ -269,7 +269,7 @@ package final class WorkspaceAISettingsModel {
         let activationIsCurrent = activationIsCurrent
         persistenceGeneration += 1
         let persistence = persistenceGeneration
-        let saved = try await MeetingRepository(dbQueue: dbQueue).updateWorkspaceOutputLanguage(
+        let saved = try await WorkspaceStore(database: dbQueue).updateWorkspaceOutputLanguage(
             id: target, language: language, expected: expected,
             isCurrent: { activationIsCurrent.withLock { $0 } }
         )
@@ -341,7 +341,7 @@ package final class WorkspaceAISettingsModel {
             await previousTask?.value
             guard !Task.isCancelled else { return }
             do {
-                let workspace = try await MeetingRepository(dbQueue: dbQueue).updateWorkspaceAISettings(snapshot)
+                let workspace = try await WorkspaceStore(database: dbQueue).updateWorkspaceAISettings(snapshot)
                 guard let self,
                       self.activationGeneration == generation,
                       self.workspaceID == snapshot.workspaceID,

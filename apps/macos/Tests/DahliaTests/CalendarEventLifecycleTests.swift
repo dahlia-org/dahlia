@@ -59,8 +59,8 @@ import GRDB
                 try insertMeeting(id: meetingId, workspaceId: workspace.id, createdAt: createdAt, key: key, in: db)
             }
 
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
-            let resolvedMeetingId = try repository.resolveMeetingIdForCalendarEvent(
+            let repository = database.dbQueue
+            let resolvedMeetingId = try MeetingWriteStore(database: repository).resolveMeetingIdForCalendarEvent(
                 googleEvent,
                 workspaceId: workspace.id,
                 observedAt: createdAt.addingTimeInterval(60)

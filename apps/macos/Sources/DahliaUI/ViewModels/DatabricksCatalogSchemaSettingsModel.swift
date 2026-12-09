@@ -18,7 +18,7 @@ package final class DatabricksCatalogSchemaSettingsModel {
     package private(set) var errorMessage: String?
     package private(set) var createdSchema: String?
     private let connectionID: UUID
-    private let repository: MeetingRepository?
+    private let repository: ProviderAccountSettingsStore?
     package private(set) var savedLocation: DatabricksCatalogSchema?
     package private(set) var isSaving = false
     private let makeClient: @Sendable () async throws -> any DatabricksUnityCatalogProviding
@@ -27,7 +27,7 @@ package final class DatabricksCatalogSchemaSettingsModel {
 
     package init(
         connection: DatabricksConnection,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         oauth: DatabricksOAuthService = .browser(),
         makeClient: (@Sendable () async throws -> any DatabricksUnityCatalogProviding)? = nil
     ) {

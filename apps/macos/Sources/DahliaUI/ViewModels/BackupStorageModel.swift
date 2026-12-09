@@ -9,7 +9,7 @@ package extension ProviderAccount {
     @MainActor
     func storage(
         resources: ResourceLocator = .unavailable,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         preferences: PreferencesStore? = nil,
         oauth: DatabricksOAuthService = .browser()
     ) async throws -> (any ProviderStorage)? {
@@ -42,14 +42,20 @@ package extension ProviderAccount {
 package extension ProviderAccount {
     /// Where the account keeps backups, for display. Nil while a Databricks connection has no catalog and schema.
     @MainActor
-    func backupLocationDescription(repository: MeetingRepository? = nil, oauth: DatabricksOAuthService = .browser()) async throws -> String? {
+    func backupLocationDescription(
+        repository: ProviderAccountSettingsStore? = nil,
+        oauth: DatabricksOAuthService = .browser()
+    ) async throws -> String? {
         try await storageLocationDescription(repository: repository, oauth: oauth).map { "\($0)/\(BackupStorageDestination.directory)" }
     }
 
     /// The Drive folder or volume that holds Dahlia's files, for display. Nil while a Databricks connection has no
     /// catalog and schema. Without the network, the Databricks volume shows its name pattern instead of the user's ID.
     @MainActor
-    func storageLocationDescription(repository: MeetingRepository? = nil, oauth: DatabricksOAuthService = .browser()) async throws -> String? {
+    func storageLocationDescription(
+        repository: ProviderAccountSettingsStore? = nil,
+        oauth: DatabricksOAuthService = .browser()
+    ) async throws -> String? {
         switch self {
         case let .google(id):
             return try await L10n.storageGoogleDrivePath(GoogleDriveStorageLocation.load(accountID: id, repository: repository).folderName)
@@ -91,7 +97,7 @@ package final class BackupStorageModel {
     package private(set) var errorMessage: String?
     package let oauth: DatabricksOAuthService
     private let preferences: PreferencesAccess
-    package let repository: MeetingRepository?
+    package let repository: ProviderAccountSettingsStore?
     private let makeStorage: @MainActor (ProviderAccount) async throws -> (any ProviderStorage)?
     private var storage: (any ProviderStorage)?
     private var revision = 0
@@ -107,7 +113,7 @@ package final class BackupStorageModel {
     package init(
         resources: ResourceLocator = .unavailable,
         defaults: UserDefaults? = nil,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         oauth: DatabricksOAuthService = .browser(),
         providerChangeNotifications: [Notification.Name] = [GoogleProviderAccount.didChange, .databricksConnectionDidChange],
         makeStorage: (@MainActor (ProviderAccount) async throws -> (any ProviderStorage)?)? = nil

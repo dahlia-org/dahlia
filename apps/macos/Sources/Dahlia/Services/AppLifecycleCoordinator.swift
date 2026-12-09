@@ -165,11 +165,9 @@ final class AppLifecycleCoordinator {
             .init(name: "systemRunRetention", everyTicks: 24 * 60, firstTick: 2) { [chat] in await chat.learning.pruneSystemRuns() },
             .init(name: "alwaysOn", everyTicks: 1, firstTick: 1) { [chat] in await chat.orchestrator.drainAlwaysOn() },
         ])
-        await measure("ConfigureRuntimeContext") { await runtimeContext.configure(dbQueue: db.dataStore) }
         do {
             try await workspaceAISettings.inheritLocalAccountSettings(from: db.dataStore)
-            try await MeetingRepository(dbQueue: db.dataStore)
-                .backfillWorkspaceAISettings(WorkspaceAISettingsLegacyValues(settings: settings))
+            try await WorkspaceStore(database: db.dataStore).backfillWorkspaceAISettings(WorkspaceAISettingsLegacyValues(settings: settings))
             try await workspaceAISettings.inheritAccountInferenceSettings(from: db.dataStore)
         } catch {
             ErrorReportingService.capture(error, context: ["source": "workspaceAISettingsBackfill"])

@@ -13,11 +13,11 @@ package extension SidebarViewModel {
 
     func createInstruction() async -> InstructionRecord? {
         guard let workspace = currentWorkspace,
-              let meetingRepository else { return nil }
+              let dbQueue else { return nil }
 
         let workspaceID = currentWorkspace?.id
         do {
-            let instruction = try await meetingRepository.createInstruction(
+            let instruction = try await InstructionStore(database: dbQueue).createInstruction(
                 workspaceId: workspace.id,
                 name: nextInstructionName(),
                 content: AppPreferences.defaultSummaryPrompt
@@ -34,11 +34,11 @@ package extension SidebarViewModel {
 
     func updateInstruction(id: UUID, name: String, content: String) async {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
+        guard !trimmedName.isEmpty, let dbQueue else { return }
 
         let workspaceID = currentWorkspace?.id
         do {
-            try await meetingRepository?.updateInstruction(id: id, name: trimmedName, content: content)
+            try await InstructionStore(database: dbQueue).updateInstruction(id: id, name: trimmedName, content: content)
         } catch {
             guard currentWorkspace?.id == workspaceID else { return }
             lastError = error.localizedDescription
@@ -46,9 +46,10 @@ package extension SidebarViewModel {
     }
 
     func deleteInstruction(id: UUID) async {
+        guard let dbQueue else { return }
         let workspaceID = currentWorkspace?.id
         do {
-            try await meetingRepository?.deleteInstruction(id: id)
+            try await InstructionStore(database: dbQueue).deleteInstruction(id: id)
             guard currentWorkspace?.id == workspaceID else { return }
             if selectedInstruction?.id == id {
                 selectedInstruction = nil

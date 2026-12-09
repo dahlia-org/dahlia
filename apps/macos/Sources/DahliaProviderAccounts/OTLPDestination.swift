@@ -129,7 +129,7 @@ package extension ProviderAccount {
     /// The account's OTLP destination; Databricks creates its tables the first time. Nil when it receives none.
     func otlpDestination(
         session: URLSession = .shared,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         oauth: DatabricksOAuthService
     ) async throws -> OTLPDestination? {
         switch self {

@@ -5,7 +5,6 @@ import DahliaProviderAccounts
 import Foundation
 
 package actor PiRuntimeContextCoordinator {
-    private var repository: MeetingRepository?
     private let agentLocator: PiAgentDirectoryLocator
     private let databricksClient: DatabricksOAuthService
     private let service: PiRuntimeService
@@ -30,10 +29,6 @@ package actor PiRuntimeContextCoordinator {
         self.contextStore = contextStore ?? service.contextStore
         self.refreshTracing = refreshTracing
         self.refreshChats = refreshChats
-    }
-
-    package func configure(dbQueue: any WriteDatabase) {
-        repository = MeetingRepository(dbQueue: dbQueue)
     }
 
     /// Writes Pi's configuration for the app's account once; later calls return at once.

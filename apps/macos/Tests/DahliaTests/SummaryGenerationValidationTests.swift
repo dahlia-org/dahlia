@@ -54,7 +54,7 @@ import Foundation
                 title: "Saved summary",
                 sections: [.init(id: .v7(), heading: "Decisions", blocks: [.paragraph("Keep this decision")])]
             )
-            try MeetingRepository(dbQueue: fixture.database.dbQueue).upsertSummary(SummaryContent(
+            try MeetingWriteStore(database: fixture.database.dbQueue).upsertSummary(SummaryContent(
                 meetingId: fixture.first.id, title: original.title, document: original.databaseJSONString(), createdAt: .now
             ))
             var calls = 0

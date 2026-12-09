@@ -166,7 +166,6 @@ struct PiRuntimeContextTests {
     func activationRemovesTheRetiredDahliaServerProvider() async throws {
         let pi = TestPiRuntime { _ in TestPiTransport() }
         defer { try? FileManager.default.removeItem(at: pi.rootURL) }
-        let database = try AppDatabaseManager(path: ":memory:")
         let locator = PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL)
         let coordinator = PiRuntimeContextCoordinator(
             agentLocator: locator,
@@ -178,7 +177,6 @@ struct PiRuntimeContextTests {
             service: pi.service,
             contextStore: pi.contextStore
         )
-        await coordinator.configure(dbQueue: database.dataStore)
         let modelsURL = try locator.agentURL().appending(path: "models.json")
         try FileManager.default.createDirectory(at: modelsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"{"providers":{"dahlia":{"baseUrl":"https://offline.dahlia.test/api/v1","models":[{"id":"kept"}]}}}"#.utf8)

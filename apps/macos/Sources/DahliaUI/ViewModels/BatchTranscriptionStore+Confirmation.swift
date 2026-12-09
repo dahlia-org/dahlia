@@ -352,8 +352,11 @@ package extension BatchTranscriptionStore {
               let dbQueue = currentDbQueue else { return }
         Task {
             do {
-                let repository = MeetingRepository(dbQueue: dbQueue)
-                guard try await repository.discardFailedBatchSessionSafely(id: sessionId) else { return }
+
+                guard try await BatchTranscriptionDiscardService.discardFailedSessionSafely(
+                    id: sessionId,
+                    metadata: RecordingAudioMetadataStore(database: dbQueue)
+                ) else { return }
                 removePendingBatchSummaryFlow(for: sessionId, removesJobFromDisplay: false)
                 batchSummaryContextsBySessionId.removeValue(forKey: sessionId)
                 try refreshBatchTranscriptionState(meetingId: meetingId, dbQueue: dbQueue)

@@ -1,7 +1,7 @@
 import Foundation
 
 package extension DatabricksCatalogSchema {
-    static func load(connectionID: UUID, repository: MeetingRepository? = nil) async throws -> Self? {
+    static func load(connectionID: UUID, repository: ProviderAccountSettingsStore? = nil) async throws -> Self? {
         guard let repository else { throw ProviderStorageError.authorizationRequired }
         return try await repository.fetchProviderAccountSettings(id: connectionID).catalogSchema
     }
@@ -9,7 +9,7 @@ package extension DatabricksCatalogSchema {
     static func save(
         _ location: Self?,
         connectionID: UUID,
-        repository: MeetingRepository? = nil,
+        repository: ProviderAccountSettingsStore? = nil,
         validate: @escaping @Sendable () throws -> Void = {}
     ) async throws {
         guard let repository else { throw ProviderStorageError.authorizationRequired }

@@ -166,7 +166,7 @@ import GRDB
             try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             try #require(viewModel.summaries.summaryGenerationJobs.first?.hasFailure == true)
             if deletesMeeting {
-                try await MeetingRepository(dbQueue: dbQueue).deleteMeetingsSafely(
+                try await MeetingDeletionStore(database: dbQueue).deleteMeetings(
                     ids: [fixture.first.id], managedRootURL: fixture.workspaceURL
                 )
             } else {

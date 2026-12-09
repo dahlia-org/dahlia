@@ -140,7 +140,7 @@ import Synchronization
             let unassigned = try queue.read { db in
                 try SearchQueryService.fetchMeetingProjectPage(key: .unassigned, workspaceId: workspace.id, after: nil, limit: 50, in: db)
             }
-            _ = try MeetingRepository(dbQueue: queue).fetchSummaryScreenshots(forMeetingId: meetingID)
+            _ = try MeetingReadStore(database: queue).fetchSummaryScreenshots(forMeetingId: meetingID)
             try queue.writeWithoutTransaction { $0.trace(nil) }
             #expect(page.items.isEmpty)
             #expect(unassigned.items.map(\.meetingId) == [meetingID])

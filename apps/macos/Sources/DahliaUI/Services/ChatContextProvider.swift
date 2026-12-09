@@ -58,8 +58,8 @@ package final class ChatContextProvider: ChatContextProviding {
     }
 
     package static func meetingContext(for target: ChatMeetingTarget) async throws -> ChatContext {
-        let repository = MeetingRepository(dbQueue: target.dbQueue)
-        let detail = try await repository.fetchChatContext(id: target.meetingID)
+
+        let detail = try await MeetingReadStore(database: target.dbQueue).fetchChatContext(id: target.meetingID)
         guard let meeting = detail.meeting,
               meeting.workspaceId == target.workspaceID else {
             throw ChatContextError.selectedMeetingUnavailable

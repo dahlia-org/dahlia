@@ -165,9 +165,8 @@ package final class MeetingLaunchCoordinator {
         guard isAppReady(), let dbQueue = sidebarViewModel.dbQueue,
               let workspace = sidebarViewModel.currentWorkspace else { return }
 
-        let repository = MeetingRepository(dbQueue: dbQueue)
         do {
-            if let existingMeetingId = try repository.resolveMeetingIdForCalendarEvent(
+            if let existingMeetingId = try MeetingWriteStore(database: dbQueue).resolveMeetingIdForCalendarEvent(
                 event,
                 workspaceId: workspace.id
             ) {
@@ -307,9 +306,8 @@ package final class MeetingLaunchCoordinator {
             return false
         }
 
-        let repository = MeetingRepository(dbQueue: dbQueue)
         do {
-            if let existingMeetingId = try repository.resolveMeetingIdForCalendarEvent(
+            if let existingMeetingId = try MeetingWriteStore(database: dbQueue).resolveMeetingIdForCalendarEvent(
                 event,
                 workspaceId: workspace.id
             ) {

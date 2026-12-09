@@ -121,10 +121,10 @@ package extension SummaryWorkflowStore {
               let dbQueue = currentDbQueue else { return false }
         let workspaceURL = currentWorkspaceURL
         saveNoteImmediately()
-        let repo = MeetingRepository(dbQueue: dbQueue)
-        let meetingName = (try? repo.fetchMeeting(id: meetingId)?.name.nilIfBlank)
+
+        let meetingName = (try? MeetingReadStore(database: dbQueue).fetchMeeting(id: meetingId)?.name.nilIfBlank)
             ?? L10n.newMeeting
-        let project = try? currentProjectId.flatMap(repo.fetchProject(id:))
+        let project = try? currentProjectId.flatMap(ProjectStore(dbQueue: dbQueue).fetchProject(id:))
         let request = SummaryGenerationRequest(
             meetingId: meetingId,
             meetingName: meetingName,
@@ -233,7 +233,7 @@ package extension SummaryWorkflowStore {
         meetingId: UUID,
         dbQueue: any WriteDatabase
     ) {
-        let meetingName = (try? MeetingRepository(dbQueue: dbQueue).fetchMeeting(id: meetingId)?.name.nilIfBlank)
+        let meetingName = (try? MeetingReadStore(database: dbQueue).fetchMeeting(id: meetingId)?.name.nilIfBlank)
             ?? L10n.newMeeting
         let job = SummaryGenerationJob(meetingId: meetingId, meetingName: meetingName)
         job.progress.summaryGeneration = .failed(message)

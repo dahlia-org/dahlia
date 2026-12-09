@@ -4,7 +4,7 @@ import SwiftUI
 
 package struct DatabricksCatalogSchemaLabel: View {
     package let connectionID: UUID
-    package let repository: MeetingRepository?
+    package let repository: ProviderAccountSettingsStore?
     @State private var value: DatabricksCatalogSchema?
     @State private var isLoaded = false
     @State private var errorMessage: String?

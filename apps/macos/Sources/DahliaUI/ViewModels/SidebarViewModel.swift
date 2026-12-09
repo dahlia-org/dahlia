@@ -1,5 +1,6 @@
 import DahliaDomain
 import DahliaFoundation
+import DahliaRecordingWorkflow
 import Foundation
 import Observation
 
@@ -102,7 +103,6 @@ package final class SidebarViewModel {
     package var currentWorkspace: WorkspaceRecord? { settings.currentWorkspace }
     package var dbQueue: (any WriteDatabase)? { appDatabase?.dataStore }
 
-    @ObservationIgnored var meetingRepository: MeetingRepository?
     @ObservationIgnored var projectWorkspaceService: ProjectWorkspaceService?
     @ObservationIgnored private var fileWatcher: TranscriptFileWatcher?
     @ObservationIgnored var meetingListObservation: StoreObservationToken?
@@ -149,9 +149,10 @@ package final class SidebarViewModel {
         mainWindowNavigation: MainWindowNavigation? = nil,
         settings: AppSettings = AppSettings(),
         unprocessedRecordingDiscarder: @escaping UnprocessedRecordingDiscarder = { dbQueue, sessionId, workspaceId in
-            try await MeetingRepository(dbQueue: dbQueue).discardUnprocessedBatchSessionSafely(
+            try await BatchTranscriptionDiscardService.discardUnprocessedSessionSafely(
                 id: sessionId,
-                expectedWorkspaceId: workspaceId
+                expectedWorkspaceId: workspaceId,
+                metadata: RecordingAudioMetadataStore(database: dbQueue)
             )
         }
     ) {
@@ -167,9 +168,8 @@ package final class SidebarViewModel {
 
     package func refreshCurrentWorkspaceFilesystemServices(_ workspace: WorkspaceRecord) {
         guard currentWorkspace?.id == workspace.id,
-              let dbQueue,
-              let meetingRepository else { return }
-        projectWorkspaceService = ProjectWorkspaceService(repository: meetingRepository, workspace: workspace)
+              let dbQueue else { return }
+        projectWorkspaceService = ProjectWorkspaceService(database: dbQueue, workspace: workspace)
         summaryExportFileWatcher?.stopMonitoring()
         fileWatcher?.stopMonitoring()
         summaryExportFileWatcher = nil
@@ -187,7 +187,6 @@ package final class SidebarViewModel {
     /// 呼び出し前に設定の currentWorkspace を設定しておくこと。
     package func setAppDatabase(_ database: AppDatabaseManager?) {
         appDatabase = database
-        meetingRepository = database.map { MeetingRepository(dbQueue: $0.dataStore) }
         projectWorkspaceService = nil
 
         stopWorkspaceObservations()
@@ -211,9 +210,7 @@ package final class SidebarViewModel {
         }
 
         let workspaceId = workspace.id
-        if let meetingRepository {
-            projectWorkspaceService = ProjectWorkspaceService(repository: meetingRepository, workspace: workspace)
-        }
+        projectWorkspaceService = ProjectWorkspaceService(database: dbQueue, workspace: workspace)
 
         if let workspaceURL = workspace.url {
             let syncService = SummaryExportFileWatcher(workspaceURL: workspaceURL, dbQueue: dbQueue, workspaceId: workspaceId)

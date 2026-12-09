@@ -232,8 +232,8 @@ import DahliaStorage
                 recordingSessionID: fixture.session.id,
                 jobID: processing.id
             )
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            try repository.applyGeneratedSummary(
+            let repository = fixture.database.dbQueue
+            try MeetingWriteStore(database: repository).applyGeneratedSummary(
                 toMeetingId: fixture.meeting.id,
                 document: SummaryDocument(title: "Saved", sections: []),
                 tags: [],
@@ -243,7 +243,7 @@ import DahliaStorage
                 try RecordingProcessing.load(sessionID: fixture.session.id, in: db)?.stage
             } == .saving)
             #expect(throws: TextContentError.changed) {
-                try repository.applyGeneratedSummary(
+                try MeetingWriteStore(database: repository).applyGeneratedSummary(
                     toMeetingId: fixture.meeting.id,
                     document: SummaryDocument(title: "Late", sections: []),
                     tags: [],

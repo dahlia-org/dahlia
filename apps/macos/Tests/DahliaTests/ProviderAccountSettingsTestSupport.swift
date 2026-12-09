@@ -9,12 +9,12 @@ import DahliaStorage
 
     struct ProviderSettingsFixture: Sendable {
         let dbQueue: any WriteDatabase
-        let repository: MeetingRepository
+        let repository: ProviderAccountSettingsStore
     }
 
     func providerSettingsRepository(accounts: [ProviderAccount]) async throws -> ProviderSettingsFixture {
         let database = try await Task.detached { try AppDatabaseManager(path: ":memory:") }.value
-        let repository = MeetingRepository(dbQueue: database.dbQueue)
+        let repository = ProviderAccountSettingsStore(dbQueue: database.dbQueue)
         try await database.dbQueue.write { db in
             for account in accounts {
                 let kind = switch account {

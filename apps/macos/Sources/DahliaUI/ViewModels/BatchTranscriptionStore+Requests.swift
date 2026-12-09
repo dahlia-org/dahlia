@@ -220,9 +220,9 @@ package extension BatchTranscriptionStore {
         guard let context = batchSummaryContextsBySessionId[confirmation.sessionId] else { return nil }
 
         do {
-            let repository = MeetingRepository(dbQueue: context.dbQueue)
+
             guard let (_, project) = try await ProjectWorkspaceService.assignMeetingProject(
-                id: confirmation.meetingId, toProjectId: projectId, repository: repository
+                id: confirmation.meetingId, toProjectId: projectId, database: context.dbQueue
             ), pendingBatchTranscriptionConfirmation?.sessionId == confirmation.sessionId else { return L10n.meetingUnavailable }
 
             if currentMeetingId == confirmation.meetingId, currentDbQueue === context.dbQueue {

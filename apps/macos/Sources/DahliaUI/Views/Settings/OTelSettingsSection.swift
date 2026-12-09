@@ -50,7 +50,7 @@ package struct OTelSettingsSection: View {
                             navigation.editDatabricksCatalogSchema(
                                 for: connection,
                                 oauth: workspaceSettings.databricksService,
-                                repository: try? workspaceSettings.providerAccounts.repository()
+                                repository: try? workspaceSettings.providerAccounts.settingsStore()
                             )
                         }
                         .buttonStyle(.dahlia())

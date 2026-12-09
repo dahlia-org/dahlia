@@ -35,7 +35,7 @@ import Synchronization
             #expect(demoted.appearance == style)
             let renamed = try await context.service.renameProject(id: child.id, newName: "Renamed", expectedRevision: demoted.revision)
             #expect(renamed.appearance == style)
-            #expect(try context.repository.fetchProject(id: parent.id)?.appearance == style)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: parent.id)?.appearance == style)
         }
 
         @Test
@@ -79,7 +79,7 @@ import Synchronization
                 appearance: ProjectAppearance(icon: .music, color: .purple)
             )
             #expect(updated.revision == project.revision + 1)
-            let stored = try #require(try context.repository.fetchProject(id: project.id))
+            let stored = try #require(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id))
             #expect(stored.icon == ProjectIcon.music.rawValue)
             #expect(stored.color == "purple")
             #expect(throws: ProjectWorkspaceError.self) {
@@ -100,7 +100,7 @@ import Synchronization
             await #expect(throws: ProjectWorkspaceError.self) {
                 try await context.service.createProject(name: name, parentProjectId: nil)
             }
-            #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).isEmpty)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id).isEmpty)
             #expect(!FileManager.default.fileExists(atPath: context.rootURL.appending(path: "Outside").path))
         }
 
@@ -113,7 +113,7 @@ import Synchronization
             let second = try await context.service.createProject(name: "project", parentProjectId: nil)
 
             #expect(first.id != second.id)
-            #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 2)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id).count == 2)
         }
 
         @Test
@@ -126,7 +126,7 @@ import Synchronization
 
             #expect(fetched.id == original.id)
             #expect(fetched.name == "Project")
-            #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 1)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id).count == 1)
         }
 
         @Test
@@ -138,7 +138,7 @@ import Synchronization
             let second = try await context.service.createProject(name: "e\u{301}QUIPE", parentProjectId: nil)
 
             #expect(first.id != second.id)
-            #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 2)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id).count == 2)
         }
 
         @Test
@@ -162,12 +162,12 @@ import Synchronization
                 meetingDisposition: .deleteMeetings
             )
 
-            #expect(try context.repository.fetchProject(id: retainedRoot.id) != nil)
-            #expect(try context.repository.fetchProject(id: retainedChild.id) != nil)
-            #expect(try context.repository.fetchMeeting(id: retainedMeeting.id) != nil)
-            #expect(try context.repository.fetchProject(id: deletedRoot.id) == nil)
-            #expect(try context.repository.fetchProject(id: deletedChild.id) == nil)
-            #expect(try context.repository.fetchMeeting(id: deletedMeeting.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: retainedRoot.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: retainedChild.id) != nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchMeeting(id: retainedMeeting.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: deletedRoot.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: deletedChild.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchMeeting(id: deletedMeeting.id) == nil)
         }
 
         @Test
@@ -185,7 +185,7 @@ import Synchronization
                 try await context.service.createProject(name: String(repeating: "é", count: 128), parentProjectId: nil)
             }
             #expect(project.path == "existing")
-            #expect(try context.repository.fetchAllProjects(workspaceId: context.workspace.id).count == 1)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id).count == 1)
         }
 
         @Test
@@ -246,8 +246,8 @@ import Synchronization
 
             try await context.service.deleteProjectHierarchy(id: source.id, meetingDisposition: .deleteMeetings)
 
-            #expect(try context.repository.fetchProject(id: source.id) == nil)
-            #expect(try context.repository.fetchProject(id: sibling.id)?.name == "1000")
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: source.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: sibling.id)?.name == "1000")
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "1000").path))
         }
 
@@ -258,7 +258,7 @@ import Synchronization
 
             let parent = try await context.service.createProject(name: "Original", parentProjectId: nil)
             let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id)
-            try context.repository.updateProjectDescription(
+            try ProjectStore(dbQueue: context.repository).updateProjectDescription(
                 id: child.id,
                 workspaceId: context.workspace.id,
                 description: "Keep me"
@@ -277,8 +277,8 @@ import Synchronization
 
             let renamed = try await context.service.renameProject(id: parent.id, newName: "Renamed")
 
-            let fetchedChildRecord = try context.repository.fetchProject(id: child.id)
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let fetchedChildRecord = try ProjectStore(dbQueue: context.repository).fetchProject(id: child.id)
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: meeting.id,
                 type: .workspace
             )
@@ -313,7 +313,8 @@ import Synchronization
 
             _ = try await context.service.renameProject(id: project.id, newName: "Renamed")
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Legacy/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Legacy/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Legacy/Summary.md").path))
         }
 
@@ -342,10 +343,10 @@ import Synchronization
                 try await context.service.renameProject(id: root.id, newName: "Renamed")
             }
 
-            #expect(try context.repository.fetchProject(id: root.id)?.name == "Acme")
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: rootMeeting.id)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: root.id)?.name == "Acme")
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: rootMeeting.id)
                 == "Acme/Shared.md")
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: childMeeting.id)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: childMeeting.id)
                 == "Acme/Shared.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Acme/Shared.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Renamed/Shared.md").path))
@@ -357,7 +358,7 @@ import Synchronization
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
 
             let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
-            _ = try context.repository.updateProjectDescription(
+            _ = try ProjectStore(dbQueue: context.repository).updateProjectDescription(
                 id: project.id,
                 workspaceId: context.workspace.id,
                 description: "External update"
@@ -370,7 +371,7 @@ import Synchronization
                     expectedRevision: project.revision
                 )
             }
-            #expect(try context.repository.fetchProject(id: project.id)?.description == "External update")
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id)?.description == "External update")
         }
 
         @Test
@@ -384,7 +385,7 @@ import Synchronization
                 projectType: .customer
             )
             let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
-            _ = try context.repository.updateProjectDescription(
+            _ = try ProjectStore(dbQueue: context.repository).updateProjectDescription(
                 id: root.id,
                 workspaceId: context.workspace.id,
                 description: "External update"
@@ -412,7 +413,7 @@ import Synchronization
                 )
             }
 
-            let unchanged = try context.repository.fetchProject(id: root.id)
+            let unchanged = try ProjectStore(dbQueue: context.repository).fetchProject(id: root.id)
             #expect(unchanged?.name == "Root")
             #expect(unchanged?.parentProjectId == nil)
             #expect(unchanged?.projectType == .customer)
@@ -443,14 +444,14 @@ import Synchronization
             )
 
             let moved = try await context.service.reparentProject(id: work.id, parentProjectId: internalRoot.id)
-            let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
+            let projects = try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id)
             let effectiveType = ProjectRecord.effectiveType(for: work.id, records: projects)
 
             #expect(moved.id == work.id)
             #expect(moved.path == "Internal/Work")
             #expect(effectiveType?.type == .internal)
             #expect(effectiveType?.ownerProjectId == internalRoot.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id)
                 == "Internal/Work/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Internal/Work/Summary.md").path))
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Customer/Work").path))
@@ -468,7 +469,7 @@ import Synchronization
             await #expect(throws: ProjectWorkspaceError.hierarchyTooDeep) {
                 try await context.service.reparentProject(id: source.id, parentProjectId: destination.id)
             }
-            #expect(try context.repository.fetchProject(id: source.id)?.parentProjectId == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: source.id)?.parentProjectId == nil)
         }
 
         @Test
@@ -484,7 +485,7 @@ import Synchronization
             let child = try await context.service.createProject(name: "Work", parentProjectId: root.id)
 
             let moved = try await context.service.reparentProject(id: child.id, parentProjectId: nil)
-            let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
+            let projects = try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(moved.id == child.id)
             #expect(moved.parentProjectId == nil)
@@ -509,7 +510,7 @@ import Synchronization
             )
 
             let moved = try await context.service.reparentProject(id: customer.id, parentProjectId: internalRoot.id)
-            let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
+            let projects = try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(moved.parentProjectId == internalRoot.id)
             #expect(moved.projectType == nil)
@@ -525,7 +526,7 @@ import Synchronization
             let child = try await context.service.createProject(name: "Child", parentProjectId: root.id)
 
             _ = try await context.service.updateRootProjectType(id: root.id, projectType: .personal)
-            let projects = try context.repository.fetchAllProjects(workspaceId: context.workspace.id)
+            let projects = try ProjectStore(dbQueue: context.repository).fetchAllProjects(workspaceId: context.workspace.id)
 
             #expect(ProjectRecord.effectiveType(for: child.id, records: projects)?.type == .personal)
             await #expect(throws: ProjectWorkspaceError.typeOwnedByRoot) {
@@ -636,7 +637,7 @@ import Synchronization
             await #expect(throws: (any Error).self) {
                 try await context.service.renameProject(id: project.id, newName: "Renamed")
             }
-            #expect(try context.repository.fetchProject(id: project.id)?.name == "Original")
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id)?.name == "Original")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Original/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Renamed").path))
         }
@@ -670,14 +671,14 @@ import Synchronization
             let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: meeting.id,
                 type: .workspace
             )
             #expect(movedMeeting?.projectId == destination.id)
             #expect(workspaceExport?.workspaceRelativePath == "Destination/Summary.md")
             #expect(
-                try context.repository.fetchSummaryExport(forMeetingId: meeting.id, type: .googleDocs)?.googleDocumentID
+                try MeetingReadStore(database: context.repository).fetchSummaryExport(forMeetingId: meeting.id, type: .googleDocs)?.googleDocumentID
                     == "google-document-id"
             )
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
@@ -704,7 +705,7 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(movedMeeting?.projectId == nil)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Summary.md")
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Summary.md").path))
         }
 
@@ -730,7 +731,7 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(movedMeeting?.projectId == destination.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == nil)
             #expect(!FileManager.default.fileExists(atPath: outsideURL.appending(path: "Missing.md").path))
         }
 
@@ -757,7 +758,8 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: outsideURL.appending(path: "Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
         }
@@ -785,7 +787,8 @@ import Synchronization
                 try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: outsideURL.appending(path: "Summary.md").path))
         }
@@ -811,7 +814,8 @@ import Synchronization
                 try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
             }
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
         }
@@ -837,8 +841,10 @@ import Synchronization
                 try await context.service.moveMeeting(id: movingMeeting.id, toProjectId: destination.id)
             }
 
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: movingMeeting.id) == "Source/Summary.md")
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: remainingMeeting.id) == "source/summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: movingMeeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: remainingMeeting.id) == "source/summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
         }
@@ -866,11 +872,11 @@ import Synchronization
             )
 
             #expect(
-                try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: firstMeeting.id)
+                try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: firstMeeting.id)
                     == "Destination/Summary.md"
             )
             #expect(
-                try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: secondMeeting.id)
+                try MeetingReadStore(database: context.repository).fetchSummaryWorkspaceRelativePath(forMeetingId: secondMeeting.id)
                     == "Destination/Summary.md"
             )
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
@@ -908,7 +914,8 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
         }
 
@@ -979,7 +986,8 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
         }
@@ -1000,7 +1008,7 @@ import Synchronization
                 writeFile: true
             )
             try insertSegment(meetingId: meeting.id, context: context)
-            try await context.repository.addTag(name: "important", toMeetingId: meeting.id, colorHex: "#FF0000")
+            try await MeetingWriteStore(database: context.repository).addTag(name: "important", toMeetingId: meeting.id, colorHex: "#FF0000")
             let audioURL = try await insertAudio(meetingId: meeting.id, context: context)
 
             try await context.service.deleteProjectHierarchy(id: source.id, meetingDisposition: .move(to: destination.id))
@@ -1008,8 +1016,8 @@ import Synchronization
             let fetchedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
-            let fetchedSummary = try context.repository.fetchSummary(forMeetingId: meeting.id)
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let fetchedSummary = try MeetingReadStore(database: context.repository).fetchSummary(forMeetingId: meeting.id)
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: meeting.id,
                 type: .workspace
             )
@@ -1017,12 +1025,12 @@ import Synchronization
             #expect(fetchedMeeting?.projectId == destination.id)
             #expect(workspaceExport?.workspaceRelativePath == "Destination/Summary.md")
             #expect(try summary.loadDocument().sections.first?.blocks == [.paragraph("Body")])
-            #expect(try context.repository.fetchSegments(forMeetingId: meeting.id).count == 1)
-            #expect(try context.repository.fetchTagsForMeeting(id: meeting.id).map(\.name) == ["important"])
+            #expect(try MeetingReadStore(database: context.repository).fetchSegments(forMeetingId: meeting.id).count == 1)
+            #expect(try MeetingReadStore(database: context.repository).fetchTagsForMeeting(id: meeting.id).map(\.name) == ["important"])
             #expect(FileManager.default.fileExists(atPath: audioURL.path))
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
-            #expect(try context.repository.fetchProject(id: source.id) == nil)
-            #expect(try context.repository.fetchProject(id: child.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: source.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: child.id) == nil)
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Child").path))
             #expect(!FileManager.default.fileExists(atPath: context.trashURL.appending(path: "Source").path))
         }
@@ -1048,7 +1056,7 @@ import Synchronization
 
             try await context.service.deleteProjectHierarchy(id: source.id, meetingDisposition: .move(to: destination.id))
 
-            let workspaceExport = try context.repository.fetchSummaryExport(
+            let workspaceExport = try MeetingReadStore(database: context.repository).fetchSummaryExport(
                 forMeetingId: meeting.id,
                 type: .workspace
             )
@@ -1086,7 +1094,7 @@ import Synchronization
             #expect(counts.1 == 0)
             #expect(counts.2 == 0)
             #expect(!FileManager.default.fileExists(atPath: audioURL.path))
-            #expect(try context.repository.fetchProject(id: source.id) == nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: source.id) == nil)
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
         }
 
@@ -1140,7 +1148,7 @@ import Synchronization
                 )
             }
 
-            #expect(try context.repository.fetchProject(id: project.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
             #expect(FileManager.default.fileExists(atPath: outsideSummary.path))
             #expect(!FileManager.default.fileExists(atPath: context.trashURL.appending(path: "Summary.md").path))
         }
@@ -1186,8 +1194,8 @@ import Synchronization
                 )
             }
             #expect(FileManager.default.fileExists(atPath: audioURL.path))
-            #expect(try context.repository.fetchProject(id: project.id) != nil)
-            #expect(try context.repository.fetchMeeting(id: meeting.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
+            #expect(try MeetingReadStore(database: context.repository).fetchMeeting(id: meeting.id) != nil)
 
             release.continuation.finish()
             try await reader.value
@@ -1212,7 +1220,7 @@ import Synchronization
             await #expect(throws: (any Error).self) {
                 try await context.service.deleteProjectHierarchy(id: project.id, meetingDisposition: .deleteMeetings)
             }
-            #expect(try context.repository.fetchProject(id: project.id)?.name == "Project")
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id)?.name == "Project")
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Project").path))
             #expect(!FileManager.default.fileExists(atPath: context.trashURL.appending(path: "Project").path))
         }
@@ -1242,7 +1250,7 @@ import Synchronization
                 )
             }
             #expect(FileManager.default.fileExists(atPath: audioURL.path))
-            #expect(try context.repository.fetchProject(id: project.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
             #expect(try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             } != nil)
@@ -1279,7 +1287,7 @@ import Synchronization
             } catch {
                 Issue.record("Unexpected error: \(error)")
             }
-            #expect(try context.repository.fetchProject(id: project.id) != nil)
+            #expect(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id) != nil)
             #expect(try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             } != nil)
@@ -1320,7 +1328,8 @@ import Synchronization
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
             #expect(unchangedMeeting?.projectId == source.id)
-            #expect(try context.repository.fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
+            #expect(try MeetingReadStore(database: context.repository)
+                .fetchSummaryWorkspaceRelativePath(forMeetingId: meeting.id) == "Source/Summary.md")
             #expect(FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Source/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.workspaceURL.appending(path: "Destination/Summary.md").path))
             #expect(!FileManager.default.fileExists(atPath: context.trashURL.appending(path: "Source").path))
@@ -1360,7 +1369,7 @@ import Synchronization
             try FileManager.default.createDirectory(at: trashURL, withIntermediateDirectories: true)
 
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             let workspace = WorkspaceRecord(
                 id: .v7(),
                 path: usesExportFolder ? workspaceURL.path : nil,
@@ -1368,9 +1377,9 @@ import Synchronization
                 createdAt: .now,
                 lastOpenedAt: .now
             )
-            try repository.insertWorkspace(workspace)
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
             let service = ProjectWorkspaceService(
-                repository: repository,
+                database: repository,
                 workspace: workspace,
                 managedAudioRootURL: rootURL.appending(path: "ManagedAudio", directoryHint: .isDirectory),
                 trashHandler: { sourceURL in
@@ -1414,7 +1423,7 @@ import Synchronization
             context: ProjectWorkspaceTestContext,
             writeFile: Bool = false
         ) throws {
-            try context.repository.upsertSummary(
+            try MeetingWriteStore(database: context.repository).upsertSummary(
                 SummaryContent(
                     meetingId: meetingId,
                     title: "Summary",
@@ -1425,7 +1434,7 @@ import Synchronization
                     createdAt: .now
                 )
             )
-            try context.repository.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: context.repository).updateSummaryWorkspaceRelativePath(
                 forMeetingId: meetingId,
                 relativePath: path
             )

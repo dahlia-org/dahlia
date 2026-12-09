@@ -1,5 +1,6 @@
 import DahliaDomain
 import DahliaFoundation
+import DahliaRecordingWorkflow
 import Foundation
 import Observation
 
@@ -147,11 +148,11 @@ package final class BackupSettingsViewModel {
     package func discardAudio(_ item: BackupPreflightItem) async {
         guard let dbQueue else { return }
         await perform {
-            let discarded = try await MeetingRepository(dbQueue: dbQueue)
-                .discardUnprocessedBatchSessionSafely(
-                    id: item.sessionId,
-                    expectedWorkspaceId: item.workspaceId
-                )
+            let discarded = try await BatchTranscriptionDiscardService.discardUnprocessedSessionSafely(
+                id: item.sessionId,
+                expectedWorkspaceId: item.workspaceId,
+                metadata: RecordingAudioMetadataStore(database: dbQueue)
+            )
             guard discarded else { throw BackupServiceError.invalidBackup }
             statusMessage = L10n.unprocessedRecordingDiscarded
         }

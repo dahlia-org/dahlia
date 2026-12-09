@@ -67,7 +67,7 @@ extension MainSearchModel {
     package func screenshotImageData(id: UUID, using sidebarViewModel: SidebarViewModel) async -> Data? {
         guard let workspaceID = sidebarViewModel.currentWorkspace?.id,
               let dbQueue = sidebarViewModel.dbQueue else { return nil }
-        return try? await MeetingRepository.screenshotImageData(id: id, workspaceID: workspaceID, dbQueue: dbQueue, contentProvider: contentProvider)
+        return try? await contentProvider.thumbnailData(id: id, workspaceID: workspaceID, dbQueue: dbQueue)
     }
 
     func startProjectSearch(

@@ -9,6 +9,10 @@ package struct MeetingDeletionStore: Sendable {
 
     package init(database: any WriteDatabase) { self.database = database }
 
+    package func deleteMeeting(id: UUID, managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {
+        try await deleteMeetings(ids: [id], managedRootURL: managedRootURL)
+    }
+
     @concurrent
     package func deleteMeetings(ids: Set<UUID>, managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {
         guard !ids.isEmpty else { return }

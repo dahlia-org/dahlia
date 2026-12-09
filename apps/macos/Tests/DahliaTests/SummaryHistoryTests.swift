@@ -38,11 +38,19 @@ import GRDB
             let manager = try AppDatabaseManager(path: ":memory:")
             let queue = manager.dbQueue
             let meetingID = try seed(queue)
-            let repository = MeetingRepository(dbQueue: queue)
-            try repository.applyGeneratedSummary(toMeetingId: meetingID, document: document("First", model: "first-model"), tags: [])
-            try repository.applyGeneratedSummary(toMeetingId: meetingID, document: document("Second", model: "second-model"), tags: [])
-            let second = try #require(try repository.fetchSummary(forMeetingId: meetingID))
-            try repository.upsertSummary(second)
+            let repository = queue
+            try MeetingWriteStore(database: repository).applyGeneratedSummary(
+                toMeetingId: meetingID,
+                document: document("First", model: "first-model"),
+                tags: []
+            )
+            try MeetingWriteStore(database: repository).applyGeneratedSummary(
+                toMeetingId: meetingID,
+                document: document("Second", model: "second-model"),
+                tags: []
+            )
+            let second = try #require(try MeetingReadStore(database: repository).fetchSummary(forMeetingId: meetingID))
+            try MeetingWriteStore(database: repository).upsertSummary(second)
             let corrected = try document("Corrected", model: nil).databaseJSONString()
             // The standalone MCP helper updates the body directly, outside SummaryContent.save.
             try await queue.write { db in

@@ -291,7 +291,7 @@ package final class ScreenshotCaptureStore {
         Task { [weak self] in
             defer { self?.isDeletingScreenshots = false }
             do {
-                let deletedScreenshots = try await MeetingRepository(dbQueue: dbQueue).deleteScreenshots(
+                let deletedScreenshots = try await MeetingWriteStore(database: dbQueue).deleteScreenshots(
                     ids: screenshotIds,
                     meetingId: meetingId
                 )

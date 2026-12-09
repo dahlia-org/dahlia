@@ -51,12 +51,14 @@ import GRDB
                 try audio.insert(db)
             }
 
-            let discarded = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
-                .discardUnprocessedBatchSessionSafely(
-                    id: fixture.session.id,
-                    expectedWorkspaceId: fixture.meeting.workspaceId,
-                    managedRootURL: fixture.managedRootURL
-                )
+            let discarded = try await BatchTranscriptionDiscardService.discardUnprocessedSessionSafely(
+                id: fixture.session.id,
+                expectedWorkspaceId: fixture.meeting
+                    .workspaceId,
+                metadata: RecordingAudioMetadataStore(database: fixture
+                    .database.dbQueue),
+                managedRootURL: fixture.managedRootURL
+            )
 
             let result = try await fixture.database.dbQueue.read { db in
                 try (
@@ -81,12 +83,13 @@ import GRDB
             defer { fixture.removeFiles() }
             try await fixture.recordMicrophoneAudio()
 
-            let discarded = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
-                .discardUnprocessedBatchSessionSafely(
-                    id: fixture.session.id,
-                    expectedWorkspaceId: .v7(),
-                    managedRootURL: fixture.managedRootURL
-                )
+            let discarded = try await BatchTranscriptionDiscardService.discardUnprocessedSessionSafely(
+                id: fixture.session.id,
+                expectedWorkspaceId: .v7(),
+                metadata: RecordingAudioMetadataStore(database: fixture
+                    .database.dbQueue),
+                managedRootURL: fixture.managedRootURL
+            )
 
             let session = try await fixture.database.dbQueue.read { db in
                 try RecordingSessionRecord.fetchOne(db, key: fixture.session.id)
@@ -163,9 +166,10 @@ import GRDB
             let finalURL = fixture.managedRootURL.appending(path: ready.finalRelativePath)
             try await store.fail(segmentId: ready.id, stage: "test", code: "damaged")
 
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            let discarded = try await repository.discardFailedBatchSessionSafely(
+            let repository = fixture.database.dbQueue
+            let discarded = try await BatchTranscriptionDiscardService.discardFailedSessionSafely(
                 id: failedSessionId,
+                metadata: RecordingAudioMetadataStore(database: repository),
                 managedRootURL: fixture.managedRootURL
             )
 
@@ -233,12 +237,13 @@ import GRDB
                 supportedLocalesProvider: { testSupportedSpeechLocales },
                 onStateChange: { _ in }
             )
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
 
             async let enqueue: Void = coordinator.enqueue(sessionId: fixture.session.id)
-            async let discard = repository.discardUnprocessedBatchSessionSafely(
+            async let discard = BatchTranscriptionDiscardService.discardUnprocessedSessionSafely(
                 id: fixture.session.id,
                 expectedWorkspaceId: fixture.meeting.workspaceId,
+                metadata: RecordingAudioMetadataStore(database: repository),
                 managedRootURL: fixture.managedRootURL
             )
             await enqueue

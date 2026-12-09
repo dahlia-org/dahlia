@@ -504,7 +504,7 @@ import Synchronization
             #expect(try await fixture.database.dbQueue.read { try RecordingProcessing.load(sessionID: sessionID, in: $0)?.summaryApplied } == true)
             #expect(try await fixture.database.dbQueue.read { try RecordingProcessing.load(sessionID: sessionID, in: $0)?.stage } == .failed)
             if edited {
-                try MeetingRepository(dbQueue: fixture.database.dbQueue).applyGeneratedSummary(
+                try MeetingWriteStore(database: fixture.database.dbQueue).applyGeneratedSummary(
                     toMeetingId: fixture.first.id, document: SummaryDocument(title: "Edited", sections: []), tags: []
                 )
             }
@@ -559,7 +559,7 @@ import Synchronization
                 summaryExpectation: expected, generatedSummary: saved
             )
             try await fixture.database.dbQueue.write { db in try processing.save(sessionID: sessionID, in: db) }
-            try MeetingRepository(dbQueue: fixture.database.dbQueue).applyGeneratedSummary(
+            try MeetingWriteStore(database: fixture.database.dbQueue).applyGeneratedSummary(
                 toMeetingId: fixture.first.id, document: saved.document, tags: [], expectation: expected
             )
             var generationCalls = 0
@@ -594,8 +594,7 @@ import Synchronization
                 summaryGenerationRunner: runner.run
             )
             await fixture.select(fixture.first, in: viewModel, note: "note", usesExportFolder: false)
-            _ = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
-                .updateWorkspacePath(id: fixture.workspace.id, path: nil)
+            _ = try await WorkspaceStore(database: fixture.database.dbQueue).updateWorkspacePath(id: fixture.workspace.id, path: nil)
 
             #expect(viewModel.summaries.triggerManualSummary(options: .manual))
             try await runner.waitForCallCount(1)
@@ -620,8 +619,7 @@ import Synchronization
 
             #expect(viewModel.summaries.triggerManualSummary(options: .manual))
             try await runner.waitForCallCount(1)
-            _ = try await MeetingRepository(dbQueue: fixture.database.dbQueue)
-                .updateWorkspacePath(id: fixture.workspace.id, path: nil)
+            _ = try await WorkspaceStore(database: fixture.database.dbQueue).updateWorkspacePath(id: fixture.workspace.id, path: nil)
             runner.complete(meetingID: fixture.first.id, title: "Database only")
 
             #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
@@ -662,11 +660,11 @@ import Synchronization
         func retiredArtifactHistoryDoesNotPreventLoadingSummary() async throws {
             let fixture = try SummaryGenerationFixture()
             defer { fixture.removeFiles() }
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
+            let repository = fixture.database.dbQueue
             let document = SummaryDocument(title: "Saved summary", sections: [])
             let meetingId = fixture.first.id
             let url = "https://dahlia.example/api/v1/artifacts/019cc4dd-e5c5-7bd4-94e0-98df9cc40db9"
-            try repository.applyGeneratedSummary(toMeetingId: fixture.first.id, document: document, tags: [])
+            try MeetingWriteStore(database: repository).applyGeneratedSummary(toMeetingId: fixture.first.id, document: document, tags: [])
             try await fixture.database.dbQueue.write { db in
                 try SummaryExportRecord.setURL(url, meetingId: meetingId, type: .dahliaArtifact, in: db)
             }
@@ -677,7 +675,7 @@ import Synchronization
             )
             await fixture.select(fixture.first, in: viewModel, note: "note")
             #expect(await waitUntil { viewModel.summaries.currentSummaryDocument?.title == document.title })
-            let exports = try repository.fetchMeetingDetail(id: fixture.first.id).summaryExports
+            let exports = try MeetingReadStore(database: repository).fetchMeetingDetail(id: fixture.first.id).summaryExports
             #expect(exports.first(where: { $0.type == .dahliaArtifact })?.url == url)
         }
 
@@ -759,8 +757,8 @@ import Synchronization
             #expect(viewModel.summaries.triggerManualSummary(options: options))
             try await runner.waitForCallCount(1)
 
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            let service = ProjectWorkspaceService(repository: repository, workspace: fixture.workspace)
+            let repository = fixture.database.dbQueue
+            let service = ProjectWorkspaceService(database: repository, workspace: fixture.workspace)
             _ = try await service.renameProject(id: project.id, newName: "Renamed")
             runner.complete(meetingID: fixture.first.id, title: "Summary")
 
@@ -788,14 +786,14 @@ import Synchronization
             try fixture.assign(fixture.first, to: project)
             let existingURL = fixture.workspaceURL.appending(path: "Project/Existing.md")
             try Data("Old summary".utf8).write(to: existingURL)
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            try repository.upsertSummary(SummaryContent(
+            let repository = fixture.database.dbQueue
+            try MeetingWriteStore(database: repository).upsertSummary(SummaryContent(
                 meetingId: fixture.first.id,
                 title: "Old summary",
                 document: SummaryDocument(title: "Old summary", sections: []).databaseJSONString(),
                 createdAt: .now
             ))
-            try repository.updateSummaryWorkspaceRelativePath(
+            try MeetingWriteStore(database: repository).updateSummaryWorkspaceRelativePath(
                 forMeetingId: fixture.first.id,
                 relativePath: "Project/Existing.md"
             )
@@ -1280,7 +1278,7 @@ import Synchronization
                 transcript: "moved transcript"
             )
             let destinationMeeting = try #require(
-                try MeetingRepository(dbQueue: destination.database.dbQueue).fetchMeeting(id: original.first.id)
+                try MeetingReadStore(database: destination.database.dbQueue).fetchMeeting(id: original.first.id)
             )
             let runner = BlockingSummaryRunner()
             let viewModel = RecordingStore(

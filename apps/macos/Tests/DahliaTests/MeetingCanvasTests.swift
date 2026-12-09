@@ -687,13 +687,13 @@ import WebKit
             let model = MeetingCanvasModel()
             model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.isLoaded })
-            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
-            try await repository.renameMeeting(id: fixture.meetingA, newName: "Renamed")
+            let repository = fixture.manager.dbQueue
+            try await MeetingWriteStore(database: repository).renameMeeting(id: fixture.meetingA, newName: "Renamed")
             #expect(await pollUntil { model.meetingName == "Renamed" })
             if bulkDeletion {
-                try await repository.deleteMeetings(ids: [fixture.meetingA])
+                try await MeetingDeletionStore(database: repository).deleteMeetings(ids: [fixture.meetingA])
             } else {
-                try await repository.deleteMeeting(id: fixture.meetingA)
+                try await MeetingDeletionStore(database: repository).deleteMeeting(id: fixture.meetingA)
             }
             #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
         }
@@ -701,8 +701,8 @@ import WebKit
         @Test(.timeLimit(.minutes(1)), arguments: ["project", "workspace"])
         func parentDeletionClearsTheOpenCanvas(parent: String) async throws {
             let fixture = try MeetingCanvasMCPTests.Fixture()
-            let repository = MeetingRepository(dbQueue: fixture.manager.dbQueue)
-            let project = try repository.createProject(
+            let repository = fixture.manager.dbQueue
+            let project = try ProjectStore(dbQueue: repository).createProject(
                 workspaceId: fixture.workspaceA, parentProjectId: nil, name: "Parent", description: "", projectType: nil
             )
             try await fixture.manager.dbQueue.write { db in
@@ -713,11 +713,11 @@ import WebKit
             model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.canvas?.blockIDs == ["a"] })
             if parent == "project" {
-                _ = try repository.deleteProjectHierarchy(
+                _ = try ProjectOperationsStore(dbQueue: repository).deleteProjectHierarchy(
                     projectId: project.id, workspaceId: fixture.workspaceA, meetingDisposition: .deleteMeetings
                 )
             } else {
-                try await repository.deleteWorkspace(id: fixture.workspaceA)
+                try await MeetingDeletionStore(database: repository).deleteWorkspace(id: fixture.workspaceA)
             }
             #expect(await pollUntil { model.canvas == nil && model.meetingName == nil })
         }

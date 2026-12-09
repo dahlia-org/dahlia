@@ -172,7 +172,7 @@ package struct ProviderAccountsSettingsView: View {
             uses: [L10n.agentProviderModels, L10n.mcp, L10n.calendar, L10n.agentProviderStorage]
         ) {
             Text(connection.hostName).foregroundStyle(.secondary)
-            DatabricksCatalogSchemaLabel(connectionID: connection.id, repository: try? workspaceSettings.providerAccounts.repository())
+            DatabricksCatalogSchemaLabel(connectionID: connection.id, repository: try? workspaceSettings.providerAccounts.settingsStore())
             AgentProviderActions {
                 Button(L10n.rename) {
                     proposedName = connection.name ?? ""
@@ -182,7 +182,7 @@ package struct ProviderAccountsSettingsView: View {
                     navigation.editDatabricksCatalogSchema(
                         for: connection,
                         oauth: workspaceSettings.databricksService,
-                        repository: try? workspaceSettings.providerAccounts.repository()
+                        repository: try? workspaceSettings.providerAccounts.settingsStore()
                     )
                 }
                 Button(L10n.signInAgain) {

@@ -9,6 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE = Path(__file__).with_name("architecture-allowlist.json")
 RULES = {
+    "meeting-repository": (re.compile(r"\bMeetingRepository\b"),
+                           "call feature stores instead of recreating the compatibility facade"),
     "app-data-store": (re.compile(r"\bAppDataStore\b"),
                        "use ReadDatabase / WriteDatabase directly in feature stores"),
     "app-resource-discovery": (re.compile(r"\bBundle\s*\.\s*appModule\b|Dahlia_Dahlia\.bundle"),

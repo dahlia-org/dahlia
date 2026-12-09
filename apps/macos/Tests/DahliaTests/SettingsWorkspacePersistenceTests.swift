@@ -122,9 +122,9 @@ import DahliaStorage
             let fixture = try await Fixture()
             defer { fixture.close() }
             let id = fixture.workspace.id
-            let repository = MeetingRepository(dbQueue: fixture.database.dbQueue)
-            _ = try await repository.updateWorkspaceOutputLanguage(id: id, language: .fr)
-            #expect(try await repository.updateWorkspaceOutputLanguage(id: id, language: .en, expected: .ja) == nil)
+            let repository = fixture.database.dbQueue
+            _ = try await WorkspaceStore(database: repository).updateWorkspaceOutputLanguage(id: id, language: .fr)
+            #expect(try await WorkspaceStore(database: repository).updateWorkspaceOutputLanguage(id: id, language: .en, expected: .ja) == nil)
             #expect(try await fixture.storedLanguage() == .fr)
 
             let other = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: .now, lastOpenedAt: .now)

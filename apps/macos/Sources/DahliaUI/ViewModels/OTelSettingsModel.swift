@@ -61,7 +61,7 @@ package final class OTelSettingsModel {
         self.content = preferences.tracingContent
         self.collector = collector
         if let oauth {
-            self.prepareDestination = { account in try await account.otlpDestination(repository: providerAccounts.repository(), oauth: oauth) }
+            self.prepareDestination = { account in try await account.otlpDestination(repository: providerAccounts.settingsStore(), oauth: oauth) }
         } else {
             self.prepareDestination = nil
         }
@@ -72,7 +72,7 @@ package final class OTelSettingsModel {
             }
         }
         self.loadLocation = loadLocation ?? {
-            try? await DatabricksCatalogSchema.load(connectionID: $0, repository: providerAccounts.repository())
+            try? await DatabricksCatalogSchema.load(connectionID: $0, repository: providerAccounts.settingsStore())
         }
     }
 

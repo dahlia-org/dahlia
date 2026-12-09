@@ -236,10 +236,10 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             var workspace = makeWorkspace(openedAt: .now)
             workspace.aiSettingsBackfilled = false
-            try repository.insertWorkspace(workspace)
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
             let model = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
             model.configure(dbQueue: database.dataStore)
             try await database.dbQueue.write { db in
@@ -247,7 +247,7 @@ import DahliaStorage
             }
 
             await #expect(throws: DatabaseError.self) {
-                try await repository.backfillWorkspaceAISettings(.init(
+                try await WorkspaceStore(database: repository).backfillWorkspaceAISettings(.init(
                     chatModelID: "legacy", chatReasoningEffort: "high"
                 ))
             }
@@ -272,11 +272,11 @@ import DahliaStorage
         @Test
         func savingModelSettingsPreservesLegacyProviderColumns() async throws {
             let database = try AppDatabaseManager(path: ":memory:")
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             var workspace = makeWorkspace(openedAt: .now)
             workspace.localProvider = .databricks
             workspace.databricksProfile = "OLD"
-            try repository.insertWorkspace(workspace)
+            try WorkspaceStore(database: repository).insertWorkspace(workspace)
             let suiteName = "LegacyProviderSnapshot.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -287,7 +287,7 @@ import DahliaStorage
             )
             snapshot.generationSettings.local.model = "new-model"
 
-            let updated = try #require(try await repository.updateWorkspaceAISettings(snapshot))
+            let updated = try #require(try await WorkspaceStore(database: repository).updateWorkspaceAISettings(snapshot))
 
             #expect(updated.localProvider == .databricks)
             #expect(updated.databricksProfile == "OLD")

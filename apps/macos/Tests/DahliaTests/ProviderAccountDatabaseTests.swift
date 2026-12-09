@@ -40,7 +40,7 @@ import Foundation
             let firstStorage = DatabricksOAuthStorage.local(database: first.current)
             let secondStorage = DatabricksOAuthStorage.local(database: second.current)
             let connection = DatabricksConnection(id: .v7(), host: "https://first.example.com")
-            #expect(throws: ProviderStorageError.self) { try first.repository() }
+            #expect(throws: ProviderStorageError.self) { try first.settingsStore() }
             #expect(throws: OAuthError.self) { try firstStorage.saveConnections([connection]) }
 
             first.configure(firstDB.dbQueue)

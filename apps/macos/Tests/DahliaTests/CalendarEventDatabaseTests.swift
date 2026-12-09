@@ -210,16 +210,16 @@ import GRDB
                 )
             }
 
-            let repository = MeetingRepository(dbQueue: database.dbQueue)
+            let repository = database.dbQueue
             #expect(
-                try repository.resolveMeetingIdForCalendarEvent(
+                try MeetingWriteStore(database: repository).resolveMeetingIdForCalendarEvent(
                     event,
                     workspaceId: activeWorkspace.id
                 )
                     == tiedActiveMeetingId
             )
             #expect(
-                try repository.resolveMeetingIdForCalendarEvent(
+                try MeetingWriteStore(database: repository).resolveMeetingIdForCalendarEvent(
                     event,
                     workspaceId: otherWorkspace.id
                 )
