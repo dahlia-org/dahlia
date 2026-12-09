@@ -1068,7 +1068,7 @@ import WebKit
                 webView = CanvasWebSurface.WebView(frame: window.contentLayoutRect, configuration: configuration)
                 webView.navigationDelegate = coordinator
                 window.contentView = webView
-                coordinator.view = webView
+                coordinator.host.view = webView
                 coordinator.load()
             }
 

@@ -5,9 +5,9 @@ import Foundation
 package final class WebSurfacePresentation {
     private var sequence = 0
     package private(set) var pending: Int?
-    private let watchdog = WebSurfaceWatchdog()
+    private let watchdog: WebSurfaceWatchdog
 
-    package init() {}
+    package init(watchdog: WebSurfaceWatchdog = WebSurfaceWatchdog()) { self.watchdog = watchdog }
 
     package func begin(
         timeout: Duration = .seconds(2),

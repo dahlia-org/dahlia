@@ -49,7 +49,7 @@ package struct DocumentWebEditor: NSViewRepresentable {
     package func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     package func makeNSView(context: Context) -> WKWebView {
-        let configuration = DahliaWebSurface.configuration(handler: context.coordinator, name: "document")
+        let configuration = context.coordinator.host.configuration(handler: context.coordinator)
         if onHeight != nil {
             configuration.userContentController.addUserScript(WKUserScript(source: """
             const style = document.createElement('style');
@@ -69,8 +69,7 @@ package struct DocumentWebEditor: NSViewRepresentable {
             """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
         let view = WKWebView(frame: .zero, configuration: configuration)
-        DahliaWebSurface.configure(view, navigation: context.coordinator)
-        context.coordinator.view = view
+        context.coordinator.host.configure(view, navigation: context.coordinator)
         context.coordinator.startKeyboardMonitoring()
         let coordinator = context.coordinator
         onAttachFlush { [weak coordinator] in
@@ -92,15 +91,15 @@ package struct DocumentWebEditor: NSViewRepresentable {
         coordinator.stopKeyboardMonitoring()
         Task {
             try? await coordinator.flush(view)
-            DahliaWebSurface.dismantle(view, messageName: "document")
+            coordinator.host.dismantle(view)
         }
     }
 
     @MainActor package final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: DocumentWebEditor
-        weak var view: WKWebView?
+        let host = DahliaWebSurfaceHost(messageName: "document")
+        var view: WKWebView? { host.view }
         private var ready = false
-        private var recovery: Task<Void, Never>?
         private var lastUpdate = ""
         private var lastVector = ""
         private var flushing: Task<Void, Error>?
@@ -116,8 +115,7 @@ package struct DocumentWebEditor: NSViewRepresentable {
         }
 
         func stopKeyboardMonitoring() {
-            recovery?.cancel()
-            recovery = nil
+            host.stop()
             if let keyboardMonitor { NSEvent.removeMonitor(keyboardMonitor) }
             keyboardMonitor = nil
         }
@@ -134,12 +132,16 @@ package struct DocumentWebEditor: NSViewRepresentable {
         }
 
         package func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.webView === view, message.frameInfo.isMainFrame, let body = message.body as? [String: String] else { return }
-            receive(body)
+            guard let event = host.message(message) else { return }
+            receive(event)
         }
 
         func receive(_ body: [String: String]) {
             guard let event = WebSurfaceMessage(body) else { return }
+            receive(event)
+        }
+
+        private func receive(_ event: WebSurfaceMessage) {
             switch event {
             case .ready:
                 ready = true
@@ -194,13 +196,12 @@ package struct DocumentWebEditor: NSViewRepresentable {
         }
 
         package func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            guard webView === view, recovery == nil else { return }
-            ready = false
-            parent.onFocus(false)
-            recovery = Task { [weak self] in
-                guard let self else { return }
-                await parent.onProcessTermination()
-                recovery = nil
+            guard webView === view else { return }
+            if host.recoverDocument({ [weak self] in
+                await self?.parent.onProcessTermination()
+            }) != nil {
+                ready = false
+                parent.onFocus(false)
             }
         }
 

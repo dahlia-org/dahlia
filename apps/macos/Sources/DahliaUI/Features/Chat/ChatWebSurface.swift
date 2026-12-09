@@ -46,14 +46,13 @@ struct ChatWebSurface: NSViewRepresentable {
         context.coordinator.openURL = { [windowOpener] url in
             if !windowOpener.handle(url) { NSWorkspace.shared.open(url) }
         }
-        let configuration = DahliaWebSurface.configuration(handler: context.coordinator, name: "chat")
+        let configuration = context.coordinator.host.configuration(handler: context.coordinator)
         configuration.setURLSchemeHandler(context.coordinator.resources, forURLScheme: Self.scheme)
         configuration.userContentController.addUserScript(WKUserScript(source: """
         document.documentElement.style.setProperty('--inset', '\(ChatDesign.contentHorizontalPadding)px');
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: configuration)
-        DahliaWebSurface.configure(view, navigation: context.coordinator)
-        context.coordinator.view = view
+        context.coordinator.host.configure(view, navigation: context.coordinator)
         context.coordinator.load()
         return view
     }
@@ -66,7 +65,7 @@ struct ChatWebSurface: NSViewRepresentable {
 
     static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.stop()
-        DahliaWebSurface.dismantle(view, messageName: "chat")
+        coordinator.host.dismantle(view)
     }
 
     enum NavigationDecision: Equatable {
@@ -88,7 +87,8 @@ struct ChatWebSurface: NSViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: ChatWebSurface
-        weak var view: WKWebView?
+        let host = DahliaWebSurfaceHost(messageName: "chat")
+        var view: WKWebView? { host.view }
         let resources: Resources
         var openURL: @MainActor (URL) -> Void = { url in
             NSWorkspace.shared.open(url)
@@ -103,7 +103,7 @@ struct ChatWebSurface: NSViewRepresentable {
         private var sentContentID: AnyHashable?
         private var sentSettings: Settings?
         private var changedAt: SuspendingClock.Instant?
-        private let watchdog = WebSurfaceWatchdog()
+        private var watchdog: WebSurfaceWatchdog { host.watchdog }
         private var shownPopover: NSPopover?
         /// Tests shorten the wait and treat an offscreen window as displayed.
         var responseTimeout = Duration.seconds(2)
@@ -132,7 +132,7 @@ struct ChatWebSurface: NSViewRepresentable {
         }
 
         func stop() {
-            watchdog.stop()
+            host.stop()
             shownPopover?.close()
         }
 
@@ -223,12 +223,11 @@ struct ChatWebSurface: NSViewRepresentable {
         }
 
         private func recover() {
-            watchdog.stop()
-            load()
+            host.recoverProjection { load() }
         }
 
         func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.webView === view, message.frameInfo.isMainFrame, let event = WebSurfaceMessage(message.body) else { return }
+            guard let event = host.message(message) else { return }
             switch event {
             case .ready:
                 isReady = true

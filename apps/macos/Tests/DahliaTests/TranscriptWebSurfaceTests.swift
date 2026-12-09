@@ -452,7 +452,7 @@ import DahliaFoundation
                 }
                 webView = WKWebView(frame: window.contentLayoutRect, configuration: configuration)
                 window.contentView = webView
-                coordinator.view = webView
+                coordinator.host.view = webView
                 coordinator.load()
             }
 

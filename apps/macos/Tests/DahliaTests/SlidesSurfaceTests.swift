@@ -216,7 +216,7 @@
                         frame: NSRect(x: 0, y: 0, width: 960, height: 540), configuration: SlidesWebSurface.configuration(coordinator: coordinator)
                     )
                     webView.navigationDelegate = coordinator
-                    coordinator.view = webView
+                    coordinator.host.view = webView
                     coordinator.parent.onPage = { [weak self] index, count in
                         self?.pageIndex = index
                         self?.pageCount = count

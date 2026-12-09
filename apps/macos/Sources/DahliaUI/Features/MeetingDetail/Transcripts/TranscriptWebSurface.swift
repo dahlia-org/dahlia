@@ -32,13 +32,12 @@ struct TranscriptWebSurface: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     func makeNSView(context: Context) -> WKWebView {
-        let configuration = DahliaWebSurface.configuration(handler: context.coordinator, name: "transcript")
+        let configuration = context.coordinator.host.configuration(handler: context.coordinator)
         configuration.userContentController.addUserScript(WKUserScript(source: """
         document.documentElement.style.setProperty('--inset', '\(DahliaDesign.tabContentInset)px');
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: configuration)
-        DahliaWebSurface.configure(view, navigation: context.coordinator)
-        context.coordinator.view = view
+        context.coordinator.host.configure(view, navigation: context.coordinator)
         context.coordinator.load()
         return view
     }
@@ -50,7 +49,7 @@ struct TranscriptWebSurface: NSViewRepresentable {
 
     static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.stop()
-        DahliaWebSurface.dismantle(view, messageName: "transcript")
+        coordinator.host.dismantle(view)
     }
 
     struct Row: Equatable {
@@ -127,7 +126,8 @@ struct TranscriptWebSurface: NSViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: TranscriptWebSurface
-        weak var view: WKWebView?
+        let host = DahliaWebSurfaceHost(messageName: "transcript")
+        var view: WKWebView? { host.view }
         private var isReady = false
         private var sequence = 0
         private var inFlight: (sequence: Int, changedAt: SuspendingClock.Instant, scrollToken: Int?)?
@@ -141,7 +141,7 @@ struct TranscriptWebSurface: NSViewRepresentable {
         private var sentEdges: (hasEarlier: Bool, hasLater: Bool)?
         private var sentScrollToken: Int?
         private var changedAt: SuspendingClock.Instant?
-        private let watchdog = WebSurfaceWatchdog()
+        private var watchdog: WebSurfaceWatchdog { host.watchdog }
         /// Tests shorten the wait and treat an offscreen window as displayed.
         var responseTimeout = Duration.seconds(2)
         lazy var isDisplayed: @MainActor () -> Bool = { [weak self] in
@@ -174,7 +174,7 @@ struct TranscriptWebSurface: NSViewRepresentable {
         }
 
         func stop() {
-            watchdog.stop()
+            host.stop()
         }
 
         func contentDidChange() {
@@ -268,12 +268,11 @@ struct TranscriptWebSurface: NSViewRepresentable {
 
         /// 表示は SQLite から作り直せる projection なので、読み込み直して全行を送り直す。
         private func recover() {
-            watchdog.stop()
-            load()
+            host.recoverProjection { load() }
         }
 
         func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.webView === view, message.frameInfo.isMainFrame, let event = WebSurfaceMessage(message.body) else { return }
+            guard let event = host.message(message) else { return }
             switch event {
             case .ready:
                 isReady = true

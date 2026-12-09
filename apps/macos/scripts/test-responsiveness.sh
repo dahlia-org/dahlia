@@ -55,6 +55,7 @@ suites=(
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
     MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
+    DahliaWebSurfaceHostTests              # cancelled document recovery cannot retire its replacement
     WebSurfacePresentationTests          # one projection frame, reload invalidates old completions
     DocumentEditorLifecycleTests         # WebContent recovery retains accepted edits and private drafts
     SlidesSurfaceTests                    # hidden slide updates preserve the displayed DOM

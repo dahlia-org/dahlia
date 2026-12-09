@@ -66,7 +66,7 @@ package struct SlidesWebSurface: NSViewRepresentable {
 
     /// The slides page's files, and element fullscreen for the viewer's fullscreen button and F key.
     static func configuration(coordinator: Coordinator) -> WKWebViewConfiguration {
-        let configuration = DahliaWebSurface.configuration(handler: coordinator, name: "slides")
+        let configuration = coordinator.host.configuration(handler: coordinator)
         configuration.preferences.isElementFullscreenEnabled = true
         if let directory = coordinator.parent.resourceURL?.deletingLastPathComponent() {
             configuration.setURLSchemeHandler(coordinator.parent.schemeHandler(directory), forURLScheme: "dahlia-slides")
@@ -76,8 +76,7 @@ package struct SlidesWebSurface: NSViewRepresentable {
 
     package func makeNSView(context: Context) -> WKWebView {
         let view = WebView(frame: .zero, configuration: Self.configuration(coordinator: context.coordinator))
-        DahliaWebSurface.configure(view, navigation: context.coordinator)
-        context.coordinator.view = view
+        context.coordinator.host.configure(view, navigation: context.coordinator)
         context.coordinator.load()
         return view
     }
@@ -89,15 +88,16 @@ package struct SlidesWebSurface: NSViewRepresentable {
 
     package static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
         coordinator.stop()
-        DahliaWebSurface.dismantle(view, messageName: "slides")
+        coordinator.host.dismantle(view)
     }
 
     @MainActor package final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: SlidesWebSurface
-        weak var view: WKWebView?
+        let host = DahliaWebSurfaceHost(messageName: "slides")
+        var view: WKWebView? { host.view }
         var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
         private var isReady = false
-        private let presentation = WebSurfacePresentation()
+        private var presentation: WebSurfacePresentation { host.presentation }
         private var sent: Snapshot?
         private var generation = 0
         package private(set) var preparation: Task<Void, Never>?
@@ -139,8 +139,8 @@ package struct SlidesWebSurface: NSViewRepresentable {
             isReady = false
             preparation?.cancel()
             preparation = nil
-            presentation.reset()
-            view = nil
+            host.stop()
+            host.view = nil
         }
 
         func send() {
@@ -191,11 +191,11 @@ package struct SlidesWebSurface: NSViewRepresentable {
         }
 
         private func reload() {
-            load()
+            host.recoverProjection { load() }
         }
 
         package func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.webView === view, message.frameInfo.isMainFrame, let event = WebSurfaceMessage(message.body) else { return }
+            guard let event = host.message(message) else { return }
             switch event {
             case .ready:
                 isReady = true

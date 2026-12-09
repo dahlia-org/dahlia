@@ -36,7 +36,7 @@
             webView.addSubview(input)
             #expect(window.makeFirstResponder(input))
             let coordinator = DocumentWebEditor.Coordinator(parent: parent(editable: true))
-            coordinator.view = webView
+            coordinator.host.view = webView
             let commandB = try event(window: window, characters: "b", modifiers: .command)
             #expect(coordinator.handleKeyDown(commandB) == nil)
             #expect(input.keys == ["b"])
