@@ -1409,6 +1409,7 @@ import GRDB
     }
 
     private actor DelayedHistoryChatService: ChatServicing {
+        nonisolated let modelChanges = RevisionSignal()
         private var blockedContinuation: CheckedContinuation<ChatThreadPage, Never>?
         private var didBlock = false
 
@@ -1497,6 +1498,7 @@ import GRDB
     }
 
     actor CoordinatorTestChatService: ChatServicing {
+        nonisolated let modelChanges = RevisionSignal()
         private var failsSettledHistory = false
         private var pagesHistory = false
         func enablePagedHistory() { pagesHistory = true }

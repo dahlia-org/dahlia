@@ -35,9 +35,9 @@ package struct ModelProviderSetupStepView: View {
             }
         }
         // A sign-in made elsewhere (another settings window) updates the rows too.
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
+        .onModelCatalogChange(mcp.modelChanges) {
             for controller in controllers where !controller.isBusy {
-                Task { await controller.activate() }
+                await controller.activate()
             }
         }
     }

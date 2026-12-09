@@ -12,6 +12,7 @@ package final class AIModelCatalog {
     package private(set) var errorMessage: String?
     @ObservationIgnored private var loadGeneration = 0
 
+    package var modelChanges: RevisionSignal { service.modelChanges }
     private let service: PiRuntimeService
 
     package init(service: PiRuntimeService) {

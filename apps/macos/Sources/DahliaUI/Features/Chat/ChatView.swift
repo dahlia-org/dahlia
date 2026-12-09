@@ -161,8 +161,8 @@ package struct ChatView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .scrollEdgeEffectHidden()
         .task(id: session.id) { await prepare() }
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-            Task { await session.prepare(forceRefresh: true) }
+        .onModelCatalogChange(session.service.modelChanges) {
+            await session.prepare(forceRefresh: true)
         }
         .onChange(of: meetingReferences) {
             updateMeetingCatalog()

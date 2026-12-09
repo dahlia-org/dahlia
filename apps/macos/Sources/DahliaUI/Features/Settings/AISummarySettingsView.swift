@@ -88,8 +88,8 @@ package struct LocalSummarySettingsRows: View {
         }
         .task { await loadModels(forceRefresh: false) }
         // A sign-in or sign-out elsewhere already cleared Pi's cache, so a plain load lists the new models.
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-            reload(forceRefresh: false)
+        .onModelCatalogChange(catalog.modelChanges) {
+            await loadModels(forceRefresh: false)
         }
         .onDisappear { retryTask?.cancel() }
     }

@@ -721,7 +721,7 @@ import os
 
             let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL).agentURL()
             try PiProviderConfiguration.write([provider.id: .object(["models": .array([])])], agentURL: agentURL)
-            let generation = PiRuntimeService.modelsGeneration.withLock { $0 }
+            let generation = pi.service.modelChanges.current
             await model.remove(provider)
             // Its models.json entry goes with it, so Pi lists none of its models even with the credential kept.
             let written = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: agentURL.appending(path: "models.json")))
@@ -730,7 +730,7 @@ import os
             #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).providers.isEmpty)
             #expect(model.errorMessage != nil)
             // The removed workspace's models leave the pickers even though Pi could not sign out.
-            #expect(PiRuntimeService.modelsGeneration.withLock { $0 } > generation)
+            #expect(pi.service.modelChanges.current > generation)
             #expect(!model.isBusy)
         }
 

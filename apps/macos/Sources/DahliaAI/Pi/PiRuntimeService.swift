@@ -12,9 +12,8 @@ package actor PiRuntimeService {
     package nonisolated static let loginTimeout = Duration.seconds(600)
 
     /// Posted when listed models may have changed (sign-in, sign-out, account switch); model pickers reload.
-    package nonisolated static let modelsDidChange = PiModelsChanged.name
     /// Counts those changes, so a chat that was hidden when one was posted lists again when it shows.
-    package nonisolated static let modelsGeneration = OSAllocatedUnfairLock(initialState: 0)
+    package nonisolated let modelChanges = RevisionSignal()
 
     package struct LaunchOptions: Sendable {
         package typealias Mode = PiProcessMode

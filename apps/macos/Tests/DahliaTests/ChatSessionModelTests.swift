@@ -134,7 +134,7 @@ import Foundation
             let listings = await service.modelListings
 
             // `modelsDidChange` reaches only shown chats; this one prepares when it shows again.
-            PiRuntimeService.modelsGeneration.withLock { $0 += 1 }
+            service.modelChanges.advance()
             await session.prepare()
 
             #expect(await service.modelListings == listings + 1)
@@ -1292,6 +1292,7 @@ import Foundation
     extension ChatSessionModelTests {}
 
     actor TestChatService: ChatServicing {
+        nonisolated let modelChanges = RevisionSignal()
         struct ApprovalDecision: Equatable {
             let id: String
             let decision: ChatApprovalDecision

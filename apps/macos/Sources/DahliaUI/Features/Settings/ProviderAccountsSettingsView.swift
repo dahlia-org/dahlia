@@ -98,12 +98,12 @@ package struct ProviderAccountsSettingsView: View {
                 }
             }
             // A sign-in made elsewhere (the add modal or the setup tour) updates the subscriptions too.
-            .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-                Task {
-                    for controller in subscriptions where !controller.isBusy {
-                        await controller.activate()
-                    }
+            .onModelCatalogChange(mcp.modelChanges) {
+
+                for controller in subscriptions where !controller.isBusy {
+                    await controller.activate()
                 }
+
             }
             .onChange(of: workspaceSettings.databricksConnections, initial: true) { _, _ in
                 mcp.loadAccountProviders()

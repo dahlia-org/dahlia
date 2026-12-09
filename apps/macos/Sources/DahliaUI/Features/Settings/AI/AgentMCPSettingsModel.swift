@@ -27,6 +27,7 @@ package final class AgentMCPSettingsModel {
     package var errorMessage: String?
 
     private let oauth: DatabricksOAuthService
+    package var modelChanges: RevisionSignal { service.modelChanges }
     private let service: PiRuntimeService
     private let urlOpener: any LoginURLOpening
     private let preferences: PreferencesAccess

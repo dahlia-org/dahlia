@@ -53,12 +53,12 @@ struct AgentModelSettingsView: View {
             }
         }
         // A background listing saved a gateway's new answer; the saved lists read with no network.
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-            Task {
-                for provider in mcp.selectableProviders where models[provider.id] != nil {
-                    await load(provider, forceRefresh: false)
-                }
+        .onModelCatalogChange(pi.runtime.modelChanges) {
+
+            for provider in mcp.selectableProviders where models[provider.id] != nil {
+                await load(provider, forceRefresh: false)
             }
+
         }
     }
 

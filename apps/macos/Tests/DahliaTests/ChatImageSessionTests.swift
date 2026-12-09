@@ -325,6 +325,7 @@ import Foundation
     }
 
     actor ImageChatService: ChatServicing {
+        nonisolated let modelChanges = RevisionSignal()
         enum SendBehavior {
             case complete
             case failFirst

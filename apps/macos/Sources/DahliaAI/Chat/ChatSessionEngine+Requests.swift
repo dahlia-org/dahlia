@@ -5,9 +5,7 @@ import Foundation
 import os
 
 package extension ChatSessionEngine {
-    func models(forceRefresh: Bool) async throws -> [AIModel] {
-        try await runtime.models(forceRefresh: forceRefresh)
-    }
+    nonisolated func models(forceRefresh: Bool) async throws -> [AIModel] { try await runtime.models(forceRefresh: forceRefresh) }
 
     // MARK: Threads
 

@@ -449,12 +449,12 @@ struct AgentProviderSection<Models: View, SubscriptionModels: View>: View {
             }
         }
         // A sign-in made on the Providers page or in the setup tour updates the subscriptions too.
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-            Task {
-                for controller in subscriptions where !controller.isBusy {
-                    await controller.activate()
-                }
+        .onModelCatalogChange(model.modelChanges) {
+
+            for controller in subscriptions where !controller.isBusy {
+                await controller.activate()
             }
+
         }
     }
 

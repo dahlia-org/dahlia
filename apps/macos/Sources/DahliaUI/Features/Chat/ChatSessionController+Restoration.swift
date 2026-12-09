@@ -35,7 +35,7 @@ package extension ChatSessionController {
         composer.modelPreparationErrorMessage = nil
         if forceRefresh { errorMessage = nil }
         // A chat that was hidden when the models changed (it missed `modelsDidChange`) lists the new ones when it shows.
-        let modelsGeneration = PiRuntimeService.modelsGeneration.withLock { $0 }
+        let modelsGeneration = service.modelChanges.current
         guard composer.models.isEmpty
             || forceRefresh
             || composer.preparedModelsGeneration != modelsGeneration

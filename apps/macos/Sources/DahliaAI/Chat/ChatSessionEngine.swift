@@ -242,6 +242,7 @@ package actor ChatSessionEngine: ChatServicing {
     }
 
     package let adapters: ChatSessionAdapters
+    package nonisolated var modelChanges: RevisionSignal { runtime.modelChanges }
     package let runtime: PiRuntimeService
     let workingDirectory: PiWorkingDirectory
     package let agentLocator: PiAgentDirectoryLocator

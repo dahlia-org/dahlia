@@ -3,6 +3,7 @@ import DahliaFoundation
 import Foundation
 
 package protocol ChatServicing: Sendable {
+    var modelChanges: RevisionSignal { get }
     var providerDirectory: ProviderAccountDirectory { get }
     func relatedThreads(parentThreadID: String) async throws -> [ChatThreadSummary]
     func attach(threadID: String) async throws -> ChatTurnHandle?

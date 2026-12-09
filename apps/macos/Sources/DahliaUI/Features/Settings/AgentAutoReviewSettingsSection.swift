@@ -66,8 +66,8 @@ package struct AgentAutoReviewSettingsSection: View {
             Text(L10n.autoReviewSettingsDescription)
         }
         .task { await loadModels() }
-        .onReceive(AppNotifications.publisher(PiModelsChanged.self)) { _ in
-            Task { await loadModels() }
+        .onModelCatalogChange(pi.runtime.modelChanges) {
+            await loadModels()
         }
     }
 
