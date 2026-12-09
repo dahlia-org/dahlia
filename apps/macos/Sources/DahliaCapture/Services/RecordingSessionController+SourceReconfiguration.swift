@@ -38,31 +38,31 @@ package extension RecordingSessionController {
             throw RecordingSessionControllerError.sessionNotActive
         }
         let source = configuration.source
-        if enabled, let runtime = sourceRuntimes[source] {
-            let matchesConfiguration = runtime.pipeline.captureDeviceID == configuration.captureDeviceID
-                && runtime.pipeline.forcesEchoCancellationForExternalMicrophone
-                == configuration.forcesEchoCancellationForExternalMicrophone
-            if matchesConfiguration { return snapshot }
-            return try await replaceSource(
-                runtime,
-                with: configuration,
-                transcriptionLocale: transcriptionLocale,
-                liveRecognitionLocale: liveRecognitionLocale,
-                snapshot: snapshot,
-                translateSegment: translateSegment
+        let runtime = sourceRuntimes[source]
+        let current = runtime.map {
+            SourceConfiguration(
+                source: source, captureDeviceID: $0.pipeline.captureDeviceID,
+                forcesEchoCancellationForExternalMicrophone: $0.pipeline.forcesEchoCancellationForExternalMicrophone
             )
-        } else if enabled {
+        }
+        let change = try RecordingSessionPlanner.sourceChange(
+            enabled: enabled, current: current, requested: configuration, activeSourceCount: sourceRuntimes.count
+        )
+        switch change {
+        case .keep:
+            return snapshot
+        case .add:
             return try await addSource(
-                configuration,
-                transcriptionLocale: transcriptionLocale,
-                liveRecognitionLocale: liveRecognitionLocale,
-                snapshot: snapshot,
-                translateSegment: translateSegment
+                configuration, transcriptionLocale: transcriptionLocale, liveRecognitionLocale: liveRecognitionLocale,
+                snapshot: snapshot, translateSegment: translateSegment
             )
-        } else {
-            guard let runtime = sourceRuntimes[source] else { return snapshot }
-            guard sourceRuntimes.count > 1 else {
-                throw RecordingSessionControllerError.noAudioSource
+        case .replace, .remove:
+            guard let runtime else { throw RecordingSessionControllerError.sessionNotActive }
+            if change == .replace {
+                return try await replaceSource(
+                    runtime, with: configuration, transcriptionLocale: transcriptionLocale, liveRecognitionLocale: liveRecognitionLocale,
+                    snapshot: snapshot, translateSegment: translateSegment
+                )
             }
             return try await removeSource(runtime, snapshot: snapshot)
         }
@@ -345,9 +345,7 @@ package extension RecordingSessionController {
                 locale: locale,
                 source: source,
                 sourceFormat: sourceFormat,
-                bufferingMode: snapshot.plan.recordsBatchAudio
-                    ? .lowLatency(maximumInputCount: 64)
-                    : .lossless,
+                bufferingMode: RecordingSessionPlanner(snapshot.plan).inputBuffering,
                 translateSegment: translateSegment
             )
             prepared = newRecognition
@@ -392,9 +390,7 @@ package extension RecordingSessionController {
             )
             pipeline.router.setLiveConsumer(
                 prepared.session.liveConsumer,
-                bufferingMode: snapshot.plan.recordsBatchAudio
-                    ? .lowLatency(maximumFrameCount: 8)
-                    : .lossless,
+                bufferingMode: RecordingSessionPlanner(snapshot.plan).frameBuffering,
                 onFailure: liveFailureHandler(
                     source: source,
                     pipelineID: prepared.session.pipelineID,

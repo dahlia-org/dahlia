@@ -259,7 +259,7 @@ package extension RecordingSessionController {
         deleteBatchRecording: Bool
     ) async {
         invalidateAllAudioLevelDeliveries()
-        for source in Self.sortedSources(sourceRuntimes.keys) {
+        for source in RecordingSessionPlanner.sortedSources(sourceRuntimes.keys) {
             try? await sourceRuntimes[source]?.capture.stop()
         }
         for runtime in sourceRuntimes.values {

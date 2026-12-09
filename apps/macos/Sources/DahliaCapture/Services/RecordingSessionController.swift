@@ -354,16 +354,4 @@ package actor RecordingSessionController {
         state = newState
     }
 
-    static func uniqueSortedConfigurations(
-        _ configurations: [SourceConfiguration]
-    ) -> [SourceConfiguration] {
-        var seen: Set<RecordingAudioSource> = []
-        return configurations
-            .sorted { $0.source.rawValue < $1.source.rawValue }
-            .filter { seen.insert($0.source).inserted }
-    }
-
-    package static func sortedSources(_ sources: some Sequence<RecordingAudioSource>) -> [RecordingAudioSource] {
-        sources.sorted { $0.rawValue < $1.rawValue }
-    }
 }
