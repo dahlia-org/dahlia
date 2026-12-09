@@ -361,5 +361,5 @@ transaction の中で検証しながら書き換えるデータなので、DB �
    `DahliaMeetingAccess` にあるので、書ける見込みは高い）。エージェント（`bot`）の sandbox でも、一時フォルダが `<一時フォルダ>/dahlia-chat`
    かを確かめる。
 7. **TypeID の接頭辞。** 案は artifact が `art`、ページが `page`。既存の `TypeID.Kind` は `mtg`・`att` のような略と `file` のような語が混ざっている。
-8. **名前。** `artifacts` は、廃止した Server の Artifact（[artifacts.md](../spec/server/artifacts.md)）と同じ名前である。
+8. **名前。** `artifacts` は、廃止した Server の Artifact（[Server database 制約](../spec/server/database-and-identity.md#制約)）と同じ名前である。
    Desktop だけのテーブルなので実害はないが、廃止の理由が今回の作りに当てはまらないかを確かめる。

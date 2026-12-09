@@ -14,4 +14,4 @@ swift test --filter DahliaFoundationTests
 python3 apps/macos/scripts/test-architecture-policy.py
 ```
 
-Use the testing conventions in [DahliaTests/AGENTS.md](DahliaTests/AGENTS.md) for all targets. Check the actual executed test count. Full-suite runs retain the same behavior coverage after relocation; moving a suite must not remove its cases or add dependencies on the user's live environment.
+Use the testing conventions in [AGENTS.md](AGENTS.md) for all targets. Check the actual executed test count. Full-suite runs retain the same behavior coverage after relocation; moving a suite must not remove its cases or add dependencies on the user's live environment.

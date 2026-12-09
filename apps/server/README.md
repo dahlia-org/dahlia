@@ -869,8 +869,7 @@ Local Desktop imports preserve entity IDs and source settings, save a backup, an
 
 The public and internal resource is **Workspace** (`workspaces`, `workspace_id`, public `ws_` IDs).
 REST v1, Web, MCP and generated clients use the new vocabulary. The retired `personal:…` identity
-workspace is removed; identity uses the user ID. The unreleased Server uses a fresh Workspace baseline without migration from old development databases or legacy receipt/encryption aliases. Desktop preserves v41 data. See [Workspace migration](../../docs/workspace-migration.md)
-for Desktop data preservation, Server migrations and the pre-release compatibility boundary.
+workspace is removed; identity uses the user ID. The unreleased Server uses a fresh Workspace baseline without migration from old development databases or legacy receipt/encryption aliases. Desktop preserves released migration data.
 
 ## Dahlia Memory
 

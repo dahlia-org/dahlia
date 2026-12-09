@@ -1,6 +1,14 @@
-# apps/macos/Tests/DahliaTests Guide
+# apps/macos/Tests Guide
+
+This file applies to all macOS Swift test targets under `apps/macos/Tests/`.
 
 Tests are complete when they prove the changed behavior with reproducible inputs and run without depending on the user's environment or live external services.
+
+## Layer Placement
+
+- Place unit tests in the test target matching the owning layer (`DahliaFoundationTests`, `DahliaStorageTests`, `DahliaDomainTests`, `DahliaCaptureTests`, `DahliaRecordingWorkflowTests`, `DahliaProviderAccountsTests`, `DahliaCalendarTests`, `DahliaAITests`, `DahliaMCPServerTests`, `DahliaUITests`).
+- Layer test targets may import only their owning target and its transitive dependencies, never higher layers or the `Dahlia` executable. `apps/macos/scripts/check-architecture.py` enforces this boundary.
+- Reserve `DahliaTests` for cross-layer integration, startup/shutdown, release migration (`ReleaseSchemaMigrationTests`), and packaged-app/resource tests. Keep `DahliaTests` at or below 20% of macOS test files.
 
 ## Running Tests
 
@@ -20,10 +28,10 @@ Run the targeted suite first. Expand to the full suite for changes with broad ef
 
 - Write new tests with Swift Testing (`import Testing`, `@Test`, and `#expect`) and follow the existing pattern of wrapping the complete file in `#if canImport(Testing)`.
 - Treat XCTest as legacy. Do not use it for new tests or convert existing XCTest outside the requested scope.
-- Use `@testable import Dahlia` for internal APIs.
+- Use `@testable import <OwningTarget>` for internal APIs of the layer under test.
 - Mark a suite's struct `@MainActor` when it exercises `@MainActor` types; do not add per-test workarounds.
-- Use `AppDatabaseManager(path: ":memory:")` for database tests. Never access the user's Application Support database.
-- When a test needs a new database file, open it with `AppDatabaseManager.migratedFile(path:)` so it does not replay every migration. Keep `init(path:)` for tests of initialization, migration, or an existing file.
+- Use database fixtures from the test target's allowed dependencies: `DatabaseEngine(path: ":memory:")` in Storage tests, or `AppDatabaseManager(path: ":memory:")` in targets that may import Domain. Never access the user's Application Support database.
+- For a new temporary database file, use that fixture's `migratedFile(path:)` so it does not replay every migration. Keep `init(path:)` for tests of initialization, migration, or an existing file.
 - Replace network access, live calendars, Keychain, microphone, system audio, and user settings with fakes, stubs, or temporary storage.
 - Hosted SwiftUI views that use `@Preference` or `dahliaAppearance()` need an injected `PreferencesStore` backed by a disposable UserDefaults suite, just like the app's scene and panel roots.
 - Telemetry tests use a fake client or injected reporter and assert exact event names and allowlisted parameters. Never initialize a live telemetry SDK in tests.
