@@ -103,7 +103,7 @@ package final class BackupStorageModel {
     private var revision = 0
     private var operation: Task<Void, Never>?
     private var authorizationObserver: GoogleAuthSessionObserver?
-    private var locationObserver: MainActorNotificationObservation<ProviderAccountSettingsChanged>?
+    private var locationObserver: MainActorEventObservation?
     private var operationGoogleLocation: GoogleDriveStorageLocation?
     private var operationLocation: DatabricksCatalogSchema?
     private var operationSettingsError: (any Error)?
@@ -167,7 +167,7 @@ package final class BackupStorageModel {
                 files = []
                 await refresh()
             }
-            locationObserver = MainActorNotificationObservation(message: ProviderAccountSettingsChanged.self) { change in
+            locationObserver = repository?.changes.observe { change in
                 guard change.accountID == id else { return }
                 Task { await invalidate(false) }
             }
@@ -177,7 +177,7 @@ package final class BackupStorageModel {
         }
         guard case let .google(id) = destination else { return }
         let account = destination
-        locationObserver = MainActorNotificationObservation(message: ProviderAccountSettingsChanged.self) { [weak self] change in
+        locationObserver = repository?.changes.observe { [weak self] change in
             guard let self, change.accountID == id, destination == account else { return }
             cancel()
             storage = nil

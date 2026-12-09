@@ -36,6 +36,7 @@ package final class OTelSettingsModel {
     package private(set) var status = OTelStatus()
     /// What Pi's traces carry besides metadata. Processes launch with it; one with more than this sends nothing more.
     package private(set) var content: Set<OTelContent>
+    private let settingsChanges: MainActorEventSource<ProviderAccountSettingsChanged>
     private let preferences: PreferencesAccess
     private let collector: any OTelCollecting
     private let prepareDestination: (@Sendable (ProviderAccount) async throws -> OTLPDestination?)?
@@ -57,6 +58,7 @@ package final class OTelSettingsModel {
     ) {
         let defaults = defaults ?? PreferencesStore().defaults
         let preferences = PreferencesAccess(defaults: defaults)
+        self.settingsChanges = providerAccounts.directory.settingsChanges
         self.preferences = preferences
         self.content = preferences.tracingContent
         self.collector = collector
@@ -161,8 +163,9 @@ package final class OTelSettingsModel {
         guard id != locationObserver?.id else { return }
         locationObserver?.task.cancel()
         locationObserver = id.map { id in
-            (id, Task { [weak self] in
-                for await change in NotificationCenter.default.messages(for: ProviderAccountSettingsChanged.self) where change.accountID == id {
+            let events = settingsChanges.events()
+            return (id, Task { [weak self] in
+                for await change in events where change.accountID == id {
                     self?.requestRefresh()
                 }
             })

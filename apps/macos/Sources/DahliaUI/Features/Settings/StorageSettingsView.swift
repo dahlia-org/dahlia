@@ -14,7 +14,12 @@ package struct StorageSettingsView: View {
         Form {
             Section {
                 ForEach(googleAccounts.controllers) { google in
-                    StorageLocationRow(title: google.displayName, icon: .googleLogo(resources: resources), accountID: google.id) {
+                    StorageLocationRow(
+                        title: google.displayName,
+                        icon: .googleLogo(resources: resources),
+                        accountID: google.id,
+                        changes: workspaceSettings.providerAccounts.directory.settingsChanges
+                    ) {
                         try await ProviderAccount.google(connectionID: google.id)
                             .storageLocationDescription(
                                 repository: workspaceSettings.providerAccounts.settingsStore(),
@@ -23,7 +28,12 @@ package struct StorageSettingsView: View {
                     }
                 }
                 ForEach(workspaceSettings.databricksConnections) { connection in
-                    StorageLocationRow(title: connection.displayName, icon: .databricksLogo(resources: resources), accountID: connection.id) {
+                    StorageLocationRow(
+                        title: connection.displayName,
+                        icon: .databricksLogo(resources: resources),
+                        accountID: connection.id,
+                        changes: workspaceSettings.providerAccounts.directory.settingsChanges
+                    ) {
                         try await ProviderAccount.databricks(connectionID: connection.id)
                             .storageLocationDescription(
                                 repository: workspaceSettings.providerAccounts.settingsStore(),
@@ -65,6 +75,7 @@ private struct StorageLocationRow<Unset: View>: View {
     package let title: String
     package let icon: Image
     package let accountID: UUID
+    package let changes: MainActorEventSource<ProviderAccountSettingsChanged>
     package let load: @MainActor () async throws -> String?
     @ViewBuilder var unset: Unset
     @State private var location: String?
@@ -76,12 +87,14 @@ private struct StorageLocationRow<Unset: View>: View {
         title: String,
         icon: Image,
         accountID: UUID,
+        changes: MainActorEventSource<ProviderAccountSettingsChanged>,
         load: @escaping @MainActor () async throws -> String?,
         @ViewBuilder unset: () -> Unset = { EmptyView() }
     ) {
         self.title = title
         self.icon = icon
         self.accountID = accountID
+        self.changes = changes
         self.load = load
         self.unset = unset()
     }
@@ -121,6 +134,10 @@ private struct StorageLocationRow<Unset: View>: View {
                 if !Task.isCancelled { errorMessage = error.localizedDescription }
             }
         }
-        .onReceive(AppNotifications.publisher(ProviderAccountSettingsChanged.self).filter { $0.accountID == accountID }) { _ in revision += 1 }
+        .task(id: accountID) {
+            for await change in changes.events() where change.accountID == accountID {
+                revision += 1
+            }
+        }
     }
 }

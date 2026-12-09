@@ -46,6 +46,7 @@ package enum ProviderAccount: Hashable, Sendable {
 
 /// The provider accounts on this Mac. The app's one account uses all of them at once.
 package final class ProviderAccountDirectory: Sendable {
+    package let settingsChanges = MainActorEventSource<ProviderAccountSettingsChanged>()
     private let registeredGoogleAccounts: Mutex<[GoogleProviderAccount]>
     private let registeredDatabricksConnections: Mutex<[Connection]>
 

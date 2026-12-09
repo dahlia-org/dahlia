@@ -136,12 +136,11 @@ import DahliaStorage
             let id = UUID.v7()
             let repository = try await providerSettingsRepository(accounts: [.databricks(connectionID: id)])
             let notifications = Mutex(0)
-            let token = NotificationCenter.default
-                .addObserver(forName: ProviderAccountSettingsChanged.name, object: nil, queue: nil) { notification in
-                    guard ProviderAccountSettingsChanged.makeMessage(notification)?.accountID == id else { return }
-                    notifications.withLock { $0 += 1 }
-                }
-            defer { NotificationCenter.default.removeObserver(token) }
+            let token = repository.repository.changes.observe { change in
+                guard change.accountID == id else { return }
+                notifications.withLock { $0 += 1 }
+            }
+            defer { withExtendedLifetime(token) {} }
             let value = try #require(DatabricksCatalogSchema("main.shared"))
             await #expect(throws: CancellationError.self) {
                 try await DatabricksCatalogSchema.save(value, connectionID: id, repository: repository.repository) { throw CancellationError() }

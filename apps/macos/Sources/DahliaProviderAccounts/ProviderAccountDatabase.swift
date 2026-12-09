@@ -24,6 +24,6 @@ package final class ProviderAccountDatabase: Sendable {
 
     package func settingsStore() throws -> ProviderAccountSettingsStore {
         guard let database = current() else { throw ProviderStorageError.authorizationRequired }
-        return ProviderAccountSettingsStore(dbQueue: database)
+        return ProviderAccountSettingsStore(dbQueue: database, changes: directory.settingsChanges)
     }
 }

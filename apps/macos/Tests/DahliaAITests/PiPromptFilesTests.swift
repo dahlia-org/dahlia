@@ -121,7 +121,8 @@ import Foundation
                     resourceURL: { try PiBundle.resourceURL($0, resources: .testApplication) },
                     presetSkillURLs: { PiBundle.presetSkillURLs(resources: .testApplication) },
                     removeSecrets: {}
-                ), resources: .testApplication,
+                ),
+                resources: .testApplication,
                 directory: TestProviderAccounts.directory,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
                 configurationReadiness: { true }, tokenResolver: { _ in "test-token" }

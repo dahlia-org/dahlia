@@ -247,7 +247,8 @@ struct TestPiRuntime {
                 resourceURL: { try PiBundle.resourceURL($0, resources: .testApplication) },
                 presetSkillURLs: { PiBundle.presetSkillURLs(resources: .testApplication) },
                 removeSecrets: { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: preferences) }
-            ), resources: .testApplication,
+            ),
+            resources: .testApplication,
             directory: directory,
             agentLocator: PiAgentDirectoryLocator(applicationSupportURL: rootURL),
             preferences: preferences,

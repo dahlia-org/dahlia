@@ -12,14 +12,15 @@
             let id = UUID()
             var settingsID: UUID?
             var session: GoogleProviderAccountSessionChange?
-            let settingsObserver = MainActorNotificationObservation(message: ProviderAccountSettingsChanged.self, center: center) {
+            let settings = MainActorEventSource<ProviderAccountSettingsChanged>()
+            let settingsObserver = settings.observe {
                 settingsID = $0.accountID
             }
             let sessionObserver = MainActorNotificationObservation(message: GoogleProviderAccountSessionChange.self, center: center) {
                 session = $0
             }
             withExtendedLifetime((settingsObserver, sessionObserver)) {
-                center.post(ProviderAccountSettingsChanged(accountID: id))
+                settings.send(ProviderAccountSettingsChanged(accountID: id))
                 #expect(settingsID == id)
                 center.post(GoogleProviderAccountSessionChange(accountID: id, disconnected: true))
                 #expect(session?.accountID == id)

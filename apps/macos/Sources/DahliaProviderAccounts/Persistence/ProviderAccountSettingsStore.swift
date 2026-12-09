@@ -5,9 +5,16 @@ import Foundation
 import GRDB
 
 package struct ProviderAccountSettingsStore: Sendable {
+    package let changes: MainActorEventSource<ProviderAccountSettingsChanged>
     private let dbQueue: any WriteDatabase
 
-    package nonisolated init(dbQueue: any WriteDatabase) { self.dbQueue = dbQueue }
+    package nonisolated init(
+        dbQueue: any WriteDatabase,
+        changes: MainActorEventSource<ProviderAccountSettingsChanged> = MainActorEventSource()
+    ) {
+        self.dbQueue = dbQueue
+        self.changes = changes
+    }
 
     package nonisolated func fetchProviderAccountSettings(id: UUID) async throws -> ProviderAccountSettings {
         try await dbQueue.read { db in
@@ -38,7 +45,7 @@ package struct ProviderAccountSettingsStore: Sendable {
             return true
         }
         if changed {
-            await MainActor.run { NotificationCenter.default.post(ProviderAccountSettingsChanged(accountID: accountID)) }
+            await changes.send(ProviderAccountSettingsChanged(accountID: accountID))
         }
     }
 
@@ -58,7 +65,7 @@ package struct ProviderAccountSettingsStore: Sendable {
             return true
         }
         if changed {
-            await MainActor.run { NotificationCenter.default.post(ProviderAccountSettingsChanged(accountID: accountID)) }
+            await changes.send(ProviderAccountSettingsChanged(accountID: accountID))
         }
     }
 }

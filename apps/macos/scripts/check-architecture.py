@@ -71,7 +71,7 @@ FORBIDDEN_IMPORTS = {
     "DahliaMCPServerLib": {"GRDB", "GRDBSQLite", "DahliaStorage", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
     "DahliaSearchRankingBenchmark": {"AppKit", "SwiftUI", "Sentry", "TelemetryDeck", "Sparkle"},
 }
-# Combine is reserved for the SwiftUI event adapter and Sparkle's KVO boundary.
+# Combine is reserved for Sparkle's KVO boundary.
 for forbidden in FORBIDDEN_IMPORTS.values():
     forbidden.add("Combine")
 
@@ -91,7 +91,6 @@ SOURCE_DIRECTORIES = {"DahliaSearchRankingBenchmark": "Tools/SearchRankingBenchm
 # Framework exceptions are limited to native adapters that cannot use the Observation framework.
 IMPORT_EXCEPTIONS = {
     "Combine": {
-        "apps/macos/Sources/DahliaUI/Composition/AppNotifications.swift",
         "apps/macos/Sources/Dahlia/ViewModels/CheckForUpdatesViewModel.swift",
     },
     "AppKit": set(),

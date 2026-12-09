@@ -33,7 +33,12 @@ package struct DatabricksCatalogSchemaLabel: View {
                 if !Task.isCancelled { errorMessage = error.localizedDescription }
             }
         }
-        .onReceive(AppNotifications.publisher(ProviderAccountSettingsChanged.self).filter { $0.accountID == connectionID }) { _ in revision += 1 }
+        .task(id: connectionID) {
+            guard let repository else { return }
+            for await change in repository.changes.events() where change.accountID == connectionID {
+                revision += 1
+            }
+        }
     }
 
 }
