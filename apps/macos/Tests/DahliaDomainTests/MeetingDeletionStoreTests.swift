@@ -200,6 +200,51 @@
             #expect(try fixture.journalCount == 0)
         }
 
+        @Test
+        func deferredArchiveCleanupPreservesReplacedAndNewDescendants() throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let archive = fixture.root.appending(path: "archive")
+            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+            let original = archive.appending(path: "microphone.m4a")
+            let unchanged = archive.appending(path: "system.m4a")
+            try fixture.bytes.write(to: original)
+            try fixture.bytes.write(to: unchanged)
+            try fixture.interruptExternalCleanup(original: archive, committed: true)
+            let replacement = fixture.root.appending(path: "replacement.m4a")
+            let bytes = Data([9, 8, 7])
+            try bytes.write(to: replacement)
+            try FileManager.default.removeItem(at: original)
+            try FileManager.default.moveItem(at: replacement, to: original)
+            let addedDirectory = archive.appending(path: "new")
+            try FileManager.default.createDirectory(at: addedDirectory, withIntermediateDirectories: true)
+            let added = addedDirectory.appending(path: "keep.m4a")
+            try bytes.write(to: added)
+            fixture.recover()
+            #expect(try Data(contentsOf: original) == bytes)
+            #expect(try Data(contentsOf: added) == bytes)
+            #expect(!FileManager.default.fileExists(atPath: unchanged.path))
+            #expect(try fixture.journalCount == 1)
+            try FileManager.default.removeItem(at: original)
+            fixture.recover()
+            #expect(try Data(contentsOf: added) == bytes)
+            #expect(try fixture.journalCount == 0)
+        }
+
+        @Test
+        func deferredCleanupPreservesADirectoryReplacingAFile() throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            try fixture.interruptDeletion(committed: true)
+            try FileManager.default.removeItem(at: fixture.audio)
+            try FileManager.default.createDirectory(at: fixture.audio, withIntermediateDirectories: true)
+            let added = fixture.audio.appending(path: "keep.caf")
+            try fixture.bytes.write(to: added)
+            fixture.recover()
+            #expect(try Data(contentsOf: added) == fixture.bytes)
+            #expect(try fixture.journalCount == 1)
+        }
+
         private struct Fixture: Sendable {
             let root: URL
             let database: DatabaseEngine

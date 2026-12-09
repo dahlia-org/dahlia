@@ -74,7 +74,7 @@ struct RecordingAudioDeletionJournal: Sendable {
     @discardableResult
     func discard(
         validateVolume: (Volume) throws -> Void = { try $0.validate() },
-        removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        removeItem: (URL) throws -> Void = BatchAudioCleanupService.unlinkFile
     ) -> Bool {
         defer { withExtendedLifetime(lock) {} }
         do {
@@ -132,7 +132,7 @@ struct RecordingAudioDeletionJournal: Sendable {
         }
         let sessionLease = try RecordingAudioFileLease.acquireParentDeletionLease(sessions: plan.sessions, managedRootURL: managedRootURL)
         defer { withExtendedLifetime(sessionLease) {} }
-        try plan.discard(at: directory, validateVolume: validateVolume, removeItem: { try FileManager.default.removeItem(at: $0) })
+        try plan.discard(at: directory, validateVolume: validateVolume, removeItem: BatchAudioCleanupService.unlinkFile)
     }
 
     private static func logDeferred(_ error: any Error) {

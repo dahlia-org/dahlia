@@ -18,6 +18,7 @@ package enum BatchAudioCleanupService {
 
     struct FileIdentity: Codable, Equatable, Sendable {
         let inode: UInt64
+        let isDirectory: Bool
         let birthSeconds: Int64
         let birthNanoseconds: Int64
 
@@ -29,6 +30,7 @@ package enum BatchAudioCleanupService {
             }
             return Self(
                 inode: UInt64(info.st_ino),
+                isDirectory: info.st_mode & S_IFMT == S_IFDIR,
                 birthSeconds: Int64(info.st_birthtimespec.tv_sec),
                 birthNanoseconds: Int64(info.st_birthtimespec.tv_nsec)
             )
@@ -96,30 +98,50 @@ package enum BatchAudioCleanupService {
     static func planFiles(_ targets: [DeletionTarget]) throws -> [DeletionFile] {
         var files: [DeletionFile] = []
         var seenPaths: Set<String> = []
+        func append(_ url: URL) throws {
+            guard seenPaths.insert(url.standardizedFileURL.path).inserted,
+                  let identity = try FileIdentity.read(at: url) else { return }
+            if identity.isDirectory {
+                for child in try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil).sorted(by: { $0.path < $1.path }) {
+                    try append(child)
+                }
+            }
+            files.append(DeletionFile(url: url, identity: identity))
+        }
         for target in targets {
             guard let finalURL = BatchAudioStorage.safeURL(baseURL: target.baseURL, relativePath: target.relativePath) else {
                 throw RecordingAudioStoreError.invalidPath
             }
             let partialURL = finalURL.deletingPathExtension().appendingPathExtension("partial.caf")
-            for url in [finalURL, partialURL] where seenPaths.insert(url.standardizedFileURL.path).inserted {
-                if let identity = try FileIdentity.read(at: url) {
-                    files.append(DeletionFile(url: url, identity: identity))
-                }
-            }
+            try append(finalURL)
+            try append(partialURL)
         }
         return files
     }
 
+    static func unlinkFile(_ url: URL) throws {
+        guard unlink(url.path) == 0 || errno == ENOENT else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
     static func discardFiles(
         _ files: [DeletionFile],
-        removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        removeItem: (URL) throws -> Void = Self.unlinkFile
     ) throws {
         var firstError: (any Error)?
         for file in files {
             do {
                 guard let identity = try FileIdentity.read(at: file.url) else { continue }
                 guard identity == file.identity else { throw RecordingAudioStoreError.invalidPath }
-                try removeItem(file.url)
+                if identity.isDirectory {
+                    // Never remove descendants that appeared or changed after the intent was recorded.
+                    guard rmdir(file.url.path) == 0 || errno == ENOTEMPTY || errno == ENOENT else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                } else {
+                    try removeItem(file.url)
+                }
             } catch CocoaError.fileNoSuchFile {
                 continue
             } catch {

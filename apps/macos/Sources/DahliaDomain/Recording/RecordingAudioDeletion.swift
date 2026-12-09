@@ -64,7 +64,7 @@ struct RecordingAudioDeletion: Sendable {
     }
 
     func discard(
-        removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        removeItem: (URL) throws -> Void = BatchAudioCleanupService.unlinkFile
     ) {
         defer { withExtendedLifetime(lease) {} }
         guard journal.discard(removeItem: removeItem) else { return }

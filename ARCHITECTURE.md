@@ -158,7 +158,7 @@ Desktop のスクリーンショット本体は Application Support の共通フ
 MCP の本文・画像の cache miss は同梱 helper 用 broker でアプリの共通 provider に取得を依頼する。
 broker は非同期 I/O を使い、同時処理を2件に制限する。タイムアウトで取り消した取得も完了まで枠に数え、終了時は取得を drain してから provider を停止する。全文取得は既存のページ単位の期限を保つ。
 `files` は Workspace 所有の原本と metadata、`meeting_attachments` は会議への独立した紐付けを保持する。端末の保存先は FileStore/index.sqlite と local/files/{fileId}/original。索引は WAL と5秒の busy timeout を使い、読み取り専用ヘルパーと書き込みを並行実行する。
-会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して清掃計画を永続化し、親レコードの DB commit まで音声を元パスに保持する。DB 失敗時は計画だけを取り消す。清掃は永続ボリューム UUID とファイルの inode・作成時刻の一致を確認し、確認不能なら原本と計画を残す。清掃の失敗や外部ボリュームの不在は起動を妨げない。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
+会議・Workspace・Project の削除は、分割録音の capture／reader lease を保持して清掃計画を永続化し、親レコードの DB commit まで音声を元パスに保持する。DB 失敗時は計画だけを取り消す。清掃は永続ボリューム UUID とファイルの inode・作成時刻の一致を確認し、確認不能なら原本と計画を残す。アーカイブの配下も個別に照合し、ディレクトリは空の場合だけ非再帰的に削除する。清掃の失敗や外部ボリュームの不在は起動を妨げない。スクリーンショットの FileStore は index の削除 commit が成功した後に原本を削除する。起動時の無条件な孤立ファイル削除は行わない。
 Desktop は Dahlia Server と同期しない（2026-11-23 にユーザーが承認して削除した）。Server を正本とする Web の同期は Server 側に残る。
 Server 側の契約は [同期の仕様](docs/spec/shared/sync.md) を参照する。
 
