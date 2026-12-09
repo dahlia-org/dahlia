@@ -14,7 +14,7 @@ struct AppSceneCommands: Commands {
         SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation)
         CommandGroup(after: .appInfo) {
             if let presentation = bootstrap.presentation {
-                CheckForUpdatesView(controller: presentation.container.updater)
+                CheckForUpdatesView(controller: presentation.navigation.updater)
             }
         }
     }

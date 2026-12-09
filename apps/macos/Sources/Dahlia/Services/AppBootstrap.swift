@@ -14,6 +14,7 @@ final class AppBootstrap {
 
     let startup = AppStartupModel()
     private(set) var presentation: AppPresentation?
+    @ObservationIgnored private var container: AppContainer?
     private let preferences: PreferencesStore
     private let ownsMutation: @MainActor () -> Bool
     private let prepare: Preparation
@@ -42,12 +43,13 @@ final class AppBootstrap {
             let prepared = try await prepare(preferences, startup)
             guard !startup.isTerminating else { return nil }
             let container = try construct(prepared, preferences, startup)
-            let presentation = AppPresentation(container: container)
+            let presentation = container.makePresentation()
             let warning = try await container.lifecycle.initialize(appDelegate: appDelegate, prepared: prepared) { workspace in
                 _ = presentation.openWorkspace(workspace)
             }
             guard !startup.isTerminating else { return warning }
-            appDelegate.connectServices(notificationService: container.notificationService, windowOpener: container.windowOpener)
+            appDelegate.connectServices(notificationService: container.recording.notificationService, windowOpener: container.navigation.windowOpener)
+            self.container = container
             self.presentation = presentation
             return warning
         }

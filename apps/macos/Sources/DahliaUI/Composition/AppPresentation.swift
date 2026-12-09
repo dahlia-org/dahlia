@@ -9,30 +9,46 @@ import SwiftUI
 /// Window content for the prepared service graph; launch itself does not depend on a window's lifetime.
 @MainActor
 package struct AppPresentation {
-    package let container: any AppPresentationServices
-    package let viewModel: RecordingStore
-    private var meetingDetectionService: MeetingDetectionService { container.meetingDetectionService }
-    var appDatabase: AppDatabaseManager? { container.appDatabase }
-    private var searchIndexer: BackgroundJobWorker? { container.searchIndexer }
+    package let runtime: RuntimePresentationScope
+    package let calendar: CalendarPresentationScope
+    package let recording: RecordingPresentationScope
+    package let navigation: NavigationPresentationScope
+    private let database: @MainActor () -> AppDatabaseManager?
+    private let indexer: @MainActor () -> BackgroundJobWorker?
+    package var viewModel: RecordingStore { recording.viewModel }
+    private var meetingDetectionService: MeetingDetectionService { recording.meetingDetectionService }
+    var appDatabase: AppDatabaseManager? { database() }
+    private var searchIndexer: BackgroundJobWorker? { indexer() }
     private let windowState = AppWindowState()
     private var showWorkspacePicker: Bool {
         get { windowState.showWorkspacePicker }
         nonmutating set { windowState.showWorkspacePicker = newValue }
     }
 
-    private var updateController: any AppUpdating { container.updater }
-    var sidebarViewModel: SidebarViewModel { container.sidebarViewModel }
-    private var recordingCoordinator: MeetingLaunchCoordinator { container.recordingCoordinator }
-    private var menuBarCalendarViewModel: MenuBarCalendarViewModel { container.menuBarCalendarViewModel }
-    var chatCoordinator: ChatCoordinator { container.chatCoordinator }
-    private var workspaceManagementModel: WorkspaceManagementModel { container.workspaceManagementModel }
-    package var mainWindowNavigation: MainWindowNavigation { container.mainWindowNavigation }
-    private var startup: AppStartupModel { container.startup }
-    private var recordingNotificationFeedback: MeetingNotificationFeedback { container.recordingNotificationFeedback }
+    private var updateController: any AppUpdating { navigation.updater }
+    var sidebarViewModel: SidebarViewModel { navigation.sidebarViewModel }
+    private var recordingCoordinator: MeetingLaunchCoordinator { recording.recordingCoordinator }
+    private var menuBarCalendarViewModel: MenuBarCalendarViewModel { calendar.menuBarCalendarViewModel }
+    var chatCoordinator: ChatCoordinator { navigation.chatCoordinator }
+    private var workspaceManagementModel: WorkspaceManagementModel { navigation.workspaceManagementModel }
+    package var mainWindowNavigation: MainWindowNavigation { navigation.mainWindowNavigation }
+    private var startup: AppStartupModel { navigation.startup }
+    private var recordingNotificationFeedback: MeetingNotificationFeedback { navigation.recordingNotificationFeedback }
 
-    package init(container: any AppPresentationServices) {
-        self.container = container
-        self.viewModel = container.viewModel
+    package init(
+        runtime: RuntimePresentationScope,
+        calendar: CalendarPresentationScope,
+        recording: RecordingPresentationScope,
+        navigation: NavigationPresentationScope,
+        database: @escaping @MainActor () -> AppDatabaseManager?,
+        indexer: @escaping @MainActor () -> BackgroundJobWorker?
+    ) {
+        self.runtime = runtime
+        self.calendar = calendar
+        self.recording = recording
+        self.navigation = navigation
+        self.database = database
+        self.indexer = indexer
     }
 
     package var canCreateMeeting: Bool {
@@ -52,8 +68,8 @@ package struct AppPresentation {
                     )
                 } else if let setupTourMode = mainWindowNavigation.setupTourMode {
                     SetupTourView(
-                        mode: setupTourMode, preferences: container.settings.preferences,
-                        currentWorkspace: container.settings.currentWorkspace,
+                        mode: setupTourMode, preferences: runtime.settings.preferences,
+                        currentWorkspace: runtime.settings.currentWorkspace,
                         workspaceManagementModel: workspaceManagementModel,
                         canComplete: { viewModel.canSwitchWorkspace },
                         onComplete: completeSetupTour
@@ -72,7 +88,7 @@ package struct AppPresentation {
                     }
                 } else {
                     ContentView(
-                        pi: container.pi,
+                        pi: runtime.pi,
                         viewModel: viewModel,
                         updateController: updateController,
                         sidebarViewModel: sidebarViewModel,
@@ -132,7 +148,7 @@ package struct AppPresentation {
                 automaticLanguageLocales: viewModel.batch.batchTranscriptionAutomaticLanguageCandidates(
                     snapshot: confirmation.automaticLanguageCandidateSnapshot
                 ).locales,
-                displayLocale: container.settings.appLanguage.locale,
+                displayLocale: runtime.settings.appLanguage.locale,
                 projects: confirmation.projectSelection.projects,
                 initialProjectId: confirmation.projectSelection.selectedProjectId,
                 initialErrorMessage: confirmation.projectSelection.errorMessage,
@@ -164,23 +180,23 @@ package struct AppPresentation {
         }
         .modifier(MainWindowOpenWindowRegistrationModifier())
         .environment(mainWindowNavigation)
-        .environment(container.settings)
-        .environment(container.workspaceSettings)
-        .environment(container.tracingSettings)
-        .environment(container.pi)
-        .environment(\.resourceLocator, container.pi.runtime.resources)
-        .environment(container.settings.preferences)
-        .environment(container.calendarProviders)
-        .environment(container.macCalendar)
-        .environment(container.calendarSources)
-        .environment(container.calendarReservations)
-        .environment(container.liveCanvas)
-        .environment(container.windowOpener)
-        .environment(container.googleAccounts)
-        .environment(container.packageSettings)
-        .environment(container.helpTimeline)
-        .environment(\.screenshotImageLoader, container.imageLoader)
-        .environment(\.audioProcessActivityMonitor, container.audioProcessMonitor)
+        .environment(runtime.settings)
+        .environment(runtime.workspaceSettings)
+        .environment(runtime.tracingSettings)
+        .environment(runtime.pi)
+        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .environment(runtime.settings.preferences)
+        .environment(calendar.calendarProviders)
+        .environment(calendar.macCalendar)
+        .environment(calendar.calendarSources)
+        .environment(calendar.calendarReservations)
+        .environment(recording.liveCanvas)
+        .environment(navigation.windowOpener)
+        .environment(runtime.googleAccounts)
+        .environment(runtime.packageSettings)
+        .environment(navigation.helpTimeline)
+        .environment(\.screenshotImageLoader, runtime.imageLoader)
+        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
     }
 
     package var menu: some View {
@@ -190,23 +206,23 @@ package struct AppPresentation {
             calendarViewModel: menuBarCalendarViewModel,
             mainWindowNavigation: mainWindowNavigation
         )
-        .environment(container.settings)
-        .environment(container.workspaceSettings)
-        .environment(container.tracingSettings)
-        .environment(container.pi)
-        .environment(\.resourceLocator, container.pi.runtime.resources)
-        .environment(container.settings.preferences)
-        .environment(container.calendarProviders)
-        .environment(container.macCalendar)
-        .environment(container.calendarSources)
-        .environment(container.calendarReservations)
-        .environment(container.liveCanvas)
-        .environment(container.windowOpener)
-        .environment(container.googleAccounts)
-        .environment(container.packageSettings)
-        .environment(container.helpTimeline)
-        .environment(\.screenshotImageLoader, container.imageLoader)
-        .environment(\.audioProcessActivityMonitor, container.audioProcessMonitor)
+        .environment(runtime.settings)
+        .environment(runtime.workspaceSettings)
+        .environment(runtime.tracingSettings)
+        .environment(runtime.pi)
+        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .environment(runtime.settings.preferences)
+        .environment(calendar.calendarProviders)
+        .environment(calendar.macCalendar)
+        .environment(calendar.calendarSources)
+        .environment(calendar.calendarReservations)
+        .environment(recording.liveCanvas)
+        .environment(navigation.windowOpener)
+        .environment(runtime.googleAccounts)
+        .environment(runtime.packageSettings)
+        .environment(navigation.helpTimeline)
+        .environment(\.screenshotImageLoader, runtime.imageLoader)
+        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
     }
 
     package var menuLabel: some View {
@@ -214,12 +230,12 @@ package struct AppPresentation {
             viewModel: viewModel,
             calendarViewModel: menuBarCalendarViewModel
         )
-        .environment(container.settings)
-        .environment(container.workspaceSettings)
-        .environment(container.tracingSettings)
-        .environment(container.pi)
-        .environment(\.resourceLocator, container.pi.runtime.resources)
-        .environment(container.settings.preferences)
+        .environment(runtime.settings)
+        .environment(runtime.workspaceSettings)
+        .environment(runtime.tracingSettings)
+        .environment(runtime.pi)
+        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .environment(runtime.settings.preferences)
     }
 
     private var hasNoWorkspaces: Bool {
@@ -230,15 +246,15 @@ package struct AppPresentation {
         guard let appDatabase else { return }
         configureMeetingDetection(in: appDatabase)
         Task {
-            await container.calendarSources.refreshEnabledSources(container.settings.enabledCalendarSources)
+            await calendar.calendarSources.refreshEnabledSources(runtime.settings.enabledCalendarSources)
         }
     }
 
     @discardableResult
     package func openWorkspace(_ workspace: WorkspaceRecord, recordsLastOpened: Bool = true) -> Bool {
-        if !showWorkspacePicker, container.settings.currentWorkspace?.id == workspace.id {
-            container.settings.currentWorkspace = workspace
-            container.workspaceSettings.activate(workspace: workspace)
+        if !showWorkspacePicker, runtime.settings.currentWorkspace?.id == workspace.id {
+            runtime.settings.currentWorkspace = workspace
+            runtime.workspaceSettings.activate(workspace: workspace)
             return true
         }
         guard viewModel.canSwitchWorkspace, let db = appDatabase else { return false }
@@ -250,8 +266,8 @@ package struct AppPresentation {
         sidebarViewModel.clearMeetingSelection()
         viewModel.details.clearCurrentMeeting()
         mainWindowNavigation.changeWorkspace(to: workspace.id, revealedChatLocation: chatCoordinator.dockedLocation)
-        container.settings.currentWorkspace = workspace
-        container.workspaceSettings.activate(workspace: workspace)
+        runtime.settings.currentWorkspace = workspace
+        runtime.workspaceSettings.activate(workspace: workspace)
         chatCoordinator.activateWorkspace(workspace)
         sidebarViewModel.setAppDatabase(db)
         if recordsLastOpened {
@@ -266,7 +282,7 @@ package struct AppPresentation {
         guard openWorkspace(workspace, recordsLastOpened: false),
               await workspaceManagementModel.markWorkspaceOpened(workspace)
         else { return false }
-        SetupTourPresentationPolicy.markCompleted(in: container.settings.preferences.defaults)
+        SetupTourPresentationPolicy.markCompleted(in: runtime.settings.preferences.defaults)
         mainWindowNavigation.completeSetupTour()
         return true
     }
@@ -287,7 +303,7 @@ package struct AppPresentation {
         let recordingCoordinator = recordingCoordinator
         let recordingNotificationFeedback = recordingNotificationFeedback
         let mainWindowNavigation = mainWindowNavigation
-        container.notificationService.configure(
+        recording.notificationService.configure(
             canHandleResponse: { [weak viewModel] in viewModel?.canChangeDisplayedMeeting ?? false },
             canStartRecording: { [weak viewModel] in viewModel?.canBeginRecording ?? false },
             onRecordingUnavailable: { meeting in

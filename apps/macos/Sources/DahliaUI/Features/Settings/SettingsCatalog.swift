@@ -12,12 +12,14 @@ package struct SettingsCatalog {
         settings: AppSettings,
         workspaceSettings: WorkspaceAISettingsModel,
         packages: PiPackageService,
-        providerAccounts: ProviderAccountDatabase = ProviderAccountDatabase()
+        providerAccounts: ProviderAccountDatabase = ProviderAccountDatabase(),
+        calendarSelection: @escaping @MainActor @Sendable () -> JSONValue = { .null }
     ) {
         self.settings = settings
         self.workspaceSettings = workspaceSettings
         self.packages = packages
         self.providerAccounts = providerAccounts
+        self.calendarSelection = calendarSelection
     }
 
     package let settings: AppSettings
@@ -25,13 +27,15 @@ package struct SettingsCatalog {
     package let packages: PiPackageService
     package var providerAccounts = ProviderAccountDatabase()
 
+    private let calendarSelection: @MainActor @Sendable () -> JSONValue
+
     package static let now = "Now."
     package static let nextSummary = "From the next summary or image analysis."
     package static let nextAgentTurn = "From the agent's next turn."
 
     package var entries: [SettingsCatalogDomain] {
         appearance + calendar + meetingLinks + summary + agent + readOnly + additionalReadOnly +
-            remainingReadOnly + [Self.calendarSelectionEntry()]
+            remainingReadOnly + [Self.calendarSelectionEntry(read: calendarSelection)]
     }
 
     /// `dahlia-guide`'s `references/settings.md`, so an AI without the settings tools (an external one on Local MCP)

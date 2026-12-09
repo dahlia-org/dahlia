@@ -40,6 +40,22 @@ import DahliaStorage
             #expect(try read("agents.memoryReview") == .bool(false))
         }
 
+        @Test func calendarSelectionHasOneEntryAndReadsTheInjectedSnapshot() throws {
+            let settings = fixture.settings
+            let catalog = SettingsCatalog(
+                settings: settings, workspaceSettings: fixture.workspaceSettings, packages: fixture.catalog.packages,
+                calendarSelection: { .bool(settings.includesAllDayCalendarEvents) }
+            )
+            let entries = catalog.entries.filter { $0.id == "calendar.selection" }
+            #expect(entries.count == 1)
+            let entry = try #require(entries.first)
+            guard case let .main(read, write) = entry.access else { throw SettingsToolError("Expected an in-memory reader") }
+            #expect(write == nil)
+            #expect(read() == .bool(false))
+            settings.includesAllDayCalendarEvents = true
+            #expect(read() == .bool(true))
+        }
+
         @Test func catalogWritesTheInjectedSuiteAndRetainsItsStorageTypes() throws {
             let other = try SettingsCatalogFixture()
             let entry = try #require(catalog.entries.first { $0.id == "appearance.textSize" })

@@ -474,7 +474,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 5: `DahliaUI` 垂直 Feature 構造化・5 WebView 共通ホスト統合・DI／設定／通知収束
 
-**一部実装済み**: UI の641ファイルを Features / DesignSystem / Composition へ移設し、横断的な Views・ViewModels・Models・Services・Utilities 配置を除去した。Typography、共通コントロールと WebSurface primitive は DesignSystem に集約した。依存検査と source 参照を新配置へ合わせ、UI モデルの生 UserDefaults 保持を全配置で検査する。ナビゲーションの幅・固定Project・表示設定と設定画面の選択を型付きアクセスへ変更し、保存キーと JSON Data 形式を維持した。関連69 tests / 4 suites が通過。5系統の WebView は DahliaWebSurfaceHost へ統合し、非永続設定・受信元検証・watchdog・後始末・復帰タスクを共有する。文書の保存を伴う復帰と projection の再読込は別の契約を保ち、取消後の旧復帰が新しい処理を解除しない回帰テストを含む100 tests / 15 suites が通過した。Feature scope・残る設定と通知の収束は未完了。
+**一部実装済み**: UI の641ファイルを Features / DesignSystem / Composition へ移設し、横断的な Views・ViewModels・Models・Services・Utilities 配置を除去した。Typography、共通コントロールと WebSurface primitive は DesignSystem に集約した。依存検査と source 参照を新配置へ合わせ、UI モデルの生 UserDefaults 保持を全配置で検査する。ナビゲーションの幅・固定Project・表示設定と設定画面の選択を型付きアクセスへ変更し、保存キーと JSON Data 形式を維持した。関連69 tests / 4 suites が通過。5系統の WebView は DahliaWebSurfaceHost へ統合し、非永続設定・受信元検証・watchdog・後始末・復帰タスクを共有する。文書の保存を伴う復帰と projection の再読込は別の契約を保ち、取消後の旧復帰が新しい処理を解除しない回帰テストを含む100 tests / 15 suites が通過した。AppPresentationServices を削除し、Runtime / Calendar / Recording / Navigation の型付き scope を主画面・メニュー・独立ウィンドウへ渡す。構成グラフは AppBootstrap が保持し、AppContainer の長い initializer とカレンダー設定一覧の文字列パッチを除去した。設定カタログは読み取り closure を正式に受け取り、関連60 tests / 8 suites と全体3,529 tests / 476 suites（85.863秒）、lint / architecture policy が通過した。残る設定と通知の収束は未完了。
 
 - **目的**: `DahliaUI` を保守しやすい垂直 Feature 構造へ統一し、5 系統 WebView 基盤・Scoped DI・設定/通知配線を収束させる。
 - **具体的な変更**:
