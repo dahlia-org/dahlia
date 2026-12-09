@@ -5,13 +5,12 @@ import Synchronization
 
 /// Whether the app's account has written Pi's configuration, so AI work can start.
 package final class PiRuntimeContextStore: Sendable {
-    package static let didChange = PiRuntimeContextChanged.name
-
     private struct State: Sendable {
         var generation = 0
         var isConfigured = false
         var isActivating = false
         var providers: [String: ProviderAccount] = [:]
+        var subscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
     }
 
     package struct Configuration: Sendable {
@@ -42,52 +41,74 @@ package final class PiRuntimeContextStore: Sendable {
 
     /// Marks the first queued activation before its task can suspend or a model listing can race it.
     package func prepareActivationIfNeeded() {
-        let changed = state.withLock {
+        update {
             guard !$0.isConfigured, !$0.isActivating else { return false }
             $0.isActivating = true
             return true
         }
-        if changed { NotificationCenter.default.post(PiRuntimeContextChanged()) }
     }
 
     package func beginActivation() {
-        state.withLock {
+        update {
             $0.generation += 1
             $0.isConfigured = false
             $0.isActivating = true
+            return true
         }
-        NotificationCenter.default.post(PiRuntimeContextChanged())
     }
 
     package func activationFailed() {
-        state.withLock {
+        update {
             $0.isConfigured = false
             $0.isActivating = false
+            return true
         }
-        NotificationCenter.default.post(PiRuntimeContextChanged())
     }
 
     package func apply(providers: [ProviderAccount] = [], directory: ProviderAccountDirectory = ProviderAccountDirectory()) {
         let bindings = Dictionary(providers.map { (directory.piProviderID(for: $0), $0) }, uniquingKeysWith: { first, _ in first })
-        state.withLock {
+        update {
             $0.generation += 1
             $0.providers = bindings
             $0.isConfigured = true
             $0.isActivating = false
+            return true
         }
-        NotificationCenter.default.post(PiRuntimeContextChanged())
     }
 
     /// Waits while the configuration is being written; throws when it is not ready.
     package func waitUntilActive() async throws {
-        let changes = NotificationCenter.default.messages(for: PiRuntimeContextChanged.self)
+        let id = UUID()
+        let changes = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        changes.continuation.onTermination = { [weak self] _ in
+            self?.state.withLock { $0.subscribers[id] = nil }
+        }
+        // Register before checking state, so a concurrent activation cannot be missed.
+        state.withLock { $0.subscribers[id] = changes.continuation }
+        defer { changes.continuation.finish() }
         try Task.checkCancellation()
         if try isActive() { return }
-        for await _ in changes {
+        for await _ in changes.stream {
             try Task.checkCancellation()
             if try isActive() { return }
         }
         throw CancellationError()
+    }
+
+    private func update(_ change: (inout State) -> Bool) {
+        state.withLock { state in
+            guard change(&state) else { return }
+            for subscriber in state.subscribers.values {
+                subscriber.yield(())
+            }
+        }
+    }
+
+    deinit {
+        let subscribers = state.withLock { Array($0.subscribers.values) }
+        for subscriber in subscribers {
+            subscriber.finish()
+        }
     }
 
     private func isActive() throws -> Bool {
@@ -96,10 +117,4 @@ package final class PiRuntimeContextStore: Sendable {
         guard current.isConfigured else { throw AIConfigurationError.accountNotReady }
         return true
     }
-}
-
-package struct PiRuntimeContextChanged: EmptyNotificationMessage {
-    package typealias Subject = NSObject
-    package static let name = Notification.Name("DahliaPiRuntimeContextDidChange")
-    package init() {}
 }
