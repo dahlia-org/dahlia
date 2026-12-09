@@ -167,7 +167,7 @@ extension DahliaMCPServer {
             var properties = schema["properties"]?.objectValue ?? [:]
             var workspaceSchema = Self.idSchema(.workspace).objectValue ?? [:]
             workspaceSchema["description"] = "Workspace scope. Required for new records unless a parent ID identifies the Workspace. Cannot widen the configured scope."
-            properties["workspace_id"] = workspaceSchema
+            properties["workspace_id"] = .object(workspaceSchema)
             schema["properties"] = .object(properties)
             definition["inputSchema"] = .object(schema)
             if workspaceScope == nil, (definition["annotations"]?.objectValue)?["readOnlyHint"]?.boolValue == true,
