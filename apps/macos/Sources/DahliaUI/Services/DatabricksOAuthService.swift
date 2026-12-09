@@ -9,7 +9,7 @@ package extension DatabricksOAuthService {
         DatabricksOAuthService(directory: accounts.directory, storage: .local(preferences: preferences, didSaveConnections: { connections in
             accounts.didSaveConnections(connections)
         }, database: accounts.current), authorize: {
-            try await DatabricksOAuthService.authorizeInBrowser($0, callbackPage: { OAuthCallbackPage.html(succeeded: $0) })
+            try await Self.authorizeInBrowser($0, callbackPage: { OAuthCallbackPage.html(succeeded: $0) })
         })
     }
 }

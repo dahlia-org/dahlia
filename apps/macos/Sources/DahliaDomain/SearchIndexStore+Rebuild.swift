@@ -188,7 +188,7 @@ package extension SearchIndexStore {
 
     func requestRebuild() async throws {
         try await dbQueue.write { db in
-            try SearchIndexStore.enqueueRebuild(in: db)
+            try Self.enqueueRebuild(in: db)
         }
     }
 
@@ -202,7 +202,7 @@ package extension SearchIndexStore {
             UPDATE search_index_state
             SET analyzerConfigurationHash = ?, indexRevision = indexRevision + 1 WHERE indexKind = 'fts'
             """, arguments: [configuration.configurationHash])
-            try SearchIndexStore.enqueueRebuild(in: db)
+            try Self.enqueueRebuild(in: db)
         }
     }
 
