@@ -70,21 +70,21 @@ private struct SkillCurationSettingsView: View {
         _consolidationEffort = Preference(wrappedValue: "", PreferenceKey(SkillCuratorSettings.effortKey(key)))
         _curatorEnabled = Preference(wrappedValue: true, PreferenceKey(SkillCuratorSettings.enabledKey(key)))
         _interval = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { SkillCuratorSettings.intervalHours(key, defaults: $0) },
+            wrappedValue: SkillCuratorSettings.intervalHours(key, defaults: pi.runtime.preferences),
             PreferenceKey(SkillCuratorSettings.intervalKey(key))
         )
         _archiveAfter = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { SkillCuratorSettings.archiveAfterDays(key, defaults: $0) },
+            wrappedValue: SkillCuratorSettings.archiveAfterDays(key, defaults: pi.runtime.preferences),
             PreferenceKey(SkillCuratorSettings.archiveKey(key))
         )
         _consolidate = Preference(wrappedValue: false, PreferenceKey(SkillCuratorSettings.consolidateKey(key)))
         // Starts from the single review switch that skill and memory organization replaced.
         _skillReview = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { AgentLearningSettings.legacyReviewEnabled(key, defaults: $0) },
+            wrappedValue: AgentLearningSettings.legacyReviewEnabled(key, defaults: pi.runtime.preferences),
             PreferenceKey(AgentLearningSettings.skillReviewKey(key))
         )
         _skillInterval = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { AgentLearningSettings.skillInterval(key, defaults: $0) },
+            wrappedValue: AgentLearningSettings.skillInterval(key, defaults: pi.runtime.preferences),
             PreferenceKey(AgentLearningSettings.skillIntervalKey(key))
         )
     }

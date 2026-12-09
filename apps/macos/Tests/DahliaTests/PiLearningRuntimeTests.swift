@@ -137,18 +137,25 @@ import DahliaStorage
                 )
             }
             let models = [model("openai/gpt-6.1-sol"), model("openai/gpt-6-luna")]
-            #expect(AgentLearningRuntimePolicy.prepareReviewModel(account, kind: .memory, models: models, defaults: defaults) == "openai/gpt-6-luna")
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: defaults) == "medium")
+            #expect(AgentLearningRuntimePolicy.prepareReviewModel(
+                account,
+                kind: .memory,
+                models: models,
+                defaults: PreferencesAccess(defaults: defaults)
+            ) == "openai/gpt-6-luna")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: PreferencesAccess(defaults: defaults)) == "medium")
             // A changed catalog/chat default does not replace the saved review selection.
             #expect(AgentLearningRuntimePolicy
-                .prepareReviewModel(account, kind: .memory, models: [models[0]], defaults: defaults) == "openai/gpt-6-luna")
+                .prepareReviewModel(account, kind: .memory, models: [models[0]], defaults: PreferencesAccess(defaults: defaults)) ==
+                "openai/gpt-6-luna")
             defaults.set("anthropic/claude-haiku-5-5", forKey: legacyModel)
             defaults.set("low", forKey: legacyEffort)
-            #expect(AgentLearningSettings.reviewModel(account, kind: .skill, defaults: defaults) == "anthropic/claude-haiku-5-5")
+            #expect(AgentLearningSettings
+                .reviewModel(account, kind: .skill, defaults: PreferencesAccess(defaults: defaults)) == "anthropic/claude-haiku-5-5")
             defaults.set("high", forKey: AgentLearningSettings.reviewEffortKey(account, kind: .memory))
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .skill, defaults: defaults) == "low")
-            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: defaults) == "high")
-            #expect(AgentLearningSettings.reviewModel(account, kind: .memory, defaults: defaults) == "openai/gpt-6-luna")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .skill, defaults: PreferencesAccess(defaults: defaults)) == "low")
+            #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: PreferencesAccess(defaults: defaults)) == "high")
+            #expect(AgentLearningSettings.reviewModel(account, kind: .memory, defaults: PreferencesAccess(defaults: defaults)) == "openai/gpt-6-luna")
         }
 
         @Test func simultaneousReviewsQueueSeparatelyAndPreserveLegacySnapshots() async throws {

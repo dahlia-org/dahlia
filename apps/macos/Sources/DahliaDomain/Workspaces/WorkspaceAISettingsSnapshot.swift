@@ -34,8 +34,8 @@ package struct WorkspaceAISettingsSnapshot: Equatable, Sendable {
 }
 
 package extension WorkspaceAISettingsSnapshot {
-    init(workspace: WorkspaceRecord, localAccountSettings: LocalAccountAISettings, defaults: UserDefaults) {
-        self.init(workspace: workspace, localAccountSettings: localAccountSettings, preferences: PreferencesAccess(defaults: defaults))
+    init(workspace: WorkspaceRecord, localAccountSettings: LocalAccountAISettings, defaults: PreferencesAccess) {
+        self.init(workspace: workspace, localAccountSettings: localAccountSettings, preferences: defaults)
     }
 
     init(workspace: WorkspaceRecord, localAccountSettings: LocalAccountAISettings, preferences: PreferencesAccess) {

@@ -45,7 +45,7 @@ struct AgentModelSettingsView: View {
         .font(.dahliaBody)
         // The account's own workspace is found after the tab opens.
         .task(id: mcp.selectableProviders) {
-            choices = pi.runtime.preferences.withDefaults { AgentModelSettings.choices(defaults: $0) }
+            choices = AgentModelSettings.choices(defaults: pi.runtime.preferences)
             await withTaskGroup { group in
                 for provider in mcp.selectableProviders where models[provider.id] == nil {
                     group.addTask { await load(provider, forceRefresh: false) }
@@ -68,7 +68,7 @@ struct AgentModelSettingsView: View {
                 AgentModelSettings.isSubscriptionModelOn(model.model, choices: choices)
             } set: { isOn in
                 choices[model.model] = isOn
-                pi.runtime.preferences.withDefaults { AgentModelSettings.setModel(model.model, on: isOn, defaults: $0) }
+                AgentModelSettings.setModel(model.model, on: isOn, defaults: pi.runtime.preferences)
                 Task { await service.subscriptionModelChoicesDidChange() }
             })
             .toggleStyle(.dahliaSwitch)
@@ -141,7 +141,7 @@ struct AgentModelSettingsView: View {
             model.isOn(shownChoices(provider.id))
         } set: { isOn in
             choices[model.reference] = isOn
-            pi.runtime.preferences.withDefaults { AgentModelSettings.setModel(model.reference, on: isOn, defaults: $0) }
+            AgentModelSettings.setModel(model.reference, on: isOn, defaults: pi.runtime.preferences)
             Task {
                 do {
                     try await service.applyGatewayModelChoices()

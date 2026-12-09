@@ -10,23 +10,23 @@ package enum PiBundle {
 
     /// Preserve accounts that already selected Dahlia's installation; other old paths become PATH discovery.
     package nonisolated static func usesManagedPi(
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         managedExecutableURL: URL = PiInstaller.executableURL
     ) -> Bool {
         let key = useManagedPiDefaultsKey()
-        if defaults.object(forKey: key) != nil { return defaults.bool(forKey: key) }
-        let legacyPath = defaults.string(forKey: "piExecutablePath.\(AppAccount.key)")?
+        if defaults.optionalValue(for: PreferenceKey<Any>(key)) != nil { return defaults.bool(for: PreferenceKey(key)) }
+        let legacyPath = defaults.string(for: PreferenceKey("piExecutablePath.\(AppAccount.key)"))?
             .trimmingCharacters(in: .whitespaces)
         return legacyPath == managedExecutableURL.path || legacyPath == PiInstaller.legacyExecutableURL.path
     }
 
     package nonisolated static func usesManagedPi(preferences: PreferencesAccess) -> Bool {
-        preferences.withDefaults { usesManagedPi(defaults: $0) }
+        usesManagedPi(defaults: preferences)
     }
 
     /// Every Pi process uses the account's managed installation or discovers `pi` on its launch PATH.
     package nonisolated static func executableURL(
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         managedExecutableURL: URL = PiInstaller.executableURL,
         secret: (String) -> String? = { KeychainService.load(key: $0) }
     ) throws -> URL {
@@ -103,12 +103,12 @@ package enum DahliaMCPBundle {
 package extension PiBundle {
     @concurrent
     static func isAvailable(preferences: PreferencesAccess) async -> Bool {
-        (try? preferences.withDefaults { try executableURL(defaults: $0) }) != nil
+        try (try? executableURL(defaults: preferences)) != nil
     }
 
     @concurrent
     static func installation(preferences: PreferencesAccess) async -> (Result<String, PiRuntimeError>, String?) {
-        let url = Result { try preferences.withDefaults { try executableURL(defaults: $0) } }
+        let url = Result { try executableURL(defaults: preferences) }
             .mapError { $0 as? PiRuntimeError ?? .piCommandNotFound(nil) }
         return (url.map(\.path), PiInstaller.installedVersion())
     }

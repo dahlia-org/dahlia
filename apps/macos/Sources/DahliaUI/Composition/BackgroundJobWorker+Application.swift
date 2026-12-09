@@ -12,7 +12,7 @@ package extension BackgroundJobWorker {
         failureReporter: @escaping FailureReporter = { FeatureErrorReporter.captureSearchFailure($0) }
     ) {
         let resolver = inferenceSettingsResolver ?? { workspace in
-            preferences.withDefaults { AccountInferenceSettings(workspace: workspace, defaults: $0) }
+            AccountInferenceSettings(workspace: workspace, defaults: preferences)
         }
         self.init(
             store: SearchIndexStore(database: dbQueue), screenshotAnalyzer: screenshotAnalyzer,

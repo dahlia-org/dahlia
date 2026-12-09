@@ -12,7 +12,7 @@ extension AgentLearningEngine {
     package func maybeRunCurator() async {
         guard !isStopped, await (try? runtime.requireConfigured()) != nil else { return }
         let account = AppAccount.key
-        guard self.preferences.withDefaults({ SkillCuratorSettings.enabled(account, defaults: $0) }), !isStopped, curatorTask == nil,
+        guard SkillCuratorSettings.enabled(account, defaults: self.preferences), !isStopped, curatorTask == nil,
               reviewTask == nil,
               !runtime.recordingActivity.current.isActive,
               !isInteractiveBusy() else { return }
@@ -28,7 +28,7 @@ extension AgentLearningEngine {
                 return
             }
             guard now
-                .timeIntervalSince(last) >= Double(self.preferences.withDefaults { SkillCuratorSettings.intervalHours(account, defaults: $0) }) *
+                .timeIntervalSince(last) >= Double(SkillCuratorSettings.intervalHours(account, defaults: self.preferences)) *
                 3600,
                 now.timeIntervalSince(max(activity ?? .distantPast, launchedAt)) >= SkillCuratorSettings.minIdleHours * 3600
             else { return }
@@ -52,7 +52,7 @@ extension AgentLearningEngine {
         let activity = interactiveActivity
         let authorize: @Sendable () throws -> Void = {
             guard activity.current.generation == generation, !activity.current.isBusy, runtime.isConfigured,
-                  self.preferences.withDefaults({ SkillCuratorSettings.enabled(account, defaults: $0) }), !runtime.recordingActivity.current.isActive
+                  SkillCuratorSettings.enabled(account, defaults: self.preferences), !runtime.recordingActivity.current.isActive
             else { throw CancellationError() }
         }
         let id = UUID.v7().uuidString
@@ -77,7 +77,7 @@ extension AgentLearningEngine {
             run.summary = L10n.agentCuratorAutoSummary(
                 archived: count("archived"), stale: count("markedStale"), reactivated: count("reactivated")
             )
-            if !self.preferences.withDefaults({ SkillCuratorSettings.consolidate(account, defaults: $0) }) {
+            if !SkillCuratorSettings.consolidate(account, defaults: self.preferences) {
                 run.summary += "\n" + L10n.agentCuratorConsolidationOff
             } else if let candidates = report["candidates"]?.stringValue {
                 let final = try await consolidate(candidates: candidates, runID: id, connection: process, authorize: authorize)
@@ -91,8 +91,7 @@ extension AgentLearningEngine {
             // A denied transition fails the command; the gate that denied it decides the outcome.
             let cancelled = error is CancellationError || (try? authorize()) == nil
                 ||
-                (activeCurator?.consolidating == true && !self.preferences
-                    .withDefaults { SkillCuratorSettings.consolidate(account, defaults: $0) })
+                (activeCurator?.consolidating == true && !SkillCuratorSettings.consolidate(account, defaults: self.preferences))
             run.status = cancelled ? "interrupted" : "failed"
             run.summary += (run.summary.isEmpty ? "" : "\n") + (cancelled ? CancellationError() : error).localizedDescription
         }
@@ -110,7 +109,7 @@ extension AgentLearningEngine {
     ) async throws -> PiRPCConnection {
         try authorize()
         let account = AppAccount.key
-        let archiveAfterDays = self.preferences.withDefaults { SkillCuratorSettings.archiveAfterDays(account, defaults: $0) }
+        let archiveAfterDays = SkillCuratorSettings.archiveAfterDays(account, defaults: self.preferences)
         let settings = try AgentLearningText.json([
             "staleAfterDays": SkillCuratorSettings.staleAfterDays, "archiveAfterDays": archiveAfterDays,
         ])
@@ -143,14 +142,14 @@ extension AgentLearningEngine {
             if !Task.isCancelled { await self.runtime.close(connection) }
         }
         defer { timeout.cancel() }
-        let model = self.preferences.withDefaults { SkillCuratorSettings.model(account, defaults: $0) }
+        let model = SkillCuratorSettings.model(account, defaults: self.preferences)
         if let slash = model.firstIndex(of: "/") {
             _ = try await connection.request(
                 "set_model",
                 ["provider": .string(String(model[..<slash])), "modelId": .string(String(model[model.index(after: slash)...]))]
             )
         }
-        let effort = self.preferences.withDefaults { SkillCuratorSettings.effort(account, defaults: $0) }
+        let effort = SkillCuratorSettings.effort(account, defaults: self.preferences)
         if !effort.isEmpty {
             _ = try await connection.request("set_thinking_level", ["level": .string(PiMessageCodec.thinkingLevel(effort))])
         }
@@ -182,13 +181,13 @@ extension AgentLearningEngine {
 
     /// Transitions need only an enabled Curator; consolidation also needs its switch.
     private func curatorActive(runID: String) -> Bool {
-        activeCurator?.id == runID && self.preferences.withDefaults { SkillCuratorSettings.enabled(AppAccount.key, defaults: $0) } && !runtime
+        activeCurator?.id == runID && SkillCuratorSettings.enabled(AppAccount.key, defaults: self.preferences) && !runtime
             .recordingActivity.current.isActive
             && runtime.isConfigured
     }
 
     private func curatorAllowed(runID: String) -> Bool {
-        curatorActive(runID: runID) && self.preferences.withDefaults { SkillCuratorSettings.consolidate(AppAccount.key, defaults: $0) }
+        curatorActive(runID: runID) && SkillCuratorSettings.consolidate(AppAccount.key, defaults: self.preferences)
     }
 
     private func curatorTool(
@@ -235,7 +234,7 @@ extension AgentLearningEngine {
                 method, payload: payload, account: account, root: root, thread: nil, review: runID, curator: true
             ) { db in
                 try running(db)
-                guard self.preferences.withDefaults({ SkillCuratorSettings.consolidate(account, defaults: $0) }) else { throw CancellationError() }
+                guard SkillCuratorSettings.consolidate(account, defaults: self.preferences) else { throw CancellationError() }
             }
         }
     }

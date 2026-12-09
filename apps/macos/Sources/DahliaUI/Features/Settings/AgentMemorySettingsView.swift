@@ -30,11 +30,11 @@ package struct AgentMemorySettingsView: View {
         _memoryEnabled = Preference(wrappedValue: true, PreferenceKey(AgentLearningSettings.memoryKey(key)))
         // Starts from the single review switch that skill and memory organization replaced.
         _memoryReview = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { AgentLearningSettings.legacyReviewEnabled(key, defaults: $0) },
+            wrappedValue: AgentLearningSettings.legacyReviewEnabled(key, defaults: pi.runtime.preferences),
             PreferenceKey(AgentLearningSettings.memoryReviewKey(key))
         )
         _memoryInterval = Preference(
-            wrappedValue: pi.runtime.preferences.withDefaults { AgentLearningSettings.memoryInterval(key, defaults: $0) },
+            wrappedValue: AgentLearningSettings.memoryInterval(key, defaults: pi.runtime.preferences),
             PreferenceKey(AgentLearningSettings.memoryIntervalKey(key))
         )
     }

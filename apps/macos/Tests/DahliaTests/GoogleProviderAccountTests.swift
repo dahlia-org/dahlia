@@ -50,22 +50,28 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             TestProviderAccounts.$googleAccounts.withValue([]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
-                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: defaults)
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
+                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: PreferencesAccess(defaults: defaults))
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
             TestProviderAccounts.$googleAccounts.withValue([first, second]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .google(accountID: first.id))
-                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: defaults)
                 #expect(GoogleCalendarProvider
-                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .google(accountID: second.id))
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
+                    .google(accountID: first.id))
+                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: PreferencesAccess(defaults: defaults))
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
+                    .google(accountID: second.id))
                 #expect(TestProviderAccounts.directory.accounts.contains(.google(connectionID: first.id)))
                 #expect(ProviderAccount.google(connectionID: first.id).capabilities == [.calendar, .storage])
                 #expect(!PiProviderConfiguration.bridgedProviderIDs(in: TestProviderAccounts.directory)
                     .contains(TestProviderAccounts.directory.piProviderID(for: .google(connectionID: first.id))))
             }
             TestProviderAccounts.$googleAccounts.withValue([first]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
         }
 
@@ -101,7 +107,7 @@ import DahliaStorage
             defaults.set(false, forKey: GoogleSignInAdapter.disconnectPendingUserDefaultsKey(for: .calendar.forAccount(completed)))
             defaults.set(true, forKey: key + ".invalid")
             defaults.set(true, forKey: GoogleSignInAdapter.disconnectPendingUserDefaultsKey(for: .calendar))
-            #expect(GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: defaults) == [pending])
+            #expect(GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: PreferencesAccess(defaults: defaults)) == [pending])
         }
 
         @Test
@@ -140,14 +146,14 @@ import DahliaStorage
                 )
                 #expect(!calendar.isConfigured)
                 #expect(await calendar.hasPreviousSignIn == false)
-                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: defaults)
+                GoogleCalendarProvider.save(.google(accountID: second.id), defaults: PreferencesAccess(defaults: defaults))
                 #expect(try await calendar.restorePreviousSignIn().account == second.account)
                 #expect(firstSignIn.restoreCount == 0)
                 #expect(secondSignIn.restoreCount == 1)
                 try await calendar.disconnect()
                 #expect(await calendar.hasPreviousSignIn == false)
                 #expect(secondSignIn.disconnectCount == 0)
-                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: defaults)
+                GoogleCalendarProvider.save(.google(accountID: first.id), defaults: PreferencesAccess(defaults: defaults))
                 #expect(try await calendar.restorePreviousSignIn().account == first.account)
                 #expect(secondSignIn.disconnectCount == 0)
             }

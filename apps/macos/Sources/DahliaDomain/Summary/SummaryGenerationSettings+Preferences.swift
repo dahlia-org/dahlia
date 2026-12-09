@@ -2,7 +2,7 @@ import DahliaFoundation
 import Foundation
 
 package extension SummaryGenerationSettings {
-    static func loadDefaults(from defaults: UserDefaults) -> Self {
+    static func loadDefaults(from defaults: PreferencesAccess) -> Self {
         let preferences = WorkspaceGenerationSettings()
         return Self(
             modelID: preferences.local.model,
@@ -15,7 +15,7 @@ package extension SummaryGenerationSettings {
     }
 
     /// Resolves persisted job settings without requiring an open window or a presentation model.
-    static func captured(workspace: WorkspaceRecord, defaults: UserDefaults) -> Self {
+    static func captured(workspace: WorkspaceRecord, defaults: PreferencesAccess) -> Self {
         let preferences = AccountInferenceSettings(workspace: workspace, defaults: defaults)
             .generationSettings(outputLanguage: workspace.generationSettings.outputLanguage)
         return Self(

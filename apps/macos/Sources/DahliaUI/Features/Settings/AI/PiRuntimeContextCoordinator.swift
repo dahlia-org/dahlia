@@ -81,7 +81,7 @@ package actor PiRuntimeContextCoordinator {
         }
         // A removed connection's provider goes, so Pi stops offering its models; a workspace added before keeps its own.
         let kept = Set(PiProviderConfiguration.bridgedProviderIDs(in: service.directory))
-            .union(service.preferences.withDefaults { AgentMCPSettings.load(defaults: $0) }.providers.map(\.id))
+            .union(AgentMCPSettings.load(defaults: service.preferences).providers.map(\.id))
         try Task.checkCancellation()
         guard generation == activationGeneration else { throw CancellationError() }
         try PiProviderConfiguration.updateProviders(agentURL: agentURL) { recorded in
@@ -119,7 +119,7 @@ package actor PiRuntimeContextCoordinator {
                     providerID: providerID,
                     isProviderAccount: true
                 ),
-                choices: service.preferences.withDefaults { AgentModelSettings.choices(defaults: $0) },
+                choices: AgentModelSettings.choices(defaults: service.preferences),
                 workspaceURL: workspaceURL,
                 providerID: providerID
             )

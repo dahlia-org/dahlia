@@ -8,7 +8,7 @@ package struct PiSetupStepView: View {
 
     package init(preferences: PreferencesAccess, isInstalling: Binding<Bool>) {
         _isInstalling = isInstalling
-        _model = State(initialValue: preferences.withDefaults { PiSetupModel(defaults: $0) })
+        _model = State(initialValue: PiSetupModel(defaults: preferences))
     }
 
     package var body: some View {

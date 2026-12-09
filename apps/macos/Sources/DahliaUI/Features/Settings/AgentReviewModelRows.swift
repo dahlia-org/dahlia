@@ -17,11 +17,11 @@ package struct AgentReviewModelRows: View {
         self.kind = kind
         self.models = models
         _model = Preference(
-            wrappedValue: preferences.withDefaults { AgentLearningSettings.reviewModel(AppAccount.key, kind: kind, defaults: $0) },
+            wrappedValue: AgentLearningSettings.reviewModel(AppAccount.key, kind: kind, defaults: preferences),
             PreferenceKey(AgentLearningSettings.reviewModelKey(AppAccount.key, kind: kind))
         )
         _effort = Preference(
-            wrappedValue: preferences.withDefaults { AgentLearningSettings.reviewEffort(AppAccount.key, kind: kind, defaults: $0) },
+            wrappedValue: AgentLearningSettings.reviewEffort(AppAccount.key, kind: kind, defaults: preferences),
             PreferenceKey(AgentLearningSettings.reviewEffortKey(AppAccount.key, kind: kind))
         )
     }
@@ -43,13 +43,13 @@ package struct AgentReviewModelRows: View {
             }
         }
         .onChange(of: models, initial: true) {
-            if let selected = preferences.withDefaults({ AgentLearningRuntimePolicy.prepareReviewModel(
+            if let selected = AgentLearningRuntimePolicy.prepareReviewModel(
                 AppAccount.key,
                 kind: kind,
                 models: models,
-                defaults: $0,
+                defaults: preferences,
                 directory: pi.runtime.directory
-            ) }) { model = selected }
+            ) { model = selected }
         }
         LabeledContent(L10n.agentReviewEffort) {
             Picker(L10n.agentReviewEffort, selection: $effort) {

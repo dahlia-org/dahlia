@@ -150,7 +150,8 @@ import Synchronization
             try await first.disconnect()
             #expect(await !(first.hasPreviousSignIn))
             #expect(await second.hasPreviousSignIn)
-            #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+            #expect(GoogleCalendarProvider
+                .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
         }
 
         enum ConnectInvalidation: CaseIterable, Sendable {
@@ -178,7 +179,7 @@ import Synchronization
             }
             let defaults = makeDefaults()
             let route = GoogleCalendarProvider.databricks(connectionID: connection.id)
-            GoogleCalendarProvider.save(route, defaults: defaults)
+            GoogleCalendarProvider.save(route, defaults: PreferencesAccess(defaults: defaults))
             let provider = DatabricksProxyGoogleSignInProvider(
                 directory: TestProviderAccounts.directory,
                 oauth: oauth,
@@ -197,8 +198,8 @@ import Synchronization
             let failRefresh = try #require(SuspendedWorkspaceTokenURLProtocol.pending.withLock { $0.removeValue(forKey: host) })
             switch invalidation {
             case .switchProvider, .switchAwayAndBack:
-                GoogleCalendarProvider.save(.unassigned, defaults: defaults)
-                if invalidation == .switchAwayAndBack { GoogleCalendarProvider.save(route, defaults: defaults) }
+                GoogleCalendarProvider.save(.unassigned, defaults: PreferencesAccess(defaults: defaults))
+                if invalidation == .switchAwayAndBack { GoogleCalendarProvider.save(route, defaults: PreferencesAccess(defaults: defaults)) }
             case .cancelCaller:
                 connect.cancel()
             }
@@ -304,14 +305,18 @@ import Synchronization
                 id: id,
                 workspaceURL: #require(URL(string: "https://dbc-1.cloud.databricks.com"))
             )]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
                 defaults.set("google", forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
                 defaults.set(UUID.v7().uuidString, forKey: GoogleCalendarProvider.userDefaultsKey)
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
             TestProviderAccounts.$connections.withValue([]) {
-                #expect(GoogleCalendarProvider.current(defaults: defaults, directory: TestProviderAccounts.directory) == .unassigned)
+                #expect(GoogleCalendarProvider
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) == .unassigned)
             }
         }
 

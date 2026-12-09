@@ -19,7 +19,7 @@ package extension SummaryWorkflowStore {
         guard Set(workspaces.map(\.id)).count == 1, let workspace = workspaces.first else {
             throw SummaryGenerationPreparationError.meetingUnavailable
         }
-        let settings = AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.defaults)
+        let settings = AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.access)
             .generationSettings(outputLanguage: workspace.generationSettings.outputLanguage)
         do {
             var availability = try await SummaryGenerationSourceAvailability.load(

@@ -61,7 +61,7 @@ extension RecordingStore {
             finalMode: TranscriptionMode.batch,
             liveSubtitlesEnabled: settings.liveSubtitleOverlayEnabled,
             // A live Canvas reads the speech this saves while recording.
-            liveTranscriptDraftEnabled: AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.defaults)
+            liveTranscriptDraftEnabled: AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.access)
                 .liveTranscriptDraft
                 || settings.liveCanvasEnabled
         )

@@ -174,7 +174,7 @@ package extension AppPreferences {
         }
     }
 
-    nonisolated static func migrateCalendarEventFilterSettings(in userDefaults: UserDefaults) {
+    nonisolated static func migrateCalendarEventFilterSettings(in userDefaults: PreferencesAccess) {
         let keyPairs = [
             (legacy: "excludeAllDayCalendarEvents", current: "includesAllDayCalendarEvents"),
             (legacy: "excludeCalendarEventsWithoutOtherAttendees", current: "includesCalendarEventsWithoutOtherAttendees"),
@@ -183,9 +183,9 @@ package extension AppPreferences {
             (legacy: "excludeOutOfOfficeCalendarEvents", current: "includesOutOfOfficeCalendarEvents"),
         ]
 
-        for keyPair in keyPairs where userDefaults.object(forKey: keyPair.current) == nil {
-            guard userDefaults.object(forKey: keyPair.legacy) != nil else { continue }
-            userDefaults.set(!userDefaults.bool(forKey: keyPair.legacy), forKey: keyPair.current)
+        for keyPair in keyPairs where userDefaults.optionalValue(for: PreferenceKey<Any>(keyPair.current)) == nil {
+            guard userDefaults.optionalValue(for: PreferenceKey<Any>(keyPair.legacy)) != nil else { continue }
+            userDefaults.set(!userDefaults.bool(for: PreferenceKey(keyPair.legacy)), for: PreferenceKey(keyPair.current))
         }
     }
 
@@ -198,7 +198,7 @@ package extension AppPreferences {
         }
     }
 
-    nonisolated static func enabledCalendarSources(in defaults: UserDefaults) -> Set<CalendarSource> {
+    nonisolated static func enabledCalendarSources(in defaults: PreferencesAccess) -> Set<CalendarSource> {
         CalendarPreferences.enabledSources(in: defaults)
     }
 

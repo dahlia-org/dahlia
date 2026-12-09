@@ -486,7 +486,7 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: link) }
             defaults.set(link.path, forKey: PiWorkingDirectory.defaultsKey())
             #expect(throws: PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed)) {
-                try PiWorkingDirectory().url(defaults: defaults)
+                try PiWorkingDirectory().url(defaults: PreferencesAccess(defaults: defaults))
             }
         }
 

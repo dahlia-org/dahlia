@@ -38,7 +38,7 @@ import DahliaStorage
             workspace.generationSettings.processing.remote.workflow = method == .audio ? .combined : .transcribeThenSummarize
             workspace.generationSettings.outputLanguage = .en
             workspace.generationSettings.automaticProcessing = false
-            let expected = AccountInferenceSettings(workspace: workspace, defaults: testSettings.preferences.defaults)
+            let expected = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: testSettings.preferences.defaults))
                 .generationSettings(outputLanguage: .en)
             let viewModel = RecordingFeatureComposition.makeStore(
                 resources: .application,

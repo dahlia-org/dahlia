@@ -92,7 +92,7 @@ import Foundation
                     remove: { _ in Issue.record("Cleanup without a registration must not depend on SQLite") }
                 ),
                 pendingDisconnects: {
-                    GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: UserDefaults(suiteName: suite)!)
+                    GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: PreferencesAccess(defaults: UserDefaults(suiteName: suite)!))
                 }
             )
             let signIn = ProviderGoogleSignIn(defaults: defaults, pendingKey: pendingKey)

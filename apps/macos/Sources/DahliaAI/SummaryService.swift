@@ -37,7 +37,7 @@ package enum SummaryService {
         let generationSettings: SummaryGenerationSettings = if let generationSettings {
             generationSettings
         } else {
-            runtime.preferences.withDefaults { .loadDefaults(from: $0) }
+            .loadDefaults(from: runtime.preferences)
         }
         let profile = if let userProfile { await userProfile() } else { await UserProfile.load(preferences: runtime.preferences) }
         try Task.checkCancellation()

@@ -103,12 +103,12 @@ import Foundation
         func settingsPersistAndRemovalPersists() throws {
             let defaults = try #require(UserDefaults(suiteName: "PiFileAccessSettingsTests.\(UUID())"))
             var settings = PiFileAccessSettings(grants: [.init(path: "/Users/test/.desk.toml", isDirectory: false, access: .readWrite)])
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.isEmpty)
-            settings.save(defaults: defaults)
-            #expect(PiFileAccessSettings.load(defaults: defaults) == settings)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.isEmpty)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)) == settings)
             settings.grants.removeAll()
-            settings.save(defaults: defaults)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.isEmpty)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.isEmpty)
         }
 
         @Test
@@ -202,14 +202,14 @@ import Foundation
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
             let variable = PiLaunchSettings.Variable(id: .v7(), name: "ZDOTDIR", isSecret: true)
-            PiLaunchSettings(variables: [variable]).save(defaults: defaults)
+            PiLaunchSettings(variables: [variable]).save(defaults: PreferencesAccess(defaults: defaults))
             let key = PiLaunchSettings.secretKey(id: variable.id)
-            let model = PiFileAccessSettingsModel(defaults: defaults, secret: { $0 == key ? folder.path : nil })
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults), secret: { $0 == key ? folder.path : nil })
             await model.add([folder])
             let grant = try #require(model.settings.grants.first)
             await model.setAccess(.readWrite, for: grant.id)
             #expect(model.errorMessage != nil)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.first?.access == .readOnly)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.first?.access == .readOnly)
         }
 
         @Test
@@ -219,14 +219,14 @@ import Foundation
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
             let variable = PiLaunchSettings.Variable(id: .v7(), name: "PATH", isSecret: true)
-            PiLaunchSettings(variables: [variable]).save(defaults: defaults)
+            PiLaunchSettings(variables: [variable]).save(defaults: PreferencesAccess(defaults: defaults))
             let key = PiLaunchSettings.secretKey(id: variable.id)
-            let model = PiFileAccessSettingsModel(defaults: defaults, secret: { $0 == key ? folder.path : nil })
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults), secret: { $0 == key ? folder.path : nil })
             await model.add([folder])
             let grant = try #require(model.settings.grants.first)
             await model.setAccess(.readWrite, for: grant.id)
             #expect(model.errorMessage != nil)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.first?.access == .readOnly)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.first?.access == .readOnly)
         }
 
         @Test(arguments: [false, true])
@@ -246,16 +246,17 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: root) }
             let variable = PiLaunchSettings.Variable(id: .v7(), name: "NVM_DIR", isSecret: isSecret, value: isSecret ? nil : nvm.path)
             let launch = PiLaunchSettings(variables: [variable])
-            launch.save(defaults: defaults)
+            launch.save(defaults: PreferencesAccess(defaults: defaults))
             let key = PiLaunchSettings.secretKey(id: variable.id)
-            let model = PiFileAccessSettingsModel(defaults: defaults, secret: { $0 == key ? nvm.path : nil })
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults), secret: { $0 == key ? nvm.path : nil })
             await model.add(bins)
             #expect(model.errorMessage == nil)
             #expect(model.settings.grants.count == bins.count)
             for grant in model.settings.grants {
                 await model.setAccess(.readWrite, for: grant.id)
                 #expect(model.errorMessage != nil)
-                #expect(PiFileAccessSettings.load(defaults: defaults).grants.first { $0.id == grant.id }?.access == .readOnly)
+                #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.first { $0.id == grant.id }?
+                    .access == .readOnly)
             }
 
             var options = PiRuntimeService.LaunchOptions(mode: .chat, cwd: work)
@@ -285,17 +286,17 @@ import Foundation
             try Data("setting".utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
             let grant = PiFileAccessSettings.Grant(path: file.path, isDirectory: false)
-            PiFileAccessSettings(grants: [grant]).save(defaults: defaults)
-            PiLaunchSettings(variables: [.init(id: .v7(), name: "PATH", isSecret: true)]).save(defaults: defaults)
-            let model = PiFileAccessSettingsModel(defaults: defaults, secret: { _ in
+            PiFileAccessSettings(grants: [grant]).save(defaults: PreferencesAccess(defaults: defaults))
+            PiLaunchSettings(variables: [.init(id: .v7(), name: "PATH", isSecret: true)]).save(defaults: PreferencesAccess(defaults: defaults))
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults), secret: { _ in
                 // A newer Settings instance revoked permission while this instance was waiting for Keychain.
                 if let current = UserDefaults(suiteName: suite) {
-                    PiFileAccessSettings().save(defaults: current)
+                    PiFileAccessSettings().save(defaults: PreferencesAccess(defaults: current))
                 }
                 return nil
             })
             await model.setAccess(.readWrite, for: grant.id)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.isEmpty)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.isEmpty)
             #expect(model.settings.grants.isEmpty)
             #expect(model.errorMessage != nil)
         }
@@ -305,11 +306,11 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: "PiFileAccessSettingsTests.\(UUID())"))
             let first = PiFileAccessSettings.Grant(path: "/tmp/first", isDirectory: false)
             let second = PiFileAccessSettings.Grant(path: "/tmp/second", isDirectory: false)
-            PiFileAccessSettings(grants: [first]).save(defaults: defaults)
-            let model = PiFileAccessSettingsModel(defaults: defaults)
-            PiFileAccessSettings(grants: [first, second]).save(defaults: defaults)
+            PiFileAccessSettings(grants: [first]).save(defaults: PreferencesAccess(defaults: defaults))
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults))
+            PiFileAccessSettings(grants: [first, second]).save(defaults: PreferencesAccess(defaults: defaults))
             model.remove(first.id)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants == [second])
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants == [second])
         }
 
         @Test
@@ -366,7 +367,7 @@ import Foundation
             let file = FileManager.default.temporaryDirectory.appending(path: "PiFileAccessSettingsTests-\(UUID()).toml")
             try Data("setting".utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
-            let model = PiFileAccessSettingsModel(defaults: defaults)
+            let model = PiFileAccessSettingsModel(defaults: PreferencesAccess(defaults: defaults))
             await model.add([file, file])
             #expect(model.errorMessage == nil)
             #expect(model.settings.grants.count == 1)
@@ -374,7 +375,7 @@ import Foundation
             #expect(grant.access == .readOnly && !grant.isDirectory)
             await model.setAccess(.readWrite, for: grant.id)
             #expect(model.settings.grants.first?.access == .readWrite)
-            #expect(PiFileAccessSettings.load(defaults: defaults) == model.settings)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)) == model.settings)
             await model.add([URL(fileURLWithPath: NSHomeDirectory())])
             let home = try #require(model.settings.grants.last)
             await model.setAccess(.readWrite, for: home.id)
@@ -382,7 +383,7 @@ import Foundation
             #expect(model.settings.grants.last?.access == .readOnly)
             model.remove(grant.id)
             model.remove(home.id)
-            #expect(PiFileAccessSettings.load(defaults: defaults).grants.isEmpty)
+            #expect(PiFileAccessSettings.load(defaults: PreferencesAccess(defaults: defaults)).grants.isEmpty)
         }
     }
 #endif

@@ -292,7 +292,8 @@ import DahliaStorage
             try defaults.set(JSONEncoder().encode(legacy), forKey: "databricksOAuth.development.connection")
             var deleted: [String] = []
 
-            DatabricksOAuthStorage.removeLegacyConnections(profile: .development, defaults: defaults) { deleted.append($0) }
+            DatabricksOAuthStorage
+                .removeLegacyConnections(profile: .development, defaults: PreferencesAccess(defaults: defaults)) { deleted.append($0) }
 
             #expect(deleted == ["databricksOAuth.development.\(legacy.id.uuidString)"])
             #expect(defaults.data(forKey: "databricksOAuth.development.connection") == nil)

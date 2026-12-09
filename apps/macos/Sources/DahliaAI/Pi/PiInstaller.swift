@@ -56,8 +56,8 @@ package enum PiInstaller {
         "piNpmRegistry.\(AppAccount.key)"
     }
 
-    package static func registry(defaults: UserDefaults) -> String {
-        defaults.string(forKey: registryDefaultsKey()) ?? ""
+    package static func registry(defaults: PreferencesAccess) -> String {
+        defaults.string(for: PreferenceKey(registryDefaultsKey())) ?? ""
     }
 
     /// The registry setting, or `defaultRegistry` when empty. Only an http(s) URL is accepted, so the field cannot add
@@ -118,7 +118,7 @@ package enum PiInstaller {
         preferences: PreferencesAccess = PreferencesAccess(),
         reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws -> Release {
-        let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
+        let registry = registry ?? Self.registry(defaults: preferences)
         if let version { return Release(version: version.hasPrefix("v") ? String(version.dropFirst()) : version) }
         do {
             var request = try URLRequest(url: registryURL(registry).appending(path: packageName))
@@ -145,8 +145,8 @@ package enum PiInstaller {
         preferences: PreferencesAccess = PreferencesAccess(),
         reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws {
-        let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
-        let environment = environment ?? preferences.withDefaults { installEnvironment(defaults: $0) }
+        let registry = registry ?? Self.registry(defaults: preferences)
+        let environment = environment ?? installEnvironment(defaults: preferences)
         var stage = PiInstallError.Stage.activation
         do {
             guard isValidVersion(release.version) else { throw PiInstallError(stage: .release, reason: .invalidRelease) }
@@ -175,7 +175,7 @@ package enum PiInstaller {
     }
 
     /// The user's variables for this account (a proxy or an npm registry, for example) reach the package install.
-    package static func installEnvironment(defaults: UserDefaults) -> [String: String] {
+    package static func installEnvironment(defaults: PreferencesAccess) -> [String: String] {
         ProcessInfo.processInfo.environment.merging(PiLaunchSettings.load(defaults: defaults).environment {
             KeychainService.load(key: PiLaunchSettings.secretKey(id: $0))
         }) { $1 }
@@ -330,8 +330,8 @@ package enum PiInstaller {
         preferences: PreferencesAccess = PreferencesAccess(),
         reportFailure: @Sendable (PiInstallError) -> Void = Self.reportInstallationFailure
     ) async throws -> String {
-        let registry = registry ?? preferences.withDefaults { Self.registry(defaults: $0) }
-        let environment = environment ?? preferences.withDefaults { installEnvironment(defaults: $0) }
+        let registry = registry ?? Self.registry(defaults: preferences)
+        let environment = environment ?? installEnvironment(defaults: preferences)
         let release = try await release(session: session, registry: registry, reportFailure: reportFailure)
         do {
             guard isValidVersion(release.version) else { throw PiInstallError(stage: .release, reason: .invalidRelease) }

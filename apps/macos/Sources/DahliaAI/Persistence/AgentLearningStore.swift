@@ -60,7 +60,7 @@ package struct AgentLearningStore: Sendable {
                 split.id = UUID.v7().uuidString
                 split.kind = kind.rawValue
                 split.model = nil
-                split.effort = self.preferences.withDefaults { AgentLearningSettings.reviewEffort(job.accountID, kind: kind, defaults: $0) }
+                split.effort = AgentLearningSettings.reviewEffort(job.accountID, kind: kind, defaults: self.preferences)
                 _ = try Self.queueReview(split, db: db)
             }
             try AgentReviewRecord.deleteOne(db, key: job.id)

@@ -17,8 +17,8 @@ package extension AppPreferences {
     }
 
     /// 未設定と不正な JSON はどちらも既定のプリセットとして扱う。
-    nonisolated static func meetingSearchRankingPolicy(in defaults: UserDefaults) -> MeetingSearchRankingPolicy {
-        guard let encoded = defaults.string(forKey: meetingSearchRankingWeightsUserDefaultsKey),
+    nonisolated static func meetingSearchRankingPolicy(in defaults: PreferencesAccess) -> MeetingSearchRankingPolicy {
+        guard let encoded = defaults.string(for: PreferenceKey(meetingSearchRankingWeightsUserDefaultsKey)),
               let data = encoded.data(using: .utf8),
               let policy = try? JSONDecoder().decode(MeetingSearchRankingPolicy.self, from: data)
         else {
@@ -36,18 +36,18 @@ package extension AppPreferences {
 
     /// ベンチマークの正解データ。再生成せずに重みを探索し直せるよう保持する。
     nonisolated static func meetingSearchJudgmentList(
-        in defaults: UserDefaults
+        in defaults: PreferencesAccess
     ) -> MeetingSearchJudgmentList? {
-        guard let data = defaults.data(forKey: meetingSearchJudgmentsUserDefaultsKey) else { return nil }
+        guard let data = defaults.optionalValue(for: PreferenceKey<Data>(meetingSearchJudgmentsUserDefaultsKey)) else { return nil }
         return try? JSONDecoder().decode(MeetingSearchJudgmentList.self, from: data)
     }
 
     nonisolated static func storeMeetingSearchJudgmentList(
         _ list: MeetingSearchJudgmentList,
-        in defaults: UserDefaults
+        in defaults: PreferencesAccess
     ) {
         guard let data = try? JSONEncoder().encode(list) else { return }
-        defaults.set(data, forKey: meetingSearchJudgmentsUserDefaultsKey)
+        defaults.set(data, for: PreferenceKey(meetingSearchJudgmentsUserDefaultsKey))
     }
 
 }

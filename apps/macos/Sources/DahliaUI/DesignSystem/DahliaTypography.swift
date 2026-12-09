@@ -9,10 +9,10 @@ package enum DahliaTypography {
     package static let baseSizeOptions = [12, 13, 14, 15, 16, 17, 18]
 
     /// The text size chosen in Appearance. Read from defaults, as `L10n` reads the language, so every style follows it.
-    package static var baseSize: CGFloat { PreferencesAccess().withDefaults { baseSize(in: $0) } }
+    package static var baseSize: CGFloat { baseSize(in: PreferencesAccess()) }
 
-    package static func baseSize(in defaults: UserDefaults) -> CGFloat {
-        resolvedBaseSize(defaults.integer(forKey: baseSizeUserDefaultsKey))
+    package static func baseSize(in defaults: PreferencesAccess) -> CGFloat {
+        resolvedBaseSize(defaults.integer(for: PreferenceKey(baseSizeUserDefaultsKey)))
     }
 
     package static func resolvedBaseSize(_ stored: Int) -> CGFloat {

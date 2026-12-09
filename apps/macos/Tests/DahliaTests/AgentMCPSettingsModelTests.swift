@@ -68,7 +68,7 @@ import os
             }
         ) throws -> (AgentMCPSettingsModel, UserDefaults) {
             let defaults = try #require(UserDefaults(suiteName: "AgentMCPSettingsModelTests.\(UUID())"))
-            settings.save(defaults: defaults)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
             let model = AgentMCPSettingsModel(
                 service: pi.service,
                 urlOpener: urlOpener,
@@ -92,7 +92,7 @@ import os
             #expect(provider.id == "example.cloud.databricks.com" && provider.host == "example.cloud.databricks.com")
             #expect(signIns.withLock { $0 } == ["https://example.cloud.databricks.com"])
             #expect(commands.withLock { $0 }.isEmpty)
-            #expect(AgentMCPSettings.load(defaults: defaults) == AgentMCPSettings())
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)) == AgentMCPSettings())
             // The account's connection is a provider account already.
             await #expect(throws: AgentMCPSettingsError.self) {
                 _ = try await model.addWorkspace(workspaceURL: "https://account.cloud.databricks.com")
@@ -116,7 +116,7 @@ import os
             try model.addServers(["system.ai.github": "github", "system.ai.slack": "work_slack"], to: provider)
             #expect(model.servers(of: provider).map(\.name) == ["github", "work_slack"])
             #expect(model.servers(of: provider).map(\.service) == ["system.ai.github", "system.ai.slack"])
-            #expect(AgentMCPSettings.load(defaults: defaults) == model.settings)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)) == model.settings)
             // A taken or invalid name saves nothing.
             #expect(throws: AgentMCPSettingsError.self) { try model.addServers(["system.ai.gmail": "github"], to: provider) }
             #expect(throws: AgentMCPSettingsError.self) { try model.addServers(["system.ai.gmail": "Mail-1"], to: provider) }
@@ -134,7 +134,7 @@ import os
             await model.remove(provider)
             #expect(commands.withLock { $0 }.last == "/dahlia-logout example.cloud.databricks.com")
             #expect(model.settings == AgentMCPSettings())
-            #expect(AgentMCPSettings.load(defaults: defaults) == AgentMCPSettings())
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)) == AgentMCPSettings())
             #expect(model.errorMessage == nil)
 
             // Signing out of the account removes the sign-ins Pi kept for it.
@@ -153,7 +153,7 @@ import os
             // The listing is kept, so a reopened model shows it before listing again.
             await model.refreshServices(of: account)
             #expect(model.listedServices(of: account) == ["system.ai.github", "system.ai.slack"])
-            #expect(AgentMCPSettings.load(defaults: defaults).listedServices?["account.cloud.databricks.com"] == [
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).listedServices?["account.cloud.databricks.com"] == [
                 "system.ai.github",
                 "system.ai.slack",
             ])
@@ -167,7 +167,7 @@ import os
             // The account's own workspace leaves with its last server.
             #expect(!model.settings.providers.contains { model.isAccount($0) })
 
-            #expect(AgentMCPSettings.load(defaults: defaults).servers.map(\.name) == ["github_2"])
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).servers.map(\.name) == ["github_2"])
             // A registered service stays listed even if the gateway stops offering it.
             #expect(model.listedServices(of: workspace) == ["system.ai.github"])
         }
@@ -180,7 +180,7 @@ import os
             await model.refreshServices(of: provider)
             #expect(model.comment(for: "system.ai.github", of: provider) == "Search repositories")
             #expect(model.comment(for: "system.ai.slack", of: provider) == nil)
-            #expect(AgentMCPSettings.load(defaults: defaults)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults))
                 .serviceComments?[provider.id]?["system.ai.github"] == "Search repositories")
 
             let failing = AgentMCPSettingsModel(
@@ -212,7 +212,7 @@ import os
             response.withLock { $0 = AgentMCPService(name: "main.default.notion", metadataUnavailable: true) }
             await model.refreshServices(of: provider)
             #expect(model.comment(for: "main.default.notion", of: provider) == "Search Notion pages")
-            #expect(AgentMCPSettings.load(defaults: defaults)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults))
                 .serviceComments?[provider.id]?["main.default.notion"] == "Search Notion pages")
             response.withLock { $0 = AgentMCPService(name: "main.default.notion") }
             await model.refreshServices(of: provider)
@@ -367,7 +367,7 @@ import os
             try model.addService("other.default.notion", to: provider)
             try model.addService("system.ai.unlisted", to: provider)
             #expect(model.servers(of: provider).map(\.name) == ["notion", "notion_2", "unlisted"])
-            #expect(AgentMCPSettings.load(defaults: defaults).servers == model.settings.servers)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).servers == model.settings.servers)
             await model.refreshServices(of: provider)
             #expect(commands.withLock { $0 }.contains { $0.contains("--enabled main.default.notion,other.default.notion") })
             try model.setService("main.default.notion", enabled: false, of: provider)
@@ -407,7 +407,7 @@ import os
             #expect(replacement.id != original.id)
             // Event sources bind the registration, so they do not carry over to the replacement.
             #expect(model.settings.connectionID(for: "github").map { $0 != oldConnection } == true)
-            #expect(AgentMCPSettings.load(defaults: defaults).servers.map(\.name) == ["github"])
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).servers.map(\.name) == ["github"])
         }
 
         @Test
@@ -432,8 +432,8 @@ import os
             var settings = model.settings
             settings.servers.append(AgentMCPServer(id: .v7(), name: "lightpanda", providerID: nil, service: "lightpanda"))
             #expect(settings.piServers.isEmpty)
-            settings.save(defaults: defaults)
-            #expect(AgentMCPSettings.load(defaults: defaults).servers.isEmpty)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).servers.isEmpty)
         }
 
         @Test
@@ -474,8 +474,8 @@ import os
             defer { defaults.removePersistentDomain(forName: migrationSuite) }
             var legacy = settings
             legacy.listedServices?["workspace.example.com"]?.append("main.default.notion")
-            legacy.save(defaults: defaults)
-            let migrated = AgentMCPSettings.load(defaults: defaults)
+            legacy.save(defaults: PreferencesAccess(defaults: defaults))
+            let migrated = AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults))
             #expect(migrated.manualServices?["workspace.example.com"] == ["main.default.notion"])
         }
 
@@ -526,7 +526,7 @@ import os
                 .withLock { $0 } == ["/databricks-mcp-services https://account.cloud.databricks.com --provider account.cloud.databricks.com"])
 
             try model.addServers(["system.ai.slack": "slack"], to: provider)
-            #expect(AgentMCPSettings.load(defaults: defaults).piServers["slack"] == .object([
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).piServers["slack"] == .object([
                 "url": .string("https://account.cloud.databricks.com/ai-gateway/mcp-services/system.ai.slack"),
                 "exposure": .string("direct"),
                 "auth": .object(["provider": .string("account.cloud.databricks.com")]),
@@ -549,7 +549,7 @@ import os
 
             try model.saveDirectServer(name: "slack", .init(command: "/bin/bash", args: ["-c", script], env: env))
             try model.saveDirectServer(name: "docs", .init(transport: .http, url: "https://example.com/mcp", headers: ["X-Key": "${KEY}"]))
-            let servers = AgentMCPSettings.load(defaults: defaults).piServers
+            let servers = AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).piServers
             #expect(servers["slack"] == .object([
                 "command": .string("/bin/bash"), "args": .array([.string("-c"), .string(script)]), "exposure": .string("direct"),
                 "env": .object(["DBEXEC_NO_CERT_REFRESH": .string("1"), "A": .string("b = c")]),
@@ -588,7 +588,7 @@ import os
                 let previous = try #require(model.directServers.first)
                 let grant = try #require(model.settings.connectionID(for: previous.name))
                 try model.saveDirectServer(name: previous.name, configuration, replacing: previous)
-                let saved = AgentMCPSettings.load(defaults: defaults)
+                let saved = AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults))
                 #expect(saved.connectionID(for: previous.name) != grant)
                 #expect(saved.serverName(for: grant) == nil)
 
@@ -727,7 +727,7 @@ import os
             let written = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: agentURL.appending(path: "models.json")))
             #expect(written.objectValue?["providers"]?.objectValue?[provider.id] == nil)
             #expect(model.settings.providers.isEmpty && model.settings.servers.isEmpty)
-            #expect(AgentMCPSettings.load(defaults: defaults).providers.isEmpty)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)).providers.isEmpty)
             #expect(model.errorMessage != nil)
             // The removed workspace's models leave the pickers even though Pi could not sign out.
             #expect(PiRuntimeService.modelsGeneration.withLock { $0 } > generation)
@@ -772,7 +772,7 @@ import os
                 _ = try await model.addWorkspace(workspaceURL: "https://gateway")
             }
             #expect(model.settings == AgentMCPSettings())
-            #expect(AgentMCPSettings.load(defaults: defaults) == AgentMCPSettings())
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)) == AgentMCPSettings())
             #expect(!model.isBusy)
         }
     }

@@ -200,40 +200,41 @@ package struct AgentMCPSettings: Codable, Equatable, Sendable {
         "agentMCPs.\(AppAccount.key)"
     }
 
-    package static func load(defaults: UserDefaults) -> Self {
-        var settings = defaults.data(forKey: defaultsKey()).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+    package static func load(defaults: PreferencesAccess) -> Self {
+        var settings = defaults.optionalValue(for: PreferenceKey<Data>(defaultsKey()))
+            .flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
         settings.servers.removeAll { $0.providerID == nil && $0.direct == nil && $0.service == "lightpanda" }
         if settings.manualServices == nil {
             let manual = (settings.listedServices ?? [:]).mapValues { $0.filter { !$0.hasPrefix("system.ai.") } }
                 .filter { !$0.value.isEmpty }
             if !manual.isEmpty { settings.manualServices = manual }
         }
-        settings.removeProviders(Set(defaults.stringArray(forKey: removedProvidersKey) ?? []))
+        settings.removeProviders(Set(defaults.optionalValue(for: PreferenceKey<[String]>(removedProvidersKey)) ?? []))
         return settings
     }
 
-    package func save(defaults: UserDefaults) {
+    package func save(defaults: PreferencesAccess) {
         // A settings window or in-flight listing may still hold a snapshot from before account removal.
         var current = self
-        current.removeProviders(Set(defaults.stringArray(forKey: Self.removedProvidersKey) ?? []))
-        defaults.set(try? JSONEncoder().encode(current), forKey: Self.defaultsKey())
+        current.removeProviders(Set(defaults.optionalValue(for: PreferenceKey<[String]>(Self.removedProvidersKey)) ?? []))
+        defaults.set(try? JSONEncoder().encode(current), for: PreferenceKey(Self.defaultsKey()))
     }
 
     /// Retires every registration before removing the app credential. Retained Pi auth stays inert, even if a stale
     /// settings snapshot is saved later. No Pi process or credential-file mutation is required.
-    package static func retireProviderAccount(_ id: String, defaults: UserDefaults) {
-        var removed = Set(defaults.stringArray(forKey: removedProvidersKey) ?? [])
+    package static func retireProviderAccount(_ id: String, defaults: PreferencesAccess) {
+        var removed = Set(defaults.optionalValue(for: PreferenceKey<[String]>(removedProvidersKey)) ?? [])
         removed.insert(id)
-        defaults.set(removed.sorted(), forKey: removedProvidersKey)
+        defaults.set(removed.sorted(), for: PreferenceKey(removedProvidersKey))
         let settings = load(defaults: defaults)
         settings.save(defaults: defaults)
 
     }
 
     /// An explicitly added service may use the host again after it has been connected as an app provider account.
-    package static func allowProviderAccount(_ id: String, defaults: UserDefaults) {
-        let removed = (defaults.stringArray(forKey: removedProvidersKey) ?? []).filter { $0 != id }
-        defaults.set(removed, forKey: removedProvidersKey)
+    package static func allowProviderAccount(_ id: String, defaults: PreferencesAccess) {
+        let removed = (defaults.optionalValue(for: PreferenceKey<[String]>(removedProvidersKey)) ?? []).filter { $0 != id }
+        defaults.set(removed, for: PreferenceKey(removedProvidersKey))
     }
 
     private mutating func removeProviders(_ ids: Set<String>) {

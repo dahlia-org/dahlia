@@ -593,7 +593,8 @@ import Observation
                 #expect(store.upcomingEvents == [googleStoreFixtureEvent])
                 #expect(store.account?.id == googleStorePrimaryCalendar.id)
                 #expect(GoogleCalendarProvider
-                    .current(defaults: defaults, directory: TestProviderAccounts.directory) == .databricks(connectionID: connection.id))
+                    .current(defaults: PreferencesAccess(defaults: defaults), directory: TestProviderAccounts.directory) ==
+                    .databricks(connectionID: connection.id))
                 #expect(try Data(contentsOf: proxyFile) == proxyData)
             }
         }

@@ -134,10 +134,10 @@ package actor PiRuntimeService {
         presetSkillURLs = adapters.presetSkillURLs
         removeSecrets = adapters.removeSecrets
         self.tokenResolver = tokenResolver
-        self.modelChoices = modelChoices ?? { preferences.withDefaults { AgentModelSettings.choices(defaults: $0) } }
+        self.modelChoices = modelChoices ?? { AgentModelSettings.choices(defaults: preferences) }
         self
             .gatewayWorkspaces = gatewayWorkspaces ??
-            { preferences.withDefaults { AgentMCPSettings.load(defaults: $0).providers.filter { !$0.isAccount(in: directory) } } }
+            { AgentMCPSettings.load(defaults: preferences).providers.filter { !$0.isAccount(in: directory) } }
     }
 
     func requireBackgroundActivityAllowed(_ options: LaunchOptions) async throws {

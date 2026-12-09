@@ -57,8 +57,8 @@ package final class AppPreferences {
     /// On by default, as in T3 Code.
     package nonisolated static let chatContinueAfterRestartUserDefaultsKey = "chatContinueAfterRestart"
 
-    package nonisolated static func continuesChatsAfterRestart(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: chatContinueAfterRestartUserDefaultsKey) as? Bool ?? true
+    package nonisolated static func continuesChatsAfterRestart(_ defaults: PreferencesAccess) -> Bool {
+        defaults.optionalValue(for: PreferenceKey<Any>(chatContinueAfterRestartUserDefaultsKey)) as? Bool ?? true
     }
 
     package var chatDeliveryMode: ChatDeliveryMode {
@@ -77,13 +77,14 @@ package final class AppPreferences {
         updateLocalization: @escaping @MainActor (AppLanguage) -> Void = { _ in }
     ) {
         self.updateLocalization = updateLocalization
-        let generalDefaults = preferences?.defaults ?? generalDefaults ?? PreferencesStore().defaults
+        let generalDefaults = preferences?.defaults ?? PreferencesStore.resolveDefaults(generalDefaults)
         let appearanceDefaults = appearanceDefaults ?? generalDefaults
-        Self.migrateCalendarEventFilterSettings(in: generalDefaults)
-        Self.migrateLiveSubtitleLocaleSetting(in: generalDefaults)
-        Self.migrateAppLanguageSettings(in: generalDefaults)
-        Self.migrateBatchAudioRetentionPeriodSetting(in: generalDefaults)
-        Self.removeRetiredSettings(in: generalDefaults)
+        let access = preferences?.access ?? PreferencesAccess(defaults: generalDefaults)
+        Self.migrateCalendarEventFilterSettings(in: access)
+        Self.migrateLiveSubtitleLocaleSetting(in: access)
+        Self.migrateAppLanguageSettings(in: access)
+        Self.migrateBatchAudioRetentionPeriodSetting(in: access)
+        Self.removeRetiredSettings(in: access)
         self.preferences = preferences ?? PreferencesStore(defaults: generalDefaults)
         appearancePreferences = appearanceDefaults === generalDefaults ? self.preferences : PreferencesStore(defaults: appearanceDefaults)
         meetingNotificationPresentationRawValue = meetingNotificationPresentation.rawValue
@@ -91,10 +92,11 @@ package final class AppPreferences {
         updateLocalization(appLanguage)
     }
 
-    package nonisolated static func migrateBatchAudioRetentionPeriodSetting(in defaults: UserDefaults) {
-        guard defaults.object(forKey: batchAudioRetentionPeriodUserDefaultsKey) == nil,
-              defaults.object(forKey: legacyRetainAudioAfterBatchTranscriptionUserDefaultsKey) as? Bool == true else { return }
-        defaults.set(BatchAudioRetentionPeriod.forever.rawValue, forKey: batchAudioRetentionPeriodUserDefaultsKey)
+    package nonisolated static func migrateBatchAudioRetentionPeriodSetting(in defaults: PreferencesAccess) {
+        guard defaults.optionalValue(for: PreferenceKey<Any>(batchAudioRetentionPeriodUserDefaultsKey)) == nil,
+              defaults.optionalValue(for: PreferenceKey<Any>(legacyRetainAudioAfterBatchTranscriptionUserDefaultsKey)) as? Bool == true
+        else { return }
+        defaults.set(BatchAudioRetentionPeriod.forever.rawValue, for: PreferenceKey(batchAudioRetentionPeriodUserDefaultsKey))
     }
 
     /// Settings of the retired Google Drive export and Google OAuth client override.
@@ -107,9 +109,9 @@ package final class AppPreferences {
         "googleDriveExportFoldersByAccountScope",
     ]
 
-    package nonisolated static func removeRetiredSettings(in defaults: UserDefaults) {
+    package nonisolated static func removeRetiredSettings(in defaults: PreferencesAccess) {
         for key in retiredSettingKeys {
-            defaults.removeObject(forKey: key)
+            defaults.remove(for: PreferenceKey<Any>(key))
         }
     }
 

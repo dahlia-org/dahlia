@@ -18,10 +18,10 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Images", createdAt: .now, lastOpenedAt: .now)
-            var account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            var account = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             account.imageAnalysis = .init(enabled: false, model: "vision-model", reasoningEffort: "high")
-            account.save(connectionID: nil, defaults: defaults)
-            let restored = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            account.save(connectionID: nil, defaults: PreferencesAccess(defaults: defaults))
+            let restored = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             #expect(restored.imageAnalysis == account.imageAnalysis)
             #expect(restored.generationSettings(outputLanguage: .en).imageAnalysis == account.imageAnalysis)
             var legacy = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(account)) as? [String: Any])
@@ -44,7 +44,7 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Databricks", createdAt: .now, lastOpenedAt: .now)
-            let account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            let account = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             // Image analysis saves no model: it prefers Haiku while Haiku is on, and another listed model once it is off.
             #expect(account.imageAnalysis.model == nil)
             let model = { (reference: String) in
@@ -81,9 +81,10 @@ import DahliaStorage
             // A model the workspace already chose stays, and other accounts keep their defaults.
             var chosen = workspace
             chosen.generationSettings.local.model = "databricks/system.ai.claude-opus-5-5"
-            #expect(AccountInferenceSettings(workspace: chosen, defaults: defaults).local.model == "databricks/system.ai.claude-opus-5-5")
+            #expect(AccountInferenceSettings(workspace: chosen, defaults: PreferencesAccess(defaults: defaults)).local
+                .model == "databricks/system.ai.claude-opus-5-5")
             let local = WorkspaceRecord(id: .v7(), path: nil, name: "Local", createdAt: .now, lastOpenedAt: .now)
-            #expect(AccountInferenceSettings(workspace: local, defaults: defaults).imageAnalysis.model == nil)
+            #expect(AccountInferenceSettings(workspace: local, defaults: PreferencesAccess(defaults: defaults)).imageAnalysis.model == nil)
         }
 
         @Test
@@ -102,15 +103,16 @@ import DahliaStorage
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Images", createdAt: .now, lastOpenedAt: .now)
-            let account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            let account = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             var legacy = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(account)) as? [String: Any])
             legacy["savedImageAnalysis"] = ["enabled": false]
             legacy["savedScreenshotSelection"] = ["model": "legacy-selection", "reasoningEffort": "high"]
             var migrated = try JSONDecoder().decode(AccountInferenceSettings.self, from: JSONSerialization.data(withJSONObject: legacy))
             #expect(migrated.imageAnalysis == .init(enabled: false, model: "legacy-selection", reasoningEffort: "high"))
             migrated.imageAnalysis = .init(enabled: false, model: "unified-model", reasoningEffort: "low")
-            migrated.save(connectionID: nil, defaults: defaults)
-            #expect(AccountInferenceSettings(workspace: workspace, defaults: defaults).imageAnalysis == migrated.imageAnalysis)
+            migrated.save(connectionID: nil, defaults: PreferencesAccess(defaults: defaults))
+            #expect(AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults)).imageAnalysis == migrated
+                .imageAnalysis)
 
             legacy["savedImageAnalysis"] = ["enabled": true, "model": "analysis-model", "reasoningEffort": "low"]
             let preferred = try JSONDecoder().decode(AccountInferenceSettings.self, from: JSONSerialization.data(withJSONObject: legacy))
@@ -259,7 +261,7 @@ import DahliaStorage
             model.summaryModelID = "updated"
             model.chatReasoningEffort = "low"
 
-            let restored = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            let restored = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             #expect(restored.local.model == "updated")
             #expect(restored.chatReasoningEffort == "low")
             let storedModel = try await database.dbQueue.read { [id = workspace.id] db in
@@ -283,7 +285,7 @@ import DahliaStorage
             var snapshot = WorkspaceAISettingsSnapshot(
                 workspace: workspace,
                 localAccountSettings: .init(provider: .chatGPTSubscription, databricksProfile: ""),
-                defaults: defaults
+                defaults: PreferencesAccess(defaults: defaults)
             )
             snapshot.generationSettings.local.model = "new-model"
 
@@ -334,7 +336,7 @@ import DahliaStorage
             #expect(canonicalDraft == true)
             #expect(model.chatModelID == "changed-chat")
             #expect(model.generationSettings.imageAnalysis == changedImage)
-            #expect(AccountInferenceSettings(workspace: older, defaults: defaults).local.model == "changed-model")
+            #expect(AccountInferenceSettings(workspace: older, defaults: PreferencesAccess(defaults: defaults)).local.model == "changed-model")
             let restored = WorkspaceAISettingsModel(setupDefaults: defaults, activateRuntime: { _ in })
             restored.activate(workspace: older)
             #expect(restored.summaryModelID == "changed-model")
@@ -342,7 +344,7 @@ import DahliaStorage
             #expect(!restored.generationSettings.liveTranscriptDraft)
             // Clearing this Mac's preferences exposes the unchanged canonical defaults.
             defaults.removePersistentDomain(forName: suite)
-            #expect(AccountInferenceSettings(workspace: latest, defaults: defaults).local.model == latest.summaryModelID)
+            #expect(AccountInferenceSettings(workspace: latest, defaults: PreferencesAccess(defaults: defaults)).local.model == latest.summaryModelID)
         }
 
         private func makeWorkspace(openedAt: Date) -> WorkspaceRecord {

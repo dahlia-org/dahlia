@@ -62,11 +62,11 @@ package actor PiPackageService {
         isBusy = true
         defer { isBusy = false }
         let directory = try locator.agentURL()
-        let executable = try preferences.withDefaults { try PiBundle.executableURL(defaults: $0) }
+        let executable = try PiBundle.executableURL(defaults: preferences)
         let environment = try Self.environment(
             directory: directory,
             executable: executable,
-            launch: preferences.withDefaults { PiLaunchSettings.load(defaults: $0) }
+            launch: PiLaunchSettings.load(defaults: preferences)
         )
         try await Self.run(
             executable: executable,

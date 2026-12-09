@@ -26,7 +26,7 @@ package struct AgentEditorView: View {
             }
         }
         // Small and in memory: the servers registered in Settings, named by the workers' tools.
-        .onAppear { servers = AgentWorkerTools.listedServers(AgentMCPSettings.load(defaults: preferences.defaults)) }
+        .onAppear { servers = AgentWorkerTools.listedServers(AgentMCPSettings.load(defaults: preferences.access)) }
     }
 
     private var card: some View {

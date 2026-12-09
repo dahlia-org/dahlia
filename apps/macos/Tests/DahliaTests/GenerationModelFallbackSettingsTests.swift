@@ -27,11 +27,11 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Workspace", createdAt: .now, lastOpenedAt: .now)
-            var account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            var account = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             account.local.fallbackModel = "summary-fallback"
             account.imageAnalysis.fallbackModel = "vision-fallback"
-            account.save(connectionID: nil, defaults: defaults)
-            let restored = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            account.save(connectionID: nil, defaults: PreferencesAccess(defaults: defaults))
+            let restored = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             #expect(restored.local.fallbackModel == "summary-fallback")
             #expect(restored.imageAnalysis.fallbackModel == "vision-fallback")
 
@@ -45,8 +45,8 @@ import Foundation
 
             account.local.fallbackModel = nil
             account.imageAnalysis.fallbackModel = nil
-            account.save(connectionID: nil, defaults: defaults)
-            let cleared = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            account.save(connectionID: nil, defaults: PreferencesAccess(defaults: defaults))
+            let cleared = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             #expect(cleared.local.fallbackModel == nil && cleared.imageAnalysis.fallbackModel == nil)
             #expect(job.workspacePreferences?.local.fallbackModel == "summary-fallback")
             #expect(workspace.generationSettings.local.fallbackModel == nil)

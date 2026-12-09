@@ -80,11 +80,11 @@ package extension AgentLearningStore {
         try await dbQueue.write { db in
             try db.execute(
                 sql: "DELETE FROM jobs_background WHERE indexKind='review' AND targetKey IN (SELECT id FROM agent_reviews WHERE accountID=? AND status='pending') AND ?=0",
-                arguments: [account, self.preferences.withDefaults { AgentLearningSettings.reviewEnabled(account, defaults: $0) }]
+                arguments: [account, AgentLearningSettings.reviewEnabled(account, defaults: self.preferences)]
             )
             try db.execute(
                 sql: "UPDATE agent_reviews SET status='cancelled',snapshot='' WHERE accountID=? AND status='pending' AND ?=0",
-                arguments: [account, self.preferences.withDefaults { AgentLearningSettings.reviewEnabled(account, defaults: $0) }]
+                arguments: [account, AgentLearningSettings.reviewEnabled(account, defaults: self.preferences)]
             )
         }
     }

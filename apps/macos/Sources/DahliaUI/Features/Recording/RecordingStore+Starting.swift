@@ -318,7 +318,7 @@ package extension RecordingStore {
     func processingSnapshot(
         workspace: WorkspaceRecord, plan: TranscriptionSessionPlan, locale: Locale
     ) -> RecordingProcessing {
-        let preferences = AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.defaults)
+        let preferences = AccountInferenceSettings(workspace: workspace, defaults: self.settings.preferences.access)
             .generationSettings(outputLanguage: workspace.generationSettings.outputLanguage)
         let options = SummaryGenerationOptions(
             exportOptions: .init(exportsToWorkspace: settings.exportBatchSummaryToWorkspace),

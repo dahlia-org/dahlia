@@ -53,7 +53,7 @@ package actor GoogleProviderAccountWorker {
         pendingDisconnects: (@Sendable () async -> [UUID])? = nil
     ) {
         self.storage = storage
-        self.pendingDisconnects = pendingDisconnects ?? { preferences.withDefaults { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: $0) } }
+        self.pendingDisconnects = pendingDisconnects ?? { GoogleSignInAdapter.pendingDisconnectAccountIDs(defaults: preferences) }
     }
 
     package func pendingDisconnectIDs() async -> [UUID] { await pendingDisconnects() }

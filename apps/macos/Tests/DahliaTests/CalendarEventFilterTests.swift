@@ -35,7 +35,7 @@ import Foundation
             defaults.set(true, forKey: "excludeCalendarEventsWithoutOtherAttendees")
             defaults.set(false, forKey: "includesCalendarEventsWithoutConferenceURI")
 
-            AppPreferences.migrateCalendarEventFilterSettings(in: defaults)
+            AppPreferences.migrateCalendarEventFilterSettings(in: PreferencesAccess(defaults: defaults))
 
             #expect(defaults.bool(forKey: "includesAllDayCalendarEvents"))
             #expect(!defaults.bool(forKey: "includesCalendarEventsWithoutOtherAttendees"))
@@ -49,13 +49,13 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
 
-            #expect(AppPreferences.enabledCalendarSources(in: defaults) == CalendarSource.defaultEnabledSources)
+            #expect(AppPreferences.enabledCalendarSources(in: PreferencesAccess(defaults: defaults)) == CalendarSource.defaultEnabledSources)
             defaults.set("macOS", forKey: "calendarSource")
-            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.macOS])
+            #expect(AppPreferences.enabledCalendarSources(in: PreferencesAccess(defaults: defaults)) == [.macOS])
             defaults.set("[\"google\",\"macOS\"]", forKey: CalendarSource.enabledSourcesUserDefaultsKey)
-            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.google, .macOS])
+            #expect(AppPreferences.enabledCalendarSources(in: PreferencesAccess(defaults: defaults)) == [.google, .macOS])
             defaults.set("[\"google\"]", forKey: CalendarSource.accountEnabledSourcesUserDefaultsKey)
-            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.google])
+            #expect(AppPreferences.enabledCalendarSources(in: PreferencesAccess(defaults: defaults)) == [.google])
         }
 
         @Test

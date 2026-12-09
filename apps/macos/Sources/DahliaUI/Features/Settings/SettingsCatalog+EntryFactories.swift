@@ -42,7 +42,7 @@ extension SettingsCatalog {
         Self.main(
             id, .app, name, detail, "Settings → Appearance → General", .appearance, kind, value.displayText, title: title,
             read: {
-                let stored = settings.preferences.read { $0.object(forKey: key) }
+                let stored = settings.preferences.read { $0.optionalValue(for: PreferenceKey<Any>(key)) }
                 if let number = stored as? Int { return .number(Double(number)) }
                 if let string = stored as? String { return .string(string) }
                 return value

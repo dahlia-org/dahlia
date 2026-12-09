@@ -36,9 +36,9 @@ package final class PreferencesStore {
 
     package var observationRevision: UInt64 { revision }
 
-    package func read<Value>(_ body: (UserDefaults) -> Value) -> Value {
+    package func read<Value>(_ body: (PreferencesAccess) -> Value) -> Value {
         _ = revision
-        return body(defaults)
+        return body(access)
     }
 
     package func value<Value>(for key: String, default fallback: Value) -> Value {

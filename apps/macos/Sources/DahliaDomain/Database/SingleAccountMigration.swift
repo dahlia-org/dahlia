@@ -16,13 +16,13 @@ package struct SingleAccountMigration {
     package static let accountKey = AppAccount.key
     package static let providerIDsKey = "singleAccountMigration.providerIDs"
 
-    package static func originalDatabricksConnectionID(in defaults: UserDefaults) -> UUID? {
+    package static func originalDatabricksConnectionID(in defaults: PreferencesAccess) -> UUID? {
         CalendarPreferences.originalDatabricksConnectionID(in: defaults)
     }
 
     package var dbQueue: any WriteDatabase
     package var locator: PiAgentDirectoryLocator
-    package var defaults: UserDefaults
+    package var defaults: PreferencesAccess
     package var loadSecret: (String) throws -> String?
     package var saveSecret: (String, String) throws -> Void
     package var moveLegacyItem: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }
@@ -31,34 +31,32 @@ package struct SingleAccountMigration {
     /// Runs off MainActor: it copies files and reads the Keychain.
     @concurrent
     package static func runAtLaunch(dbQueue: any WriteDatabase, preferences: PreferencesAccess) async throws {
-        try preferences.withDefaults { defaults in
-            try Self(
-                dbQueue: dbQueue,
-                locator: PiAgentDirectoryLocator(),
-                defaults: defaults,
-                loadSecret: { try KeychainService.loadOrThrow(key: $0) },
-                saveSecret: { try KeychainService.save(key: $0, value: $1) }
-            ).run()
-        }
+        try Self(
+            dbQueue: dbQueue,
+            locator: PiAgentDirectoryLocator(),
+            defaults: preferences,
+            loadSecret: { try KeychainService.loadOrThrow(key: $0) },
+            saveSecret: { try KeychainService.save(key: $0, value: $1) }
+        ).run()
     }
 
     package func run() throws {
         let source = try sourceConnectionID()
-        if !defaults.bool(forKey: Self.completedKey) {
+        if !defaults.bool(for: PreferenceKey(Self.completedKey)) {
             try copyAgentFiles(from: source)
             if let source {
                 copySettings(from: source)
                 try copySecrets(from: source)
             }
             // The copied settings name the legacy provider ID again, so it is renamed again.
-            defaults.removeObject(forKey: Self.providerIDsKey)
+            defaults.remove(for: PreferenceKey<Any>(Self.providerIDsKey))
         }
         do {
             let interval = ApplicationDiagnostics.performance.beginInterval("SingleAccountMoveRows")
             defer { ApplicationDiagnostics.performance.endInterval("SingleAccountMoveRows", interval) }
             try SingleAccountDataMigration(database: dbQueue).moveRows(source: source)
         }
-        defaults.set(true, forKey: Self.completedKey)
+        defaults.set(true, for: PreferenceKey(Self.completedKey))
         try renameLegacyProviderID(source: source)
         do { try archiveLegacyData(from: source) } catch {
             // Cleanup is retryable maintenance; its failure must not make migrated data unavailable.
@@ -68,10 +66,10 @@ package struct SingleAccountMigration {
 
     /// The Databricks account of the workspace opened last, which is the account this Mac used.
     package func sourceConnectionID() throws -> UUID? {
-        if let saved = defaults.string(forKey: Self.sourceKey) { return UUID(uuidString: saved) }
+        if let saved = defaults.string(for: PreferenceKey(Self.sourceKey)) { return UUID(uuidString: saved) }
         // The column is read here only; the app no longer models it.
         let source = try SingleAccountDataMigration(database: dbQueue).sourceConnectionID()
-        defaults.set(source?.uuidString ?? "", forKey: Self.sourceKey)
+        defaults.set(source?.uuidString ?? "", for: PreferenceKey(Self.sourceKey))
         return source
     }
 
@@ -127,22 +125,23 @@ package struct SingleAccountMigration {
     /// values win.
     private func copySettings(from source: UUID) {
         let suffix = "." + source.uuidString.lowercased()
-        for (key, value) in defaults.dictionaryRepresentation() where key.hasSuffix(suffix) {
+        for (key, value) in defaults.propertyListSnapshot where key.hasSuffix(suffix) {
             var base = String(key.dropLast(suffix.count))
             // Inference settings name a Databricks account `databricks.<id>`.
             if base == "accountInferenceSettings.databricks" { base = "accountInferenceSettings" }
-            defaults.set(value, forKey: base + "." + Self.accountKey)
+            defaults.set(value, for: PreferenceKey(base + "." + Self.accountKey))
         }
         // The meeting settings in use belong to the account named here; the Databricks account's become the account's.
         let ownerKey = AppPreferences.meetingSettingsAccountUserDefaultsKey
-        let owner = defaults.string(forKey: ownerKey)
+        let owner = defaults.string(for: PreferenceKey(ownerKey))
         if owner != source.uuidString.lowercased(),
-           let saved = defaults.dictionary(forKey: AppPreferences.meetingSettingsUserDefaultsKey(for: source.uuidString.lowercased())) {
+           let saved = defaults
+           .optionalValue(for: PreferenceKey<[String: Any]>(AppPreferences.meetingSettingsUserDefaultsKey(for: source.uuidString.lowercased()))) {
             for key in AppPreferences.accountMeetingSettingKeys {
-                defaults.set(saved[key], forKey: key)
+                defaults.set(saved[key], for: PreferenceKey(key))
             }
         }
-        if owner != nil { defaults.set(Self.accountKey, forKey: ownerKey) }
+        if owner != nil { defaults.set(Self.accountKey, for: PreferenceKey(ownerKey)) }
     }
 
     private func copySecrets(from source: UUID) throws {
@@ -158,15 +157,15 @@ package struct SingleAccountMigration {
     /// Every saved `databricks` provider ID named the one connection the account used; it becomes that connection's
     /// host, as Pi names every Databricks connection now. Once, after the rows and files moved.
     private func renameLegacyProviderID(source: UUID?) throws {
-        guard !defaults.bool(forKey: Self.providerIDsKey) else { return }
+        guard !defaults.bool(for: PreferenceKey(Self.providerIDsKey)) else { return }
         let origin = try SingleAccountDataMigration(database: dbQueue).providerOrigin(source: source)
         if let host = origin.flatMap(URL.init(string:)).map(AgentMCPProvider.id(for:)) {
             let legacy = ProviderAccount.legacyDatabricksProviderID
             try SingleAccountDataMigration(database: dbQueue).renameModelReferences(from: legacy, to: host)
-            for (key, value) in defaults.dictionaryRepresentation() where key.hasSuffix("." + Self.accountKey) {
+            for (key, value) in defaults.propertyListSnapshot where key.hasSuffix("." + Self.accountKey) {
                 // The MCP registrations name the provider by ID alone.
                 let renamed = Self.rename(value, from: legacy, to: host, wholeIDs: key.hasPrefix("agentMCPs."))
-                if let renamed { defaults.set(renamed, forKey: key) }
+                if let renamed { defaults.set(renamed, for: PreferenceKey(key)) }
             }
             let saved = locator.piDirectoryURL.appending(path: "gateway-models.json")
             if let data = FileManager.default.contents(atPath: saved.path),
@@ -176,7 +175,7 @@ package struct SingleAccountMigration {
                 try JSONEncoder().encode(JSONValue.object(services)).write(to: saved, options: .atomic)
             }
         }
-        defaults.set(true, forKey: Self.providerIDsKey)
+        defaults.set(true, for: PreferenceKey(Self.providerIDsKey))
     }
 
     /// The value with `legacy/` model references (and, with `wholeIDs`, the bare `legacy` ID) named by `host`; nil
@@ -217,7 +216,7 @@ package struct SingleAccountMigration {
     package init(
         dbQueue: any WriteDatabase,
         locator: PiAgentDirectoryLocator,
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         loadSecret: @escaping (String) throws -> String?,
         saveSecret: @escaping (String, String) throws -> Void,
         moveLegacyItem: @escaping (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) },

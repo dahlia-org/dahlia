@@ -57,7 +57,7 @@ package struct SummaryWorkflowRequest: Sendable {
             guard capturedID == workspace.id else { throw SummaryWorkflowPreparationError.meetingUnavailable }
         } else {
             let options = request.options
-            request.generationSettings = preferences.withDefaults { SummaryGenerationSettings.captured(workspace: workspace, defaults: $0) }
+            request.generationSettings = SummaryGenerationSettings.captured(workspace: workspace, defaults: preferences)
                 .applying(options: options)
         }
         return request

@@ -3,7 +3,7 @@ import DahliaFoundation
 import Foundation
 
 package enum AgentLearningRuntimePolicy {
-    package static func permitsBackgroundActivity(_ options: PiRuntimeService.LaunchOptions, defaults: UserDefaults) -> Bool {
+    package static func permitsBackgroundActivity(_ options: PiRuntimeService.LaunchOptions, defaults: PreferencesAccess) -> Bool {
         guard options.profile == .review else { return true }
         let account = AppAccount.key
         if options.environment["DAHLIA_PI_CURATOR"] == "1" { return SkillCuratorSettings.enabled(account, defaults: defaults) }
@@ -17,7 +17,7 @@ package enum AgentLearningRuntimePolicy {
         _ account: String,
         kind: AgentLearningSettings.ReviewKind,
         models: [AIModel],
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         directory: ProviderAccountDirectory = ProviderAccountDirectory()
     ) -> String? {
         let saved = AgentLearningSettings.reviewModel(account, kind: kind, defaults: defaults)
@@ -28,7 +28,7 @@ package enum AgentLearningRuntimePolicy {
                 .first ?? candidates.first
         }
         guard let selected else { return nil }
-        defaults.set(selected.model, forKey: AgentLearningSettings.reviewModelKey(account, kind: kind))
+        defaults.set(selected.model, for: PreferenceKey(AgentLearningSettings.reviewModelKey(account, kind: kind)))
         return selected.model
     }
 

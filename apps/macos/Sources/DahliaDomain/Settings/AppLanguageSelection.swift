@@ -18,10 +18,10 @@ package struct AppLanguageSelection: Identifiable, Equatable, Hashable, Sendable
 
     package static func selectedIdentifiers(
         from supportedIdentifiers: [String],
-        defaults: UserDefaults
+        defaults: PreferencesAccess
     ) -> [String] {
         let scope = AppLanguageScope(
-            rawValue: defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) ?? ""
+            rawValue: defaults.string(for: PreferenceKey(AppPreferences.appLanguageScopeUserDefaultsKey)) ?? ""
         ) ?? .selected
         guard scope == .selected else { return supportedIdentifiers }
         let selected = AppPreferences.enabledLanguageIdentifiers(in: defaults)

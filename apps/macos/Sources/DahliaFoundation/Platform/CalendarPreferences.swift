@@ -13,15 +13,15 @@ package struct CalendarPreferences {
 
     package nonisolated static let originalConnectionKey = "singleAccountMigration.source"
 
-    package nonisolated static func originalDatabricksConnectionID(in defaults: UserDefaults) -> UUID? {
-        defaults.string(forKey: originalConnectionKey).flatMap(UUID.init(uuidString:))
+    package nonisolated static func originalDatabricksConnectionID(in defaults: PreferencesAccess) -> UUID? {
+        defaults.string(for: PreferenceKey(originalConnectionKey)).flatMap(UUID.init(uuidString:))
     }
 
-    package nonisolated static func enabledSources(in defaults: UserDefaults) -> Set<CalendarSource> {
+    package nonisolated static func enabledSources(in defaults: PreferencesAccess) -> Set<CalendarSource> {
         for key in [CalendarSource.accountEnabledSourcesUserDefaultsKey, CalendarSource.enabledSourcesUserDefaultsKey] {
-            if let json = defaults.string(forKey: key), let sources = decodeSources(json) { return sources }
+            if let json = defaults.string(for: PreferenceKey(key)), let sources = decodeSources(json) { return sources }
         }
-        if let legacy = defaults.string(forKey: "calendarSource").flatMap(CalendarSource.init(rawValue:)) { return [legacy] }
+        if let legacy = defaults.string(for: PreferenceKey("calendarSource")).flatMap(CalendarSource.init(rawValue:)) { return [legacy] }
         return CalendarSource.defaultEnabledSources
     }
 
@@ -48,7 +48,7 @@ package struct CalendarPreferences {
     }
 
     package var enabledConnectionIDs: Set<String>? {
-        store.read { $0.stringArray(forKey: Self.enabledConnectionsKey).map(Set.init) }
+        store.read { $0.optionalValue(for: PreferenceKey<[String]>(Self.enabledConnectionsKey)).map(Set.init) }
     }
 
     package var migratedEnabledConnectionIDs: Set<String> {
@@ -79,13 +79,13 @@ package struct CalendarPreferences {
         let legacy: String? = store.read { defaults in
             // Only the original account inherits the pre-connection selection; an explicit empty selection stays empty.
             guard scoped, provider.databricksConnectionID == Self.originalDatabricksConnectionID(in: defaults),
-                  provider.databricksConnectionID != nil, defaults.object(forKey: key) == nil else { return nil }
-            return defaults.string(forKey: Self.accountGoogleSelectionKey) ?? defaults.string(forKey: Self.googleSelectionKey)
+                  provider.databricksConnectionID != nil, defaults.optionalValue(for: PreferenceKey<Any>(key)) == nil else { return nil }
+            return defaults.string(for: PreferenceKey(Self.accountGoogleSelectionKey)) ?? defaults.string(for: PreferenceKey(Self.googleSelectionKey))
         }
         if let legacy { store.set(legacy, for: key) }
         return store.read { defaults in
-            let json = defaults.string(forKey: key)
-                ?? (!scoped && provider.databricksConnectionID != nil ? defaults.string(forKey: Self.googleSelectionKey) : nil)
+            let json = defaults.string(for: PreferenceKey(key))
+                ?? (!scoped && provider.databricksConnectionID != nil ? defaults.string(for: PreferenceKey(Self.googleSelectionKey)) : nil)
             return Self.decodeIDs(json ?? "")
         }
     }

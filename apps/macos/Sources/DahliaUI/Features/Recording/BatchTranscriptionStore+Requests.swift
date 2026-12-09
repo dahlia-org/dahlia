@@ -192,7 +192,7 @@ package extension BatchTranscriptionStore {
                 summaryGenerationOptions: .init(
                     exportOptions: settings.values.batchSummaryGenerationOptions().exportOptions,
                     detailLevel: snapshot.2
-                        .map { AccountInferenceSettings(workspace: $0, defaults: self.settings.preferences.defaults).summary.detailLevel }
+                        .map { AccountInferenceSettings(workspace: $0, defaults: self.settings.preferences.access).summary.detailLevel }
                 ),
                 projectSelection: BatchTranscriptionProjectSelection(
                     projects: FlatProjectRow.buildRows(fromRecords: snapshot.1),

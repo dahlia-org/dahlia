@@ -28,8 +28,8 @@ package enum GoogleCalendarProvider: Hashable, Sendable {
         }
     }
 
-    package static func current(defaults: UserDefaults, directory: ProviderAccountDirectory) -> Self {
-        guard let saved = defaults.string(forKey: userDefaultsKey) else { return .unassigned }
+    package static func current(defaults: PreferencesAccess, directory: ProviderAccountDirectory) -> Self {
+        guard let saved = defaults.string(for: PreferenceKey(userDefaultsKey)) else { return .unassigned }
         if saved.hasPrefix("google-"), let id = UUID(uuidString: String(saved.dropFirst(7))),
            directory.googleConnections().contains(where: { $0.id == id }) {
             return .google(accountID: id)
@@ -40,8 +40,8 @@ package enum GoogleCalendarProvider: Hashable, Sendable {
         return .unassigned
     }
 
-    package static func save(_ provider: Self, defaults: UserDefaults) {
-        defaults.set(provider.databricksConnectionID?.uuidString ?? provider.storageKey, forKey: userDefaultsKey)
+    package static func save(_ provider: Self, defaults: PreferencesAccess) {
+        defaults.set(provider.databricksConnectionID?.uuidString ?? provider.storageKey, for: PreferenceKey(userDefaultsKey))
         NotificationCenter.default.post(GoogleCalendarRouteChanged())
     }
 }

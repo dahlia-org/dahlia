@@ -13,8 +13,8 @@ package final class PiSetupModel {
     package private(set) var errorMessage: String?
     package let preferences: PreferencesAccess
 
-    package init(defaults: UserDefaults) {
-        self.preferences = PreferencesAccess(defaults: defaults)
+    package init(defaults: PreferencesAccess) {
+        self.preferences = defaults
     }
 
     package func refresh(

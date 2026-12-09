@@ -18,7 +18,7 @@ import DahliaFoundation
                 AgentMCPServer(id: .v7(), name: "github", providerID: "workspace.example.com", service: "system.ai.github"),
                 AgentMCPServer(id: .v7(), name: "slack", providerID: "workspace.example.com", service: "system.ai.slack"),
             ])
-            settings.save(defaults: defaults)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             let session = ChatSessionController(service: TestChatService(mode: .complete))
             let composer = ChatComposer(session: session, configurationPresentation: nil)

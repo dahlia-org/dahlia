@@ -35,7 +35,7 @@ import SwiftUI
             #expect(textView.alignment == .left || textView.alignment == .natural)
             textView.insertText("日本語で回答してください", replacementRange: NSRange(location: 0, length: 0))
             #expect(await pollUntil {
-                AgentChatInstructions.load(defaults: defaults) == "日本語で回答してください"
+                AgentChatInstructions.load(defaults: PreferencesAccess(defaults: defaults)) == "日本語で回答してください"
             })
             #expect(textView.string == "日本語で回答してください")
         }
@@ -46,16 +46,16 @@ import SwiftUI
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             defaults.set("Focus on decisions", forKey: AgentChatInstructions.defaultsKey())
-            #expect(AgentChatInstructions.loadForSummary(defaults: defaults) == nil)
+            #expect(AgentChatInstructions.loadForSummary(defaults: PreferencesAccess(defaults: defaults)) == nil)
             defaults.set(true, forKey: AgentChatInstructions.summaryEnabledKey())
-            #expect(AgentChatInstructions.loadForSummary(defaults: defaults) == "Focus on decisions")
+            #expect(AgentChatInstructions.loadForSummary(defaults: PreferencesAccess(defaults: defaults)) == "Focus on decisions")
             defaults.set(false, forKey: AgentChatInstructions.summaryEnabledKey())
-            #expect(AgentChatInstructions.loadForSummary(defaults: defaults) == nil)
-            #expect(AgentChatInstructions.load(defaults: defaults) == "Focus on decisions")
+            #expect(AgentChatInstructions.loadForSummary(defaults: PreferencesAccess(defaults: defaults)) == nil)
+            #expect(AgentChatInstructions.load(defaults: PreferencesAccess(defaults: defaults)) == "Focus on decisions")
             defaults.set(true, forKey: AgentChatInstructions.summaryEnabledKey())
             for blank in ["", " \n\t"] {
                 defaults.set(blank, forKey: AgentChatInstructions.defaultsKey())
-                #expect(AgentChatInstructions.loadForSummary(defaults: defaults) == nil)
+                #expect(AgentChatInstructions.loadForSummary(defaults: PreferencesAccess(defaults: defaults)) == nil)
             }
         }
 
@@ -95,12 +95,12 @@ import SwiftUI
             let suite = "AgentChatInstructionsTests.\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            #expect(AgentChatInstructions.load(defaults: defaults).isEmpty)
+            #expect(AgentChatInstructions.load(defaults: PreferencesAccess(defaults: defaults)).isEmpty)
             defaults.set("Instructions\n日本語", forKey: AgentChatInstructions.defaultsKey())
             let reloaded = try #require(UserDefaults(suiteName: suite))
-            #expect(AgentChatInstructions.load(defaults: reloaded) == "Instructions\n日本語")
+            #expect(AgentChatInstructions.load(defaults: PreferencesAccess(defaults: reloaded)) == "Instructions\n日本語")
             defaults.set("", forKey: AgentChatInstructions.defaultsKey())
-            #expect(AgentChatInstructions.load(defaults: defaults).isEmpty)
+            #expect(AgentChatInstructions.load(defaults: PreferencesAccess(defaults: defaults)).isEmpty)
         }
     }
 #endif

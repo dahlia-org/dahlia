@@ -11,7 +11,7 @@ package extension SummaryGenerationSettings {
         workspace: WorkspaceRecord? = nil,
         defaults: UserDefaults? = nil
     ) -> Self {
-        let defaults = PreferencesStore.resolveDefaults(defaults ?? settings?.preferences.defaults)
+        let defaults = defaults.map { PreferencesAccess(defaults: $0) } ?? settings?.preferences.access ?? PreferencesAccess()
         let preferences = workspace.map { workspace in
             (workspaceAISettings ?? settings?.workspaceAISettings)?.generationSettings(for: workspace)
                 ?? AccountInferenceSettings(workspace: workspace, defaults: defaults)

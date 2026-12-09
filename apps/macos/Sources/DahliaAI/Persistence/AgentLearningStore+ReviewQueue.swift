@@ -29,7 +29,7 @@ package extension AgentLearningStore {
     static let reviewFailureLimit = 3
 
     func enqueueReview(_ run: ChatRunRecord, account: String, launch: ReviewSnapshot) throws -> Bool {
-        guard self.preferences.withDefaults({ AgentLearningSettings.reviewEnabled(account, defaults: $0) }),
+        guard AgentLearningSettings.reviewEnabled(account, defaults: self.preferences),
               run.origin == "user" else { return false }
         // A live Canvas chat is mostly meeting speech, which is not the user's to learn from.
         guard try dbQueue.read({ db in
@@ -40,14 +40,10 @@ package extension AgentLearningStore {
         guard let thread = try dbQueue.read({ try ChatThreadRecord.fetchOne($0, key: run.threadID) }), thread.accountID == account else {
             throw AgentLearningText.failure("thread not found")
         }
-        let memory = self.preferences.withDefaults { defaults in
-            AgentLearningSettings.memoryReviewEnabled(account, defaults: defaults)
-                && thread.memoryTurns >= AgentLearningSettings.memoryInterval(account, defaults: defaults)
-        }
-        let skills = self.preferences.withDefaults { defaults in
-            AgentLearningSettings.skillReviewEnabled(account, defaults: defaults)
-                && thread.skillIterations >= AgentLearningSettings.skillInterval(account, defaults: defaults)
-        }
+        let memory = AgentLearningSettings.memoryReviewEnabled(account, defaults: preferences)
+            && thread.memoryTurns >= AgentLearningSettings.memoryInterval(account, defaults: preferences)
+        let skills = AgentLearningSettings.skillReviewEnabled(account, defaults: preferences)
+            && thread.skillIterations >= AgentLearningSettings.skillInterval(account, defaults: preferences)
         guard memory || skills else { return false }
         let kinds: [AgentLearningSettings.ReviewKind] = (memory ? [.memory] : []) + (skills ? [.skill] : [])
         return try dbQueue.write { db -> Bool in
@@ -68,7 +64,7 @@ package extension AgentLearningStore {
                     environment: launch.environment,
                     memoryPrompt: launch.memoryPrompt
                 )
-                let effort = self.preferences.withDefaults { AgentLearningSettings.reviewEffort(account, kind: kind, defaults: $0) }
+                let effort = AgentLearningSettings.reviewEffort(account, kind: kind, defaults: self.preferences)
                 var review = try AgentReviewRecord(
                     id: UUID.v7().uuidString, accountID: account, threadID: run.threadID, kind: kind.rawValue,
                     snapshot: AgentLearningText.json(snapshot), effort: effort,
@@ -172,8 +168,8 @@ package extension AgentLearningStore {
 
     /// The kind a queued review still has after the account's switches, or nil when nothing of it remains.
     static func effectiveReviewKind(_ kind: String, account: String, preferences: PreferencesAccess = PreferencesAccess()) -> String? {
-        let memory = kind != "skill" && preferences.withDefaults { AgentLearningSettings.memoryReviewEnabled(account, defaults: $0) }
-        let skills = kind != "memory" && preferences.withDefaults { AgentLearningSettings.skillReviewEnabled(account, defaults: $0) }
+        let memory = kind != "skill" && AgentLearningSettings.memoryReviewEnabled(account, defaults: preferences)
+        let skills = kind != "memory" && AgentLearningSettings.skillReviewEnabled(account, defaults: preferences)
         return memory && skills ? "combined" : memory ? "memory" : skills ? "skill" : nil
     }
 

@@ -12,9 +12,7 @@ extension PiRuntimeService: AgentLearningRuntime {
     }
 
     package nonisolated func prepareReviewModel(account: String, kind: AgentLearningSettings.ReviewKind, models: [AIModel]) -> String? {
-        preferences.withDefaults {
-            AgentLearningRuntimePolicy.prepareReviewModel(account, kind: kind, models: models, defaults: $0, directory: directory)
-        }
+        AgentLearningRuntimePolicy.prepareReviewModel(account, kind: kind, models: models, defaults: preferences, directory: directory)
     }
 
     package nonisolated func learningPrompts() -> [String: String] { learning.prompts }

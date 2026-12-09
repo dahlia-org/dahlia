@@ -51,25 +51,26 @@ import Foundation
                     try Data("#!/bin/sh\n".utf8).write(to: url)
                     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
                 }
-                PiLaunchSettings(variables: [.init(id: UUID(), name: "PATH", value: directory.path)]).save(defaults: defaults)
-                #expect(!PiBundle.usesManagedPi(defaults: defaults))
+                PiLaunchSettings(variables: [.init(id: UUID(), name: "PATH", value: directory.path)])
+                    .save(defaults: PreferencesAccess(defaults: defaults))
+                #expect(!PiBundle.usesManagedPi(defaults: PreferencesAccess(defaults: defaults)))
                 defaults.set("/old/custom/pi", forKey: "piExecutablePath.\(AppAccount.key)")
-                #expect(try PiBundle.executableURL(defaults: defaults, managedExecutableURL: managedPi) == pathPi)
+                #expect(try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managedPi) == pathPi)
                 let key = PiBundle.useManagedPiDefaultsKey()
                 defaults.set(true, forKey: key)
-                #expect(try PiBundle.executableURL(defaults: defaults, managedExecutableURL: managedPi) == managedPi)
+                #expect(try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managedPi) == managedPi)
 
                 // Managed mode must fail when missing or a directory, even with a working pi on PATH.
                 try FileManager.default.removeItem(at: managedPi)
                 #expect(throws: PiRuntimeError.piCommandNotFound(managedPi.path)) {
-                    try PiBundle.executableURL(defaults: defaults, managedExecutableURL: managedPi)
+                    try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managedPi)
                 }
                 try FileManager.default.createDirectory(at: managedPi, withIntermediateDirectories: true)
                 #expect(throws: PiRuntimeError.piCommandNotFound(managedPi.path)) {
-                    try PiBundle.executableURL(defaults: defaults, managedExecutableURL: managedPi)
+                    try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managedPi)
                 }
                 defaults.set(false, forKey: key)
-                #expect(try PiBundle.executableURL(defaults: defaults, managedExecutableURL: managedPi) == pathPi)
+                #expect(try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managedPi) == pathPi)
             }.value
         }
 
@@ -90,11 +91,11 @@ import Foundation
                 let variables = ["PATH", "NVM_DIR", "OPENAI_API_KEY"].map {
                     PiLaunchSettings.Variable(id: UUID(), name: $0, isSecret: true)
                 }
-                PiLaunchSettings(variables: variables).save(defaults: defaults)
+                PiLaunchSettings(variables: variables).save(defaults: PreferencesAccess(defaults: defaults))
                 let pathKey = PiLaunchSettings.secretKey(id: variables[0].id)
                 let nvmKey = PiLaunchSettings.secretKey(id: variables[1].id)
                 var requested: [String] = []
-                let resolved = try PiBundle.executableURL(defaults: defaults, secret: { key in
+                let resolved = try PiBundle.executableURL(defaults: PreferencesAccess(defaults: defaults), secret: { key in
                     requested.append(key)
                     return key == pathKey ? bin.path : key == nvmKey ? nvm.path : nil
                 })
@@ -112,15 +113,15 @@ import Foundation
             let legacyKey = "piExecutablePath.\(AppAccount.key)"
             for legacy in ["pi", "/custom/bin/pi", "sh", ""] {
                 defaults.set(legacy, forKey: legacyKey)
-                #expect(!PiBundle.usesManagedPi(defaults: defaults, managedExecutableURL: managed))
+                #expect(!PiBundle.usesManagedPi(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managed))
             }
             defaults.set(" \(managed.path) ", forKey: legacyKey)
-            #expect(PiBundle.usesManagedPi(defaults: defaults, managedExecutableURL: managed))
+            #expect(PiBundle.usesManagedPi(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managed))
             defaults.set(false, forKey: PiBundle.useManagedPiDefaultsKey())
-            #expect(!PiBundle.usesManagedPi(defaults: defaults, managedExecutableURL: managed))
+            #expect(!PiBundle.usesManagedPi(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managed))
             defaults.set("/custom/bin/pi", forKey: legacyKey)
             defaults.set(true, forKey: PiBundle.useManagedPiDefaultsKey())
-            #expect(PiBundle.usesManagedPi(defaults: defaults, managedExecutableURL: managed))
+            #expect(PiBundle.usesManagedPi(defaults: PreferencesAccess(defaults: defaults), managedExecutableURL: managed))
         }
 
         @Test
@@ -273,9 +274,9 @@ import Foundation
                 AgentMCPServer(id: .v7(), name: "slack", providerID: workspace.id, service: "system.ai.slack"),
                 AgentMCPServer(id: .v7(), name: "work_mail", providerID: workspace.id, service: "system.ai.gmail"),
             ]
-            settings.save(defaults: defaults)
+            settings.save(defaults: PreferencesAccess(defaults: defaults))
 
-            #expect(AgentMCPSettings.load(defaults: defaults) == settings)
+            #expect(AgentMCPSettings.load(defaults: PreferencesAccess(defaults: defaults)) == settings)
             // A second Slack gets a numbered name; names are tool prefixes, so they stay unique and tool-safe.
             #expect(settings.defaultName(for: "system.ai.slack") == "slack_2")
             #expect(settings.defaultName(for: "system.ai.slack", taken: ["slack_2"]) == "slack_3")
@@ -404,10 +405,10 @@ import Foundation
             let suite = "dahlia-subscription-models-test-\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            AgentModelSettings.setModel("openai/gpt-6.1-sol", on: false, defaults: defaults)
-            AgentModelSettings.setModel("anthropic/claude-sonnet-4-6", on: true, defaults: defaults)
+            AgentModelSettings.setModel("openai/gpt-6.1-sol", on: false, defaults: PreferencesAccess(defaults: defaults))
+            AgentModelSettings.setModel("anthropic/claude-sonnet-4-6", on: true, defaults: PreferencesAccess(defaults: defaults))
 
-            let saved = AgentModelSettings.choices(defaults: defaults)
+            let saved = AgentModelSettings.choices(defaults: PreferencesAccess(defaults: defaults))
             #expect(!AgentModelSettings.isSubscriptionModelOn("openai/gpt-6.1-sol", choices: saved))
             #expect(AgentModelSettings.isSubscriptionModelOn("anthropic/claude-sonnet-4-6", choices: saved))
             #expect(AgentModelSettings.isSubscriptionModelOn("anthropic/claude-haiku-5-5", choices: saved))
@@ -420,10 +421,10 @@ import Foundation
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
 
-            AgentModelSettings.setModel("databricks/system.ai.gpt-6-luna", on: false, defaults: defaults)
-            AgentModelSettings.setModel("dbc-1.cloud.databricks.com/system.ai.gpt-6-luna", on: true, defaults: defaults)
+            AgentModelSettings.setModel("databricks/system.ai.gpt-6-luna", on: false, defaults: PreferencesAccess(defaults: defaults))
+            AgentModelSettings.setModel("dbc-1.cloud.databricks.com/system.ai.gpt-6-luna", on: true, defaults: PreferencesAccess(defaults: defaults))
 
-            #expect(AgentModelSettings.choices(defaults: defaults) == [
+            #expect(AgentModelSettings.choices(defaults: PreferencesAccess(defaults: defaults)) == [
                 "databricks/system.ai.gpt-6-luna": false, "dbc-1.cloud.databricks.com/system.ai.gpt-6-luna": true,
             ])
         }

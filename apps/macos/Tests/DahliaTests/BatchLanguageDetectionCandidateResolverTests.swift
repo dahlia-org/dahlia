@@ -157,10 +157,10 @@ import WhisperKit
                 forKey: "enabledLocaleIdentifiers"
             )
 
-            AppPreferences.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: PreferencesAccess(defaults: defaults))
 
             #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "selected")
-            #expect(AppPreferences.enabledLanguageIdentifiers(in: defaults) == ["en", "ja", "zh-Hant"])
+            #expect(AppPreferences.enabledLanguageIdentifiers(in: PreferencesAccess(defaults: defaults)) == ["en", "ja", "zh-Hant"])
         }
 
         @Test
@@ -170,7 +170,7 @@ import WhisperKit
             defer { defaults.removePersistentDomain(forName: suite) }
             defaults.set("", forKey: "enabledLocaleIdentifiers")
 
-            AppPreferences.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: PreferencesAccess(defaults: defaults))
 
             #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "all")
         }
@@ -181,10 +181,10 @@ import WhisperKit
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
 
-            AppPreferences.migrateAppLanguageSettings(in: defaults)
+            AppPreferences.migrateAppLanguageSettings(in: PreferencesAccess(defaults: defaults))
 
             #expect(defaults.string(forKey: AppPreferences.appLanguageScopeUserDefaultsKey) == "selected")
-            #expect(AppPreferences.enabledLanguageIdentifiers(in: defaults) == ["en", "ja"])
+            #expect(AppPreferences.enabledLanguageIdentifiers(in: PreferencesAccess(defaults: defaults)) == ["en", "ja"])
         }
     }
 #endif

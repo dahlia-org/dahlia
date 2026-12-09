@@ -32,7 +32,7 @@ package extension ChatSessionEngine {
         self.init(
             adapters: ChatSessionAdapters(
                 learning: runtime, orchestration: runtime,
-                continuesAfterRestart: { runtime.preferences.withDefaults { AppPreferences.continuesChatsAfterRestart($0) } },
+                continuesAfterRestart: { AppPreferences.continuesChatsAfterRestart(runtime.preferences) },
                 resolveMCPExecutable: { try DahliaMCPBundle.executableURL() },
                 validateLearningContent: runtime.learning.validate, presetSkillNames: Set(PiBundle.presetSkillNames),
                 screenshotsDirectory: ScreenshotStorageLocation.directory,
@@ -45,9 +45,7 @@ package extension ChatSessionEngine {
             userProfile: userProfile, mcpSettings: mcpSettings, waitForIntakeTimeout: waitForIntakeTimeout,
             calendarSnapshot: calendarSnapshot, calendarWriter: calendarWriter, fileAccessSettings: fileAccessSettings,
             omnigentConnection: omnigentConnection ?? {
-                runtime.preferences.withDefaults {
-                    OmnigentService.connectionID(defaults: $0, connections: runtime.directory.databricksConnections().map(\.id))
-                }
+                OmnigentService.connectionID(preferences: runtime.preferences, connections: runtime.directory.databricksConnections().map(\.id))
             },
             prepareTranscriptInputs: prepareTranscriptInputs, initializeAgentHome: initializeAgentHome
         )

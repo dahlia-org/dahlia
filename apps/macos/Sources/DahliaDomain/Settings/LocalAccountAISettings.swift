@@ -18,16 +18,16 @@ package struct LocalAccountAISettings: Equatable, Sendable {
         self.databricksProfile = databricksProfile
     }
 
-    package init(defaults: UserDefaults) {
-        provider = defaults.string(forKey: Self.providerKey)
+    package init(defaults: PreferencesAccess) {
+        provider = defaults.string(for: PreferenceKey(Self.providerKey))
             .flatMap(AIAccountProvider.init(rawValue:)) ?? .chatGPTSubscription
-        databricksProfile = defaults.string(forKey: Self.databricksProfileKey) ?? ""
+        databricksProfile = defaults.string(for: PreferenceKey(Self.databricksProfileKey)) ?? ""
     }
 
-    package func save(to defaults: UserDefaults) {
-        defaults.set(provider.rawValue, forKey: Self.providerKey)
-        defaults.set(databricksProfile, forKey: Self.databricksProfileKey)
-        defaults.set(true, forKey: Self.migrationKey)
+    package func save(to defaults: PreferencesAccess) {
+        defaults.set(provider.rawValue, for: PreferenceKey(Self.providerKey))
+        defaults.set(databricksProfile, for: PreferenceKey(Self.databricksProfileKey))
+        defaults.set(true, for: PreferenceKey(Self.migrationKey))
     }
 }
 
@@ -63,9 +63,9 @@ package struct AccountInferenceSettings: Codable, Equatable, Sendable {
         "accountInferenceSettings." + (connectionID?.uuidString.lowercased() ?? "local")
     }
 
-    package init(workspace: WorkspaceRecord, defaults: UserDefaults) {
+    package init(workspace: WorkspaceRecord, defaults: PreferencesAccess) {
         let key = Self.key(connectionID: nil)
-        if let data = defaults.data(forKey: key), let saved = try? JSONDecoder().decode(Self.self, from: data) {
+        if let data = defaults.optionalValue(for: PreferenceKey<Data>(key)), let saved = try? JSONDecoder().decode(Self.self, from: data) {
             self = saved
             return
         }
@@ -77,8 +77,8 @@ package struct AccountInferenceSettings: Codable, Equatable, Sendable {
         chatModelID = workspace.chatModelID
         chatReasoningEffort = workspace.chatReasoningEffort
         // Releases before per-account settings kept the Local Account's summary model in app defaults.
-        local.model = defaults.string(forKey: LocalAccountAISettings.summaryModelKey) ?? local.model
-        local.reasoningEffort = defaults.string(forKey: LocalAccountAISettings.summaryReasoningEffortKey) ?? local.reasoningEffort
+        local.model = defaults.string(for: PreferenceKey(LocalAccountAISettings.summaryModelKey)) ?? local.model
+        local.reasoningEffort = defaults.string(for: PreferenceKey(LocalAccountAISettings.summaryReasoningEffortKey)) ?? local.reasoningEffort
     }
 
     package init(snapshot: WorkspaceAISettingsSnapshot) {
@@ -91,9 +91,9 @@ package struct AccountInferenceSettings: Codable, Equatable, Sendable {
         chatReasoningEffort = snapshot.chatReasoningEffort
     }
 
-    package func save(connectionID: UUID?, defaults: UserDefaults) {
+    package func save(connectionID: UUID?, defaults: PreferencesAccess) {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        defaults.set(data, forKey: Self.key(connectionID: connectionID))
+        defaults.set(data, for: PreferenceKey(Self.key(connectionID: connectionID)))
     }
 
     package func generationSettings(outputLanguage: SummaryLanguage) -> WorkspaceGenerationSettings {

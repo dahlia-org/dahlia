@@ -45,7 +45,7 @@ package final class SearchRankingBenchmarkModel {
             judgmentList = nil
             return
         }
-        let stored = AppPreferences.meetingSearchJudgmentList(in: settings.preferences.defaults)
+        let stored = AppPreferences.meetingSearchJudgmentList(in: settings.preferences.access)
         judgmentList = stored?.workspaceID == workspaceID ? stored : nil
     }
 
@@ -102,7 +102,7 @@ package final class SearchRankingBenchmarkModel {
                     try Task.checkCancellation()
                     guard let self, self.runGeneration == generation else { return }
                     self.judgmentList = judgments
-                    AppPreferences.storeMeetingSearchJudgmentList(judgments, in: settings.preferences.defaults)
+                    AppPreferences.storeMeetingSearchJudgmentList(judgments, in: settings.preferences.access)
                     self.phase = .evaluating
                 }
                 let benchmark = try await MeetingSearchRankingBenchmark.run(

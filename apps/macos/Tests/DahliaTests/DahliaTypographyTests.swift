@@ -41,11 +41,11 @@ import SwiftUI
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
 
-            #expect(DahliaTypography.baseSize(in: defaults) == 14)
+            #expect(DahliaTypography.baseSize(in: PreferencesAccess(defaults: defaults)) == 14)
             defaults.set(17, forKey: DahliaTypography.baseSizeUserDefaultsKey)
-            #expect(DahliaTypography.baseSize(in: defaults) == 17)
+            #expect(DahliaTypography.baseSize(in: PreferencesAccess(defaults: defaults)) == 17)
             defaults.set(40, forKey: DahliaTypography.baseSizeUserDefaultsKey)
-            #expect(DahliaTypography.baseSize(in: defaults) == 14)
+            #expect(DahliaTypography.baseSize(in: PreferencesAccess(defaults: defaults)) == 14)
         }
 
         @Test

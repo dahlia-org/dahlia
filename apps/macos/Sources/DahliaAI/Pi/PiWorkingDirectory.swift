@@ -40,8 +40,8 @@ package struct PiWorkingDirectory: Sendable {
     package var override: URL?
 
     /// The account's folder, created when missing.
-    package func url(defaults: UserDefaults) throws -> URL {
-        let configured = (defaults.string(forKey: Self.defaultsKey()) ?? "")
+    package func url(defaults: PreferencesAccess) throws -> URL {
+        let configured = (defaults.string(for: PreferenceKey(Self.defaultsKey())) ?? "")
             .trimmingCharacters(in: .whitespaces).nilIfBlank ?? Self.defaultPath
         let path = (configured as NSString).expandingTildeInPath
         guard override != nil || Self.isAllowed(path) else {

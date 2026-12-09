@@ -32,7 +32,7 @@ import Foundation
                 )
             }
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
-            GoogleCalendarProvider.save(.databricks(connectionID: other), defaults: defaults)
+            GoogleCalendarProvider.save(.databricks(connectionID: other), defaults: PreferencesAccess(defaults: defaults))
             #expect(store(other).selectedCalendarIDs.isEmpty)
             #expect(store(original).selectedCalendarIDs == (explicitEmpty ? [] : ["primary"]))
         }

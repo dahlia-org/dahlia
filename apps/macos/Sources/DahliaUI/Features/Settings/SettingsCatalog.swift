@@ -375,7 +375,7 @@ package struct SettingsCatalog {
             Self.readMain(
                 "agents.memory", "Memory", "Whether chats save and use memory.", "Settings → Memory", .memory, .toggle, .dataFlow,
                 title: { L10n.agentMemory }
-            ) { .bool(AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: settings.preferences.defaults)) },
+            ) { .bool(AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: settings.preferences.access)) },
             SettingsCatalogDomain(
                 id: "agents.webSearch", scope: .app, name: "Web search",
                 detail: "Whether chats can search the web, and which search providers have an API key. Keys are secrets.",

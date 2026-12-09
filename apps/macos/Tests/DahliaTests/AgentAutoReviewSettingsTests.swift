@@ -14,11 +14,11 @@ import Foundation
             let suite = "AgentAutoReviewSettingsTests.\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            #expect(AgentAutoReviewSettings.model(defaults: defaults).isEmpty)
+            #expect(AgentAutoReviewSettings.model(defaults: PreferencesAccess(defaults: defaults)).isEmpty)
             defaults.set("reviewer/fast", forKey: AgentAutoReviewSettings.defaultsKey())
-            #expect(AgentAutoReviewSettings.model(defaults: defaults) == "reviewer/fast")
+            #expect(AgentAutoReviewSettings.model(defaults: PreferencesAccess(defaults: defaults)) == "reviewer/fast")
             defaults.set("", forKey: AgentAutoReviewSettings.defaultsKey())
-            #expect(AgentAutoReviewSettings.model(defaults: defaults).isEmpty)
+            #expect(AgentAutoReviewSettings.model(defaults: PreferencesAccess(defaults: defaults)).isEmpty)
         }
 
         @Test
@@ -26,11 +26,11 @@ import Foundation
             let suite = "AgentAutoReviewSettingsTests.\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            #expect(!AgentAutoReviewSettings.triageEnabled(defaults: defaults))
+            #expect(!AgentAutoReviewSettings.triageEnabled(defaults: PreferencesAccess(defaults: defaults)))
             defaults.set(true, forKey: AgentAutoReviewSettings.triageDefaultsKey())
-            #expect(AgentAutoReviewSettings.triageEnabled(defaults: defaults))
+            #expect(AgentAutoReviewSettings.triageEnabled(defaults: PreferencesAccess(defaults: defaults)))
             defaults.set(false, forKey: AgentAutoReviewSettings.triageDefaultsKey())
-            #expect(!AgentAutoReviewSettings.triageEnabled(defaults: defaults))
+            #expect(!AgentAutoReviewSettings.triageEnabled(defaults: PreferencesAccess(defaults: defaults)))
         }
 
         @Test

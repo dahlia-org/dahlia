@@ -122,7 +122,7 @@ package final class LiveSubtitleOverlayService {
     }
 
     private var persistedTopLeft: CGPoint? {
-        guard let pointString = preferences.read({ $0.string(forKey: LiveSubtitleOverlayLayout.anchorDefaultsKey) }) else {
+        guard let pointString = preferences.read({ $0.string(for: PreferenceKey(LiveSubtitleOverlayLayout.anchorDefaultsKey)) }) else {
             return nil
         }
         let point = NSPointFromString(pointString)

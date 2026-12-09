@@ -39,12 +39,12 @@ package final class AgentMCPSettingsModel {
         oauth: DatabricksOAuthService? = nil,
         signInWorkspace: (@Sendable (String) async throws -> DatabricksConnection)? = nil
     ) {
-        let defaults = defaults ?? service.preferences.withDefaults { $0 }
+        let preferences = defaults.map { PreferencesAccess(defaults: $0) } ?? service.preferences
         let oauth = oauth ?? .browser(accounts: ProviderAccountDatabase(directory: service.directory))
         self.oauth = oauth
         self.service = service
         self.urlOpener = urlOpener
-        self.preferences = PreferencesAccess(defaults: defaults)
+        self.preferences = preferences
         self.signInWorkspace = signInWorkspace ?? { try await oauth.signIn(workspaceURL: $0) }
         settings = preferences.agentMCPSettings
     }

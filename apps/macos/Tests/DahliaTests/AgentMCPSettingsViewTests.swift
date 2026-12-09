@@ -144,7 +144,7 @@ import DahliaStorage
                 AgentMCPService(name: "system.ai.dbsql", comment: "Run SQL queries."),
                 AgentMCPService(name: "system.ai.web_search", comment: "Search the public web."),
             ]
-            AgentMCPSettings(providers: [provider]).save(defaults: defaults)
+            AgentMCPSettings(providers: [provider]).save(defaults: PreferencesAccess(defaults: defaults))
             let list = try String(decoding: JSONEncoder().encode(services), as: UTF8.self)
             let runtime = TestPiRuntime { _ in
                 TestPiTransport { _ in

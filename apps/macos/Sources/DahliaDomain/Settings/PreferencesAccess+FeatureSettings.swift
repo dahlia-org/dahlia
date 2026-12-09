@@ -4,22 +4,22 @@ import Foundation
 /// Typed feature settings retain their released serializers, including migration and retirement rules.
 package extension PreferencesAccess {
     var agentMCPSettings: AgentMCPSettings {
-        get { withDefaults { AgentMCPSettings.load(defaults: $0) } }
-        set { withDefaults { newValue.save(defaults: $0) } }
+        get { AgentMCPSettings.load(defaults: self) }
+        set { newValue.save(defaults: self) }
     }
 
     func allowMCPProviderAccount(_ id: String) {
-        withDefaults { AgentMCPSettings.allowProviderAccount(id, defaults: $0) }
+        AgentMCPSettings.allowProviderAccount(id, defaults: self)
     }
 
     var piLaunchSettings: PiLaunchSettings {
-        get { withDefaults { PiLaunchSettings.load(defaults: $0) } }
-        set { withDefaults { newValue.save(defaults: $0) } }
+        get { PiLaunchSettings.load(defaults: self) }
+        set { newValue.save(defaults: self) }
     }
 
     var localAccountAISettings: LocalAccountAISettings {
-        get { withDefaults { LocalAccountAISettings(defaults: $0) } }
-        set { withDefaults { newValue.save(to: $0) } }
+        get { LocalAccountAISettings(defaults: self) }
+        set { newValue.save(to: self) }
     }
 
     var hasMigratedLocalAccountAISettings: Bool {
@@ -31,10 +31,10 @@ package extension PreferencesAccess {
     }
 
     func inferenceSettings(for workspace: WorkspaceRecord) -> AccountInferenceSettings {
-        withDefaults { AccountInferenceSettings(workspace: workspace, defaults: $0) }
+        AccountInferenceSettings(workspace: workspace, defaults: self)
     }
 
     func saveLocalInferenceSettings(_ settings: AccountInferenceSettings) {
-        withDefaults { settings.save(connectionID: nil, defaults: $0) }
+        settings.save(connectionID: nil, defaults: self)
     }
 }

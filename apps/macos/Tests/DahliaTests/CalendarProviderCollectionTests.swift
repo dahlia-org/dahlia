@@ -124,7 +124,7 @@ import Observation
             )
             await collection.activateAfterAccountMigration()
             #expect(collection.enabledIDs == (explicitlyDisabled ? [] : [original.id]))
-            GoogleCalendarProvider.save(.databricks(connectionID: drive.provider.connectionID), defaults: defaults)
+            GoogleCalendarProvider.save(.databricks(connectionID: drive.provider.connectionID), defaults: PreferencesAccess(defaults: defaults))
             let reopened = CalendarProviderCollection(
                 defaults: defaults, observesChanges: false, loadConnections: { [original, drive] }, makeStore: { _ in Store() }
             )

@@ -33,7 +33,7 @@ package extension DatabricksProxyGoogleSignInProvider {
                 }
             },
             apiClient: apiClient,
-            userDefaults: preferences.defaults, connectionChangeNotification: connectionChangeNotification
+            userDefaults: preferences.access, connectionChangeNotification: connectionChangeNotification
         )
     }
 }

@@ -76,7 +76,7 @@ import DahliaFoundation
             settings.enabledCalendarSources = [.google, .macOS]
             #expect(defaults.string(forKey: AppPreferences.chatDeliveryModeUserDefaultsKey) == "steer")
             #expect(defaults.string(forKey: AppPreferences.transcriptionLocaleUserDefaultsKey) == "ja-JP")
-            #expect(AppPreferences.enabledCalendarSources(in: defaults) == [.google, .macOS])
+            #expect(AppPreferences.enabledCalendarSources(in: PreferencesAccess(defaults: defaults)) == [.google, .macOS])
             #expect(appearance.object(forKey: AppPreferences.transcriptionLocaleUserDefaultsKey) == nil)
             let restored = AppSettings(appearanceDefaults: appearance, generalDefaults: defaults)
             #expect(restored.chatDeliveryMode == .steer)

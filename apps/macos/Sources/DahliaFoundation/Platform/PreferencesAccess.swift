@@ -7,16 +7,22 @@ package final class PreferencesAccess: @unchecked Sendable {
 
     package init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    package func withDefaults<Value>(_ body: (UserDefaults) throws -> Value) rethrows -> Value {
-        try body(defaults)
-    }
+    package func string(for key: PreferenceKey<String>) -> String? { defaults.string(forKey: key.name) }
+    package func bool(for key: PreferenceKey<Bool>) -> Bool { defaults.bool(forKey: key.name) }
+    package func integer(for key: PreferenceKey<Int>) -> Int { defaults.integer(forKey: key.name) }
+    package func double(for key: PreferenceKey<Double>) -> Double { defaults.double(forKey: key.name) }
+
+    /// Legacy migrations enumerate historical keys; regular consumers read a typed key.
+    package var propertyListSnapshot: [String: Any] { defaults.dictionaryRepresentation() }
 
     package func value<Value>(for key: PreferenceKey<Value>, default fallback: Value) -> Value {
-        defaults.object(forKey: key.name) as? Value ?? fallback
+        guard let value = defaults.object(forKey: key.name) else { return fallback }
+        return value as? Value ?? fallback
     }
 
     package func optionalValue<Value>(for key: PreferenceKey<Value>) -> Value? {
-        defaults.object(forKey: key.name) as? Value
+        guard let value = defaults.object(forKey: key.name) else { return nil }
+        return value as? Value
     }
 
     package func double(for key: PreferenceKey<Double>, default fallback: Double) -> Double {

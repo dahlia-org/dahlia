@@ -15,10 +15,10 @@ package final class PiFileAccessSettingsModel {
     private let secret: @Sendable (String) -> String?
 
     package init(
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         secret: @escaping @Sendable (String) -> String? = { KeychainService.load(key: $0) }
     ) {
-        let preferences = PreferencesAccess(defaults: defaults)
+        let preferences = defaults
         self.preferences = preferences
         self.secret = secret
         settings = preferences.piFileAccessSettings
@@ -126,7 +126,7 @@ package final class PiFileAccessSettingsModel {
     ) async throws -> PiFileAccessSettings {
         var updated = snapshot
         let environment = ProcessInfo.processInfo.environment.merging(launch.resolvedEnvironment(secret: secret)) { $1 }
-        let pi = (try? preferences.withDefaults { try PiBundle.executableURL(defaults: $0) }) ?? URL(fileURLWithPath: "/bin/sh")
+        let pi = try (try? PiBundle.executableURL(defaults: preferences)) ?? URL(fileURLWithPath: "/bin/sh")
         let cwd = URL(fileURLWithPath: (workPath as NSString).expandingTildeInPath, isDirectory: true)
         try change(&updated, CommandLineToolLocator.searchPath(for: pi, environment: environment), cwd, environment)
         return updated

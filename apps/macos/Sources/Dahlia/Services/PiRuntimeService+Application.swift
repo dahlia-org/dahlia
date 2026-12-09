@@ -26,29 +26,27 @@ extension PiRuntimeService {
         self.init(
             adapters: PiRuntimeAdapters(
                 launcher: launcher ?? { options, agentURL in
-                    try preferences.withDefaults { defaults in
-                        try Self.launchPi(
-                            options,
-                            agentURL: agentURL,
-                            defaults: defaults,
-                            directory: directory,
-                            resources: resources
-                        )
-                    }
+                    try Self.launchPi(
+                        options,
+                        agentURL: agentURL,
+                        defaults: preferences,
+                        directory: directory,
+                        resources: resources
+                    )
                 },
                 tracing: collector,
                 prepareTracing: prepareTelemetry ?? { options in
                     await collector.piLaunch(
                         mode: options.mode.rawValue, profile: options.profile.rawValue,
-                        managedPi: preferences.withDefaults { PiBundle.usesManagedPi(defaults: $0) }
+                        managedPi: PiBundle.usesManagedPi(defaults: preferences)
                     )
                 },
                 allowsBackgroundActivity: allowsBackgroundActivity ?? { options in
-                    preferences.withDefaults { AgentLearningRuntimePolicy.permitsBackgroundActivity(options, defaults: $0) }
+                    AgentLearningRuntimePolicy.permitsBackgroundActivity(options, defaults: preferences)
                 },
                 resourceURL: { try PiBundle.resourceURL($0, resources: resources) },
                 presetSkillURLs: { PiBundle.presetSkillURLs(resources: resources) },
-                removeSecrets: { preferences.withDefaults { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: $0) } }
+                removeSecrets: { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: preferences) }
             ),
             resources: resources, directory: directory, agentLocator: agentLocator, preferences: preferences, contextStore: contextStore,
             configurationReadiness: configurationReadiness, tokenResolver: tokenResolver ?? { try await Self.resolveToken($0, oauth: oauth) },
@@ -71,7 +69,7 @@ extension PiRuntimeService {
     nonisolated static func launchPi(
         _ options: LaunchOptions,
         agentURL: URL,
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         directory: ProviderAccountDirectory,
         resources: ResourceLocator = .application
     ) throws -> any AgentTransport {

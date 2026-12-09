@@ -243,7 +243,7 @@ import Foundation
             }
             defaults.set(true, forKey: AppPreferences.exportBatchSummaryToWorkspaceUserDefaultsKey)
 
-            AppPreferences.removeRetiredSettings(in: defaults)
+            AppPreferences.removeRetiredSettings(in: PreferencesAccess(defaults: defaults))
 
             #expect(AppPreferences.retiredSettingKeys.allSatisfy { defaults.object(forKey: $0) == nil })
             #expect(defaults.bool(forKey: AppPreferences.exportBatchSummaryToWorkspaceUserDefaultsKey))

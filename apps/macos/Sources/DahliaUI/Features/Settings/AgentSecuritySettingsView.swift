@@ -10,7 +10,7 @@ package struct AgentSecuritySettingsView: View {
     @Preference private var workingDirectory: String
 
     package init(preferences: PreferencesAccess) {
-        _model = State(initialValue: preferences.withDefaults { PiFileAccessSettingsModel(defaults: $0) })
+        _model = State(initialValue: PiFileAccessSettingsModel(defaults: preferences))
         _workingDirectory = Preference(wrappedValue: "", PreferenceKey(PiWorkingDirectory.defaultsKey()))
     }
 

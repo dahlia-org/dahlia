@@ -29,12 +29,12 @@ package struct PiFileAccessSettings: Codable, Equatable, Sendable {
         "piFileAccess.\(AppAccount.key)"
     }
 
-    package static func load(defaults: UserDefaults) -> Self {
-        defaults.data(forKey: defaultsKey()).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+    package static func load(defaults: PreferencesAccess) -> Self {
+        defaults.optionalValue(for: PreferenceKey<Data>(defaultsKey())).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
     }
 
-    package func save(defaults: UserDefaults) {
-        defaults.set(try? JSONEncoder().encode(self), forKey: Self.defaultsKey())
+    package func save(defaults: PreferencesAccess) {
+        defaults.set(try? JSONEncoder().encode(self), for: PreferenceKey(Self.defaultsKey()))
     }
 
     /// Resolve and validate off MainActor, both when editing and when launching (PATH or symlinks may have changed).

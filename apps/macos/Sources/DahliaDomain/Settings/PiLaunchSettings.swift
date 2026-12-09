@@ -45,21 +45,22 @@ package struct PiLaunchSettings: Codable, Equatable, Sendable {
         "piEnvironment.\(profile.rawValue).\(accountKey).\(id.uuidString.lowercased())"
     }
 
-    package static func load(defaults: UserDefaults) -> Self {
+    package static func load(defaults: PreferencesAccess) -> Self {
         load(accountKey: AppAccount.key, defaults: defaults)
     }
 
-    package static func load(accountKey: String, defaults: UserDefaults) -> Self {
-        defaults.data(forKey: defaultsKey(accountKey: accountKey)).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+    package static func load(accountKey: String, defaults: PreferencesAccess) -> Self {
+        defaults.optionalValue(for: PreferenceKey<Data>(defaultsKey(accountKey: accountKey)))
+            .flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
     }
 
-    package func save(defaults: UserDefaults) {
-        defaults.set(try? JSONEncoder().encode(self), forKey: Self.defaultsKey())
+    package func save(defaults: PreferencesAccess) {
+        defaults.set(try? JSONEncoder().encode(self), for: PreferenceKey(Self.defaultsKey()))
     }
 
     /// Deletes the account's secret values from the Keychain when the account signs out or is removed. Blocks on the
     /// Keychain, so call it off MainActor.
-    package static func removeSecrets(accountKey: String, defaults: UserDefaults) {
+    package static func removeSecrets(accountKey: String, defaults: PreferencesAccess) {
         for variable in load(accountKey: accountKey, defaults: defaults).variables where variable.isSecret {
             _ = KeychainService.delete(key: secretKey(accountKey: accountKey, id: variable.id))
         }

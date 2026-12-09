@@ -26,7 +26,8 @@ package extension SettingsCatalog {
             .sideEffect,
             title: { L10n.sidebarDisplayStyle }
         ) {
-            .string(settings.preferences.defaults.string(forKey: AppPreferences.meetingSidebarRowStyleUserDefaultsKey) ?? MeetingSidebarRowStyle
+            .string(settings.preferences.access
+                .string(for: PreferenceKey(AppPreferences.meetingSidebarRowStyleUserDefaultsKey)) ?? MeetingSidebarRowStyle
                 .standard
                 .rawValue)
         },
@@ -95,7 +96,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.agentModels }
-        ) { .object(AgentModelSettings.choices(defaults: settings.preferences.defaults).mapValues(JSONValue.bool)) },
+        ) { .object(AgentModelSettings.choices(defaults: settings.preferences.access).mapValues(JSONValue.bool)) },
         Self.readMain(
             "agents.registry",
             "Pi npm registry",
@@ -105,7 +106,7 @@ package extension SettingsCatalog {
             .summary,
             .sideEffect,
             title: { L10n.piRegistrySettings }
-        ) { Self.registrySummary(settings.preferences.defaults.string(forKey: PiInstaller.registryDefaultsKey())) },
+        ) { Self.registrySummary(settings.preferences.access.string(for: PreferenceKey(PiInstaller.registryDefaultsKey()))) },
         Self.readMain(
             "agents.profilePath",
             "User profile file",
@@ -115,7 +116,7 @@ package extension SettingsCatalog {
             .summary,
             .dataFlow,
             title: { L10n.userProfile }
-        ) { .string(UserProfile.url(defaults: settings.preferences.defaults).path) },
+        ) { .string(UserProfile.url(defaults: settings.preferences.access).path) },
         Self.readMain(
             "agents.memoryEffort",
             "Memory review reasoning effort",
@@ -125,7 +126,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.reasoningEffort }
-        ) { .string(AgentLearningSettings.reviewEffort(AppAccount.key, kind: .memory, defaults: settings.preferences.defaults)) },
+        ) { .string(AgentLearningSettings.reviewEffort(AppAccount.key, kind: .memory, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.skillModel",
             "Skill review model",
@@ -135,7 +136,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.model }
-        ) { .string(AgentLearningSettings.reviewModel(AppAccount.key, kind: .skill, defaults: settings.preferences.defaults)) },
+        ) { .string(AgentLearningSettings.reviewModel(AppAccount.key, kind: .skill, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.skillEffort",
             "Skill review reasoning effort",
@@ -145,7 +146,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.reasoningEffort }
-        ) { .string(AgentLearningSettings.reviewEffort(AppAccount.key, kind: .skill, defaults: settings.preferences.defaults)) },
+        ) { .string(AgentLearningSettings.reviewEffort(AppAccount.key, kind: .skill, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.curator",
             "Skill curator",
@@ -155,7 +156,7 @@ package extension SettingsCatalog {
             .summary,
             .sideEffect,
             title: { L10n.agentSkills }
-        ) { .bool(SkillCuratorSettings.enabled(AppAccount.key, defaults: settings.preferences.defaults)) },
+        ) { .bool(SkillCuratorSettings.enabled(AppAccount.key, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.curatorInterval",
             "Skill curator interval hours",
@@ -165,7 +166,7 @@ package extension SettingsCatalog {
             .summary,
             .sideEffect,
             title: { L10n.agentSkills }
-        ) { .number(Double(SkillCuratorSettings.intervalHours(AppAccount.key, defaults: settings.preferences.defaults))) },
+        ) { .number(Double(SkillCuratorSettings.intervalHours(AppAccount.key, defaults: settings.preferences.access))) },
         Self.readMain(
             "agents.curatorArchive",
             "Skill archive after days",
@@ -175,7 +176,7 @@ package extension SettingsCatalog {
             .summary,
             .irreversible,
             title: { L10n.agentSkills }
-        ) { .number(Double(SkillCuratorSettings.archiveAfterDays(AppAccount.key, defaults: settings.preferences.defaults))) },
+        ) { .number(Double(SkillCuratorSettings.archiveAfterDays(AppAccount.key, defaults: settings.preferences.access))) },
         Self.readMain(
             "agents.curatorConsolidate",
             "Consolidate skills",
@@ -185,7 +186,7 @@ package extension SettingsCatalog {
             .summary,
             .sideEffect,
             title: { L10n.agentSkills }
-        ) { .bool(SkillCuratorSettings.consolidate(AppAccount.key, defaults: settings.preferences.defaults)) },
+        ) { .bool(SkillCuratorSettings.consolidate(AppAccount.key, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.curatorModel",
             "Skill curator model",
@@ -195,7 +196,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.model }
-        ) { .string(SkillCuratorSettings.model(AppAccount.key, defaults: settings.preferences.defaults)) },
+        ) { .string(SkillCuratorSettings.model(AppAccount.key, defaults: settings.preferences.access)) },
         Self.readMain(
             "agents.curatorEffort",
             "Skill curator reasoning effort",
@@ -205,7 +206,7 @@ package extension SettingsCatalog {
             .summary,
             .permission,
             title: { L10n.reasoningEffort }
-        ) { .string(SkillCuratorSettings.effort(AppAccount.key, defaults: settings.preferences.defaults)) },
+        ) { .string(SkillCuratorSettings.effort(AppAccount.key, defaults: settings.preferences.access)) },
         Self.readMain(
             "workspace.liveTranscriptDraft",
             "Live transcript draft",
@@ -245,7 +246,7 @@ package extension SettingsCatalog {
             .summary,
             .dataFlow,
             title: { L10n.agentProviderTracing }
-        ) { .string(settings.preferences.defaults.string(forKey: OTelDestinationSetting.userDefaultsKey) ?? "")
+        ) { .string(settings.preferences.access.string(for: PreferenceKey(OTelDestinationSetting.userDefaultsKey)) ?? "")
         },
         Self.readMain(
             "search.ranking",
@@ -443,7 +444,7 @@ package extension SettingsCatalog {
             detail: "Use custom instructions in summaries.",
             location: "Settings → Runtime Environment → Pi & Chat", page: .agents, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.chatCustomInstructionsUseForSummary }, access: .main(
-                read: { .bool(settings.preferences.defaults.bool(forKey: AgentChatInstructions.summaryEnabledKey())) },
+                read: { .bool(settings.preferences.access.bool(for: PreferenceKey(AgentChatInstructions.summaryEnabledKey()))) },
                 write: nil
             )
         ),
@@ -451,7 +452,7 @@ package extension SettingsCatalog {
             id: "agents.customInstructions", scope: .app, name: "Chat custom instructions", detail: "Chat custom instructions.",
             location: "Settings → Runtime Environment", page: .agents, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.chatCustomInstructions }, access: .main(
-                read: { .string(AgentChatInstructions.load(defaults: settings.preferences.defaults)) },
+                read: { .string(AgentChatInstructions.load(defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -459,7 +460,7 @@ package extension SettingsCatalog {
             id: "agents.autoReviewModel", scope: .app, name: "Auto review model", detail: "Auto review model.",
             location: "Settings → Runtime Environment → Plugins → Auto review", page: .agents, agentTab: .packages, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.autoReviewModel }, access: .main(
-                read: { .string(AgentAutoReviewSettings.model(defaults: settings.preferences.defaults)) },
+                read: { .string(AgentAutoReviewSettings.model(defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -467,7 +468,7 @@ package extension SettingsCatalog {
             id: "agents.autoReviewTriage", scope: .app, name: "Auto review triage", detail: "Auto review triage.",
             location: "Settings → Runtime Environment → Plugins → Auto review", page: .agents, agentTab: .packages, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.autoReviewTriage }, access: .main(
-                read: { .bool(AgentAutoReviewSettings.triageEnabled(defaults: settings.preferences.defaults)) },
+                read: { .bool(AgentAutoReviewSettings.triageEnabled(defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -476,7 +477,7 @@ package extension SettingsCatalog {
             location: "Settings → Runtime Environment", page: .agents, agentTab: .security, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.agentFileAccess }, access: .main(
                 read: {
-                    let grants: [JSONValue] = PiFileAccessSettings.load(defaults: settings.preferences.defaults).grants.map { grant in
+                    let grants: [JSONValue] = PiFileAccessSettings.load(defaults: settings.preferences.access).grants.map { grant in
                         .object(["path": .string(grant.path), "access": .string(grant.access.rawValue), "directory": .bool(grant.isDirectory)])
                     }
                     return .array(grants)
@@ -488,7 +489,7 @@ package extension SettingsCatalog {
             id: "agents.workingDirectory", scope: .app, name: "Chat working directory", detail: "Chat working directory.",
             location: "Settings → Runtime Environment", page: .agents, agentTab: .security, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.agentWorkingDirectory }, access: .main(
-                read: { .string(settings.preferences.defaults.string(forKey: PiWorkingDirectory.defaultsKey()) ?? "") },
+                read: { .string(settings.preferences.access.string(for: PreferenceKey(PiWorkingDirectory.defaultsKey())) ?? "") },
                 write: nil
             )
         ),
@@ -498,7 +499,7 @@ package extension SettingsCatalog {
             location: "Settings → Runtime Environment", page: .agents, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.agentEnvironment }, access: .main(
                 read: {
-                    let variables = PiLaunchSettings.load(defaults: settings.preferences.defaults).variables
+                    let variables = PiLaunchSettings.load(defaults: settings.preferences.access).variables
                     return .array(variables.map { .object(["name": .string($0.name), "secret": .bool($0.isSecret)]) })
                 },
                 write: nil
@@ -508,7 +509,7 @@ package extension SettingsCatalog {
             id: "agents.managedPi", scope: .app, name: "Use Dahlia managed Pi", detail: "Use Dahlia managed Pi.",
             location: "Settings → Runtime Environment", page: .agents, kind: .summary, defaultValue: nil,
             rule: .sideEffect, applies: Self.now, title: { L10n.useManagedPi }, access: .main(
-                read: { .bool(PiBundle.usesManagedPi(defaults: settings.preferences.defaults)) },
+                read: { .bool(PiBundle.usesManagedPi(defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -524,7 +525,9 @@ package extension SettingsCatalog {
             id: "agents.continueAfterRestart", scope: .app, name: "Continue chat after restart", detail: "Continue chat after restart.",
             location: "Settings → Runtime Environment", page: .agents, kind: .summary, defaultValue: nil,
             rule: .sideEffect, applies: Self.now, title: { L10n.chatContinueAfterRestart }, access: .main(
-                read: { .bool(settings.preferences.defaults.object(forKey: AppPreferences.chatContinueAfterRestartUserDefaultsKey) as? Bool ?? true)
+                read: {
+                    .bool(settings.preferences.access
+                        .optionalValue(for: PreferenceKey<Any>(AppPreferences.chatContinueAfterRestartUserDefaultsKey)) as? Bool ?? true)
                 },
                 write: nil
             )
@@ -533,7 +536,7 @@ package extension SettingsCatalog {
             id: "agents.memoryReview", scope: .app, name: "Memory review after conversations", detail: "Memory review after conversations.",
             location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
             rule: .dataFlow, applies: Self.now, title: { L10n.agentMemoryReviewEnabled }, access: .main(
-                read: { .bool(AgentLearningSettings.memoryReviewEnabled(AppAccount.key, defaults: settings.preferences.defaults)) },
+                read: { .bool(AgentLearningSettings.memoryReviewEnabled(AppAccount.key, defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -541,7 +544,7 @@ package extension SettingsCatalog {
             id: "agents.memoryInterval", scope: .app, name: "Memory review interval", detail: "Memory review interval.",
             location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
             rule: .dataFlow, applies: Self.now, title: { L10n.agentMemory }, access: .main(
-                read: { .number(Double(AgentLearningSettings.memoryInterval(AppAccount.key, defaults: settings.preferences.defaults))) },
+                read: { .number(Double(AgentLearningSettings.memoryInterval(AppAccount.key, defaults: settings.preferences.access))) },
                 write: nil
             )
         ),
@@ -549,7 +552,7 @@ package extension SettingsCatalog {
             id: "agents.memoryModel", scope: .app, name: "Memory review model", detail: "Memory review model.",
             location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.model }, access: .main(
-                read: { .string(AgentLearningSettings.reviewModel(AppAccount.key, kind: .memory, defaults: settings.preferences.defaults)) },
+                read: { .string(AgentLearningSettings.reviewModel(AppAccount.key, kind: .memory, defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -557,7 +560,7 @@ package extension SettingsCatalog {
             id: "agents.skillReview", scope: .app, name: "Skill review after conversations", detail: "Skill review after conversations.",
             location: "Settings → Skills", page: .skills, kind: .summary, defaultValue: nil,
             rule: .dataFlow, applies: Self.now, title: { L10n.agentSkillReviewEnabled }, access: .main(
-                read: { .bool(AgentLearningSettings.skillReviewEnabled(AppAccount.key, defaults: settings.preferences.defaults)) },
+                read: { .bool(AgentLearningSettings.skillReviewEnabled(AppAccount.key, defaults: settings.preferences.access)) },
                 write: nil
             )
         ),
@@ -565,7 +568,7 @@ package extension SettingsCatalog {
             id: "agents.skillInterval", scope: .app, name: "Skill review interval", detail: "Skill review interval.",
             location: "Settings → Skills", page: .skills, kind: .summary, defaultValue: nil,
             rule: .dataFlow, applies: Self.now, title: { L10n.agentSkills }, access: .main(
-                read: { .number(Double(AgentLearningSettings.skillInterval(AppAccount.key, defaults: settings.preferences.defaults))) },
+                read: { .number(Double(AgentLearningSettings.skillInterval(AppAccount.key, defaults: settings.preferences.access))) },
                 write: nil
             )
         ),

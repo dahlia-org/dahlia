@@ -246,10 +246,10 @@ import Synchronization
             )
             try defaults.set(JSONEncoder().encode(list), forKey: "meetingSearchBenchmarkJudgments")
 
-            #expect(AppPreferences.meetingSearchJudgmentList(in: defaults) == nil)
+            #expect(AppPreferences.meetingSearchJudgmentList(in: PreferencesAccess(defaults: defaults)) == nil)
 
-            AppPreferences.storeMeetingSearchJudgmentList(list, in: defaults)
-            #expect(AppPreferences.meetingSearchJudgmentList(in: defaults) == list)
+            AppPreferences.storeMeetingSearchJudgmentList(list, in: PreferencesAccess(defaults: defaults))
+            #expect(AppPreferences.meetingSearchJudgmentList(in: PreferencesAccess(defaults: defaults)) == list)
         }
 
         @Test(.timeLimit(.minutes(1)))

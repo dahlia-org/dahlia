@@ -52,13 +52,13 @@ import Synchronization
             let id = try #require(model.settings.variables.first?.id)
             model.setName("API_KEY", of: id)
             model.setValue("plain", of: id)
-            #expect(PiLaunchSettings.load(defaults: defaults) == model.settings)
+            #expect(PiLaunchSettings.load(defaults: PreferencesAccess(defaults: defaults)) == model.settings)
 
             // Making it secret moves the value to the Keychain and out of app defaults.
             try await model.setSecret(true, of: id)
             let key = PiLaunchSettings.secretKey(id: id)
             #expect(memory.values.withLock { $0 } == [key: "plain"])
-            #expect(PiLaunchSettings.load(defaults: defaults).variables.first?.value == nil)
+            #expect(PiLaunchSettings.load(defaults: PreferencesAccess(defaults: defaults)).variables.first?.value == nil)
             #expect(model.storedSecretIDs == [id])
             try await model.setSecretValue("replaced", of: id)
             #expect(memory.values.withLock { $0[key] } == "replaced")
@@ -80,7 +80,7 @@ import Synchronization
             try await model.setSecretValue("again", of: id)
             try await model.removeVariable(id)
             #expect(memory.values.withLock { $0 }.isEmpty)
-            #expect(PiLaunchSettings.load(defaults: defaults) == PiLaunchSettings())
+            #expect(PiLaunchSettings.load(defaults: PreferencesAccess(defaults: defaults)) == PiLaunchSettings())
         }
 
         @Test(arguments: ["PATH", "NVM_DIR"])

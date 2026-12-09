@@ -44,11 +44,9 @@ package extension DatabricksOAuthStorage {
             },
             removeProviderRegistrations: { connection in
                 guard let url = URL(string: connection.host) else { throw AIConfigurationError.invalidDatabricksWorkspaceURL }
-                try preferences.withDefaults {
-                    try AgentMCPSettings.removeProviderAccount(
-                        AgentMCPProvider.id(for: url), agentURL: PiAgentDirectoryLocator().piDirectoryURL, defaults: $0
-                    )
-                }
+                try AgentMCPSettings.removeProviderAccount(
+                    AgentMCPProvider.id(for: url), agentURL: PiAgentDirectoryLocator().piDirectoryURL, defaults: preferences
+                )
             }
         )
     }
@@ -59,24 +57,24 @@ package extension DatabricksOAuthStorage {
     /// keys and Keychain credential are removed once.
     static func removeLegacyConnections(
         profile: DahliaRuntimeProfile = DahliaApplicationSupport.profile(),
-        defaults: UserDefaults,
+        defaults: PreferencesAccess,
         deleteCredential: (String) -> Void = { try? KeychainService.deleteOrThrow(key: $0) }
     ) {
         let prefix = "databricksOAuth.\(profile.rawValue)"
         var legacy: [DatabricksConnection] = []
-        if let data = defaults.data(forKey: prefix + ".connection"),
+        if let data = defaults.optionalValue(for: PreferenceKey<Data>(prefix + ".connection")),
            let connection = try? JSONDecoder().decode(DatabricksConnection.self, from: data) {
             legacy.append(connection)
         }
-        if let data = defaults.data(forKey: prefix + ".connections"),
+        if let data = defaults.optionalValue(for: PreferenceKey<Data>(prefix + ".connections")),
            let connections = try? JSONDecoder().decode([DatabricksConnection].self, from: data) {
             legacy += connections
         }
         for connection in legacy {
             deleteCredential(prefix + "." + connection.id.uuidString)
         }
-        defaults.removeObject(forKey: prefix + ".connection")
-        defaults.removeObject(forKey: prefix + ".connections")
+        defaults.remove(for: PreferenceKey<Any>(prefix + ".connection"))
+        defaults.remove(for: PreferenceKey<Any>(prefix + ".connections"))
     }
 }
 

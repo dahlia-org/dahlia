@@ -36,10 +36,10 @@ package extension AppPreferences {
         "meetingSettings.\(accountKey)"
     }
 
-    nonisolated static func migrateLiveSubtitleLocaleSetting(in userDefaults: UserDefaults) {
-        guard userDefaults.object(forKey: liveSubtitleLocaleUserDefaultsKey) == nil else { return }
-        let localeIdentifier = userDefaults.string(forKey: transcriptionLocaleUserDefaultsKey) ?? Locale.current.identifier
-        userDefaults.set(localeIdentifier, forKey: liveSubtitleLocaleUserDefaultsKey)
+    nonisolated static func migrateLiveSubtitleLocaleSetting(in userDefaults: PreferencesAccess) {
+        guard userDefaults.optionalValue(for: PreferenceKey<Any>(liveSubtitleLocaleUserDefaultsKey)) == nil else { return }
+        let localeIdentifier = userDefaults.string(for: PreferenceKey(transcriptionLocaleUserDefaultsKey)) ?? Locale.current.identifier
+        userDefaults.set(localeIdentifier, for: PreferenceKey(liveSubtitleLocaleUserDefaultsKey))
     }
 
     nonisolated static func normalizedOption(_ value: Int, options: [Int], defaultValue: Int) -> Int {

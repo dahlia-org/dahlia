@@ -207,7 +207,7 @@ package struct ChatComposer: View {
             dismissAddPanel()
             return
         }
-        mcpSettings = AgentMCPSettings.load(defaults: preferences.defaults)
+        mcpSettings = AgentMCPSettings.load(defaults: preferences.access)
         meetingQuery = ""
         highlightedMeetingID = nil
         consumesTrailingMentionOnSelection = false

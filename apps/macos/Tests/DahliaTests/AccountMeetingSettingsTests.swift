@@ -1,26 +1,34 @@
+import DahliaFoundation
 @testable import DahliaDomain
 #if canImport(Testing)
-    import Combine
     import Foundation
+    import Observation
     import Testing
-    @testable import Dahlia
-    @testable import DahliaUI
 
+    @MainActor
     struct AccountMeetingSettingsTests {
         @Test
-        func clearingTheLocaleKeyNotifiesObserversWithTheDefault() throws {
+        func clearingTheLocaleKeyNotifiesObserversWithTheDefault() async throws {
             let suiteName = "AccountMeetingSettingsTests-\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
             defaults.set("xx_XX", forKey: AppPreferences.liveSubtitleLocaleUserDefaultsKey)
-            var observed: [String] = []
-            // The publisher `RecordingStore` follows.
-            let subscription = defaults.publisher(for: \.liveSubtitleLocale).sink { observed.append($0) }
-            defer { subscription.cancel() }
-
-            defaults.removeObject(forKey: AppPreferences.liveSubtitleLocaleUserDefaultsKey)
-
-            #expect(observed == ["xx_XX", Locale.current.identifier])
+            let preferences = PreferencesStore(defaults: defaults)
+            let settings = AppPreferences(preferences: preferences)
+            let changes = AsyncStream.makeStream(of: Void.self)
+            withObservationTracking {
+                #expect(settings.liveSubtitleLocale == "xx_XX")
+            } onChange: {
+                changes.continuation.yield(())
+            }
+            preferences.remove(for: PreferenceKeys.liveSubtitleLocale)
+            #expect(settings.liveSubtitleLocale == Locale.current.identifier)
+            changes.continuation.finish()
+            var count = 0
+            for await _ in changes.stream {
+                count += 1
+            }
+            #expect(count == 1)
         }
     }
 #endif

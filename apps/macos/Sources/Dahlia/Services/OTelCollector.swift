@@ -79,7 +79,7 @@ actor OTelCollector: OTelCollecting {
     ) {
         self.session = session
         self.prepare = prepare
-        let content = content ?? preferences.withDefaults { OTelContent.current(defaults: $0) }
+        let content = content ?? preferences.tracingContent
         contentGrants = Mutex(Dictionary(uniqueKeysWithValues: content.map { ($0, UUID()) }))
         self.exportInterval = exportInterval
         self.metricsInterval = metricsInterval

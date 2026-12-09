@@ -18,20 +18,20 @@ import Foundation
             let root = URL.temporaryDirectory.appending(path: "UserProfileTests-\(UUID.v7())")
             defer { try? FileManager.default.removeItem(at: root) }
             let locator = PiAgentDirectoryLocator(applicationSupportURL: root)
-            #expect(await UserProfile.read(UserProfile.url(defaults: defaults, locator: locator)).isEmpty)
+            #expect(await UserProfile.read(UserProfile.url(defaults: PreferencesAccess(defaults: defaults), locator: locator)).isEmpty)
             try await UserProfile.save("名前: 島内", locator: locator)
             #expect(UserProfile.managedURL(locator: locator).lastPathComponent == "profile.md")
-            #expect(await UserProfile.read(UserProfile.url(defaults: defaults, locator: locator)) == "名前: 島内")
+            #expect(await UserProfile.read(UserProfile.url(defaults: PreferencesAccess(defaults: defaults), locator: locator)) == "名前: 島内")
             let file = root.appending(path: ".vibe/profile")
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try "name: Shimauchi".write(to: file, atomically: true, encoding: .utf8)
             defaults.set(file.path, forKey: UserProfile.filePathKey())
-            #expect(await UserProfile.read(UserProfile.url(defaults: defaults, locator: locator)) == "name: Shimauchi")
+            #expect(await UserProfile.read(UserProfile.url(defaults: PreferencesAccess(defaults: defaults), locator: locator)) == "name: Shimauchi")
             // A moved file reads as no profile instead of failing.
             try FileManager.default.removeItem(at: file)
-            #expect(await UserProfile.read(UserProfile.url(defaults: defaults, locator: locator)).isEmpty)
+            #expect(await UserProfile.read(UserProfile.url(defaults: PreferencesAccess(defaults: defaults), locator: locator)).isEmpty)
             defaults.set("", forKey: UserProfile.filePathKey())
-            #expect(await UserProfile.read(UserProfile.url(defaults: defaults, locator: locator)) == "名前: 島内")
+            #expect(await UserProfile.read(UserProfile.url(defaults: PreferencesAccess(defaults: defaults), locator: locator)) == "名前: 島内")
         }
 
         @Test
@@ -46,7 +46,7 @@ import Foundation
             try "Selected".write(to: selected, atomically: true, encoding: .utf8)
             try "Wrong file".write(to: root.appending(path: "profile"), atomically: true, encoding: .utf8)
             defaults.set(selected.path, forKey: UserProfile.filePathKey())
-            let resolved = UserProfile.url(defaults: defaults)
+            let resolved = UserProfile.url(defaults: PreferencesAccess(defaults: defaults))
             #expect(resolved == selected)
             #expect(await UserProfile.read(resolved) == "Selected")
         }

@@ -21,7 +21,7 @@ private struct AgentSettingsTabs: View {
     @State private var launch: PiLaunchSettingsModel
 
     package init(preferences: PreferencesAccess) {
-        _launch = State(initialValue: preferences.withDefaults { PiLaunchSettingsModel(preferences: PreferencesAccess(defaults: $0)) })
+        _launch = State(initialValue: PiLaunchSettingsModel(preferences: preferences))
     }
 
     @Environment(PiPackageSettingsModel.self) private var packages
@@ -137,7 +137,7 @@ private struct AgentRuntimeSection: View {
     package init(launch: PiLaunchSettingsModel) {
         self.launch = launch
         _useManagedPi = Preference(
-            wrappedValue: launch.preferences.withDefaults { PiBundle.usesManagedPi(defaults: $0) },
+            wrappedValue: PiBundle.usesManagedPi(defaults: launch.preferences),
             PreferenceKey(PiBundle.useManagedPiDefaultsKey())
         )
     }

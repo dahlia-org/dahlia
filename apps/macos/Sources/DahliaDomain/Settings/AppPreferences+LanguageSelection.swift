@@ -35,8 +35,8 @@ package extension AppPreferences {
             || AppLanguageSelection.canonicalIdentifier(from: identifier).map(enabledLanguageIdentifiers.contains) == true
     }
 
-    nonisolated static func enabledLanguageIdentifiers(in defaults: UserDefaults) -> Set<String> {
-        guard let encoded = defaults.string(forKey: enabledLanguageIdentifiersUserDefaultsKey),
+    nonisolated static func enabledLanguageIdentifiers(in defaults: PreferencesAccess) -> Set<String> {
+        guard let encoded = defaults.string(for: PreferenceKey(enabledLanguageIdentifiersUserDefaultsKey)),
               let data = encoded.data(using: .utf8),
               let identifiers = try? JSONDecoder().decode([String].self, from: data) else {
             return defaultEnabledLanguageIdentifiers
@@ -44,14 +44,14 @@ package extension AppPreferences {
         return Set(identifiers.compactMap(AppLanguageSelection.canonicalIdentifier))
     }
 
-    nonisolated static func migrateAppLanguageSettings(in defaults: UserDefaults) {
-        guard defaults.object(forKey: appLanguageScopeUserDefaultsKey) == nil else { return }
-        let legacyEncodedIdentifiers = defaults.string(forKey: "enabledLocaleIdentifiers")
+    nonisolated static func migrateAppLanguageSettings(in defaults: PreferencesAccess) {
+        guard defaults.optionalValue(for: PreferenceKey<Any>(appLanguageScopeUserDefaultsKey)) == nil else { return }
+        let legacyEncodedIdentifiers = defaults.string(for: PreferenceKey("enabledLocaleIdentifiers"))
         let legacyIdentifiers = legacyEncodedIdentifiers
             .flatMap { $0.data(using: .utf8) }
             .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
         let identifiers = Set(legacyIdentifiers.compactMap(AppLanguageSelection.canonicalIdentifier))
-        let legacyScope = defaults.string(forKey: transcriptionLanguageScopeUserDefaultsKey)
+        let legacyScope = defaults.string(for: PreferenceKey(transcriptionLanguageScopeUserDefaultsKey))
         let legacySelectionForScope = legacyEncodedIdentifiers == nil
             ? Set(["en_US", "ja_JP"])
             : Set(legacyIdentifiers)
@@ -59,10 +59,10 @@ package extension AppPreferences {
             storedRawValue: legacyScope ?? "",
             enabledLocaleIdentifiers: legacySelectionForScope
         )
-        defaults.set(scope.rawValue, forKey: appLanguageScopeUserDefaultsKey)
+        defaults.set(scope.rawValue, for: PreferenceKey(appLanguageScopeUserDefaultsKey))
         defaults.set(
             encodedLanguageIdentifiers(identifiers.isEmpty ? defaultEnabledLanguageIdentifiers : identifiers),
-            forKey: enabledLanguageIdentifiersUserDefaultsKey
+            for: PreferenceKey(enabledLanguageIdentifiersUserDefaultsKey)
         )
     }
 

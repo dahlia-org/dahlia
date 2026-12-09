@@ -33,7 +33,7 @@ package extension SingleAccountMigration {
             "agentReviewEffort.memory", "agentReviewEffort.skill", "agentSkillCuratorEnabled", "agentSkillCuratorIntervalHours",
             "agentSkillCuratorArchiveAfterDays", "agentSkillCuratorConsolidate", "agentSkillCuratorModel", "agentSkillCuratorEffort",
         ]
-        let retired = defaults.dictionaryRepresentation().filter { key, _ in
+        let retired = defaults.propertyListSnapshot.filter { key, _ in
             key.hasSuffix(suffix) && legacyBases.contains(String(key.dropLast(suffix.count)))
         }
         guard !retired.isEmpty else { return }
@@ -43,7 +43,7 @@ package extension SingleAccountMigration {
         try data.write(to: archive, options: .atomic)
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: archive.path)
         for key in retired.keys {
-            defaults.removeObject(forKey: key)
+            defaults.remove(for: PreferenceKey<Any>(key))
         }
     }
 }

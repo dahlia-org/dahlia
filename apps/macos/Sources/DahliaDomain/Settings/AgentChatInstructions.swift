@@ -11,12 +11,12 @@ package enum AgentChatInstructions {
         "summaryCustomInstructionsEnabled.\(AppAccount.key)"
     }
 
-    package static func loadForSummary(defaults: UserDefaults) -> String? {
-        guard defaults.bool(forKey: summaryEnabledKey()) else { return nil }
+    package static func loadForSummary(defaults: PreferencesAccess) -> String? {
+        guard defaults.bool(for: PreferenceKey(summaryEnabledKey())) else { return nil }
         return load(defaults: defaults).nilIfBlank
     }
 
-    package static func load(defaults: UserDefaults) -> String {
-        defaults.string(forKey: defaultsKey()) ?? ""
+    package static func load(defaults: PreferencesAccess) -> String {
+        defaults.string(for: PreferenceKey(defaultsKey())) ?? ""
     }
 }

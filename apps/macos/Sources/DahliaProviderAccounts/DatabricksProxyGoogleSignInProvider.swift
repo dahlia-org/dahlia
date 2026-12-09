@@ -38,7 +38,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
     private let oauth: DatabricksOAuthService
     private let connectionLookup: @MainActor (UUID) -> DatabricksConnection?
     private let apiClient: any GoogleCalendarAPIClientProviding
-    private let userDefaults: UserDefaults
+    private let userDefaults: PreferencesAccess
     private var connectionObserver: GoogleAuthSessionObserver?
     private var directObserver: GoogleAuthSessionObserver?
     package let sessionDidChangeNotification = Notification.Name("RoutedGoogleSession.\(UUID())")
@@ -50,7 +50,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         oauth: DatabricksOAuthService,
         connectionLookup: @escaping @MainActor (UUID) -> DatabricksConnection?,
         apiClient: any GoogleCalendarAPIClientProviding = GoogleCalendarAPIClient(),
-        userDefaults: UserDefaults,
+        userDefaults: PreferencesAccess,
         connectionChangeNotification: Notification.Name = .databricksConnectionDidChange
     ) {
         self.configuredProvider = provider
@@ -60,10 +60,10 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         self.connectionLookup = connectionLookup
         self.apiClient = apiClient
         self.userDefaults = userDefaults
-        observedRoute = userDefaults.string(forKey: GoogleCalendarProvider.userDefaultsKey)
+        observedRoute = userDefaults.string(for: PreferenceKey(GoogleCalendarProvider.userDefaultsKey))
         routeChangeObserver = MainActorNotificationObservation(message: GoogleCalendarRouteChanged.self) { [weak self] _ in
             guard let self, configuredProvider == nil else { return }
-            let current = userDefaults.string(forKey: GoogleCalendarProvider.userDefaultsKey)
+            let current = userDefaults.string(for: PreferenceKey(GoogleCalendarProvider.userDefaultsKey))
             guard current != observedRoute else { return }
             observedRoute = current
             routeRevision &+= 1
@@ -112,7 +112,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
     package var isConfigured: Bool { isProxyActive || direct?.isConfigured == true }
 
     private func isDisconnected(_ connection: DatabricksConnection) -> Bool {
-        userDefaults.bool(forKey: Self.disconnectedKey(for: connection))
+        userDefaults.bool(for: PreferenceKey(Self.disconnectedKey(for: connection)))
     }
 
     /// True while Dahlia restores through the proxy on every launch, whether or not that currently succeeds.
@@ -125,7 +125,7 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
     }
 
     private var isDirectDisconnected: Bool {
-        userDefaults.bool(forKey: directDisconnectedKey(for: selectedProvider))
+        userDefaults.bool(for: PreferenceKey(directDisconnectedKey(for: selectedProvider)))
     }
 
     package var hasPreviousSignIn: Bool {
@@ -194,8 +194,8 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
             }
             try checkCurrentRoute(selected, revision: revision)
             let key = directDisconnectedKey(for: selected)
-            let wasDisconnected = userDefaults.bool(forKey: key)
-            userDefaults.removeObject(forKey: key)
+            let wasDisconnected = userDefaults.bool(for: PreferenceKey(key))
+            userDefaults.remove(for: PreferenceKey<Any>(key))
             if wasDisconnected {
                 NotificationCenter.default.post(name: sessionDidChangeNotification, object: nil)
             }
@@ -243,18 +243,18 @@ package final class DatabricksProxyGoogleSignInProvider: GoogleSignInProviding {
         guard let connection else {
             let selected = selectedProvider
             if selected.googleAccountID != nil {
-                userDefaults.set(true, forKey: directDisconnectedKey(for: selected))
+                userDefaults.set(true, for: PreferenceKey(directDisconnectedKey(for: selected)))
                 NotificationCenter.default.post(name: sessionDidChangeNotification, object: nil)
             } else { try await direct?.disconnect() }
             return
         }
         // The Google grant stays in Databricks; revoke it on the connection page.
-        userDefaults.set(true, forKey: Self.disconnectedKey(for: connection))
+        userDefaults.set(true, for: PreferenceKey(Self.disconnectedKey(for: connection)))
         NotificationCenter.default.post(name: sessionDidChangeNotification, object: nil)
     }
 
     private func markConnected(_ session: GoogleSession, for connection: DatabricksConnection) -> GoogleSession {
-        userDefaults.removeObject(forKey: Self.disconnectedKey(for: connection))
+        userDefaults.remove(for: PreferenceKey<Any>(Self.disconnectedKey(for: connection)))
         NotificationCenter.default.post(name: sessionDidChangeNotification, object: nil)
         return session
     }

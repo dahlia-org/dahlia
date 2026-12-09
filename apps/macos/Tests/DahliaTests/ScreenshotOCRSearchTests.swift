@@ -22,7 +22,7 @@ import Synchronization
             let analyzer = StubScreenshotAnalyzer(text: "analysis")
             let (database, _) = try makeDatabase(screenshotAnalyzer: analyzer)
             let workspace = makeWorkspace()
-            var account = AccountInferenceSettings(workspace: workspace, defaults: defaults)
+            var account = AccountInferenceSettings(workspace: workspace, defaults: PreferencesAccess(defaults: defaults))
             account.imageAnalysis = .init(enabled: enabled, model: "selected-vision-model", fallbackModel: "fallback-vision-model")
             let captured = account
             let worker = BackgroundJobWorker(
