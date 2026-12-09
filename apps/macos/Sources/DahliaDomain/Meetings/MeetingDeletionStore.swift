@@ -14,6 +14,11 @@ package struct MeetingDeletionStore: Sendable {
     }
 
     @concurrent
+    package func recoverInterruptedAudioDeletions(managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {
+        try RecordingAudioDeletionJournal.recover(database: database, managedRootURL: managedRootURL)
+    }
+
+    @concurrent
     package func deleteMeetings(ids: Set<UUID>, managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {
         guard !ids.isEmpty else { return }
         let audio = try RecordingAudioDeletion(meetingIds: ids, database: database, managedRootURL: managedRootURL)
@@ -24,7 +29,7 @@ package struct MeetingDeletionStore: Sendable {
         } catch {
             try audio.restore(after: error)
         }
-        try audio.discard()
+        audio.discard()
     }
 
     @concurrent
@@ -42,6 +47,6 @@ package struct MeetingDeletionStore: Sendable {
         } catch {
             try audio.restore(after: error)
         }
-        try audio.discard()
+        audio.discard()
     }
 }

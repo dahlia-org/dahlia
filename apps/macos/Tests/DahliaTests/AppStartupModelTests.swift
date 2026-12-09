@@ -290,6 +290,42 @@ import os
             }
         }
 
+        @Test(arguments: [false, true])
+        func prepareDatabaseRecoversInterruptedAudioBeforeReturning(committed: Bool) async throws {
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let databaseURL = directory.appending(path: "dahlia.sqlite")
+            let root = directory.appending(path: "BatchAudio")
+            let original = root.appending(path: "recording.caf")
+            let staged = root.appending(path: ".dahlia-delete-test-recording.caf")
+            let bytes = Data([1, 2, 3])
+            try await Task.detached {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let database = try AppDatabaseManager.migratedFile(path: databaseURL.path)
+                defer { try? database.close() }
+                let workspace = WorkspaceRecord(id: .v7(), name: "Workspace", createdAt: .now, lastOpenedAt: .now)
+                let meeting = MeetingRecord(id: .v7(), workspaceId: workspace.id, name: "Meeting", createdAt: .now, updatedAt: .now)
+                try database.dbQueue.write { db in
+                    try workspace.insert(db)
+                    try meeting.insert(db)
+                }
+                let journal = try RecordingAudioDeletionJournal(
+                    meetingIds: [meeting.id], sessions: [], files: [.init(originalURL: original, stagedURL: staged)], managedRootURL: root
+                )
+                defer { withExtendedLifetime(journal) {} }
+                try bytes.write(to: original)
+                try FileManager.default.moveItem(at: original, to: staged)
+                if committed {
+                    try database.dbQueue.write { try MeetingRecord.deleteOne($0, key: meeting.id) }
+                }
+            }.value
+            let (database, _) = try await PreparedAppDatabase.prepareDatabase(applicationSupportURL: directory, databaseURL: databaseURL) { _ in }
+            defer { try? database.close() }
+            #expect(FileManager.default.fileExists(atPath: original.path) == !committed)
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+            if !committed { #expect(try Data(contentsOf: original) == bytes) }
+        }
+
         @Test
         func migrationNotificationOnlyRunsForPendingMigrations() throws {
             let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

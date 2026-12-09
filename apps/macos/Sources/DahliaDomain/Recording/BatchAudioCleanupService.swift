@@ -15,7 +15,7 @@ package enum BatchAudioCleanupService {
         }
     }
 
-    package struct StagedFile: Sendable {
+    package struct StagedFile: Codable, Sendable {
         package let originalURL: URL
         package let stagedURL: URL
 
@@ -78,28 +78,32 @@ package enum BatchAudioCleanupService {
         }
     }
 
-    package static func stageFiles(_ targets: [DeletionTarget]) throws -> [StagedFile] {
-        var stagedFiles: [StagedFile] = []
+    package static func planFiles(_ targets: [DeletionTarget]) throws -> [StagedFile] {
+        var files: [StagedFile] = []
         var seenPaths: Set<String> = []
-        do {
-            for target in targets {
-                guard let finalURL = BatchAudioStorage.safeURL(
-                    baseURL: target.baseURL,
-                    relativePath: target.relativePath
-                ) else {
-                    throw RecordingAudioStoreError.invalidPath
-                }
-                let partialURL = finalURL.deletingPathExtension().appendingPathExtension("partial.caf")
-                for originalURL in [finalURL, partialURL]
-                    where seenPaths.insert(originalURL.standardizedFileURL.path).inserted
-                    && FileManager.default.fileExists(atPath: originalURL.path) {
-                    let stagedURL = originalURL.deletingLastPathComponent()
-                        .appending(path: ".dahlia-delete-\(UUID().uuidString)-\(originalURL.lastPathComponent)")
-                    try FileManager.default.moveItem(at: originalURL, to: stagedURL)
-                    stagedFiles.append(StagedFile(originalURL: originalURL, stagedURL: stagedURL))
-                }
+        for target in targets {
+            guard let finalURL = BatchAudioStorage.safeURL(baseURL: target.baseURL, relativePath: target.relativePath) else {
+                throw RecordingAudioStoreError.invalidPath
             }
-            return stagedFiles
+            let partialURL = finalURL.deletingPathExtension().appendingPathExtension("partial.caf")
+            for originalURL in [finalURL, partialURL]
+                where seenPaths.insert(originalURL.standardizedFileURL.path).inserted
+                && FileManager.default.fileExists(atPath: originalURL.path) {
+                let stagedURL = originalURL.deletingLastPathComponent()
+                    .appending(path: ".dahlia-delete-\(UUID().uuidString)-\(originalURL.lastPathComponent)")
+                files.append(StagedFile(originalURL: originalURL, stagedURL: stagedURL))
+            }
+        }
+        return files
+    }
+
+    static func stagePlannedFiles(_ files: [StagedFile]) throws {
+        var stagedFiles: [StagedFile] = []
+        do {
+            for file in files {
+                try FileManager.default.moveItem(at: file.originalURL, to: file.stagedURL)
+                stagedFiles.append(file)
+            }
         } catch let operationError {
             do {
                 try restoreStagedFiles(stagedFiles)
@@ -116,20 +120,29 @@ package enum BatchAudioCleanupService {
     package static func restoreStagedFiles(_ stagedFiles: [StagedFile]) throws {
         try restoreStagedFiles(
             stagedFiles,
-            fileExists: { FileManager.default.fileExists(atPath: $0.path) },
+            fileExists: {
+                do {
+                    _ = try FileManager.default.attributesOfItem(atPath: $0.path)
+                    return true
+                } catch CocoaError.fileReadNoSuchFile {
+                    return false
+                } catch CocoaError.fileNoSuchFile {
+                    return false
+                }
+            },
             moveItem: { try FileManager.default.moveItem(at: $0, to: $1) }
         )
     }
 
     package static func restoreStagedFiles(
         _ stagedFiles: [StagedFile],
-        fileExists: (URL) -> Bool,
+        fileExists: (URL) throws -> Bool,
         moveItem: (URL, URL) throws -> Void
     ) throws {
         var firstError: (any Error)?
         for stagedFile in stagedFiles.reversed() {
-            guard fileExists(stagedFile.stagedURL) else { continue }
             do {
+                guard try fileExists(stagedFile.stagedURL) else { continue }
                 try moveItem(stagedFile.stagedURL, stagedFile.originalURL)
             } catch {
                 firstError = firstError ?? error
@@ -148,6 +161,8 @@ package enum BatchAudioCleanupService {
         for stagedFile in stagedFiles {
             do {
                 try removeItem(stagedFile.stagedURL)
+            } catch CocoaError.fileNoSuchFile {
+                continue
             } catch {
                 firstError = firstError ?? error
             }

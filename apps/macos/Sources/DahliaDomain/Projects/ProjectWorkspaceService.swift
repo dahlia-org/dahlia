@@ -178,7 +178,7 @@ package final class ProjectWorkspaceService: Sendable {
         meetingDisposition: ProjectMeetingDisposition,
         deletesSummaryFiles: Bool = false
     ) async throws {
-        let stagedAudio = try withMutationLock {
+        try withMutationLock {
             try deleteProjectHierarchyUnlocked(
                 id: id,
                 meetingDisposition: meetingDisposition,
@@ -186,14 +186,13 @@ package final class ProjectWorkspaceService: Sendable {
             )
         }
         DahliaWorkspaceChangeNotification.post(workspaceID: workspace.id)
-        try BatchAudioCleanupService.discardStagedFiles(stagedAudio)
     }
 
     private func deleteProjectHierarchyUnlocked(
         id: UUID,
         meetingDisposition: ProjectMeetingDisposition,
         deletesSummaryFiles: Bool
-    ) throws -> [BatchAudioCleanupService.StagedFile] {
+    ) throws {
         guard let project = try repository.fetchProject(id: id), project.workspaceId == workspace.id else {
             throw ProjectWorkspaceError.projectNotFound
         }
@@ -222,9 +221,8 @@ package final class ProjectWorkspaceService: Sendable {
             ? try trashTrackedSummaries(projectId: id)
             : []
         let relocations = movePlan?.relocations ?? []
-        let stagedAudio: [BatchAudioCleanupService.StagedFile]
         do {
-            stagedAudio = try performSummaryRelocations(relocations) {
+            try performSummaryRelocations(relocations) {
                 try operations.deleteProjectHierarchy(
                     projectId: id,
                     workspaceId: workspace.id,
@@ -238,7 +236,6 @@ package final class ProjectWorkspaceService: Sendable {
             try restoreTrashedSummaries(trashedSummaries)
             throw error
         }
-        return stagedAudio
     }
 
     private func trashTrackedSummaries(projectId: UUID) throws -> [TrashedSummary] {

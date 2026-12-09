@@ -9,6 +9,7 @@ struct RecordingAudioDeletion: Sendable {
     let files: [BatchAudioCleanupService.StagedFile]
     private let lease: RecordingAudioFileLease.Lease
     private let sessionDirectories: [URL]
+    private let journal: RecordingAudioDeletionJournal
 
     init(meetingIds: Set<UUID>, database: any WriteDatabase, managedRootURL: URL, includeWorkspaceAudio: Bool = true) throws {
         let sessions = try database.read { db in
@@ -51,21 +52,46 @@ struct RecordingAudioDeletion: Sendable {
         ) + segments.filter { $0.state != .purged }.map {
             BatchAudioCleanupService.DeletionTarget(baseURL: managedRootURL, relativePath: $0.finalRelativePath)
         }
-        files = try BatchAudioCleanupService.stageFiles(targets)
+        files = try BatchAudioCleanupService.planFiles(targets)
+        journal = try RecordingAudioDeletionJournal(
+            meetingIds: meetingIds, sessions: sessions, files: files, managedRootURL: managedRootURL
+        )
+        try BatchAudioCleanupService.stagePlannedFiles(files)
     }
 
-    func restore(after operationError: any Error) throws -> Never {
+    func restore(
+        after operationError: any Error,
+        restoreFiles: ([BatchAudioCleanupService.StagedFile]) throws -> Void = BatchAudioCleanupService.restoreStagedFiles
+    ) throws -> Never {
         do {
-            try BatchAudioCleanupService.restoreStagedFiles(files)
+            try restoreFiles(files)
+            try journal.remove()
         } catch {
             throw ProjectWorkspaceError.rollbackFailed(operation: operationError.localizedDescription, rollback: error.localizedDescription)
         }
         throw operationError
     }
 
-    func discard() throws {
+    func discard(
+        removeItem: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+    ) {
         defer { withExtendedLifetime(lease) {} }
-        try BatchAudioCleanupService.discardStagedFiles(files)
+        do {
+            try BatchAudioCleanupService.discardStagedFiles(files, removeItem: removeItem)
+            try journal.remove()
+        } catch {
+            // The database already committed; retain the journal for startup cleanup.
+            AppLogger(category: "RecordingAudioDeletion").error("Committed audio deletion cleanup deferred: \(error)")
+            return
+        }
+        do {
+            try removeEmptySessionDirectories()
+        } catch {
+            AppLogger(category: "RecordingAudioDeletion").error("Could not remove empty recording directories: \(error)")
+        }
+    }
+
+    private func removeEmptySessionDirectories() throws {
         // Keep unknown files. Only remove directories containing the now-unused lease file.
         for directory in sessionDirectories {
             let contents = try FileManager.default.contentsOfDirectory(atPath: directory.path)

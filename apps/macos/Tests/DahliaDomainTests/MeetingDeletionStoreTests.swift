@@ -63,6 +63,70 @@
             #expect(try Data(contentsOf: retained) == fixture.bytes)
         }
 
+        @Test(arguments: [false, true])
+        func restartRecoversStagingUsingDatabaseCommit(committed: Bool) async throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let staged = try fixture.interruptDeletion(committed: committed)
+            #expect(!FileManager.default.fileExists(atPath: fixture.audio.path))
+            #expect(FileManager.default.fileExists(atPath: staged.path))
+            try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+            #expect(FileManager.default.fileExists(atPath: fixture.audio.path) == !committed)
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+            if !committed {
+                #expect(try Data(contentsOf: fixture.audio) == fixture.bytes)
+                #expect(try await fixture.database.dbQueue
+                    .read { try RecordingAudioSegmentRecord.fetchOne($0, key: fixture.segment.id)?.state } == .ready)
+            }
+            // Recovery is idempotent, including cleanup whose files are already absent.
+            try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+        }
+
+        @Test
+        func restartRestoresPartiallyStagedPlanAndRetriesWithoutOverwriting() async throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let second = fixture.audio.deletingLastPathComponent().appending(path: "system.caf")
+            try fixture.bytes.write(to: second)
+            let staged = try fixture.interruptPartialStaging(second: second)
+            let replacement = Data([9, 8, 7])
+            try replacement.write(to: fixture.audio)
+            await #expect(throws: (any Error).self) {
+                try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+            }
+            #expect(try Data(contentsOf: fixture.audio) == replacement)
+            #expect(try Data(contentsOf: staged) == fixture.bytes)
+            #expect(try Data(contentsOf: second) == fixture.bytes)
+            try FileManager.default.removeItem(at: fixture.audio)
+            try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+            #expect(try Data(contentsOf: fixture.audio) == fixture.bytes)
+            #expect(try Data(contentsOf: second) == fixture.bytes)
+        }
+
+        @Test
+        func recoverySkipsLiveDeletion() async throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let deletion = try RecordingAudioDeletion(meetingIds: [fixture.meeting.id], database: fixture.database, managedRootURL: fixture.root)
+            defer { withExtendedLifetime(deletion) {} }
+            try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+            #expect(!FileManager.default.fileExists(atPath: fixture.audio.path))
+            #expect(try FileManager.default.fileExists(atPath: #require(deletion.files.first).stagedURL.path))
+        }
+
+        @Test
+        func committedCleanupFailureKeepsSuccessAndRetriesOnRestart() async throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            try fixture.bytes.write(to: fixture.root.appending(path: fixture.segment.partialRelativePath))
+            let staged = try fixture.interruptDeletion(committed: true, failCleanup: true)
+            #expect(try await fixture.database.dbQueue.read { try MeetingRecord.fetchOne($0, key: fixture.meeting.id) } == nil)
+            #expect(FileManager.default.fileExists(atPath: staged.path))
+            try await MeetingDeletionStore(database: fixture.database).recoverInterruptedAudioDeletions(managedRootURL: fixture.root)
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+            #expect(!FileManager.default.fileExists(atPath: fixture.audio.path))
+        }
+
         private struct Fixture: Sendable {
             let root: URL
             let database: DatabaseEngine
@@ -93,6 +157,40 @@
                 }
                 try FileManager.default.createDirectory(at: audio.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try bytes.write(to: audio)
+            }
+
+            func interruptDeletion(committed: Bool, failCleanup: Bool = false) throws -> URL {
+                let deletion = try RecordingAudioDeletion(meetingIds: [meeting.id], database: database, managedRootURL: root)
+                defer { withExtendedLifetime(deletion) {} }
+                let staged = try #require(failCleanup ? deletion.files.last : deletion.files.first).stagedURL
+                if committed {
+                    try database.dbQueue.write { try MeetingRecord.deleteOne($0, key: meeting.id) }
+                }
+                if failCleanup {
+                    // Postcommit cleanup must not throw through the parent operation.
+                    var removedOne = false
+                    deletion.discard { url in
+                        if removedOne { throw CocoaError(.fileWriteNoPermission) }
+                        try FileManager.default.removeItem(at: url)
+                        removedOne = true
+                    }
+                }
+                return staged
+            }
+
+            func interruptPartialStaging(second: URL) throws -> URL {
+                let files = try BatchAudioCleanupService.planFiles([
+                    .init(baseURL: root, relativePath: segment.finalRelativePath),
+                    .init(baseURL: second.deletingLastPathComponent(), relativePath: second.lastPathComponent),
+                ])
+                let journal = try RecordingAudioDeletionJournal(
+                    meetingIds: [meeting.id], sessions: [.init(meetingId: meeting.id, sessionId: segment.recordingSessionId)],
+                    files: files, managedRootURL: root
+                )
+                defer { withExtendedLifetime(journal) {} }
+                let file = try #require(files.first)
+                try FileManager.default.moveItem(at: file.originalURL, to: file.stagedURL)
+                return file.stagedURL
             }
 
             func delete(workspace: Bool) async throws {

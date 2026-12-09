@@ -55,7 +55,7 @@ DB と file は同一 atomic commit にできないため、中間状態から r
 
 partial と final が両方あれば期待 metadata と一致する方だけを採用し、他方を同じ処理内で消さない。選べない場合は両方保持して failed。未知 generation / orphan を age だけで削除せず、permission / volume unavailable を missing や corruption と混同しない。再試行可能な unlink 失敗では参照と purgePending を保持する。
 
-文字起こしは検証済み ready segment だけを使い、結果一式と `batchCompletedAt` の DB commit 前に元音声を消さない。保存期間による削除と session 単位の破棄は DB の purgePending → unlink → 不在確認 → purged の順。Meeting / Workspace / Project の明示削除は capture／reader lease を保持し、音声を同一ボリューム内へ退避 → 親レコードの DB commit → 退避音声の破棄とする。DB 失敗時は元パスへ復元し、復元失敗も通知する。録音中、文字起こし中、finalizing／purgePending は親削除を拒否する。Workspace 登録解除では明示的に Workspace 内へ保存した旧音声を保持する。
+文字起こしは検証済み ready segment だけを使い、結果一式と `batchCompletedAt` の DB commit 前に元音声を消さない。保存期間による削除と session 単位の破棄は DB の purgePending → unlink → 不在確認 → purged の順。Meeting / Workspace / Project の明示削除は capture／reader lease を保持し、退避計画を永続化 → 音声を同一ボリューム内へ退避 → 親レコードの DB commit → 退避音声の破棄とする。DB 失敗時は元パスへ復元し、復元失敗も通知する。途中終了後は通常の音声復旧より先に計画を読み、親レコードが残る場合は元パスへ復元する。削除済みの場合は退避音声を破棄する。DB commit 後の清掃失敗は削除の成功を変えず、記録を残して次回起動時に再試行する。録音中、文字起こし中、finalizing／purgePending は親削除を拒否する。Workspace 登録解除では明示的に Workspace 内へ保存した旧音声を保持する。
 
 現在の retention は次節の保存期間を適用する。非公開の grace copy は作らない。purged は live path の不在であり、backup / snapshot を含む secure erase を意味しない。
 

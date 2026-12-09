@@ -84,7 +84,7 @@ Preferences は注入した `PreferencesStore` と `PreferenceKey<Value>`、Work
 
 [Desktop architecture plan](docs/plans/2026-12-09-desktop-architecture-zero-base-redesign.md) の各ターゲット境界は lint で固定する。署名済みアプリでの録音・認証・復元は実機検証ゲートとする。
 Record と出荷済みマイグレーションは `DahliaStorage`、Project の変更とファイル移動・ロールバック、検索 SQL、Meeting の読み取り・書き込み、要約ファイルの保存先解決と書き込みは `DahliaDomain` が所有する。
-会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は `MeetingDeletionStore` が音声ファイルの staging と DB transaction、rollback を一体で実行する。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
+会議の問い合わせと変更は `MeetingReadStore` / `MeetingWriteStore`、Workspace と Provider 設定は対応する Store が所有する。親の削除は `MeetingDeletionStore` が永続化した退避計画と DB transaction、rollback を一体で実行する。起動時は通常の音声復旧より先に未完了の退避を DB の確定状態に合わせて復元または清掃する。DB commit 後の清掃失敗は削除成功を変えず、次回起動で再試行する。下書き作成と最初のノートは Domain の同じ非同期トランザクションで保存し、受理済みの編集は画面遷移後もキューが保持する。失敗した最新の編集は再試行対象として保持し、終了時に保存できなければ終了を中止する。遅延した完了は別の会議の表示を変更せず、古い再試行は新しい編集を上書きしない。生成要約の反映と処理状態の更新も Domain の同じトランザクションで実行する。`DahliaCapture` は音声 capture・逐次認識・イベント ingress・画像取得を所有し、DB・UI・アプリ設定に依存しない。
 録音と要約が共有する処理状態とその更新 Store は Domain に置き、AI から Capture へ依存させない。
 `DahliaRecordingWorkflow` は SQLite への transcript 保存、録音音声の登録と reconciliation、バッチ文字起こしと録音後処理の復旧判定を所有する。
 `PostRecordingPipeline` が未完了録音の復旧対象を判定し、ジョブ ID を検証して処理段階、再試行、キャンセル、失敗通知の既読状態を更新する。

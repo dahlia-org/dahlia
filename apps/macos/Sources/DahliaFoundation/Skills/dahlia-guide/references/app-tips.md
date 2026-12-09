@@ -535,3 +535,10 @@ New batch recordings stay as CAF files for the selected retention period. Existi
 Dahlia prepares restored data and database migrations before making its features available. Links and notification actions received during preparation wait until it succeeds. If database preparation or chat history recovery fails at app startup, Dahlia shows a startup error and stops any background services it already started. Quit and reopen the app after resolving the reported problem; existing history is retained.
 
 When recording processing fails, Dahlia reports a recording-processing error. Saved recording audio and finalized transcript remain available; this message does not indicate a Server summary failure.
+
+### Interrupted audio deletion
+
+When deleting a Meeting, Project with its Meetings, or Workspace, Dahlia preserves staged audio until
+its database deletion commits. After an interrupted deletion, the next launch restores audio for
+surviving Meetings before normal audio recovery. Cleanup left after a committed deletion is retried
+on launch; a cleanup error does not turn a completed deletion into a failed operation.

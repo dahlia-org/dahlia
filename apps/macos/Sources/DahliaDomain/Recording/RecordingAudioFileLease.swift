@@ -4,7 +4,7 @@ import Foundation
 
 /// Shared filesystem leases used by capture, transcription, and parent deletion.
 package enum RecordingAudioFileLease {
-    package struct Session: Sendable {
+    package struct Session: Codable, Sendable {
         package let meetingId: UUID
         package let sessionId: UUID
 
