@@ -163,10 +163,15 @@ def violations(current, baseline):
                 yield f"{path}: {rule}: {count} occurrences (allowed {allowed}); {RULES[rule][1]}"
 
 
+def layout_violations(root):
+    for path in sorted((root / "apps/macos/Sources/DahliaDomain").glob("*.swift")):
+        yield f"{path.relative_to(root)}: place domain code in its owning feature directory"
+
+
 def main():
     baseline = json.loads(BASELINE.read_text())
     failures = (list(violations(inventory(ROOT), baseline)) + list(module_violations(ROOT))
-                + list(target_violations(ROOT)))
+                + list(target_violations(ROOT)) + list(layout_violations(ROOT)))
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

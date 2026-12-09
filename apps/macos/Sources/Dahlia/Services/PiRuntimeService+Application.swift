@@ -44,7 +44,7 @@ extension PiRuntimeService {
                     )
                 },
                 allowsBackgroundActivity: allowsBackgroundActivity ?? { options in
-                    preferences.withDefaults { AgentLearningSettings.permitsBackgroundActivity(options, defaults: $0) }
+                    preferences.withDefaults { AgentLearningRuntimePolicy.permitsBackgroundActivity(options, defaults: $0) }
                 },
                 resourceURL: { try PiBundle.resourceURL($0, resources: resources) },
                 presetSkillURLs: { PiBundle.presetSkillURLs(resources: resources) },

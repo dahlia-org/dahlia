@@ -430,7 +430,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 3: `DahliaDomain`（299 ファイル）の適所帰属・サブディレクトリ整理と `AppKit` 例外ゼロ化
 
-**一部対応済み**: 認証ウィンドウ操作を UI の注入 adapter、Calendar の色変換を CoreGraphics へ移し、非 UI の AppKit 例外を 0 件にした。認証・Google Calendar の 107 tests / 4 suites が通過。AI / Chat / Agent、録音・バッチ、Provider、予定書込の永続 Store と共通設定値を77ファイル移設した。録音と要約の両方が使う `RecordingProcessingStore` は Domain に維持し、AI から Capture への依存を避ける。設定・migration・Calendar が共用する Calendar 保存 adapter と Provider の共通値は Foundation に置き、保存形式を維持する。機能 Store の SQL 依存を manifest / import 検査に反映し、MCP の AI / Capture / Calendar 非依存を検証する。移設後の Debug build と全体3,523 tests / 474 suites（86.939秒）が通過。フォルダ整理と残る同名ファイルの統合は未完了。
+**一部対応済み**: 認証ウィンドウ操作を UI の注入 adapter、Calendar の色変換を CoreGraphics へ移し、非 UI の AppKit 例外を 0 件にした。認証・Google Calendar の 107 tests / 4 suites が通過。AI / Chat / Agent、録音・バッチ、Provider、予定書込の永続 Store と共通設定値を77ファイル移設した。録音と要約の両方が使う `RecordingProcessingStore` は Domain に維持し、AI から Capture への依存を避ける。設定・migration・Calendar が共用する Calendar 保存 adapter と Provider の共通値は Foundation に置き、保存形式を維持する。機能 Store の SQL 依存を manifest / import 検査に反映し、MCP の AI / Capture / Calendar 非依存を検証する。移設後の Debug build と全体3,523 tests / 474 suites（86.939秒）が通過。Domain の153ファイルを機能フォルダへ整理し、トップレベルの直置きを0件にした。直接配置の再導入は検査で拒否する。学習設定の保存 adapter と要約の共有 render context は Foundation に集約し、UI の JSONValue alias と履歴変換拡張を除去した。認証・Calendar の UI composition は、その役割が分かる別名へ整理した。
 
 - **目的**: 299 ファイルのフラットモノリス `DahliaDomain` をスリムな会議中核ドメインへ整理し、非 UI ターゲットの `import AppKit` 例外を全廃する。
 - **具体的な変更**:

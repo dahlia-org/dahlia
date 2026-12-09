@@ -137,10 +137,11 @@ import DahliaStorage
                 )
             }
             let models = [model("openai/gpt-6.1-sol"), model("openai/gpt-6-luna")]
-            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: models, defaults: defaults) == "openai/gpt-6-luna")
+            #expect(AgentLearningRuntimePolicy.prepareReviewModel(account, kind: .memory, models: models, defaults: defaults) == "openai/gpt-6-luna")
             #expect(AgentLearningSettings.reviewEffort(account, kind: .memory, defaults: defaults) == "medium")
             // A changed catalog/chat default does not replace the saved review selection.
-            #expect(AgentLearningSettings.prepareReviewModel(account, kind: .memory, models: [models[0]], defaults: defaults) == "openai/gpt-6-luna")
+            #expect(AgentLearningRuntimePolicy
+                .prepareReviewModel(account, kind: .memory, models: [models[0]], defaults: defaults) == "openai/gpt-6-luna")
             defaults.set("anthropic/claude-haiku-5-5", forKey: legacyModel)
             defaults.set("low", forKey: legacyEffort)
             #expect(AgentLearningSettings.reviewModel(account, kind: .skill, defaults: defaults) == "anthropic/claude-haiku-5-5")

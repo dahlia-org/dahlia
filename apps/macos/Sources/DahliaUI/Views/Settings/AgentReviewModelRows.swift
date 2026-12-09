@@ -43,7 +43,7 @@ package struct AgentReviewModelRows: View {
             }
         }
         .onChange(of: models, initial: true) {
-            if let selected = preferences.withDefaults({ AgentLearningSettings.prepareReviewModel(
+            if let selected = preferences.withDefaults({ AgentLearningRuntimePolicy.prepareReviewModel(
                 AppAccount.key,
                 kind: kind,
                 models: models,

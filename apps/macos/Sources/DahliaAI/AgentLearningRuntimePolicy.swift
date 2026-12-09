@@ -2,25 +2,25 @@ import DahliaDomain
 import DahliaFoundation
 import Foundation
 
-package extension AgentLearningSettings {
-    static func permitsBackgroundActivity(_ options: PiRuntimeService.LaunchOptions, defaults: UserDefaults) -> Bool {
+package enum AgentLearningRuntimePolicy {
+    package static func permitsBackgroundActivity(_ options: PiRuntimeService.LaunchOptions, defaults: UserDefaults) -> Bool {
         guard options.profile == .review else { return true }
         let account = AppAccount.key
         if options.environment["DAHLIA_PI_CURATOR"] == "1" { return SkillCuratorSettings.enabled(account, defaults: defaults) }
-        return reviewEnabled(account, defaults: defaults)
-            && (options.environment["DAHLIA_PI_MEMORY_ENABLED"] != "1" || memoryReviewEnabled(account, defaults: defaults))
+        return AgentLearningSettings.reviewEnabled(account, defaults: defaults)
+            && (options.environment["DAHLIA_PI_MEMORY_ENABLED"] != "1" || AgentLearningSettings.memoryReviewEnabled(account, defaults: defaults))
     }
 
     /// Pick once from this account's catalog, then persist it. A later chat-model change cannot affect the selection.
     @discardableResult
-    static func prepareReviewModel(
+    package static func prepareReviewModel(
         _ account: String,
-        kind: ReviewKind,
+        kind: AgentLearningSettings.ReviewKind,
         models: [AIModel],
         defaults: UserDefaults,
         directory: ProviderAccountDirectory = ProviderAccountDirectory()
     ) -> String? {
-        let saved = reviewModel(account, kind: kind, defaults: defaults)
+        let saved = AgentLearningSettings.reviewModel(account, kind: kind, defaults: defaults)
         if !saved.isEmpty { return saved }
         let visible = models.filter { !$0.hidden }
         let selected = PiRuntimeService.ownProvidersFirst(visible, directory: directory) { candidates in
@@ -28,7 +28,7 @@ package extension AgentLearningSettings {
                 .first ?? candidates.first
         }
         guard let selected else { return nil }
-        defaults.set(selected.model, forKey: reviewModelKey(account, kind: kind))
+        defaults.set(selected.model, forKey: AgentLearningSettings.reviewModelKey(account, kind: kind))
         return selected.model
     }
 

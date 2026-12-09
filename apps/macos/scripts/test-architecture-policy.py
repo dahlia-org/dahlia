@@ -15,6 +15,19 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_domain_code_has_an_explicit_feature_owner(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / "apps/macos/Sources/DahliaDomain"
+            directory.mkdir(parents=True)
+            misplaced = directory / "Store.swift"
+            misplaced.write_text("struct Store {}")
+            self.assertEqual(len(list(policy.layout_violations(root))), 1)
+            feature = directory / "Meetings"
+            feature.mkdir()
+            misplaced.rename(feature / misplaced.name)
+            self.assertEqual(list(policy.layout_violations(root)), [])
+
     def test_meeting_calls_use_feature_stores(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -28,7 +41,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
     def test_feature_stores_use_the_shared_database_capability(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            path = root / "apps/macos/Sources/DahliaDomain/MeetingReadStore.swift"
+            path = root / "apps/macos/Sources/DahliaDomain/Meetings/MeetingReadStore.swift"
             path.parent.mkdir(parents=True)
             path.write_text("init(database: AppDataStore) {}")
             self.assertEqual(len(policy.inventory(root)["app-data-store"]), 1)
