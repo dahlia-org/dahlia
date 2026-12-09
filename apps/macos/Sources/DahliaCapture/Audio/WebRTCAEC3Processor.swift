@@ -49,7 +49,7 @@ package struct WebRTCAEC3Statistics: Sendable, Equatable {
 
 }
 
-/// ScreenCaptureKit から届く system audio を far-end 参照として AEC3 に渡し、
+/// CoreAudio Process Tap から届く system audio を far-end 参照として AEC3 に渡し、
 /// 同じ形式の microphone PCM からスピーカー回り込みを除去する。
 /// 呼び出し元は両ストリームを同じ serial queue 上で供給する。
 package final class WebRTCAEC3Processor: EchoCancellationProcessing, @unchecked Sendable {

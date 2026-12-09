@@ -52,7 +52,54 @@ package extension AudioCaptureManager {
 
     /// 現在のデフォルト入力デバイス ID を返す。
     static func defaultInputDeviceID() -> AudioDeviceID? {
-        var address = globalAddress(kAudioHardwarePropertyDefaultInputDevice)
+        defaultDeviceID(selector: kAudioHardwarePropertyDefaultInputDevice)
+    }
+
+    /// 現在のデフォルト出力デバイス ID を返す。
+    static func defaultOutputDeviceID() -> AudioDeviceID? {
+        defaultDeviceID(selector: kAudioHardwarePropertyDefaultOutputDevice)
+    }
+
+    /// 自プロセスに対応する CoreAudio process object ID を返す。未登録なら nil。
+    static func currentProcessAudioObjectID() -> AudioObjectID? {
+        var address = globalAddress(kAudioHardwarePropertyTranslatePIDToProcessObject)
+        var pid = getpid()
+        var processObjectID = AudioObjectID(kAudioObjectUnknown)
+        var propertySize = UInt32(MemoryLayout<AudioObjectID>.size)
+
+        let status = AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject),
+            &address,
+            UInt32(MemoryLayout<pid_t>.size),
+            &pid,
+            &propertySize,
+            &processObjectID
+        )
+        guard status == noErr, processObjectID != kAudioObjectUnknown else {
+            return nil
+        }
+        return processObjectID
+    }
+
+    static func isDeviceAlive(_ deviceID: AudioDeviceID) -> Bool {
+        var address = globalAddress(kAudioDevicePropertyDeviceIsAlive)
+        var isAlive: UInt32 = 0
+        var propertySize = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(
+            deviceID,
+            &address,
+            0,
+            nil,
+            &propertySize,
+            &isAlive
+        ) == noErr else {
+            return false
+        }
+        return isAlive != 0
+    }
+
+    private static func defaultDeviceID(selector: AudioObjectPropertySelector) -> AudioDeviceID? {
+        var address = globalAddress(selector)
         var deviceID = AudioDeviceID(0)
         var propertySize = UInt32(MemoryLayout<AudioDeviceID>.size)
 
@@ -64,7 +111,8 @@ package extension AudioCaptureManager {
             &propertySize,
             &deviceID
         ) == noErr,
-            deviceID != 0
+            deviceID != 0,
+            deviceID != kAudioObjectUnknown
         else {
             return nil
         }

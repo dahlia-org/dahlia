@@ -30,16 +30,17 @@ package struct SystemSettingsOpener: SystemSettingsOpening {
 
     package static func urls(for permission: AppPermission) -> [URL] {
         let anchor = switch permission {
-        case .screenAndSystemAudio:
-            "Privacy_ScreenCapture"
-        case .microphone:
-            "Privacy_Microphone"
-        case .calendar:
-            "Privacy_Calendars"
+        case .systemAudio: "Privacy_AudioCapture"
+        case .screenRecording: "Privacy_ScreenCapture"
+        case .microphone: "Privacy_Microphone"
+        case .calendar: "Privacy_Calendars"
         }
-        return [
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)"),
-            URL(string: "x-apple.systempreferences:com.apple.preference.security"),
-        ].compactMap(\.self)
+        var urls: [URL?] = []
+        if permission == .systemAudio {
+            urls.append(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(anchor)"))
+        }
+        urls.append(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)"))
+        urls.append(URL(string: "x-apple.systempreferences:com.apple.preference.security"))
+        return urls.compactMap(\.self)
     }
 }

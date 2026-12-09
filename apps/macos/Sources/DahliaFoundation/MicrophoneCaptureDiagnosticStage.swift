@@ -1,6 +1,6 @@
 public enum MicrophoneCaptureDiagnosticStage: String, Sendable {
     case captureRequested = "Capture Requested"
-    case screenCaptureKitConfigured = "ScreenCaptureKit Configured"
+    case coreAudioConfigured = "CoreAudio Configured"
     case echoCancellationConfigured = "Echo Cancellation Configured"
     case echoCancellationMetrics = "Echo Cancellation Metrics"
     case firstAudioBufferReceived = "First Audio Buffer Received"

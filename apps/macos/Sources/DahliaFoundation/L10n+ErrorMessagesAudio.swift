@@ -4,11 +4,12 @@ public extension L10n {
 
     // MARK: - Error Messages (Audio)
 
-    static var screenRecordingDenied: String { String(
-        localized: "Screen recording access denied. Please allow it in System Settings > Privacy & Security > Screen Recording.",
-        bundle: bundle
-    ) }
-    static var noDisplayFound: String { String(localized: "No available displays found", bundle: bundle) }
+    static var systemAudioCaptureDenied: String { String(localized: "audio.systemCapture.denied", bundle: bundle) }
+
+    static func systemAudioCaptureFailed(_ status: Int32) -> String {
+        String(format: String(localized: "audio.systemCapture.failed", bundle: bundle), status)
+    }
+
     static var invalidHardwareFormat: String { String(localized: "Invalid audio hardware format", bundle: bundle) }
     static var converterCreationFailed: String { String(localized: "Failed to create audio format converter", bundle: bundle) }
     static var microphoneDenied: String { String(

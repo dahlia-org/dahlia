@@ -1,10 +1,8 @@
 @preconcurrency import AVFoundation
 @preconcurrency import CoreMedia
 import DahliaFoundation
-import os
-@preconcurrency import ScreenCaptureKit
 
-extension ScreenCaptureMicrophoneManager {
+extension CoreAudioMicrophoneManager {
     package func recordEchoCancellationConfiguration(latency: TimeInterval, format: AVAudioFormat) {
         guard let captureID = lifecycleState.withLock({ $0.diagnosticCaptureID }) else { return }
         MicrophoneCaptureDiagnostics.shared.record(
@@ -50,11 +48,9 @@ extension ScreenCaptureMicrophoneManager {
         return value.formatted(.number.precision(.fractionLength(1))) + "ms"
     }
 
-    func processMicrophone(_ sampleBuffer: CMSampleBuffer, receivedHostTime: CMTime) {
-        let sampleBuffer = UncheckedSampleBuffer(value: sampleBuffer)
-        let presentationTimeStamp = sampleBuffer.value.presentationTimeStamp
+    func processMicrophone(_ audio: HostTimedAudioBuffer) {
         let result = microphoneConversionState.withLock { state in
-            Self.convert(sampleBuffer.value, state: &state)
+            Self.convert(audio.buffer, state: &state)
         }
 
         if let error = result.error {
@@ -68,27 +64,25 @@ extension ScreenCaptureMicrophoneManager {
                 stage: .firstAudioBufferReceived,
                 inputHardwareFormat: firstFormat,
                 inputClientFormat: result.buffer?.format.diagnosticDescription,
-                detail: "backend=ScreenCaptureKit stream=microphone "
+                detail: "backend=CoreAudio-AUHAL stream=microphone "
                     + Self.timingDescription(
-                        presentationTimeStamp: presentationTimeStamp,
-                        receivedHostTime: receivedHostTime
+                        presentationTimeStamp: audio.presentationTimeStamp,
+                        receivedHostTime: audio.receivedHostTime
                     )
             )
         }
         if let outputBuffer = result.buffer {
-            onAudioBuffer?(ScreenCaptureAudioBuffer(
+            onAudioBuffer?(HostTimedAudioBuffer(
                 buffer: outputBuffer,
-                presentationTimeStamp: presentationTimeStamp,
-                receivedHostTime: receivedHostTime
+                presentationTimeStamp: audio.presentationTimeStamp,
+                receivedHostTime: audio.receivedHostTime
             ))
         }
     }
 
-    func processSystemAudio(_ sampleBuffer: CMSampleBuffer, receivedHostTime: CMTime) {
-        let sampleBuffer = UncheckedSampleBuffer(value: sampleBuffer)
-        let presentationTimeStamp = sampleBuffer.value.presentationTimeStamp
+    func processSystemAudio(_ audio: HostTimedAudioBuffer) {
         let result = systemAudioConversionState.withLock { state in
-            Self.convert(sampleBuffer.value, state: &state)
+            Self.convert(audio.buffer, state: &state)
         }
         if let error = result.error {
             onSystemAudioFailure?(error)
@@ -101,18 +95,18 @@ extension ScreenCaptureMicrophoneManager {
                 stage: .firstSystemAudioBufferReceived,
                 inputHardwareFormat: firstFormat,
                 inputClientFormat: result.buffer?.format.diagnosticDescription,
-                detail: "backend=ScreenCaptureKit stream=systemAudioReference "
+                detail: "backend=CoreAudio-ProcessTap stream=systemAudioReference "
                     + Self.timingDescription(
-                        presentationTimeStamp: presentationTimeStamp,
-                        receivedHostTime: receivedHostTime
+                        presentationTimeStamp: audio.presentationTimeStamp,
+                        receivedHostTime: audio.receivedHostTime
                     )
             )
         }
         if let outputBuffer = result.buffer {
-            onSystemAudioBuffer?(ScreenCaptureAudioBuffer(
+            onSystemAudioBuffer?(HostTimedAudioBuffer(
                 buffer: outputBuffer,
-                presentationTimeStamp: presentationTimeStamp,
-                receivedHostTime: receivedHostTime
+                presentationTimeStamp: audio.presentationTimeStamp,
+                receivedHostTime: audio.receivedHostTime
             ))
         }
     }
@@ -131,78 +125,45 @@ extension ScreenCaptureMicrophoneManager {
     }
 
     private static func convert(
-        _ sampleBuffer: CMSampleBuffer,
+        _ inputBuffer: AVAudioPCMBuffer,
         state: inout ConversionState
     ) -> ConversionResult {
         guard let targetFormat = state.targetFormat else {
             return ConversionResult(buffer: nil, firstFormatDescription: nil, error: nil)
         }
-        guard let formatDescription = sampleBuffer.formatDescription else {
-            return ConversionResult(
-                buffer: nil,
-                firstFormatDescription: nil,
-                error: AudioCaptureError.invalidHardwareFormat
-            )
+        guard inputBuffer.frameLength > 0 else {
+            return ConversionResult(buffer: nil, firstFormatDescription: nil, error: nil)
         }
 
-        let formatChanged = state.lastFormatDescription.map {
-            !CMFormatDescriptionEqual(formatDescription, otherFormatDescription: $0)
-        } ?? true
-        if formatChanged {
-            guard let streamDescription = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription),
-                  let sourceFormat = AVAudioFormat(streamDescription: streamDescription),
-                  let converter = AudioConverter.makeConverter(from: sourceFormat, to: targetFormat)
-            else {
+        let outputBuffer: AVAudioPCMBuffer
+        if inputBuffer.format == targetFormat {
+            outputBuffer = inputBuffer
+        } else {
+            if state.sourceFormat != inputBuffer.format {
+                guard let converter = AudioConverter.makeConverter(from: inputBuffer.format, to: targetFormat) else {
+                    return ConversionResult(
+                        buffer: nil,
+                        firstFormatDescription: nil,
+                        error: AudioCaptureError.converterCreationFailed
+                    )
+                }
+                converter.sampleRateConverterQuality = AVAudioQuality.medium.rawValue
+                state.sourceFormat = inputBuffer.format
+                state.converter = converter
+            }
+            guard let converter = state.converter,
+                  let converted = AudioConverter.convert(inputBuffer, to: targetFormat, using: converter) else {
                 return ConversionResult(
                     buffer: nil,
                     firstFormatDescription: nil,
                     error: AudioCaptureError.converterCreationFailed
                 )
             }
-            converter.sampleRateConverterQuality = AVAudioQuality.medium.rawValue
-            state.lastFormatDescription = formatDescription
-            state.sourceFormat = sourceFormat
-            state.converter = converter
+            outputBuffer = converted
         }
 
-        guard let sourceFormat = state.sourceFormat,
-              let converter = state.converter else {
-            return ConversionResult(
-                buffer: nil,
-                firstFormatDescription: nil,
-                error: AudioCaptureError.converterCreationFailed
-            )
-        }
-        let frameCount = AVAudioFrameCount(sampleBuffer.numSamples)
-        guard frameCount > 0 else {
-            return ConversionResult(buffer: nil, firstFormatDescription: nil, error: nil)
-        }
-        guard let inputBuffer = AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: frameCount) else {
-            return ConversionResult(
-                buffer: nil,
-                firstFormatDescription: nil,
-                error: AudioCaptureError.converterCreationFailed
-            )
-        }
-        inputBuffer.frameLength = frameCount
-        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(
-            sampleBuffer,
-            at: 0,
-            frameCount: Int32(frameCount),
-            into: inputBuffer.mutableAudioBufferList
-        ) == noErr,
-            let outputBuffer = AudioConverter.convert(inputBuffer, to: targetFormat, using: converter)
-        else {
-            return ConversionResult(
-                buffer: nil,
-                firstFormatDescription: nil,
-                error: AudioCaptureError.converterCreationFailed
-            )
-        }
-
-        let firstFormat = state.didReceiveFirstBuffer ? nil : sourceFormat.diagnosticDescription
+        let firstFormat = state.didReceiveFirstBuffer ? nil : inputBuffer.format.diagnosticDescription
         state.didReceiveFirstBuffer = true
         return ConversionResult(buffer: outputBuffer, firstFormatDescription: firstFormat, error: nil)
     }
-
 }

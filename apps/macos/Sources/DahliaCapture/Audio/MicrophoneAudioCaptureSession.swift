@@ -2,12 +2,12 @@ import CoreAudio
 import DahliaFoundation
 import Foundation
 
-/// ScreenCaptureKit microphone captureをAudioSourcePipelineへ接続するadapter。
+/// CoreAudio HAL microphone capture を AudioSourcePipeline へ接続する adapter。
 package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
     private let pipeline: AudioSourcePipeline
     private let onWarning: AudioCaptureWarningHandler
     private let onUnexpectedStop: AudioCaptureUnexpectedStopHandler
-    private var manager: ScreenCaptureMicrophoneManager?
+    private var manager: CoreAudioMicrophoneManager?
     private var bufferProcessor: MicrophoneCaptureBufferProcessor?
     private var isStopping = false
     private var isStarting = false
@@ -92,7 +92,7 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
             targetFormat: pipeline.captureFormat,
             usesEchoCancellation: usesEchoCancellation
         )
-        let manager = ScreenCaptureMicrophoneManager()
+        let manager = CoreAudioMicrophoneManager()
         processor.onOutputBuffer = { [pipeline] buffer in
             pipeline.router.route(pipeline.capture(buffer))
         }
@@ -126,8 +126,8 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
         self.manager = manager
 
         let path: MicrophoneDiagnosticCapturePath = usesEchoCancellation
-            ? .screenCaptureEchoCancellation
-            : .screenCaptureRaw
+            ? .coreAudioEchoCancellation
+            : .coreAudioRaw
         _ = try await manager.startCapture(
             targetFormat: processor.captureFormat,
             selectedDeviceID: pipeline.captureDeviceID,

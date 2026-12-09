@@ -1,10 +1,10 @@
 import AppKit
+import CoreGraphics
 import DahliaCapture
 import DahliaDomain
 import DahliaFoundation
 import Foundation
 import Observation
-@preconcurrency import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 private let screenshotCaptureLogger = AppLogger(category: "ScreenshotCaptureStore")
@@ -127,27 +127,30 @@ package final class ScreenshotCaptureStore {
     }
 
     /// キャプチャ対象のウィンドウ一覧を更新する。
+    /// ScreenCaptureKit を呼ばず、画面収録が許可されている場合のみ CGWindowList から列挙する。
     package func refreshAvailableWindows() {
         guard availableWindowsRefreshTask == nil else { return }
+        guard CGPreflightScreenCaptureAccess() else {
+            if !availableWindows.isEmpty {
+                availableWindows = []
+            }
+            return
+        }
+        let myBundleID = Bundle.main.bundleIdentifier
         availableWindowsRefreshTask = Task {
             defer { availableWindowsRefreshTask = nil }
-            do {
-                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
-                let myBundleID = Bundle.main.bundleIdentifier
-                let newWindows = ScreenshotWindowOption.build(
-                    from: content.windows.map(ScreenshotWindowOption.Snapshot.init(window:)),
-                    excludingBundleID: myBundleID
-                )
-                if newWindows != self.availableWindows {
-                    self.availableWindows = newWindows
-                }
-                // 選択中のウィンドウが一覧から消えていたら未設定に戻す。
-                if case let .window(id) = screenshotCaptureSource,
-                   !self.availableWindows.contains(where: { $0.id == id }) {
-                    screenshotCaptureSource = .none
-                }
-            } catch {
-                self.availableWindows = []
+            let snapshots = await Self.allWindowSnapshots()
+            let newWindows = ScreenshotWindowOption.build(
+                from: snapshots,
+                excludingBundleID: myBundleID
+            )
+            if newWindows != self.availableWindows {
+                self.availableWindows = newWindows
+            }
+            // 選択中のウィンドウが一覧から消えていたら未設定に戻す。
+            if case let .window(id) = screenshotCaptureSource,
+               !self.availableWindows.contains(where: { $0.id == id }) {
+                screenshotCaptureSource = .none
             }
         }
     }
@@ -345,6 +348,10 @@ package final class ScreenshotCaptureStore {
         guard let dbQueue = currentDbQueue else { return .pending }
         let analysisEnabled = settings.workspaceAISettings.generationSettings.imageAnalysis.enabled
         return await (try? ScreenshotReadStore(database: dbQueue).analysisState(id: id, analysisEnabled: analysisEnabled)) ?? .pending
+    }
+
+    @concurrent private static func allWindowSnapshots() async -> [ScreenshotWindowOption.Snapshot] {
+        ScreenshotWindowOption.Snapshot.allWindows()
     }
 
     @concurrent private static func windowTitles(_ snapshot: @Sendable () -> [CGWindowID: String]) async -> [CGWindowID: String] {

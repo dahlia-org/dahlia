@@ -28,6 +28,7 @@
 | [スライド：Canvas とは別の、ページで区切った成果物（artifacts）](2026-12-02-artifacts-slides.md) | 段階 1（保存、MCP、検証、承認、バックアップ）と段階 2（独立ウィンドウ、Workspace のページ、アーティファクトのページ、会議のタブ、削除）を実装・自動検証済み。現在の契約は[スライド](../spec/desktop/slides.md)。実アプリでの表示の確認と、段階 3・4（画像の取り込み、書き出し）が残る |
 | [デスクトップアプリ（macOS）アーキテクチャ ゼロベースレビューと再構築計画](2026-12-08-desktop-architecture-review-plan.md) | Phase 0〜6 の主要構造を実装・自動検証済み（2026-12-09）。UI・録音・AI・設定・認証・カレンダー・永続化をターゲット分離し、app/UI/RecordingWorkflow/MCP の GRDB・Storage 直接依存を撤去。型付き設定・通知、機能 Store、AI actor 分割、各層のテストターゲットと依存検査を実装した。lint 最終目標値への収束と、署名済みアプリの録音・Speech・OAuth・復元・全画面の実機確認が残る。最新の検証結果と完了判定は計画書を参照 |
 | [デスクトップアプリ（macOS）アーキテクチャ ゼロベースレビューと再設計プラン（第2世代）](2026-12-09-desktop-architecture-zero-base-redesign.md) | Phase 0〜5 の構造変更、Phase 6 の層別テスト移設・ガバナンス・自動検証・署名パッケージ検証を完了（2026-12-09）。実機操作・録音／要約／Always-on の負荷計測はユーザー指示により対象外。計測根拠のない起動後ろ倒し・JSC 共有・actor 分割は採用しない。検証件数・ビルド比較・未検証の境界は計画書の Phase 6 を参照 |
+| [Zoom スクリーンキャプチャ防止機能との共存：音声キャプチャの非 ScreenCaptureKit 化](2026-12-10-zoom-screen-capture-protection-audio-capture.md) | 段階 1〜4（Core Audio Process Tap＋入力専用 AUHAL＋権限分離＋CGWindowList 移行）を実装・自動検証済み（2026-12-10）。Zoom Prevent screen capture・Microsoft Teams・Bluetooth・AEC3・権限移行の実機確認が残る |
 
 ## 計画の扱い
 

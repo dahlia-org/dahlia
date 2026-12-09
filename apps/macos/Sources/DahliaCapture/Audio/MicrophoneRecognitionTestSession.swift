@@ -17,7 +17,7 @@ package actor MicrophoneRecognitionTestSession {
         self.errorReporter = errorReporter
     }
 
-    private var screenCaptureManager: ScreenCaptureMicrophoneManager?
+    private var microphoneManager: CoreAudioMicrophoneManager?
     private var bufferPipeline: MicrophoneDiagnosticBufferPipeline?
     private var service: SpeechTranscriberService?
     private var bridge: AudioBufferBridge?
@@ -33,7 +33,7 @@ package actor MicrophoneRecognitionTestSession {
         locale: Locale,
         onEvent: @escaping EventHandler
     ) async throws -> AudioCaptureStartInfo {
-        guard screenCaptureManager == nil else {
+        guard microphoneManager == nil else {
             throw AudioCaptureError.microphoneDeviceUnavailable
         }
         startGeneration &+= 1
@@ -50,8 +50,8 @@ package actor MicrophoneRecognitionTestSession {
                 forcesEchoCancellationForExternalMicrophone: forcesEchoCancellation
             )
             let requestedPath: MicrophoneDiagnosticCapturePath = usesEchoCancellation
-                ? .screenCaptureEchoCancellation
-                : .screenCaptureRaw
+                ? .coreAudioEchoCancellation
+                : .coreAudioRaw
 
             let (service, bridge, targetFormat) = try await prepareRecognition(locale: locale, onEvent: onEvent)
             guard generation == startGeneration else {
@@ -89,7 +89,7 @@ package actor MicrophoneRecognitionTestSession {
                 await stopCurrentCapture()
                 do {
                     let started = try await makeAndStartCapture(
-                        path: .screenCaptureRaw,
+                        path: .coreAudioRaw,
                         deviceID: deviceID,
                         defaultDeviceID: defaultDeviceID,
                         activeDeviceID: activeDeviceID,
@@ -103,7 +103,7 @@ package actor MicrophoneRecognitionTestSession {
                     await onEvent(.echoCancellationBypassed)
                     return makeStartInfo(
                         started.startInfo,
-                        path: .screenCaptureRaw,
+                        path: .coreAudioRaw,
                         targetFormat: targetFormat,
                         pipeline: started.pipeline
                     )
@@ -134,9 +134,6 @@ package actor MicrophoneRecognitionTestSession {
     private func requestCapturePermissions() async throws {
         guard await AudioCaptureManager.requestMicrophonePermission() else {
             throw AudioCaptureError.microphonePermissionDenied
-        }
-        guard await SystemAudioCaptureManager.requestPermission() else {
-            throw SystemAudioCaptureError.screenRecordingPermissionDenied
         }
     }
 
@@ -188,7 +185,7 @@ package actor MicrophoneRecognitionTestSession {
                 await self?.captureStoppedUnexpectedly(error)
             }
         }
-        let manager = ScreenCaptureMicrophoneManager()
+        let manager = CoreAudioMicrophoneManager()
         manager.onAudioBuffer = { [pipeline] audio in
             pipeline.accept(audio)
         }
@@ -213,7 +210,7 @@ package actor MicrophoneRecognitionTestSession {
             }
         }
         bufferPipeline = pipeline
-        screenCaptureManager = manager
+        microphoneManager = manager
         do {
             let startInfo = try await manager.startCapture(
                 targetFormat: pipeline.captureFormat,
@@ -222,10 +219,10 @@ package actor MicrophoneRecognitionTestSession {
                 activeDeviceID: activeDeviceID,
                 path: path
             )
-            guard generation == startGeneration, screenCaptureManager === manager else {
+            guard generation == startGeneration, microphoneManager === manager else {
                 throw CancellationError()
             }
-            if path == .screenCaptureEchoCancellation, let latency = pipeline.processingLatency {
+            if path == .coreAudioEchoCancellation, let latency = pipeline.processingLatency {
                 manager.recordEchoCancellationConfiguration(latency: latency, format: pipeline.captureFormat)
             }
             return (pipeline, startInfo)
@@ -234,7 +231,7 @@ package actor MicrophoneRecognitionTestSession {
             try? pipeline.finish()
             await pipeline.finishWriting()
             bufferPipeline = nil
-            screenCaptureManager = nil
+            microphoneManager = nil
             throw error
         }
     }
@@ -309,8 +306,8 @@ package actor MicrophoneRecognitionTestSession {
     }
 
     private func stopCurrentCapture() async {
-        let manager = screenCaptureManager
-        screenCaptureManager = nil
+        let manager = microphoneManager
+        microphoneManager = nil
         await manager?.stopCaptureAndWait()
     }
 
@@ -360,7 +357,7 @@ private final class MicrophoneDiagnosticBufferPipeline: @unchecked Sendable {
         onEvent: @escaping MicrophoneRecognitionTestSession.EventHandler,
         onFailure: @escaping @Sendable (Error) -> Void
     ) throws {
-        let usesEchoCancellation = capturePath == .screenCaptureEchoCancellation
+        let usesEchoCancellation = capturePath == .coreAudioEchoCancellation
         let processor = try MicrophoneCaptureBufferProcessor(
             targetFormat: targetFormat,
             usesEchoCancellation: usesEchoCancellation
@@ -419,11 +416,11 @@ private final class MicrophoneDiagnosticBufferPipeline: @unchecked Sendable {
         processor.onFailure = onFailure
     }
 
-    package func accept(_ audio: ScreenCaptureAudioBuffer) {
+    package func accept(_ audio: HostTimedAudioBuffer) {
         processor.acceptMicrophone(audio)
     }
 
-    package func acceptSystemAudio(_ audio: ScreenCaptureAudioBuffer) {
+    package func acceptSystemAudio(_ audio: HostTimedAudioBuffer) {
         processor.acceptSystemAudio(audio)
     }
 

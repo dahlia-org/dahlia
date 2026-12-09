@@ -409,8 +409,8 @@ import os
         private func makeAudio(
             _ buffer: AVAudioPCMBuffer,
             presentationTime: TimeInterval
-        ) -> ScreenCaptureAudioBuffer {
-            ScreenCaptureAudioBuffer(
+        ) -> HostTimedAudioBuffer {
+            HostTimedAudioBuffer(
                 buffer: buffer,
                 presentationTimeStamp: CMTime(seconds: presentationTime, preferredTimescale: 1_000_000),
                 receivedHostTime: .zero

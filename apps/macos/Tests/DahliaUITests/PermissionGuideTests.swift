@@ -8,7 +8,8 @@
         @Test
         func refreshReadsEveryPermissionStatus() {
             let provider = StubAppPermissionProvider(statuses: [
-                .screenAndSystemAudio: .granted,
+                .systemAudio: .requiresReview,
+                .screenRecording: .granted,
                 .microphone: .denied,
                 .calendar: .restricted,
             ])
@@ -16,7 +17,8 @@
 
             model.refresh()
 
-            #expect(model.status(for: .screenAndSystemAudio) == .granted)
+            #expect(model.status(for: .systemAudio) == .requiresReview)
+            #expect(model.status(for: .screenRecording) == .granted)
             #expect(model.status(for: .microphone) == .denied)
             #expect(model.status(for: .calendar) == .restricted)
             #expect(provider.statusRequests == AppPermission.allCases + AppPermission.allCases)
@@ -39,15 +41,27 @@
         }
 
         @Test
+        func systemAudioOpensSystemSettingsDirectlyWithoutPrompting() async {
+            let provider = StubAppPermissionProvider(statuses: [.systemAudio: .requiresReview])
+            let opener = StubSystemSettingsOpener()
+            let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
+
+            await model.performPrimaryAction(for: .systemAudio)
+
+            #expect(provider.permissionRequests.isEmpty)
+            #expect(opener.openedPermissions == [.systemAudio])
+        }
+
+        @Test
         func screenCaptureDenialSurvivesStatusRefreshInTheSameSession() async {
             let provider = SystemAppPermissionProvider(
                 preflightScreenCapture: { false },
                 requestScreenCapture: { false }
             )
 
-            #expect(provider.status(for: .screenAndSystemAudio) == .requiresReview)
-            #expect(await provider.request(.screenAndSystemAudio) == .denied)
-            #expect(provider.status(for: .screenAndSystemAudio) == .denied)
+            #expect(provider.status(for: .screenRecording) == .requiresReview)
+            #expect(await provider.request(.screenRecording) == .denied)
+            #expect(provider.status(for: .screenRecording) == .denied)
         }
 
         @Test
@@ -71,7 +85,7 @@
                 settingsOpener: opener
             )
 
-            model.openSystemSettings(for: .screenAndSystemAudio)
+            model.openSystemSettings(for: .screenRecording)
 
             #expect(model.settingsOpenFailed)
         }
@@ -79,16 +93,17 @@
         @Test
         func systemSettingsRoutesIncludeSpecificAndFallbackURLs() {
             let expectedAnchors: [AppPermission: String] = [
-                .screenAndSystemAudio: "Privacy_ScreenCapture",
+                .systemAudio: "Privacy_AudioCapture",
+                .screenRecording: "Privacy_ScreenCapture",
                 .microphone: "Privacy_Microphone",
                 .calendar: "Privacy_Calendars",
             ]
 
             for (permission, expectedAnchor) in expectedAnchors {
                 let urls = SystemSettingsOpener.urls(for: permission)
-                #expect(urls.count == 2)
+                #expect(urls.count >= 2)
                 #expect(urls[0].absoluteString.contains(expectedAnchor))
-                #expect(urls[1].absoluteString == "x-apple.systempreferences:com.apple.preference.security")
+                #expect(urls.last?.absoluteString == "x-apple.systempreferences:com.apple.preference.security")
             }
         }
 

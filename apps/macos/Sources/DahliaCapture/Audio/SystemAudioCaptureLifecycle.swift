@@ -1,6 +1,6 @@
 import DahliaFoundation
 
-/// Generation-based lifecycle state for ScreenCaptureKit system-audio capture.
+/// Generation-based lifecycle state for CoreAudio Process Tap system-audio capture.
 ///
 /// The actor owner uses this value to reject stale start and delegate completions.
 package struct SystemAudioCaptureLifecycle: Equatable, Sendable {

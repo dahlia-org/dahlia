@@ -507,9 +507,14 @@
 "General" = "General";
 "Permissions" = "Permissions";
 "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time." = "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time.";
-"Screen & System Audio Recording" = "Screen & System Audio Recording";
-"Allows Dahlia to transcribe audio from speakers and meeting apps. Dahlia does not save screen video for transcription." = "Allows Dahlia to transcribe audio from speakers and meeting apps. Dahlia does not save screen video for transcription.";
-"Microphone capture also uses ScreenCaptureKit, but macOS still requires the separate Microphone permission below. You may need to restart Dahlia after changing this setting." = "Microphone capture also uses ScreenCaptureKit, but macOS still requires the separate Microphone permission below. You may need to restart Dahlia after changing this setting.";
+"permissions.systemAudio.title" = "System Audio Recording";
+"permissions.systemAudio.description" = "Allows Dahlia to capture and transcribe audio from speakers and meeting apps without screen recording.";
+"permissions.systemAudio.footer" = "macOS requests this permission when system audio recording starts. You can also manage it under System Audio Recording Only in System Settings.";
+"permissions.systemAudio.reviewGuidance" = "macOS does not expose the current status of System Audio Recording. Open System Settings if audio from meeting apps is not captured.";
+"permissions.systemAudio.deniedGuidance" = "In System Settings, enable Dahlia under Screen & System Audio Recording (System Audio Recording Only).";
+"permissions.screenRecording.title" = "Screen Recording (Screenshots)";
+"permissions.screenRecording.description" = "Allows Dahlia to capture meeting screenshots. Audio-only recording does not require this permission.";
+"permissions.screenRecording.footer" = "Optional. Required only when automatic screenshot capture is used. You may need to restart Dahlia after changing this setting.";
 "Microphone Permission" = "Microphone";
 "Allows Dahlia to capture and transcribe your voice from the selected microphone." = "Allows Dahlia to capture and transcribe your voice from the selected microphone.";
 "macOS Calendar Permission" = "macOS Calendar";
@@ -775,8 +780,8 @@
 "Select a template from _custom_instructions/ in the workspace." = "Select a template from _custom_instructions/ in the workspace.";
 
 /* Error Messages - Audio */
-"Screen recording access denied. Please allow it in System Settings > Privacy & Security > Screen Recording." = "Screen recording access denied. Please allow it in System Settings > Privacy & Security > Screen Recording.";
-"No available displays found" = "No available displays found";
+"audio.systemCapture.denied" = "System audio recording access denied. Please allow Dahlia in System Settings > Privacy & Security > Screen & System Audio Recording.";
+"audio.systemCapture.failed" = "Failed to start system audio capture (OSStatus %d).";
 "Invalid audio hardware format" = "Invalid audio hardware format";
 "Failed to create audio format converter" = "Failed to create audio format converter";
 "Microphone access denied. Please allow it in System Settings > Privacy & Security > Microphone." = "Microphone access denied. Please allow it in System Settings > Privacy & Security > Microphone.";
@@ -1096,9 +1101,9 @@
 /* Debug */
 "Microphone & Speech Recognition Test" = "Microphone & Speech Recognition Test";
 "Test microphone input and speech recognition without creating a recording." = "Test microphone input and speech recognition without creating a recording.";
-"Captures raw microphone PCM through ScreenCaptureKit without opening AVAudioEngine device I/O." = "Captures raw microphone PCM through ScreenCaptureKit without opening AVAudioEngine device I/O.";
-"The test uses ScreenCaptureKit raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings." = "The test uses ScreenCaptureKit raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings.";
-"Captures raw microphone PCM and system audio through ScreenCaptureKit, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo." = "Captures raw microphone PCM and system audio through ScreenCaptureKit, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo.";
+"Captures raw microphone PCM directly through input-only CoreAudio HAL without voice processing or ScreenCaptureKit." = "Captures raw microphone PCM directly through input-only CoreAudio HAL without voice processing or ScreenCaptureKit.";
+"The test uses input-only CoreAudio HAL raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings." = "The test uses input-only CoreAudio HAL raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings.";
+"Captures raw microphone PCM through input-only CoreAudio HAL and system audio through a CoreAudio Process Tap, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo." = "Captures raw microphone PCM through input-only CoreAudio HAL and system audio through a CoreAudio Process Tap, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo.";
 "Echo cancellation became unavailable, so the test is continuing with raw microphone audio." = "Echo cancellation became unavailable, so the test is continuing with raw microphone audio.";
 "Open Test…" = "Open Test…";
 "Audio Process Activity Monitor" = "Audio Process Activity Monitor";
@@ -1120,7 +1125,7 @@
 "App Recording" = "App Recording";
 "Audio Test" = "Audio Test";
 "Capture Requested" = "Capture Requested";
-"ScreenCaptureKit Configured" = "ScreenCaptureKit Configured";
+"CoreAudio Configured" = "CoreAudio Configured";
 "Echo Cancellation Configured" = "Echo Cancellation Configured";
 "Echo Cancellation Metrics" = "Echo Cancellation Metrics";
 "First Audio Buffer Received" = "First Audio Buffer Received";

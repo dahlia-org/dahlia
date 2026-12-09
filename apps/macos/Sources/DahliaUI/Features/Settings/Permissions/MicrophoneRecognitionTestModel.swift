@@ -69,12 +69,12 @@ package final class MicrophoneRecognitionTestModel {
 
     package var capturePathDescription: String {
         if didBypassEchoCancellation {
-            return L10n.screenCaptureRawFallbackDescription
+            return L10n.coreAudioRawFallbackDescription
         }
         return switch startInfo?.capturePath {
-        case .screenCaptureRaw: L10n.screenCaptureRawDescription
-        case .screenCaptureEchoCancellation: L10n.screenCaptureEchoCancellationDescription
-        case nil: L10n.screenCaptureAutomaticDescription
+        case .coreAudioRaw: L10n.coreAudioRawDescription
+        case .coreAudioEchoCancellation: L10n.coreAudioEchoCancellationDescription
+        case nil: L10n.coreAudioAutomaticDescription
         }
     }
 
@@ -83,11 +83,11 @@ package final class MicrophoneRecognitionTestModel {
     }
 
     package var showsProcessedInputLevel: Bool {
-        startInfo?.capturePath == .screenCaptureEchoCancellation
+        startInfo?.capturePath == .coreAudioEchoCancellation
     }
 
     package var showsReferenceInputLevel: Bool {
-        startInfo?.capturePath == .screenCaptureEchoCancellation && !didBypassEchoCancellation
+        startInfo?.capturePath == .coreAudioEchoCancellation && !didBypassEchoCancellation
     }
 
     package var processingLatencyText: String? {
@@ -103,7 +103,7 @@ package final class MicrophoneRecognitionTestModel {
     }
 
     package var diagnosticAudioOutputDescription: String {
-        startInfo?.capturePath == .screenCaptureRaw
+        startInfo?.capturePath == .coreAudioRaw
             ? L10n.rawDiagnosticAudioOutputDescription
             : L10n.echoCancellationDiagnosticAudioOutputDescription
     }

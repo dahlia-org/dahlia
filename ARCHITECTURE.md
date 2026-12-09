@@ -448,7 +448,7 @@ process-wide hang、crash、OOM の注入は現在の受け入れ条件には含
 | Realtime recognition backlog | Conforms (documented unbounded) | batch 音声がない realtime mode は再生成不能な入力を落とさない lossless queue、batch mode は bounded latest-wins を使う。長時間の Speech stall による process-wide memory exhaustion は保証対象外 |
 | Persistence overload | Validation in progress | ingress／retry backlog を件数と text bytes で制限し、容量不足時は durable producer が待機する。SQLite stall と復旧時の全件保存、停止中の受付 drain をテストで検証する。計測値は OSLog と test snapshot で取得する |
 | Recording-start MainActor I/O | Conforms | `createNew`／`createAppending` が DB transaction を非同期実行し、MainActor は完了後の store／context 反映だけを行う |
-| System-audio runtime isolation | Conforms (app-owned boundary) | manager actor が generation ごとの single-flight stop と callback drain を所有する。delegate adapter の lock は sample admission だけに限定し、停止前に受理済みの callback は routing まで完了させる。concrete `SCStream` の動作は OS integration validation として別に扱う |
+| System-audio runtime isolation | Conforms (app-owned boundary) | manager actor が generation ごとの single-flight stop と callback drain を所有する。adapter の lock は sample admission だけに限定し、停止前に受理済みの callback は routing まで完了させる。concrete CoreAudio Process Tap の動作は OS integration validation として別に扱う |
 | Normal stop drain and failure | Conforms | capture の新規受付を閉じて in-flight callback、recognition、batch writer を drain する。realtime stop が失敗した場合は controller が runtime 参照を保持し、呼び出し側が `abort()` で capture／recognition／batch resource を解放してから state を reset する。capture の最初の失敗は realtime では throw し、batch では有効な録音結果と併せて返して batch 専用の failure state で明示する |
 | Async surface | Conforms | `preparedCaptureFormat` は同期化し、未使用の非同期 no-op `endActiveRanges` は削除した |
 | Screenshot interactive scheduling | Conforms | overlay shell と既存 thumbnail を先に表示し、cacheable decode と非 cache の interactive decode を別 lane にする。decode は状態を持たないので並列に動き、一覧の decode が拡大表示の decode を待たせない。一覧と検索結果の thumbnail は content hash を鍵に符号化済みのバイト列を cache し（32 MB、約 1,500 枚）、内容が変わると鍵が変わる。検索結果で cache を再利用する場合も、現在の Workspace・画像の存在・接続先をメタデータで確認する。鍵を持たない呼び出しは decode 済み画像の cache と同一 miss の集約を使う。削除は両方の cache を無効化し、スクロールで外れたセルの要求は読み込み前に取り消す |
@@ -538,11 +538,11 @@ process-wide OOM、Speech 自体の長時間停止、OS・ストレージ障害�
 
 ### R6: `@unchecked Sendable` の ownership を狭める
 
-実施状況: Completed for the app-owned `SystemAudioCaptureManager` lifecycle (2026-07-24)。
-署名済み debug build／launch smoke も同日に完了した。実 `SCStream` の start／stop を伴う手動 integration scenario は未実施であり、
+実施状況: Completed for the app-owned `SystemAudioCaptureManager` lifecycle (2026-07-24; CoreAudio Process Tap へ移行 2026-12-10)。
+署名済み debug build／launch smoke も完了した。実 CoreAudio Process Tap の start／stop を伴う手動 integration scenario は未実施であり、
 app-owned lifecycle の完了状況とは分けて扱う。
 
-Apple delegate callback を受ける adapter と、可変 capture state の owner を分離する。`@unchecked Sendable` が必要な場合は
+CoreAudio IOProc callback を受ける adapter と、可変 capture state の owner を分離する。`@unchecked Sendable` が必要な場合は
 最小の adapter に限定し、各 mutable property が actor、serial queue、lock のどれで保護されるかを型またはコード上で一意にする。
 同じ generation の重複 stop は一つの framework operation を共有し、停止完了は serial audio callback queue の drain 後にだけ返す。
 format／converter はその serial queue に閉じ込め、lock は sample admission の短い更新と参照だけに使う。
@@ -552,8 +552,8 @@ format／converter はその serial queue に閉じ込め、lock は sample admi
 - `SystemAudioCaptureManager` の start、callback、stop が同じ state をどの executor から変更するか説明できる。
 - strict concurrency を抑制する範囲が拡大せず、start／stop／unexpected stop の race test を維持する。
 
-ScreenCaptureKit の concrete stream 自体を fake 化するためだけの abstraction は追加しない。抽出した lifecycle state、
-sample admission、serial callback drain を決定的に検証する。実 `SCStream` の start／stop は自動 test の完了条件と混同せず、
+CoreAudio Process Tap の concrete tap 自体を fake 化するためだけの abstraction は追加しない。抽出した lifecycle state、
+sample admission、serial callback drain、buffer copy を決定的に検証する。実 Process Tap の start／stop は自動 test の完了条件と混同せず、
 framework wiring を変更した場合の署名済み debug app による手動 integration scenario として扱う。
 
 ### R7: Interactive UI と speculative work の競合を計測して解消する

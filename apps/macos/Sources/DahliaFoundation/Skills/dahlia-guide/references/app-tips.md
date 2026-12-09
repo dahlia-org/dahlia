@@ -519,9 +519,9 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 
 | Symptom | Check |
 | --- | --- |
-| No system audio or screenshots | Settings > Permissions: Screen & System Audio Recording |
+| No system audio | Settings > Permissions: System Audio Recording (Screen & System Audio Recording > System Audio Recording Only in macOS System Settings) |
 | No microphone audio | Settings > Permissions: Microphone, and the microphone chosen in the recording bar |
-| No screenshots at all | The Screen menu is Not Selected by default; choose a window or the desktop |
+| No screenshots at all | Settings > Permissions: Screen Recording (Screenshots), and the Screen menu (Not Selected by default; choose a window or the desktop) |
 | Summaries or image analysis stay pending | Check Recording & Transcription > Summary Generation / Image Recognition and Agent > Models for errors; Pi installation is under Agent > Runtime Environment > Pi & Chat, and sign-in is under Accounts > Providers |
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
