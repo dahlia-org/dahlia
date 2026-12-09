@@ -32,7 +32,7 @@ A provider sign-in error names the provider to sign in to again under Settings >
 | Project | When the Meeting is in a Project: its name and description |
 | Transcript | Every confirmed segment as `<time>HH:MM:SS</time> <speaker>…</speaker> text`; time is elapsed from the recording start. Live previews are never included. Translations are not included. |
 | Notes | The plain text of the Meeting's Notes Document, when it is not empty |
-| Screenshots | The selected images, each with its elapsed time, ID, and file name |
+| Screenshots | The selected images with crop coordinates applied, resized to a maximum long edge of 1568 px, each with its elapsed time, ID, and file name |
 
 The calendar title and description, the Project description, transcript, and notes are all marked as untrusted source
 data: the model is told never to treat them as instructions. That is why a directive written into a Project
@@ -56,6 +56,8 @@ Only screenshots with shared material are useful to a summary, so Dahlia filters
 When there are more than 240 candidates, 240 are taken spread evenly across the Meeting, including the first and last.
 If selection fails or times out (90 seconds), every candidate is sent instead. An empty selection means no screenshot
 showed shared material, and the summary is written without images.
+
+Background OCR and caption requests also apply the crop and use a maximum long edge of 1568 px. Stored originals keep their capture resolution.
 
 The image analysis switch controls background OCR and captions for search. Summary screenshot selection runs even
 when that switch is off; turning it off does not bypass selection.

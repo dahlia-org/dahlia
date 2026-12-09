@@ -320,6 +320,54 @@ import GRDB
             }
         }
 
+        @Test(arguments: [false, true])
+        func helperTextEditWithMissingScreenshotOriginal(cropped: Bool) async throws {
+            let fixture = try Fixture()
+            let relativePath = "Acme/missing-image.md"
+            let markdownURL = fixture.primaryWorkspaceURL.appending(path: relativePath)
+            let previousContents = Data("previous summary".utf8)
+            try previousContents.write(to: markdownURL)
+            try fixture.insertWorkspaceExport(meetingID: fixture.firstMeetingID, relativePath: relativePath)
+            var screenshot = try #require(await fixture.manager.dbQueue.read { try MeetingScreenshotRecord.fetchOne($0, key: fixture.firstScreenshotID) })
+            let source = ScreenshotRemoteReference(
+                origin: "", accountConnectionId: nil, fileId: screenshot.originalFileId,
+                contentHash: ScreenshotRemoteReference.digest(Data([1]))
+            )
+            screenshot.imageData = nil
+            screenshot.localReference = try source.jsonString()
+            screenshot.contentHash = source.contentHash
+            screenshot.cropRect = cropped ? ScreenshotCropRect(x: 0.25, y: 0, width: 0.5, height: 1) : nil
+            try await fixture.manager.dbQueue.write { [screenshot] db in
+                try db.execute(sql: "DELETE FROM file_migration_content WHERE fileId = ?", arguments: [screenshot.originalFileId])
+                try screenshot.update(db)
+                try db.execute(
+                    sql: "UPDATE files SET localReference = ?, checksum = ? WHERE id = ?",
+                    arguments: [screenshot.localReference, "SHA-256:" + source.contentHash, screenshot.originalFileId]
+                )
+            }
+            let original = Self.richDocument(screenshotID: fixture.firstScreenshotID)
+            try fixture.replaceSummaryDocument(meetingID: fixture.firstMeetingID, document: original)
+            let originalJSON = try fixture.storedDocument(meetingID: fixture.firstMeetingID)
+            var edited = original
+            edited.title = "Corrected title"
+            let store = try fixture.store(workspaceID: fixture.primaryWorkspaceID, allowsWrites: true)
+            let version = try #require(store.meeting(id: fixture.firstMeetingID).summaryVersion)
+            if cropped {
+                #expect(throws: (any Error).self) {
+                    try store.updateMeetingSummary(meetingID: fixture.firstMeetingID, expectedDocumentVersion: version, document: edited)
+                }
+                #expect(try fixture.storedDocument(meetingID: fixture.firstMeetingID) == originalJSON)
+                #expect(try Data(contentsOf: markdownURL) == previousContents)
+            } else {
+                let result = try store.updateMeetingSummary(meetingID: fixture.firstMeetingID, expectedDocumentVersion: version, document: edited)
+                #expect(result.workspaceExport == .updated)
+                #expect(try fixture.storedDocument(meetingID: fixture.firstMeetingID).contains("Corrected title"))
+                let markdown = try String(contentsOf: markdownURL, encoding: .utf8)
+                #expect(markdown.contains("Corrected title"))
+                #expect(markdown.contains(source.cacheKey(variant: .original)))
+            }
+        }
+
         @Test
         func rendersTheSameMarkdownAsTheApplicationExportPath() throws {
             let fixture = try Fixture()

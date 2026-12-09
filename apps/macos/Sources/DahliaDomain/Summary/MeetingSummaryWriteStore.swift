@@ -360,9 +360,10 @@ extension MeetingAccessStore {
     ) throws -> T {
         guard let file = update.workspaceFile else { return try operation() }
 
-        if !file.screenshots.isEmpty {
+        let croppedScreenshots = file.screenshots.filter { $0.cropRect?.validated != nil }
+        if !croppedScreenshots.isEmpty {
             let files = try ScreenshotFileStore(directory: screenshotDirectory)
-            for screenshot in file.screenshots {
+            for screenshot in croppedScreenshots {
                 _ = try ScreenshotContentProvider.readStoredContent(
                     variant: .original, cropRect: screenshot.cropRect, source: screenshot.source,
                     files: files, recordAccess: false
