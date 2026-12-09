@@ -1,4 +1,3 @@
-import DahliaFoundation
 import Foundation
 
 package enum CalendarSource: String, CaseIterable, Identifiable {

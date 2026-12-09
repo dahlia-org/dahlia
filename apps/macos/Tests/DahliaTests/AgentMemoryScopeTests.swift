@@ -1,3 +1,4 @@
+import DahliaAI
 import DahliaStorage
 @testable import DahliaDomain
 #if canImport(Testing)

@@ -1,3 +1,5 @@
+import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 package extension DatabricksCatalogSchema {

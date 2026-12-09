@@ -131,7 +131,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
             manifest = root / "Package.swift"
             manifest.write_text('''
                 .target(name: "DahliaUI", dependencies: ["DahliaDomain", "DahliaStorage"]),
-                .target(name: "DahliaRecordingWorkflow", dependencies: ["DahliaCapture", .product(name: "GRDB", package: "GRDB.swift")]),
+                .target(name: "DahliaCapture", dependencies: ["DahliaFoundation", .product(name: "GRDB", package: "GRDB.swift")]),
                 .target(name: "DahliaMCPServerLib", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
             ''')
             failures = list(policy.target_violations(root))
@@ -143,6 +143,18 @@ class ArchitecturePolicyTests(unittest.TestCase):
                 .target(name: "DahliaMCPServerLib", dependencies: ["DahliaDomain", "DahliaFoundation"]),
             ''')
             self.assertEqual(list(policy.target_violations(root)), [])
+
+    def test_mcp_remains_independent_of_feature_runtimes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "apps/macos/Sources/DahliaMCPServerLib/Service.swift"
+            source.parent.mkdir(parents=True)
+            source.write_text("import DahliaAI\nimport DahliaCapture\nimport DahliaCalendar\n")
+            self.assertEqual(len(list(policy.module_violations(root))), 3)
+            (root / "Package.swift").write_text('''
+                .target(name: "DahliaMCPServerLib", dependencies: ["DahliaAI", "DahliaCapture", "DahliaCalendar"]),
+            ''')
+            self.assertEqual(len(list(policy.target_violations(root))), 3)
 
     def test_existing_debt_cannot_increase_or_move_to_another_file(self):
         baseline = {"shared": {"Existing.swift": 1}}
@@ -264,17 +276,17 @@ class ArchitecturePolicyTests(unittest.TestCase):
             capture.write_text("import Foundation\nimport AVFoundation\nimport DahliaFoundation\nimport DahliaAEC3\nimport WhisperKit\n")
             self.assertEqual(list(policy.module_violations(root)), [])
 
-    def test_calendar_and_provider_implementations_cannot_reach_app_or_database(self):
+    def test_feature_persistence_can_use_storage_but_cannot_reach_app_or_ui(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
                 path = root / "apps/macos/Sources" / target / "Service.swift"
                 path.parent.mkdir(parents=True)
                 path.write_text("import GRDB\nimport DahliaStorage\nimport Dahlia\nimport SwiftUI\n")
-            self.assertEqual(len(list(policy.module_violations(root))), 8)
+            self.assertEqual(len(list(policy.module_violations(root))), 4)
             for target in ["DahliaCalendar", "DahliaProviderAccounts"]:
                 path = root / "apps/macos/Sources" / target / "Service.swift"
-                path.write_text("import Foundation\nimport DahliaDomain\nimport DahliaFoundation\n")
+                path.write_text("import Foundation\nimport DahliaDomain\nimport DahliaFoundation\nimport DahliaStorage\nimport GRDB\n")
             self.assertEqual(list(policy.module_violations(root)), [])
             calendar = root / "apps/macos/Sources/DahliaCalendar/Service.swift"
             calendar.write_text("import Combine\n")

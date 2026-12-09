@@ -333,7 +333,7 @@ realtime transcript の ingress と retry backlog は、それぞれ 4,096 event
 | capture／recognition／writer の lifecycle を誰が所有するか | [`RecordingSessionController`](../../apps/macos/Sources/DahliaCapture/Services/RecordingSessionController.swift) |
 | UI と persistence をどう分離するか | [`TranscriptionEventPipeline`](../../apps/macos/Sources/DahliaCapture/Services/TranscriptionEventPipeline.swift) |
 | realtime transcript をいつ commit するか | [`TranscriptPersistenceWriter`](../../apps/macos/Sources/DahliaRecordingWorkflow/TranscriptPersistenceWriter.swift) |
-| batch transcript をいつ一式反映するか | [`BatchTranscriptionCoordinator`](../../apps/macos/Sources/DahliaRecordingWorkflow/BatchTranscriptionCoordinator.swift)、[`BatchTranscriptionPersistence`](../../apps/macos/Sources/DahliaDomain/BatchTranscriptionPersistence.swift) |
+| batch transcript をいつ一式反映するか | [`BatchTranscriptionCoordinator`](../../apps/macos/Sources/DahliaRecordingWorkflow/BatchTranscriptionCoordinator.swift)、[`BatchTranscriptionPersistence`](../../apps/macos/Sources/DahliaRecordingWorkflow/Persistence/BatchTranscriptionPersistence.swift) |
 
 ## 文書の更新条件
 

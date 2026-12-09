@@ -10,8 +10,6 @@ import GRDB
 /// 起動時に別プロセスとの競合で WAL へ切り替えられない場合は、起動を優先して 1 本の `DatabaseQueue` で動かし、次回起動で再試行する。
 package final class AppDatabaseManager: Sendable {
     package var searchIndex: SearchIndexStore { SearchIndexStore(database: dbQueue) }
-    package var agentInbox: AgentInboxService { AgentInboxService(dbQueue: dbQueue) }
-    package var chatThreads: ChatThreadStore { ChatThreadStore(dbQueue: dbQueue) }
 
     private let engine: DatabaseEngine
     package var dataStore: any WriteDatabase { engine }

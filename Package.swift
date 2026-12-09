@@ -62,22 +62,34 @@ let package = Package(
         ),
         .target(
             name: "DahliaRecordingWorkflow",
-            dependencies: ["DahliaCapture", "DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaCapture", "DahliaDomain", "DahliaFoundation", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Sources/DahliaRecordingWorkflow"
         ),
         .target(
             name: "DahliaProviderAccounts",
-            dependencies: ["DahliaDomain", "DahliaFoundation"],
+            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaStorage", .product(name: "GRDB", package: "GRDB.swift")],
             path: "apps/macos/Sources/DahliaProviderAccounts"
         ),
         .target(
             name: "DahliaAI",
-            dependencies: ["DahliaDomain", "DahliaProviderAccounts", "DahliaFoundation"],
+            dependencies: [
+                "DahliaDomain",
+                "DahliaProviderAccounts",
+                "DahliaFoundation",
+                "DahliaStorage",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ],
             path: "apps/macos/Sources/DahliaAI"
         ),
         .target(
             name: "DahliaCalendar",
-            dependencies: ["DahliaDomain", "DahliaFoundation", "DahliaProviderAccounts"],
+            dependencies: [
+                "DahliaDomain",
+                "DahliaFoundation",
+                "DahliaProviderAccounts",
+                "DahliaStorage",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ],
             path: "apps/macos/Sources/DahliaCalendar"
         ),
         .target(
@@ -110,7 +122,16 @@ let package = Package(
         ),
         .target(
             name: "DahliaUI",
-            dependencies: ["DahliaFoundation", "DahliaDomain", "DahliaAI", "DahliaCapture", "DahliaRecordingWorkflow", "DahliaProviderAccounts", "DahliaCalendar", "DahliaWebSupport"],
+            dependencies: [
+                "DahliaFoundation",
+                "DahliaDomain",
+                "DahliaAI",
+                "DahliaCapture",
+                "DahliaRecordingWorkflow",
+                "DahliaProviderAccounts",
+                "DahliaCalendar",
+                "DahliaWebSupport",
+            ],
             path: "apps/macos/Sources/DahliaUI",
             exclude: ["AGENTS.md", "CLAUDE.md"]
         ),

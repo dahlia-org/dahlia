@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 package struct DatabricksOAuthCredential: Codable, Sendable {

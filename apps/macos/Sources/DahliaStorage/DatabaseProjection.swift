@@ -1,16 +1,15 @@
-import DahliaStorage
 import Foundation
 import GRDB
 
 /// Only rebuildable projections use latest-value buffering; durable writes never enter this stream.
-func databaseProjection<Value: Sendable>(
+package func databaseProjection<Value: Sendable>(
     in database: any ReadDatabase,
     fetch: @escaping @Sendable (Database) throws -> Value
 ) -> AsyncThrowingStream<Value, any Error> {
     databaseProjection(in: database, observation: ValueObservation.tracking(fetch))
 }
 
-func databaseProjection<Reducer: ValueReducer>(
+package func databaseProjection<Reducer: ValueReducer>(
     in database: any ReadDatabase,
     observation: ValueObservation<Reducer>
 ) -> AsyncThrowingStream<Reducer.Value, any Error> where Reducer.Value: Sendable {
@@ -29,7 +28,7 @@ func databaseProjection<Reducer: ValueReducer>(
 }
 
 /// Registration observes only a signal; input-sized queries always use the asynchronous reader.
-func databaseProjection<Value: Sendable>(
+package func databaseProjection<Value: Sendable>(
     in database: any ReadDatabase,
     invalidation: ValueObservation<ValueReducers.Fetch<Void>>,
     fetch: @escaping @Sendable (Database) throws -> Value

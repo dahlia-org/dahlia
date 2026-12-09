@@ -1,5 +1,6 @@
 import DahliaDomain
 import DahliaFoundation
+import DahliaProviderAccounts
 import SwiftUI
 
 package struct DatabricksCatalogSchemaLabel: View {

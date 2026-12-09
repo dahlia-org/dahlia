@@ -1,4 +1,3 @@
-import DahliaFoundation
 import Foundation
 
 package struct DatabricksConnectionsChanged: EmptyNotificationMessage {

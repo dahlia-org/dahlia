@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 /// The signed-in user's managed volume `<catalog>.<schema>.user_data_<user ID>`, through Files API 2.0. Dahlia

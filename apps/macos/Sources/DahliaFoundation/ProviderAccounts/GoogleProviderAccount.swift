@@ -1,4 +1,3 @@
-import DahliaFoundation
 import Foundation
 
 /// One registered Google identity. Calendar and Drive share this account's credential, not other Google accounts'.

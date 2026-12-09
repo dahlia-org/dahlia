@@ -1,4 +1,5 @@
 import DahliaDomain
+import DahliaFoundation
 import Foundation
 
 /// Model visibility choices in Dahlia, by Pi reference (`provider/id`), kept in account-local app defaults.

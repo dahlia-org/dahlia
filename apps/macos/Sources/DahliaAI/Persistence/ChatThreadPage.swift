@@ -1,3 +1,4 @@
+import DahliaDomain
 import Foundation
 
 package struct ChatThreadPage: Equatable, Sendable {

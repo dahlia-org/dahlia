@@ -1,4 +1,3 @@
-import DahliaFoundation
 import Foundation
 
 package struct DatabricksConnection: Codable, Hashable, Identifiable, Sendable {

@@ -2,12 +2,12 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-/// A read projection subscription whose database and query stay inside Domain.
+/// A read projection subscription whose database and query stay inside the owning feature.
 @MainActor
 package struct StoreObservation<Value> {
     private let subscribe: (@escaping @MainActor (any Error) -> Void, @escaping @MainActor (Value) -> Void) -> StoreObservationToken
 
-    init<Reducer: ValueReducer>(database: any ReadDatabase, observation: ValueObservation<Reducer>) where Reducer.Value == Value {
+    package init<Reducer: ValueReducer>(database: any ReadDatabase, observation: ValueObservation<Reducer>) where Reducer.Value == Value {
         subscribe = { onError, onChange in
             StoreObservationToken(observation.start(in: database.reader, onError: onError, onChange: onChange))
         }
