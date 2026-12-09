@@ -14,8 +14,8 @@ public final class MeetingAccessStore: Sendable {
     }
 
     let projectStore: ProjectStore
-    let readAccess: DatabaseReadAccess
-    let writeAccess: DatabaseWriteAccess
+    let readAccess: any ReadDatabase
+    let writeAccess: any WriteDatabase
     public let workspaceID: UUID
     public let allowsWrites: Bool
     let accountScope: MCPAccountScope?
@@ -40,8 +40,8 @@ public final class MeetingAccessStore: Sendable {
         }
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
         projectStore = ProjectStore(dbQueue: database)
-        readAccess = DatabaseReadAccess(reader: database)
-        writeAccess = DatabaseWriteAccess(writer: database)
+        readAccess = database
+        writeAccess = database
         self.workspaceID = workspaceID
         self.allowsWrites = allowsWrites
         self.accountScope = accountScope
@@ -59,10 +59,10 @@ public final class MeetingAccessStore: Sendable {
     }
 
     /// App-side broker reads use the same scoped SQL without recursively entering IPC.
-    public init(database: any DatabaseWriter, workspaceID: UUID) {
+    public init(database: any WriteDatabase, workspaceID: UUID) {
         projectStore = ProjectStore(dbQueue: database)
-        readAccess = DatabaseReadAccess(reader: database)
-        writeAccess = DatabaseWriteAccess(writer: database)
+        readAccess = database
+        writeAccess = database
         self.workspaceID = workspaceID
         allowsWrites = false
         accountScope = nil

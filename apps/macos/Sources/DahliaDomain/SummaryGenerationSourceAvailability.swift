@@ -49,7 +49,7 @@ package extension SummaryGenerationSourceAvailability {
     static func load(
         meetingIDs: Set<UUID>,
         supportedSources: Set<SummaryGenerationSource>,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> Self {
         try await dbQueue.read { db in
             var transcriptCount = 0

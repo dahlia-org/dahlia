@@ -40,13 +40,13 @@ package extension AgentDirectoryStore {
         return agent?.settings.workerApprovalMethod
     }
 
-    static func isBotThread(_ threadID: String, in db: any DatabaseReader) -> Bool {
+    static func isBotThread(_ threadID: String, in db: any ReadDatabase) -> Bool {
         (try? db.read {
             try Bool.fetchOne($0, sql: "SELECT agentID IS NOT NULL FROM chat_threads WHERE id=?", arguments: [threadID])
         }) == true
     }
 
-    static func isRetiredBotThread(_ threadID: String, in db: any DatabaseReader) -> Bool {
+    static func isRetiredBotThread(_ threadID: String, in db: any ReadDatabase) -> Bool {
         (try? db.read {
             try Bool.fetchOne($0, sql: """
             SELECT EXISTS(SELECT 1 FROM chat_threads t WHERE t.id=? AND t.agentID IS NOT NULL AND t.parentThreadID IS NULL

@@ -96,7 +96,7 @@
             }
 
             func delete(workspace: Bool) async throws {
-                let store = MeetingDeletionStore(database: database.dbQueue)
+                let store = MeetingDeletionStore(database: database)
                 if workspace {
                     try await store.deleteWorkspace(id: meeting.workspaceId, managedRootURL: root)
                 } else {

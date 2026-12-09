@@ -10,11 +10,11 @@ import DahliaStorage
     @testable import DahliaUI
 
     struct AgentSkillServiceTests {
-        private func setup() throws -> (AgentSkillService, any DatabaseWriter, URL) {
+        private func setup() throws -> (AgentSkillService, any WriteDatabase, URL) {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let root = URL(fileURLWithPath: PiSandbox.realPath(FileManager.default.temporaryDirectory)).appending(path: "agent-skills-\(UUID())")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            return (AgentSkillService(dbQueue: AppDataStore(writer: db)), db, root)
+            return (AgentSkillService(dbQueue: db), db, root)
         }
 
         private let content = "---\nname: sample\ndescription: Use when testing a reusable workflow.\n---\nRead the input and produce a result."
@@ -376,7 +376,7 @@ import DahliaStorage
             _ = try await service.execute("skill_manage", payload: patch, account: "a", root: root, thread: nil, review: "binary-review")
             #expect(FileManager.default.isExecutableFile(atPath: script.path))
             #expect(try Data(contentsOf: asset) == binary)
-            let changes = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+            let changes = AgentMemoryService(dbQueue: db)
             let edit = try #require(try changes.changes(account: "a").first)
             try await service.undo(id: edit.id, account: "a", root: root)
             #expect(FileManager.default.isExecutableFile(atPath: script.path))

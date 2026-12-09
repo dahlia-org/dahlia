@@ -344,7 +344,7 @@ package extension RecordingStore {
 
     /// 新規文字起こしで録音を開始する。
     func startListening(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL?,
         workspaceId: UUID,
         projectId: UUID?,

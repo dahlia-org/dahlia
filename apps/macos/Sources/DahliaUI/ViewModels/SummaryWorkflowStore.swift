@@ -13,7 +13,7 @@ import SwiftUI
 package final class SummaryWorkflowStore {
     package struct Context {
         package let meetingID: UUID?
-        package let database: AppDataStore?
+        package let database: (any WriteDatabase)?
         package let workspaceURL: URL?
         package let projectID: UUID?
         package let projectURL: URL?
@@ -27,7 +27,7 @@ package final class SummaryWorkflowStore {
 
         package init(
             meetingID: UUID? = nil,
-            database: AppDataStore? = nil,
+            database: (any WriteDatabase)? = nil,
             workspaceURL: URL? = nil,
             projectID: UUID? = nil,
             projectURL: URL? = nil,
@@ -60,7 +60,7 @@ package final class SummaryWorkflowStore {
         package var recordBatchTelemetry: @MainActor (BatchTranscriptionState) -> Void
         package var cancelBatchTelemetry: @MainActor (UUID) -> Void
         package var removePendingBatchSummaryFlow: @MainActor (UUID, Bool) -> Void
-        package var restoreProcessing: @MainActor (AppDataStore) async throws -> Void
+        package var restoreProcessing: @MainActor (any WriteDatabase) async throws -> Void
         package var reportError: @MainActor (String?, UUID?) -> Void
 
         package init(
@@ -69,7 +69,7 @@ package final class SummaryWorkflowStore {
             recordBatchTelemetry: @escaping @MainActor (BatchTranscriptionState) -> Void,
             cancelBatchTelemetry: @escaping @MainActor (UUID) -> Void,
             removePendingBatchSummaryFlow: @escaping @MainActor (UUID, Bool) -> Void,
-            restoreProcessing: @escaping @MainActor (AppDataStore) async throws -> Void,
+            restoreProcessing: @escaping @MainActor (any WriteDatabase) async throws -> Void,
             reportError: @escaping @MainActor (String?, UUID?) -> Void
         ) {
             self.saveNote = saveNote
@@ -131,7 +131,7 @@ package final class SummaryWorkflowStore {
     }
 
     package var currentMeetingId: UUID? { context()?.meetingID }
-    package var currentDbQueue: AppDataStore? { context()?.database }
+    package var currentDbQueue: (any WriteDatabase)? { context()?.database }
     var currentWorkspaceURL: URL? { context()?.workspaceURL }
     var currentProjectId: UUID? { context()?.projectID }
     var currentProjectURL: URL? { context()?.projectURL }
@@ -145,7 +145,7 @@ package final class SummaryWorkflowStore {
     func recordBatchTranscriptionTelemetry(_ state: BatchTranscriptionState) { actions.recordBatchTelemetry(state) }
     func cancelBatchTelemetry(_ id: UUID) { actions.cancelBatchTelemetry(id) }
     func removePendingBatchSummaryFlow(_ id: UUID, _ removesJob: Bool) { actions.removePendingBatchSummaryFlow(id, removesJob) }
-    func restoreRecordingProcessing(_ database: AppDataStore) async throws { try await actions.restoreProcessing(database) }
+    func restoreRecordingProcessing(_ database: any WriteDatabase) async throws { try await actions.restoreProcessing(database) }
     package func setErrorMessage(_ message: String?, meetingId: UUID?) { actions.reportError(message, meetingId) }
 
     package func stop() async {

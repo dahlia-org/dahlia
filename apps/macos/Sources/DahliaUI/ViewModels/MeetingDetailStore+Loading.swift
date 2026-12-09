@@ -80,7 +80,7 @@ package extension MeetingDetailStore {
 
     @concurrent internal nonisolated static func fetchLoadedMeetingData(
         meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?
     ) async throws -> LoadedMeetingData {
         let repo = MeetingRepository(dbQueue: dbQueue)
@@ -128,7 +128,7 @@ package extension MeetingDetailStore {
 
     func loadMeeting(
         _ meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL?,
         projectId: UUID?,
         projectName: String? = nil,
@@ -190,7 +190,7 @@ package extension MeetingDetailStore {
 
     func startMeetingLoad(
         meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?,
         transcriptPageLoader: TranscriptPageLoader
     ) {

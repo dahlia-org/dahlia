@@ -6,7 +6,7 @@ import Foundation
 /// Project identity and hierarchy are never inferred from filesystem state.
 package final class SummaryExportFileWatcher: @unchecked Sendable {
     private let workspaceURL: URL
-    private let dbQueue: AppDataStore
+    private let dbQueue: any WriteDatabase
     private let workspaceId: UUID
     private let summaryPathSynchronizer: WorkspaceSummaryPathSynchronizer
     private let maximumEventRetryAttempts: Int
@@ -30,7 +30,7 @@ package final class SummaryExportFileWatcher: @unchecked Sendable {
 
     package init(
         workspaceURL: URL,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceId: UUID,
         maximumEventRetryAttempts: Int = 5
     ) {

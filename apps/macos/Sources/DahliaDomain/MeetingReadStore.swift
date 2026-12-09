@@ -4,10 +4,10 @@ import Foundation
 import GRDB
 
 package struct MeetingReadStore: Sendable {
-    let database: DatabaseReadAccess
+    let database: any ReadDatabase
 
-    package init(database: any DatabaseReader) {
-        self.database = DatabaseReadAccess(reader: database)
+    package init(database: any ReadDatabase) {
+        self.database = database
     }
 
     package func fetchMeeting(id: UUID) throws -> MeetingRecord? {

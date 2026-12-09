@@ -6,7 +6,7 @@ import Foundation
 package struct ScreenshotCapturePersistenceAdapter: ScreenshotPersistenceSink {
     package let meetingID: UUID
     package let sessionID: UUID?
-    package let dbQueue: AppDataStore
+    package let dbQueue: any WriteDatabase
     package var contentProvider = ScreenshotContentProvider()
     package let onPersisted: @MainActor @Sendable (MeetingScreenshotRecord) -> Void
 
@@ -30,7 +30,7 @@ package extension AutomaticScreenshotCaptureRequest {
         cropsToSharedContent: Bool,
         meetingID: UUID,
         sessionID: UUID?,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider(),
         onPersisted: @escaping @MainActor @Sendable (MeetingScreenshotRecord) -> Void,
         onFailure: @escaping @MainActor @Sendable (Error) -> Void

@@ -22,7 +22,7 @@ package enum MeetingPersistenceStopResult {
 /// Owns durable recording-session state and transcript writes; callers update their UI projections after success.
 @MainActor
 package final class MeetingPersistenceService {
-    private let dbQueue: AppDataStore
+    private let dbQueue: any WriteDatabase
     package nonisolated let meetingId: UUID
     package nonisolated let recordingSessionId: UUID
     package nonisolated let isFirstRecordingSession: Bool
@@ -40,7 +40,7 @@ package final class MeetingPersistenceService {
     private init(
         previousRecordingSessions: [RecordingSessionRecord],
         recordingStartTime: Date,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         meetingId: UUID,
         projectId: UUID?,
         projectName: String?,
@@ -75,7 +75,7 @@ package final class MeetingPersistenceService {
 
     /// Complete the durable transaction off MainActor before recording runtime starts.
     package static func createNew(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         recordingStartTime: Date = .now,
         workspaceId: UUID,
         projectId: UUID?,
@@ -121,7 +121,7 @@ package final class MeetingPersistenceService {
 
     /// 既存 meeting の読込・時刻補正・session insert を一つの非同期 transaction で行う。
     package static func createAppending(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         existingMeetingId: UUID,
         recordingStartDate: Date = .now,
         recordingSessionId: UUID = .v7(),

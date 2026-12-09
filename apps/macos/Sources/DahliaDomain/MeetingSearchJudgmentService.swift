@@ -1,4 +1,5 @@
 import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 
@@ -12,7 +13,7 @@ package enum MeetingSearchJudgmentService {
 
     package static func generateJudgments(
         workspaceID: UUID,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> MeetingSearchJudgmentList {
         let samples = try await sampledMeetings(workspaceID: workspaceID, dbQueue: dbQueue)
         guard !samples.isEmpty else {
@@ -57,7 +58,7 @@ package enum MeetingSearchJudgmentService {
 
     private static func sampledMeetings(
         workspaceID: UUID,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> [SampledMeeting] {
         try await dbQueue.read { db in
             let rows = try Row.fetchAll(

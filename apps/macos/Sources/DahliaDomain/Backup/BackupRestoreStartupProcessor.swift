@@ -135,9 +135,9 @@ package enum BackupRestoreStartupProcessor {
         defer { try? current.close() }
         let combined = try AppDatabaseManager(path: combinedURL.path)
         defer { try? combined.close() }
-        try current.backup(to: combined.dbQueue)
+        try current.backup(to: combined.dbQueue.writer)
         try current.close()
-        try combined.dbQueue.writeWithoutTransaction { db in
+        try combined.dbQueue.writer.writeWithoutTransaction { db in
             try db.execute(sql: "ATTACH DATABASE ? AS backup_source", arguments: [migratedURL.path])
         }
         var originals: ScreenshotFileStore?
@@ -192,7 +192,7 @@ package enum BackupRestoreStartupProcessor {
                 results.append(WorkspaceBackupRestoreResult(request: request, error: error.localizedDescription))
             }
         }
-        try combined.dbQueue.writeWithoutTransaction { db in
+        try combined.dbQueue.writer.writeWithoutTransaction { db in
             _ = try String.fetchOne(db, sql: "PRAGMA journal_mode = DELETE")
         }
         try combined.close()

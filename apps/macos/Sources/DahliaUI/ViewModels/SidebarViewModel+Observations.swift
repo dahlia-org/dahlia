@@ -4,7 +4,7 @@ import Foundation
 import Observation
 
 extension SidebarViewModel {
-    func startWorkspaceObservation(dbQueue: AppDataStore) {
+    func startWorkspaceObservation(dbQueue: any WriteDatabase) {
         let observation = SidebarReadStore(database: dbQueue).workspaces()
         workspaceObservation = observation.start(
             onError: { _ in },
@@ -17,7 +17,7 @@ extension SidebarViewModel {
         )
     }
 
-    func startProjectObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startProjectObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         projectObservation?.cancel()
         projectObservationGeneration &+= 1
         let generation = projectObservationGeneration
@@ -47,7 +47,7 @@ extension SidebarViewModel {
         )
     }
 
-    func startTagsObservation(dbQueue: AppDataStore) {
+    func startTagsObservation(dbQueue: any WriteDatabase) {
         allTagsObservation?.cancel()
         tagObservationGeneration &+= 1
         let generation = tagObservationGeneration
@@ -73,7 +73,7 @@ extension SidebarViewModel {
         )
     }
 
-    func startProjectOverviewObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startProjectOverviewObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         allProjectsObservation?.cancel()
         let observationGeneration = projectCatalogObservationTracker.beginObservation()
         isProjectCatalogLoaded = false
@@ -110,7 +110,7 @@ extension SidebarViewModel {
         )
     }
 
-    func startInstructionsObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startInstructionsObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         let observation = SidebarReadStore(database: dbQueue).instructions(workspaceId: workspaceId)
         instructionsObservation = observation.start(
             onError: { _ in },

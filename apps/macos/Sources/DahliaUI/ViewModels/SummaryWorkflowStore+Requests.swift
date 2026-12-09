@@ -10,7 +10,7 @@ import SwiftUI
 package extension SummaryWorkflowStore {
     func summaryGenerationSourceAvailability(
         meetingIDs: Set<UUID>,
-        dbQueue: AppDataStore? = nil
+        dbQueue: (any WriteDatabase)? = nil
     ) async throws -> SummaryGenerationSourceAvailability {
         guard !meetingIDs.isEmpty, let dbQueue = dbQueue ?? currentDbQueue else {
             throw SummaryGenerationPreparationError.meetingUnavailable
@@ -87,7 +87,7 @@ package extension SummaryWorkflowStore {
     /// DB に保存済みの複数ミーティングを、現在の画面選択を変更せず個別ジョブとして再生成する。
     func triggerManualSummaries(
         meetingIds: Set<UUID>,
-        dbQueue: AppDataStore?,
+        dbQueue: (any WriteDatabase)?,
         workspaceURL: URL?,
         options: SummaryGenerationOptions = .manual
     ) {
@@ -198,7 +198,7 @@ package extension SummaryWorkflowStore {
 
     func makePersistedSummaryRequest(
         meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?,
         options: SummaryGenerationOptions,
         generationSettings: SummaryGenerationSettings? = nil,
@@ -213,7 +213,7 @@ package extension SummaryWorkflowStore {
 
     func makePersistedSummaryRequest(
         meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?,
         options: SummaryGenerationOptions,
         generationSettings: SummaryGenerationSettings?,
@@ -231,7 +231,7 @@ package extension SummaryWorkflowStore {
     func recordSummaryPreparationFailure(
         _ message: String,
         meetingId: UUID,
-        dbQueue: AppDataStore
+        dbQueue: any WriteDatabase
     ) {
         let meetingName = (try? MeetingRepository(dbQueue: dbQueue).fetchMeeting(id: meetingId)?.name.nilIfBlank)
             ?? L10n.newMeeting

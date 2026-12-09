@@ -59,7 +59,7 @@ package extension SidebarViewModel {
         isSearchingMeetings ? isMeetingSearchLimited : isMeetingListLimited
     }
 
-    func startMeetingListObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startMeetingListObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         meetingListObservation?.cancel()
         meetingListObservationGeneration &+= 1
         let generation = meetingListObservationGeneration
@@ -84,7 +84,7 @@ package extension SidebarViewModel {
         )
     }
 
-    func restartMeetingSearchIfNeeded(dbQueue: AppDataStore, workspaceId: UUID) {
+    func restartMeetingSearchIfNeeded(dbQueue: any WriteDatabase, workspaceId: UUID) {
         guard !meetingSearchCriteria.isEmpty else { return }
         startMeetingSearch(
             dbQueue: dbQueue,
@@ -96,7 +96,7 @@ package extension SidebarViewModel {
     }
 
     private func startMeetingSearch(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceId: UUID,
         criteria: MeetingSearchCriteria,
         delay: Duration?,
@@ -193,7 +193,7 @@ package extension SidebarViewModel {
         )
     }
 
-    func startMeetingReferencesObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startMeetingReferencesObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         meetingReferencesObservation?.cancel()
         meetingReferencesObservationGeneration &+= 1
         let generation = meetingReferencesObservationGeneration
@@ -396,7 +396,7 @@ package extension SidebarViewModel {
         startAdditionalMeetingRowsObservationIfNeeded()
     }
 
-    private func loadNextMeetingPage(dbQueue: AppDataStore, workspaceId: UUID) {
+    private func loadNextMeetingPage(dbQueue: any WriteDatabase, workspaceId: UUID) {
         guard let cursor = meetingListCursor else {
             isMeetingListLoadingMore = false
             hasMoreMeetings = false

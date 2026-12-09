@@ -1295,9 +1295,9 @@ import Synchronization
         private var activeCount = 0
         private var isFirstWaveBlocked = true
         private var firstWaveWaiters: [CheckedContinuation<Void, Never>] = []
-        private var dbQueue: (any DatabaseWriter)?
+        private var dbQueue: (any WriteDatabase)?
 
-        func observeIndexPhases(in dbQueue: any DatabaseWriter) {
+        func observeIndexPhases(in dbQueue: any WriteDatabase) {
             self.dbQueue = dbQueue
         }
 

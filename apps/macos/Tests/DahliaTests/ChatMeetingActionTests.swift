@@ -148,7 +148,7 @@ import DahliaStorage
             try await insertMeeting(id: otherMeetingID, workspace: other, database: otherDatabase)
             settings.currentWorkspace = other
             coordinator.updateCurrentContext(
-                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: AppDataStore(writer: otherDatabase.dbQueue)
+                workspaceID: other.id, meetingID: otherMeetingID, draftMeeting: nil, dbQueue: otherDatabase.dbQueue
             )
             try await database.dbQueue.write { db in
                 var meeting = try #require(try MeetingRecord.fetchOne(db, key: meetingID))

@@ -110,10 +110,10 @@ import DahliaStorage
                 repository: repository.repository
             )
             try await Task.detached {
-                let storage = DatabricksOAuthStorage.local(database: { AppDataStore(writer: repository.dbQueue) })
+                let storage = DatabricksOAuthStorage.local(database: { repository.dbQueue })
                 try storage.saveConnections([DatabricksConnection(id: databricks, host: "https://workspace.example", email: "new@example.com")])
                 try storage.renameConnection(databricks, "Renamed")
-                let googleStorage = GoogleProviderAccountStorage.local(database: { AppDataStore(writer: repository.dbQueue) })
+                let googleStorage = GoogleProviderAccountStorage.local(database: { repository.dbQueue })
                 try googleStorage.save(.init(
                     id: google,
                     account: .init(id: "google", displayName: "Renamed", email: "new@example.com"),
@@ -123,8 +123,8 @@ import DahliaStorage
             #expect(try await DatabricksCatalogSchema.load(connectionID: databricks, repository: repository.repository)?.description == "main.shared")
             #expect(try await GoogleDriveStorageLocation.load(accountID: google, repository: repository.repository).folderName == "Team")
             try await Task.detached {
-                try DatabricksOAuthStorage.local(database: { AppDataStore(writer: repository.dbQueue) }).saveConnections([])
-                try GoogleProviderAccountStorage.local(database: { AppDataStore(writer: repository.dbQueue) }).remove(google)
+                try DatabricksOAuthStorage.local(database: { repository.dbQueue }).saveConnections([])
+                try GoogleProviderAccountStorage.local(database: { repository.dbQueue }).remove(google)
             }.value
             #expect(try await repository.dbQueue.read { try ProviderAccountRecord.fetchCount($0) } == 0)
             await #expect(throws: ProviderStorageError.authorizationRequired) {

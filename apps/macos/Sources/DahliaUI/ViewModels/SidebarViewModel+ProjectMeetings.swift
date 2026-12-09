@@ -39,7 +39,7 @@ package extension SidebarViewModel {
         startProjectMeetingObservation(dbQueue: dbQueue, workspaceId: workspaceId)
     }
 
-    func startProjectMeetingObservation(dbQueue: AppDataStore, workspaceId: UUID) {
+    func startProjectMeetingObservation(dbQueue: any WriteDatabase, workspaceId: UUID) {
         projectMeetingObservation?.cancel()
         projectMeetingObservationGeneration &+= 1
         let generation = projectMeetingObservationGeneration

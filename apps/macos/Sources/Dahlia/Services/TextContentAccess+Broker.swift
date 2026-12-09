@@ -7,7 +7,7 @@ extension TextContentAccess {
     static func resolve(
         _ request: TextBrokerRequest,
         workspaceId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider()
     ) async throws -> Data {
         let store = MeetingAccessStore(database: dbQueue, workspaceID: workspaceId)

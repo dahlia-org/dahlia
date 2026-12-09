@@ -21,7 +21,7 @@ extension BackupService {
 
     package nonisolated static func createGeneration(
         workspaceIds: Set<UUID>,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         directoryURL: URL,
         reason: BackupMetadata.Reason,
         appVersion: String,
@@ -43,14 +43,14 @@ extension BackupService {
             let snapshot = try DatabaseQueue(path: url.path, configuration: AppDatabaseManager.configuration())
             defer { try? snapshot.close() }
             try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            try dbQueue.backup(to: snapshot)
+            try dbQueue.reader.backup(to: snapshot)
             try snapshot.close()
         }
         defer { if let snapshotURL { try? manager.removeItem(at: snapshotURL) } }
         let sourcePath = snapshotURL?.path ?? dbQueue.path
         let destination = try AppDatabaseManager.migratedFile(path: temporaryURL.path)
         defer { try? destination.close() }
-        try destination.dbQueue.writeWithoutTransaction { db in
+        try destination.dbQueue.writer.writeWithoutTransaction { db in
             try db.execute(sql: "ATTACH DATABASE ? AS backup_source", arguments: [sourcePath])
         }
         let archiveDirectory = directoryURL.appending(path: ".\(generationID).archive")
@@ -62,7 +62,7 @@ extension BackupService {
         // DEFERRED, not GRDB's default IMMEDIATE: IMMEDIATE would also write-lock the attached source, the live database on the WAL path.
         // The file rows share this transaction, so they come from the same source snapshot as the copied rows.
         var metadata: BackupMetadata?
-        try destination.dbQueue.writeWithoutTransaction { db in
+        try destination.dbQueue.writer.writeWithoutTransaction { db in
             try db.inTransaction(.deferred) {
                 var workspaces: [BackupWorkspace] = []
                 for workspaceId in workspaceIds.sorted(by: { $0.uuidString < $1.uuidString }) {

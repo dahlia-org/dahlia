@@ -2,7 +2,8 @@ import Foundation
 import GRDB
 
 /// Owns SQLite connections and preserves released schema history independently of app services.
-package final class DatabaseEngine: Sendable {
+package final class DatabaseEngine: WriteDatabase {
+    package var writer: any DatabaseWriter { dbQueue }
     package let dbQueue: any DatabaseWriter
 
     package init(
@@ -54,6 +55,22 @@ package final class DatabaseEngine: Sendable {
                 ofItemAtPath: path
             )
         }
+    }
+
+    package func read<Value>(_ operation: (Database) throws -> Value) throws -> Value {
+        try dbQueue.read(operation)
+    }
+
+    package func read<Value: Sendable>(_ operation: @Sendable (Database) throws -> Value) async throws -> Value {
+        try await dbQueue.read(operation)
+    }
+
+    package func write<Value>(_ operation: (Database) throws -> Value) throws -> Value {
+        try dbQueue.write(operation)
+    }
+
+    package func write<Value: Sendable>(_ operation: @Sendable (Database) throws -> Value) async throws -> Value {
+        try await dbQueue.write(operation)
     }
 
     package static func configuration() -> Configuration {

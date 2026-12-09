@@ -116,7 +116,7 @@ import GRDB
                 sessionID: batch.session.id,
                 meetingID: batch.meeting.id,
                 options: .manual,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 workspaceURL: batch.workspaceURL,
                 processing: processing
             )

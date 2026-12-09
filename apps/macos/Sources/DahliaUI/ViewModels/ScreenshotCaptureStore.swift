@@ -19,8 +19,8 @@ package final class ScreenshotCaptureStore {
         package let isSummaryGenerating: Bool
         package let activeMeetingID: UUID?
         package let displayedMeetingID: UUID?
-        package let activeDatabase: AppDataStore?
-        package let displayedDatabase: AppDataStore?
+        package let activeDatabase: (any WriteDatabase)?
+        package let displayedDatabase: (any WriteDatabase)?
         package let workspaceURL: URL?
         package let sessionID: UUID?
 
@@ -30,8 +30,8 @@ package final class ScreenshotCaptureStore {
             isSummaryGenerating: Bool,
             activeMeetingID: UUID? = nil,
             displayedMeetingID: UUID? = nil,
-            activeDatabase: AppDataStore? = nil,
-            displayedDatabase: AppDataStore? = nil,
+            activeDatabase: (any WriteDatabase)? = nil,
+            displayedDatabase: (any WriteDatabase)? = nil,
             workspaceURL: URL? = nil,
             sessionID: UUID? = nil
         ) {
@@ -75,8 +75,8 @@ package final class ScreenshotCaptureStore {
     private var isSummaryGenerating: Bool { readContext()?.isSummaryGenerating == true }
     private var currentMeetingId: UUID? { readContext()?.displayedMeetingID }
     private var activeMeetingIdForSessionControls: UUID? { readContext()?.activeMeetingID }
-    private var currentDbQueue: AppDataStore? { readContext()?.displayedDatabase }
-    private var activeDbQueueForSessionControls: AppDataStore? { readContext()?.activeDatabase }
+    private var currentDbQueue: (any WriteDatabase)? { readContext()?.displayedDatabase }
+    private var activeDbQueueForSessionControls: (any WriteDatabase)? { readContext()?.activeDatabase }
     private var currentWorkspaceURL: URL? { readContext()?.workspaceURL }
     private func setErrorMessage(_ message: String?, meetingId: UUID?) { reportError(message, meetingId) }
 

@@ -5,7 +5,7 @@ import Foundation
 package struct SummaryWorkflowRequest: Sendable {
     package let meetingId: UUID
     package let meetingName: String
-    package let dbQueue: AppDataStore
+    package let dbQueue: any WriteDatabase
     package let projectURL: URL?
     package let projectName: String
     package let projectDescription: String?
@@ -19,7 +19,7 @@ package struct SummaryWorkflowRequest: Sendable {
 
     package static func persisted(
         meetingId: UUID,
-        database: AppDataStore,
+        database: any WriteDatabase,
         workspaceURL: URL?,
         options: SummaryGenerationOptions,
         generationSettings: SummaryGenerationSettings,
@@ -66,7 +66,7 @@ package struct SummaryWorkflowRequest: Sendable {
     package init(
         meetingId: UUID,
         meetingName: String,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL? = nil,
         projectName: String,
         projectDescription: String? = nil,

@@ -5,8 +5,8 @@ import GRDB
 
 /// 録音開始時の DB I/O を MainActor から分離し、開始に必要な値だけを返す。
 package struct RecordingSessionWriteStore: Sendable {
-    private let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    private let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
     package struct NewRequest: Sendable {
         package let meetingId: UUID
         package let recordingSessionId: UUID

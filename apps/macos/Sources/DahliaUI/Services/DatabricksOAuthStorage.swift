@@ -11,7 +11,7 @@ package extension DatabricksOAuthStorage {
         profile: DahliaRuntimeProfile = DahliaApplicationSupport.profile(),
         preferences: PreferencesAccess = PreferencesAccess(),
         didSaveConnections: @escaping @Sendable ([DatabricksConnection]) -> Void = { _ in },
-        database: @escaping @Sendable () -> AppDataStore? = { nil }
+        database: @escaping @Sendable () -> (any WriteDatabase)? = { nil }
     ) -> Self {
         let prefix = "databricksOAuth.\(profile.rawValue)"
         return Self(

@@ -144,7 +144,7 @@ import GRDB
             }
             let result = try AppDatabaseManager(path: databaseURL.path)
             let searchIndexer = BackgroundJobWorker(
-                dbQueue: AppDataStore(writer: result.dbQueue),
+                dbQueue: result.dbQueue,
                 screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
             )
             try await result.dbQueue.read { db throws in
@@ -346,7 +346,7 @@ import GRDB
         private func makeLiveCopy(_ fixture: BatchAudioTestFixture) throws -> URL {
             let url = fixture.testRootURL.appending(path: "live.sqlite")
             let live = try AppDatabaseManager(path: url.path, usesDatabasePool: true)
-            try fixture.database.dbQueue.backup(to: live.dbQueue)
+            try fixture.database.dbQueue.reader.backup(to: live.dbQueue.writer)
             try live.dbQueue.write { try $0.execute(sql: "UPDATE meetings SET name = 'Changed'") }
             try live.close()
             return url

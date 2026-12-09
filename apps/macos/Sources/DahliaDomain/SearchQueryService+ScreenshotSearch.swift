@@ -9,7 +9,7 @@ package extension SearchQueryService {
         criteria: MeetingSearchCriteria,
         after cursor: ScreenshotSearchCursor? = nil,
         limit: Int,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> ScreenshotSearchPage {
         try await dbQueue.read { db in
             guard !criteria.text.isEmpty else {

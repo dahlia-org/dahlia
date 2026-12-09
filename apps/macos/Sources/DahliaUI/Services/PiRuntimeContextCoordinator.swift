@@ -32,7 +32,7 @@ package actor PiRuntimeContextCoordinator {
         self.refreshChats = refreshChats
     }
 
-    package func configure(dbQueue: AppDataStore) {
+    package func configure(dbQueue: any WriteDatabase) {
         repository = MeetingRepository(dbQueue: dbQueue)
     }
 

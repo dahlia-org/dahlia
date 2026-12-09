@@ -4,9 +4,9 @@ import Foundation
 import GRDB
 
 package struct WorkspaceTransferStore: Sendable {
-    private let dbQueue: any DatabaseWriter
+    private let dbQueue: any WriteDatabase
 
-    package nonisolated init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
+    package nonisolated init(dbQueue: any WriteDatabase) { self.dbQueue = dbQueue }
 
     /// Moves durable content and removes only the empty source, in one transaction. Audio stays in place.
     @concurrent

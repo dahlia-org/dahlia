@@ -5,9 +5,9 @@ import GRDB
 
 /// Workspace browsing queries; callers receive bounded projections and never a database connection.
 package struct WorkspaceReadStore: Sendable {
-    let database: any DatabaseReader
+    let database: any ReadDatabase
 
-    package init(database: any DatabaseReader) { self.database = database }
+    package init(database: any ReadDatabase) { self.database = database }
 
     package struct RecentMeeting: Equatable, Identifiable, Sendable {
         package let id: UUID

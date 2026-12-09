@@ -4,8 +4,8 @@ import Foundation
 import GRDB
 
 package struct LiveCanvasReadStore: Sendable {
-    private let database: DatabaseReadAccess
-    package init(database: any DatabaseReader) { self.database = DatabaseReadAccess(reader: database) }
+    private let database: any ReadDatabase
+    package init(database: any ReadDatabase) { self.database = database }
 
     package func lastPositions(meetingID: UUID) async throws -> (speech: Int64, screenshot: Int64) {
         try await database.read { try LiveCanvasTranscript.lastPositions(meetingID: meetingID, in: $0) }

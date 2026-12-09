@@ -50,7 +50,7 @@ extension RecordingStore {
     }
 
     func prepareStartPlan(
-        database: AppDataStore,
+        database: any WriteDatabase,
         workspaceId: UUID,
         sessionId: UUID
     ) async throws -> StartingTranscriptionConfiguration {

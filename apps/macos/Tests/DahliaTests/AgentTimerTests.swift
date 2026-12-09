@@ -288,8 +288,8 @@ import DahliaStorage
                 runtime: PiRuntimeService(),
                 calendarSnapshot: { AgentCalendarSnapshot(events: [], successfulProviders: []) }
             )
-            try await chat.configureHistory(dbQueue: AppDataStore(writer: inbox.dbQueue))
-            try await chat.configureHistory(dbQueue: AppDataStore(writer: inbox.dbQueue))
+            try await chat.configureHistory(dbQueue: inbox.dbQueue)
+            try await chat.configureHistory(dbQueue: inbox.dbQueue)
             try await inbox.dbQueue.read { db in
                 let recovered = try #require(try AgentReviewRecord.fetchOne(db, key: runningID))
                 #expect(recovered.status == "interrupted" && recovered.snapshot.isEmpty)

@@ -40,11 +40,11 @@ package final class BackupSettingsViewModel {
     package var errorMessage: String?
 
     package let restoreState: BackupRestoreState
-    private let dbQueue: AppDataStore?
+    private let dbQueue: (any WriteDatabase)?
     private let service: BackupService?
 
     package init(
-        dbQueue: AppDataStore?,
+        dbQueue: (any WriteDatabase)?,
         restoreState: BackupRestoreState = BackupRestoreState(),
         applicationSupportURL: URL = DahliaApplicationSupport.currentDirectoryURL
     ) {

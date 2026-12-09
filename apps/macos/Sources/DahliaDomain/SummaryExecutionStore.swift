@@ -5,8 +5,8 @@ import GRDB
 
 /// Attempt-checked summary transactions; execution and UI progress stay outside persistence.
 package struct SummaryExecutionStore: Sendable {
-    private let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    private let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
 
     package func processing(sessionID: UUID?, jobID: UUID) async throws -> RecordingProcessing? {
         try await database.read { db in

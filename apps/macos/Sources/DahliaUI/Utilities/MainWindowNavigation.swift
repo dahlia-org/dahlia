@@ -215,7 +215,7 @@ package final class MainWindowNavigation {
         })
     }
 
-    package func migrateProjectAppearances(workspaceId: UUID, dbQueue: AppDataStore) async throws {
+    package func migrateProjectAppearances(workspaceId: UUID, dbQueue: any WriteDatabase) async throws {
         guard let saved = projectAppearancesByWorkspace[workspaceId.uuidString], !saved.isEmpty else { return }
         let completed = try await ProjectAppearanceMigration.migrate(saved, workspaceId: workspaceId, dbQueue: dbQueue)
         for id in completed where projectAppearancesByWorkspace[workspaceId.uuidString]?[id] == saved[id] {

@@ -7,7 +7,7 @@ import Foundation
 package final class MeetingEditQueue {
     package struct Edit {
         package let id: UUID
-        package let database: AppDataStore
+        package let database: any WriteDatabase
         package let draft: MeetingWriteStore.Draft?
         package let note: MeetingNoteRecord?
         package let completion: @MainActor (MeetingWriteStore.EditResult) -> Void
@@ -15,7 +15,7 @@ package final class MeetingEditQueue {
 
         package init(
             id: UUID,
-            database: AppDataStore,
+            database: any WriteDatabase,
             draft: MeetingWriteStore.Draft? = nil,
             note: MeetingNoteRecord? = nil,
             completion: @escaping @MainActor (MeetingWriteStore.EditResult) -> Void,

@@ -14,8 +14,8 @@ package final class AppDatabaseManager: Sendable {
     package var chatThreads: ChatThreadStore { ChatThreadStore(dbQueue: dbQueue) }
 
     private let engine: DatabaseEngine
-    package let dataStore: AppDataStore
-    var dbQueue: any DatabaseWriter { engine.dbQueue }
+    package var dataStore: any WriteDatabase { engine }
+    var dbQueue: any WriteDatabase { engine }
 
     /// アプリケーションサポートディレクトリに DB を作成・オープンする。
     package convenience init(onMigration: (@Sendable () -> Void)? = nil) throws {
@@ -27,12 +27,10 @@ package final class AppDatabaseManager: Sendable {
 
     package init(path: String, usesDatabasePool: Bool = false, onMigration: (@Sendable () -> Void)? = nil) throws {
         engine = try DatabaseEngine(path: path, usesDatabasePool: usesDatabasePool, onMigration: onMigration)
-        dataStore = AppDataStore(writer: engine.dbQueue)
     }
 
     private init(engine: DatabaseEngine) {
         self.engine = engine
-        dataStore = AppDataStore(writer: engine.dbQueue)
     }
 
     package static func configuration() -> Configuration { DatabaseEngine.configuration() }
@@ -63,11 +61,11 @@ package final class AppDatabaseManager: Sendable {
     }
 
     @concurrent
-    private static func performLaunchMaintenance(writer: any DatabaseWriter, directory: URL) async {
+    private static func performLaunchMaintenance(writer: any WriteDatabase, directory: URL) async {
         // SQLite's advice for long-lived connections: refresh planner statistics once after opening. The limit keeps
         // the scan of each index short, so the writer is held for milliseconds even on a large database.
         do {
-            try await writer.writeWithoutTransaction { try $0.execute(sql: "PRAGMA analysis_limit=400; PRAGMA optimize=0x10002") }
+            try await writer.writer.writeWithoutTransaction { try $0.execute(sql: "PRAGMA analysis_limit=400; PRAGMA optimize=0x10002") }
         } catch {
             AppLogger(category: "Database").error("Planner statistics refresh failed; will retry on next launch")
         }

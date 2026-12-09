@@ -13,17 +13,17 @@ package actor ScreenshotContentProvider {
     }
 
     package var localConversionTask: Task<Void, Never>?
-    private var database: (any DatabaseWriter)?
+    private var database: (any WriteDatabase)?
     private let cache: ScreenshotFileStore?
-    private var stores: [ObjectIdentifier: (database: any DatabaseWriter, files: ScreenshotFileStore)] = [:]
+    private var stores: [ObjectIdentifier: (database: any WriteDatabase, files: ScreenshotFileStore)] = [:]
 
-    package init(database: (any DatabaseWriter)? = nil, cache: ScreenshotFileStore? = nil, errorReporter: (any ErrorReporting)? = nil) {
+    package init(database: (any WriteDatabase)? = nil, cache: ScreenshotFileStore? = nil, errorReporter: (any ErrorReporting)? = nil) {
         self.errorReporter = errorReporter
         self.database = database
         self.cache = cache
     }
 
-    package func configure(dbQueue: any DatabaseWriter, preferences: PreferencesStore) async {
+    package func configure(dbQueue: any WriteDatabase, preferences: PreferencesStore) async {
         database = dbQueue
         do {
             let workspaceIds = try await dbQueue.read { db in
@@ -49,9 +49,9 @@ package actor ScreenshotContentProvider {
         localConversionTask = nil
     }
 
-    package func fileStore(for dbQueue: any DatabaseWriter) throws -> ScreenshotFileStore {
+    package func fileStore(for dbQueue: any WriteDatabase) throws -> ScreenshotFileStore {
         if let cache { return cache }
-        let key = ObjectIdentifier(dbQueue)
+        let key = dbQueue.identity
         if let entry = stores[key] { return entry.files }
         let directory = dbQueue.path == ":memory:"
             ? FileManager.default.temporaryDirectory.appending(path: "dahlia-images-\(UUID().uuidString)")
@@ -62,7 +62,7 @@ package actor ScreenshotContentProvider {
     }
 
     /// Cache hits may skip image I/O, but must still belong to the current Workspace and file.
-    package func isAvailable(id: UUID, workspaceID: UUID, contentHash: String, dbQueue: any DatabaseWriter) async throws -> Bool {
+    package func isAvailable(id: UUID, workspaceID: UUID, contentHash: String, dbQueue: any WriteDatabase) async throws -> Bool {
         try await dbQueue.read { db in
             guard let screenshot = try MeetingScreenshotRecord.fetchOne(db, key: id),
                   try MeetingRecord.fetchOne(db, key: screenshot.meetingId)?.workspaceId == workspaceID,
@@ -80,7 +80,7 @@ package actor ScreenshotContentProvider {
     package func content(
         id: UUID,
         variant: ScreenshotVariant = .original,
-        dbQueue: (any DatabaseWriter)? = nil
+        dbQueue: (any WriteDatabase)? = nil
     ) async throws -> ScreenshotContent {
         guard let dbQueue = dbQueue ?? database else { throw ScreenshotContentError.unavailable }
         return try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: true) { db in
@@ -92,7 +92,7 @@ package actor ScreenshotContentProvider {
     package func fileContent(
         id: UUID,
         variant: ScreenshotVariant = .original,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         recordAccess: Bool = true
     ) async throws -> ScreenshotContent {
         try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: recordAccess) { _ in id }
@@ -115,7 +115,7 @@ package actor ScreenshotContentProvider {
     /// queued thumbnail's wait. Only files on this Mac are read; an image a Dahlia Server held alone is unavailable.
     private func fileContent(
         variant: ScreenshotVariant,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         recordAccess: Bool,
         fileID: @escaping @Sendable (Database) throws -> UUID
     ) async throws -> ScreenshotContent {
@@ -178,7 +178,7 @@ package actor ScreenshotContentProvider {
     }
 
     /// The helper reports use through the app; it never writes the file index itself.
-    package func touch(fileId: UUID, meetingId: UUID, workspaceId: UUID, dbQueue: any DatabaseWriter) async throws {
+    package func touch(fileId: UUID, meetingId: UUID, workspaceId: UUID, dbQueue: any WriteDatabase) async throws {
         let files = try fileStore(for: dbQueue)
         try Task.checkCancellation()
         try await dbQueue.read { db in
@@ -194,7 +194,7 @@ package actor ScreenshotContentProvider {
         }
     }
 
-    package func resolved(_ record: MeetingScreenshotRecord, dbQueue: (any DatabaseWriter)? = nil) async throws -> MeetingScreenshotRecord {
+    package func resolved(_ record: MeetingScreenshotRecord, dbQueue: (any WriteDatabase)? = nil) async throws -> MeetingScreenshotRecord {
         if record.imageData != nil { return record }
         let content = try await content(id: record.id, dbQueue: dbQueue)
         var result = record
@@ -203,7 +203,7 @@ package actor ScreenshotContentProvider {
         return result
     }
 
-    package func resolved(_ records: [MeetingScreenshotRecord], dbQueue: (any DatabaseWriter)? = nil) async throws -> [MeetingScreenshotRecord] {
+    package func resolved(_ records: [MeetingScreenshotRecord], dbQueue: (any WriteDatabase)? = nil) async throws -> [MeetingScreenshotRecord] {
         var result: [MeetingScreenshotRecord] = []
         for record in records {
             try Task.checkCancellation()

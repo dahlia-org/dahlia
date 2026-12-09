@@ -7,7 +7,7 @@ package final class SummaryRequestQueue {
     package final class Pending {
         package let meetingId: UUID
         package fileprivate(set) var options: SummaryGenerationOptions
-        package let dbQueue: AppDataStore
+        package let dbQueue: any WriteDatabase
         package let workspaceURL: URL?
         package let jobID: UUID
         package let recordingSessionID: UUID?
@@ -22,7 +22,7 @@ package final class SummaryRequestQueue {
             sessionID: UUID,
             meetingId: UUID,
             options: SummaryGenerationOptions,
-            dbQueue: AppDataStore,
+            dbQueue: any WriteDatabase,
             workspaceURL: URL?,
             jobID: UUID,
             recordingSessionID: UUID?,
@@ -45,17 +45,17 @@ package final class SummaryRequestQueue {
         }
 
         fileprivate var sortKey: String { sessionIDs.map(\.uuidString).min() ?? "" }
-        fileprivate func matches(database: AppDataStore, workspaceURL: URL?) -> Bool {
+        fileprivate func matches(database: any WriteDatabase, workspaceURL: URL?) -> Bool {
             dbQueue.identity == database.identity && self.workspaceURL?.standardizedFileURL == workspaceURL?.standardizedFileURL
         }
     }
 
     package struct Preceding {
-        let database: AppDataStore
+        let database: any WriteDatabase
         let workspaceURL: URL?
         let options: SummaryGenerationOptions
 
-        package init(database: AppDataStore, workspaceURL: URL?, options: SummaryGenerationOptions) {
+        package init(database: any WriteDatabase, workspaceURL: URL?, options: SummaryGenerationOptions) {
             self.database = database
             self.workspaceURL = workspaceURL
             self.options = options

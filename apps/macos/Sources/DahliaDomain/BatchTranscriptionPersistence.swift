@@ -36,7 +36,7 @@ package enum BatchTranscriptionPersistence {
         meetingId: UUID,
         records: [TranscriptContent],
         completedAt: Date,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         replacingMeeting: Bool = false,
         expectedTranscriptId: UUID? = nil,
         expectedSessions: [RecordingSessionRecord]? = nil,

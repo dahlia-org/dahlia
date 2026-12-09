@@ -5,8 +5,8 @@ import GRDB
 
 /// SQLite transactions for recording audio; filesystem leases and verification stay in the workflow.
 package struct RecordingAudioMetadataStore: Sendable {
-    let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
 
     package struct TranscriptionReadPlan: Sendable {
         package let records: [RecordingAudioSegmentRecord]

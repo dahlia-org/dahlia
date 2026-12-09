@@ -132,11 +132,11 @@ package final class MeetingDetailStore {
         !isListening && currentMeetingId != nil
     }
 
-    package var documentDatabaseQueue: AppDataStore? { currentDbQueue }
+    package var documentDatabaseQueue: (any WriteDatabase)? { currentDbQueue }
 
     package var documentPersistence: DocumentPersistence?
 
-    package var currentDbQueue: AppDataStore? {
+    package var currentDbQueue: (any WriteDatabase)? {
         didSet {
             guard currentDbQueue !== oldValue else { return }
             documentPersistence = currentDbQueue.map {
@@ -304,7 +304,7 @@ package final class MeetingDetailStore {
 
     package func setMeetingContext(
         id: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL?,
         projectId: UUID?,
         projectName: String?,
@@ -324,7 +324,7 @@ package final class MeetingDetailStore {
 
     package nonisolated static func projectContext(
         projectId: UUID?,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?
     ) -> (url: URL?, name: String)? {
         guard let projectId,

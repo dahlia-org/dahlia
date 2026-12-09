@@ -38,10 +38,10 @@ import DahliaStorage
             let boundary = try store.thread(id: threadID, accountID: "local")
             let cursor = try JSONEncoder().encode([String(boundary.updatedAt.timeIntervalSince1970), boundary.id]).base64EncodedString()
             let queries = Mutex<[String]>([])
-            try queue.writeWithoutTransaction { db in
+            try queue.writer.writeWithoutTransaction { db in
                 db.trace { event in queries.withLock { $0.append(event.expandedDescription) } }
             }
-            defer { try? queue.writeWithoutTransaction { $0.trace(nil) } }
+            defer { try? queue.writer.writeWithoutTransaction { $0.trace(nil) } }
             let threads = try store.listThreads(accountID: "local", cursor: cursor)
             #expect(threads.threads.count == 25)
             #expect(threads.threads.first?.id == "00000000-0000-0000-0000-000000003999")
@@ -49,7 +49,7 @@ import DahliaStorage
             #expect(messages.messages.map(\.text) == (960 ..< 1000).map { "message \($0)" })
             try store.beginTurn(threadID: threadID, message: ChatHistoryCodec.user([.text("next")]), model: nil, effort: "low")
             let captured = queries.withLock { $0 }
-            try queue.writeWithoutTransaction { $0.trace(nil) }
+            try queue.writer.writeWithoutTransaction { $0.trace(nil) }
             #expect(!captured.contains { $0.lowercased().contains("count(*)") })
             let listing = try #require(captured.first { $0.contains("ORDER BY updatedAt DESC") })
             let paging = try #require(captured.first { $0.contains("seq <") && $0.contains("ORDER BY seq DESC") })
@@ -91,10 +91,10 @@ import DahliaStorage
                 """, arguments: [expected])
             }
             let queries = Mutex<[String]>([])
-            try await queue.writeWithoutTransaction { db in
+            try await queue.writer.writeWithoutTransaction { db in
                 db.trace { event in queries.withLock { $0.append(event.expandedDescription) } }
             }
-            defer { try? queue.writeWithoutTransaction { $0.trace(nil) } }
+            defer { try? queue.writer.writeWithoutTransaction { $0.trace(nil) } }
             let page = try await SearchQueryService.searchChatPage(
                 accountID: "local",
                 criteria: .init(text: "common rareword"),
@@ -102,7 +102,7 @@ import DahliaStorage
             )
             #expect(page.threads.map(\.id) == [expected])
             let captured = queries.withLock { $0 }
-            try await queue.writeWithoutTransaction { $0.trace(nil) }
+            try await queue.writer.writeWithoutTransaction { $0.trace(nil) }
             let sql = try #require(captured.first { $0.contains("WITH seeds AS MATERIALIZED") })
             try await queue.read { db in
                 let statement = try db.makeStatement(sql: sql)

@@ -14,10 +14,10 @@ import UniformTypeIdentifiers
 let recordingStoreLogger = AppLogger(category: "RecordingStore")
 
 package typealias SummaryJobSleeper = @Sendable (Duration) async throws -> Void
-package typealias SummaryDocumentLoader = @MainActor (UUID, AppDataStore) async throws -> SummaryDocument?
+package typealias SummaryDocumentLoader = @MainActor (UUID, any WriteDatabase) async throws -> SummaryDocument?
 
 package struct PersistenceStartRequest {
-    package let dbQueue: AppDataStore
+    package let dbQueue: any WriteDatabase
     package let workspaceId: UUID
     package let projectId: UUID?
     package let existingMeetingId: UUID?
@@ -29,7 +29,7 @@ package struct PersistenceStartRequest {
     package let initialMeetingName: String
 
     package init(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceId: UUID,
         projectId: UUID? = nil,
         existingMeetingId: UUID? = nil,
@@ -75,9 +75,9 @@ package struct RecordingStartRollbackState {
 package struct PreservedDraftContext {
     package let meeting: DraftMeeting
     package let workspaceURL: URL?
-    package let dbQueue: AppDataStore?
+    package let dbQueue: (any WriteDatabase)?
 
-    package init(meeting: DraftMeeting, workspaceURL: URL? = nil, dbQueue: AppDataStore? = nil) {
+    package init(meeting: DraftMeeting, workspaceURL: URL? = nil, dbQueue: (any WriteDatabase)? = nil) {
         self.meeting = meeting
         self.workspaceURL = workspaceURL
         self.dbQueue = dbQueue
@@ -91,7 +91,7 @@ package struct RecordingStopContext {
     package let meetingId: UUID?
     package let projectName: String?
     package let workspaceURL: URL?
-    package let dbQueue: AppDataStore?
+    package let dbQueue: (any WriteDatabase)?
     package let recordingStart: Date
     package let transcriptionMode: TranscriptionMode
     package let telemetry: RecordingTelemetryContext?
@@ -104,7 +104,7 @@ package struct RecordingStopContext {
         meetingId: UUID? = nil,
         projectName: String? = nil,
         workspaceURL: URL? = nil,
-        dbQueue: AppDataStore? = nil,
+        dbQueue: (any WriteDatabase)? = nil,
         recordingStart: Date,
         transcriptionMode: TranscriptionMode,
         telemetry: RecordingTelemetryContext? = nil,
@@ -172,7 +172,7 @@ package struct RecordingTelemetryContext {
 }
 
 package struct RecordingControllerStartRequest {
-    package let dbQueue: AppDataStore
+    package let dbQueue: any WriteDatabase
     package let meetingId: UUID?
     package let sessionId: UUID
     package let startedAt: Date
@@ -182,7 +182,7 @@ package struct RecordingControllerStartRequest {
     package let batchSampleRate: Double?
 
     package init(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         meetingId: UUID? = nil,
         sessionId: UUID,
         startedAt: Date,

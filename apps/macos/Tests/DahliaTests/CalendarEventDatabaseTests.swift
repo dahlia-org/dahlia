@@ -288,7 +288,7 @@ import GRDB
         workspaceId: UUID,
         calendarUID: String?,
         recurrenceId: String?,
-        in dbQueue: any DatabaseWriter
+        in dbQueue: any WriteDatabase
     ) throws {
         try dbQueue.write { db in
             try MeetingRecord(

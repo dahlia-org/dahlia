@@ -239,7 +239,7 @@ import GRDB
             })
         }
 
-        private func seed(_ queue: any DatabaseWriter) throws -> UUID {
+        private func seed(_ queue: any WriteDatabase) throws -> UUID {
             try queue.write { db in
                 let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "History", createdAt: .now, lastOpenedAt: .now)
                 try workspace.insert(db)

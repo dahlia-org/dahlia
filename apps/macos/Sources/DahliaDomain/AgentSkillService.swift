@@ -5,13 +5,13 @@ import GRDB
 
 /// The only app writer of account skills. One actor owns validation, ledger capture and replacement together.
 package actor AgentSkillService {
-    package let dbQueue: any DatabaseWriter
+    package let dbQueue: any WriteDatabase
     package private(set) var catalogs: [String: [String: URL]] = [:]
     private var freshReads: [String: [String: String]] = [:]
     package let presetSkillNames: Set<String>
     let validateContent: @Sendable (String) throws -> Void
 
-    package init(database: any DatabaseWriter, presetSkillNames: Set<String>, validateContent: @escaping @Sendable (String) throws -> Void) {
+    package init(database: any WriteDatabase, presetSkillNames: Set<String>, validateContent: @escaping @Sendable (String) throws -> Void) {
         dbQueue = database
         self.presetSkillNames = presetSkillNames
         self.validateContent = validateContent

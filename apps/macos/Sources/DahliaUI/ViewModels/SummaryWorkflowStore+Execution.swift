@@ -77,7 +77,7 @@ package extension SummaryWorkflowStore {
         }
     }
 
-    func configureRecordingProcessingActions(job: SummaryGenerationJob, dbQueue: AppDataStore, workspaceURL _: URL?) {
+    func configureRecordingProcessingActions(job: SummaryGenerationJob, dbQueue: any WriteDatabase, workspaceURL _: URL?) {
         guard let sessionID = job.recordingSessionID else { return }
         let jobID = job.id
         let pipeline = postRecordingPipeline ?? PostRecordingPipeline(persistence: PostRecordingRecoveryStore(database: dbQueue))
@@ -121,7 +121,7 @@ package extension SummaryWorkflowStore {
     }
 
     func updateRecordingProcessing(
-        job: SummaryGenerationJob, dbQueue: AppDataStore, stage: RecordingProcessing.Stage, error: String? = nil
+        job: SummaryGenerationJob, dbQueue: any WriteDatabase, stage: RecordingProcessing.Stage, error: String? = nil
     ) async throws {
         guard let sessionID = job.recordingSessionID else { return }
         let pipeline = postRecordingPipeline ?? PostRecordingPipeline(persistence: PostRecordingRecoveryStore(database: dbQueue))
@@ -193,7 +193,7 @@ package extension SummaryWorkflowStore {
 
     func failSummaryGeneration(
         _ message: String,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         job: SummaryGenerationJob,
         stage: RecordingProcessing.Stage = .failed,
         persistsFailure: Bool = true

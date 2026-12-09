@@ -664,7 +664,7 @@ import WebKit
             #expect(await pollUntil { model.isLoaded })
             let body = try String(decoding: MeetingCanvas(title: "Recreated").data(), as: UTF8.self)
             // Recreate immediately after DELETE commits, before the writer returns to the deletion task.
-            try await fixture.manager.dbQueue.writeWithoutTransaction { db in
+            try await fixture.manager.dbQueue.writer.writeWithoutTransaction { db in
                 db.afterNextTransaction { db in
                     try? MeetingCanvasRecord(
                         meetingId: meetingID, body: body, revision: 1, createdAt: .now, updatedAt: .now

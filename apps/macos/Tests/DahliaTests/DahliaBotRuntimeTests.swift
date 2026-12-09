@@ -26,7 +26,7 @@ import DahliaStorage
             struct Fixture {
                 let pi: TestPiRuntime
                 let service: ChatSessionEngine
-                let db: any DatabaseWriter
+                let db: any WriteDatabase
                 let provider: String
                 let settings: AgentMCPSettings
                 let agent: AgentRecord
@@ -61,7 +61,7 @@ import DahliaStorage
             /// Like real Pi, each launch makes its bridge calls in turn and settles only after Dahlia answered the last one.
             /// Each prompt starts the script again, so every turn of the bot's thread makes the same calls.
             func fixture(
-                db: any DatabaseWriter,
+                db: any WriteDatabase,
                 provider: String,
                 calls: [PiExecutionProfile: [JSONValue]],
                 ending: [JSONValue] = settled,
@@ -427,7 +427,7 @@ import DahliaStorage
                 #expect(try tasks(fixture).count == (method == "thread_launch" ? 1 : 0))
             }
 
-            private func seedEvent(_ id: String, ref: String = "{}", in db: any DatabaseWriter) throws {
+            private func seedEvent(_ id: String, ref: String = "{}", in db: any WriteDatabase) throws {
                 try db.write {
                     try AgentEventRecord(
                         id: id, agentID: #require(try String.fetchOne($0, sql: "SELECT id FROM agents")), sourceID: nil, key: nil,
@@ -569,7 +569,7 @@ import DahliaStorage
                     memory("agent", add: "Mail from A comes first"),
                 ]], replies: replies)
                 defer { cleanUp(fixture) }
-                let memory = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+                let memory = AgentMemoryService(dbQueue: db)
 
                 try await notify(fixture)
 
@@ -600,7 +600,7 @@ import DahliaStorage
                     replies: replies
                 )
                 defer { cleanUp(fixture) }
-                let memory = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+                let memory = AgentMemoryService(dbQueue: db)
                 let threadID = try await fixture.service.botThread(fixture.agentID)
                 let lease = await fixture.service.acquireThreadLease(threadID: threadID)
                 func turn(_ text: String) async throws {

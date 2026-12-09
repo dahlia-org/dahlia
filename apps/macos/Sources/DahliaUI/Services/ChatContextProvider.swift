@@ -11,14 +11,14 @@ package final class ChatContextProvider: ChatContextProviding {
     private var meetingID: UUID?
     private var projectID: UUID?
     private var draftMeeting: DraftMeeting?
-    private var dbQueue: AppDataStore?
+    private var dbQueue: (any WriteDatabase)?
 
     package func update(
         workspaceID: UUID?,
         meetingID: UUID?,
         projectID: UUID? = nil,
         draftMeeting: DraftMeeting?,
-        dbQueue: AppDataStore?
+        dbQueue: (any WriteDatabase)?
     ) {
         if self.workspaceID != workspaceID || self.meetingID != meetingID || self.projectID != projectID
             || self.draftMeeting?.id != draftMeeting?.id {

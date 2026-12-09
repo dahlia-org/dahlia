@@ -148,7 +148,7 @@ import os
             let writerMode = try manager.dbQueue.write { try String.fetchOne($0, sql: "PRAGMA journal_mode") }
             let readerMode = try manager.dbQueue.read { try String.fetchOne($0, sql: "PRAGMA journal_mode") }
 
-            #expect(manager.dbQueue is DatabasePool)
+            #expect(manager.dbQueue.writer is DatabasePool)
             #expect(writerMode?.lowercased() == "wal")
             #expect(readerMode?.lowercased() == "wal")
         }
@@ -169,7 +169,7 @@ import os
                         path: databaseURL.path,
                         usesDatabasePool: true
                     )
-                    #expect(fallbackManager.dbQueue is DatabaseQueue)
+                    #expect(fallbackManager.dbQueue.writer is DatabaseQueue)
                 }
             }.value
         }

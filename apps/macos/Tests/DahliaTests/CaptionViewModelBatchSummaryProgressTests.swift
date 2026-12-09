@@ -163,7 +163,7 @@ import GRDB
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             try #require(viewModel.summaries.summaryGenerationJobs.first?.hasFailure == true)
             if deletesMeeting {
                 try await MeetingRepository(dbQueue: dbQueue).deleteMeetingsSafely(

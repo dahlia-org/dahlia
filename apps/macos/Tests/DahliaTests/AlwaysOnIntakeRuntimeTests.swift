@@ -16,7 +16,7 @@ import DahliaStorage
             private struct Fixture {
                 let pi: TestPiRuntime
                 let service: ChatSessionEngine
-                let db: any DatabaseWriter
+                let db: any WriteDatabase
                 let source: String
                 let transports: TestPiTransportLog
             }

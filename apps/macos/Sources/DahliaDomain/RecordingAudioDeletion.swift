@@ -10,7 +10,7 @@ struct RecordingAudioDeletion: Sendable {
     private let lease: RecordingAudioFileLease.Lease
     private let sessionDirectories: [URL]
 
-    init(meetingIds: Set<UUID>, database: any DatabaseWriter, managedRootURL: URL, includeWorkspaceAudio: Bool = true) throws {
+    init(meetingIds: Set<UUID>, database: any WriteDatabase, managedRootURL: URL, includeWorkspaceAudio: Bool = true) throws {
         let sessions = try database.read { db in
             try Row.fetchAll(db, sql: """
             SELECT DISTINCT recording_sessions.id, recording_sessions.meetingId

@@ -73,7 +73,7 @@ import Synchronization
         private var continuation: CheckedContinuation<SummaryDocument?, Never>?
         private var callWaiter: CheckedContinuation<Void, Never>?
 
-        func load(_: UUID, _: AppDataStore) async throws -> SummaryDocument? {
+        func load(_: UUID, _: any WriteDatabase) async throws -> SummaryDocument? {
             await withCheckedContinuation { continuation in
                 self.continuation = continuation
                 callWaiter?.resume()

@@ -147,7 +147,7 @@ import GRDB
                 cropsToSharedContent: false,
                 meetingID: .v7(),
                 sessionID: .v7(),
-                dbQueue: AppDataStore(writer: DatabaseQueue()),
+                dbQueue: DatabaseQueue(),
                 onPersisted: { _ in },
                 onFailure: { _ in }
             )

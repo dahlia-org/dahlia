@@ -4,8 +4,8 @@ import Foundation
 import GRDB
 
 package struct SummaryHistoryStore: Sendable {
-    private let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    private let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
 
     package struct Page: Decodable, Sendable {
         package let items: [SummaryVersion]

@@ -8,7 +8,7 @@ import Observation
 package extension MeetingDetailStore {
     @discardableResult
     func createEmptyMeeting(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL?,
         workspaceId: UUID,
         projectId: UUID?,
@@ -53,7 +53,7 @@ package extension MeetingDetailStore {
 
     func beginDraftMeeting(
         from event: CalendarEvent? = nil,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         projectURL: URL? = nil,
         projectId: UUID? = nil,
         projectName: String? = nil,
@@ -83,7 +83,7 @@ package extension MeetingDetailStore {
     func restoreDraftMeeting(
         _ draftMeeting: DraftMeeting,
         noteText: String,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         workspaceURL: URL?
     ) {
         guard canChangeDisplayedMeeting else { return }

@@ -5,10 +5,10 @@ import GRDB
 
 /// Saves derived image text and its search projection in the same transaction.
 package struct ScreenshotWriteStore: Sendable {
-    private let database: DatabaseWriteAccess
+    private let database: any WriteDatabase
 
-    package init(database: any DatabaseWriter) {
-        self.database = DatabaseWriteAccess(writer: database)
+    package init(database: any WriteDatabase) {
+        self.database = database
     }
 
     package func storeAnalyses(_ results: [ScreenshotAnalysis], generation: Int) async throws {

@@ -27,7 +27,7 @@ package enum BatchAudioCleanupService {
 
     package static func deletionTargets(
         meetingIds: Set<UUID>,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         includeWorkspaceAudio: Bool = true
     ) throws -> [DeletionTarget] {
         guard !meetingIds.isEmpty else { return [] }

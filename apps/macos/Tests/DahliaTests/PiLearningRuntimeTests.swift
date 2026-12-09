@@ -66,7 +66,7 @@ import DahliaStorage
             #expect(!job.snapshot.contains("unknown origin") && !job.snapshot.contains("machine statement"))
             #expect(job.snapshot.contains("user-conversation") && !job.snapshot.contains("machine-or-unknown"))
             #expect(try store.thread(id: thread, accountID: "synthetic").memoryTurns == 0)
-            let memory = AgentMemoryService(dbQueue: AppDataStore(writer: store.dbQueue))
+            let memory = AgentMemoryService(dbQueue: store.dbQueue)
             _ = try memory.execute(
                 .object([
                     "target": .string("user"),
@@ -336,7 +336,7 @@ import DahliaStorage
             let authorize = AgentLearningEngine.reviewAuthorization(review, runtime: pi.service)
             try await store.dbQueue.read { try authorize($0) }
             try await store.dbQueue.write { try $0.execute(sql: "UPDATE agent_reviews SET status='cancelled' WHERE id=?", arguments: [review.id]) }
-            let memory = AgentMemoryService(dbQueue: AppDataStore(writer: store.dbQueue))
+            let memory = AgentMemoryService(dbQueue: store.dbQueue)
             let payload: JSONValue = .object([
                 "target": .string("user"),
                 "operations": .array([.object(["action": .string("add"), "content": .string("Must not be saved")])]),
@@ -344,7 +344,7 @@ import DahliaStorage
             let result = try memory.execute(payload, account: "local", thread: thread, review: review.id, authorize: authorize)
             #expect(result.objectValue?["success"] == .bool(false))
             #expect(try memory.entries(account: "local").isEmpty)
-            let skills = AgentSkillService(dbQueue: AppDataStore(writer: store.dbQueue))
+            let skills = AgentSkillService(dbQueue: store.dbQueue)
             let root = URL(filePath: PiSandbox.realPath(pi.rootURL)).appending(path: "managed-skills")
             let create: JSONValue = .object(["operations": .array([.object([
                 "action": .string("create"),

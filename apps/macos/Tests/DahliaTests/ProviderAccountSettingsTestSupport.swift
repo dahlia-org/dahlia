@@ -8,7 +8,7 @@ import DahliaStorage
     @testable import DahliaUI
 
     struct ProviderSettingsFixture: Sendable {
-        let dbQueue: any DatabaseWriter
+        let dbQueue: any WriteDatabase
         let repository: MeetingRepository
     }
 

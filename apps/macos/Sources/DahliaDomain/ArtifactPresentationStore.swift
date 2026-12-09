@@ -5,8 +5,8 @@ import GRDB
 
 /// Workspace artifact projections and user deletion, shared by the catalog and standalone windows.
 package struct ArtifactPresentationStore: Sendable {
-    private let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    private let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
 
     package struct Item: Equatable, Identifiable, Sendable {
         package let id: UUID

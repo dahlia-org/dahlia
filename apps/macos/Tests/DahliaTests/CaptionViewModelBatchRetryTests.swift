@@ -43,7 +43,7 @@ import Synchronization
             await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
             #expect(viewModel.batch.pendingBatchTranscriptionConfirmation?.processingJobID == previous.id)
             var replacement = previous
@@ -101,7 +101,7 @@ import Synchronization
             )
 
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL
             ) {
                 recoveredState = try? await BackupService(dbQueue: batch.database.dbQueue)
@@ -145,13 +145,13 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -223,14 +223,14 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
 
             let selectedOptions = SummaryGenerationOptions(
@@ -265,7 +265,7 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
@@ -274,7 +274,7 @@ import Synchronization
             await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
             #expect(viewModel.batch.pendingBatchTranscriptionConfirmation == nil)
 
@@ -282,7 +282,7 @@ import Synchronization
             await viewModel.batch.presentManualBatchTranscription(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
             #expect(viewModel.batch.pendingBatchTranscriptionConfirmation != nil)
 
@@ -317,13 +317,13 @@ import Synchronization
             )
             viewModel.supportedLocales = [Locale(identifier: "en_GB"), Locale(identifier: "ja_JP")]
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -363,7 +363,7 @@ import Synchronization
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -403,13 +403,13 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -460,13 +460,13 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -515,13 +515,13 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -576,13 +576,13 @@ import Synchronization
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL

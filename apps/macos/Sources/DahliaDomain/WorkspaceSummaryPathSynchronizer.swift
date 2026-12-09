@@ -4,7 +4,7 @@ import Foundation
 import GRDB
 
 package struct WorkspaceSummaryPathSynchronizer {
-    package let dbQueue: any DatabaseWriter
+    package let dbQueue: any WriteDatabase
     package let workspaceId: UUID
 
     package func renamePath(from oldPath: String, to newPath: String) throws {
@@ -65,7 +65,7 @@ package struct WorkspaceSummaryPathSynchronizer {
         }
     }
 
-    package init(dbQueue: any DatabaseWriter, workspaceId: UUID) {
+    package init(dbQueue: any WriteDatabase, workspaceId: UUID) {
         self.dbQueue = dbQueue
         self.workspaceId = workspaceId
     }

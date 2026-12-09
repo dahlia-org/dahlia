@@ -20,7 +20,7 @@ package struct SingleAccountMigration {
         CalendarPreferences.originalDatabricksConnectionID(in: defaults)
     }
 
-    package var dbQueue: AppDataStore
+    package var dbQueue: any WriteDatabase
     package var locator: PiAgentDirectoryLocator
     package var defaults: UserDefaults
     package var loadSecret: (String) throws -> String?
@@ -30,7 +30,7 @@ package struct SingleAccountMigration {
 
     /// Runs off MainActor: it copies files and reads the Keychain.
     @concurrent
-    package static func runAtLaunch(dbQueue: AppDataStore, preferences: PreferencesAccess) async throws {
+    package static func runAtLaunch(dbQueue: any WriteDatabase, preferences: PreferencesAccess) async throws {
         try preferences.withDefaults { defaults in
             try Self(
                 dbQueue: dbQueue,
@@ -215,7 +215,7 @@ package struct SingleAccountMigration {
     // and name (a skill's state) replaces the account's own row of that name.
 
     package init(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         locator: PiAgentDirectoryLocator,
         defaults: UserDefaults,
         loadSecret: @escaping (String) throws -> String?,

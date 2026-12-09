@@ -4,8 +4,8 @@ import Foundation
 import GRDB
 
 package struct ChatThreadStore: ChatItemStore, Sendable {
-    package let dbQueue: any DatabaseWriter
-    package init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
+    package let dbQueue: any WriteDatabase
+    package init(dbQueue: any WriteDatabase) { self.dbQueue = dbQueue }
 
     package enum SettleError: LocalizedError, Equatable {
         case threadBusy

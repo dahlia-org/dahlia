@@ -12,7 +12,7 @@ package extension BatchTranscriptionStore {
         persistenceResult: MeetingPersistenceStopResult,
         meetingId: UUID?,
         workspaceURL: URL?,
-        dbQueue: AppDataStore?
+        dbQueue: (any WriteDatabase)?
     ) async {
         if let failureMessage = Self.stoppedBatchRecordingFailureMessage(
             stopResult: stopResult,
@@ -77,7 +77,7 @@ package extension BatchTranscriptionStore {
         sessionId: UUID,
         meetingId: UUID,
         suggestedLocaleIdentifier: String,
-        dbQueue: AppDataStore?,
+        dbQueue: (any WriteDatabase)?,
         workspaceURL: URL?,
         processing: RecordingProcessing? = nil
     ) {
@@ -127,7 +127,7 @@ package extension BatchTranscriptionStore {
     func batchConfirmationPreferences(
         sessionId: UUID,
         suggestedLocaleIdentifier: String,
-        dbQueue: AppDataStore?,
+        dbQueue: (any WriteDatabase)?,
         confirmationSessionIds: [UUID]? = nil
     ) -> BatchTranscriptionConfirmationPreferences {
         guard let dbQueue else { return .fallback(localeIdentifier: suggestedLocaleIdentifier) }
@@ -147,18 +147,18 @@ package extension BatchTranscriptionStore {
 
     nonisolated static func pendingBatchRetranscriptionSessionIds(
         meetingId: UUID,
-        dbQueue: AppDataStore
+        dbQueue: any WriteDatabase
     ) async -> [UUID]? {
         try? await BatchTranscriptionPersistenceStore(database: dbQueue).pendingRetranscriptionIDs(meetingId: meetingId)
     }
 
     struct BatchSummaryContext {
         package let workspace: WorkspaceRecord?
-        package let dbQueue: AppDataStore
+        package let dbQueue: any WriteDatabase
         package let workspaceURL: URL?
         package let meetingName: String
 
-        package init(workspace: WorkspaceRecord? = nil, dbQueue: AppDataStore, workspaceURL: URL? = nil, meetingName: String) {
+        package init(workspace: WorkspaceRecord? = nil, dbQueue: any WriteDatabase, workspaceURL: URL? = nil, meetingName: String) {
             self.workspace = workspace
             self.dbQueue = dbQueue
             self.workspaceURL = workspaceURL

@@ -9,7 +9,7 @@
     struct SummaryRequestQueueTests {
         @Test
         func inputGroupsWaitForEverySessionAndFailureCannotBeClearedByLateProgress() throws {
-            let database = try AppDataStore(writer: DatabaseQueue())
+            let database = try DatabaseQueue()
             let queue = SummaryRequestQueue()
             let entry = pending(database: database)
             let second = UUID.v7()
@@ -32,8 +32,8 @@
 
         @Test(arguments: [false, true])
         func onlyLegacyInputsInTheSamePersistenceContextCoalesce(durable: Bool) throws {
-            let database = try AppDataStore(writer: DatabaseQueue())
-            let otherDatabase = try AppDataStore(writer: DatabaseQueue())
+            let database = try DatabaseQueue()
+            let otherDatabase = try DatabaseQueue()
             let queue = SummaryRequestQueue()
             let meetingID = UUID.v7()
             let first = pending(database: database, meetingID: meetingID, durable: durable)
@@ -54,7 +54,7 @@
 
         @Test
         func activeJobsAreCountedPerMeetingAndOldAliasRemovalPreservesANewerRequest() throws {
-            let database = try AppDataStore(writer: DatabaseQueue())
+            let database = try DatabaseQueue()
             let queue = SummaryRequestQueue()
             let entry = pending(database: database)
             queue.insert(entry, completedSessionIDs: entry.sessionIDs)
@@ -75,7 +75,7 @@
             #expect(try queue[#require(entry.sessionIDs.first)] === replacement)
         }
 
-        private func pending(database: AppDataStore, meetingID: UUID = .v7(), durable: Bool = false) -> SummaryRequestQueue.Pending {
+        private func pending(database: any WriteDatabase, meetingID: UUID = .v7(), durable: Bool = false) -> SummaryRequestQueue.Pending {
             let sessionID = UUID.v7()
             return .init(
                 sessionID: sessionID, meetingId: meetingID, options: .manual,

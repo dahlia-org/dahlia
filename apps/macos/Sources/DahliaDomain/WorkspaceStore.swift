@@ -5,9 +5,9 @@ import GRDB
 
 /// Workspace records and their transactional settings; file cleanup remains with the deletion workflow.
 package struct WorkspaceStore: Sendable {
-    let dbQueue: any DatabaseWriter
+    let dbQueue: any WriteDatabase
 
-    package init(database: any DatabaseWriter) { dbQueue = database }
+    package init(database: any WriteDatabase) { dbQueue = database }
 
     // MARK: - Workspaces
 
@@ -139,7 +139,7 @@ package struct WorkspaceStore: Sendable {
     }
 
     package func validateDeletion(id: UUID) throws {
-        try dbQueue.writeWithoutTransaction { db in
+        try dbQueue.writer.writeWithoutTransaction { db in
             try db.inTransaction {
                 try Self.deleteWorkspaceRows(id: id, in: db)
                 return .rollback

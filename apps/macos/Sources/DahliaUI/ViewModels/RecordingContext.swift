@@ -10,7 +10,7 @@ package struct RecordingContext {
     package let projectId: UUID?
     package let projectName: String?
     package var workspaceURL: URL?
-    package let dbQueue: AppDataStore?
+    package let dbQueue: (any WriteDatabase)?
     package let batchTranscriptionState: BatchTranscriptionState?
 
     package init(
@@ -20,7 +20,7 @@ package struct RecordingContext {
         projectId: UUID? = nil,
         projectName: String? = nil,
         workspaceURL: URL? = nil,
-        dbQueue: AppDataStore? = nil,
+        dbQueue: (any WriteDatabase)? = nil,
         batchTranscriptionState: BatchTranscriptionState? = nil
     ) {
         self.meetingId = meetingId

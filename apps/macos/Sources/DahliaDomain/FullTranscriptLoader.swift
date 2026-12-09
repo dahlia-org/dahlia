@@ -1,4 +1,5 @@
 import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 
@@ -16,7 +17,7 @@ package struct FullTranscriptSummaryInput: Sendable {
 package enum FullTranscriptLoader {
     package nonisolated static func summaryInput(
         meetingId: UUID,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         recordingSessions: [RecordingSessionTimeline],
         timeBase: Date
     ) throws -> FullTranscriptSummaryInput {
@@ -33,7 +34,7 @@ package enum FullTranscriptLoader {
 
     package nonisolated static func plainText(
         meetingId: UUID,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         recordingSessions: [RecordingSessionTimeline],
         timeBase: Date
     ) throws -> String {
@@ -45,13 +46,13 @@ package enum FullTranscriptLoader {
         )
     }
 
-    @concurrent package static func segments(meetingId: UUID, dbQueue: any DatabaseWriter) async throws -> [TranscriptSegment] {
+    @concurrent package static func segments(meetingId: UUID, dbQueue: any WriteDatabase) async throws -> [TranscriptSegment] {
         try loadSegments(meetingId: meetingId, dbQueue: dbQueue)
     }
 
     @concurrent package static func writePlainText(
         meetingId: UUID,
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         recordingSessions: [RecordingSessionTimeline],
         timeBase: Date,
         to url: URL
@@ -62,7 +63,7 @@ package enum FullTranscriptLoader {
 
     private nonisolated static func loadSegments(
         meetingId: UUID,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) throws -> [TranscriptSegment] {
         try MeetingReadStore(database: dbQueue)
             .fetchSegments(forMeetingId: meetingId)

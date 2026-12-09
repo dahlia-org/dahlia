@@ -1,9 +1,10 @@
 import DahliaFoundation
+import DahliaStorage
 import Foundation
 import GRDB
 
 package extension TextContentAccess {
-    static func ensure(entity: TextContentEntity, id: UUID, dbQueue: any DatabaseWriter) async throws {
+    static func ensure(entity: TextContentEntity, id: UUID, dbQueue: any WriteDatabase) async throws {
         try Task.checkCancellation()
         guard try await dbQueue.read({ (try? requireComplete(entity: entity, id: id, in: $0)) != nil }) else {
             throw TextContentError.unavailable
@@ -13,7 +14,7 @@ package extension TextContentAccess {
     static func withContent<T: Sendable>(
         meetingId: UUID,
         entities: Set<TextContentEntity> = [.summary, .transcript],
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         operation: @Sendable () async throws -> T
     ) async throws -> T {
         for entity in entities {

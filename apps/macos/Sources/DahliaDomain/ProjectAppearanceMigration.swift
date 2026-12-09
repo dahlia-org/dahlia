@@ -8,7 +8,7 @@ package enum ProjectAppearanceMigration {
     package static func migrate(
         _ saved: [String: ProjectAppearance],
         workspaceId: UUID,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> Set<String> {
         try await dbQueue.write { db in
             guard try WorkspaceRecord.exists(db, key: workspaceId) else { return [] }

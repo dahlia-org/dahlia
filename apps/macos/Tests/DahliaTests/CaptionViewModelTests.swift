@@ -410,7 +410,7 @@ import os
 
             viewModel.details.loadMeeting(
                 meetingId,
-                dbQueue: AppDataStore(writer: dbQueue),
+                dbQueue: dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: testWorkspaceURL
@@ -596,7 +596,7 @@ import os
                 let dbQueue = try DatabaseQueue(path: ":memory:")
                 viewModel.details.loadMeeting(
                     UUID.v7(),
-                    dbQueue: AppDataStore(writer: dbQueue),
+                    dbQueue: dbQueue,
                     projectURL: nil,
                     projectId: nil,
                     workspaceURL: testWorkspaceURL
@@ -607,7 +607,7 @@ import os
             }
             try await expectStorePreserved { viewModel in
                 try await viewModel.details.createEmptyMeeting(
-                    dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
+                    dbQueue: DatabaseQueue(path: ":memory:"),
                     projectURL: nil,
                     workspaceId: UUID.v7(),
                     projectId: nil,
@@ -715,7 +715,7 @@ import os
 
             try viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
+                dbQueue: DatabaseQueue(path: ":memory:"),
                 workspaceURL: testWorkspaceURL
             )
             viewModel.details.clearCurrentMeeting()
@@ -748,7 +748,7 @@ import os
             )
             try viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: AppDataStore(writer: DatabaseQueue(path: ":memory:")),
+                dbQueue: DatabaseQueue(path: ":memory:"),
                 workspaceURL: testWorkspaceURL
             )
             viewModel.details.updateDraftMeetingTitle("Edited title")
@@ -791,7 +791,7 @@ import os
             )
             viewModel.details.beginDraftMeeting(
                 from: event,
-                dbQueue: AppDataStore(writer: dbQueue),
+                dbQueue: dbQueue,
                 projectURL: projectURL,
                 projectId: projectId,
                 projectName: "Projects/Design",
@@ -820,7 +820,7 @@ import os
 
             let recordingStartTask = Task {
                 await viewModel.startListening(
-                    dbQueue: AppDataStore(writer: dbQueue),
+                    dbQueue: dbQueue,
                     projectURL: nil,
                     workspaceId: UUID.v7(),
                     projectId: nil,

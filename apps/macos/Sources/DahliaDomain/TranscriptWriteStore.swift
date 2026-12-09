@@ -5,8 +5,8 @@ import GRDB
 
 /// A finalized batch and its translations commit together before the admission queue releases them.
 package struct TranscriptWriteStore: Sendable {
-    private let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    private let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
 
     package func append(
         records: [TranscriptContent], translationUpdates: [UUID: String], meetingId: UUID, recordingSessionId: UUID

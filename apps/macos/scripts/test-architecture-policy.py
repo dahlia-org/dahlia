@@ -15,6 +15,16 @@ spec.loader.exec_module(policy)
 
 
 class ArchitecturePolicyTests(unittest.TestCase):
+    def test_feature_stores_use_the_shared_database_capability(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "apps/macos/Sources/DahliaDomain/MeetingReadStore.swift"
+            path.parent.mkdir(parents=True)
+            path.write_text("init(database: AppDataStore) {}")
+            self.assertEqual(len(policy.inventory(root)["app-data-store"]), 1)
+            path.write_text("init(database: any ReadDatabase) {}")
+            self.assertEqual(policy.inventory(root)["app-data-store"], {})
+
     def test_only_the_executable_resolves_its_own_resource_bundle(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -145,6 +155,7 @@ class ArchitecturePolicyTests(unittest.TestCase):
             current = policy.inventory(root)
             path = view.relative_to(root).as_posix()
             self.assertEqual(current, {
+                "app-data-store": {},
                 "app-resource-discovery": {},
                 "navigation-view": {}, "app-storage": {}, "default-preferences": {}, "viewmodel-defaults": {},
                 "view-grdb": {path: 3}, "shared": {path: 1}, "observation": {path: 2},

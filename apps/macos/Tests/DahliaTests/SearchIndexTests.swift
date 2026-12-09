@@ -755,7 +755,7 @@ import GRDB
             let queue = try DatabaseQueue(path: url.path, configuration: configuration)
             defer { try? queue.close() }
             let worker = BackgroundJobWorker(
-                dbQueue: AppDataStore(writer: queue),
+                dbQueue: queue,
                 screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
             )
             try await blocker.writeWithoutTransaction { try $0.execute(sql: "BEGIN EXCLUSIVE") }
@@ -1081,7 +1081,7 @@ import GRDB
             #expect(migrated.4 == 0)
 
             let indexer = BackgroundJobWorker(
-                dbQueue: AppDataStore(writer: queue),
+                dbQueue: queue,
                 screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
             )
             await indexer.drain()

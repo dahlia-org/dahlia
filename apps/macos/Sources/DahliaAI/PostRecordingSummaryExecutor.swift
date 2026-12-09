@@ -4,12 +4,12 @@ import Foundation
 
 /// Runs a persisted summary even when no window or feature store is alive.
 package struct PostRecordingSummaryExecutor: PostRecordingSummaryTrigger {
-    package let database: AppDataStore
+    package let database: any WriteDatabase
     package let workflow: SummaryWorkflowCoordinator
     private let observe: @Sendable (SummaryWorkflowRequest, UUID, Task<Void, any Error>, AsyncStream<SummaryWorkflowEngine.Event>) -> Void
 
     package init(
-        database: AppDataStore,
+        database: any WriteDatabase,
         workflow: SummaryWorkflowCoordinator,
         observe: @escaping @Sendable (SummaryWorkflowRequest, UUID, Task<Void, any Error>, AsyncStream<SummaryWorkflowEngine.Event>)
             -> Void = { _, _, _, _ in }

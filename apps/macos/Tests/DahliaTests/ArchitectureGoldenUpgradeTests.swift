@@ -76,7 +76,7 @@ import DahliaStorage
             try verifyOriginalFiles(in: root)
         }
 
-        private func appendRecording(in writer: any DatabaseWriter) async throws {
+        private func appendRecording(in writer: any WriteDatabase) async throws {
             let meetingID = UUID.v7()
             let sessionID = UUID.v7()
             let now = ArchitectureGoldenFixture.date.addingTimeInterval(60)

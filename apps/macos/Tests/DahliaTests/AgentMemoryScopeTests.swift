@@ -11,12 +11,12 @@ import DahliaStorage
     /// The memory every chat shares and each agent's own notes: who may change which, by whole entry, and moves between them.
     struct AgentMemoryScopeTests {
         private struct Fixture {
-            let db: any DatabaseWriter
+            let db: any WriteDatabase
             let service: AgentMemoryService
 
             init(agents: [String] = ["writer", "other"]) throws {
                 db = try AppDatabaseManager(path: ":memory:").dbQueue
-                service = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+                service = AgentMemoryService(dbQueue: db)
                 try db.write { db in
                     for agent in agents {
                         try db.execute(sql: """
@@ -344,7 +344,7 @@ import DahliaStorage
                 """, arguments: [UUID.v7().uuidString, Date.now, Date.now])
             }
             try AppDatabaseManager.migrator.migrate(queue)
-            let service = AgentMemoryService(dbQueue: AppDataStore(writer: queue))
+            let service = AgentMemoryService(dbQueue: queue)
             #expect(try service.entries(account: "local").map(\.content) == ["User prefers Japanese"])
             #expect(try service.entries(account: "local").first?.agentID == nil)
             #expect(try queue.read { try AppDatabaseManager.hasExpectedCurrentSchema($0) })

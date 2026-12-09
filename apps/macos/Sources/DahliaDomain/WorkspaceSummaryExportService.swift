@@ -9,7 +9,7 @@ package enum WorkspaceSummaryExportService {
         package let workspaceURL: URL
         package let workspaceID: UUID
         package let meetingID: UUID
-        package let dbQueue: any DatabaseWriter
+        package let dbQueue: any WriteDatabase
         package let document: SummaryDocument
         package let summaryFileName: String
         package let summaryMarkdown: String
@@ -21,7 +21,7 @@ package enum WorkspaceSummaryExportService {
             workspaceURL: URL,
             workspaceID: UUID,
             meetingID: UUID,
-            dbQueue: any DatabaseWriter,
+            dbQueue: any WriteDatabase,
             document: SummaryDocument,
             summaryFileName: String,
             summaryMarkdown: String,
@@ -138,7 +138,7 @@ package enum WorkspaceSummaryExportService {
         recordingSessions: [RecordingSessionTimeline],
         screenshots: [MeetingScreenshotRecord],
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider(),
-        dbQueue: (any DatabaseWriter)? = nil
+        dbQueue: (any WriteDatabase)? = nil
     ) async throws {
         try await exportSupportingArtifacts(
             workspaceURL: workspaceURL,
@@ -163,7 +163,7 @@ package enum WorkspaceSummaryExportService {
         recordingSessions: [RecordingSessionTimeline],
         screenshots: [MeetingScreenshotRecord],
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider(),
-        dbQueue: (any DatabaseWriter)? = nil,
+        dbQueue: (any WriteDatabase)? = nil,
         exportTranscript: @escaping TranscriptExporter
     ) async throws {
         try await withThrowingTaskGroup(of: Void.self) { group in

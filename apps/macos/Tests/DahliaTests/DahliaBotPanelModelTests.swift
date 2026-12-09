@@ -61,14 +61,14 @@ import DahliaStorage
                         reads.withLock { $0.append((reader, Thread.isMainThread, panel)) }
                     }
                 }
-                let queue: any DatabaseWriter
+                let queue: any WriteDatabase
                 if usesPool {
                     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                     queue = try DatabasePool(path: directory.appending(path: "inbox.sqlite").path, configuration: configuration)
                 } else {
                     queue = try DatabaseQueue(configuration: configuration)
                 }
-                try AppDatabaseManager(path: ":memory:").dbQueue.backup(to: queue)
+                try AppDatabaseManager(path: ":memory:").dbQueue.reader.backup(to: queue.writer)
                 let agent = try queue.write { try AgentRecord.insertForTest(in: $0) }
                 return (queue, AgentInboxService(dbQueue: queue, agentID: agent.id))
             }.value

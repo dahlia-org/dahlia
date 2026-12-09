@@ -138,7 +138,7 @@ import GRDB
             // A backup that write-locks the source or waits on that queue cannot finish.
             let generation = try await Task.detached {
                 var generation: BackupGeneration?
-                try dbQueue.writeWithoutTransaction { db in
+                try dbQueue.writer.writeWithoutTransaction { db in
                     try db.inTransaction(.immediate) {
                         try db.execute(sql: "UPDATE workspaces SET name = 'Uncommitted' WHERE id = ?", arguments: [workspace.id])
                         generation = try BackupService.createGeneration(

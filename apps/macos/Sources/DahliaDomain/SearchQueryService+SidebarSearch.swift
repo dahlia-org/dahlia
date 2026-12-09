@@ -10,7 +10,7 @@ package extension SearchQueryService {
         rankingPolicy: MeetingSearchRankingPolicy = .standard,
         after cursor: MeetingSearchCursor? = nil,
         limit: Int,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> MeetingSearchPage {
         try await searchMeetingSidebarPage(
             workspaceId: workspaceId,
@@ -28,7 +28,7 @@ package extension SearchQueryService {
         rankingPolicy: MeetingSearchRankingPolicy = .standard,
         after cursor: MeetingSearchCursor? = nil,
         limit: Int,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> MeetingSearchPage {
         try await withSearchDeadline {
             try await dbQueue.read { db in
@@ -467,7 +467,7 @@ package extension SearchQueryService {
         workspaceID: UUID,
         query: String,
         limit: Int,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> [UUID] {
         try await withSearchDeadline {
             try await dbQueue.read { db in

@@ -15,11 +15,11 @@ package final class CalendarSourceCoordinator {
 
     private let storesBySource: [CalendarSource: any CalendarEventSourceStore]
     @ObservationIgnored private var observations: [MainActorObservation<SourceSnapshot>] = []
-    private var dbQueue: AppDataStore?
+    private var dbQueue: (any WriteDatabase)?
     private var persistedSources: Set<CalendarSource> = []
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
 
-    package init(stores: [any CalendarEventSourceStore], dbQueue: AppDataStore? = nil) {
+    package init(stores: [any CalendarEventSourceStore], dbQueue: (any WriteDatabase)? = nil) {
         storesBySource = Dictionary(uniqueKeysWithValues: stores.map { ($0.source, $0) })
         eventsBySource = Dictionary(uniqueKeysWithValues: stores.map { ($0.source, $0.upcomingEvents) })
         loadedSources = Set(stores.filter(\.isLoaded).map(\.source))
@@ -60,7 +60,7 @@ package final class CalendarSourceCoordinator {
         persistedSources = []
     }
 
-    package func configure(dbQueue: AppDataStore) {
+    package func configure(dbQueue: any WriteDatabase) {
         self.dbQueue = dbQueue
     }
 

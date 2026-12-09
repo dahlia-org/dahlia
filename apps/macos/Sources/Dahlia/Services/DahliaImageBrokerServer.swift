@@ -33,7 +33,7 @@ final class DahliaImageBrokerServer: Sendable {
     }
 
     convenience init(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider(),
         helperURL: URL = DahliaMCPBundle.expectedExecutableURL()
     ) {

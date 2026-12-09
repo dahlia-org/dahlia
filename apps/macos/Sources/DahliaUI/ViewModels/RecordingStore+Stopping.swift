@@ -218,7 +218,7 @@ package extension RecordingStore {
 
     func mergedSegmentsForExport(
         meetingId: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         activeSegments: [TranscriptSegment]
     ) async throws -> [TranscriptSegment] {
         let persistedSegments = try await TextContentAccess.withContent(meetingId: meetingId, entities: [.transcript], dbQueue: dbQueue) {

@@ -5,7 +5,7 @@ import Foundation
 
 package extension BackgroundJobWorker {
     init(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         screenshotAnalyzer: any ScreenshotAnalyzing,
         preferences: PreferencesAccess = PreferencesAccess(),
         inferenceSettingsResolver: (@Sendable (WorkspaceRecord) -> AccountInferenceSettings)? = nil,

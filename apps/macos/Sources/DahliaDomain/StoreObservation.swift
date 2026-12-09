@@ -1,3 +1,4 @@
+import DahliaStorage
 import Foundation
 import GRDB
 
@@ -6,9 +7,9 @@ import GRDB
 package struct StoreObservation<Value> {
     private let subscribe: (@escaping @MainActor (any Error) -> Void, @escaping @MainActor (Value) -> Void) -> StoreObservationToken
 
-    init<Reducer: ValueReducer>(database: any DatabaseReader, observation: ValueObservation<Reducer>) where Reducer.Value == Value {
+    init<Reducer: ValueReducer>(database: any ReadDatabase, observation: ValueObservation<Reducer>) where Reducer.Value == Value {
         subscribe = { onError, onChange in
-            StoreObservationToken(observation.start(in: database, onError: onError, onChange: onChange))
+            StoreObservationToken(observation.start(in: database.reader, onError: onError, onChange: onChange))
         }
     }
 

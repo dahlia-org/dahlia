@@ -414,7 +414,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。
   - **既存 `*Record` のフィールド名・型・形状を変更する作業**は、必ず **Issue #955（Frozen Migration からの現行 Record 依存切り離し）の完了後**に行う。
 - **具体的な変更**:
-  1. **`ReadDatabase` / `WriteDatabase` 導入と 51 ファイル削除**: `DahliaStorage` に Read/Write capability を導入し、`AppDataStore` と 51 個の `*+AppDataStore.swift` を全削除する。
+  1. **`ReadDatabase` / `WriteDatabase` 導入と 51 ファイル削除（完了）**: `DahliaStorage` に Read/Write capability を導入し、`AppDataStore` と 51 個の `*+AppDataStore.swift` を全削除する。 実装後は 0 件。SQLite の接続同一性、同期・非同期トランザクションの rollback、既存の監視・復元・削除フェンスを保ち、全体 3,523 tests / 474 suites、lint、18 件の Architecture Policy tests を通過した。
   2. **`MeetingRepository` 完全廃止**: 残存 23 呼び出し元を集約別 Store へ移行し、`MeetingRepository*.swift` と `DahliaUI/Database/MeetingRepository+ScreenshotSearch.swift` を削除する。
   3. **内部専用 30 Record の `DahliaStorage` 閉鎖＋SQL ヘルパ回収**:
      - `DahliaStorage`/`DahliaDomain` 外から未参照の 30 Record を `DahliaFoundation` から `DahliaStorage/Records/` の単一ファイルへ統合（形状不変）。

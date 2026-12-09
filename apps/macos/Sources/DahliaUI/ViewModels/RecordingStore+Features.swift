@@ -80,7 +80,7 @@ package extension RecordingStore {
         set { details.pendingDraftMaterializations = newValue }
     }
 
-    var currentDbQueue: AppDataStore? {
+    var currentDbQueue: (any WriteDatabase)? {
         get { details.currentDbQueue }
         set { details.currentDbQueue = newValue }
     }
@@ -90,7 +90,7 @@ package extension RecordingStore {
         set { details.documentPersistence = newValue }
     }
 
-    var documentDatabaseQueue: AppDataStore? { details.documentDatabaseQueue }
+    var documentDatabaseQueue: (any WriteDatabase)? { details.documentDatabaseQueue }
     var currentMeetingHasTranscriptSegments: Bool {
         get { details.currentMeetingHasTranscriptSegments }
         set { details.currentMeetingHasTranscriptSegments = newValue }

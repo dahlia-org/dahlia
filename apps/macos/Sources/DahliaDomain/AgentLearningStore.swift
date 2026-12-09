@@ -5,10 +5,10 @@ import GRDB
 
 /// Durable review, Optimizer and Curator history, independent of the running chat process.
 package struct AgentLearningStore: Sendable {
-    let dbQueue: any DatabaseWriter
+    let dbQueue: any WriteDatabase
     let preferences: PreferencesAccess
 
-    package init(database: any DatabaseWriter, preferences: PreferencesAccess = PreferencesAccess()) {
+    package init(database: any WriteDatabase, preferences: PreferencesAccess = PreferencesAccess()) {
         dbQueue = database
         self.preferences = preferences
     }

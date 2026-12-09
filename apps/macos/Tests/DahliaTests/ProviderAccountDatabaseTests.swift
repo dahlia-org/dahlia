@@ -43,8 +43,8 @@ import Foundation
             #expect(throws: ProviderStorageError.self) { try first.repository() }
             #expect(throws: OAuthError.self) { try firstStorage.saveConnections([connection]) }
 
-            first.configure(AppDataStore(writer: firstDB.dbQueue))
-            second.configure(AppDataStore(writer: secondDB.dbQueue))
+            first.configure(firstDB.dbQueue)
+            second.configure(secondDB.dbQueue)
             try firstStorage.saveConnections([connection])
             #expect(try firstStorage.loadConnections() == [connection])
             #expect(try secondStorage.loadConnections().isEmpty)

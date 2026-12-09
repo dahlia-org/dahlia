@@ -42,7 +42,7 @@ import GRDB
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -117,7 +117,7 @@ import GRDB
             )
             viewModel.details.loadMeeting(
                 prepared.recordingMeeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -129,7 +129,7 @@ import GRDB
             viewModel.isListening = true
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -223,13 +223,13 @@ import GRDB
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
             viewModel.batch.configureBatchTranscription(
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 managedRootURL: batch.managedRootURL,
                 recoverExistingSessions: false
             )
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL
@@ -261,7 +261,7 @@ import GRDB
 
             viewModel.details.loadMeeting(
                 batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue),
+                dbQueue: batch.database.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: batch.workspaceURL

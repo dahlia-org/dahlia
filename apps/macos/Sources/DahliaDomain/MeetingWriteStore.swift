@@ -4,10 +4,10 @@ import Foundation
 import GRDB
 
 package struct MeetingWriteStore: Sendable {
-    let database: DatabaseWriteAccess
+    let database: any WriteDatabase
 
-    package init(database: any DatabaseWriter) {
-        self.database = DatabaseWriteAccess(writer: database)
+    package init(database: any WriteDatabase) {
+        self.database = database
     }
 
     package struct Draft: Sendable {

@@ -5,9 +5,9 @@ import GRDB
 
 /// Parent deletion owns file staging, the database commit, and rollback as one workflow.
 package struct MeetingDeletionStore: Sendable {
-    private let database: any DatabaseWriter
+    private let database: any WriteDatabase
 
-    package init(database: any DatabaseWriter) { self.database = database }
+    package init(database: any WriteDatabase) { self.database = database }
 
     @concurrent
     package func deleteMeetings(ids: Set<UUID>, managedRootURL: URL = BatchAudioStorage.managedRootURL) async throws {

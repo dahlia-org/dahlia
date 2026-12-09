@@ -17,7 +17,7 @@ package extension BatchTranscriptionStore {
     func presentBatchTranscriptionConfirmation(
         sessionId: UUID,
         meetingId: UUID,
-        dbQueue: AppDataStore
+        dbQueue: any WriteDatabase
     ) async {
         await presentManualBatchTranscription(sessionId: sessionId, meetingId: meetingId, dbQueue: dbQueue)
     }
@@ -25,7 +25,7 @@ package extension BatchTranscriptionStore {
     func presentManualBatchTranscription(
         sessionId: UUID,
         meetingId: UUID,
-        dbQueue: AppDataStore
+        dbQueue: any WriteDatabase
     ) async {
         guard !isListening else { return }
         do {
@@ -337,7 +337,7 @@ package extension BatchTranscriptionStore {
         return job
     }
 
-    func failBatchTranscription(in job: SummaryGenerationJob, message: String, dbQueue: AppDataStore) async {
+    func failBatchTranscription(in job: SummaryGenerationJob, message: String, dbQueue: any WriteDatabase) async {
         summaries.summaryRequests.markFailed(jobID: job.id)
         try? await summaries.updateRecordingProcessing(job: job, dbQueue: dbQueue, stage: .failed, error: message)
         job.progress.transcription = .failed(message)

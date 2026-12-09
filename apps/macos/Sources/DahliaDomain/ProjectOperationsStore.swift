@@ -6,9 +6,9 @@ import GRDB
 // MARK: - Projects
 
 package struct ProjectOperationsStore: Sendable {
-    private let dbQueue: any DatabaseWriter
+    private let dbQueue: any WriteDatabase
 
-    package nonisolated init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
+    package nonisolated init(dbQueue: any WriteDatabase) { self.dbQueue = dbQueue }
 
     package typealias MeetingWorkspaceExportUpdate = ProjectStore.MeetingWorkspaceExportUpdate
 

@@ -11,7 +11,7 @@ package extension SearchQueryService {
         limit: Int = 25,
         callerAgentID: String? = nil,
         topLevelOnly: Bool = false,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> (threads: [ChatThreadSummary], hasMore: Bool) {
         try await withSearchDeadline {
             try await dbQueue.read { db in

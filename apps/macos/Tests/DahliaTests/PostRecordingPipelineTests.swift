@@ -430,8 +430,8 @@ import GRDB
 
     private actor TranscriptionQueueProbe: PostRecordingTranscriptionQueue {
         private(set) var enqueued: [UUID] = []
-        private let database: (any DatabaseWriter)?
-        init(database: (any DatabaseWriter)? = nil) { self.database = database }
+        private let database: (any WriteDatabase)?
+        init(database: (any WriteDatabase)? = nil) { self.database = database }
         func enqueue(sessionId: UUID) { enqueued.append(sessionId) }
         func cancel(sessionId _: UUID) {}
         func confirmAndEnqueue(

@@ -14,12 +14,12 @@ import DahliaStorage
     /// `EXPLAIN QUERY PLAN` cannot show this: `SEARCH … (threadID=?)` still walks every item of that thread.
     struct ChatHistoryReadBoundTests {
         /// SQLite virtual machine instructions `body` runs on the queue's one connection, counted in steps of `granularity`.
-        private static func instructions(_ queue: any DatabaseWriter, _ body: () async throws -> Void) async throws -> Int {
+        private static func instructions(_ queue: any WriteDatabase, _ body: () async throws -> Void) async throws -> Int {
             let counter = UnsafeMutablePointer<Int>.allocate(capacity: 1)
             counter.initialize(to: 0)
             defer { counter.deallocate() }
             let address = Int(bitPattern: counter)
-            try await queue.writeWithoutTransaction { db in
+            try await queue.writer.writeWithoutTransaction { db in
                 sqlite3_progress_handler(db.sqliteConnection, 10, { context in
                     context?.assumingMemoryBound(to: Int.self).pointee += 1
                     return 0
@@ -27,7 +27,7 @@ import DahliaStorage
             }
             var failure: (any Error)?
             do { try await body() } catch { failure = error }
-            try await queue.writeWithoutTransaction { sqlite3_progress_handler($0.sqliteConnection, 0, nil, nil) }
+            try await queue.writer.writeWithoutTransaction { sqlite3_progress_handler($0.sqliteConnection, 0, nil, nil) }
             if let failure { throw failure }
             return counter.pointee * 10
         }
@@ -35,7 +35,7 @@ import DahliaStorage
         /// A thread of `messages` alternating user and assistant messages, then `trailing` notifications and tool results.
         @discardableResult
         private static func insertThread(
-            _ queue: any DatabaseWriter, id: String, account: String, messages: Int, trailing: Int = 0, runStatus: String = "completed"
+            _ queue: any WriteDatabase, id: String, account: String, messages: Int, trailing: Int = 0, runStatus: String = "completed"
         ) async throws -> UUID {
             let run = UUID.v7()
             try await queue.write { db in
@@ -105,7 +105,7 @@ import DahliaStorage
             counter.initialize(to: 0)
             defer { counter.deallocate() }
             let address = Int(bitPattern: counter)
-            try await database.dbQueue.writeWithoutTransaction { db in
+            try await database.dbQueue.writer.writeWithoutTransaction { db in
                 sqlite3_trace_v2(db.sqliteConnection, UInt32(SQLITE_TRACE_ROW), { _, context, statement, _ in
                     if let context, let statement, let sql = sqlite3_sql(OpaquePointer(statement)),
                        String(cString: sql).contains(" AS content") {
@@ -118,7 +118,7 @@ import DahliaStorage
             var pairs: [JSONValue] = []
             var failure: (any Error)?
             do { pairs = try await chat.learning.recentRequests(account: account, excluding: "other") } catch { failure = error }
-            try await database.dbQueue.writeWithoutTransaction { sqlite3_trace_v2($0.sqliteConnection, 0, nil, nil) }
+            try await database.dbQueue.writer.writeWithoutTransaction { sqlite3_trace_v2($0.sqliteConnection, 0, nil, nil) }
             if let failure { throw failure }
             #expect(counter.pointee == limit)
             #expect(pairs.count == AgentLearningStore.optimizerMessageLimit)

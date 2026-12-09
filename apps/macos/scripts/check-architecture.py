@@ -9,6 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE = Path(__file__).with_name("architecture-allowlist.json")
 RULES = {
+    "app-data-store": (re.compile(r"\bAppDataStore\b"),
+                       "use ReadDatabase / WriteDatabase directly in feature stores"),
     "app-resource-discovery": (re.compile(r"\bBundle\s*\.\s*appModule\b|Dahlia_Dahlia\.bundle"),
                                "receive app resources from the executable through ResourceLocator"),
     "navigation-view": (re.compile(r"\bAnyView\b"),

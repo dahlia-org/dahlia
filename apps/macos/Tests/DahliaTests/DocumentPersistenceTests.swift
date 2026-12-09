@@ -207,7 +207,7 @@ import DahliaStorage
             #expect(try await queue.read { try DocumentRecord.notes(in: $0, meetingID: meetingID)?.checkpoint } == result.checkpoint)
         }
 
-        private func seed() throws -> (any DatabaseWriter, UUID, UUID) {
+        private func seed() throws -> (any WriteDatabase, UUID, UUID) {
             let queue = try AppDatabaseManager(path: ":memory:").dbQueue
             let workspaceID = UUID.v7(), meetingID = UUID.v7()
             try queue.write { db throws in
@@ -218,7 +218,7 @@ import DahliaStorage
             return (queue, workspaceID, meetingID)
         }
 
-        private func remoteDocument(_ queue: any DatabaseWriter, meetingID: UUID) async throws -> DocumentRecord {
+        private func remoteDocument(_ queue: any WriteDatabase, meetingID: UUID) async throws -> DocumentRecord {
             try await queue.read { db in
                 if let existing = try DocumentRecord.notes(in: db, meetingID: meetingID) { return existing }
                 let meeting = try #require(try MeetingRecord.fetchOne(db, key: meetingID))
@@ -293,7 +293,7 @@ import DahliaStorage
             let sourceURL = directory.appending(path: "source.sqlite")
             let source = try AppDatabaseManager(path: sourceURL.path)
             let (seedQueue, workspaceID, meetingID) = try seed()
-            try seedQueue.backup(to: source.dbQueue)
+            try seedQueue.reader.backup(to: source.dbQueue.writer)
             let persistence = DocumentPersistence(
                 dbQueue: source.dbQueue,
                 coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
@@ -591,7 +591,7 @@ import DahliaStorage
             await loading.value
             #expect(!model.ready)
             try await model.finishLocalSaves()
-            #expect(DocumentEditorModel.activeMeetingIDs(databaseID: ObjectIdentifier(queue)).isEmpty)
+            #expect(DocumentEditorModel.activeMeetingIDs(databaseID: queue.identity).isEmpty)
             await model.load()
             #expect(model.ready)
             model.stop()
@@ -731,12 +731,12 @@ import DahliaStorage
             )
             await #expect(throws: (any Error).self) { try await model.finishLocalSaves() }
             model.stop()
-            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [], databaseID: ObjectIdentifier(queue), workspaceID: workspace.id) == nil)
+            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [], databaseID: queue.identity, workspaceID: workspace.id) == nil)
             try await queue.write { db in
                 try db.execute(sql: "DROP TRIGGER fail_archive")
                 try MeetingRecord(id: draftID, workspaceId: workspace.id, name: "Created meanwhile", createdAt: .now, updatedAt: .now).insert(db)
             }
-            try await DocumentEditorModel.finishLocalSaves(databaseID: ObjectIdentifier(queue))
+            try await DocumentEditorModel.finishLocalSaves(databaseID: queue.identity)
             #expect(try await queue.read { try DocumentRecord.fetchCount($0) } == 0)
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
@@ -775,7 +775,7 @@ import DahliaStorage
             try await model.finishLocalSaves()
             #expect(model.error.isEmpty)
             model.stop()
-            try await DocumentEditorModel.finishLocalSaves(databaseID: ObjectIdentifier(queue))
+            try await DocumentEditorModel.finishLocalSaves(databaseID: queue.identity)
         }
 
         @Test func failedEditorDrainRetriesAfterStorageRecoveryAndFencesParentRemoval() async throws {
@@ -809,9 +809,9 @@ import DahliaStorage
             )
             await #expect(throws: (any Error).self) { try await model.finishLocalSaves() }
             model.stop()
-            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: ObjectIdentifier(queue)) == nil)
+            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: queue.identity) == nil)
             try await queue.write { try $0.execute(sql: "DROP TRIGGER fail_document_save") }
-            try await DocumentEditorModel.finishLocalSaves(databaseID: ObjectIdentifier(queue))
+            try await DocumentEditorModel.finishLocalSaves(databaseID: queue.identity)
             #expect(try await DocumentPersistence(
                 dbQueue: queue,
                 coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
@@ -820,7 +820,7 @@ import DahliaStorage
                 dbQueue: queue,
                 coreScriptURL: ResourceLocator.application.url(forResource: "document-core", withExtension: "global.js")
             ).recoveries(meetingID: meetingID).1.values.contains("日確定本語"))
-            let lease = try #require(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: ObjectIdentifier(queue)))
+            let lease = try #require(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: queue.identity))
             let blocked = DocumentEditorModel(
                 persistence: DocumentPersistence(dbQueue: queue, coreScriptURL: ResourceLocator.application.url(
                     forResource: "document-core",
@@ -834,8 +834,8 @@ import DahliaStorage
             DocumentEditorModel.releaseRemoval(lease)
             await blocked.load()
             #expect(blocked.ready)
-            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: ObjectIdentifier(queue)) == nil)
-            let other = try #require(DocumentEditorModel.reserveRemoval(meetingIDs: [.v7()], databaseID: ObjectIdentifier(queue)))
+            #expect(DocumentEditorModel.reserveRemoval(meetingIDs: [meetingID], databaseID: queue.identity) == nil)
+            let other = try #require(DocumentEditorModel.reserveRemoval(meetingIDs: [.v7()], databaseID: queue.identity))
             DocumentEditorModel.releaseRemoval(other)
             blocked.stop()
             try await blocked.finishLocalSaves()

@@ -59,7 +59,7 @@ import GRDB
             }
 
             await viewModel.batch.presentBatchTranscriptionConfirmation(
-                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: batch.database.dbQueue
             )
 
             let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
@@ -97,7 +97,7 @@ import GRDB
             )
             viewModel.supportedLocales = [Locale(identifier: "en_US"), Locale(identifier: "ja_JP")]
             await viewModel.batch.presentBatchTranscriptionConfirmation(
-                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                sessionId: batch.session.id, meetingId: batch.meeting.id, dbQueue: batch.database.dbQueue
             )
             let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
             #expect(confirmation.initialLanguageSelection == .manual(localeIdentifier: "en_US"))
@@ -163,7 +163,7 @@ import GRDB
             await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: batch.session.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
 
             let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)
@@ -244,7 +244,7 @@ import GRDB
             await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: secondSession.id,
                 meetingId: batch.meeting.id,
-                dbQueue: AppDataStore(writer: batch.database.dbQueue)
+                dbQueue: batch.database.dbQueue
             )
 
             let confirmation = try #require(viewModel.batch.pendingBatchTranscriptionConfirmation)

@@ -335,7 +335,7 @@ import GRDB
         )
     }
 
-    private func fetchMeeting(id: UUID, from dbQueue: any DatabaseWriter) throws -> MeetingRecord {
+    private func fetchMeeting(id: UUID, from dbQueue: any WriteDatabase) throws -> MeetingRecord {
         let record = try dbQueue.read { db in
             try MeetingRecord.fetchOne(db, key: id)
         }

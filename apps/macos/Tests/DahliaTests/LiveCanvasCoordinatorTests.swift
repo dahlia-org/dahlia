@@ -17,17 +17,17 @@ import DahliaStorage
             let second = sameMeeting ? first : other
             let deliveries = Deliveries()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: first, dbQueue: AppDataStore(writer: db), fromStart: true) { "first" }
+            coordinator.startFollowing(meetingID: first, dbQueue: db, fromStart: true) { "first" }
             try #require(await pollUntil { await deliveries.runs.count == 1 })
             let firstRun = try #require(await deliveries.runs.first)
-            await coordinator.recordingDidStop(meetingID: first, dbQueue: AppDataStore(writer: db))
+            await coordinator.recordingDidStop(meetingID: first, dbQueue: db)
             try await db.write { db in
                 try TranscriptContent(
                     id: .v7(), meetingId: second, startTime: .now, text: "next recording", isConfirmed: true,
                     createdAt: .now.addingTimeInterval(1)
                 ).insert(db)
             }
-            coordinator.startFollowing(meetingID: second, dbQueue: AppDataStore(writer: db), fromStart: true) { "second" }
+            coordinator.startFollowing(meetingID: second, dbQueue: db, fromStart: true) { "second" }
             defer { coordinator.stop() }
             try #require(await pollUntil { await deliveries.runs.count == 2 })
             let next = try #require(await deliveries.runs.last)
@@ -56,10 +56,10 @@ import DahliaStorage
             let (db, meeting, _) = try await Task.detached { try Self.fixture() }.value
             let deliveries = Deliveries()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: meeting, dbQueue: AppDataStore(writer: db), fromStart: true) { "thread" }
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
             try #require(await pollUntil { await deliveries.runs.count == 1 })
             let initial = try #require(await deliveries.runs.first)
-            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: AppDataStore(writer: db))
+            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: db)
             await deliveries.setStatus(initial.id, "completed")
             try #require(await pollUntil { await deliveries.runs.count == 2 })
             let final = try #require(await deliveries.runs.last)
@@ -82,10 +82,10 @@ import DahliaStorage
             let deliveries = Deliveries()
             await deliveries.holdNextStatus()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: first, dbQueue: AppDataStore(writer: db), fromStart: true) { "first" }
+            coordinator.startFollowing(meetingID: first, dbQueue: db, fromStart: true) { "first" }
             try #require(await pollUntil { await deliveries.statusWaiting })
             coordinator.stop()
-            coordinator.startFollowing(meetingID: second, dbQueue: AppDataStore(writer: db), fromStart: true) { "second" }
+            coordinator.startFollowing(meetingID: second, dbQueue: db, fromStart: true) { "second" }
             defer { coordinator.stop() }
             await deliveries.resumeStatus()
             try #require(await pollUntil { await deliveries.runs.contains { $0.thread == "second" } })
@@ -97,13 +97,13 @@ import DahliaStorage
             let (db, meeting, _) = try await Task.detached { try Self.fixture() }.value
             let deliveries = Deliveries()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: meeting, dbQueue: AppDataStore(writer: db), fromStart: true) { "thread" }
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
             try #require(await pollUntil { await deliveries.runs.count == 1 })
             let initial = try #require(await deliveries.runs.first)
             try await db.write { db in
                 try TranscriptContent(id: .v7(), meetingId: meeting, startTime: .now, text: "last decision", isConfirmed: true).insert(db)
             }
-            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: AppDataStore(writer: db))
+            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: db)
             try await db.write { db in
                 try db.execute(sql: "DELETE FROM transcript_segments WHERE meetingId=?", arguments: [meeting])
                 try TranscriptContent(id: .v7(), meetingId: meeting, startTime: .now, text: "replacement", isConfirmed: true).insert(db)
@@ -127,9 +127,9 @@ import DahliaStorage
             let deliveries = Deliveries()
             await deliveries.holdNextQueue()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: meeting, dbQueue: AppDataStore(writer: db), fromStart: true) { "thread" }
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
             try #require(await pollUntil { await deliveries.queueWaiting })
-            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: AppDataStore(writer: db))
+            await coordinator.recordingDidStop(meetingID: meeting, dbQueue: db)
             await deliveries.resumeQueue()
             try #require(await pollUntil { await deliveries.runs.count == 1 })
             let initial = try #require(await deliveries.runs.first)
@@ -147,7 +147,7 @@ import DahliaStorage
             let deliveries = Deliveries()
             await deliveries.holdNextQueue()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: meeting, dbQueue: AppDataStore(writer: db), fromStart: true) { "thread" }
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
             try #require(await pollUntil { await deliveries.queueWaiting })
             coordinator.stop()
             await deliveries.resumeQueue()
@@ -159,7 +159,7 @@ import DahliaStorage
             let (db, meeting, _) = try await Task.detached { try Self.fixture() }.value
             let deliveries = Deliveries()
             let coordinator = coordinator(deliveries)
-            coordinator.startFollowing(meetingID: meeting, dbQueue: AppDataStore(writer: db), fromStart: true) { "thread" }
+            coordinator.startFollowing(meetingID: meeting, dbQueue: db, fromStart: true) { "thread" }
             defer { coordinator.stop() }
             try #require(await pollUntil { await deliveries.runs.count == 1 })
             let initial = try #require(await deliveries.runs.first)
@@ -185,7 +185,7 @@ import DahliaStorage
             return coordinator
         }
 
-        private nonisolated static func fixture() throws -> (any DatabaseWriter, UUID, UUID) {
+        private nonisolated static func fixture() throws -> (any WriteDatabase, UUID, UUID) {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let meetings = [UUID.v7(), UUID.v7()]
             try db.write { db in

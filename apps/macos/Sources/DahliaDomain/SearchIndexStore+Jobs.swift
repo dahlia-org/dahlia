@@ -235,7 +235,7 @@ package extension SearchIndexStore {
             """) ?? 0
         }.removeDuplicates()
         let token = observation.start(
-            in: dbQueue, scheduling: .async(onQueue: DispatchQueue(label: "app.dahlia.search-indexer", qos: .utility)),
+            in: dbQueue.reader, scheduling: .async(onQueue: DispatchQueue(label: "app.dahlia.search-indexer", qos: .utility)),
             onError: { _ in }, onChange: { _ in onChange() }
         )
         return { token.cancel() }

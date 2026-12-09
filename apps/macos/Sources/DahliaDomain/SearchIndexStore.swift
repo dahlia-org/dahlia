@@ -5,8 +5,8 @@ import GRDB
 
 /// Owns search-job leases and index transactions; AI work never runs inside a SQLite closure.
 package struct SearchIndexStore: Sendable {
-    let dbQueue: any DatabaseWriter
-    package init(database: any DatabaseWriter) { dbQueue = database }
+    let dbQueue: any WriteDatabase
+    package init(database: any WriteDatabase) { dbQueue = database }
 
     package typealias DictionaryConfiguration = SearchDictionaryConfiguration
     package typealias PreparedDictionary = PreparedSearchDictionary

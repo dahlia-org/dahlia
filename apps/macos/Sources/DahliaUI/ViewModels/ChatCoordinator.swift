@@ -270,7 +270,7 @@ package final class ChatCoordinator {
         meetingID: UUID?,
         projectID: UUID? = nil,
         draftMeeting: DraftMeeting?,
-        dbQueue: AppDataStore?
+        dbQueue: (any WriteDatabase)?
     ) {
         contextProvider.update(
             workspaceID: workspaceID,

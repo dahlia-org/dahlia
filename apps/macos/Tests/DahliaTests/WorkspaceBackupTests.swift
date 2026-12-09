@@ -49,7 +49,7 @@ import GRDB
             try verifyExport(generation, fixture: fixture)
             let databaseURL = fixture.testRootURL.appending(path: "live.sqlite")
             let live = try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true)
-            try fixture.database.dbQueue.backup(to: live.dbQueue)
+            try fixture.database.dbQueue.reader.backup(to: live.dbQueue.writer)
             try await live.dbQueue.write { db in
                 try db.execute(sql: "UPDATE meetings SET name = 'Changed' WHERE id = ?", arguments: [fixture.meeting.id])
                 try db.execute(sql: "UPDATE workspaces SET name = 'Other changed after backup' WHERE id = ?", arguments: [other.id])
@@ -82,7 +82,7 @@ import GRDB
             }
             let result = try AppDatabaseManager(path: databaseURL.path)
             let searchIndexer = BackgroundJobWorker(
-                dbQueue: AppDataStore(writer: result.dbQueue),
+                dbQueue: result.dbQueue,
                 screenshotAnalyzer: ScreenshotAnalysisService(runtime: PiRuntimeService())
             )
             defer { try? result.close() }
@@ -159,7 +159,7 @@ import GRDB
             let generation = try await service.createGeneration(workspaceIds: [fixture.meeting.workspaceId])
             let databaseURL = fixture.testRootURL.appending(path: "live.sqlite")
             let live = try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true)
-            try fixture.database.dbQueue.backup(to: live.dbQueue)
+            try fixture.database.dbQueue.reader.backup(to: live.dbQueue.writer)
             try await live.dbQueue.write { try $0.execute(sql: "UPDATE tags SET colorHex = '#ffffff'") }
             try live.close()
             for _ in 0 ..< 2 {
@@ -215,7 +215,7 @@ import GRDB
             )])
             let databaseURL = fixture.testRootURL.appending(path: "live.sqlite")
             let live = try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true)
-            try fixture.database.dbQueue.backup(to: live.dbQueue)
+            try fixture.database.dbQueue.reader.backup(to: live.dbQueue.writer)
             try await live.dbQueue.write { try $0.execute(sql: "UPDATE meetings SET name = 'Keep this'") }
             try live.close()
             let backupDirectory = fixture.testRootURL.appending(path: BackupService.backupDirectoryName)
@@ -261,7 +261,7 @@ import GRDB
             )])
             let databaseURL = fixture.testRootURL.appending(path: "live.sqlite")
             let live = try AppDatabaseManager(path: databaseURL.path)
-            try fixture.database.dbQueue.backup(to: live.dbQueue)
+            try fixture.database.dbQueue.reader.backup(to: live.dbQueue.writer)
             try live.close()
             let outcome = await applyPendingRestoreOffMainActor(applicationSupportURL: fixture.testRootURL, databaseURL: databaseURL)
             guard case let .completed(results) = outcome, results.count == 1,

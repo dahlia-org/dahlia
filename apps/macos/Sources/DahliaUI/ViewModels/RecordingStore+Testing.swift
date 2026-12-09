@@ -17,7 +17,7 @@ package extension RecordingStore {
     // MARK: - Summary Generation
 
     #if DEBUG
-        func restoreRecordingProcessingForTesting(dbQueue: AppDataStore) async throws {
+        func restoreRecordingProcessingForTesting(dbQueue: any WriteDatabase) async throws {
             try await batch.restoreRecordingProcessing(dbQueue: dbQueue)
         }
 
@@ -25,7 +25,7 @@ package extension RecordingStore {
             sessionID: UUID,
             meetingID: UUID,
             options: SummaryGenerationOptions,
-            dbQueue: AppDataStore,
+            dbQueue: any WriteDatabase,
             workspaceURL: URL,
             generationSettings: SummaryGenerationSettings? = nil,
             processing: RecordingProcessing? = nil

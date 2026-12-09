@@ -38,7 +38,7 @@ package final class LiveCanvasCoordinator {
         package let thread: @MainActor () -> String?
         package var task: Task<Void, Never>?
 
-        package init(meetingID: UUID, dbQueue: AppDataStore, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
+        package init(meetingID: UUID, dbQueue: any WriteDatabase, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
             self.fromStart = fromStart
             self.thread = thread
             initialPositions = Task { try await LiveCanvasReadStore(database: dbQueue).lastPositions(meetingID: meetingID) }
@@ -71,7 +71,7 @@ package final class LiveCanvasCoordinator {
     package func start(
         meetingID: UUID,
         workspaceID: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         chatCoordinator: ChatCoordinator,
         fromStart: Bool
     ) {
@@ -114,7 +114,7 @@ package final class LiveCanvasCoordinator {
         }
     }
 
-    package func startFollowing(meetingID: UUID, dbQueue: AppDataStore, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
+    package func startFollowing(meetingID: UUID, dbQueue: any WriteDatabase, fromStart: Bool, thread: @escaping @MainActor () -> String?) {
         guard task == nil else { return }
         self.meetingID = meetingID
         threadID = nil
@@ -152,7 +152,7 @@ package final class LiveCanvasCoordinator {
     }
 
     /// Called after durable persistence and screenshots finish, before final transcription or a new recording can start.
-    package func recordingDidStop(meetingID: UUID, dbQueue: AppDataStore, saved: Bool = true) async {
+    package func recordingDidStop(meetingID: UUID, dbQueue: any WriteDatabase, saved: Bool = true) async {
         guard self.meetingID == meetingID, let recording, !recording.sealing else { return }
         recording.sealing = true
         do {
@@ -190,7 +190,7 @@ package final class LiveCanvasCoordinator {
 
     private func follow(
         meetingID: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         recording: Recording,
         thread: @MainActor () -> String?
     ) async {
@@ -232,7 +232,7 @@ package final class LiveCanvasCoordinator {
         }
     }
 
-    private func readBatch(meetingID: UUID, dbQueue: AppDataStore, recording: Recording) async -> LiveCanvasTranscript.Snapshot? {
+    private func readBatch(meetingID: UUID, dbQueue: any WriteDatabase, recording: Recording) async -> LiveCanvasTranscript.Snapshot? {
         let position = recording.position
         let screenshotPosition = recording.screenshotPosition
         if var frozen = recording.frozen {
@@ -254,7 +254,7 @@ package final class LiveCanvasCoordinator {
     }
 
     private func enqueueNextBatch(
-        meetingID: UUID, dbQueue: AppDataStore, recording: Recording, threadID: String
+        meetingID: UUID, dbQueue: any WriteDatabase, recording: Recording, threadID: String
     ) async -> (run: UUID, input: String, last: Bool)? {
         guard let batch = await readBatch(meetingID: meetingID, dbQueue: dbQueue, recording: recording) else { return nil }
         guard !Task.isCancelled else { return nil }

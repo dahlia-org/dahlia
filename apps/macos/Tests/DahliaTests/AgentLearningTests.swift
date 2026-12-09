@@ -10,7 +10,7 @@ import DahliaStorage
     @testable import Dahlia
 
     struct AgentLearningTests {
-        private func database() throws -> any DatabaseWriter {
+        private func database() throws -> any WriteDatabase {
             try AppDatabaseManager(path: ":memory:").dbQueue
         }
 
@@ -85,7 +85,7 @@ import DahliaStorage
         }
 
         @Test func memoryBatchIsAtomicAndFinalBudgetOnly() throws {
-            let service = try AgentMemoryService(dbQueue: AppDataStore(writer: database()))
+            let service = try AgentMemoryService(dbQueue: database())
             let full = String(repeating: "a", count: 1375)
             #expect(try service.execute(request([add(full)]), account: "a", thread: nil).objectValue?["success"] == .bool(true))
             let failed = try service.execute(
@@ -102,7 +102,7 @@ import DahliaStorage
         }
 
         @Test func unattendedPatchPinsEveryOwnerAndRejectsStaleApproval() throws {
-            let service = try AgentMemoryService(dbQueue: AppDataStore(writer: database()))
+            let service = try AgentMemoryService(dbQueue: database())
             _ = try service.execute(request([add("User prefers Japanese")]), account: "a", thread: nil, createdBy: "user")
             let patch: [String: JSONValue] = ["action": .string("patch"), "old_text": .string("Japanese"), "content": .string("English")]
             _ = try service.execute(request([patch]), account: "a", thread: nil, review: "review")
@@ -120,7 +120,7 @@ import DahliaStorage
         }
 
         @Test func approvalUndoAndAmbiguousMatching() throws {
-            let service = try AgentMemoryService(dbQueue: AppDataStore(writer: database()))
+            let service = try AgentMemoryService(dbQueue: database())
             _ = try service.execute(request([add("Fact alpha"), add("Fact beta")]), account: "a", thread: nil)
             #expect(try service.execute(request([["action": .string("remove"), "old_text": .string("Fact")]]), account: "a", thread: nil)
                 .objectValue?["success"] == .bool(false))
@@ -138,7 +138,7 @@ import DahliaStorage
         }
 
         @Test func wholeEntryMemoryMatchWinsAndAmbiguousPatchIsRejected() throws {
-            let service = try AgentMemoryService(dbQueue: AppDataStore(writer: database()))
+            let service = try AgentMemoryService(dbQueue: database())
             _ = try service.execute(
                 request([add("test"), add("Longer tests pass"), add("User prefers ‘concise’ answers — always"), add("1000")]),
                 account: "a",
@@ -163,7 +163,7 @@ import DahliaStorage
 
         @Test func failedProposalPersistenceLeavesMemoryIntact() throws {
             let db = try database()
-            let service = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+            let service = AgentMemoryService(dbQueue: db)
             _ = try service.execute(request([add("User prefers Japanese")]), account: "a", thread: nil)
             try db.write { db in
                 try db.execute(sql: """
@@ -199,7 +199,7 @@ import DahliaStorage
 
         @Test func pendingChangesSurviveRecentHistoryLimitAndRemainResolvable() throws {
             let db = try database()
-            let service = AgentMemoryService(dbQueue: AppDataStore(writer: db))
+            let service = AgentMemoryService(dbQueue: db)
             _ = try service.execute(request([add("Original preference")]), account: "a", thread: nil)
             _ = try service.execute(
                 request([["action": .string("patch"), "old_text": .string("Original"), "content": .string("Updated")]]),

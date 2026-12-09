@@ -265,7 +265,7 @@ import Synchronization
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
-                dbQueue: AppDataStore(writer: dbQueue), workspaceURL: fixture.workspaceURL, processing: processing
+                dbQueue: dbQueue, workspaceURL: fixture.workspaceURL, processing: processing
             )
             let job = try #require(viewModel.summaries.summaryGenerationJobs.first)
             let persistedStageAtPublication = Mutex<RecordingProcessing.Stage?>(nil)
@@ -288,7 +288,7 @@ import Synchronization
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
         }
 
@@ -309,7 +309,7 @@ import Synchronization
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             try await dbQueue.write { db in
                 var changed = processing
                 switch reason {
@@ -359,7 +359,7 @@ import Synchronization
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: sessionID, meetingID: fixture.first.id, options: .manual,
-                dbQueue: AppDataStore(writer: dbQueue), workspaceURL: fixture.workspaceURL, processing: processing
+                dbQueue: dbQueue, workspaceURL: fixture.workspaceURL, processing: processing
             )
             let meetingID = fixture.first.id
             try await dbQueue.write { db in
@@ -381,7 +381,7 @@ import Synchronization
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
         }
 
@@ -408,7 +408,7 @@ import Synchronization
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await viewModel.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             viewModel.summaries.dismissSummaryGenerationJob(processing.id)
             try #require(await waitUntil { viewModel.summaries.summaryGenerationJobs.isEmpty })
             let restarted = RecordingStore(
@@ -416,7 +416,7 @@ import Synchronization
                 liveCanvas: LiveCanvasCoordinator(service: ChatSessionEngine(runtime: PiRuntimeService())),
                 summaryGenerationRunner: SummaryService.runner(runtime: PiRuntimeService())
             )
-            try await restarted.restoreRecordingProcessingForTesting(dbQueue: AppDataStore(writer: dbQueue))
+            try await restarted.restoreRecordingProcessingForTesting(dbQueue: dbQueue)
             await fixture.select(fixture.first, in: restarted, note: "")
             #expect(restarted.summaries.summaryGenerationJobs.isEmpty)
             #expect(restarted.batch.batchTranscriptionState == .retranscriptionFailed(sessionId: sessionID, message: "Retranscription failed"))
@@ -1233,14 +1233,14 @@ import Synchronization
                 sessionID: originalSessionID,
                 meetingID: original.first.id,
                 options: options,
-                dbQueue: AppDataStore(writer: original.database.dbQueue),
+                dbQueue: original.database.dbQueue,
                 workspaceURL: original.workspaceURL
             )
             viewModel.registerPendingBatchSummaryForTesting(
                 sessionID: destinationSessionID,
                 meetingID: original.first.id,
                 options: options,
-                dbQueue: AppDataStore(writer: destination.database.dbQueue),
+                dbQueue: destination.database.dbQueue,
                 workspaceURL: destination.workspaceURL
             )
             await viewModel.batch.handleBatchTranscriptionUpdate(.init(
@@ -1305,7 +1305,7 @@ import Synchronization
                 sessionID: activeSessionID,
                 meetingID: original.first.id,
                 options: eventOptions,
-                dbQueue: AppDataStore(writer: original.database.dbQueue),
+                dbQueue: original.database.dbQueue,
                 workspaceURL: original.workspaceURL
             )
             await viewModel.batch.handleBatchTranscriptionUpdate(.init(
@@ -1342,7 +1342,7 @@ import Synchronization
                 sessionID: otherContextSessionID,
                 meetingID: original.first.id,
                 options: otherContextOptions,
-                dbQueue: AppDataStore(writer: destination.database.dbQueue),
+                dbQueue: destination.database.dbQueue,
                 workspaceURL: destination.workspaceURL
             )
             let otherContextJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
@@ -1350,7 +1350,7 @@ import Synchronization
                 sessionID: sameContextSessionID,
                 meetingID: original.first.id,
                 options: sameContextOptions,
-                dbQueue: AppDataStore(writer: original.database.dbQueue),
+                dbQueue: original.database.dbQueue,
                 workspaceURL: original.workspaceURL
             )
             let sameContextJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
@@ -1358,7 +1358,7 @@ import Synchronization
                 sessionID: otherMeetingSessionID,
                 meetingID: original.second.id,
                 options: otherContextOptions,
-                dbQueue: AppDataStore(writer: original.database.dbQueue),
+                dbQueue: original.database.dbQueue,
                 workspaceURL: original.workspaceURL
             )
             let otherMeetingJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
@@ -1366,7 +1366,7 @@ import Synchronization
                 sessionID: failedSessionID,
                 meetingID: original.first.id,
                 options: otherContextOptions,
-                dbQueue: AppDataStore(writer: original.database.dbQueue),
+                dbQueue: original.database.dbQueue,
                 workspaceURL: original.workspaceURL
             )
             let failedJobID = try #require(viewModel.summaries.summaryGenerationJobs.last?.id)
@@ -1616,7 +1616,7 @@ import Synchronization
             await viewModel.batch.presentBatchTranscriptionConfirmation(
                 sessionId: sessionID,
                 meetingId: original.first.id,
-                dbQueue: AppDataStore(writer: original.database.dbQueue)
+                dbQueue: original.database.dbQueue
             )
 
             await destination.select(destination.first, in: viewModel, note: "destination")

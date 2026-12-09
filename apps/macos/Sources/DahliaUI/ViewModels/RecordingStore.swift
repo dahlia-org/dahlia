@@ -267,7 +267,7 @@ package final class RecordingStore {
         canBeginRecording = updatedValue
     }
 
-    package var activeDbQueueForSessionControls: AppDataStore? {
+    package var activeDbQueueForSessionControls: (any WriteDatabase)? {
         recordingContext?.dbQueue ?? currentDbQueue
     }
 

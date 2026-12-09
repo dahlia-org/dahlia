@@ -6,10 +6,10 @@ import GRDB
 /// Database transactions serialize every writer, including Settings and review approvals. The memory every chat shares has
 /// no agent; an agent's own notes are `memory` rows with its ID, which the tool calls the `agent` store.
 package struct AgentMemoryService: Sendable {
-    package let dbQueue: any DatabaseWriter
+    package let dbQueue: any WriteDatabase
     private let validateContent: @Sendable (String) throws -> Void
 
-    package init(database: any DatabaseWriter, validateContent: @escaping @Sendable (String) throws -> Void) {
+    package init(database: any WriteDatabase, validateContent: @escaping @Sendable (String) throws -> Void) {
         dbQueue = database
         self.validateContent = validateContent
     }

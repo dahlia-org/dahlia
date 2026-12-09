@@ -6,13 +6,13 @@
     @testable import Dahlia
 
     extension AgentMemoryService {
-        init(dbQueue: AppDataStore) {
+        init(dbQueue: any WriteDatabase) {
             self.init(database: dbQueue, validateContent: HermesLearning(resources: .application).validate)
         }
     }
 
     extension AgentSkillService {
-        init(dbQueue: AppDataStore) {
+        init(dbQueue: any WriteDatabase) {
             self.init(
                 database: dbQueue,
                 presetSkillNames: Set(PiBundle.presetSkillNames),

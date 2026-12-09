@@ -447,7 +447,7 @@ import Synchronization
                 return projectID
             }
             let queries = Mutex<[String]>([])
-            fixture.manager.dbQueue.writeWithoutTransaction { db in
+            fixture.manager.dbQueue.writer.writeWithoutTransaction { db in
                 db.trace { event in queries.withLock { $0.append(event.expandedDescription) } }
             }
             _ = try fixture.manager.dbQueue.read { db in
@@ -457,7 +457,7 @@ import Synchronization
                     totalLimit: 500, in: db
                 )
             }
-            fixture.manager.dbQueue.writeWithoutTransaction { $0.trace(nil) }
+            fixture.manager.dbQueue.writer.writeWithoutTransaction { $0.trace(nil) }
             let sql = try #require(queries.withLock { $0.first { $0.contains("ROW_NUMBER()") } })
             let (plan, steps) = try fixture.manager.dbQueue.read { db in
                 let plan = try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN " + sql).map { $0["detail"] as String }

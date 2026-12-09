@@ -67,7 +67,7 @@ package actor BackupService {
     package static let restoreDirectoryName = "Restore"
     package static let pendingRestoreFilename = "pending-restore.json"
 
-    let dbQueue: any DatabaseWriter
+    let dbQueue: any WriteDatabase
     let backupDirectoryURL: URL
     let transferDirectoryURL: URL
     let restoreDirectoryURL: URL
@@ -76,7 +76,7 @@ package actor BackupService {
     let appBuild: String
 
     package init(
-        dbQueue: any DatabaseWriter,
+        dbQueue: any WriteDatabase,
         applicationSupportURL: URL = DahliaApplicationSupport.currentDirectoryURL,
         fileManager: FileManager = .default,
         appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",

@@ -37,7 +37,7 @@ package enum BatchTranscriptionConfirmationService {
         expectedProcessingJobID: UUID? = nil,
         languageSelection: BatchTranscriptionLanguageSelection,
         automaticLanguageCandidates: BatchLanguageDetectionCandidateSnapshot?,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> Result {
         let persistenceOptions = try persistenceOptions(
             languageSelection: languageSelection,
@@ -97,7 +97,7 @@ extension BatchTranscriptionConfirmationService {
         processingSessionID: UUID? = nil,
         languageSelection: BatchTranscriptionLanguageSelection,
         automaticLanguageCandidates: BatchLanguageDetectionCandidateSnapshot?,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) async throws -> Result {
         let options = try persistenceOptions(
             languageSelection: languageSelection,
@@ -162,7 +162,7 @@ extension BatchTranscriptionConfirmationService {
     }
 
     /// Stops a failed retranscription and restores the last successful transcript as the active result.
-    package static func cancelRetranscription(sessionIds: [UUID], dbQueue: any DatabaseWriter) async throws -> UUID {
+    package static func cancelRetranscription(sessionIds: [UUID], dbQueue: any WriteDatabase) async throws -> UUID {
         try await dbQueue.write { db in
             try cancelRetranscription(sessionIds: sessionIds, in: db)
         }

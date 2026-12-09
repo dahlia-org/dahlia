@@ -76,7 +76,7 @@ import DahliaStorage
                     mimeType: "image/png"
                 ).insertLegacyForTesting(db)
             }
-            let broker = DahliaImageBrokerServer(dbQueue: AppDataStore(writer: db.dbQueue), helperURL: brokerTestExecutableURL())
+            let broker = DahliaImageBrokerServer(dbQueue: db.dbQueue, helperURL: brokerTestExecutableURL())
             try broker.start(socketURL: socket)
             defer { broker.stop() }
             let valid = DahliaImageBrokerProtocol.Request(workspaceId: workspace.id, meetingId: meeting.id, screenshotId: imageId)

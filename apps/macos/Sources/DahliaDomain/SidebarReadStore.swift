@@ -5,8 +5,8 @@ import GRDB
 
 /// Bounded sidebar projections with their subscriptions owned by Domain.
 package struct SidebarReadStore: Sendable {
-    private let database: any DatabaseReader
-    package init(database: any DatabaseReader) { self.database = database }
+    private let database: any ReadDatabase
+    package init(database: any ReadDatabase) { self.database = database }
 
     @MainActor
     package func searchRevision() -> StoreObservation<Int> {

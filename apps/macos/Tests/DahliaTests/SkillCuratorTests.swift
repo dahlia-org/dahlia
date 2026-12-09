@@ -13,11 +13,11 @@ import DahliaStorage
     struct SkillCuratorTests {
         private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-        private func setup() throws -> (AgentSkillService, any DatabaseWriter, URL) {
+        private func setup() throws -> (AgentSkillService, any WriteDatabase, URL) {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let root = URL(fileURLWithPath: PiSandbox.realPath(FileManager.default.temporaryDirectory)).appending(path: "curator-\(UUID())")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            return (AgentSkillService(dbQueue: AppDataStore(writer: db)), db, root)
+            return (AgentSkillService(dbQueue: db), db, root)
         }
 
         private func skill(_ name: String) -> String {
@@ -33,7 +33,7 @@ import DahliaStorage
             state: String = "active",
             pinned: Bool = false,
             locked: Bool = false,
-            db: any DatabaseWriter,
+            db: any WriteDatabase,
             root: URL
         ) throws {
             let directory = root.appending(path: name)
@@ -51,7 +51,7 @@ import DahliaStorage
             }
         }
 
-        private func state(_ name: String, _ db: any DatabaseWriter) throws -> String? {
+        private func state(_ name: String, _ db: any WriteDatabase) throws -> String? {
             try db.read { try String.fetchOne($0, sql: "SELECT state FROM agent_skill_states WHERE name=?", arguments: [name]) }
         }
 

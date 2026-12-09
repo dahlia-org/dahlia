@@ -5,7 +5,7 @@ package extension MeetingRepository {
     nonisolated static func screenshotImageData(
         id: UUID,
         workspaceID: UUID,
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider()
     ) async throws -> Data? {
         let exists = try await ScreenshotReadStore(database: dbQueue).contains(id: id, workspaceID: workspaceID)

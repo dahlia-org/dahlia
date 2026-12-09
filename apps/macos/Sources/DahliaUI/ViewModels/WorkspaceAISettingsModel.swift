@@ -60,7 +60,7 @@ package final class WorkspaceAISettingsModel {
     package private(set) var isSwitchingRuntime = false
     package private(set) var errorMessage: String?
 
-    @ObservationIgnored private var dbQueue: AppDataStore?
+    @ObservationIgnored private var dbQueue: (any WriteDatabase)?
     @ObservationIgnored private var workspaceObservation: StoreObservationToken?
     @ObservationIgnored private var isApplying = false
     @ObservationIgnored private var activationGeneration = 0
@@ -147,7 +147,7 @@ package final class WorkspaceAISettingsModel {
         LocalAccountAISettings(provider: localProvider, databricksProfile: databricksProfile)
     }
 
-    package func configure(dbQueue: AppDataStore) {
+    package func configure(dbQueue: any WriteDatabase) {
         self.dbQueue = dbQueue
         observeWorkspace()
         Task { await reloadDatabricksConnections() }
@@ -212,7 +212,7 @@ package final class WorkspaceAISettingsModel {
         }
     }
 
-    package func inheritLocalAccountSettings(from dbQueue: AppDataStore) async throws {
+    package func inheritLocalAccountSettings(from dbQueue: any WriteDatabase) async throws {
         guard !setupPreferences.hasMigratedLocalAccountAISettings else { return }
         let previousWorkspace = try await MeetingRepository(dbQueue: dbQueue).fetchLatestLocalAccountWorkspace()
         isApplying = true
@@ -224,7 +224,7 @@ package final class WorkspaceAISettingsModel {
         setupPreferences.localAccountAISettings = localAccountSettings
     }
 
-    package func inheritAccountInferenceSettings(from dbQueue: AppDataStore) async throws {
+    package func inheritAccountInferenceSettings(from dbQueue: any WriteDatabase) async throws {
         let workspaces = try await WorkspaceReadStore(database: dbQueue).allWorkspacesForSettings()
         // The account's settings come from the workspace opened last.
         guard !setupPreferences.hasSavedLocalInferenceSettings, let workspace = workspaces.first else { return }

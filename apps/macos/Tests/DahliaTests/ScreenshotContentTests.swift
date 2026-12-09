@@ -117,14 +117,14 @@ import DahliaStorage
     }
 
     private struct ScreenshotContentFixture: Sendable {
-        let dbQueue: any DatabaseWriter
+        let dbQueue: any WriteDatabase
         let workspaceId = UUID.v7()
         let meetingId = UUID.v7()
         let screenshotId = UUID.v7()
         let bytes = Data([1, 2, 3, 4, 5, 6])
         let source: ScreenshotRemoteReference
 
-        init(dbQueue: (any DatabaseWriter)? = nil) throws {
+        init(dbQueue: (any WriteDatabase)? = nil) throws {
             self.dbQueue = try dbQueue ?? AppDatabaseManager(path: ":memory:").dbQueue
             source = ScreenshotRemoteReference(
                 origin: "",

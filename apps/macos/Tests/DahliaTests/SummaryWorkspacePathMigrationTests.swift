@@ -50,7 +50,7 @@ import GRDB
         }
 
         private func createV12SummaryDatabase(
-            in dbQueue: any DatabaseWriter,
+            in dbQueue: any WriteDatabase,
             meetingId: UUID,
             createdAt: Date
         ) throws {

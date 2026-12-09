@@ -5,9 +5,9 @@ import GRDB
 
 /// Agent identity and its links to conversations are committed together here.
 package struct AgentDirectoryStore: Sendable {
-    let database: any DatabaseWriter
+    let database: any WriteDatabase
 
-    package init(database: any DatabaseWriter) { self.database = database }
+    package init(database: any WriteDatabase) { self.database = database }
 
     package func all() async throws -> [AgentRecord] {
         try await database.read { try AgentRecord.fetchAll($0) }

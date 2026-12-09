@@ -51,12 +51,12 @@ package struct AgentInboxService: Sendable {
     package static let optionLimit = 5
     package static let dismissalMemory: TimeInterval = 30 * 86400
 
-    let dbQueue: any DatabaseWriter
+    let dbQueue: any WriteDatabase
     /// The agent whose sources, events, Tasks, and Items these methods read and write. Methods that name a Source, Task,
     /// or Item by its ID, and the app's housekeeping, use none.
     package var agentID = ""
 
-    package init(dbQueue: any DatabaseWriter, agentID: String = "") { self.dbQueue = dbQueue
+    package init(dbQueue: any WriteDatabase, agentID: String = "") { self.dbQueue = dbQueue
         self.agentID = agentID
     }
 
@@ -167,7 +167,7 @@ package struct AgentInboxService: Sendable {
         }
     }
 
-    package nonisolated static func intakeContext(threadID: String, in db: any DatabaseReader) -> ChatIntakeContext? {
+    package nonisolated static func intakeContext(threadID: String, in db: any ReadDatabase) -> ChatIntakeContext? {
         try? db.read {
             guard let source = try AgentSourceRecord.fetchOne($0, key: threadID),
                   let agent = try AgentRecord.fetchOne($0, key: source.agentID) else { return nil }

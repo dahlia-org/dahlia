@@ -4,8 +4,8 @@ import Foundation
 import GRDB
 
 package struct ProjectStore: Sendable {
-    private let dbQueue: any DatabaseWriter
-    package init(dbQueue: any DatabaseWriter) { self.dbQueue = dbQueue }
+    private let dbQueue: any WriteDatabase
+    package init(dbQueue: any WriteDatabase) { self.dbQueue = dbQueue }
 
     package struct MeetingMoveCandidate {
         package let meetingId: UUID

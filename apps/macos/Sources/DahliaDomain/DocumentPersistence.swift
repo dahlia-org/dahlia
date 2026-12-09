@@ -99,11 +99,11 @@ package actor DocumentPersistence {
         }
     }
 
-    package let dbQueue: any DatabaseWriter
+    package let dbQueue: any WriteDatabase
     private let core: DocumentCoreWorker
-    package nonisolated var databaseIdentity: ObjectIdentifier { ObjectIdentifier(dbQueue) }
+    package nonisolated var databaseIdentity: ObjectIdentifier { dbQueue.identity }
 
-    package init(dbQueue: any DatabaseWriter, coreScriptURL: URL?) {
+    package init(dbQueue: any WriteDatabase, coreScriptURL: URL?) {
         self.dbQueue = dbQueue
         core = DocumentCoreWorker(scriptURL: coreScriptURL)
     }

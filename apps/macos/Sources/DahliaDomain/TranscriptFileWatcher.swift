@@ -3,12 +3,12 @@ import Foundation
 
 /// `_dahlia/transcripts/` ディレクトリを FSEvents で監視する。
 package final class TranscriptFileWatcher: Sendable {
-    package let dbQueue: AppDataStore
+    package let dbQueue: any WriteDatabase
     private let workspaceURL: URL
     private nonisolated(unsafe) var streamRef: FSEventStreamRef?
     private let callbackQueue = DispatchQueue(label: "com.dahlia.transcript-file-watcher", qos: .utility)
 
-    package init(dbQueue: AppDataStore, workspaceURL: URL) {
+    package init(dbQueue: any WriteDatabase, workspaceURL: URL) {
         self.dbQueue = dbQueue
         self.workspaceURL = workspaceURL
     }

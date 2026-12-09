@@ -331,7 +331,7 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(
@@ -378,7 +378,7 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(
@@ -418,7 +418,7 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: root) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Backup", createdAt: .now, lastOpenedAt: .now)
             try await repository.dbQueue.write { try workspace.insert($0) }
-            let backup = BackupSettingsViewModel(dbQueue: AppDataStore(writer: repository.dbQueue), applicationSupportURL: root)
+            let backup = BackupSettingsViewModel(dbQueue: repository.dbQueue, applicationSupportURL: root)
             backup.selectedWorkspaceIds = [workspace.id]
             var didClose = false
             let modal = BackupCreationModal(

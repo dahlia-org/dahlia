@@ -4,9 +4,9 @@ import Foundation
 import GRDB
 
 package struct SingleAccountDataMigration: Sendable {
-    private let database: any DatabaseWriter
+    private let database: any WriteDatabase
     private static let accountKey = AppAccount.key
-    package init(database: any DatabaseWriter) { self.database = database }
+    package init(database: any WriteDatabase) { self.database = database }
 
     package func sourceConnectionID() throws -> UUID? {
         let row = try database.read { db in

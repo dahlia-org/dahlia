@@ -145,7 +145,7 @@ import DahliaStorage
             let request = try await fixture.prepare(tool)
             let gate = TransactionGate()
             // Stop the writer at BEGIN, before the repository's transaction closure executes.
-            try await fixture.database.dbQueue.writeWithoutTransaction { db in
+            try await fixture.database.dbQueue.writer.writeWithoutTransaction { db in
                 db.trace { event in
                     if case let .statement(statement) = event, statement.sql.hasPrefix("BEGIN IMMEDIATE") { gate.blockOnce() }
                 }

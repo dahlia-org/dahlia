@@ -11,7 +11,7 @@ import Observation
 package final class BatchTranscriptionStore {
     package struct Context {
         package var currentMeetingId: UUID?
-        package var currentDbQueue: AppDataStore?
+        package var currentDbQueue: (any WriteDatabase)?
         package var currentWorkspaceURL: URL?
         package var transcriptionLocale = ""
         package var supportedLocales: [Locale] = []
@@ -21,7 +21,7 @@ package final class BatchTranscriptionStore {
 
         package init(
             currentMeetingId: UUID? = nil,
-            currentDbQueue: AppDataStore? = nil,
+            currentDbQueue: (any WriteDatabase)? = nil,
             currentWorkspaceURL: URL? = nil,
             transcriptionLocale: String = "",
             supportedLocales: [Locale] = [],
@@ -83,7 +83,7 @@ package final class BatchTranscriptionStore {
     }
 
     package var currentMeetingId: UUID? { context().currentMeetingId }
-    package var currentDbQueue: AppDataStore? { context().currentDbQueue }
+    package var currentDbQueue: (any WriteDatabase)? { context().currentDbQueue }
     package var currentWorkspaceURL: URL? { context().currentWorkspaceURL }
     package var transcriptionLocale: String { context().transcriptionLocale }
     package var supportedLocales: [Locale] { context().supportedLocales }
@@ -104,7 +104,7 @@ package final class BatchTranscriptionStore {
 
     package var pendingBatchTranscriptionConfirmation: BatchTranscriptionConfirmation?
 
-    package var recordingProcessingDatabaseQueue: AppDataStore?
+    package var recordingProcessingDatabaseQueue: (any WriteDatabase)?
 
     package var batchSummaryContextsBySessionId: [UUID: BatchSummaryContext] = [:]
 
@@ -171,7 +171,7 @@ package final class BatchTranscriptionStore {
     package var audioRetentionOperationTask: Task<Void, Never>?
 
     package func configureBatchTranscription(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         managedRootURL: URL = BatchAudioStorage.managedRootURL,
         recoverExistingSessions: Bool = true,
         onRecoveryCompleted: (@MainActor @Sendable () async -> Void)? = nil
@@ -198,7 +198,7 @@ package final class BatchTranscriptionStore {
     }
 
     package func makePostRecordingPipeline(
-        dbQueue: AppDataStore,
+        dbQueue: any WriteDatabase,
         coordinator: BatchTranscriptionCoordinator?
     ) -> PostRecordingPipeline {
         PostRecordingPipeline(
@@ -217,7 +217,7 @@ package final class BatchTranscriptionStore {
         )
     }
 
-    package func restoreRecordingProcessing(dbQueue: AppDataStore, includingDismissedSessionID: UUID? = nil) async throws {
+    package func restoreRecordingProcessing(dbQueue: any WriteDatabase, includingDismissedSessionID: UUID? = nil) async throws {
         let pipeline = postRecordingPipeline ?? makePostRecordingPipeline(dbQueue: dbQueue, coordinator: batchTranscriptionCoordinator)
         try await pipeline.recoverOnLaunch(
             excludingJobIDs: Set(summaries.summaryGenerationJobs.map(\.id)),
@@ -232,7 +232,7 @@ package final class BatchTranscriptionStore {
         )
     }
 
-    package func resumeRecoveredProcessing(_ recovery: PostRecordingPipeline.Recovery, dbQueue: AppDataStore) async throws {
+    package func resumeRecoveredProcessing(_ recovery: PostRecordingPipeline.Recovery, dbQueue: any WriteDatabase) async throws {
         let session = recovery.session
         let processing = recovery.processing
         let workspaceURL = recovery.workspaceURL

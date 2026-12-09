@@ -5,7 +5,7 @@ import GRDB
 
 /// Read-only batch eligibility and retry state derived from persisted recording facts.
 package enum BatchTranscriptionReadStore {
-    package static func state(meetingId: UUID, dbQueue: any DatabaseWriter) throws -> (BatchTranscriptionState?, [UUID]) {
+    package static func state(meetingId: UUID, dbQueue: any WriteDatabase) throws -> (BatchTranscriptionState?, [UUID]) {
         try dbQueue.read { db in
             let sessions = try RecordingSessionRecord
                 .filter(Column("meetingId") == meetingId)
@@ -29,7 +29,7 @@ package enum BatchTranscriptionReadStore {
 
     package nonisolated static func fetchEligibleBatchAudioSessionIds(
         meetingId: UUID,
-        dbQueue: any DatabaseWriter
+        dbQueue: any WriteDatabase
     ) throws -> [UUID] {
         try dbQueue.read { db in
             try fetchEligibleBatchAudioSessionIds(meetingId: meetingId, db: db)
@@ -39,7 +39,7 @@ package enum BatchTranscriptionReadStore {
     package nonisolated static func fetchRetryableBatchSessionIds(
         meetingId: UUID,
         state: BatchTranscriptionState?,
-        dbQueue: (any DatabaseWriter)?
+        dbQueue: (any WriteDatabase)?
     ) async throws -> [UUID] {
         guard let dbQueue else { return [] }
         return try await dbQueue.read { db in

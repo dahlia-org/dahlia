@@ -27,11 +27,11 @@ package final class MeetingRepository: Sendable {
     private nonisolated let projectOperations: ProjectOperationsStore
     private nonisolated let workspaceTransfer: WorkspaceTransferStore
     private nonisolated let providerSettings: ProviderAccountSettingsStore
-    nonisolated let dbQueue: any DatabaseWriter
+    nonisolated let dbQueue: any WriteDatabase
     package nonisolated var recordingAudioMetadata: RecordingAudioMetadataStore { RecordingAudioMetadataStore(database: dbQueue) }
-    package nonisolated var databaseIdentity: ObjectIdentifier { ObjectIdentifier(dbQueue) }
+    package nonisolated var databaseIdentity: ObjectIdentifier { dbQueue.identity }
 
-    package nonisolated init(dbQueue: any DatabaseWriter) {
+    package nonisolated init(dbQueue: any WriteDatabase) {
         self.dbQueue = dbQueue
         projectStore = ProjectStore(dbQueue: dbQueue)
         projectOperations = ProjectOperationsStore(dbQueue: dbQueue)

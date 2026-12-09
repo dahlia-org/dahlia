@@ -23,7 +23,7 @@ import GRDB
             )
             viewModel.details.loadMeeting(
                 context.meetingID,
-                dbQueue: AppDataStore(writer: context.manager.dbQueue),
+                dbQueue: context.manager.dbQueue,
                 projectURL: nil,
                 projectId: nil,
                 workspaceURL: context.workspaceURL
@@ -61,7 +61,7 @@ import GRDB
             )
             defer { viewModel.details.clearCurrentMeeting() }
             viewModel.details.loadMeeting(
-                context.meetingID, dbQueue: AppDataStore(writer: context.manager.dbQueue), projectURL: nil, projectId: nil,
+                context.meetingID, dbQueue: context.manager.dbQueue, projectURL: nil, projectId: nil,
                 workspaceURL: context.workspaceURL
             )
             #expect(await pollUntil { viewModel.summaries.currentSummaryDocument?.title == "Original title" })

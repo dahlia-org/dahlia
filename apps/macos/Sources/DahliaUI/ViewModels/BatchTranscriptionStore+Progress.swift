@@ -6,7 +6,7 @@ import Foundation
 import Observation
 
 package extension BatchTranscriptionStore {
-    func refreshBatchTranscriptionState(meetingId: UUID, dbQueue: AppDataStore) throws {
+    func refreshBatchTranscriptionState(meetingId: UUID, dbQueue: any WriteDatabase) throws {
         let (state, retryableSessionIds) = try BatchTranscriptionReadStore.state(meetingId: meetingId, dbQueue: dbQueue)
         guard currentMeetingId == meetingId else { return }
         batchTranscriptionState = state

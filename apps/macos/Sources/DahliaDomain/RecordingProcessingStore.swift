@@ -5,12 +5,12 @@ import GRDB
 
 /// Changes a persisted operation only while its attempt identity is current.
 package struct RecordingProcessingStore: Sendable {
-    let database: DatabaseWriteAccess
-    let reader: DatabaseReadAccess
+    let database: any WriteDatabase
+    let reader: any ReadDatabase
 
-    package init(database: any DatabaseWriter) {
-        self.database = DatabaseWriteAccess(writer: database)
-        self.reader = DatabaseReadAccess(reader: database)
+    package init(database: any WriteDatabase) {
+        self.database = database
+        self.reader = database
     }
 
     package func update(

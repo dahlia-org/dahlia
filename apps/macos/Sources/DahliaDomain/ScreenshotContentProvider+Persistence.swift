@@ -4,7 +4,7 @@ import Foundation
 import GRDB
 
 package extension ScreenshotContentProvider {
-    func persistCapture(_ record: MeetingScreenshotRecord, dbQueue: any DatabaseWriter) async throws {
+    func persistCapture(_ record: MeetingScreenshotRecord, dbQueue: any WriteDatabase) async throws {
         let workspaceId = try await dbQueue.read { db in try Self.workspaceId(meetingId: record.meetingId, in: db) }
         let stored = try await stage(record, dbQueue: dbQueue)
         try await dbQueue.write { db in
@@ -14,7 +14,7 @@ package extension ScreenshotContentProvider {
     }
 
     /// Complete the immutable file before publishing any reference in the domain database.
-    func stage(_ record: MeetingScreenshotRecord, dbQueue: any DatabaseWriter) async throws -> MeetingScreenshotRecord {
+    func stage(_ record: MeetingScreenshotRecord, dbQueue: any WriteDatabase) async throws -> MeetingScreenshotRecord {
         let original: ScreenshotContent = if let bytes = record.imageData {
             ScreenshotContent(data: bytes, mimeType: record.mimeType, variant: .original)
         } else {
@@ -32,7 +32,7 @@ package extension ScreenshotContentProvider {
         return stored
     }
 
-    func prepareOriginals(workspaceId: UUID, dbQueue: any DatabaseWriter, screenshotIds: [UUID]? = nil) async throws {
+    func prepareOriginals(workspaceId: UUID, dbQueue: any WriteDatabase, screenshotIds: [UUID]? = nil) async throws {
         let ids: [UUID] = if let screenshotIds {
             screenshotIds
         } else {
@@ -55,7 +55,7 @@ package extension ScreenshotContentProvider {
         }
     }
 
-    func migrateLegacyImages(workspaceId: UUID, dbQueue: any DatabaseWriter) async throws {
+    func migrateLegacyImages(workspaceId: UUID, dbQueue: any WriteDatabase) async throws {
         let ids = try await dbQueue.read { db in
             try UUID.fetchAll(db, sql: """
             SELECT f.id FROM files f JOIN file_migration_content b ON b.fileId = f.id WHERE f.workspace_id = ?

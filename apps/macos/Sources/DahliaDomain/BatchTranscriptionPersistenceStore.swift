@@ -5,8 +5,8 @@ import GRDB
 
 /// Batch transcript transactions; recognition, queueing, and progress stay in the workflow.
 package struct BatchTranscriptionPersistenceStore: Sendable {
-    let database: any DatabaseWriter
-    package init(database: any DatabaseWriter) { self.database = database }
+    let database: any WriteDatabase
+    package init(database: any WriteDatabase) { self.database = database }
     package var audioMetadata: RecordingAudioMetadataStore { RecordingAudioMetadataStore(database: database) }
 
     package struct Job: Sendable {

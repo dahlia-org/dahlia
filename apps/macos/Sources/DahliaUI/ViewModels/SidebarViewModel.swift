@@ -13,7 +13,7 @@ package final class SidebarViewModel {
 
     package var workspaceReads: WorkspaceReadStore? { dbQueue.map { WorkspaceReadStore(database: $0) } }
 
-    package typealias UnprocessedRecordingDiscarder = @MainActor @Sendable (AppDataStore, UUID, UUID) async throws -> Bool
+    package typealias UnprocessedRecordingDiscarder = @MainActor @Sendable (any WriteDatabase, UUID, UUID) async throws -> Bool
 
     package nonisolated static let meetingPageSize = MeetingListLimits.pageSize
     package nonisolated static let maximumVisibleMeetings = MeetingListLimits.maximumVisible
@@ -100,7 +100,7 @@ package final class SidebarViewModel {
     @ObservationIgnored private let unprocessedRecordingDiscarder: UnprocessedRecordingDiscarder
     @ObservationIgnored private(set) var appDatabase: AppDatabaseManager?
     package var currentWorkspace: WorkspaceRecord? { settings.currentWorkspace }
-    package var dbQueue: AppDataStore? { appDatabase?.dataStore }
+    package var dbQueue: (any WriteDatabase)? { appDatabase?.dataStore }
 
     @ObservationIgnored var meetingRepository: MeetingRepository?
     @ObservationIgnored var projectWorkspaceService: ProjectWorkspaceService?
@@ -261,7 +261,7 @@ package final class SidebarViewModel {
         }
     }
 
-    private func startSearchIndexObservation(dbQueue: AppDataStore) {
+    private func startSearchIndexObservation(dbQueue: any WriteDatabase) {
         searchIndexObservation?.cancel()
         searchIndexRefreshTask?.cancel()
         let observation = SidebarReadStore(database: dbQueue).searchRevision()

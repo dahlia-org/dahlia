@@ -93,7 +93,7 @@ package extension BatchTranscriptionStore {
         sessionId: UUID,
         sessionIds: [UUID],
         meetingId: UUID,
-        dbQueue suppliedDbQueue: AppDataStore? = nil,
+        dbQueue suppliedDbQueue: (any WriteDatabase)? = nil,
         workspaceURL suppliedWorkspaceURL: URL? = nil
     ) {
         let dbQueue = suppliedDbQueue ?? currentDbQueue
@@ -175,7 +175,7 @@ package extension BatchTranscriptionStore {
 
     func makeBatchTranscriptionConfirmationDetails(
         meetingId: UUID,
-        dbQueue: AppDataStore?
+        dbQueue: (any WriteDatabase)?
     ) -> BatchTranscriptionConfirmationDetails {
         guard let dbQueue else {
             return BatchTranscriptionConfirmationDetails(
