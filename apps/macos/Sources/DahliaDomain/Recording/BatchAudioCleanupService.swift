@@ -38,8 +38,22 @@ package enum BatchAudioCleanupService {
     }
 
     struct DeletionFile: Codable, Sendable {
+        struct Ancestor: Codable, Sendable {
+            let url: URL
+            let identity: FileIdentity
+        }
+
         let url: URL
         let identity: FileIdentity
+        let ancestors: [Ancestor]
+
+        func hasRecordedAncestors() throws -> Bool {
+            for ancestor in ancestors {
+                guard let current = try FileIdentity.read(at: ancestor.url) else { return false }
+                guard current == ancestor.identity else { throw RecordingAudioStoreError.invalidPath }
+            }
+            return true
+        }
     }
 
     package static func deletionTargets(
@@ -98,25 +112,40 @@ package enum BatchAudioCleanupService {
     static func planFiles(_ targets: [DeletionTarget]) throws -> [DeletionFile] {
         var files: [DeletionFile] = []
         var seenPaths: Set<String> = []
-        func append(_ url: URL) throws {
+        func append(_ url: URL, ancestors: [DeletionFile.Ancestor]) throws {
             guard seenPaths.insert(url.standardizedFileURL.path).inserted,
                   let identity = try FileIdentity.read(at: url) else { return }
             if identity.isDirectory {
-                for child in try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil).sorted(by: { $0.path < $1.path }) {
-                    try append(child)
+                let childAncestors = ancestors + [.init(url: url, identity: identity)]
+                for name in try FileManager.default.contentsOfDirectory(atPath: url.path).sorted() {
+                    try append(url.appending(path: name), ancestors: childAncestors)
                 }
             }
-            files.append(DeletionFile(url: url, identity: identity))
+            files.append(DeletionFile(url: url, identity: identity, ancestors: ancestors))
         }
         for target in targets {
             guard let finalURL = BatchAudioStorage.safeURL(baseURL: target.baseURL, relativePath: target.relativePath) else {
                 throw RecordingAudioStoreError.invalidPath
             }
             let partialURL = finalURL.deletingPathExtension().appendingPathExtension("partial.caf")
-            try append(finalURL)
-            try append(partialURL)
+            let ancestors = try recordedAncestors(of: finalURL)
+            try append(finalURL, ancestors: ancestors)
+            try append(partialURL, ancestors: ancestors)
         }
         return files
+    }
+
+    private static func recordedAncestors(of file: URL) throws -> [DeletionFile.Ancestor] {
+        var ancestors: [DeletionFile.Ancestor] = []
+        var current = file.deletingLastPathComponent()
+        while true {
+            if let identity = try FileIdentity.read(at: current) {
+                ancestors.append(.init(url: current, identity: identity))
+            }
+            if current.path == "/" { break }
+            current = current.deletingLastPathComponent()
+        }
+        return ancestors.reversed()
     }
 
     static func unlinkFile(_ url: URL) throws {
@@ -132,7 +161,8 @@ package enum BatchAudioCleanupService {
         var firstError: (any Error)?
         for file in files {
             do {
-                guard let identity = try FileIdentity.read(at: file.url) else { continue }
+                guard try file.hasRecordedAncestors(),
+                      let identity = try FileIdentity.read(at: file.url) else { continue }
                 guard identity == file.identity else { throw RecordingAudioStoreError.invalidPath }
                 if identity.isDirectory {
                     // Never remove descendants that appeared or changed after the intent was recorded.

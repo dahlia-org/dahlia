@@ -245,6 +245,49 @@
             #expect(try fixture.journalCount == 1)
         }
 
+        @Test(arguments: ["archive", "nested", "storage", "file-parent"], [false, true])
+        func replayPreservesRelocatedAudioBehindAReplacedAncestor(location: String, symbolicLink: Bool) throws {
+            let fixture = try Fixture()
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let volume = fixture.root.appending(path: "volume")
+            let archive = volume.appending(path: "archive")
+            let nested = archive.appending(path: "nested")
+            try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+            let audio = nested.appending(path: "audio.m4a")
+            try fixture.bytes.write(to: audio)
+            try fixture.interruptExternalCleanup(original: location == "file-parent" ? audio : archive, committed: true)
+            let ancestor: URL
+            let relative: String
+            switch location {
+            case "storage":
+                ancestor = volume
+                relative = "archive/nested/audio.m4a"
+            case "archive":
+                ancestor = archive
+                relative = "nested/audio.m4a"
+            default:
+                ancestor = nested
+                relative = "audio.m4a"
+            }
+            let relocated = fixture.root.appending(path: "relocated")
+            try FileManager.default.moveItem(at: ancestor, to: relocated)
+            if symbolicLink {
+                try FileManager.default.createSymbolicLink(at: ancestor, withDestinationURL: relocated)
+            } else {
+                try FileManager.default.createDirectory(at: audio.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.linkItem(at: relocated.appending(path: relative), to: audio)
+            }
+            fixture.recover()
+            #expect(try Data(contentsOf: relocated.appending(path: relative)) == fixture.bytes)
+            #expect(try Data(contentsOf: audio) == fixture.bytes)
+            #expect(try fixture.journalCount == 1)
+            try FileManager.default.removeItem(at: ancestor)
+            try FileManager.default.moveItem(at: relocated, to: ancestor)
+            fixture.recover()
+            #expect(!FileManager.default.fileExists(atPath: audio.path))
+            #expect(try fixture.journalCount == 0)
+        }
+
         private struct Fixture: Sendable {
             let root: URL
             let database: DatabaseEngine

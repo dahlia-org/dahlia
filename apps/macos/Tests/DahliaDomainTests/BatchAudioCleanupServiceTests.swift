@@ -31,7 +31,7 @@ import Foundation
         }
 
         @Test
-        func planningLeavesOriginalFilesAndDirectoriesUntouched() throws {
+        func planningPreservesOriginalsAndNestedCleanupIsIdempotent() throws {
             let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let archive = root.appending(path: "archive")
@@ -45,6 +45,9 @@ import Foundation
             #expect(files.map(\.url.lastPathComponent) == ["audio.caf", "sources", "archive"])
             #expect(try Data(contentsOf: file) == bytes)
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["archive"])
+            try BatchAudioCleanupService.discardFiles(files)
+            try BatchAudioCleanupService.discardFiles(files)
+            #expect(!FileManager.default.fileExists(atPath: archive.path))
         }
 
         @Test

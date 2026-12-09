@@ -544,5 +544,6 @@ Meetings' audio untouched. Cleanup after a committed deletion is retried on laun
 not turn a completed deletion into failure or prevent the app from opening. Disconnected volumes keep
 their cleanup plans. Automatic cleanup requires a persistent volume UUID and matching file identity;
 if that identity cannot be established, Dahlia retains the audio and plan, so disk space may remain used.
-Archive files are checked individually. Replaced files and contents added while cleanup was pending
+Archive files and their recorded parent paths are checked before removal. If a parent directory has
+been replaced, cleanup leaves its descendants untouched and retains the plan. Replaced files and contents added while cleanup was pending
 are preserved; directories are removed only when empty.
