@@ -377,7 +377,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 起動中の `PreferencesInvalidated` は26件。未設定の空プロファイル1回だけでは通常操作・録音中の頻度を判定できない。文書編集・要約・chat の区間はこの起動では発火しておらず、0 ms と扱わない。
 
-**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と Pi 基盤8ファイルの AI 層移設は完了し、下位層のアプリバンドル探索を禁止した。残る機能整理は継続中。Phase 4 の stdio 修正は下記のとおり先行対応した。Phase 2 の OS プリミティブ移設とバックアップの薄い隔離にも着手した。Phase 2 の永続化 capability・内部 Record 整理、Phase 3・5・6 と残る Phase 4 は未完了であり、この検証表は全計画の完了を意味しない。
+**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と Pi 基盤8ファイルの AI 層移設は完了し、下位層のアプリバンドル探索を禁止した。残る機能整理は継続中。Phase 4 の stdio 修正は下記のとおり先行対応した。Phase 2 の OS プリミティブ移設とバックアップの薄い隔離にも着手した。Phase 2 の永続化 capability と残る共有 Record 整理、Phase 3・5・6 と残る Phase 4 は未完了であり、この検証表は全計画の完了を意味しない。
 
 ---
 
@@ -408,7 +408,7 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 
 ### Phase 2: 永続化ボイラープレート根絶（51 ファイル＆互換ファサード全廃）と内部 Record 閉鎖
 
-**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。Read/Write capability、51 ラッパー撤廃、MeetingRepository 廃止、内部 Record 閉鎖は未完了。
+**一部実装済み**: `KeychainService`・`CredentialStore`・汎用 Preferences 型を `DahliaFoundation/Platform/` に移設した。機能固有のキー一覧と serializer は既存の Domain / AI 所有を維持する。バックアップ実装は `DahliaDomain/Backup/` に隔離し、復元元画像を扱う `ScreenshotFileStore` は復元処理内で初回利用時に一度開いて再利用する。内部専用 Record は現コードで参照を再確認した28型を Storage の定義・GRDB mapping の単一ファイルへ統合した。移設前の定義との完全一致を確認し、保存互換性・schema・文書保存の70 tests / 7 suites が通過した。Read/Write capability、51 ラッパー撤廃、MeetingRepository 廃止と残る共有 Record の整理は未完了。
 
 - **前提条件**:
   - 51 本の `*+AppDataStore.swift` 撤廃、`MeetingRepository` 廃止、内部専用 30 Record の**形状不変移設**はそのまま着手可能。

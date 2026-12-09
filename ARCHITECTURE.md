@@ -63,7 +63,7 @@ Desktop の共有型・レンダラー・日英ローカライズ・同梱 Skill
 
 単一アカウント移行後の旧Piディレクトリと廃止設定は、移行済みデータと競合する内容も含め、旧Application Supportルートの `MigrationArchive/SingleAccount` へ退避してから実行時の場所から除く。退避先はディレクトリ `0700`・設定アーカイブ `0600` とし、Keychainと現在のプロバイダー設定は残す。後片付けの失敗は記録して次の起動で再試行し、移行済みアプリの利用を妨げない。
 
-`DahliaStorage` はRecordのGRDB mapping、検索 tokenizer、FileStore、読み取りと書き込みの capability を所有する。チャットとAgentの共有値は `DahliaFoundation` に置き、DBのprotocol conformance・テーブル名・SQLはStorage側に限定する。
+`DahliaStorage` は共有 Record の GRDB mapping、Storage / Domain 専用 Record の定義と mapping、検索 tokenizer、FileStore、読み取りと書き込みの capability を所有する。Storage / Domain 専用の型は Foundation へ公開しない。チャットとAgentの共有値は `DahliaFoundation` に置き、DBのprotocol conformance・テーブル名・SQLはStorage側に限定する。
 `DahliaDomain` はアプリと Local MCP が共用するデータ操作を所有し、`DahliaMCPServerLib` は MCP の受付・検証・応答と画像描画を担当する。
 MCP adapter は DB 接続を受け取らず、Domain の問い合わせ・変更 API を使う。検索・画像解析ワーカーの起動と停止は
 DB の初期化から分離し、アプリの composition root が所有する。`DahliaAI.BackgroundJobWorker` は解析の並行実行・停止・再試行を、`DahliaDomain.SearchIndexStore` はジョブのリース・取得・解放と索引トランザクションを所有する。ワーカーへ DB 接続を渡さず、画像解析サービスと設定・診断 adapter を注入する。チャット索引は Foundation の文脈コーデックで表示対象本文を取り出す。画像解析結果の `file_text_bodies` への反映と検索 projection の更新は `ScreenshotWriteStore` が同じトランザクションで行い、削除済み・利用不能・stale な画像へ解析結果を書き戻さない。
