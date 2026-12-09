@@ -8,9 +8,7 @@ import Observation
 @MainActor
 package final class AppStartupModel {
     package init() {}
-    package enum Phase: Equatable, Sendable {
-        case preparing, restoring, updating, loadingWorkspaces
-    }
+    package typealias Phase = AppStartupPhase
 
     package enum State: Equatable {
         case working(Phase)
@@ -91,51 +89,6 @@ package final class AppStartupModel {
     package func cancelTermination() {
         isTerminating = false
         if isReady { becomeReady() }
-    }
-
-    @concurrent
-    package static func prepareDatabase(
-        applicationSupportURL: URL = DahliaApplicationSupport.currentDirectoryURL,
-        databaseURL: URL = AppDatabaseManager.databaseURL,
-        preferences: PreferencesStore? = nil,
-        onPhase: @escaping @MainActor @Sendable (Phase) -> Void
-    ) async throws -> (AppDatabaseManager, BackupRestoreStartupOutcome) {
-        do {
-            try BackupService.removeAbandonedTransfers(applicationSupportURL: applicationSupportURL)
-        } catch {
-            AppLogger(category: "Backup").error("Could not remove abandoned backup transfers")
-        }
-        let fileManager = FileManager.default
-        let recoveryURL = databaseURL.deletingLastPathComponent()
-            .appending(path: BackupRestoreStartupProcessor.recoveryFilename)
-        if fileManager.fileExists(atPath: BackupService.pendingRestoreURL(applicationSupportURL: applicationSupportURL).path)
-            || fileManager.fileExists(atPath: recoveryURL.path) {
-            await onPhase(.restoring)
-        }
-        let outcome = BackupRestoreStartupProcessor.applyPendingRestore(
-            applicationSupportURL: applicationSupportURL,
-            databaseURL: databaseURL
-        )
-        if case .completed = outcome {
-            // Restored screenshots may predate local conversion; invalidate only this installation's marker.
-            await preferences?.remove(for: ScreenshotContentProvider.localScreenshotConversionCompletedKey)
-        }
-        // Never create/open a replacement DB while the original still awaits recovery.
-        guard !fileManager.fileExists(atPath: recoveryURL.path) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        await onPhase(.preparing)
-        let existed = fileManager.fileExists(atPath: databaseURL.path)
-        let onMigration: @Sendable () -> Void = {
-            guard existed else { return }
-            Task { @MainActor in onPhase(.updating) }
-        }
-        let database = if databaseURL == AppDatabaseManager.databaseURL {
-            try AppDatabaseManager(onMigration: onMigration)
-        } else {
-            try AppDatabaseManager(path: databaseURL.path, usesDatabasePool: true, onMigration: onMigration)
-        }
-        return (database, outcome)
     }
 
     package static func restoreWarning(_ outcome: BackupRestoreStartupOutcome) -> String? {

@@ -2,7 +2,7 @@
 
 - **対象**: GA リリース済みの Swift 製 macOS デスクトップアプリ（`apps/macos/Sources` 配下の 13 ターゲット、`Tools/SearchRankingBenchmark`、および `PiExtension` / `packages/ui` との接続境界）。Server / Private Web / Electron alpha / Desktop v2 は対象外（共有契約の境界のみ扱う）。
 - **役割**: 既存実装の維持や改修コストを前提にしないゼロベースのアーキテクチャレビュー結果と、別担当の実装者へ引き渡すための目標アーキテクチャ・データ保護契約・計測駆動のパフォーマンス改善設計・段階的移行計画。
-- **状態**: 実装中（Phase 0 のデータ保護・非同期化・ローカル計測）（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
+- **状態**: 実装中（Phase 0 の修正・計測、Phase 1 の DB 起動責務移設済み）（2026-12-09 時点、基準コミット: `9a0fb7513` / PR #956 マージ直後）。
 - **先行計画との関係**: [2026-12-08 デスクトップアプリ再構築計画](2026-12-08-desktop-architecture-review-plan.md)（PR #956）は、単一ターゲット `Dahlia` を 14 の SwiftPM ターゲットへ分離する「第 1 次分割」を完遂した。本計画はその成果を既成事実として追認せず、**現在のコードベース（`apps/macos/Sources` 1,619 `.swift` ファイル / 171,668 行）をゼロベースで再診断し、「シンプルさ（保守性）」「実測に基づく動作速度・応答性（パフォーマンス）」「リリース済みユーザーデータ保護」の 3 軸で洗練させる再設計プラン**である。
 
 ### 設計を貫く 4 つの基本方針（ユーザー合意・必須制約）
@@ -357,21 +357,36 @@ Phase 6 (DahliaTests 445ファイル層別移設[移動専用コミット] + che
 | account 行の収束処理 | `SingleAccountMoveRows` |
 | 設定 revision の無効化頻度 | `PreferencesInvalidated` event |
 | JSC と document-core script 初期化 | `DocumentCoreInitialization` |
-| 対話受付全体 / actor 入場後の準備 | `ChatTurnAdmission` / `ChatTurnPreparation`（両者の差で入場待ちを調べる） |
+| 対話受付全体 / actor 入場後の準備 | `ChatTurnAdmission` / `ChatTurnPreparation`（差には actor 入場待ちと呼出元への復帰待ちが含まれる） |
 
-**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1〜6 は未着手であり、この検証表は全計画の完了を意味しない。
+署名済み Debug app を `run-dev.sh` で起動し、Time Profiler + os_signpost で1回計測した。プロファイルはこの作業ツリー専用 `.dahlia` で、Workspace / provider は未設定。ビルド・署名時間を以下の区間時間へ含めていない。`AppStartup` はアプリ内の起動処理であり、process launch から描画完了までの cold start 総時間ではない。
+
+| 区間 | 時間 |
+| --- | ---: |
+| AppStartup | 365.474 ms |
+| PrepareAppDatabase | 287.213 ms |
+| SingleAccountMoveRows | 1.151 ms |
+| InitializeServices | 13.822 ms |
+| ActivateGoogleAccounts / ActivateCalendarProviders | 2.868 / 0.559 ms |
+| CompactScreenshotStorage / ConfigureImageProvider | 0.179 / 1.693 ms |
+| ConfigureChatHistory / ConfigureRuntimeContext | 1.015 / 0.085 ms |
+| StartSearchIndexer / ConfigureWorkspaces | 0.260 / 1.031 ms |
+
+起動中の `PreferencesInvalidated` は26件。未設定の空プロファイル1回だけでは通常操作・録音中の頻度を判定できない。文書編集・要約・chat の区間はこの起動では発火しておらず、0 ms と扱わない。
+
+**未完了**: 実際の録音・要約・Always-on 負荷下の計測、clean / incremental build の層別比較、署名済み実機の各機能検証。計測未了の起動後ろ倒し、account 移行スキップ、設定通知粒度変更、DocumentPersistence 共有、actor 分割はまだ採用していない。Phase 1 は DB 起動準備を実行ターゲットへ移設済み（起動・復元の33 tests / 4 suites 通過）。共有の起動段階は Foundation の値型とし、`PreparedAppDatabase` は UI を import しない。ResourceLocator と非 UI サービス移設は未完了。Phase 2〜6 は未着手であり、この検証表は全計画の完了を意味しない。
 
 ---
 
 ### Phase 1: `ResourceLocator` 導入・純粋非 UI 38 ファイル回収・計測に基づく起動最適化
 
 - **目的**: ターゲットを増やさずに `DahliaUI` からの 2 つの逆依存を断ち、純粋非 UI サービスを既存の下位ターゲットへ戻す。Phase 0 の実測に基づき安全な範囲で起動を高速化する。
-- **具体的な変更（順序厳守）**:
-  1. **Step 1（最先）: `ResourceLocator` 導入と `Bundle.appModule` 撤去**:
+- **具体的な変更（Pi 関連の移設は ResourceLocator 導入後）**:
+  1. **Step 1: DB 起動逆依存の解消**:
+     - `AppStartupModel.prepareDatabase` の実体を実行ターゲット `Dahlia`（`PreparedAppDatabase`）または `DahliaDomain` へ移し、`AppStartupModel` は起動状態を表示するだけの薄い UI モデルにする。
+  2. **Step 2: `ResourceLocator` 導入と `Bundle.appModule` 撤去**:
      - `DahliaFoundation` に `ResourceLocator`（`Dahlia_Dahlia.bundle` 内の `Resources`, `AgentSkills`, `PiExtension` を解決）を定義し、実行ターゲット `Dahlia` から注入する。
      - `DahliaUI/Utilities/Bundle+AppModule.swift` の 5 階層探索ハックを削除する（これが `PiBundle` 移設の必須前提）。
-  2. **Step 2: DB 起動逆依存の解消**:
-     - `AppStartupModel.prepareDatabase` の実体を実行ターゲット `Dahlia`（`PreparedAppDatabase`）または `DahliaDomain` へ移し、`AppStartupModel` は起動状態を表示するだけの薄い UI モデルにする。
   3. **Step 3: `DahliaUI/Services` の純粋非 UI 38 ファイル移設（移動コミットと微調整コミットを分離）**:
      - `PiInstaller`, `PiSandbox`, `PiBundle`, `PiPackageService`, `OmnigentService`, `HermesLearning`, `AgentLearningServiceFactory`, `PiProviderConfiguration+Resources`, `AgentAutoReviewSettings+Resources` 等 → `DahliaAI`
      - `TranscriptTranslationService`, `MeetingPersistenceService` の永続化本体（`TranscriptStore` 更新コールバックを呼び出し側へ戻す） → `DahliaRecordingWorkflow`

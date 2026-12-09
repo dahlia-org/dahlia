@@ -261,7 +261,7 @@ import os
             try FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data("invalid restore request".utf8).write(to: marker)
             var phases: [AppStartupModel.Phase] = []
-            let (db, outcome) = try await AppStartupModel.prepareDatabase(
+            let (db, outcome) = try await PreparedAppDatabase.prepareDatabase(
                 applicationSupportURL: directory, databaseURL: url
             ) { phases.append($0) }
             #expect(phases == [.restoring, .preparing])
@@ -277,7 +277,7 @@ import os
             defer { try? FileManager.default.removeItem(at: directory) }
             let url = directory.appending(path: "dahlia.sqlite")
             for _ in 0 ..< 2 {
-                let (db, outcome) = try await AppStartupModel.prepareDatabase(
+                let (db, outcome) = try await PreparedAppDatabase.prepareDatabase(
                     applicationSupportURL: directory,
                     databaseURL: url
                 ) { phase in

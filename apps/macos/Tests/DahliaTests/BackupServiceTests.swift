@@ -49,7 +49,7 @@ import GRDB
             try database.close()
 
             // Simulate process death: no model dismissal or transfer cleanup runs before launch.
-            let (reopened, outcome) = try await AppStartupModel.prepareDatabase(
+            let (reopened, outcome) = try await PreparedAppDatabase.prepareDatabase(
                 applicationSupportURL: root, databaseURL: databaseURL, preferences: settings.settings.preferences, onPhase: { _ in }
             )
             defer { try? reopened.close() }
