@@ -11,7 +11,7 @@ public final class ScreenshotFileStore: Sendable {
         ScreenshotStorageLocation.originalFileURL(reference: reference)
     }
 
-    private let directory: URL
+    package let directory: URL
     private let index: DatabaseQueue
     private let readOnly: Bool
 

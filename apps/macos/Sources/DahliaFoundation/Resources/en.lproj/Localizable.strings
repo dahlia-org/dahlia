@@ -2458,3 +2458,14 @@
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again.";
 
 "Agent settings changed. Please try again." = "Agent settings changed. Please try again.";
+
+"Edit Screenshot Crop" = "Edit Screenshot Crop";
+"Use Entire Image" = "Use Entire Image";
+"Drag the corners to resize, or drag inside to move. Use the arrow keys when a handle is focused." = "Drag the corners to resize, or drag inside to move. Use the arrow keys when a handle is focused.";
+"The original image is preserved." = "The original image is preserved.";
+"Crop selection" = "Crop selection";
+"Top-left crop corner" = "Top-left crop corner";
+"Top-right crop corner" = "Top-right crop corner";
+"Bottom-left crop corner" = "Bottom-left crop corner";
+"Bottom-right crop corner" = "Bottom-right crop corner";
+"Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again.";

@@ -48,7 +48,7 @@ package final class ScreenshotCaptureStore {
     }
 
     private let settings: AppSettings
-    private let screenshotImageLoader: ScreenshotImageLoader
+    let screenshotImageLoader: ScreenshotImageLoader
     private let automaticScreenshotCaptureControl: AutomaticScreenshotCaptureControl
     private let readContext: @MainActor () -> Context?
     private let reportError: @MainActor (String?, UUID?) -> Void
@@ -73,9 +73,9 @@ package final class ScreenshotCaptureStore {
     private var isListening: Bool { readContext()?.isListening == true }
     private var isRecordingStartPending: Bool { readContext()?.isRecordingStartPending == true }
     private var isSummaryGenerating: Bool { readContext()?.isSummaryGenerating == true }
-    private var currentMeetingId: UUID? { readContext()?.displayedMeetingID }
+    var currentMeetingId: UUID? { readContext()?.displayedMeetingID }
     private var activeMeetingIdForSessionControls: UUID? { readContext()?.activeMeetingID }
-    private var currentDbQueue: (any WriteDatabase)? { readContext()?.displayedDatabase }
+    var currentDbQueue: (any WriteDatabase)? { readContext()?.displayedDatabase }
     private var activeDbQueueForSessionControls: (any WriteDatabase)? { readContext()?.activeDatabase }
     private var currentWorkspaceURL: URL? { readContext()?.workspaceURL }
     private func setErrorMessage(_ message: String?, meetingId: UUID?) { reportError(message, meetingId) }

@@ -288,7 +288,7 @@ import GRDB
                     let result = try await WorkspaceSummaryExportService.exportSummary(.init(
                         workspaceURL: fixture.primaryWorkspaceURL, workspaceID: fixture.primaryWorkspaceID,
                         meetingID: fixture.firstMeetingID, dbQueue: fixture.manager.dbQueue, document: edited,
-                        summaryFileName: "cropped.md", summaryMarkdown: "![](<\(croppedURL.absoluteString)>)",
+                        summaryFileName: "cropped.md",
                         isAlreadyPersisted: true
                     ), contentProvider: provider)
                     #expect(result?.fileURL == markdownURL)
@@ -307,15 +307,23 @@ import GRDB
                 #expect(try Data(contentsOf: markdownURL) == previousContents)
                 #expect(try fixture.storedDocument(meetingID: fixture.firstMeetingID) == originalDocument)
             } else {
-                for title in ["First crop", "Rebuilt crop"] {
+                for (title, updatedCrop) in [("First crop", crop), ("Reset crop", nil), ("Rebuilt crop", crop)] {
                     var edited = document
                     edited.title = title
+                    let current = try #require(await fixture.manager.dbQueue.read {
+                        try MeetingScreenshotRecord.fetchOne($0, key: fixture.firstScreenshotID)
+                    })
+                    _ = try await ScreenshotWriteStore(database: fixture.manager.dbQueue).updateCrop(of: current, to: updatedCrop)
                     try await export(edited)
-                    #expect(try String(contentsOf: markdownURL, encoding: .utf8).contains(croppedURL.absoluteString))
-                    let size = try #require(ImageEncoder.pixelSize(of: Data(contentsOf: croppedURL)))
-                    #expect(size.width == 8 && size.height == 8)
+                    let expectedURL = directory.appending(path: source.cacheKey(variant: updatedCrop == nil ? .original : .cropped))
+                    let unexpectedURL = directory.appending(path: source.cacheKey(variant: updatedCrop == nil ? .cropped : .original))
+                    let markdown = try String(contentsOf: markdownURL, encoding: .utf8)
+                    #expect(markdown.contains(expectedURL.absoluteString))
+                    #expect(!markdown.contains(unexpectedURL.absoluteString))
+                    let size = try #require(ImageEncoder.pixelSize(of: Data(contentsOf: expectedURL)))
+                    #expect(size.width == (updatedCrop == nil ? 16 : 8) && size.height == 8)
                     #expect(try files.read(source, variant: .original)?.data == bytes)
-                    try FileManager.default.removeItem(at: croppedURL)
+                    if updatedCrop != nil { try FileManager.default.removeItem(at: croppedURL) }
                 }
             }
         }

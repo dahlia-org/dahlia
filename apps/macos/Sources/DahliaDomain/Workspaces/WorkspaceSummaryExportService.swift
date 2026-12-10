@@ -12,7 +12,6 @@ package enum WorkspaceSummaryExportService {
         package let dbQueue: any WriteDatabase
         package let document: SummaryDocument
         package let summaryFileName: String
-        package let summaryMarkdown: String
         package var isAlreadyPersisted = false
         package var previousWorkspaceRelativePath: String?
         package var previousWorkspaceID: UUID?
@@ -24,7 +23,6 @@ package enum WorkspaceSummaryExportService {
             dbQueue: any WriteDatabase,
             document: SummaryDocument,
             summaryFileName: String,
-            summaryMarkdown: String,
             isAlreadyPersisted: Bool = false,
             previousWorkspaceRelativePath: String? = nil,
             previousWorkspaceID: UUID? = nil
@@ -35,7 +33,6 @@ package enum WorkspaceSummaryExportService {
             self.dbQueue = dbQueue
             self.document = document
             self.summaryFileName = summaryFileName
-            self.summaryMarkdown = summaryMarkdown
             self.isAlreadyPersisted = isAlreadyPersisted
             self.previousWorkspaceRelativePath = previousWorkspaceRelativePath
             self.previousWorkspaceID = previousWorkspaceID
@@ -193,17 +190,14 @@ package enum WorkspaceSummaryExportService {
         _ request: LockedSummaryExportRequest,
         contentProvider: ScreenshotContentProvider = ScreenshotContentProvider()
     ) async throws -> LockedSummaryExportResult? {
-        // Saved-result recovery skips AI input preparation, so generate referenced crops before publishing Markdown.
-        let croppedScreenshots = try await request.dbQueue.read { db -> [MeetingScreenshotRecord] in
-            guard try MeetingRecord.fetchOne(db, key: request.meetingID)?.workspaceId == request.workspaceID else { return [] }
-            return try MeetingScreenshotRecord
-                .filter(Column("meetingId") == request.meetingID)
-                .filter(request.document.referencedScreenshotIds.contains(Column("id")))
-                .select(sql: MeetingScreenshotRecord.metadataSelection)
-                .fetchAll(db)
-                .filter { $0.cropRect?.validated != nil }
+        // Generation may predate a crop edit; prepare images and render links from the same current snapshot.
+        let screenshots = try await request.dbQueue.read { try referencedScreenshots(for: request, in: $0) }
+        let screenshotDirectory: URL? = if screenshots.isEmpty {
+            nil
+        } else {
+            try await contentProvider.fileStore(for: request.dbQueue).directory
         }
-        for screenshot in croppedScreenshots {
+        for screenshot in screenshots where screenshot.cropRect?.validated != nil {
             try Task.checkCancellation()
             _ = try await contentProvider.content(id: screenshot.id, dbQueue: request.dbQueue)
         }
@@ -222,6 +216,13 @@ package enum WorkspaceSummaryExportService {
                     type: .workspace,
                     in: db
                 )?.workspaceRelativePath
+                let currentScreenshots = try referencedScreenshots(for: request, in: db)
+                guard screenshots.count == currentScreenshots.count,
+                      zip(screenshots, currentScreenshots).allSatisfy({ prepared, current in
+                          prepared.id == current.id && prepared.originalFileId == current.originalFileId
+                              && prepared.contentHash == current.contentHash && prepared.cropRect == current.cropRect
+                              && prepared.localReference == current.localReference && prepared.remoteReference == current.remoteReference
+                      }) else { throw TextContentError.changed }
                 return (meeting, project, storedPath)
             }
             guard let meeting = latest.0,
@@ -255,7 +256,7 @@ package enum WorkspaceSummaryExportService {
             )
             _ = try writeSummaryFile(
                 fileURL: fileURL,
-                markdown: request.summaryMarkdown
+                markdown: renderMarkdown(document: request.document, meeting: meeting, screenshots: screenshots, directory: screenshotDirectory)
             )
             if let relativePath = WorkspaceSummaryFileLocator.relativePath(
                 for: fileURL,
@@ -269,6 +270,34 @@ package enum WorkspaceSummaryExportService {
             }
             return LockedSummaryExportResult(fileURL: fileURL, projectName: projectName)
         }
+    }
+
+    private static func renderMarkdown(
+        document: SummaryDocument, meeting: MeetingRecord, screenshots: [MeetingScreenshotRecord], directory: URL?
+    ) -> String {
+        let urls: [UUID: URL] = Dictionary(uniqueKeysWithValues: screenshots.compactMap { screenshot in
+            guard let directory,
+                  let reference = screenshot.localReference ?? screenshot.remoteReference,
+                  let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8)),
+                  source.fileId == screenshot.originalFileId else { return nil }
+            let variant: ScreenshotVariant = screenshot.cropRect?.validated == nil ? .original : .cropped
+            return (screenshot.id, directory.appending(path: source.cacheKey(variant: variant)))
+        })
+        return ObsidianMarkdownSummaryRenderer.render(
+            document: document,
+            context: SummaryMarkdownRenderContext(meetingId: meeting.id, createdAt: meeting.effectiveRecordingStartedAt, screenshotURLs: urls),
+            actionItemsHeading: L10n.actionItems
+        ).markdown
+    }
+
+    private static func referencedScreenshots(for request: LockedSummaryExportRequest, in db: Database) throws -> [MeetingScreenshotRecord] {
+        guard try MeetingRecord.fetchOne(db, key: request.meetingID)?.workspaceId == request.workspaceID else { return [] }
+        return try MeetingScreenshotRecord
+            .filter(Column("meetingId") == request.meetingID)
+            .filter(request.document.referencedScreenshotIds.contains(Column("id")))
+            .select(sql: MeetingScreenshotRecord.metadataSelection)
+            .order(Column("id"))
+            .fetchAll(db)
     }
 
     @concurrent

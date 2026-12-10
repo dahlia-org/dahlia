@@ -2458,3 +2458,14 @@
 "Could not start recording “%@”. Finish the current recording or enable an audio source, then try again." = "「%@」の録音を開始できませんでした。現在の録音を終了するか、音声ソースを有効にしてから、もう一度お試しください。";
 
 "Agent settings changed. Please try again." = "エージェントの設定が変更されました。もう一度お試しください。";
+
+"Edit Screenshot Crop" = "切り抜き範囲を編集";
+"Use Entire Image" = "画像全体を使用";
+"Drag the corners to resize, or drag inside to move. Use the arrow keys when a handle is focused." = "四隅をドラッグして範囲を調整し、内側をドラッグして移動できます。フォーカス中は矢印キーでも操作できます。";
+"The original image is preserved." = "原画像はそのまま保持されます。";
+"Crop selection" = "切り抜き範囲";
+"Top-left crop corner" = "切り抜き範囲の左上";
+"Top-right crop corner" = "切り抜き範囲の右上";
+"Bottom-left crop corner" = "切り抜き範囲の左下";
+"Bottom-right crop corner" = "切り抜き範囲の右下";
+"Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "切り抜き範囲を保存できませんでした。画像が更新されたか、利用できなくなった可能性があります。開き直してお試しください。";

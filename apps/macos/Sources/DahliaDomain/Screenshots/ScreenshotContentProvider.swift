@@ -81,10 +81,11 @@ package actor ScreenshotContentProvider {
     package func content(
         id: UUID,
         variant: ScreenshotVariant = .original,
+        applyingCrop: Bool = true,
         dbQueue: (any WriteDatabase)? = nil
     ) async throws -> ScreenshotContent {
         guard let dbQueue = dbQueue ?? database else { throw ScreenshotContentError.unavailable }
-        return try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: true, applyingCrop: true) { db in
+        return try await fileContent(variant: variant, dbQueue: dbQueue, recordAccess: true, applyingCrop: applyingCrop) { db in
             guard let record = try MeetingScreenshotRecord.fetchOne(db, key: id) else { throw ScreenshotContentError.deleted }
             return record.originalFileId
         }

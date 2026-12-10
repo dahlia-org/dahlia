@@ -38,8 +38,8 @@ extension SearchIndexStore {
         }
     }
 
-    package func storeScreenshotAnalyses(_ results: [ScreenshotAnalysis], generation: Int) async throws {
-        try await ScreenshotWriteStore(database: dbQueue).storeAnalyses(results, generation: generation)
+    package func storeScreenshotAnalyses(_ results: [ScreenshotAnalysis], generation: Int, job: SearchIndexJob? = nil) async throws {
+        try await ScreenshotWriteStore(database: dbQueue).storeAnalyses(results, generation: generation, job: job)
     }
 
     func indexMeeting(

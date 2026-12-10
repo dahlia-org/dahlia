@@ -127,7 +127,7 @@ import DahliaStorage
             let exported = try #require(try await WorkspaceSummaryExportService.exportSummary(.init(
                 workspaceURL: workspace, workspaceID: ArchitectureGoldenFixture.workspaceID,
                 meetingID: ArchitectureGoldenFixture.meetingID, dbQueue: writer, document: document,
-                summaryFileName: markdown.fileName, summaryMarkdown: markdown.markdown
+                summaryFileName: markdown.fileName
             )))
             let detail = try store.meeting(id: ArchitectureGoldenFixture.meetingID)
             #expect(detail.meeting.name == document.title)
