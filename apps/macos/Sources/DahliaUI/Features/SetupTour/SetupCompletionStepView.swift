@@ -65,9 +65,9 @@ package struct SetupCompletionStepView: View {
         }
         .formStyle(.grouped)
         .frame(height: 440)
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            permissionModel.refresh()
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await permissionModel.refresh()
         }
     }
 

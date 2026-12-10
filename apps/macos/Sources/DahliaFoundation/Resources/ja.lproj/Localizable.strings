@@ -509,7 +509,7 @@
 "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time." = "Dahlia が使用する macOS の権限を確認します。それぞれ異なる機能を制御し、いつでも変更できます。";
 "permissions.systemAudio.title" = "システムオーディオ録音";
 "permissions.systemAudio.description" = "画面収録を使わずに、スピーカーや会議アプリの音声を取得して文字起こしできます。";
-"permissions.systemAudio.footer" = "システム音声の録音開始時に macOS から許可が求められます。システム設定の「システムオーディオ録音のみ」でも管理できます。";
+"permissions.systemAudio.footer" = "システム音声の録音開始時に macOS から許可が求められます。システム設定の「システムオーディオ録音のみ」でも管理できます。権限を変更しても表示が変わらない場合は、録音を終えてから Dahlia を終了して開き直してください。";
 "permissions.systemAudio.reviewGuidance" = "macOS ではシステムオーディオ録音の現在の許可状態を取得できません。会議アプリの音声が録音されない場合はシステム設定で確認してください。";
 "permissions.systemAudio.deniedGuidance" = "システム設定の「画面収録とシステムオーディオ録音」（システムオーディオ録音のみ）で Dahlia を有効にしてください。";
 "permissions.screenRecording.title" = "画面収録（スクリーンショット）";

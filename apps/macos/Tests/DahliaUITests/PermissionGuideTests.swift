@@ -1,4 +1,5 @@
 @testable import DahliaUI
+import Foundation
 
 #if canImport(Testing)
     import Testing
@@ -6,7 +7,7 @@
     @MainActor
     struct PermissionGuideTests {
         @Test
-        func refreshReadsEveryPermissionStatus() {
+        func refreshReadsEveryPermissionStatus() async {
             let provider = StubAppPermissionProvider(statuses: [
                 .systemAudio: .requiresReview,
                 .screenRecording: .granted,
@@ -15,13 +16,16 @@
             ])
             let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
 
-            model.refresh()
+            #expect(provider.statusRequests.isEmpty)
+            #expect(model.status(for: .systemAudio) == .requiresReview)
+            await model.refresh()
 
             #expect(model.status(for: .systemAudio) == .requiresReview)
             #expect(model.status(for: .screenRecording) == .granted)
             #expect(model.status(for: .microphone) == .denied)
             #expect(model.status(for: .calendar) == .restricted)
-            #expect(provider.statusRequests == AppPermission.allCases + AppPermission.allCases)
+            #expect(Set(provider.statusRequests) == Set(AppPermission.allCases))
+            #expect(provider.statusRequests.count == AppPermission.allCases.count)
         }
 
         @Test
@@ -59,9 +63,74 @@
                 requestScreenCapture: { false }
             )
 
-            #expect(provider.status(for: .screenRecording) == .requiresReview)
+            #expect(await provider.status(for: .screenRecording) == .requiresReview)
             #expect(await provider.request(.screenRecording) == .denied)
-            #expect(provider.status(for: .screenRecording) == .denied)
+            #expect(await provider.status(for: .screenRecording) == .denied)
+        }
+
+        @Test
+        func systemAudioStatusFollowsTCCPreflight() async {
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 0) == .granted)
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 1) == .denied)
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 2) == .notDetermined)
+
+            let provider = SystemAppPermissionProvider(preflightSystemAudio: {
+                #expect(!Thread.isMainThread)
+                return .granted
+            })
+            #expect(await provider.status(for: .systemAudio) == .granted)
+            #expect(await provider.request(.systemAudio) == .granted)
+        }
+
+        @Test(arguments: [false, true])
+        func suspendedRefreshCannotPublishAfterReplacementOrCancellation(cancel: Bool) async throws {
+            let provider = PendingSystemAudioProvider()
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            var started = provider.started.makeAsyncIterator()
+            let oldRefresh = Task { await model.refresh() }
+            await started.next()
+
+            // MainActor stays available while the permission read is pending.
+            #expect(model.status(for: .systemAudio) == .requiresReview)
+            #expect(model.status(for: .microphone) == .granted)
+            #expect(model.status(for: .screenRecording) == .granted)
+            #expect(model.status(for: .calendar) == .granted)
+            if cancel {
+                oldRefresh.cancel()
+            } else {
+                let newRefresh = Task { await model.refresh() }
+                await started.next()
+                try #require(provider.pending.count == 2)
+                provider.pending.removeLast().resume(returning: .granted)
+                await newRefresh.value
+            }
+
+            try #require(provider.pending.count == 1)
+            provider.pending.removeFirst().resume(returning: .denied)
+            await oldRefresh.value
+
+            #expect(model.status(for: .systemAudio) == (cancel ? .requiresReview : .granted))
+        }
+
+        @Test
+        func pendingRefreshCannotReplaceAPermissionRequest() async throws {
+            let provider = PendingSystemAudioProvider(microphoneStatus: .notDetermined)
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            var started = provider.started.makeAsyncIterator()
+            let refresh = Task { await model.refresh() }
+            await started.next()
+
+            let request = Task { await model.performPrimaryAction(for: .microphone) }
+            await started.next()
+            try #require(provider.pending.count == 2)
+            provider.pending.removeLast().resume(returning: .granted)
+            await request.value
+            try #require(provider.pending.count == 1)
+            provider.pending.removeFirst().resume(returning: .denied)
+            await refresh.value
+
+            #expect(model.status(for: .microphone) == .granted)
+            #expect(model.status(for: .systemAudio) == .granted)
         }
 
         @Test
@@ -69,7 +138,7 @@
             let provider = StubAppPermissionProvider(statuses: [.calendar: .denied])
             let opener = StubSystemSettingsOpener()
             let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
-            model.refresh()
+            await model.refresh()
 
             await model.performPrimaryAction(for: .calendar)
 
@@ -119,6 +188,33 @@
     }
 
     @MainActor
+    private final class PendingSystemAudioProvider: AppPermissionProviding {
+        let started: AsyncStream<Void>
+        private let events: AsyncStream<Void>.Continuation
+        var pending: [CheckedContinuation<AppPermissionStatus, Never>] = []
+        private var microphoneStatus: AppPermissionStatus
+
+        init(microphoneStatus: AppPermissionStatus = .granted) {
+            (started, events) = AsyncStream.makeStream()
+            self.microphoneStatus = microphoneStatus
+        }
+
+        func status(for permission: AppPermission) async -> AppPermissionStatus {
+            if permission == .microphone { return microphoneStatus }
+            guard permission == .systemAudio else { return .granted }
+            return await withCheckedContinuation {
+                pending.append($0)
+                events.yield(())
+            }
+        }
+
+        func request(_ permission: AppPermission) async -> AppPermissionStatus {
+            if permission == .microphone { microphoneStatus = .granted }
+            return .granted
+        }
+    }
+
+    @MainActor
     private final class StubAppPermissionProvider: AppPermissionProviding {
         var statuses: [AppPermission: AppPermissionStatus]
         var requestedStatuses: [AppPermission: AppPermissionStatus]
@@ -140,7 +236,9 @@
 
         func request(_ permission: AppPermission) async -> AppPermissionStatus {
             permissionRequests.append(permission)
-            return requestedStatuses[permission] ?? .denied
+            let result = requestedStatuses[permission] ?? .denied
+            statuses[permission] = result
+            return result
         }
     }
 

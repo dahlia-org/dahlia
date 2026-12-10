@@ -17,6 +17,7 @@ suites=(
     MeetingEditQueueTests                 # failed snapshots retry without overwriting newer edits
     AgentLearningTests                  # bounded settings previews preserve the complete learning ledger
     AgentSkillSettingsTests             # skill path resolution never blocks MainActor
+    PermissionGuideTests                # permission queries stay off MainActor and reject stale refreshes
     UserProfileTests                    # profile editor rejects stale and cancelled file reads
     TranscriptionBackpressureTests         # bounded durable admission resumes without losing accepted events
     TranscriptionEventPipelineTests       # the UI lane never gates audio acceptance or durable persistence
