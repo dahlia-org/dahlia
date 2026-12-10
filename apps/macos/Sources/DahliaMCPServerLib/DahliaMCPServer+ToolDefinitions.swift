@@ -113,7 +113,7 @@ extension DahliaMCPServer {
                             "captured_at": ["type": "string", "format": "date-time"],
                             "elapsed_seconds": ["type": "number", "minimum": 0],
                             "timestamp": ["type": "string", "pattern": "^[0-9]{2,}:[0-9]{2}:[0-9]{2}$"],
-                            "mime_type": ["type": "string"],
+                            "mime_type": MCPScreenshotSchemas.mimeType,
                             "detected_text": [
                                 "type": "string",
                                 "description": "Excerpt of the detected text around the first match, or its beginning without a query.",

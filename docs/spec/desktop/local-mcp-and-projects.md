@@ -10,7 +10,7 @@
 
 発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary と Calendar 参加者のスナップショット（`get_meetings` の `attendees`。予定がなければ省略し、一覧には含めない）、原文 transcript のページング、保存済み screenshot（クロップ座標があれば透過的に適用）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas`・`get_meeting_canvas_image`（描いた画像）と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。内蔵 AI 専用のスライド機能は `list_slides`・`get_slides`・`get_slides_image`（描いた画像）と、`--write` のときの `update_slides` で読み書きする（[スライド](slides.md)）。外部 MCP クライアントにはスライドの tool・専用 skill・関連 resource を公開せず、直接指定も拒否する。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
 
-スクリーンショットの `file_path` は切り抜き前の原本、`crop_rect` は左上原点の正規化座標を示す。画像応答は切り抜き済みであり、座標を再適用しない。保存契約は [画像](../shared/sync.md#画像の-variant-と保存形式) に従う。
+スクリーンショットの `file_path` は切り抜き前の原本、`crop_rect` は左上原点の正規化座標を示す。画像応答は切り抜き済みであり、座標を再適用しない。`mime_type` は `query_screenshots` と `get_screenshots(include_images: false)` では原本の形式、既定の画像付き応答では返却画像の形式を示す。原本のデコーダー選択には query または画像なしの metadata を使う。保存契約は [画像](../shared/sync.md#画像の-variant-と保存形式) に従う。
 
 ## 同梱 skill
 

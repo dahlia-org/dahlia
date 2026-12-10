@@ -4,7 +4,14 @@ enum MCPScreenshotSchemas {
         + "Returned images already apply crop_rect; do not crop them again. "
         + "file_path is the uncropped original, available for explicit original access such as ML training. "
         + "To process the displayed region from that file, apply crop_rect once; without crop_rect, use the full image. "
-        + "Use include_images false for metadata-only or explicit file-based access."
+        + "For file-based access, use query_screenshots or get_screenshots with include_images false to obtain the original's mime_type; "
+        + "with include_images true, mime_type describes the returned image and may differ from the original file."
+
+    static let mimeType: MCPValue = [
+        "type": "string",
+        "description": .string("MIME type of the returned image in get_screenshots with include_images true; "
+            + "MIME type of the original file in query_screenshots or get_screenshots with include_images false."),
+    ]
 
     static let cropRect: MCPValue = [
         "type": "object",
@@ -32,7 +39,7 @@ enum MCPScreenshotSchemas {
                 "captured_at": ["type": "string", "format": "date-time"],
                 "elapsed_seconds": ["type": "number", "minimum": 0],
                 "timestamp": ["type": "string", "pattern": "^[0-9]{2,}:[0-9]{2}:[0-9]{2}$"],
-                "mime_type": ["type": "string"],
+                "mime_type": mimeType,
                 "is_referenced_in_summary": ["type": "boolean"],
                 "detected_text": ["type": "string"],
                 "caption": ["type": "string"],

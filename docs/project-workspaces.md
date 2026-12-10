@@ -182,8 +182,10 @@ images may have no file. `crop_rect`, when present, describes that original usin
 `height` in `0...1`, with the origin at the top left. For file processing that should match the displayed image, apply
 these coordinates to `file_path`. The image returned by `get_screenshots` is already cropped: do not apply them again.
 For ML training or crop evaluation, use `file_path` for the original pixels and `crop_rect` as separate annotation data.
-Images or text held only on a Dahlia Server are unavailable to Desktop. The file has no
-extension, so use `mime_type`.
+Images or text held only on a Dahlia Server are unavailable to Desktop. The original file has no extension.
+`query_screenshots` and `get_screenshots` with `include_images: false` return its format in `mime_type`.
+With `include_images: true` (the default), `mime_type` describes the returned image, whose format may differ from the original.
+Use query metadata or an explicit metadata-only request when choosing a decoder for `file_path`.
 Path discovery checks existence only; it does not read the file or verify its integrity. Dahlia checks checksums when
 reading files through its image store. Clients processing a path must handle missing or unreadable files and copy an
 original before editing it. Images stay in MCP `image` content blocks for viewing and are never inlined as base64 in the JSON.

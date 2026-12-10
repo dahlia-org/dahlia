@@ -153,7 +153,11 @@ extension DahliaMCPServer {
                         "maxItems": MCPValue(maximumScreenshotCount),
                         "uniqueItems": true,
                     ],
-                    "include_images": ["type": "boolean", "default": true],
+                    "include_images": [
+                        "type": "boolean",
+                        "default": true,
+                        "description": "True returns cropped images and their MIME type. False returns metadata only, including the original file's MIME type.",
+                    ],
                 ],
                 "required": ["screenshot_ids"],
                 "additionalProperties": false,
