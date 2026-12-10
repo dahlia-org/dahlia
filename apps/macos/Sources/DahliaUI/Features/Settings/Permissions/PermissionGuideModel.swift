@@ -28,7 +28,8 @@ package final class PermissionGuideModel {
         guard requestingPermission == nil else { return }
         refreshGeneration += 1
         let generation = refreshGeneration
-        for permission in AppPermission.allCases {
+        let permissions = AppPermission.allCases.filter { $0 != .systemAudio } + [.systemAudio]
+        for permission in permissions {
             let status = await provider.status(for: permission)
             guard generation == refreshGeneration, !Task.isCancelled else { return }
             statuses[permission] = status

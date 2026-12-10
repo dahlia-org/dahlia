@@ -24,7 +24,8 @@ import Foundation
             #expect(model.status(for: .screenRecording) == .granted)
             #expect(model.status(for: .microphone) == .denied)
             #expect(model.status(for: .calendar) == .restricted)
-            #expect(provider.statusRequests == AppPermission.allCases)
+            #expect(Set(provider.statusRequests) == Set(AppPermission.allCases))
+            #expect(provider.statusRequests.count == AppPermission.allCases.count)
         }
 
         @Test
@@ -91,6 +92,9 @@ import Foundation
 
             // MainActor stays available while the permission read is pending.
             #expect(model.status(for: .systemAudio) == .requiresReview)
+            #expect(model.status(for: .microphone) == .granted)
+            #expect(model.status(for: .screenRecording) == .granted)
+            #expect(model.status(for: .calendar) == .granted)
             if cancel {
                 oldRefresh.cancel()
             } else {
@@ -110,7 +114,7 @@ import Foundation
 
         @Test
         func pendingRefreshCannotReplaceAPermissionRequest() async throws {
-            let provider = PendingSystemAudioProvider()
+            let provider = PendingSystemAudioProvider(microphoneStatus: .notDetermined)
             let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
             var started = provider.started.makeAsyncIterator()
             let refresh = Task { await model.refresh() }
@@ -188,12 +192,15 @@ import Foundation
         let started: AsyncStream<Void>
         private let events: AsyncStream<Void>.Continuation
         var pending: [CheckedContinuation<AppPermissionStatus, Never>] = []
+        private var microphoneStatus: AppPermissionStatus
 
-        init() {
+        init(microphoneStatus: AppPermissionStatus = .granted) {
             (started, events) = AsyncStream.makeStream()
+            self.microphoneStatus = microphoneStatus
         }
 
         func status(for permission: AppPermission) async -> AppPermissionStatus {
+            if permission == .microphone { return microphoneStatus }
             guard permission == .systemAudio else { return .granted }
             return await withCheckedContinuation {
                 pending.append($0)
@@ -201,7 +208,10 @@ import Foundation
             }
         }
 
-        func request(_: AppPermission) async -> AppPermissionStatus { .granted }
+        func request(_ permission: AppPermission) async -> AppPermissionStatus {
+            if permission == .microphone { microphoneStatus = .granted }
+            return .granted
+        }
     }
 
     @MainActor
