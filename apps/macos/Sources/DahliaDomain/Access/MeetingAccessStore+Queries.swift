@@ -104,7 +104,8 @@ extension MeetingAccessStore {
                     arguments += position.1
                 }
                 arguments += [query.limit + 1, text == nil ? 0 : cursor?.offset ?? 0]
-                let referenceSelection = try Self.screenshotReferenceSelection(in: db)
+                let referenceSelection = try MeetingScreenshotAccessSupport.referenceSelection(in: db)
+                let cropSelection = try MeetingScreenshotAccessSupport.cropRectSelection(in: db)
                 var rows = try Row.fetchAll(
                     db,
                     sql: Self.screenshotSelectSQL(
@@ -112,6 +113,7 @@ extension MeetingAccessStore {
                         conditions: conditions,
                         order: order,
                         referenceSelection: referenceSelection,
+                        cropSelection: cropSelection,
                         elapsedSQL: elapsedSQL
                     ),
                     arguments: arguments
@@ -376,7 +378,8 @@ extension MeetingAccessStore {
                 // Without query tokens this is the leading excerpt of the same length.
                 detectedText: (row["detectedText"] as String?).map { SearchFTS5Tokenizer.snippet($0, matching: tokens) },
                 caption: row["caption"],
-                filePath: originalFilePath(reference: row["remoteReference"], fileId: row["fileId"])
+                filePath: originalFilePath(reference: row["remoteReference"], fileId: row["fileId"]),
+                cropRect: ScreenshotCropRect.decode(from: row["cropRect"])
             )
         }
     }
@@ -411,13 +414,18 @@ extension MeetingAccessStore {
     }
 
     private static func screenshotSelectSQL(
-        source: String, conditions: [String], order: String, referenceSelection: String, elapsedSQL: String
+        source: String,
+        conditions: [String],
+        order: String,
+        referenceSelection: String,
+        cropSelection: String,
+        elapsedSQL: String
     ) -> String {
         """
         SELECT meeting_images.id, meeting_images.meetingId, meetings.name AS meetingName,
                meeting_images.capturedAt, meeting_images.mimeType,
                meeting_images.ocrText AS detectedText, meeting_images.caption,
-               meeting_images.fileId, \(referenceSelection), \(elapsedSQL) AS elapsedSeconds
+               meeting_images.fileId, \(referenceSelection), \(cropSelection), \(elapsedSQL) AS elapsedSeconds
         \(source)
         LEFT JOIN recording_sessions AS sessions
           ON sessions.id = meeting_images.sessionId

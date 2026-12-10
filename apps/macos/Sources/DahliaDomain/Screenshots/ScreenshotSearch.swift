@@ -1,3 +1,4 @@
+import DahliaFoundation
 import Foundation
 
 package struct ScreenshotSearchResult: Identifiable, Equatable, Sendable {
@@ -9,6 +10,7 @@ package struct ScreenshotSearchResult: Identifiable, Equatable, Sendable {
     package let mimeType: String
     /// Lets the tile reuse the image cache before fetching. nil for rows without a stored file.
     package var contentHash: String?
+    package var cropRect: ScreenshotCropRect?
     package let snippet: String
 
     package init(
@@ -19,6 +21,7 @@ package struct ScreenshotSearchResult: Identifiable, Equatable, Sendable {
         capturedAt: Date,
         mimeType: String,
         contentHash: String? = nil,
+        cropRect: ScreenshotCropRect? = nil,
         snippet: String
     ) {
         self.id = id
@@ -28,6 +31,7 @@ package struct ScreenshotSearchResult: Identifiable, Equatable, Sendable {
         self.capturedAt = capturedAt
         self.mimeType = mimeType
         self.contentHash = contentHash
+        self.cropRect = cropRect
         self.snippet = snippet
     }
 }

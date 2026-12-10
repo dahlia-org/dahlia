@@ -5,14 +5,21 @@ import GRDB
 
 /// Saves derived image text and its search projection in the same transaction.
 package struct ScreenshotWriteStore: Sendable {
-    private let database: any WriteDatabase
+    let database: any WriteDatabase
 
     package init(database: any WriteDatabase) {
         self.database = database
     }
 
-    package func storeAnalyses(_ results: [ScreenshotAnalysis], generation: Int) async throws {
+    package func storeAnalyses(_ results: [ScreenshotAnalysis], generation: Int, job: SearchIndexJob? = nil) async throws {
         try await database.write { db in
+            if let job {
+                guard try Bool.fetchOne(db, sql: """
+                SELECT EXISTS(SELECT 1 FROM jobs_background
+                WHERE indexKind = 'fts' AND targetKind = ? AND targetKey = ?
+                  AND generation = ? AND status = 'processing')
+                """, arguments: [job.targetKind, job.targetID, job.generation]) == true else { return }
+            }
             for result in results {
                 guard let existing = try MeetingScreenshotRecord.fetchOne(db, key: result.screenshotID),
                       try MeetingRecord.exists(db, key: existing.meetingId) else { continue }

@@ -807,7 +807,11 @@ import Synchronization
 
             #expect(await waitUntil { !viewModel.summaries.isSummaryGenerating(meetingId: fixture.first.id) })
             #expect(try fixture.summaryPath(for: fixture.first.id) == "Project/Existing.md")
-            #expect(try String(contentsOf: existingURL, encoding: .utf8) == "New summary")
+            let expected = ObsidianMarkdownSummaryRenderer.render(
+                document: SummaryDocument(title: "New summary", sections: []),
+                context: SummaryRenderContext(meetingId: fixture.first.id, createdAt: fixture.first.effectiveRecordingStartedAt)
+            )
+            #expect(try String(contentsOf: existingURL, encoding: .utf8) == expected.markdown)
             #expect(!FileManager.default.fileExists(
                 atPath: fixture.workspaceURL.appending(path: "Project/summary-\(fixture.first.id.uuidString).md").path
             ))

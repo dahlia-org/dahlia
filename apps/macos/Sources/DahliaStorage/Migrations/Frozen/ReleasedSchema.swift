@@ -227,6 +227,23 @@ extension DatabaseEngine {
             try ArtifactPageRecord.createTable(in: db)
             try MeetingArtifactRecord.createTable(in: db)
         }
+        migrator.registerMigration("v75_screenshotCropRect") { db in
+            guard try db.tableExists("meeting_attachments"), try db.tableExists("files") else { return }
+            try db.execute(sql: """
+            DROP VIEW IF EXISTS meeting_images;
+            CREATE VIEW meeting_images AS
+            SELECT a.id, a.fileId, a.meetingId, a.sessionId, coalesce(a.capturedAt, a.createdAt) AS capturedAt,
+                b.imageData, f.content_type AS mimeType, text.ocrText AS ocrText,
+                text.caption AS caption, substr(f.checksum, 9) AS contentHash, f.size AS contentLength,
+                json_extract(f.metadata, '$.width') AS pixelWidth, json_extract(f.metadata, '$.height') AS pixelHeight,
+                json_extract(f.metadata, '$.cropRect') AS cropRect,
+                f.localReference, f.remoteReference
+            FROM meeting_attachments a JOIN files f ON f.id = a.fileId
+            LEFT JOIN file_text_bodies text ON text.fileId = f.id
+            LEFT JOIN file_migration_content b ON b.fileId = f.id
+            WHERE json_extract(f.metadata, '$.source') = 'screenshot';
+            """)
+        }
         return migrator
     }()
 

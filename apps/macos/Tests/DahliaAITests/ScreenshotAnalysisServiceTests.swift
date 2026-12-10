@@ -89,24 +89,34 @@ import Foundation
             }
         }
 
-        @Test
-        func analysisAndSummarySendStoredImageBytes() async throws {
+        @Test(arguments: [false, true], [1280, 2000, 3200])
+        func analysisAndSummaryBoundImagesAfterCropping(cropped: Bool, width: Int) async throws {
             let context = try #require(CGContext(
-                data: nil, width: 2560, height: 1280, bitsPerComponent: 8, bytesPerRow: 0,
+                data: nil, width: width, height: width * 3 / 4, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ))
             let image = try #require(context.makeImage())
-            let data = try #require(ImageEncoder.encode(image))
+            let data = try #require(ImageEncoder.encodeJPEG(image))
             let meetingID = UUID.v7()
             let screenshotID = UUID.v7()
+            let crop = cropped ? ScreenshotCropRect(x: 0.25, y: 0, width: 0.5, height: 1) : nil
+            let screenshot = MeetingScreenshotRecord(
+                id: screenshotID, meetingId: meetingID, capturedAt: .now,
+                imageData: data, mimeType: "image/jpeg", cropRect: crop
+            )
+            let provider = ScreenshotContentProvider()
+            // Inline analysis inputs contain display bytes; stored inputs are resolved by the provider.
+            let resolved = try await provider.resolved(screenshot)
+            let resolvedData = try #require(resolved.imageData)
+            let resolvedSize = try #require(ImageEncoder.pixelSize(of: resolvedData))
+            let resolvedLongEdge = max(resolvedSize.width, resolvedSize.height)
             let analysis = try await ScreenshotAnalysisService.agentInputs(for: [
-                ScreenshotAnalysisInput(id: screenshotID, imageData: data, mimeType: "image/webp"),
+                ScreenshotAnalysisInput(id: screenshotID, imageData: resolved.imageData, mimeType: resolved.mimeType),
             ])
             let summary = try await SummaryService.makeAgentInputs(.init(
                 promptContext: .init(meetingId: meetingID, recordedAt: .now, calendarEvent: nil, projectName: nil, projectDescription: nil),
                 transcriptText: "Transcript", noteText: nil,
-                screenshots: [.init(id: screenshotID, meetingId: meetingID, capturedAt: .now, imageData: data, mimeType: "image/webp")],
-                recordingSessions: []
+                screenshots: [screenshot], recordingSessions: []
             ))
             for inputs in [analysis, summary] {
                 let images = inputs.compactMap { input -> String? in
@@ -116,8 +126,18 @@ import Foundation
                 #expect(images.count == 1)
                 let uri = try #require(images.first)
                 let payload = try #require(uri.split(separator: ",", maxSplits: 1).last)
-                #expect(Data(base64Encoded: String(payload)) == data)
+                let encoded = try #require(Data(base64Encoded: String(payload)))
+                let size = try #require(ImageEncoder.pixelSize(of: encoded))
+                #expect(max(size.width, size.height) == min(resolvedLongEdge, 1568))
+                if resolvedLongEdge <= 1568 {
+                    #expect(encoded == resolvedData)
+                }
+                let expectedRatio = cropped ? 2.0 / 3 : 4.0 / 3
+                #expect(abs(Double(size.width) / Double(size.height) - expectedRatio) < 0.002)
+                #expect(uri.hasPrefix("data:\(try #require(ImageEncoder.mimeType(for: encoded)));base64,"))
             }
+            #expect(screenshot.imageData == data)
+            #expect(ImageEncoder.pixelSize(of: data)?.width == width)
         }
 
         @Test

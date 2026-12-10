@@ -323,7 +323,7 @@ extension BackgroundJobWorker {
             switch outcome {
             case let .success(job, results):
                 do {
-                    try await storeScreenshotAnalyses(results, generation: generation)
+                    try await store.storeScreenshotAnalyses(results, generation: generation, job: job)
                     try await complete([job])
                 } catch is CancellationError {
                     throw CancellationError()

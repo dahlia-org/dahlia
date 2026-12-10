@@ -90,12 +90,13 @@ package actor ScreenshotAnalysisService: ScreenshotAnalyzing {
         inputs.reserveCapacity(screenshots.count * 2)
         for screenshot in screenshots {
             try Task.checkCancellation()
-            let imageData: Data = if let imageData = screenshot.imageData {
+            let resolvedData: Data = if let imageData = screenshot.imageData {
                 imageData
             } else {
                 try await contentProvider.content(id: screenshot.id).data
             }
             try Task.checkCancellation()
+            let imageData = ImageEncoder.downscaled(resolvedData, maxLongEdge: ImageEncoder.screenshotAIInputMaximumLongEdge)
             let mimeType = ImageEncoder.mimeType(for: imageData) ?? screenshot.mimeType
             inputs.append(.imageMetadata("<screenshot_id>\(screenshot.id.uuidString)</screenshot_id>"))
             inputs.append(.imageDataURI("data:\(mimeType);base64,\(imageData.base64EncodedString())"))

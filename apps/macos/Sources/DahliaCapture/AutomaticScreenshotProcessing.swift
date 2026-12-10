@@ -325,6 +325,8 @@ struct EncodedScreenshotFrame: Sendable {
 
 package struct PreparedScreenshotFrame: Sendable {
     package let imageToEncode: CGImage
+    /// Normalized crop rectangle for the detected shared content, saved separately while keeping the full original image.
+    package let cropRect: ScreenshotCropRect?
     package let fingerprint: ScreenshotFingerprint
     /// Whether the fingerprint covers a detected shared-content crop instead of the whole screen.
     package let fingerprintsSharedContent: Bool
@@ -347,11 +349,13 @@ package struct PreparedScreenshotFrame: Sendable {
 
     package init(
         imageToEncode: CGImage,
+        cropRect: ScreenshotCropRect? = nil,
         fingerprint: ScreenshotFingerprint,
         fingerprintsSharedContent: Bool,
         screenFingerprint: ScreenshotFingerprint
     ) {
         self.imageToEncode = imageToEncode
+        self.cropRect = cropRect
         self.fingerprint = fingerprint
         self.fingerprintsSharedContent = fingerprintsSharedContent
         self.screenFingerprint = screenFingerprint
@@ -384,7 +388,8 @@ package actor AutomaticScreenshotFrameProcessor {
         cropsToSharedContent: Bool
     ) async -> PreparedScreenshotFrame? {
         guard !Task.isCancelled else { return nil }
-        let sharedContentImage: CGImage?
+        let imageSize = CGSize(width: image.width, height: image.height)
+        let region: CGRect?
         if detectsChangesInSharedContentOnly || cropsToSharedContent {
             let generation = sharedContentRegionGeneration
             let state = ScreenshotCaptureMetrics.signposter.beginInterval("SharedContentRegion")
@@ -392,33 +397,34 @@ package actor AutomaticScreenshotFrameProcessor {
             ScreenshotCaptureMetrics.signposter.endInterval("SharedContentRegion", state)
             guard !Task.isCancelled,
                   generation == sharedContentRegionGeneration else { return nil }
-            let region = stabilizedSharedContentRegion(
+            region = stabilizedSharedContentRegion(
                 detectedRegion,
-                imageSize: CGSize(width: image.width, height: image.height)
+                imageSize: imageSize
             )
-            sharedContentImage = region.flatMap { image.cropping(to: $0) }
         } else {
             resetSharedContentRegion()
-            sharedContentImage = nil
+            region = nil
         }
         guard !Task.isCancelled else { return nil }
 
-        let selectedImages = Self.selectedImages(
-            fullImage: image,
-            sharedContentImage: sharedContentImage,
-            detectsChangesInSharedContentOnly: detectsChangesInSharedContentOnly,
-            cropsToSharedContent: cropsToSharedContent
-        )
+        let sharedContentImage = detectsChangesInSharedContentOnly
+            ? region.flatMap { image.cropping(to: $0) }
+            : nil
+        let cropRect = cropsToSharedContent
+            ? region.flatMap { ScreenshotCropRect(pixelRect: $0, imageSize: imageSize) }
+            : nil
+        let fingerprintSource = sharedContentImage ?? image
         let fingerprintsSharedContent = detectsChangesInSharedContentOnly && sharedContentImage != nil
         let startedAt = ContinuousClock.now
         let state = ScreenshotCaptureMetrics.signposter.beginInterval("Fingerprint")
-        let fingerprint = ScreenshotChangeDetector.fingerprint(for: selectedImages.fingerprint)
+        let fingerprint = ScreenshotChangeDetector.fingerprint(for: fingerprintSource)
         let screenFingerprint = fingerprintsSharedContent ? ScreenshotChangeDetector.fingerprint(for: image) : fingerprint
         ScreenshotCaptureMetrics.signposter.endInterval("Fingerprint", state)
         ScreenshotCaptureMetrics.recordSlowStage(.fingerprint, startedAt: startedAt, report: reportDiagnostic)
         guard !Task.isCancelled, let fingerprint, let screenFingerprint else { return nil }
         return PreparedScreenshotFrame(
-            imageToEncode: selectedImages.encoding,
+            imageToEncode: image,
+            cropRect: cropRect,
             fingerprint: fingerprint,
             fingerprintsSharedContent: fingerprintsSharedContent,
             screenFingerprint: screenFingerprint
@@ -473,19 +479,6 @@ package actor AutomaticScreenshotFrameProcessor {
             && abs(lhs.maxY - rhs.maxY) <= verticalTolerance
     }
 
-    package static func selectedImages(
-        fullImage: CGImage,
-        sharedContentImage: CGImage?,
-        detectsChangesInSharedContentOnly: Bool,
-        cropsToSharedContent: Bool
-    ) -> (fingerprint: CGImage, encoding: CGImage) {
-        let detectedOrFullImage = sharedContentImage ?? fullImage
-        return (
-            fingerprint: detectsChangesInSharedContentOnly ? detectedOrFullImage : fullImage,
-            encoding: cropsToSharedContent ? detectedOrFullImage : fullImage
-        )
-    }
-
     /// Runs off this actor so that encoding a saved frame never delays preparing the next capture.
     @concurrent nonisolated static func encode(
         _ image: CGImage,
@@ -494,7 +487,7 @@ package actor AutomaticScreenshotFrameProcessor {
         guard !Task.isCancelled else { return nil }
         let startedAt = ContinuousClock.now
         let state = ScreenshotCaptureMetrics.signposter.beginInterval("Encode")
-        let data = ImageEncoder.encode(downscaledForSaving(image))
+        let data = ImageEncoder.encode(image)
         let mimeType = data.flatMap { ImageEncoder.mimeType(for: $0) }
         ScreenshotCaptureMetrics.signposter.endInterval("Encode", state)
         ScreenshotCaptureMetrics.recordSlowStage(.encoding, startedAt: startedAt, report: reportDiagnostic)
@@ -502,27 +495,6 @@ package actor AutomaticScreenshotFrameProcessor {
         return EncodedScreenshotFrame(data: data, mimeType: mimeType)
     }
 
-    /// Scales the saved image, after any shared-content crop, to `ImageEncoder.screenshotMaximumLongEdge`.
-    package static func downscaledForSaving(_ image: CGImage) -> CGImage {
-        let longEdge = max(image.width, image.height)
-        guard longEdge > ImageEncoder.screenshotMaximumLongEdge else { return image }
-        let scale = Double(ImageEncoder.screenshotMaximumLongEdge) / Double(longEdge)
-        let width = max(1, Int((Double(image.width) * scale).rounded()))
-        let height = max(1, Int((Double(image.height) * scale).rounded()))
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                  data: nil,
-                  width: width,
-                  height: height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: colorSpace,
-                  bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-              ) else { return image }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage() ?? image
-    }
 }
 
 // Watches a low-resolution ScreenCaptureKit stream for settled changes, or for changes at a fixed interval,

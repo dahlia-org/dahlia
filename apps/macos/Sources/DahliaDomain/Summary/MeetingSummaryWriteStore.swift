@@ -86,6 +86,13 @@ extension MeetingAccessStore {
         let relativePath: String
         let markdown: String
         let previousContents: Data
+        let screenshots: [WorkspaceScreenshot]
+    }
+
+    struct WorkspaceScreenshot {
+        let id: UUID
+        let source: ScreenshotRemoteReference
+        let cropRect: ScreenshotCropRect?
     }
 
     func summaryWorkspaceURL(in db: Database) throws -> URL? {
@@ -267,7 +274,7 @@ extension MeetingAccessStore {
             return (nil, .fileMissing)
         }
 
-        let screenshotURLs = try screenshotURLs(
+        let screenshots = try workspaceScreenshots(
             for: document.referencedScreenshotIds,
             meetingID: meetingID,
             in: db
@@ -277,7 +284,9 @@ extension MeetingAccessStore {
             context: SummaryMarkdownRenderContext(
                 meetingId: meetingID,
                 createdAt: createdAt,
-                screenshotURLs: screenshotURLs
+                screenshotURLs: Dictionary(uniqueKeysWithValues: screenshots.map { screenshot in
+                    (screenshot.id, screenshotDirectory.appending(path: screenshot.source.displayCacheKey(cropRect: screenshot.cropRect)))
+                })
             )
         )
 
@@ -288,25 +297,29 @@ extension MeetingAccessStore {
             fileURL: fileURL,
             relativePath: relativePath,
             markdown: rendered.markdown,
-            previousContents: previousContents
+            previousContents: previousContents,
+            screenshots: screenshots
         )
         return (write, .updated)
     }
 
-    /// 要約 Markdown が参照するアプリ管理下の原本。アプリの描画と同じ参照を使う。
-    private func screenshotURLs(
+    /// 要約 Markdown が参照するアプリ管理下の画像。クロップ座標があれば切り抜き済みバリアント、なければ原本を使う。
+    private func workspaceScreenshots(
         for screenshotIDs: Set<UUID>,
         meetingID: UUID,
         in db: Database
-    ) throws -> [UUID: URL] {
-        guard !screenshotIDs.isEmpty else { return [:] }
+    ) throws -> [WorkspaceScreenshot] {
+        guard !screenshotIDs.isEmpty else { return [] }
+        let cropSelection = try MeetingScreenshotAccessSupport.cropRectSelection(in: db)
         let placeholders = Array(repeating: "?", count: screenshotIDs.count).joined(separator: ", ")
         var arguments: StatementArguments = [meetingID, workspaceID]
         arguments += StatementArguments(Array(screenshotIDs))
         let rows = try Row.fetchAll(
             db,
             sql: """
-            SELECT meeting_images.id, coalesce(meeting_images.localReference, meeting_images.remoteReference) AS reference
+            SELECT meeting_images.id, meeting_images.fileId,
+                   coalesce(meeting_images.localReference, meeting_images.remoteReference) AS reference,
+                   \(cropSelection)
             FROM meeting_images
             JOIN meetings ON meetings.id = meeting_images.meetingId
             WHERE meeting_images.meetingId = ? AND meetings.workspace_id = ?
@@ -315,12 +328,12 @@ extension MeetingAccessStore {
             arguments: arguments
         )
 
-        var urls: [UUID: URL] = [:]
-        for row in rows {
-            let reference: String? = row["reference"]
-            urls[row["id"]] = reference.flatMap(ScreenshotFileStore.originalFileURL(reference:))
+        return rows.compactMap { row in
+            guard let reference: String = row["reference"],
+                  let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8)),
+                  source.fileId == row["fileId"] as UUID else { return nil }
+            return WorkspaceScreenshot(id: row["id"], source: source, cropRect: ScreenshotCropRect.decode(from: row["cropRect"]))
         }
-        return urls
     }
 
     private func containsSymbolicLink(_ fileURL: URL, workspaceURL: URL) throws -> Bool {
@@ -335,6 +348,10 @@ extension MeetingAccessStore {
         return false
     }
 
+    private var screenshotDirectory: URL {
+        URL(filePath: readAccess.path).deletingLastPathComponent().appending(path: "FileStore")
+    }
+
     /// ファイルを先に書き、データベース更新が失敗したら元の内容へ戻す。
     private func writingWorkspaceFile<T>(
         _ update: SummaryUpdate,
@@ -342,6 +359,16 @@ extension MeetingAccessStore {
     ) throws -> T {
         guard let file = update.workspaceFile else { return try operation() }
 
+        let croppedScreenshots = file.screenshots.filter { $0.cropRect?.validated != nil }
+        if !croppedScreenshots.isEmpty {
+            let files = try ScreenshotFileStore(directory: screenshotDirectory)
+            for screenshot in croppedScreenshots {
+                _ = try ScreenshotContentProvider.readStoredContent(
+                    variant: .original, cropRect: screenshot.cropRect, source: screenshot.source,
+                    files: files, recordAccess: false
+                )
+            }
+        }
         _ = try SummaryExportService.writeSummaryFile(fileURL: file.fileURL, markdown: file.markdown)
         do {
             return try operation()

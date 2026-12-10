@@ -199,11 +199,11 @@ package struct SummaryWorkflowEngine: Sendable {
                     dbQueue: request.dbQueue,
                     document: generatedSummary.document,
                     summaryFileName: generatedSummary.fileName,
-                    summaryMarkdown: generatedSummary.markdown,
                     isAlreadyPersisted: true,
                     previousWorkspaceRelativePath: previousWorkspaceExport.relativePath,
                     previousWorkspaceID: previousWorkspaceExport.workspaceID
-                )
+                ),
+                contentProvider: contentProvider
             ) else {
                 throw SummaryWorkflowPreparationError.meetingUnavailable
             }

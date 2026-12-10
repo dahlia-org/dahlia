@@ -10,13 +10,18 @@ package struct ScreenshotCapturePersistenceAdapter: ScreenshotPersistenceSink {
     package var contentProvider = ScreenshotContentProvider()
     package let onPersisted: @MainActor @Sendable (MeetingScreenshotRecord) -> Void
 
-    package func persist(capturedAt: Date, encodedData: Data, mimeType: String) async throws -> ScreenshotPersistedHandler {
+    package func persist(
+        capturedAt: Date,
+        encodedData: Data,
+        mimeType: String,
+        cropRect: ScreenshotCropRect?
+    ) async throws -> ScreenshotPersistedHandler {
         let record = AutomaticScreenshotCaptureService.makeRecord(
             capturedAt: capturedAt, meetingID: meetingID, sessionID: sessionID,
-            encodedData: encodedData, mimeType: mimeType
+            encodedData: encodedData, mimeType: mimeType, cropRect: cropRect
         )
         try await contentProvider.persistCapture(record, dbQueue: dbQueue)
-        return { onPersisted(record) }
+        return { onPersisted(record.metadataOnly()) }
     }
 }
 
@@ -52,9 +57,11 @@ package extension AutomaticScreenshotCaptureService {
         meetingID: UUID,
         sessionID: UUID?,
         encodedData: Data,
-        mimeType: String
+        mimeType: String,
+        cropRect: ScreenshotCropRect? = nil
     ) -> MeetingScreenshotRecord {
-        MeetingScreenshotRecord(
+        let size = ImageEncoder.pixelSize(of: encodedData)
+        return MeetingScreenshotRecord(
             id: UUID.v7(),
             meetingId: meetingID,
             sessionId: sessionID,
@@ -62,7 +69,10 @@ package extension AutomaticScreenshotCaptureService {
             imageData: encodedData,
             mimeType: mimeType,
             contentHash: ScreenshotRemoteReference.digest(encodedData),
-            contentLength: encodedData.count
+            contentLength: encodedData.count,
+            pixelWidth: size?.width,
+            pixelHeight: size?.height,
+            cropRect: cropRect?.validated
         )
     }
 

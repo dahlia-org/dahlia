@@ -1,9 +1,15 @@
+import DahliaFoundation
 import Foundation
 
 package typealias ScreenshotPersistedHandler = @MainActor @Sendable () -> Void
 
 package protocol ScreenshotPersistenceSink: Sendable {
-    func persist(capturedAt: Date, encodedData: Data, mimeType: String) async throws -> ScreenshotPersistedHandler
+    func persist(
+        capturedAt: Date,
+        encodedData: Data,
+        mimeType: String,
+        cropRect: ScreenshotCropRect?
+    ) async throws -> ScreenshotPersistedHandler
 }
 
 package enum ScreenshotCaptureDiagnostic: Sendable {

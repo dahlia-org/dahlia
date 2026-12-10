@@ -6,7 +6,7 @@ import GRDB
 package extension ScreenshotContentProvider {
     static let localScreenshotConversionCompletedKey = "localScreenshotConversionCompleted"
 
-    /// Re-encodes local-workspace screenshots saved before the WebP format and long-edge limit, once per install.
+    /// Re-encodes local-workspace screenshots saved before the WebP format, once per install.
     func startLocalScreenshotConversionIfNeeded(dbQueue: any WriteDatabase, preferences: PreferencesStore) async {
         guard localConversionTask == nil,
               await !(preferences.value(for: Self.localScreenshotConversionCompletedKey, default: false)),
@@ -48,9 +48,7 @@ package extension ScreenshotContentProvider {
     private func convertLocalScreenshot(id: UUID, dbQueue: any WriteDatabase) async throws {
         guard let file = try await dbQueue.read({ try FileRecord.fetchOne($0, key: id) }) else { return }
         let original = try await fileContent(id: id, dbQueue: dbQueue, recordAccess: false)
-        guard let size = ImageEncoder.pixelSize(of: original.data) else { throw ScreenshotContentError.integrityFailure }
-        guard ImageEncoder.mimeType(for: original.data) != "image/webp"
-            || max(size.width, size.height) > ImageEncoder.screenshotMaximumLongEdge else { return }
+        guard ImageEncoder.mimeType(for: original.data) != "image/webp" else { return }
         guard let data = await Self.reencoded(original.data),
               let mimeType = ImageEncoder.mimeType(for: data),
               let convertedSize = ImageEncoder.pixelSize(of: data) else { throw ScreenshotContentError.integrityFailure }
@@ -106,6 +104,6 @@ package extension ScreenshotContentProvider {
     }
 
     @concurrent private nonisolated static func reencoded(_ data: Data) async -> Data? {
-        ImageEncoder.resizedIfPossible(data, maxLongEdge: ImageEncoder.screenshotMaximumLongEdge)
+        CGImageDecoder.decode(data).flatMap { ImageEncoder.encode($0) }
     }
 }

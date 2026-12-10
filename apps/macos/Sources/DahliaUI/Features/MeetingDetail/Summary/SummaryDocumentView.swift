@@ -330,11 +330,12 @@ package struct SummaryScreenshotImageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: 360, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: 6))
-        .task(id: screenshot.id) {
+        .task(id: "\(screenshot.id)-\(screenshot.cropRect?.cacheKey ?? "")") {
             await imageLoader.load(
                 using: imageLoaderService,
                 screenshotID: screenshot.id,
-                data: screenshot.imageData,
+                cropRect: screenshot.cropRect,
+                data: screenshot.cropRect == nil ? screenshot.imageData : nil,
                 maxPixelSize: 1200
             )
         }

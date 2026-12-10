@@ -287,13 +287,13 @@ import DahliaStorage
                     }
                     let staleRequest = WorkspaceSummaryExportService.LockedSummaryExportRequest(
                         workspaceURL: sourceURL, workspaceID: source.id, meetingID: first.id, dbQueue: queue,
-                        document: document, summaryFileName: "review.md", summaryMarkdown: "New summary",
+                        document: document, summaryFileName: "review.md",
                         previousWorkspaceRelativePath: "review.md", previousWorkspaceID: source.id
                     )
                     #expect(try await WorkspaceSummaryExportService.exportSummary(staleRequest) == nil)
                     let currentRequest = WorkspaceSummaryExportService.LockedSummaryExportRequest(
                         workspaceURL: destinationURL, workspaceID: destination.id, meetingID: first.id, dbQueue: queue,
-                        document: document, summaryFileName: "review.md", summaryMarkdown: "New summary",
+                        document: document, summaryFileName: "review.md",
                         previousWorkspaceRelativePath: "review.md", previousWorkspaceID: source.id
                     )
                     let result = try #require(try await WorkspaceSummaryExportService.exportSummary(currentRequest))

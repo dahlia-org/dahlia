@@ -10,4 +10,9 @@ package enum ScreenshotStorageLocation {
         guard let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8)) else { return nil }
         return directory.appending(path: source.cacheKey(variant: .original))
     }
+
+    package static func displayFileURL(reference: String, cropRect: ScreenshotCropRect?) -> URL? {
+        guard let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8)) else { return nil }
+        return directory.appending(path: source.displayCacheKey(cropRect: cropRect))
+    }
 }

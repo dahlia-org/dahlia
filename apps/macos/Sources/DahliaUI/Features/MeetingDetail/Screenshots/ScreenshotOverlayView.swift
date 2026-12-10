@@ -85,7 +85,7 @@ package struct ScreenshotOverlayView: View {
     private static let zoomControlsReservedHeight: CGFloat = 60
     private static let informationPanelWidth: CGFloat = 320
     private static let informationPanelSpacing: CGFloat = 16
-    private static let toolbarProtectedSize = CGSize(width: 232, height: 76)
+    private static let toolbarProtectedSize = CGSize(width: 284, height: 76)
     private static let zoomControlsProtectedSize = CGSize(width: 160, height: 60)
     private static let backdropColor = Color.black.opacity(0.82)
 
@@ -102,6 +102,8 @@ package struct ScreenshotOverlayView: View {
     package let onNext: () -> Void
     package var onDownload: () -> Void = {}
     package let onDismiss: () -> Void
+    package var cropActions: ScreenshotCropActions?
+    package var onCropSaved: (MeetingScreenshotRecord) -> Void = { _ in }
     package var ocrStateProvider: @Sendable (UUID, Bool) async -> ScreenshotOCRState = { _, _ in .pending }
 
     @Environment(\.screenshotImageLoader) private var imageLoaderService
@@ -110,6 +112,7 @@ package struct ScreenshotOverlayView: View {
     @State private var textRetry = 0
     @State private var textRetryID: UUID?
     @State private var isShowingInformation = false
+    @State private var isEditingCrop = false
     @State private var zoom: CGFloat = 1
     @State private var loadedScreenshotID: UUID?
 
@@ -135,6 +138,21 @@ package struct ScreenshotOverlayView: View {
     }
 
     package var body: some View {
+        if isEditingCrop, let cropActions {
+            ScreenshotCropEditorView(
+                screenshot: screenshot, actions: cropActions,
+                onCancel: { isEditingCrop = false },
+                onSaved: { updated in
+                    onCropSaved(updated)
+                    isEditingCrop = false
+                }
+            )
+        } else {
+            preview
+        }
+    }
+
+    private var preview: some View {
         ZStack(alignment: .topTrailing) {
             Button(action: onDismiss) {
                 Self.backdropColor
@@ -166,14 +184,14 @@ package struct ScreenshotOverlayView: View {
                 hasPreview: previewImage != nil
             )
         }
-        .task(id: screenshot.id) {
+        .task(id: "\(screenshot.id)-\(screenshot.cropRect?.cacheKey ?? "")") {
             let screenshotID = screenshot.id
             loadedScreenshotID = nil
             zoom = 1
             await imageLoader.loadTransient(
                 using: imageLoaderService,
                 screenshotID: screenshot.id,
-                data: screenshot.imageData,
+                data: screenshot.cropRect == nil ? screenshot.imageData : nil,
                 maxPixelSize: Self.maximumDisplayPixelSize,
                 requestedAt: requestedAt
             )
@@ -287,6 +305,9 @@ package struct ScreenshotOverlayView: View {
         .frame(width: viewportSize.width, height: viewportSize.height)
         .clipShape(.rect(cornerRadius: DahliaDesign.Media.cornerRadius))
         .contextMenu {
+            if cropActions != nil {
+                Button(ScreenshotCropL10n.editScreenshotCrop, systemImage: "crop") { isEditingCrop = true }
+            }
             Button(L10n.copyImage, systemImage: "doc.on.doc", action: copyImageToGeneralPasteboard)
             Button(L10n.download, systemImage: "arrow.down.to.line", action: onDownload)
         }
@@ -338,6 +359,12 @@ package struct ScreenshotOverlayView: View {
 
     private var toolbar: some View {
         HStack(spacing: Self.toolbarSpacing) {
+            ScreenshotOverlayControlButton(
+                title: ScreenshotCropL10n.editScreenshotCrop,
+                systemImage: "crop",
+                isEnabled: cropActions != nil,
+                action: { isEditingCrop = true }
+            )
             ScreenshotOverlayControlButton(
                 title: L10n.imageInformation,
                 systemImage: "info.circle",

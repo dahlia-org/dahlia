@@ -44,7 +44,7 @@ package extension SearchQueryService {
                 db,
                 sql: """
                 SELECT meeting_images.id, meeting_images.meetingId, meeting_images.capturedAt,
-                       meeting_images.mimeType, meeting_images.contentHash, meeting_images.ocrText, meeting_images.caption,
+                       meeting_images.mimeType, meeting_images.contentHash, meeting_images.cropRect, meeting_images.ocrText, meeting_images.caption,
                        meetings.name AS meetingTitle, meetings.description AS meetingDescription
                 FROM meeting_images
                 JOIN meetings ON meetings.id = meeting_images.meetingId
@@ -81,11 +81,9 @@ package extension SearchQueryService {
             capturedAt: row["capturedAt"],
             mimeType: row["mimeType"],
             contentHash: row["contentHash"],
+            cropRect: ScreenshotCropRect.decode(from: row["cropRect"]),
             snippet: String(
-                [row["caption"] as String? ?? "", row["ocrText"] as String? ?? ""]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: " ")
-                    .prefix(180)
+                [row["caption"] as String? ?? "", row["ocrText"] as String? ?? ""].filter { !$0.isEmpty }.joined(separator: " ").prefix(180)
             )
         )
     }

@@ -89,10 +89,14 @@ retained export. A missing derived directory is a normal state, not a Project he
 Summary may overwrite that Meeting's stored file; a new export never overwrites an existing file and uses a stable
 Meeting UUID suffix when its preferred filename is already occupied.
 
-Summary Markdown embeds each screenshot by the absolute `file://` URL of its original in Dahlia's Application Support
-FileStore, so the paths are specific to one Mac. Exports do not copy screenshots into the Workspace. A screenshot with
-no stored original renders only its caption. Copies that older versions wrote to `_dahlia/screenshots/` remain in place and are
-removed only when Dahlia deletes the screenshot.
+Summary Markdown embeds screenshots by absolute `file://` URLs in Dahlia's Application Support FileStore, so paths
+are specific to one Mac. Cropped images reference immutable derived files for the saved coordinates; uncropped images
+reference their originals. Required crops are prepared before Markdown publication. The app saves its generated Summary
+before export; failed crop preparation preserves that saved Summary and the previous Markdown. Local MCP edits prepare
+crops before changing either the Summary or Markdown. Uncropped links need no new original read; a screenshot without a resolvable reference renders
+only its caption. Exports do not copy images into the Workspace. For original pixels and separate crop annotations,
+use Local MCP's `file_path` and `crop_rect`, not the Markdown image links. Copies that older versions wrote to
+`_dahlia/screenshots/` remain until Dahlia deletes the screenshot.
 
 ## Workspace mutations
 
@@ -153,7 +157,7 @@ two non-whitespace characters. Desktop searches the text retained on this Mac. W
 capture order: by elapsed time within `meeting_id`, otherwise by capture time. `from_elapsed_seconds` and
 `to_elapsed_seconds` require `meeting_id`. Results stay individual screenshots with their owning Meeting IDs, elapsed
 time, and `timestamp`. Each carries a `detected_text` excerpt of about 180 characters (around the first match, or the
-beginning without `query`), the full `caption`, and `file_path`; detected text and caption are omitted before analysis.
+beginning without `query`), the full `caption`, `file_path`, and optional `crop_rect`; detected text and caption are omitted before analysis.
 
 `get_meetings` returns 1 to 5 Meetings per call, in request order. Each ID resolves to its own Workspace, so one
 call may span Workspaces; `workspace_id` narrows it to one. The summary is Markdown by default; `summary_format:
@@ -163,8 +167,10 @@ be returned is listed in `errors` with its position in `meeting_ids`, the ID as 
 `get_meeting` name permit `get_meetings`.
 
 `get_screenshots` takes 1 to 10 screenshot IDs from anywhere in the Workspace, such as `query_screenshots` results, and
-returns the stored images unchanged: WebP images whose long edge is at most 1568 px. Each screenshot's metadata includes
-its Meeting ID, the full `detected_text` (OCR), and the `caption` (AI-generated) once the screenshot has been analyzed.
+returns images with the saved `crop_rect` applied when present. Each screenshot's metadata includes its Meeting ID,
+the full `detected_text` (OCR), and the `caption` (AI-generated) once the screenshot has been analyzed. New captures retain
+the uncropped image at capture resolution, encoded as WebP at quality 80; they have no 1568px storage cap. Pixels already
+cropped or resized away by older versions cannot be recovered.
 An ID that cannot be returned is listed in `errors` with its position and the ID as sent (`invalid_id`, `not_found`,
 `unavailable`, or `unreadable`) without failing the other IDs. Without `workspace_id`, the Workspace of the first
 requested ID that exists is used, and IDs from other Workspaces are reported as `not_found`. `include_images: false`
@@ -172,8 +178,14 @@ returns only the metadata for file processing without reading image bytes or inv
 original only omits `file_path`. If a Meeting's summary references cannot be read, its screenshots are reported as `unavailable`.
 
 Both tools set `file_path` to the absolute path of the stored original only while that file is on disk; older stored
-images may have no file. Images or text held only on a Dahlia Server are unavailable to Desktop. The file has no
-extension, so use `mime_type`.
+images may have no file. `crop_rect`, when present, describes that original using normalized `x`, `y`, `width`, and
+`height` in `0...1`, with the origin at the top left. For file processing that should match the displayed image, apply
+these coordinates to `file_path`. The image returned by `get_screenshots` is already cropped: do not apply them again.
+For ML training or crop evaluation, use `file_path` for the original pixels and `crop_rect` as separate annotation data.
+Images or text held only on a Dahlia Server are unavailable to Desktop. The original file has no extension.
+`query_screenshots` and `get_screenshots` with `include_images: false` return its format in `mime_type`.
+With `include_images: true` (the default), `mime_type` describes the returned image, whose format may differ from the original.
+Use query metadata or an explicit metadata-only request when choosing a decoder for `file_path`.
 Path discovery checks existence only; it does not read the file or verify its integrity. Dahlia checks checksums when
 reading files through its image store. Clients processing a path must handle missing or unreadable files and copy an
 original before editing it. Images stay in MCP `image` content blocks for viewing and are never inlined as base64 in the JSON.

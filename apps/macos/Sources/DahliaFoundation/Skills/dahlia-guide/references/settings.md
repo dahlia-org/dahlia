@@ -72,7 +72,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `meetings.adaptiveScreenshots` | Adaptive screenshot interval | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.screenshotThreshold` | Screenshot change threshold percent | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.screenshotSharedRegion` | Detect screenshot changes in shared region only | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
-| `meetings.screenshotCrop` | Crop screenshots to shared region | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
+| `meetings.screenshotCrop` | Crop to shared content | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.screenshotWindow` | Select meeting window for screenshots | Settings → Recording & Transcription → Screenshots | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.microphoneNotifications` | Microphone meeting notifications | Settings → General → Notifications | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |
 | `meetings.calendarNotifications` | Calendar meeting notifications | Settings → General → Notifications | see Settings | — | no: It changes how recordings are captured or transcribed. | Now. |

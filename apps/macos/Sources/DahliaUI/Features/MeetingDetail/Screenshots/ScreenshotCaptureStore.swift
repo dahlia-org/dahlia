@@ -48,7 +48,7 @@ package final class ScreenshotCaptureStore {
     }
 
     private let settings: AppSettings
-    private let screenshotImageLoader: ScreenshotImageLoader
+    let screenshotImageLoader: ScreenshotImageLoader
     private let automaticScreenshotCaptureControl: AutomaticScreenshotCaptureControl
     private let readContext: @MainActor () -> Context?
     private let reportError: @MainActor (String?, UUID?) -> Void
@@ -73,9 +73,9 @@ package final class ScreenshotCaptureStore {
     private var isListening: Bool { readContext()?.isListening == true }
     private var isRecordingStartPending: Bool { readContext()?.isRecordingStartPending == true }
     private var isSummaryGenerating: Bool { readContext()?.isSummaryGenerating == true }
-    private var currentMeetingId: UUID? { readContext()?.displayedMeetingID }
+    var currentMeetingId: UUID? { readContext()?.displayedMeetingID }
     private var activeMeetingIdForSessionControls: UUID? { readContext()?.activeMeetingID }
-    private var currentDbQueue: (any WriteDatabase)? { readContext()?.displayedDatabase }
+    var currentDbQueue: (any WriteDatabase)? { readContext()?.displayedDatabase }
     private var activeDbQueueForSessionControls: (any WriteDatabase)? { readContext()?.activeDatabase }
     private var currentWorkspaceURL: URL? { readContext()?.workspaceURL }
     private func setErrorMessage(_ message: String?, meetingId: UUID?) { reportError(message, meetingId) }
@@ -323,25 +323,37 @@ package final class ScreenshotCaptureStore {
     }
 
     package func downloadScreenshot(_ screenshot: MeetingScreenshotRecord) {
-        let fileExtension = ImageEncoder.fileExtension(mimeType: screenshot.mimeType, data: screenshot.imageData ?? Data())
-        let panel = NSSavePanel()
-        if let contentType = UTType(filenameExtension: fileExtension) {
-            panel.allowedContentTypes = [contentType]
-        }
-        panel.nameFieldStringValue = "screenshot_\(Self.fileDateFormatter.string(from: screenshot.capturedAt)).\(fileExtension)"
         let contentProvider = screenshotImageLoader.contentProvider
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            Task {
-                do {
-                    let resolved = try await contentProvider.resolved(screenshot)
-                    guard let bytes = resolved.imageData else { throw ScreenshotContentError.unavailable }
-                    try await Self.writeImage(bytes, to: url)
-                } catch {
-                    self?.setErrorMessage(L10n.screenshotDownloadFailed(error.localizedDescription), meetingId: screenshot.meetingId)
+        Task { [weak self] in
+            do {
+                let download = try await Self.prepareDownload(screenshot, contentProvider: contentProvider)
+                let panel = NSSavePanel()
+                if let contentType = UTType(filenameExtension: download.fileExtension) {
+                    panel.allowedContentTypes = [contentType]
                 }
+                panel.nameFieldStringValue = "screenshot_\(Self.fileDateFormatter.string(from: screenshot.capturedAt)).\(download.fileExtension)"
+                panel.begin { [weak self] response in
+                    guard response == .OK, let url = panel.url else { return }
+                    Task {
+                        do {
+                            try await Self.writeImage(download.data, to: url)
+                        } catch {
+                            self?.setErrorMessage(L10n.screenshotDownloadFailed(error.localizedDescription), meetingId: screenshot.meetingId)
+                        }
+                    }
+                }
+            } catch {
+                self?.setErrorMessage(L10n.screenshotDownloadFailed(error.localizedDescription), meetingId: screenshot.meetingId)
             }
         }
+    }
+
+    @concurrent package static func prepareDownload(
+        _ screenshot: MeetingScreenshotRecord, contentProvider: ScreenshotContentProvider
+    ) async throws -> (data: Data, fileExtension: String) {
+        let resolved = try await contentProvider.resolved(screenshot)
+        guard let data = resolved.imageData else { throw ScreenshotContentError.unavailable }
+        return (data, ImageEncoder.fileExtension(mimeType: resolved.mimeType, data: data))
     }
 
     package func screenshotOCRState(id: UUID) async -> ScreenshotOCRState {

@@ -11,7 +11,7 @@ public final class ScreenshotFileStore: Sendable {
         ScreenshotStorageLocation.originalFileURL(reference: reference)
     }
 
-    private let directory: URL
+    package let directory: URL
     private let index: DatabaseQueue
     private let readOnly: Bool
 
@@ -49,16 +49,24 @@ public final class ScreenshotFileStore: Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    public func read(_ source: ScreenshotRemoteReference, variant: ScreenshotVariant, recordAccess _: Bool = true) throws -> ScreenshotContent? {
-        let key = source.cacheKey(variant: variant)
+    public func read(
+        _ source: ScreenshotRemoteReference,
+        variant: ScreenshotVariant,
+        expectedSourceHash: String? = nil,
+        recordAccess _: Bool = true
+    ) throws -> ScreenshotContent? {
+        let key = source.cacheKey(variant: variant, sourceHash: expectedSourceHash)
         let row = try index.read { db in
             try Row.fetchOne(db, sql: "SELECT * FROM images WHERE key = ?", arguments: [key])
         }
         guard let row else { return nil }
-        if variant == .thumbnail {
-            guard row.hasColumn("sourceHash"), row["sourceHash"] as String? == source.contentHash else { return nil }
+        if variant != .original {
+            let requiredSourceHash = expectedSourceHash ?? source.contentHash
+            guard row.hasColumn("sourceHash"), row["sourceHash"] as String? == requiredSourceHash else { return nil }
         }
-        let bytes = try Data(contentsOf: directory.appending(path: key))
+        let url = directory.appending(path: key)
+        if variant != .original, !FileManager.default.fileExists(atPath: url.path) { return nil }
+        let bytes = try Data(contentsOf: url)
         guard bytes.count == row["byteCount"] as Int,
               ScreenshotRemoteReference.digest(bytes) == row["digest"] as String,
               variant != .original || row["digest"] as String == source.contentHash else {
@@ -67,12 +75,17 @@ public final class ScreenshotFileStore: Sendable {
         return ScreenshotContent(data: bytes, mimeType: row["mimeType"], variant: variant)
     }
 
-    public func touch(_ source: ScreenshotRemoteReference, variant: ScreenshotVariant = .original, now: Date = .now) throws {
+    public func touch(
+        _ source: ScreenshotRemoteReference,
+        variant: ScreenshotVariant = .original,
+        sourceHash: String? = nil,
+        now: Date = .now
+    ) throws {
         guard !readOnly else { throw ScreenshotContentError.unavailable }
         try index.write { db in
             try db.execute(
                 sql: "UPDATE images SET accessedAt = ? WHERE key IN (?, ?)",
-                arguments: [now.timeIntervalSince1970, source.cacheKey(variant: variant), source.cacheKey(variant: .original)]
+                arguments: [now.timeIntervalSince1970, source.cacheKey(variant: variant, sourceHash: sourceHash), source.cacheKey(variant: .original)]
             )
         }
     }
@@ -80,24 +93,32 @@ public final class ScreenshotFileStore: Sendable {
     public func write(
         _ content: ScreenshotContent,
         source: ScreenshotRemoteReference,
+        sourceHash: String? = nil,
         required: Bool = false,
         recordAccess: Bool = true,
         now: Date = .now
     ) throws {
         guard !readOnly else { throw ScreenshotContentError.unavailable }
-        let digest = ScreenshotRemoteReference.digest(content.data)
-        guard content.variant != .original || digest == source.contentHash else { throw ScreenshotContentError.integrityFailure }
-        let key = source.cacheKey(variant: content.variant)
+        guard content.variant != .original || ScreenshotRemoteReference.digest(content.data) == source.contentHash else {
+            throw ScreenshotContentError.integrityFailure
+        }
+        let storedSourceHash = content.variant == .original ? source.contentHash : (sourceHash ?? source.contentHash)
+        let key = source.cacheKey(variant: content.variant, sourceHash: storedSourceHash)
         let file = directory.appending(path: key)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if FileManager.default.fileExists(atPath: file.path) {
+        let storedBytes: Data
+        if content.variant != .original {
+            storedBytes = try publishDerived(content.data, at: file)
+        } else if FileManager.default.fileExists(atPath: file.path) {
             let existing = try Data(contentsOf: file)
             if existing != content.data {
                 guard !required else { throw ScreenshotContentError.integrityFailure }
                 try content.data.write(to: file, options: .atomic)
             }
+            storedBytes = content.data
         } else {
             try content.data.write(to: file, options: .atomic)
+            storedBytes = content.data
         }
         if required {
             let handle = try FileHandle(forWritingTo: file)
@@ -115,10 +136,10 @@ public final class ScreenshotFileStore: Sendable {
                 key,
                 content.mimeType,
                 content.variant.rawValue,
-                content.data.count,
-                digest,
+                storedBytes.count,
+                ScreenshotRemoteReference.digest(storedBytes),
                 now.timeIntervalSince1970,
-                source.contentHash,
+                storedSourceHash,
                 recordAccess,
             ])
             if recordAccess {
@@ -131,20 +152,29 @@ public final class ScreenshotFileStore: Sendable {
         // No implicit eviction: only the app can inspect pending operations and transient readers.
     }
 
+    /// A completed variant never changes. Concurrent generators adopt the first atomically published file.
+    private func publishDerived(_ data: Data, at file: URL) throws -> Data {
+        if FileManager.default.fileExists(atPath: file.path) { return try Data(contentsOf: file) }
+        let temporary = file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).tmp")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try data.write(to: temporary, options: .atomic)
+        do {
+            try FileManager.default.moveItem(at: temporary, to: file)
+            return data
+        } catch CocoaError.fileWriteFileExists {
+            return try Data(contentsOf: file)
+        }
+    }
+
     /// Deletes every stored representation of a file that no database reference points to anymore.
     public func remove(_ source: ScreenshotRemoteReference) throws {
         guard !readOnly else { throw ScreenshotContentError.unavailable }
-        let keys = [ScreenshotVariant.original, .thumbnail].map { source.cacheKey(variant: $0) }
         try index.write { db in
-            for key in keys {
-                try db.execute(sql: "DELETE FROM images WHERE key = ?", arguments: [key])
-            }
+            try db.execute(sql: "DELETE FROM images WHERE key LIKE ?", arguments: [source.cacheDirectoryKey + "/%"])
         }
         // A failed commit must leave every original available; unindexed files are safe to retain.
-        for key in keys {
-            let file = directory.appending(path: key)
-            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
-        }
+        let folder = directory.appending(path: source.cacheDirectoryKey)
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
     }
 
 }

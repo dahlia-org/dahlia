@@ -69,9 +69,18 @@ package struct WorkspaceStore: Sendable {
     }
 
     /// Device-local export folder. This never produces a Server transaction.
+    @concurrent
     package func updateWorkspacePath(id: UUID, path: String?) async throws -> WorkspaceRecord? {
-        try await dbQueue.write { db in
-            guard var workspace = try WorkspaceRecord.fetchOne(db, key: id) else { return nil }
+        guard let workspace = try await dbQueue.read({ try WorkspaceRecord.fetchOne($0, key: id) }) else { return nil }
+        return try DahliaWorkspaceMutationLock.withOptionalOutputLock(workspaceURL: workspace.url, workspaceID: id) {
+            try updateWorkspacePath(workspace: workspace, path: path)
+        }
+    }
+
+    private func updateWorkspacePath(workspace expected: WorkspaceRecord, path: String?) throws -> WorkspaceRecord? {
+        try dbQueue.write { db in
+            guard var workspace = try WorkspaceRecord.fetchOne(db, key: expected.id) else { return nil }
+            guard workspace.path == expected.path else { throw TextContentError.changed }
             guard workspace.path != path else { return workspace }
             workspace.path = path
             try workspace.update(db)
@@ -81,7 +90,7 @@ package struct WorkspaceStore: Sendable {
                 WHERE type = ?
                   AND meetingId IN (SELECT id FROM meetings WHERE workspace_id = ?)
                 """,
-                arguments: [SummaryExportType.workspace.rawValue, id]
+                arguments: [SummaryExportType.workspace.rawValue, expected.id]
             )
             return workspace
         }

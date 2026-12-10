@@ -100,6 +100,8 @@ public struct ScreenshotTextMetadata: Codable, Sendable, Equatable {
     /// 解析前は nil。
     public let caption: String?
     public let filePath: String?
+    /// 元画像に対する正規化クロップ座標 (`0...1`, 左上原点)。未設定または全面なら nil。
+    public let cropRect: ScreenshotCropRect?
 }
 
 public struct ScopedWorkspace: Codable, Sendable, Equatable {
@@ -235,6 +237,8 @@ public struct MeetingScreenshotMetadata: Codable, Sendable, Equatable {
     public let caption: String?
     /// ディスク上に原本があるときだけ入る。
     public let filePath: String?
+    /// 元画像に対する正規化クロップ座標 (`0...1`, 左上原点)。未設定または全面なら nil。
+    public let cropRect: ScreenshotCropRect?
 }
 
 public struct MeetingScreenshotImage: Sendable, Equatable {

@@ -1256,6 +1256,103 @@ import ImageIO
             #expect(corrupt.images.map(\.metadata.id) == [fixture.secondScreenshotID])
         }
 
+        @Test(arguments: ["image/webp", "image/png", "image/jpeg"])
+        func screenshotAccessReturnsCroppedImageWhilePreservingOriginalFilePathAndCropRect(originalMIME: String) throws {
+            let fixture = try Fixture()
+            let originalImage = try #require(Self.makeImage(width: 400, height: 200))
+            let originalData: Data
+            if originalMIME == "image/webp" {
+                originalData = try #require(ImageEncoder.encode(originalImage, quality: 0.9))
+            } else {
+                let data = NSMutableData()
+                let type = originalMIME == "image/png" ? "public.png" : "public.jpeg"
+                let destination = try #require(CGImageDestinationCreateWithData(data, type as CFString, 1, nil))
+                CGImageDestinationAddImage(destination, originalImage, nil)
+                #expect(CGImageDestinationFinalize(destination))
+                originalData = data as Data
+            }
+            let cropRect = try #require(ScreenshotCropRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+            let fileStoreRoot = FileManager.default.temporaryDirectory
+                .appending(path: "meeting-access-crop-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: fileStoreRoot) }
+            let fileStore = try ScreenshotFileStore(directory: fileStoreRoot)
+            let source = ScreenshotRemoteReference(
+                origin: "",
+                accountConnectionId: nil,
+                fileId: fixture.firstScreenshotID,
+                contentHash: ScreenshotRemoteReference.digest(originalData)
+            )
+            try fileStore.write(
+                ScreenshotContent(data: originalData, mimeType: originalMIME, variant: .original),
+                source: source,
+                required: true
+            )
+            let reference = try source.jsonString()
+            try fixture.manager.dbQueue.write { db in
+                try db.execute(sql: "DELETE FROM file_migration_content WHERE fileId = ?", arguments: [fixture.firstScreenshotID])
+                var file = try #require(try FileRecord.fetchOne(db, key: fixture.firstScreenshotID))
+                file.size = Int64(originalData.count)
+                file.contentType = originalMIME
+                file.checksum = "SHA-256:" + source.contentHash
+                file.localReference = reference
+                file.metadata.width = 400
+                file.metadata.height = 200
+                file.metadata.cropRect = cropRect
+                try file.update(db)
+            }
+
+            let readOnlyStore = try ScreenshotFileStore(directory: fileStoreRoot, readOnly: true)
+            let access = try MeetingAccessStore(
+                databaseURL: fixture.databaseURL,
+                workspaceID: fixture.primaryWorkspaceID,
+                screenshotCache: readOnlyStore
+            )
+
+            let listed = try #require(access.listScreenshots(meetingID: fixture.firstMeetingID).screenshots
+                .first { $0.id == fixture.firstScreenshotID })
+            #expect(listed.mimeType == originalMIME)
+            let queried = try #require(access.queryScreenshots(ScreenshotTextQuery()).screenshots.first { $0.id == fixture.firstScreenshotID })
+            #expect(queried.mimeType == originalMIME)
+            #expect(queried.filePath == listed.filePath)
+            #expect(queried.cropRect == cropRect)
+            let metadataOnly = try access.screenshots(ids: [fixture.firstScreenshotID], includeImages: false)
+            #expect(metadataOnly.images.isEmpty)
+            let originalMetadata = try #require(metadataOnly.list.screenshots.first)
+            #expect(originalMetadata.mimeType == originalMIME)
+            #expect(originalMetadata.filePath == listed.filePath)
+            #expect(originalMetadata.cropRect == cropRect)
+            #expect(listed.cropRect == cropRect)
+            #expect(listed.filePath == fileStore.existingOriginalFileURL(for: source)?.path)
+
+            let fetched = try #require(access.screenshots(ids: [fixture.firstScreenshotID]).images.first)
+            #expect(fetched.mimeType == "image/webp")
+            #expect(fetched.metadata.mimeType == ImageEncoder.mimeType(for: fetched.imageData))
+            #expect(fetched.metadata.cropRect == cropRect)
+            #expect(fetched.metadata.filePath == fileStore.existingOriginalFileURL(for: source)?.path)
+            let returnedSize = try #require(ImageEncoder.pixelSize(of: fetched.imageData))
+            #expect(returnedSize.width == 200 && returnedSize.height == 100)
+            // The file on disk at filePath remains the uncropped original.
+            let diskBytes = try Data(contentsOf: URL(filePath: try #require(fetched.metadata.filePath)))
+            #expect(diskBytes == originalData)
+            #expect(ImageEncoder.mimeType(for: diskBytes) == originalMIME)
+
+            let server = DahliaMCPServer(store: access)
+            _ = server.handleInternalTestLine(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#)
+            _ = server.handleInternalTestLine(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            for includeImages in [false, true] {
+                let response = try Self.json(server.handleInternalTestLine(#"""
+                {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_screenshots","arguments":{"screenshot_ids":["\#(fixture.firstScreenshotID.uuidString)"],"include_images":\#(includeImages)}}}
+                """#))
+                let result = try #require(response["result"] as? [String: Any], "\(response)")
+                let metadata = try #require(((result["structuredContent"] as? [String: Any])?["screenshots"] as? [[String: Any]])?.first)
+                let expectedMIME = includeImages ? "image/webp" : originalMIME
+                #expect(metadata["mime_type"] as? String == expectedMIME)
+                let images = (result["content"] as? [[String: Any]])?.filter { $0["type"] as? String == "image" } ?? []
+                #expect(images.count == (includeImages ? 1 : 0))
+                if includeImages { #expect(images.first?["mimeType"] as? String == expectedMIME) }
+            }
+        }
+
         @Test
         func elapsedTimelineUsesOffsetsAcrossPausedRecordingSessions() throws {
             let fixture = try Fixture()
@@ -1390,6 +1487,24 @@ import ImageIO
             let screenshotQueryDefinition = try #require(
                 definitions.first { $0["name"] as? String == "query_screenshots" }
             )
+            for definition in [screenshotDefinition, screenshotQueryDefinition] {
+                let description = try #require(definition["description"] as? String)
+                #expect(description.contains("use get_screenshots with include_images true"))
+                #expect(description.contains("do not crop them again"))
+                #expect(description.contains("file_path is the uncropped original"))
+                #expect(description.contains("apply crop_rect once"))
+                #expect(description.contains("include_images false to obtain the original's mime_type"))
+                let output = try #require(definition["outputSchema"] as? [String: Any])
+                let properties = try #require(output["properties"] as? [String: Any])
+                let screenshots = try #require(properties["screenshots"] as? [String: Any])
+                let item = try #require(screenshots["items"] as? [String: Any])
+                let fields = try #require(item["properties"] as? [String: Any])
+                let mime = try #require((fields["mime_type"] as? [String: Any])?["description"] as? String)
+                #expect(mime.contains("returned image"))
+                #expect(mime.contains("include_images false"))
+                let path = try #require((fields["file_path"] as? [String: Any])?["description"] as? String)
+                #expect(path.contains("include_images false"))
+            }
             let screenshotQueryInput = try #require(screenshotQueryDefinition["inputSchema"] as? [String: Any])
             let screenshotQueryProperties = try #require(screenshotQueryInput["properties"] as? [String: Any])
             #expect((screenshotQueryProperties["query"] as? [String: Any])?["minLength"] as? Int == 2)
@@ -1968,9 +2083,7 @@ import ImageIO
                 withIntermediateDirectories: true
             )
             try FileManager.default.createDirectory(at: otherWorkspaceURL, withIntermediateDirectories: true)
-            databaseURL = URL.temporaryDirectory
-                .appending(path: "dahlia-meeting-access-\(UUID.v7().uuidString)")
-                .appendingPathExtension("sqlite")
+            databaseURL = rootURL.appending(path: "database.sqlite")
             manager = try AppDatabaseManager.migratedFile(path: databaseURL.path)
             searchIndexer = BackgroundJobWorker(
                 dbQueue: manager.dataStore,

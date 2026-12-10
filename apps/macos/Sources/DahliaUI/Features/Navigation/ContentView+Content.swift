@@ -247,10 +247,8 @@ package extension ContentView {
             }
             .screenshotOverlayPresentation(
                 presentation: $expandedScreenshot,
-                screenshots: { viewModel.screenshotCapture.screenshotStore.records },
-                summaryScreenshotIDs: { viewModel.summaries.currentSummaryDocument?.orderedScreenshotIds ?? [] },
-                onDownload: viewModel.screenshotCapture.downloadScreenshot,
-                ocrStateProvider: { id, _ in await viewModel.screenshotCapture.screenshotOCRState(id: id) }
+                store: viewModel.screenshotCapture,
+                summaryScreenshotIDs: { viewModel.summaries.currentSummaryDocument?.orderedScreenshotIds ?? [] }
             )
             .projectModalPresentation(
                 editorRequest: $projectEditorRequest,

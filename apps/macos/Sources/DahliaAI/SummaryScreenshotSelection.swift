@@ -57,7 +57,16 @@ package enum SummaryScreenshotSelection {
         var inputs: [AgentInput] = []
         for (index, screenshot) in pool.enumerated() {
             try Task.checkCancellation()
-            let data = if let stored = screenshot.imageData { stored } else { try await imageData(screenshot) }
+            let data: Data = if let stored = screenshot.imageData {
+                if let cropRect = screenshot.cropRect?.validated,
+                   let cropped = ImageEncoder.cropped(stored, to: cropRect) {
+                    cropped.data
+                } else {
+                    stored
+                }
+            } else {
+                try await imageData(screenshot)
+            }
             guard let image = CGImageDecoder.decode(data, maxPixelSize: maximumPixelSize),
                   let encoded = ImageEncoder.encode(image)
             else { throw SelectionError.imageUnavailable }

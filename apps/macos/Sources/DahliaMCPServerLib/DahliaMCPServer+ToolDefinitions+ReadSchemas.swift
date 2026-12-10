@@ -60,27 +60,18 @@ extension DahliaMCPServer {
             "type": "string",
             "description": .string("Absolute path of the stored original image, present only while it is on disk. "
                 + "Path discovery checks existence without reading or verifying the file; handle missing or unreadable files. "
-                + "The file has no extension; use mime_type for its format. It is read-only: copy it before editing."),
+                + "Apply crop_rect once to process the displayed region; returned image responses already apply it. "
+                + "The file has no extension. For its MIME type, use query_screenshots or get_screenshots with include_images false; "
+                + "mime_type in an image response describes the returned image and may differ from this file. "
+                + "It is read-only: copy it before editing."),
         ]
     }
 
     static var screenshotMetadataSchema: MCPValue {
-        objectSchema(
-            properties: [
-                "id": idSchema(.attachment),
-                "meeting_id": idSchema(.meeting),
-                "captured_at": ["type": "string", "format": "date-time"],
-                "elapsed_seconds": ["type": "number", "minimum": 0],
-                "timestamp": ["type": "string", "pattern": "^[0-9]{2,}:[0-9]{2}:[0-9]{2}$"],
-                "mime_type": ["type": "string"],
-                "is_referenced_in_summary": ["type": "boolean"],
-                "detected_text": ["type": "string"],
-                "caption": ["type": "string"],
-                "file_path": filePathSchema,
-            ],
-            required: [
-                "id", "meeting_id", "captured_at", "elapsed_seconds", "timestamp", "mime_type", "is_referenced_in_summary",
-            ]
+        MCPScreenshotSchemas.screenshotMetadata(
+            attachmentID: idSchema(.attachment),
+            meetingID: idSchema(.meeting),
+            filePath: filePathSchema
         )
     }
 

@@ -1,5 +1,6 @@
 import DahliaAI
 import DahliaCapture
+import DahliaDomain
 import DahliaFoundation
 import DahliaStorage
 import Foundation
@@ -8,10 +9,41 @@ import os
 @testable import DahliaUI
 
 #if canImport(Testing)
+    import AppKit
     import Testing
 
     @MainActor
     struct ScreenshotStoreTests {
+        @Test(arguments: ["image/png", "image/jpeg"], [false, true])
+        func downloadFormatMatchesResolvedPixels(mimeType: String, cropped: Bool) async throws {
+            let context = try #require(CGContext(
+                data: nil, width: 8, height: 4, bitsPerComponent: 8, bytesPerRow: 32,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 4))
+            let image = try #require(context.makeImage())
+            let bytes = try #require(NSBitmapImageRep(cgImage: image).representation(
+                using: mimeType == "image/png" ? .png : .jpeg, properties: [:]
+            ))
+            let crop = try #require(ScreenshotCropRect(x: 0.5, y: 0, width: 0.5, height: 1))
+            let screenshot = MeetingScreenshotRecord(
+                id: .v7(), meetingId: .v7(), capturedAt: .now,
+                imageData: bytes, mimeType: mimeType, cropRect: cropped ? crop : nil
+            )
+
+            let download = try await ScreenshotCaptureStore.prepareDownload(screenshot, contentProvider: ScreenshotContentProvider())
+
+            let expectedMIME = cropped ? "image/webp" : mimeType
+            #expect(ImageEncoder.mimeType(for: download.data) == expectedMIME)
+            #expect(download.fileExtension == ImageEncoder.fileExtension(for: expectedMIME))
+            let size = try #require(ImageEncoder.pixelSize(of: download.data))
+            #expect(size.width == (cropped ? 4 : 8))
+            #expect(size.height == 4)
+            #expect(screenshot.imageData == bytes)
+            if !cropped { #expect(download.data == bytes) }
+        }
+
         @Test
         func upsertMaintainsOrderAndRejectsAnotherMeeting() throws {
             let store = ScreenshotStore()

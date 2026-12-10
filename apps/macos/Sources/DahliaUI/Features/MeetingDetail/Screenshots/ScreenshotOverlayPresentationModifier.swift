@@ -6,6 +6,7 @@ private struct ScreenshotOverlayPresentationModifier: ViewModifier {
     package let screenshots: () -> [MeetingScreenshotRecord]
     package let summaryScreenshotIDs: () -> [UUID]
     package let onDownload: (MeetingScreenshotRecord) -> Void
+    package let cropActions: ScreenshotCropActions
     package let ocrStateProvider: @Sendable (UUID, Bool) async -> ScreenshotOCRState
 
     package func body(content: Content) -> some View {
@@ -21,6 +22,13 @@ private struct ScreenshotOverlayPresentationModifier: ViewModifier {
                     onNext: { step(by: 1) },
                     onDownload: { onDownload(presentation.screenshot) },
                     onDismiss: dismiss,
+                    cropActions: cropActions,
+                    onCropSaved: { updated in
+                        guard self.presentation?.screenshot.id == updated.id else { return }
+                        self.presentation = ExpandedScreenshotPresentation(
+                            screenshot: updated, requestedAt: .now, scope: presentation.scope
+                        )
+                    },
                     ocrStateProvider: ocrStateProvider
                 )
                 .transition(.opacity)
@@ -75,17 +83,16 @@ private struct ScreenshotOverlayPresentationModifier: ViewModifier {
 package extension View {
     func screenshotOverlayPresentation(
         presentation: Binding<ExpandedScreenshotPresentation?>,
-        screenshots: @escaping () -> [MeetingScreenshotRecord],
-        summaryScreenshotIDs: @escaping () -> [UUID],
-        onDownload: @escaping (MeetingScreenshotRecord) -> Void,
-        ocrStateProvider: @escaping @Sendable (UUID, Bool) async -> ScreenshotOCRState
+        store: ScreenshotCaptureStore,
+        summaryScreenshotIDs: @escaping () -> [UUID]
     ) -> some View {
         modifier(ScreenshotOverlayPresentationModifier(
             presentation: presentation,
-            screenshots: screenshots,
+            screenshots: { store.screenshotStore.records },
             summaryScreenshotIDs: summaryScreenshotIDs,
-            onDownload: onDownload,
-            ocrStateProvider: ocrStateProvider
+            onDownload: store.downloadScreenshot,
+            cropActions: store.cropActions,
+            ocrStateProvider: { id, _ in await store.screenshotOCRState(id: id) }
         ))
     }
 }

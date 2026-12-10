@@ -150,6 +150,7 @@ extension AutomaticScreenshotCaptureService {
         }
         enqueueSave(
             preparedFrame.imageToEncode,
+            cropRect: preparedFrame.cropRect,
             capturedAt: capturedAt,
             request: request,
             generation: attempt.generation
@@ -176,6 +177,7 @@ extension AutomaticScreenshotCaptureService {
     /// Saves run in capture order and outlive a stream restart, because the captured image no longer needs the stream.
     private func enqueueSave(
         _ image: CGImage,
+        cropRect: ScreenshotCropRect?,
         capturedAt: Date,
         request: AutomaticScreenshotCaptureRequest,
         generation: UInt64
@@ -186,6 +188,7 @@ extension AutomaticScreenshotCaptureService {
             await previousTask?.value
             guard let outcome = await self?.save(
                 image,
+                cropRect: cropRect,
                 capturedAt: capturedAt,
                 request: request,
                 generation: generation
@@ -196,6 +199,7 @@ extension AutomaticScreenshotCaptureService {
 
     func save(
         _ image: CGImage,
+        cropRect: ScreenshotCropRect? = nil,
         capturedAt: Date,
         request: AutomaticScreenshotCaptureRequest,
         generation: UInt64
@@ -216,7 +220,10 @@ extension AutomaticScreenshotCaptureService {
         let onPersisted: ScreenshotPersistedHandler
         do {
             onPersisted = try await request.persistence.persist(
-                capturedAt: capturedAt, encodedData: encoded.data, mimeType: encoded.mimeType
+                capturedAt: capturedAt,
+                encodedData: encoded.data,
+                mimeType: encoded.mimeType,
+                cropRect: cropRect
             )
         } catch {
             ScreenshotCaptureMetrics.signposter.endInterval("Persist", persistenceState)

@@ -202,7 +202,7 @@ import DahliaStorage
                     arguments: [legacy.id]
                 )
             }
-            let smallWebP = try Self.encodedImage(width: 800, height: 500, type: .webP)
+            let smallWebP = try Self.encodedImage(width: 2200, height: 1400, type: .webP)
             let small = MeetingScreenshotRecord(
                 id: .v7(),
                 meetingId: legacy.meetingId,
@@ -223,7 +223,8 @@ import DahliaStorage
             let bytes = try await fixture.provider.content(id: legacy.id, dbQueue: queue).data
             #expect(ImageEncoder.mimeType(for: bytes) == "image/webp")
             let size = try #require(ImageEncoder.pixelSize(of: bytes))
-            #expect(max(size.width, size.height) == ImageEncoder.screenshotMaximumLongEdge)
+            #expect(size.width == 3456)
+            #expect(size.height == 2234)
             #expect(try await queue.read { try FileRecord.fetchOne($0, key: legacy.id) } == nil)
             #expect(!FileManager.default.fileExists(atPath: fixture.imageURL.path))
             #expect(try await fixture.provider.content(id: small.id, dbQueue: queue).data == smallWebP)
