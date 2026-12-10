@@ -132,14 +132,16 @@ package actor SystemAudioCaptureManager {
         } catch {
             let startError = error
             adapter.deactivate()
-            try? await stopCaptureAndWait()
+            if lifecycle.activeGeneration == generation {
+                try? await stopCaptureAndWait()
+            }
             throw startError
         }
     }
 
     /// capture 停止の完了を待ち、要求停止に伴う失敗通知は行わない。
     package func stopCaptureAndWait() async throws {
-        guard let request = lifecycle.requestStop() else { return }
+        guard let request = try lifecycle.requestStop() else { return }
         let generation: UInt64
         switch request {
         case let .wait(waitingGeneration):
@@ -190,7 +192,7 @@ package actor SystemAudioCaptureManager {
         if activeCapture?.generation == generation {
             activeCapture = nil
         }
-        lifecycle.finishCompletion(generation: generation)
+        lifecycle.finishCompletion(generation: generation, result: result)
         let waiters = completionWaiters.removeValue(forKey: generation) ?? []
         waiters.forEach { $0.resume(returning: result) }
     }

@@ -88,7 +88,7 @@ See `summary-generation.md` for how screenshots reach a summary.
   recording range. A continuing microphone stays active. If only its echo-cancellation reference stops, the microphone
   continues with an echo-cancellation warning. A microphone capture error or processing backlog stops that source
   with an error rather than silently omitting audio. Stopping recording also reports any capture failure that occurred
-  before audio processing finished.
+  before audio processing finished, even when the source has already stopped before the Stop action reaches it.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
 - The Upcoming events / 今後の予定 page shows a borderless icon button beside its title for each enabled calendar source;
