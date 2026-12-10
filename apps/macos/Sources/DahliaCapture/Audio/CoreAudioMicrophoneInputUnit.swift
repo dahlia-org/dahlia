@@ -89,9 +89,9 @@ final class CoreAudioMicrophoneInputUnit: @unchecked Sendable {
                 clientFormat: clientFormat,
                 audioQueue: audioQueue,
                 onBuffer: onBuffer,
-                onRenderFailure: { [weak self] status in
+                onRenderFailure: { [onFailure] status in
                     Self.logger.error("AUHAL render failed; osStatus=\(status)")
-                    self?.onFailure(AudioCaptureError.microphoneDeviceUnavailable)
+                    onFailure(AudioCaptureError.microphoneDeviceUnavailable)
                 }
             )
             let unmanagedContext = Unmanaged.passRetained(context)

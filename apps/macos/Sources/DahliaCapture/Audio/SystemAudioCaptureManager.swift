@@ -7,6 +7,7 @@ import os
 
 package enum SystemAudioCaptureError: Error, LocalizedError, Equatable {
     case systemAudioPermissionDenied
+    case outputDeviceChanged
     case tapCreationFailed(OSStatus)
     case aggregateDeviceCreationFailed(OSStatus)
     case ioStartFailed(OSStatus)
@@ -15,6 +16,8 @@ package enum SystemAudioCaptureError: Error, LocalizedError, Equatable {
         switch self {
         case .systemAudioPermissionDenied:
             L10n.systemAudioCaptureDenied
+        case .outputDeviceChanged:
+            L10n.systemAudioCaptureInterrupted
         case let .tapCreationFailed(status),
              let .aggregateDeviceCreationFailed(status),
              let .ioStartFailed(status):
@@ -154,7 +157,9 @@ package actor SystemAudioCaptureManager {
         capture.adapter.deactivate()
         await capture.tap.stop()
         await drainAudioCallbacks(for: capture.adapter)
-        finishCapture(generation: generation, result: .success(()))
+        let result: Result<Void, Error> = capture.tap.captureFailure.map { .failure($0) } ?? .success(())
+        finishCapture(generation: generation, result: result)
+        try result.get()
     }
 
     private func streamDidStop(generation: UInt64, error: Error?) async {
@@ -166,9 +171,11 @@ package actor SystemAudioCaptureManager {
         capture.adapter.deactivate()
         await capture.tap.stop()
         await drainAudioCallbacks(for: capture.adapter)
-        finishCapture(generation: generation, result: .success(()))
+        let failure = capture.tap.captureFailure ?? error
+        let result: Result<Void, Error> = failure.map { .failure($0) } ?? .success(())
+        finishCapture(generation: generation, result: result)
         if shouldReport {
-            onStreamStopped(error)
+            onStreamStopped(failure)
         }
     }
 

@@ -4,6 +4,8 @@ public extension L10n {
 
     // MARK: - Error Messages (Audio)
 
+    static var systemAudioCaptureInterrupted: String { String(localized: "audio.systemCapture.interrupted", bundle: bundle) }
+
     static var systemAudioCaptureDenied: String { String(localized: "audio.systemCapture.denied", bundle: bundle) }
 
     static func systemAudioCaptureFailed(_ status: Int32) -> String {

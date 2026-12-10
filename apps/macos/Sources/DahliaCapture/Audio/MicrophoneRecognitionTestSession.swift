@@ -86,7 +86,7 @@ package actor MicrophoneRecognitionTestSession {
                     await cancelPreparedRecognition(service: service, bridge: bridge)
                     throw error
                 }
-                await stopCurrentCapture()
+                try? await stopCurrentCapture()
                 do {
                     let started = try await makeAndStartCapture(
                         path: .coreAudioRaw,
@@ -113,7 +113,7 @@ package actor MicrophoneRecognitionTestSession {
                 }
             }
         } catch {
-            await stopCurrentCapture()
+            try? await stopCurrentCapture()
             await Self.registry.deactivate(self)
             throw error
         }
@@ -145,7 +145,11 @@ package actor MicrophoneRecognitionTestSession {
         let eventHandler = eventHandler
         clearRuntimeReferences()
 
-        await stopCurrentCapture()
+        do {
+            try await stopCurrentCapture()
+        } catch {
+            await eventHandler?(.failure(error.localizedDescription))
+        }
         do {
             try bufferPipeline?.finish()
         } catch {
@@ -175,17 +179,15 @@ package actor MicrophoneRecognitionTestSession {
         pipeline: MicrophoneDiagnosticBufferPipeline,
         startInfo: AudioCaptureStartInfo
     ) {
+        let manager = CoreAudioMicrophoneManager()
         let pipeline = try MicrophoneDiagnosticBufferPipeline(
             capturePath: path,
             targetFormat: targetFormat,
             bridge: bridge,
             onEvent: onEvent
-        ) { [weak self] error in
-            Task {
-                await self?.captureStoppedUnexpectedly(error)
-            }
+        ) { [weak manager] error in
+            manager?.reportMicrophoneFailure(error)
         }
-        let manager = CoreAudioMicrophoneManager()
         manager.onAudioBuffer = { [pipeline] audio in
             pipeline.accept(audio)
         }
@@ -227,7 +229,7 @@ package actor MicrophoneRecognitionTestSession {
             }
             return (pipeline, startInfo)
         } catch {
-            await manager.stopCaptureAndWait()
+            try? await manager.stopCaptureAndWait()
             try? pipeline.finish()
             await pipeline.finishWriting()
             bufferPipeline = nil
@@ -305,10 +307,10 @@ package actor MicrophoneRecognitionTestSession {
         }
     }
 
-    private func stopCurrentCapture() async {
+    private func stopCurrentCapture() async throws {
         let manager = microphoneManager
         microphoneManager = nil
-        await manager?.stopCaptureAndWait()
+        try await manager?.stopCaptureAndWait()
     }
 
     private func captureStoppedUnexpectedly(_ error: Error?) async {

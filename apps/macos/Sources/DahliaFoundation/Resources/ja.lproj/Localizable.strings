@@ -781,6 +781,7 @@
 
 /* Error Messages - Audio */
 "audio.systemCapture.denied" = "システムオーディオ録音へのアクセスが拒否されました。システム設定 > プライバシーとセキュリティ > 画面収録とシステムオーディオ録音 で許可してください。";
+"audio.systemCapture.interrupted" = "出力デバイスが変わったため、システム音声を停止しました。システム音声をオンにし直すと、新しい区間で録音を再開します。";
 "audio.systemCapture.failed" = "システム音声の取得開始に失敗しました（OSStatus %d）。";
 "Invalid audio hardware format" = "無効なオーディオハードウェアフォーマットです";
 "Failed to create audio format converter" = "オーディオフォーマットコンバーターの作成に失敗しました";

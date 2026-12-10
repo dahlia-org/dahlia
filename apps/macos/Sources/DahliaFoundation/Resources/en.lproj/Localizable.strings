@@ -781,6 +781,7 @@
 
 /* Error Messages - Audio */
 "audio.systemCapture.denied" = "System audio recording access denied. Please allow Dahlia in System Settings > Privacy & Security > Screen & System Audio Recording.";
+"audio.systemCapture.interrupted" = "System audio stopped because the output device changed. Turn system audio back on to resume recording in a new range.";
 "audio.systemCapture.failed" = "Failed to start system audio capture (OSStatus %d).";
 "Invalid audio hardware format" = "Invalid audio hardware format";
 "Failed to create audio format converter" = "Failed to create audio format converter";

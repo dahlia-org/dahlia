@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import CoreAudio
 @preconcurrency import CoreMedia
+import DahliaFoundation
 import os
 @testable import DahliaCapture
 
@@ -9,7 +10,7 @@ import os
 
     struct CoreAudioCaptureUtilitiesTests {
         @Test
-        func bypassKeepsReferenceTapOwnedUntilCaptureStopFinishes() async {
+        func bypassKeepsReferenceTapOwnedUntilCaptureStopFinishes() async throws {
             let manager = CoreAudioMicrophoneManager()
             let tap = CoreAudioSystemAudioTap(
                 name: "Test",
@@ -23,11 +24,11 @@ import os
             let retainedTap = manager.lifecycleState.withLock { $0.systemAudioTap }
             #expect(retainedTap === tap)
 
-            await manager.stopCaptureAndWait()
+            try await manager.stopCaptureAndWait()
             let stoppedState = manager.lifecycleState.withLock { $0 }
             #expect(stoppedState.requestedStop)
             #expect(stoppedState.systemAudioTap == nil)
-            await manager.stopCaptureAndWait()
+            try await manager.stopCaptureAndWait()
         }
 
         @Test
@@ -148,7 +149,8 @@ import os
                 onBuffer: { _ in Issue.record("Output switch must not restart capture") },
                 onFailure: { error in
                     dispatchPrecondition(condition: .onQueue(queue.sampleHandlerQueue))
-                    #expect(error as? SystemAudioCaptureError == .ioStartFailed(kAudioHardwareBadDeviceError))
+                    #expect(error as? SystemAudioCaptureError == .outputDeviceChanged)
+                    #expect(error.localizedDescription == L10n.systemAudioCaptureInterrupted)
                     events.withLock { $0.append("failure") }
                 }
             )
@@ -160,6 +162,26 @@ import os
             await queue.drain {}
             #expect(events.withLock(\.self) == ["earlier sample", "failure"])
             await tap.stop()
+        }
+
+        @Test
+        func tapRetainsTheFirstFailureThroughRequestedStopAndDrainedNotification() async {
+            let queue = SystemAudioCallbackQueue(label: "com.dahlia.tests.tap-stop-failure")
+            let notifications = OSAllocatedUnfairLock(initialState: 0)
+            let tap = CoreAudioSystemAudioTap(
+                name: "Test", callbackQueue: queue.sampleHandlerQueue,
+                onBuffer: { _ in }, onFailure: { _ in notifications.withLock { $0 += 1 } }
+            )
+            queue.sampleHandlerQueue.suspend()
+            tap.reportFailure(SystemAudioCaptureError.outputDeviceChanged)
+            tap.reportFailure(AudioCaptureError.invalidHardwareFormat)
+            await tap.stop()
+            #expect(notifications.withLock(\.self) == 0)
+            #expect(tap.captureFailure as? SystemAudioCaptureError == .outputDeviceChanged)
+            queue.sampleHandlerQueue.resume()
+            await queue.drain {}
+            #expect(notifications.withLock(\.self) == 1)
+            #expect(tap.captureFailure as? SystemAudioCaptureError == .outputDeviceChanged)
         }
 
         @Test

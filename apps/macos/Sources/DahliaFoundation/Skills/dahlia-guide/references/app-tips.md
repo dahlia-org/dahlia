@@ -87,7 +87,8 @@ See `summary-generation.md` for how screenshots reach a summary.
 - Changing the default output device or its audio format stops system-audio capture with an error; re-enable that source to start a new
   recording range. A continuing microphone stays active. If only its echo-cancellation reference stops, the microphone
   continues with an echo-cancellation warning. A microphone capture error or processing backlog stops that source
-  with an error rather than silently omitting audio.
+  with an error rather than silently omitting audio. Stopping recording also reports any capture failure that occurred
+  before audio processing finished.
 - Echo cancellation is always on for the built-in microphone. For an external microphone, turn on Use Echo
   Cancellation with External Microphones / 外部マイクでもAECを使用 (off by default).
 - The Upcoming events / 今後の予定 page shows a borderless icon button beside its title for each enabled calendar source;

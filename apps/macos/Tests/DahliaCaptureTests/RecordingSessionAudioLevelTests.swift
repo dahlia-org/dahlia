@@ -175,6 +175,50 @@ import DahliaFoundation
             await controller.completeStop()
         }
 
+        @Test
+        func queuedMicrophoneLossIsReturnedWhenRequestedStopWinsTheNotificationRace() async throws {
+            let queue = DispatchQueue(label: "com.dahlia.tests.microphone-stop-failure")
+            let manager = CoreAudioMicrophoneManager(audioQueue: queue)
+            let notifications = OSAllocatedUnfairLock(initialState: 0)
+            manager.onUnexpectedStop = { _ in notifications.withLock { $0 += 1 } }
+            let controller = RecordingSessionController(
+                captureFactory: MeteringCaptureFactory(pipelineStore: MeteringPipelineStore(), microphoneManager: manager),
+                recognitionFactory: MeteringRecognitionFactory(),
+                batchRecordingFactory: UnusedMeteringBatchFactory()
+            )
+            try await controller.prepare(
+                .init(
+                    sessionId: .v7(), startedAt: .now,
+                    plan: .init(finalMode: .realtime, liveSubtitlesEnabled: false),
+                    locale: Locale(identifier: "ja_JP"), sources: [.init(source: .microphone)]
+                ),
+                onEvent: { _ in }, onRuntimeFailure: { _, _, _ in }
+            )
+            _ = try await controller.startPrepared()
+            let admission = SystemAudioSampleAdmission()
+            let delivery = MicrophoneSampleDelivery(
+                admission: admission, audioQueue: queue, onBuffer: { _ in },
+                onFailure: { _ in manager.reportMicrophoneFailure(AudioCaptureError.microphoneDeviceUnavailable) }
+            )
+            queue.suspend()
+            delivery.fail(-1)
+            queue.async { manager.reportMicrophoneFailure(AudioCaptureError.converterCreationFailed) }
+            let stop = Task { try await controller.stop() }
+            let stopRequested = await pollUntil { manager.lifecycleState.withLock { $0.requestedStop } }
+            queue.resume()
+            #expect(stopRequested)
+            switch await stop.result {
+            case .success:
+                Issue.record("A recording with lost microphone audio finalized successfully")
+            case let .failure(error):
+                #expect(error.localizedDescription == AudioCaptureError.microphoneDeviceUnavailable.localizedDescription)
+            }
+            #expect(notifications.withLock(\.self) == 0)
+            #expect(manager.lifecycleState.withLock { $0.firstMicrophoneFailure?.localizedDescription }
+                == AudioCaptureError.microphoneDeviceUnavailable.localizedDescription)
+            await controller.abort()
+        }
+
         private func makeChunk(sample: Float, time: TimeInterval) throws -> CapturedAudioChunk {
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128))
@@ -225,6 +269,7 @@ import DahliaFoundation
 
     private struct MeteringCaptureFactory: AudioCaptureSessionFactory {
         let pipelineStore: MeteringPipelineStore
+        var microphoneManager: CoreAudioMicrophoneManager?
 
         func requestPermission(for _: RecordingAudioSource) async throws {}
 
@@ -234,13 +279,16 @@ import DahliaFoundation
             onUnexpectedStop _: @escaping AudioCaptureUnexpectedStopHandler
         ) -> any AudioCaptureSession {
             pipelineStore.append(pipeline)
-            return MeteringCaptureSession()
+            return MeteringCaptureSession(manager: pipeline.source == .microphone ? microphoneManager : nil)
         }
     }
 
     private actor MeteringCaptureSession: AudioCaptureSession {
+        let manager: CoreAudioMicrophoneManager?
+
+        init(manager: CoreAudioMicrophoneManager?) { self.manager = manager }
         func start() async throws {}
-        func stop() async throws {}
+        func stop() async throws { try await manager?.stopCaptureAndWait() }
     }
 
     private struct MeteringRecognitionFactory: ProgressiveRecognitionSessionFactory {

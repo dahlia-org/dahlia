@@ -29,7 +29,9 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
     private let onBuffer: BufferHandler
     private let onFailure: FailureHandler
     private let admission = SystemAudioSampleAdmission()
-    private let didReportFailure = OSAllocatedUnfairLock(initialState: false)
+    private let firstFailure = OSAllocatedUnfairLock<Error?>(initialState: nil)
+
+    package var captureFailure: Error? { firstFailure.withLock(\.self) }
 
     private var activeResources: ActiveResources?
     private var defaultOutputListenerBlock: AudioObjectPropertyListenerBlock?
@@ -109,9 +111,9 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
     /// Runtime failures share the sample lane so AEC fallback cannot race a microphone callback,
     /// and capture stop drains the failure notification before returning.
     package func reportFailure(_ error: Error) {
-        let shouldReport = didReportFailure.withLock { reported in
-            guard !reported else { return false }
-            reported = true
+        let shouldReport = firstFailure.withLock { failure in
+            guard failure == nil else { return false }
+            failure = error
             return true
         }
         guard shouldReport else { return }
@@ -264,7 +266,7 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
         guard !isStopped else { return }
         isStopped = true
         Self.logger.notice("Default output device changed; stopping CoreAudio system audio tap")
-        reportFailure(SystemAudioCaptureError.ioStartFailed(kAudioHardwareBadDeviceError))
+        reportFailure(SystemAudioCaptureError.outputDeviceChanged)
         removeDefaultOutputListenerLocked()
         teardownResourcesLocked()
     }

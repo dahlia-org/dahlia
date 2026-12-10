@@ -305,6 +305,7 @@ sequenceDiagram
 
 AUHAL から AEC／変換キューへの PCM 受け渡しは、処理中を含め 64 buffer／8 MiB を上限とする。
 上限超過と最初の render 失敗は音源の failure として通知し、受理済み buffer は drain する。
+停止操作と failure 通知が競合しても最初の capture error を保持し、drain 後の停止結果へ返す。
 デフォルト出力デバイスまたは Tap のフォーマットが変わった場合は、音源を停止して通知する。
 録音範囲の途中へ再開後の PCM を継ぎ足さず、他方の音源は継続する。AEC 参照 Tap だけの停止は既存の raw microphone 縮退へ進む。
 

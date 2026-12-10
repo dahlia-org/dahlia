@@ -37,6 +37,7 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
         var systemAudioTap: CoreAudioSystemAudioTap?
         var requestedStop = false
         var didReportMicrophoneFailure = false
+        var firstMicrophoneFailure: Error?
         var diagnosticCaptureID: UUID?
 
         mutating func attachSystemAudioTap(_ tap: CoreAudioSystemAudioTap, to unit: CoreAudioMicrophoneInputUnit) -> Bool {
@@ -46,11 +47,15 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
         }
     }
 
-    private let audioQueue = DispatchQueue(label: "com.dahlia.microphone-capture.coreaudio", qos: .userInitiated)
+    private let audioQueue: DispatchQueue
     private let handlerState = OSAllocatedUnfairLock(initialState: HandlerState())
     let microphoneConversionState = OSAllocatedUnfairLock(initialState: ConversionState())
     let systemAudioConversionState = OSAllocatedUnfairLock(initialState: ConversionState())
     let lifecycleState = OSAllocatedUnfairLock(initialState: LifecycleState())
+
+    init(audioQueue: DispatchQueue = DispatchQueue(label: "com.dahlia.microphone-capture.coreaudio", qos: .userInitiated)) {
+        self.audioQueue = audioQueue
+    }
 
     package var onAudioBuffer: (@Sendable (HostTimedAudioBuffer) -> Void)? {
         get { handlerState.withLock { $0.audioBuffer } }
@@ -115,6 +120,7 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
             state.systemAudioTap = nil
             state.requestedStop = false
             state.didReportMicrophoneFailure = false
+            state.firstMicrophoneFailure = nil
             state.diagnosticCaptureID = diagnosticCaptureID
         }
 
@@ -167,7 +173,7 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
         )
     }
 
-    package func stopCaptureAndWait() async {
+    package func stopCaptureAndWait() async throws {
         let capture = lifecycleState.withLock { state -> (
             unit: CoreAudioMicrophoneInputUnit?,
             tap: CoreAudioSystemAudioTap?,
@@ -190,6 +196,9 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
             )
         }
         clearCaptureState()
+        if let error = lifecycleState.withLock({ $0.firstMicrophoneFailure }) {
+            throw error
+        }
     }
 
     package func disableSystemAudioCapture() {
@@ -206,6 +215,8 @@ package final class CoreAudioMicrophoneManager: @unchecked Sendable {
 
     func reportMicrophoneFailure(_ error: Error) {
         let report = lifecycleState.withLock { state -> (shouldReport: Bool, captureID: UUID?) in
+            // A requested stop suppresses notifications, not failures already incurred by capture.
+            state.firstMicrophoneFailure = state.firstMicrophoneFailure ?? error
             guard !state.requestedStop, !state.didReportMicrophoneFailure else {
                 return (false, nil)
             }

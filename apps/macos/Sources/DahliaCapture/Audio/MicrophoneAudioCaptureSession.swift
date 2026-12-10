@@ -56,7 +56,7 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
                 generation: generation
             )
         } catch {
-            await stopCurrentCapture()
+            try? await stopCurrentCapture()
             try ensureCurrentStart(generation)
             guard usesEchoCancellation, !(error is CancellationError) else { throw error }
             do {
@@ -67,7 +67,7 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
                     generation: generation
                 )
             } catch {
-                await stopCurrentCapture()
+                try? await stopCurrentCapture()
                 throw error
             }
             onWarning(AudioCaptureError.echoCancellationBypassed)
@@ -78,8 +78,10 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
         startGeneration &+= 1
         isStopping = true
         let processor = bufferProcessor
-        await stopCurrentCapture()
-        try processor?.finish()
+        var firstFailure: Error?
+        do { try await stopCurrentCapture() } catch { firstFailure = error }
+        do { try processor?.finish() } catch { firstFailure = firstFailure ?? error }
+        if let firstFailure { throw firstFailure }
     }
 
     private func startCapture(
@@ -100,10 +102,8 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
             manager?.disableSystemAudioCapture()
             onWarning(AudioCaptureError.echoCancellationBypassed)
         }
-        processor.onFailure = { [weak self] error in
-            Task {
-                await self?.captureStoppedUnexpectedly(error)
-            }
+        processor.onFailure = { [weak manager] error in
+            manager?.reportMicrophoneFailure(error)
         }
         processor.onEchoCancellationStatistics = { [weak manager] statistics in
             manager?.recordEchoCancellationMetrics(statistics)
@@ -137,7 +137,7 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
             context: .recording
         )
         guard generation == startGeneration, self.manager === manager else {
-            await manager.stopCaptureAndWait()
+            try? await manager.stopCaptureAndWait()
             throw CancellationError()
         }
         if usesEchoCancellation, let processingLatency = processor.processingLatency {
@@ -148,11 +148,11 @@ package actor MicrophoneAudioCaptureSession: AudioCaptureSession {
         }
     }
 
-    private func stopCurrentCapture() async {
+    private func stopCurrentCapture() async throws {
         let manager = manager
         self.manager = nil
         bufferProcessor = nil
-        await manager?.stopCaptureAndWait()
+        try await manager?.stopCaptureAndWait()
     }
 
     private func captureStoppedUnexpectedly(_ error: Error?) {
