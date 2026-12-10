@@ -303,6 +303,11 @@ sequenceDiagram
 アプリ終了時はこの録音停止と永続化を待ち、進行中の batch recognition をキャンセルして中断状態を保存してから終了する。
 文字起こしの永続化を完了できない場合は終了を承認せず、エラーを表示して保存の再試行を可能にする。
 
+AUHAL から AEC／変換キューへの PCM 受け渡しは、処理中を含め 64 buffer／8 MiB を上限とする。
+上限超過と最初の render 失敗は音源の failure として通知し、受理済み buffer は drain する。
+デフォルト出力デバイスまたは Tap のフォーマットが変わった場合は、音源を停止して通知する。
+録音範囲の途中へ再開後の PCM を継ぎ足さず、他方の音源は継続する。AEC 参照 Tap だけの停止は既存の raw microphone 縮退へ進む。
+
 ## Failure と recovery
 
 | Failure | Preserved behavior | Surface／recovery |

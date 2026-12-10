@@ -12,7 +12,6 @@ import os
 /// 出力バスを開かず、VoiceProcessingIO を使わず、ハードウェアフォーマットも書き換えない。
 final class CoreAudioMicrophoneInputUnit: @unchecked Sendable {
     private static let logger = AppLogger(category: "CoreAudioMicrophoneInputUnit")
-    private static let maxConsecutiveRenderErrors = 10
 
     private struct ActiveUnit {
         let audioUnit: AudioUnit
@@ -89,10 +88,9 @@ final class CoreAudioMicrophoneInputUnit: @unchecked Sendable {
                 audioUnit: unit,
                 clientFormat: clientFormat,
                 audioQueue: audioQueue,
-                maxConsecutiveErrors: Self.maxConsecutiveRenderErrors,
                 onBuffer: onBuffer,
                 onRenderFailure: { [weak self] status in
-                    Self.logger.error("AUHAL render repeatedly failed; osStatus=\(status)")
+                    Self.logger.error("AUHAL render failed; osStatus=\(status)")
                     self?.onFailure(AudioCaptureError.microphoneDeviceUnavailable)
                 }
             )
@@ -340,27 +338,24 @@ final class CoreAudioMicrophoneInputUnit: @unchecked Sendable {
 private final class MicrophoneRenderContext: @unchecked Sendable {
     private let audioUnit: AudioUnit
     private let clientFormat: AVAudioFormat
-    private let audioQueue: DispatchQueue
-    private let maxConsecutiveErrors: Int
-    private let onBuffer: @Sendable (HostTimedAudioBuffer) -> Void
-    private let onRenderFailure: @Sendable (OSStatus) -> Void
     private let admission = SystemAudioSampleAdmission()
-    private let errorState = OSAllocatedUnfairLock(initialState: (consecutive: 0, reported: false))
+    private let delivery: MicrophoneSampleDelivery
 
     init(
         audioUnit: AudioUnit,
         clientFormat: AVAudioFormat,
         audioQueue: DispatchQueue,
-        maxConsecutiveErrors: Int,
         onBuffer: @escaping @Sendable (HostTimedAudioBuffer) -> Void,
         onRenderFailure: @escaping @Sendable (OSStatus) -> Void
     ) {
         self.audioUnit = audioUnit
         self.clientFormat = clientFormat
-        self.audioQueue = audioQueue
-        self.maxConsecutiveErrors = maxConsecutiveErrors
-        self.onBuffer = onBuffer
-        self.onRenderFailure = onRenderFailure
+        self.delivery = MicrophoneSampleDelivery(
+            admission: admission,
+            audioQueue: audioQueue,
+            onBuffer: onBuffer,
+            onFailure: onRenderFailure
+        )
     }
 
     func deactivate() {
@@ -378,6 +373,7 @@ private final class MicrophoneRenderContext: @unchecked Sendable {
         admission.performIfAccepting {
             guard let pcmBuffer = AVAudioPCMBuffer(pcmFormat: clientFormat, frameCapacity: frameCount) else {
                 renderStatus = kAudio_MemFullError
+                delivery.fail(renderStatus)
                 return
             }
             pcmBuffer.frameLength = frameCount
@@ -391,23 +387,10 @@ private final class MicrophoneRenderContext: @unchecked Sendable {
             )
             renderStatus = status
             guard status == noErr else {
-                let shouldFail = errorState.withLock { state -> Bool in
-                    state.consecutive += 1
-                    guard state.consecutive >= maxConsecutiveErrors, !state.reported else {
-                        return false
-                    }
-                    state.reported = true
-                    return true
-                }
-                if shouldFail {
-                    audioQueue.async { [onRenderFailure] in
-                        onRenderFailure(status)
-                    }
-                }
+                delivery.fail(status)
                 return
             }
 
-            errorState.withLock { $0.consecutive = 0 }
             let receivedHostTime = CMClockGetTime(CMClockGetHostTimeClock())
             let presentationTimeStamp = CoreAudioTimeStamp.presentationTime(
                 from: timeStamp.pointee,
@@ -418,9 +401,7 @@ private final class MicrophoneRenderContext: @unchecked Sendable {
                 presentationTimeStamp: presentationTimeStamp,
                 receivedHostTime: receivedHostTime
             )
-            audioQueue.async { [onBuffer] in
-                onBuffer(timedBuffer)
-            }
+            delivery.submit(timedBuffer)
         }
         return renderStatus
     }

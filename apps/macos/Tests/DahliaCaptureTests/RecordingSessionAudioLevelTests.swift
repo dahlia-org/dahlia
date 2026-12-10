@@ -130,6 +130,51 @@ import DahliaFoundation
             await controller.abort()
         }
 
+        @Test
+        func systemCaptureInterruptionLeavesTheMicrophoneRuntimeAndTimelineRunning() async throws {
+            let pipelineStore = MeteringPipelineStore()
+            let failures = OSAllocatedUnfairLock(initialState: [(RecordingAudioSource?, Bool)]())
+            let controller = RecordingSessionController(
+                captureFactory: MeteringCaptureFactory(pipelineStore: pipelineStore),
+                recognitionFactory: MeteringRecognitionFactory(),
+                batchRecordingFactory: UnusedMeteringBatchFactory()
+            )
+            let sessionID = UUID.v7()
+            try await controller.prepare(
+                .init(
+                    sessionId: sessionID,
+                    startedAt: .now,
+                    plan: .init(finalMode: .realtime, liveSubtitlesEnabled: false),
+                    locale: Locale(identifier: "ja_JP"),
+                    sources: [.init(source: .microphone), .init(source: .system)]
+                ),
+                onEvent: { _ in },
+                onRuntimeFailure: { source, _, fatal in failures.withLock { $0.append((source, fatal)) } }
+            )
+            _ = try await controller.startPrepared()
+            let micID = try #require(await controller.sourceRuntimes[.microphone]?.id)
+            let systemID = try #require(await controller.sourceRuntimes[.system]?.id)
+            let microphone = try #require(pipelineStore.pipelines(for: .microphone).first)
+            let input = try makeChunk(sample: 0.1, time: 0).buffer
+            let before = microphone.capture(input)
+            try microphone.router.route(before)
+            await controller.handleUnexpectedCaptureStop(
+                source: .system, runtimeID: systemID, sessionId: sessionID, message: "output changed"
+            )
+            #expect(await controller.sourceRuntimes[.system] == nil)
+            #expect(await controller.sourceRuntimes[.microphone]?.id == micID)
+            let result = failures.withLock(\.self)
+            #expect(result.count == 1)
+            #expect(result.first?.0 == .system)
+            #expect(result.first?.1 == false)
+            #expect(pipelineStore.pipelines(for: .microphone).count == 1)
+            let after = microphone.capture(input)
+            #expect(abs((after.sessionRelativeStartTime - before.sessionRelativeStartTime).seconds - 128.0 / 16000) < 0.000001)
+            try microphone.router.route(after)
+            _ = try await controller.stop()
+            await controller.completeStop()
+        }
+
         private func makeChunk(sample: Float, time: TimeInterval) throws -> CapturedAudioChunk {
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128))

@@ -123,7 +123,7 @@ Server、Private Web、Electron alpha、Desktop v2（既に Core Audio Tap 方�
   - `AudioProcessObjectQueries` で自プロセス（`getpid()`）の `AudioObjectID` を解決し、`CATapDescription(stereoGlobalTapButExcludeProcesses:)` を作成する（`isPrivate = true`, `muteBehavior = .unmuted`）。
   - デフォルト出力デバイス（`kAudioHardwarePropertyDefaultOutputDevice`）の UID を `kAudioAggregateDeviceMainSubDeviceKey` に据えたプライベート Aggregate Device（`kAudioAggregateDeviceIsPrivateKey: true`, `kAudioAggregateDeviceTapListKey` に `kAudioSubTapDriftCompensationKey: true`）を構築し、IOProc から PCM と host time を受け取る。
   - **停止順序の厳守**: `AudioDeviceStop` → `AudioDeviceDestroyIOProcID` → `AudioHardwareDestroyAggregateDevice` → `AudioHardwareDestroyProcessTap`。既存の世代管理（`SystemAudioCaptureLifecycle`）と serial callback queue drain（`SystemAudioCallbackQueue`）を維持し、callback 内で MainActor hop や `Task` 生成をしない。
-  - **出力デバイス／フォーマット変更追従**: `kAudioHardwarePropertyDefaultOutputDevice` とストリームフォーマット変化を監視し、変更時は録音セッションを落とさずに Aggregate Device / Tap を安全に再構築する。
+  - **出力デバイス／フォーマット変更**: フォーマットは各 IOProc の decode 境界で検証し、開始時から変化した場合は音源停止を通知する。デフォルト出力変更も Tap の受付を閉じて音源停止を通知し、再開音声を旧範囲へ連結しない。システム音声の再有効化で新しい範囲を開始でき、他方のマイクは継続する。AEC 参照用 Tap の停止は既存の raw 縮退で通知する。
   - **音源ライフサイクル境界と Tap 共有の判断**:
     - 候補 A を採用する場合: 共有 Aggregate Device の所有者を明確にし、音源単位の接続解除（`removeSource`）・マイク差し替え（`replaceSource`）・AEC バイパスで他方音源の録音を中断せず、最後の利用終了時だけ破棄、開始失敗時は rollback する。
     - 候補 B/C を採用する場合: まずは音源ごとに独立した Tap で `setSource` の独立契約を維持し、段階 0-B で 2 本立てに問題が出た場合のみ共有化する。
@@ -194,7 +194,7 @@ Server、Private Web、Electron alpha、Desktop v2（既に Core Audio Tap 方�
 1. **Zoom（Prevent screen capture ON）× パターン A（Zoom 先行）× スクショ未設定**: Zoom 画面がグレー化せず、システム音声・マイクともに正常に録音・文字起こしできる。
 2. **Zoom（Prevent screen capture ON）× パターン B（Dahlia 先行）× スクショ未設定**: 同上でグレー化せず、停止後も異常が残らない。
 3. **Microsoft Teams 通話との共存**: 内蔵マイク（AEC ON）・外部 USB マイク（raw / AEC ON）・Bluetooth（AirPods 等）のすべてで、Dahlia 録音開始・停止によって Teams のマイク入力が停止・劣化しない。
-4. **録音中のデバイス切替・音源再構成**: 出力デバイス切替（内蔵スピーカー ↔ AirPods ↔ 外部モニター）、マイク切替・抜去、録音中の片方音源 OFF／再 ON で録音が無音固着・他方中断・クラッシュしない。
+4. **録音中のデバイス切替・音源再構成**: 出力デバイス切替（内蔵スピーカー ↔ AirPods ↔ 外部モニター）、マイク切替・抜去、録音中の片方音源 OFF／再 ON で録音が無音固着・他方中断・クラッシュしない。出力変更時はシステム音声の停止通知と再有効化後の新範囲を確認する。
 5. **AEC3 品質**: 内蔵スピーカー＋内蔵マイクで `MicrophoneRecognitionTestView` の ERLE・遅延・文字起こし結果が現行と同等以上である。
 6. **権限分離（新規許可状態）**: 検証用 macOS ユーザーまたは専用 bundle ID で製品版（`com.dahlia.app`）と隔離したうえ、`tccutil reset AudioCapture <検証用bundle-id>` で対象アプリだけをリセットし、対象アプリの画面収録権限 OFF の状態で、音声のみの録音が「システムオーディオ録音のみ」＋「マイク」権限だけで完結し画面収録権限を要求されないこと、および権限拒否マトリクス（AEC OFF マイク単独／AEC ON マイク raw 縮退／システム音声）が期待どおり動くことを確認する（bundle ID を省いた `tccutil reset AudioCapture` は全アプリの権限を消すため実行しない）。
 7. **既存ユーザーのアップグレード移行（権限リセットなし）**: 同じ署名 identity・bundle ID を保った旧版 → 新版で、画面収録「許可済み」「未許可」「拒否済み」の各状態から権限リセットなしに起動し、録音・マイク診断・権限設定画面の遷移と案内が破綻しないことを確認する。

@@ -21,7 +21,6 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
         let tapID: AudioObjectID
         let aggregateDeviceID: AudioObjectID
         let ioProcID: AudioDeviceIOProcID
-        let formatListener: AudioObjectPropertyListenerBlock
     }
 
     private let name: String
@@ -30,6 +29,7 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
     private let onBuffer: BufferHandler
     private let onFailure: FailureHandler
     private let admission = SystemAudioSampleAdmission()
+    private let didReportFailure = OSAllocatedUnfairLock(initialState: false)
 
     private var activeResources: ActiveResources?
     private var defaultOutputListenerBlock: AudioObjectPropertyListenerBlock?
@@ -109,6 +109,13 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
     /// Runtime failures share the sample lane so AEC fallback cannot race a microphone callback,
     /// and capture stop drains the failure notification before returning.
     package func reportFailure(_ error: Error) {
+        let shouldReport = didReportFailure.withLock { reported in
+            guard !reported else { return false }
+            reported = true
+            return true
+        }
+        guard shouldReport else { return }
+        admission.deactivate()
         callbackQueue.async { [onFailure] in
             onFailure(error)
         }
@@ -129,7 +136,7 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
 
         do {
             let tapUID = try Self.tapUID(for: tapID) ?? tapDescription.uuid.uuidString
-            let tapFormat = try Self.tapFormat(for: tapID)
+            let expectedFormat = try Self.tapFormat(for: tapID)
 
             let aggregateUID = "com.dahlia.system-audio-tap.\(UUID().uuidString)"
             let aggregateDescription = Self.aggregateDeviceDescription(
@@ -148,52 +155,50 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
             }
 
             do {
-                let sampleAdapter = CoreAudioTapSampleAdapter(format: tapFormat, onBuffer: onBuffer)
-                let formatListener = try installFormatListener(for: tapID, sampleAdapter: sampleAdapter)
-                do {
-                    var ioProcID: AudioDeviceIOProcID?
-                    let ioProcStatus = AudioDeviceCreateIOProcIDWithBlock(
-                        &ioProcID,
-                        aggregateDeviceID,
-                        callbackQueue
-                    ) { [admission] inNow, inInputData, inInputTime, _, _ in
-                        admission.performIfAccepting {
-                            let receivedHostTime = CMClockGetTime(CMClockGetHostTimeClock())
-                            let presentationTime = CoreAudioTimeStamp.presentationTime(
-                                from: inInputTime.pointee,
-                                fallbackHostTime: CoreAudioTimeStamp.presentationTime(
-                                    from: inNow.pointee,
-                                    fallbackHostTime: receivedHostTime
-                                )
+                let capturedTapID = tapID
+                let sampleAdapter = CoreAudioTapSampleAdapter(
+                    expectedFormat: expectedFormat,
+                    formatProvider: { try Self.tapFormat(for: capturedTapID) },
+                    onBuffer: onBuffer,
+                    onFailure: { [weak self] error in self?.reportFailure(error) }
+                )
+                var ioProcID: AudioDeviceIOProcID?
+                let ioProcStatus = AudioDeviceCreateIOProcIDWithBlock(
+                    &ioProcID,
+                    aggregateDeviceID,
+                    callbackQueue
+                ) { [admission] inNow, inInputData, inInputTime, _, _ in
+                    admission.performIfAccepting {
+                        let receivedHostTime = CMClockGetTime(CMClockGetHostTimeClock())
+                        let presentationTime = CoreAudioTimeStamp.presentationTime(
+                            from: inInputTime.pointee,
+                            fallbackHostTime: CoreAudioTimeStamp.presentationTime(
+                                from: inNow.pointee,
+                                fallbackHostTime: receivedHostTime
                             )
-                            sampleAdapter.receive(
-                                from: inInputData,
-                                presentationTimeStamp: presentationTime,
-                                receivedHostTime: receivedHostTime
-                            )
-                        }
+                        )
+                        sampleAdapter.receive(
+                            from: inInputData,
+                            presentationTimeStamp: presentationTime,
+                            receivedHostTime: receivedHostTime
+                        )
                     }
-                    guard ioProcStatus == noErr, let ioProcID else {
-                        throw SystemAudioCaptureError.ioStartFailed(ioProcStatus)
-                    }
-
-                    let startStatus = AudioDeviceStart(aggregateDeviceID, ioProcID)
-                    guard startStatus == noErr else {
-                        _ = AudioDeviceDestroyIOProcID(aggregateDeviceID, ioProcID)
-                        throw Self.mappedStartError(startStatus)
-                    }
-
-                    activeResources = ActiveResources(
-                        tapID: tapID,
-                        aggregateDeviceID: aggregateDeviceID,
-                        ioProcID: ioProcID,
-                        formatListener: formatListener
-                    )
-                } catch {
-                    var formatAddress = Self.formatAddress
-                    _ = AudioObjectRemovePropertyListenerBlock(tapID, &formatAddress, controlQueue, formatListener)
-                    throw error
                 }
+                guard ioProcStatus == noErr, let ioProcID else {
+                    throw SystemAudioCaptureError.ioStartFailed(ioProcStatus)
+                }
+
+                let startStatus = AudioDeviceStart(aggregateDeviceID, ioProcID)
+                guard startStatus == noErr else {
+                    _ = AudioDeviceDestroyIOProcID(aggregateDeviceID, ioProcID)
+                    throw Self.mappedStartError(startStatus)
+                }
+
+                activeResources = ActiveResources(
+                    tapID: tapID,
+                    aggregateDeviceID: aggregateDeviceID,
+                    ioProcID: ioProcID
+                )
             } catch {
                 _ = AudioHardwareDestroyAggregateDevice(aggregateDeviceID)
                 throw error
@@ -204,38 +209,9 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
         }
     }
 
-    private func installFormatListener(
-        for tapID: AudioObjectID,
-        sampleAdapter: CoreAudioTapSampleAdapter
-    ) throws -> AudioObjectPropertyListenerBlock {
-        var formatAddress = Self.formatAddress
-        let formatListener: AudioObjectPropertyListenerBlock = { [weak self, tapID] _, _ in
-            guard let self, self.activeResources?.tapID == tapID else { return }
-            do {
-                let format = try Self.tapFormat(for: tapID)
-                self.callbackQueue.async {
-                    sampleAdapter.updateFormat(format)
-                }
-            } catch {
-                self.reportFailure(error)
-            }
-        }
-        let listenerStatus = AudioObjectAddPropertyListenerBlock(
-            tapID, &formatAddress, controlQueue, formatListener
-        )
-        guard listenerStatus == noErr else {
-            throw SystemAudioCaptureError.ioStartFailed(listenerStatus)
-        }
-        return formatListener
-    }
-
     private func teardownResourcesLocked() {
         guard let resources = activeResources else { return }
         activeResources = nil
-        var formatAddress = Self.formatAddress
-        _ = AudioObjectRemovePropertyListenerBlock(
-            resources.tapID, &formatAddress, controlQueue, resources.formatListener
-        )
         // Preserve strict CoreAudio teardown order: stop IO -> destroy IOProc -> destroy aggregate -> destroy tap.
         _ = AudioDeviceStop(resources.aggregateDeviceID, resources.ioProcID)
         _ = AudioDeviceDestroyIOProcID(resources.aggregateDeviceID, resources.ioProcID)
@@ -282,17 +258,15 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
         )
     }
 
-    private func handleDefaultOutputDeviceChanged() {
-        guard !isStopped, activeResources != nil else { return }
-        Self.logger.notice("Default output device changed; rebuilding CoreAudio system audio tap")
+    /// A restart gap cannot be represented by the frame-count recording sink.
+    /// Fail the source instead of resuming PCM on the old recording timeline.
+    func handleDefaultOutputDeviceChanged() {
+        guard !isStopped else { return }
+        isStopped = true
+        Self.logger.notice("Default output device changed; stopping CoreAudio system audio tap")
+        reportFailure(SystemAudioCaptureError.ioStartFailed(kAudioHardwareBadDeviceError))
+        removeDefaultOutputListenerLocked()
         teardownResourcesLocked()
-        do {
-            try startTapLocked()
-        } catch {
-            Self.logger.error("Failed to rebuild CoreAudio system audio tap \(AppLogger.fields(error))")
-            teardownResourcesLocked()
-            reportFailure(error)
-        }
     }
 
     private static func tapUID(for tapID: AudioObjectID) throws -> String? {
@@ -342,18 +316,24 @@ package final class CoreAudioSystemAudioTap: @unchecked Sendable {
     }
 }
 
-/// Mutable PCM format is confined to the tap's serial callback queue, together with format notifications.
+/// Untagged native buffers cannot safely span a format transition. Validate the fixed
+/// format at the decode boundary and fail instead of guessing from a delayed notification.
 package final class CoreAudioTapSampleAdapter: @unchecked Sendable {
-    private var format: AVAudioFormat
+    private let expectedFormat: AVAudioFormat
+    private let formatProvider: @Sendable () throws -> AVAudioFormat
     private let onBuffer: CoreAudioSystemAudioTap.BufferHandler
+    private let onFailure: CoreAudioSystemAudioTap.FailureHandler
 
-    package init(format: AVAudioFormat, onBuffer: @escaping CoreAudioSystemAudioTap.BufferHandler) {
-        self.format = format
+    package init(
+        expectedFormat: AVAudioFormat,
+        formatProvider: @escaping @Sendable () throws -> AVAudioFormat,
+        onBuffer: @escaping CoreAudioSystemAudioTap.BufferHandler,
+        onFailure: @escaping CoreAudioSystemAudioTap.FailureHandler
+    ) {
+        self.expectedFormat = expectedFormat
+        self.formatProvider = formatProvider
         self.onBuffer = onBuffer
-    }
-
-    package func updateFormat(_ format: AVAudioFormat) {
-        self.format = format
+        self.onFailure = onFailure
     }
 
     package func receive(
@@ -361,7 +341,20 @@ package final class CoreAudioTapSampleAdapter: @unchecked Sendable {
         presentationTimeStamp: CMTime,
         receivedHostTime: CMTime
     ) {
-        guard let buffer = CoreAudioPCMBufferCopy.makePCMBuffer(from: inputBufferList, format: format) else { return }
+        guard UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inputBufferList))
+            .contains(where: { $0.mDataByteSize > 0 }) else { return }
+        let buffer: AVAudioPCMBuffer
+        do {
+            let format = try formatProvider()
+            guard format == expectedFormat else { throw AudioCaptureError.invalidHardwareFormat }
+            guard let copied = CoreAudioPCMBufferCopy.makePCMBuffer(from: inputBufferList, format: format) else {
+                throw AudioCaptureError.invalidHardwareFormat
+            }
+            buffer = copied
+        } catch {
+            onFailure(error)
+            return
+        }
         onBuffer(HostTimedAudioBuffer(
             buffer: buffer,
             presentationTimeStamp: presentationTimeStamp,

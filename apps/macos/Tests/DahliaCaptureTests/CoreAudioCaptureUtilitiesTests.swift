@@ -92,38 +92,74 @@ import os
             await tap.stop()
         }
 
-        @Test
-        func tapAdapterUsesUpdatedRateAndChannelLayoutWithoutDeviceChange() throws {
+        @Test(arguments: [AVAudioChannelCount(1), AVAudioChannelCount(2)])
+        func tapAdapterRejectsFormatTransitionsBeforeDecodingOldOrNewBuffers(channels: AVAudioChannelCount) throws {
             let received = OSAllocatedUnfairLock(initialState: [HostTimedAudioBuffer]())
+            let failures = OSAllocatedUnfairLock(initialState: 0)
             let initialFormat = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
-            let adapter = CoreAudioTapSampleAdapter(format: initialFormat) { audio in
-                received.withLock { $0.append(audio) }
-            }
+            let changedFormat = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: channels))
+            let currentFormat = OSAllocatedUnfairLock(initialState: initialFormat)
+            let adapter = CoreAudioTapSampleAdapter(
+                expectedFormat: initialFormat,
+                formatProvider: { currentFormat.withLock(\.self) },
+                onBuffer: { audio in received.withLock { $0.append(audio) } },
+                onFailure: { _ in failures.withLock { $0 += 1 } }
+            )
+            let oldBuffer = try #require(AVAudioPCMBuffer(pcmFormat: initialFormat, frameCapacity: 480))
+            oldBuffer.frameLength = 480
+            adapter.receive(from: oldBuffer.audioBufferList, presentationTimeStamp: .zero, receivedHostTime: .zero)
+            currentFormat.withLock { $0 = changedFormat }
+            // Neither an old callback waiting on the queue nor a new-rate buffer may be decoded after transition.
+            adapter.receive(from: oldBuffer.audioBufferList, presentationTimeStamp: .zero, receivedHostTime: .zero)
+            let newBuffer = try #require(AVAudioPCMBuffer(pcmFormat: changedFormat, frameCapacity: 160))
+            newBuffer.frameLength = 160
+            adapter.receive(from: newBuffer.audioBufferList, presentationTimeStamp: .zero, receivedHostTime: .zero)
+            #expect(received.withLock { $0.count } == 1)
+            #expect(failures.withLock(\.self) == 2)
+        }
 
-            for (rate, channels) in [(48000.0, AVAudioChannelCount(2)), (16000.0, 1), (48000.0, 2)] {
-                let format = try #require(AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels))
-                let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: UInt32(rate / 100)))
-                buffer.frameLength = buffer.frameCapacity
-                for channel in 0 ..< Int(channels) {
-                    let data = try #require(buffer.floatChannelData?[channel])
-                    data.initialize(repeating: 0.25, count: Int(buffer.frameLength))
+        @Test(arguments: [false, true])
+        func tapFormatReadOrCopyFailureSurfacesInsteadOfDroppingAudio(failQuery: Bool) throws {
+            let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+            let sourceFormat = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
+            let failures = OSAllocatedUnfairLock(initialState: 0)
+            let adapter = CoreAudioTapSampleAdapter(
+                expectedFormat: format,
+                formatProvider: {
+                    if failQuery { throw AudioCaptureError.invalidHardwareFormat }
+                    return format
+                },
+                onBuffer: { _ in Issue.record("Decoded audio without a known format") },
+                onFailure: { _ in failures.withLock { $0 += 1 } }
+            )
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: 4))
+            buffer.frameLength = 4
+            adapter.receive(from: buffer.audioBufferList, presentationTimeStamp: .zero, receivedHostTime: .zero)
+            #expect(failures.withLock(\.self) == 1)
+        }
+
+        @Test
+        func outputSwitchFailsOnceAfterEarlierSamplesWithoutRestartingTheTimeline() async {
+            let queue = SystemAudioCallbackQueue(label: "com.dahlia.tests.output-switch")
+            let events = OSAllocatedUnfairLock(initialState: [String]())
+            let tap = CoreAudioSystemAudioTap(
+                name: "Test",
+                callbackQueue: queue.sampleHandlerQueue,
+                onBuffer: { _ in Issue.record("Output switch must not restart capture") },
+                onFailure: { error in
+                    dispatchPrecondition(condition: .onQueue(queue.sampleHandlerQueue))
+                    #expect(error as? SystemAudioCaptureError == .ioStartFailed(kAudioHardwareBadDeviceError))
+                    events.withLock { $0.append("failure") }
                 }
-                adapter.updateFormat(format)
-                adapter.receive(
-                    from: buffer.audioBufferList,
-                    presentationTimeStamp: CMTime(seconds: 10, preferredTimescale: 48000),
-                    receivedHostTime: CMTime(seconds: 11, preferredTimescale: 48000)
-                )
-            }
-
-            let output = received.withLock(\.self)
-            #expect(output.map(\.buffer.format.sampleRate) == [48000, 16000, 48000])
-            #expect(output.map(\.buffer.format.channelCount) == [2, 1, 2])
-            for audio in output {
-                #expect(abs((audio.endPresentationTimeStamp - audio.presentationTimeStamp).seconds - 0.01) < 0.00001)
-                #expect(audio.receivedHostTime.seconds == 11)
-                #expect(audio.buffer.floatChannelData?[0][0] == 0.25)
-            }
+            )
+            queue.sampleHandlerQueue.suspend()
+            queue.sampleHandlerQueue.async { events.withLock { $0.append("earlier sample") } }
+            tap.handleDefaultOutputDeviceChanged()
+            tap.handleDefaultOutputDeviceChanged()
+            queue.sampleHandlerQueue.resume()
+            await queue.drain {}
+            #expect(events.withLock(\.self) == ["earlier sample", "failure"])
+            await tap.stop()
         }
 
         @Test
