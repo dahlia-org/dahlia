@@ -57,7 +57,7 @@ When there are more than 240 candidates, 240 are taken spread evenly across the 
 If selection fails or times out (90 seconds), every candidate is sent instead. An empty selection means no screenshot
 showed shared material, and the summary is written without images.
 
-Background OCR and caption requests also apply the crop and use a maximum long edge of 1568 px. Stored originals keep their capture resolution.
+Background OCR and caption requests also apply the crop and use a maximum long edge of 1568 px. Images already within that limit are sent without further recompression. Stored originals keep their capture resolution.
 
 The image analysis switch controls background OCR and captions for search. Summary screenshot selection runs even
 when that switch is off; turning it off does not bypass selection.

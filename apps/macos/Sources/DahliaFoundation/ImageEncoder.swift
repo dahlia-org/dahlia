@@ -126,6 +126,13 @@ package enum ImageEncoder {
         resizedIfPossible(data, maxLongEdge: maxLongEdge, quality: quality) ?? data
     }
 
+    /// Preserves encoded bytes when already within bounds, avoiding another lossy encode.
+    package static func downscaled(_ data: Data, maxLongEdge: Int) -> Data {
+        guard maxLongEdge > 0, let size = pixelSize(of: data),
+              max(size.width, size.height) > maxLongEdge else { return data }
+        return resized(data, maxLongEdge: maxLongEdge)
+    }
+
     /// Scales a `CGImage` down to `maxLongEdge` while preserving aspect ratio. Returns the original if already within bounds.
     package static func downscaled(_ image: CGImage, maxLongEdge: Int) -> CGImage {
         let longEdge = max(image.width, image.height)

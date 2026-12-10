@@ -102,7 +102,7 @@ package extension SummaryService {
         let screenshots = try await contentProvider.resolved(context.screenshots)
         let imageDataURIs = try screenshots.map { screenshot in
             guard let resolvedData = screenshot.imageData else { throw ScreenshotContentError.unavailable }
-            let imageData = ImageEncoder.resized(resolvedData, maxLongEdge: ImageEncoder.screenshotAIInputMaximumLongEdge)
+            let imageData = ImageEncoder.downscaled(resolvedData, maxLongEdge: ImageEncoder.screenshotAIInputMaximumLongEdge)
             let mimeType = ImageEncoder.mimeType(for: imageData) ?? screenshot.mimeType
             return "data:\(mimeType);base64,\(imageData.base64EncodedString())"
         }

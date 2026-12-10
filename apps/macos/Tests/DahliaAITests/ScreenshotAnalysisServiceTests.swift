@@ -89,10 +89,10 @@ import Foundation
             }
         }
 
-        @Test(arguments: [false, true])
-        func analysisAndSummaryBoundImagesAfterCropping(cropped: Bool) async throws {
+        @Test(arguments: [false, true], [1280, 2000, 3200])
+        func analysisAndSummaryBoundImagesAfterCropping(cropped: Bool, width: Int) async throws {
             let context = try #require(CGContext(
-                data: nil, width: 3200, height: 2400, bitsPerComponent: 8, bytesPerRow: 0,
+                data: nil, width: width, height: width * 3 / 4, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ))
             let image = try #require(context.makeImage())
@@ -107,6 +107,9 @@ import Foundation
             let provider = ScreenshotContentProvider()
             // Inline analysis inputs contain display bytes; stored inputs are resolved by the provider.
             let resolved = try await provider.resolved(screenshot)
+            let resolvedData = try #require(resolved.imageData)
+            let resolvedSize = try #require(ImageEncoder.pixelSize(of: resolvedData))
+            let resolvedLongEdge = max(resolvedSize.width, resolvedSize.height)
             let analysis = try await ScreenshotAnalysisService.agentInputs(for: [
                 ScreenshotAnalysisInput(id: screenshotID, imageData: resolved.imageData, mimeType: resolved.mimeType),
             ])
@@ -125,13 +128,16 @@ import Foundation
                 let payload = try #require(uri.split(separator: ",", maxSplits: 1).last)
                 let encoded = try #require(Data(base64Encoded: String(payload)))
                 let size = try #require(ImageEncoder.pixelSize(of: encoded))
-                #expect(max(size.width, size.height) == 1568)
+                #expect(max(size.width, size.height) == min(resolvedLongEdge, 1568))
+                if resolvedLongEdge <= 1568 {
+                    #expect(encoded == resolvedData)
+                }
                 let expectedRatio = cropped ? 2.0 / 3 : 4.0 / 3
                 #expect(abs(Double(size.width) / Double(size.height) - expectedRatio) < 0.002)
                 #expect(uri.hasPrefix("data:\(try #require(ImageEncoder.mimeType(for: encoded)));base64,"))
             }
             #expect(screenshot.imageData == data)
-            #expect(ImageEncoder.pixelSize(of: data)?.width == 3200)
+            #expect(ImageEncoder.pixelSize(of: data)?.width == width)
         }
 
         @Test
