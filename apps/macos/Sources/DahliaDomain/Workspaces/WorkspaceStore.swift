@@ -72,7 +72,7 @@ package struct WorkspaceStore: Sendable {
     @concurrent
     package func updateWorkspacePath(id: UUID, path: String?) async throws -> WorkspaceRecord? {
         guard let workspace = try await dbQueue.read({ try WorkspaceRecord.fetchOne($0, key: id) }) else { return nil }
-        return try DahliaWorkspaceMutationLock.withWritableDirectoryLock(workspaceURL: workspace.url, workspaceID: id) {
+        return try DahliaWorkspaceMutationLock.withOptionalOutputLock(workspaceURL: workspace.url, workspaceID: id) {
             try updateWorkspacePath(workspace: workspace, path: path)
         }
     }

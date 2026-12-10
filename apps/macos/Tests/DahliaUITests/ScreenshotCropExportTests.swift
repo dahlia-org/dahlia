@@ -142,8 +142,8 @@ import os
             #expect(try Data(contentsOf: markdownURL) != previous)
         }
 
-        @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-        func cropMutationCannotCommitBetweenFinalExportCheckAndPublication(resets: Bool) async throws {
+        @Test(.timeLimit(.minutes(1)), arguments: [false, true], [false, true])
+        func cropMutationCannotCommitBetweenFinalExportCheckAndPublication(resets: Bool, readOnlyRoot: Bool) async throws {
             let fixture = try Fixture()
             let base = fixture.manager.dbQueue
             let crop = try #require(ScreenshotCropRect(x: 0, y: 0, width: 0.5, height: 1))
@@ -165,6 +165,13 @@ import os
             }
             let current = try #require(await base.read { try MeetingScreenshotRecord.fetchOne($0, key: fixture.firstScreenshotID) })
             let document = try SummaryDocument.decode(databaseJSON: fixture.storedDocument(meetingID: fixture.firstMeetingID))
+            if readOnlyRoot {
+                try DahliaWorkspaceMutationLock.withLock(workspaceURL: fixture.primaryWorkspaceURL, workspaceID: fixture.primaryWorkspaceID) {}
+                try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fixture.primaryWorkspaceURL.path)
+                #expect(!FileManager.default.isWritableFile(atPath: fixture.primaryWorkspaceURL.path))
+                #expect(FileManager.default.isWritableFile(atPath: fixture.primaryWorkspaceURL.appending(path: "Acme").path))
+            }
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.primaryWorkspaceURL.path) }
             let checked = AsyncStream<Void>.makeStream()
             let release = DispatchSemaphore(value: 0)
             defer { release.signal() }

@@ -11,17 +11,25 @@ public enum DahliaWorkspaceMutationLockError: LocalizedError {
 
 /// Coordinates filesystem-plus-database workspace mutations across Dahlia and dahlia-mcp.
 public enum DahliaWorkspaceMutationLock {
-    /// Metadata-only changes need no output lock when the optional directory cannot publish files.
+    /// Metadata-only changes can proceed when an unavailable output root prevents acquiring its lock.
     /// The operation must still revalidate the configured path in its database transaction.
-    package static func withWritableDirectoryLock<T>(
+    package static func withOptionalOutputLock<T>(
         workspaceURL: URL?, workspaceID: UUID, operation: () throws -> T
     ) throws -> T {
-        var isDirectory: ObjCBool = false
-        guard let workspaceURL,
-              FileManager.default.fileExists(atPath: workspaceURL.path, isDirectory: &isDirectory),
-              isDirectory.boolValue,
-              FileManager.default.isWritableFile(atPath: workspaceURL.path) else { return try operation() }
-        return try withLock(workspaceURL: workspaceURL, workspaceID: workspaceID, operation: operation)
+        guard let workspaceURL else { return try operation() }
+        let descriptor: Int32
+        do {
+            // Existing lock files and writable Project subdirectories still work in a read-only root.
+            descriptor = try acquireLock(workspaceURL: workspaceURL, workspaceID: workspaceID)
+        } catch let error as POSIXError {
+            var isDirectory: ObjCBool = false
+            guard !FileManager.default.fileExists(atPath: workspaceURL.path, isDirectory: &isDirectory)
+                || !isDirectory.boolValue
+                || !FileManager.default.isWritableFile(atPath: workspaceURL.path) else { throw error }
+            return try operation()
+        }
+        defer { close(descriptor) }
+        return try operation()
     }
 
     public static func withLock<T>(
@@ -29,6 +37,13 @@ public enum DahliaWorkspaceMutationLock {
         workspaceID: UUID,
         operation: () throws -> T
     ) throws -> T {
+        let descriptor = try acquireLock(workspaceURL: workspaceURL, workspaceID: workspaceID)
+        defer { close(descriptor) }
+        return try operation()
+    }
+
+    /// Closing the returned descriptor releases the advisory lock.
+    private static func acquireLock(workspaceURL: URL, workspaceID: UUID) throws -> Int32 {
         let lockURL = workspaceURL.appending(path: ".dahlia-project-\(workspaceID.uuidString).lock")
         let descriptor = open(
             lockURL.path,
@@ -36,17 +51,17 @@ public enum DahliaWorkspaceMutationLock {
             S_IRUSR | S_IWUSR
         )
         guard descriptor >= 0 else { throw POSIXError(.EIO) }
-        defer { close(descriptor) }
         var status = stat()
         guard fstat(descriptor, &status) == 0,
               status.st_mode & S_IFMT == S_IFREG else {
+            close(descriptor)
             throw POSIXError(.EIO)
         }
         guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            close(descriptor)
             throw DahliaWorkspaceMutationLockError.busy
         }
-        defer { flock(descriptor, LOCK_UN) }
-        return try operation()
+        return descriptor
     }
 }
 

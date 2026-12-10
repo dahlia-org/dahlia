@@ -13,7 +13,7 @@ package extension ScreenshotWriteStore {
                   let workspace = try WorkspaceRecord.fetchOne(db, key: meeting.workspaceId) else { throw ScreenshotContentError.deleted }
             return workspace
         }
-        return try DahliaWorkspaceMutationLock.withWritableDirectoryLock(workspaceURL: workspace.url, workspaceID: workspace.id) {
+        return try DahliaWorkspaceMutationLock.withOptionalOutputLock(workspaceURL: workspace.url, workspaceID: workspace.id) {
             try updateCrop(of: expected, to: cropRect, workspace: workspace)
         }
     }
