@@ -60,6 +60,7 @@ extension DahliaMCPServer {
             "type": "string",
             "description": .string("Absolute path of the stored original image, present only while it is on disk. "
                 + "Path discovery checks existence without reading or verifying the file; handle missing or unreadable files. "
+                + "Apply crop_rect once to process the displayed region; returned image responses already apply it. "
                 + "The file has no extension; use mime_type for its format. It is read-only: copy it before editing."),
         ]
     }

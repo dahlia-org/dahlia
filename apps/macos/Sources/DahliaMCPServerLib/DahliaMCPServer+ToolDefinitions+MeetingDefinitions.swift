@@ -59,8 +59,8 @@ extension DahliaMCPServer {
             "description": .string("Search or list screenshots without returning images. With query, results are ranked by detected text and "
                 + "generated descriptions; without it, screenshots are listed in capture order (elapsed time within meeting_id). "
                 + "Each result includes its meeting ID, elapsed time, a detected-text excerpt, the caption, and the original's "
-                + "file_path when it is on disk. Process images through file_path; pass the IDs to get_screenshots to view "
-                + "images or read the full detected text."),
+                + "file_path when it is on disk, plus optional crop_rect. Pass the IDs to get_screenshots to read the full detected text. "
+                + MCPScreenshotSchemas.imageAccessDescription),
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -141,7 +141,7 @@ extension DahliaMCPServer {
                 + "query_screenshots. Returns images (cropped to crop_rect when present) plus metadata with the full detected text, "
                 + "the AI-generated caption once analyzed, the optional normalized crop_rect, and the original's file_path when it is on disk. "
                 + "An ID that cannot be returned is listed in errors "
-                + "without failing the others. To only process the files, set include_images to false and use file_path."),
+                + "without failing the others. " + MCPScreenshotSchemas.imageAccessDescription),
             "inputSchema": [
                 "type": "object",
                 "properties": [

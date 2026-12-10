@@ -1447,6 +1447,13 @@ import ImageIO
             let screenshotQueryDefinition = try #require(
                 definitions.first { $0["name"] as? String == "query_screenshots" }
             )
+            for definition in [screenshotDefinition, screenshotQueryDefinition] {
+                let description = try #require(definition["description"] as? String)
+                #expect(description.contains("use get_screenshots with include_images true"))
+                #expect(description.contains("do not crop them again"))
+                #expect(description.contains("file_path is the uncropped original"))
+                #expect(description.contains("apply crop_rect once"))
+            }
             let screenshotQueryInput = try #require(screenshotQueryDefinition["inputSchema"] as? [String: Any])
             let screenshotQueryProperties = try #require(screenshotQueryInput["properties"] as? [String: Any])
             #expect((screenshotQueryProperties["query"] as? [String: Any])?["minLength"] as? Int == 2)

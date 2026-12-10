@@ -1,7 +1,14 @@
 /// Shared JSON schemas for screenshot metadata returned by MCP tools.
 enum MCPScreenshotSchemas {
+    static let imageAccessDescription = "For ordinary image processing, use get_screenshots with include_images true (the default). "
+        + "Returned images already apply crop_rect; do not crop them again. "
+        + "file_path is the uncropped original, available for explicit original access such as ML training. "
+        + "To process the displayed region from that file, apply crop_rect once; without crop_rect, use the full image. "
+        + "Use include_images false for metadata-only or explicit file-based access."
+
     static let cropRect: MCPValue = [
         "type": "object",
+        "description": "Crop relative to the original image, normalized to 0...1 with a top-left origin. Applies to file_path, not returned images.",
         "properties": [
             "x": ["type": "number", "minimum": 0, "maximum": 1],
             "y": ["type": "number", "minimum": 0, "maximum": 1],
