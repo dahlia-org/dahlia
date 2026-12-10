@@ -89,10 +89,14 @@ retained export. A missing derived directory is a normal state, not a Project he
 Summary may overwrite that Meeting's stored file; a new export never overwrites an existing file and uses a stable
 Meeting UUID suffix when its preferred filename is already occupied.
 
-Summary Markdown embeds each screenshot by the absolute `file://` URL of its original in Dahlia's Application Support
-FileStore, so the paths are specific to one Mac. Exports do not copy screenshots into the Workspace. A screenshot with
-no stored original renders only its caption. Copies that older versions wrote to `_dahlia/screenshots/` remain in place and are
-removed only when Dahlia deletes the screenshot.
+Summary Markdown embeds screenshots by absolute `file://` URLs in Dahlia's Application Support FileStore, so paths
+are specific to one Mac. Cropped images reference immutable derived files for the saved coordinates; uncropped images
+reference their originals. Required crops are prepared before Markdown publication. The app saves its generated Summary
+before export; failed crop preparation preserves that saved Summary and the previous Markdown. Local MCP edits prepare
+crops before changing either the Summary or Markdown. Uncropped links need no new original read; a screenshot without a resolvable reference renders
+only its caption. Exports do not copy images into the Workspace. For original pixels and separate crop annotations,
+use Local MCP's `file_path` and `crop_rect`, not the Markdown image links. Copies that older versions wrote to
+`_dahlia/screenshots/` remain until Dahlia deletes the screenshot.
 
 ## Workspace mutations
 

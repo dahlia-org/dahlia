@@ -75,6 +75,9 @@ package struct ScreenshotCropEditorView: View {
         .foregroundStyle(.white)
         .background(Color(white: 0.08).ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        .pointerStyle(.default)
+        .onAppear { NSCursor.arrow.set() }
+        .onDisappear { NSCursor.arrow.set() }
         .task(id: loadAttempt) {
             do {
                 let bytes = try await actions.original(screenshot)

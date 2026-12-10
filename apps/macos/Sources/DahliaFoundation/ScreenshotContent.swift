@@ -28,15 +28,25 @@ public struct ScreenshotRemoteReference: Codable, Equatable, Sendable {
         self.contentHash = contentHash
     }
 
-    public func cacheKey(variant: ScreenshotVariant) -> String {
+    package var cacheDirectoryKey: String {
         let scope = accountConnectionId.map { "server/\($0.uuidString.lowercased())" } ?? "local"
+        return "\(scope)/files/\(fileId.uuidString.lowercased())"
+    }
+
+    public func cacheKey(variant: ScreenshotVariant, sourceHash: String? = nil) -> String {
+        let version = Self.digest(Data((sourceHash ?? contentHash).utf8))
         // Server variants are WebP; a Local Account's own list copy is JPEG (docs/spec/shared/sync.md).
         let representation = switch variant {
         case .original: "original"
-        case .thumbnail: "variants/v1/\(variant.rawValue).\(accountConnectionId == nil ? "jpg" : "webp")"
-        case .cropped: "variants/v1/\(variant.rawValue).webp"
+        case .thumbnail: "variants/v2/\(version)/\(variant.rawValue).\(accountConnectionId == nil ? "jpg" : "webp")"
+        case .cropped: "variants/v2/\(version)/\(variant.rawValue).webp"
         }
-        return "\(scope)/files/\(fileId.uuidString.lowercased())/\(representation)"
+        return "\(cacheDirectoryKey)/\(representation)"
+    }
+
+    package func displayCacheKey(cropRect: ScreenshotCropRect?) -> String {
+        guard let crop = cropRect?.validated else { return cacheKey(variant: .original) }
+        return cacheKey(variant: .cropped, sourceHash: crop.sourceHash(for: contentHash))
     }
 
     public static func digest(_ bytes: Data) -> String {

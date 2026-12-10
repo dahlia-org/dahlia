@@ -52,7 +52,7 @@ public struct ScreenshotCropRect: Codable, Equatable, Hashable, Sendable {
     }
 
     public var cacheKey: String {
-        String(format: "%.6f,%.6f,%.6f,%.6f", x, y, width, height)
+        [x, y, width, height].map { String(($0 == 0 ? 0 : $0).bitPattern, radix: 16) }.joined(separator: ",")
     }
 
     public func sourceHash(for contentHash: String) -> String {

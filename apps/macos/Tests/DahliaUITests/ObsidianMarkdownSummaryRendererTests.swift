@@ -187,7 +187,9 @@ import Foundation
 
             let rendered = ObsidianMarkdownSummaryRenderer.render(document: document, context: context)
 
-            #expect(rendered.body.contains("\(croppedId.uuidString.lowercased())/variants/v1/cropped.webp"))
+            let reference = try #require(croppedShot.localReference)
+            let source = try JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8))
+            #expect(rendered.body.contains(source.displayCacheKey(cropRect: cropRect)))
             #expect(rendered.body.contains("\(originalId.uuidString.lowercased())/original"))
         }
 

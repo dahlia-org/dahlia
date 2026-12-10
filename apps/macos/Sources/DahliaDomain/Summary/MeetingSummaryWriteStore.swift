@@ -285,8 +285,7 @@ extension MeetingAccessStore {
                 meetingId: meetingID,
                 createdAt: createdAt,
                 screenshotURLs: Dictionary(uniqueKeysWithValues: screenshots.map { screenshot in
-                    let variant: ScreenshotVariant = screenshot.cropRect == nil ? .original : .cropped
-                    return (screenshot.id, screenshotDirectory.appending(path: screenshot.source.cacheKey(variant: variant)))
+                    (screenshot.id, screenshotDirectory.appending(path: screenshot.source.displayCacheKey(cropRect: screenshot.cropRect)))
                 })
             )
         )

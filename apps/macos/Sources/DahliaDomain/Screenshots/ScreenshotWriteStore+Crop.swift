@@ -5,9 +5,23 @@ import GRDB
 
 package extension ScreenshotWriteStore {
     /// Coordinates are relative to the immutable original, never the currently displayed crop.
+    @concurrent
     func updateCrop(of expected: MeetingScreenshotRecord, to cropRect: ScreenshotCropRect?) async throws -> MeetingScreenshotRecord {
         guard cropRect == nil || cropRect?.validated == cropRect else { throw ScreenshotContentError.integrityFailure }
-        return try await database.write { db in
+        let workspace = try await database.read { db in
+            guard let meeting = try MeetingRecord.fetchOne(db, key: expected.meetingId),
+                  let workspace = try WorkspaceRecord.fetchOne(db, key: meeting.workspaceId) else { throw ScreenshotContentError.deleted }
+            return workspace
+        }
+        return try DahliaWorkspaceMutationLock.withWritableDirectoryLock(workspaceURL: workspace.url, workspaceID: workspace.id) {
+            try updateCrop(of: expected, to: cropRect, workspace: workspace)
+        }
+    }
+
+    private func updateCrop(
+        of expected: MeetingScreenshotRecord, to cropRect: ScreenshotCropRect?, workspace: WorkspaceRecord
+    ) throws -> MeetingScreenshotRecord {
+        try database.write { db in
             guard var current = try MeetingScreenshotRecord.fetchOne(db, key: expected.id),
                   current.meetingId == expected.meetingId,
                   current.originalFileId == expected.originalFileId,
@@ -15,7 +29,9 @@ package extension ScreenshotWriteStore {
                   current.cropRect == expected.cropRect else { throw ScreenshotContentError.integrityFailure }
             guard var file = try FileRecord.fetchOne(db, key: current.originalFileId),
                   let meeting = try MeetingRecord.fetchOne(db, key: current.meetingId),
-                  file.workspaceId == meeting.workspaceId else { throw ScreenshotContentError.deleted }
+                  file.workspaceId == meeting.workspaceId, meeting.workspaceId == workspace.id,
+                  let currentWorkspace = try WorkspaceRecord.fetchOne(db, key: workspace.id),
+                  currentWorkspace.path == workspace.path else { throw ScreenshotContentError.deleted }
             guard current.cropRect != cropRect else { return current }
             file.metadata.cropRect = cropRect
             file.updatedAt = Date()

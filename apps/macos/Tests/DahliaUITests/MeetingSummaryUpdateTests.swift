@@ -268,7 +268,7 @@ import GRDB
                     arguments: [screenshot.localReference, "SHA-256:" + source.contentHash, screenshot.originalFileId]
                 )
             }
-            let croppedURL = directory.appending(path: source.cacheKey(variant: .cropped))
+            let croppedURL = directory.appending(path: source.displayCacheKey(cropRect: crop))
             #expect(!FileManager.default.fileExists(atPath: croppedURL.path))
             if failsWritingImage {
                 let parent = croppedURL.deletingLastPathComponent()
@@ -315,8 +315,8 @@ import GRDB
                     })
                     _ = try await ScreenshotWriteStore(database: fixture.manager.dbQueue).updateCrop(of: current, to: updatedCrop)
                     try await export(edited)
-                    let expectedURL = directory.appending(path: source.cacheKey(variant: updatedCrop == nil ? .original : .cropped))
-                    let unexpectedURL = directory.appending(path: source.cacheKey(variant: updatedCrop == nil ? .cropped : .original))
+                    let expectedURL = directory.appending(path: source.displayCacheKey(cropRect: updatedCrop))
+                    let unexpectedURL = directory.appending(path: source.displayCacheKey(cropRect: updatedCrop == nil ? crop : nil))
                     let markdown = try String(contentsOf: markdownURL, encoding: .utf8)
                     #expect(markdown.contains(expectedURL.absoluteString))
                     #expect(!markdown.contains(unexpectedURL.absoluteString))

@@ -44,8 +44,10 @@ recovery copies, not active Pi configuration. Current settings, provider setting
   - Detect Changes in Shared Content Only / 共有領域のみで画面差分を判定 and Crop to Shared Content / 共有領域を切り抜いて使用,
     both off by default. Use them to ignore the meeting app's own chrome and participant tiles. Crop to Shared Content keeps
     the uncropped image at capture resolution on disk (WebP quality 80) and stores the detected slide region separately so Dahlia crops transparently on use. Older captures cannot recover pixels already cropped or resized away.
-    To correct a crop, open the screenshot preview and choose the crop button at the top right (or Edit Screenshot Crop in the image context menu). Drag corners to resize and the selection to move; focused handles support arrow keys. Use Entire Image removes the crop, Cancel keeps the saved coordinates, and Save updates only the coordinates while preserving the original. OCR, captions and image search are regenerated; existing exported Markdown updates on its next export. Older images can only be adjusted within the pixels still present in their saved original.
+    To correct a crop, open the screenshot preview and choose the crop button at the top right (or Edit Screenshot Crop in the image context menu). Drag corners to resize and the selection to move; focused handles support arrow keys. Use Entire Image removes the crop, Cancel keeps the saved coordinates, and Save updates only the coordinates while preserving the original. OCR, captions and image search are regenerated; existing exported Markdown updates on its next export. If an export is publishing, Save may fail without changing coordinates; retry when the export finishes. Older images can only be adjusted within the pixels still present in their saved original.
     Local MCP screenshot metadata exposes the original `file_path` and normalized top-left `crop_rect` (`x`, `y`, `width`, `height`); image responses already apply the crop.
+    Crop images and thumbnails are stored separately for each original and crop version, so earlier exports keep their images until re-export or original deletion. Backups preserve originals and current coordinates, not historical export images.
+    An unavailable optional export folder does not prevent saving crop coordinates or changing that folder.
 
 ### How adaptive capture decides
 

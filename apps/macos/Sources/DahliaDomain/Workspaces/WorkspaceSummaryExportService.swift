@@ -280,8 +280,7 @@ package enum WorkspaceSummaryExportService {
                   let reference = screenshot.localReference ?? screenshot.remoteReference,
                   let source = try? JSONDecoder().decode(ScreenshotRemoteReference.self, from: Data(reference.utf8)),
                   source.fileId == screenshot.originalFileId else { return nil }
-            let variant: ScreenshotVariant = screenshot.cropRect?.validated == nil ? .original : .cropped
-            return (screenshot.id, directory.appending(path: source.cacheKey(variant: variant)))
+            return (screenshot.id, directory.appending(path: source.displayCacheKey(cropRect: screenshot.cropRect)))
         })
         return ObsidianMarkdownSummaryRenderer.render(
             document: document,
@@ -292,6 +291,8 @@ package enum WorkspaceSummaryExportService {
 
     private static func referencedScreenshots(for request: LockedSummaryExportRequest, in db: Database) throws -> [MeetingScreenshotRecord] {
         guard try MeetingRecord.fetchOne(db, key: request.meetingID)?.workspaceId == request.workspaceID else { return [] }
+        guard try WorkspaceRecord.fetchOne(db, key: request.workspaceID)?.url?.standardizedFileURL.path
+            == request.workspaceURL.standardizedFileURL.path else { throw TextContentError.changed }
         return try MeetingScreenshotRecord
             .filter(Column("meetingId") == request.meetingID)
             .filter(request.document.referencedScreenshotIds.contains(Column("id")))

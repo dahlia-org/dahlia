@@ -11,6 +11,19 @@ public enum DahliaWorkspaceMutationLockError: LocalizedError {
 
 /// Coordinates filesystem-plus-database workspace mutations across Dahlia and dahlia-mcp.
 public enum DahliaWorkspaceMutationLock {
+    /// Metadata-only changes need no output lock when the optional directory cannot publish files.
+    /// The operation must still revalidate the configured path in its database transaction.
+    package static func withWritableDirectoryLock<T>(
+        workspaceURL: URL?, workspaceID: UUID, operation: () throws -> T
+    ) throws -> T {
+        var isDirectory: ObjCBool = false
+        guard let workspaceURL,
+              FileManager.default.fileExists(atPath: workspaceURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue,
+              FileManager.default.isWritableFile(atPath: workspaceURL.path) else { return try operation() }
+        return try withLock(workspaceURL: workspaceURL, workspaceID: workspaceID, operation: operation)
+    }
+
     public static func withLock<T>(
         workspaceURL: URL,
         workspaceID: UUID,

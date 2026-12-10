@@ -7,12 +7,13 @@ package struct ScreenshotCropCanvas: View {
     package let size: CGSize
     @Binding package var selection: CGRect
     package let isSaving: Bool
-    @State private var dragOrigin: CGRect?
+    @GestureState private var dragSelection: CGRect?
 
     package var body: some View {
+        let displayed = dragSelection ?? selection
         let rect = CGRect(
-            x: selection.minX * size.width, y: selection.minY * size.height,
-            width: selection.width * size.width, height: selection.height * size.height
+            x: displayed.minX * size.width, y: displayed.minY * size.height,
+            width: displayed.width * size.width, height: displayed.height * size.height
         )
         return ZStack(alignment: .topLeading) {
             Image(decorative: image, scale: 1).resizable().frame(width: size.width, height: size.height)
@@ -31,6 +32,7 @@ package struct ScreenshotCropCanvas: View {
                 .accessibilityLabel(ScreenshotCropL10n.cropSelection)
                 .focusable()
                 .onMoveCommand { move($0, handle: .move) }
+                .pointerStyle(isSaving ? .default : (dragSelection == nil ? .grabIdle : .grabActive))
                 .offset(x: rect.minX, y: rect.minY)
             ForEach(ScreenshotCropGeometry.Handle.allCases.filter { $0 != .move }, id: \.self) { handle in
                 let point = ScreenshotCropGeometry.point(for: handle, in: rect)
@@ -40,25 +42,36 @@ package struct ScreenshotCropCanvas: View {
                     .accessibilityLabel(handleTitle(handle))
                     .focusable()
                     .onMoveCommand { move($0, handle: handle) }
+                    .pointerStyle(isSaving ? .default : .rectSelection)
                     .position(point)
             }
         }
         .frame(width: size.width, height: size.height)
+        .coordinateSpace(name: "screenshotCropCanvas")
+        .transaction { $0.animation = nil }
         .disabled(isSaving)
     }
 
     private func drag(_ handle: ScreenshotCropGeometry.Handle, size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
+        // The handles move during a drag; translations must stay in the stationary image coordinate space.
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("screenshotCropCanvas"))
+            .updating($dragSelection) { value, draft, transaction in
                 guard !isSaving, size.width > 0, size.height > 0 else { return }
-                if dragOrigin == nil { dragOrigin = selection }
-                selection = ScreenshotCropGeometry.adjusted(
-                    dragOrigin ?? selection,
+                transaction.animation = nil
+                draft = ScreenshotCropGeometry.adjusted(
+                    selection,
                     by: CGSize(width: value.translation.width / size.width, height: value.translation.height / size.height),
                     handle: handle, minimum: minimumSize
                 )
             }
-            .onEnded { _ in dragOrigin = nil }
+            .onEnded { value in
+                guard !isSaving, size.width > 0, size.height > 0 else { return }
+                selection = ScreenshotCropGeometry.adjusted(
+                    selection,
+                    by: CGSize(width: value.translation.width / size.width, height: value.translation.height / size.height),
+                    handle: handle, minimum: minimumSize
+                )
+            }
     }
 
     private var minimumSize: CGSize {

@@ -44,7 +44,7 @@ import DahliaStorage
             #expect(try reopened.read(replacement, variant: .thumbnail) == nil)
             #expect(try reopened.read(fixture.source, variant: .thumbnail)?.data == Data([1]))
             try cache.write(ScreenshotContent(data: Data([3]), mimeType: "image/webp", variant: .thumbnail), source: replacement)
-            #expect(try reopened.read(fixture.source, variant: .thumbnail) == nil)
+            #expect(try reopened.read(fixture.source, variant: .thumbnail)?.data == Data([1]))
             #expect(try reopened.read(replacement, variant: .thumbnail)?.data == Data([3]))
             #expect(try reopened.read(fixture.source, variant: .original)?.data == fixture.bytes)
         }
