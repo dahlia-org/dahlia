@@ -5,7 +5,7 @@ import Foundation
 
 @MainActor
 package protocol AppPermissionProviding {
-    func status(for permission: AppPermission) -> AppPermissionStatus
+    func status(for permission: AppPermission) async -> AppPermissionStatus
     func request(_ permission: AppPermission) async -> AppPermissionStatus
 }
 
@@ -26,14 +26,14 @@ package final class EventKitCalendarPermissionRequester: CalendarPermissionReque
 @MainActor
 package final class SystemAppPermissionProvider: AppPermissionProviding {
     private let calendarPermissionRequester: any CalendarPermissionRequesting
-    private let preflightSystemAudio: () -> AppPermissionStatus
+    private let preflightSystemAudio: @Sendable () -> AppPermissionStatus
     private let preflightScreenCapture: () -> Bool
     private let requestScreenCapture: () -> Bool
     private var screenCaptureDeniedInSession = false
 
     package init(
         calendarPermissionRequester: any CalendarPermissionRequesting = EventKitCalendarPermissionRequester(),
-        preflightSystemAudio: @escaping () -> AppPermissionStatus = SystemAudioPermissionPreflight.status,
+        preflightSystemAudio: @escaping @Sendable () -> AppPermissionStatus = SystemAudioPermissionPreflight.readStatus,
         preflightScreenCapture: @escaping () -> Bool = CGPreflightScreenCaptureAccess,
         requestScreenCapture: @escaping () -> Bool = CGRequestScreenCaptureAccess
     ) {
@@ -43,10 +43,10 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
         self.requestScreenCapture = requestScreenCapture
     }
 
-    package func status(for permission: AppPermission) -> AppPermissionStatus {
+    package func status(for permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
         case .systemAudio:
-            preflightSystemAudio()
+            await SystemAudioPermissionPreflight.status(using: preflightSystemAudio)
         case .screenRecording:
             screenCaptureStatus()
         case .microphone:
@@ -59,7 +59,7 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
     package func request(_ permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
         case .systemAudio:
-            return preflightSystemAudio()
+            return await SystemAudioPermissionPreflight.status(using: preflightSystemAudio)
         case .screenRecording:
             let granted = requestScreenCapture()
             screenCaptureDeniedInSession = !granted
@@ -123,9 +123,17 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
 enum SystemAudioPermissionPreflight {
     private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
 
-    static func status() -> AppPermissionStatus {
-        guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
-              let symbol = dlsym(handle, "TCCAccessPreflight") else {
+    @concurrent
+    static func status(using preflight: @Sendable () -> AppPermissionStatus) async -> AppPermissionStatus {
+        preflight()
+    }
+
+    static func readStatus() -> AppPermissionStatus {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW) else {
+            return .requiresReview
+        }
+        defer { dlclose(handle) }
+        guard let symbol = dlsym(handle, "TCCAccessPreflight") else {
             return .requiresReview
         }
         return status(fromPreflightResult: unsafeBitCast(symbol, to: Preflight.self)("kTCCServiceAudioCapture" as CFString, nil))

@@ -538,8 +538,10 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | Cannot retranscribe | The audio was removed by the retention period |
 
 System Audio Recording in Settings > Permissions shows the macOS permission status when available; otherwise,
-it asks you to check access in System Settings. Returning to Dahlia refreshes the status. The button opens System
-Settings; macOS requests permission when system audio recording starts.
+it asks you to check access in System Settings. Opening the permission guide or returning to Dahlia checks the
+status again, but macOS can retain the previous result until Dahlia restarts. If the display still differs from
+System Settings after granting or revoking access, finish any recording, then quit and reopen Dahlia. The button
+opens System Settings; macOS requests permission when system audio recording starts.
 
 When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.
 

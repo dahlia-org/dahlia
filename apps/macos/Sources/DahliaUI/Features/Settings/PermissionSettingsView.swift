@@ -62,9 +62,9 @@ package struct PermissionSettingsView: View {
         }
         .formStyle(.grouped)
         .font(.dahliaBody)
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            model.refresh()
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await model.refresh()
         }
         .alert(L10n.systemSettingsOpenFailed, isPresented: $model.settingsOpenFailed) {} message: {
             Text(L10n.systemSettingsOpenFailedDescription)

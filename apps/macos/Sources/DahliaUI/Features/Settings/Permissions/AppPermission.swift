@@ -67,7 +67,7 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
     }
 }
 
-package enum AppPermissionStatus: Equatable {
+package enum AppPermissionStatus: Equatable, Sendable {
     case notDetermined
     case requiresReview
     case granted
