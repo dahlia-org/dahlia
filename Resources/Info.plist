@@ -37,8 +37,10 @@
     <string>Dahlia controls Terminal to show and run the Databricks CLI installation command.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>会議の文字起こしのためにマイクへのアクセスが必要です。</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>会議のシステム音声（相手の声や会議アプリの音声）を録音・文字起こしするためにシステムオーディオ録音の許可が必要です。</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>システム音声をリアルタイムで文字起こしするために画面収録の許可が必要です。音声のみを使用し、画面の映像は記録しません。</string>
+    <string>会議中に画面のスクリーンショットを取得するために画面収録の許可が必要です。スクリーンショットを使用しない場合は不要です。</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>会議の文字起こしのために音声認識へのアクセスが必要です。</string>
     <key>CFBundleIconFile</key>

@@ -10,21 +10,14 @@ public extension L10n {
         localized: "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time.",
         bundle: bundle
     ) }
-    static var screenAndSystemAudioPermission: String { String(
-        localized: "Screen & System Audio Recording",
-        bundle: bundle
-    ) }
-    static var screenAndSystemAudioPermissionDescription: String { String(
-        localized: "Allows Dahlia to transcribe audio from speakers and meeting apps. Dahlia does not save screen video for transcription.",
-        bundle: bundle
-    ) }
-    static var screenAndSystemAudioPermissionFooter: String { String(
-        localized: """
-        Microphone capture also uses ScreenCaptureKit, but macOS still requires the separate Microphone permission below. \
-        You may need to restart Dahlia after changing this setting.
-        """,
-        bundle: bundle
-    ) }
+    static var systemAudioPermission: String { String(localized: "permissions.systemAudio.title", bundle: bundle) }
+    static var systemAudioPermissionDescription: String { String(localized: "permissions.systemAudio.description", bundle: bundle) }
+    static var systemAudioPermissionFooter: String { String(localized: "permissions.systemAudio.footer", bundle: bundle) }
+    static var systemAudioPermissionReviewGuidance: String { String(localized: "permissions.systemAudio.reviewGuidance", bundle: bundle) }
+    static var systemAudioPermissionDeniedGuidance: String { String(localized: "permissions.systemAudio.deniedGuidance", bundle: bundle) }
+    static var screenRecordingPermission: String { String(localized: "permissions.screenRecording.title", bundle: bundle) }
+    static var screenRecordingPermissionDescription: String { String(localized: "permissions.screenRecording.description", bundle: bundle) }
+    static var screenRecordingPermissionFooter: String { String(localized: "permissions.screenRecording.footer", bundle: bundle) }
     static var microphonePermission: String { String(localized: "Microphone Permission", bundle: bundle) }
     static var microphonePermissionDescription: String { String(
         localized: "Allows Dahlia to capture and transcribe your voice from the selected microphone.",

@@ -31,7 +31,8 @@ package final class PermissionGuideModel {
 
     package func performPrimaryAction(for permission: AppPermission) async {
         guard requestingPermission == nil else { return }
-        guard [.notDetermined, .requiresReview].contains(status(for: permission)) else {
+        guard !permission.opensSystemSettingsDirectly,
+              [.notDetermined, .requiresReview].contains(status(for: permission)) else {
             openSystemSettings(for: permission)
             return
         }

@@ -130,6 +130,95 @@ import DahliaFoundation
             await controller.abort()
         }
 
+        @Test
+        func systemCaptureInterruptionLeavesTheMicrophoneRuntimeAndTimelineRunning() async throws {
+            let pipelineStore = MeteringPipelineStore()
+            let failures = OSAllocatedUnfairLock(initialState: [(RecordingAudioSource?, Bool)]())
+            let controller = RecordingSessionController(
+                captureFactory: MeteringCaptureFactory(pipelineStore: pipelineStore),
+                recognitionFactory: MeteringRecognitionFactory(),
+                batchRecordingFactory: UnusedMeteringBatchFactory()
+            )
+            let sessionID = UUID.v7()
+            try await controller.prepare(
+                .init(
+                    sessionId: sessionID,
+                    startedAt: .now,
+                    plan: .init(finalMode: .realtime, liveSubtitlesEnabled: false),
+                    locale: Locale(identifier: "ja_JP"),
+                    sources: [.init(source: .microphone), .init(source: .system)]
+                ),
+                onEvent: { _ in },
+                onRuntimeFailure: { source, _, fatal in failures.withLock { $0.append((source, fatal)) } }
+            )
+            _ = try await controller.startPrepared()
+            let micID = try #require(await controller.sourceRuntimes[.microphone]?.id)
+            let systemID = try #require(await controller.sourceRuntimes[.system]?.id)
+            let microphone = try #require(pipelineStore.pipelines(for: .microphone).first)
+            let input = try makeChunk(sample: 0.1, time: 0).buffer
+            let before = microphone.capture(input)
+            try microphone.router.route(before)
+            await controller.handleUnexpectedCaptureStop(
+                source: .system, runtimeID: systemID, sessionId: sessionID, message: "output changed"
+            )
+            #expect(await controller.sourceRuntimes[.system] == nil)
+            #expect(await controller.sourceRuntimes[.microphone]?.id == micID)
+            let result = failures.withLock(\.self)
+            #expect(result.count == 1)
+            #expect(result.first?.0 == .system)
+            #expect(result.first?.1 == false)
+            #expect(pipelineStore.pipelines(for: .microphone).count == 1)
+            let after = microphone.capture(input)
+            #expect(abs((after.sessionRelativeStartTime - before.sessionRelativeStartTime).seconds - 128.0 / 16000) < 0.000001)
+            try microphone.router.route(after)
+            _ = try await controller.stop()
+            await controller.completeStop()
+        }
+
+        @Test
+        func queuedMicrophoneLossIsReturnedWhenRequestedStopWinsTheNotificationRace() async throws {
+            let queue = DispatchQueue(label: "com.dahlia.tests.microphone-stop-failure")
+            let manager = CoreAudioMicrophoneManager(audioQueue: queue)
+            let notifications = OSAllocatedUnfairLock(initialState: 0)
+            manager.onUnexpectedStop = { _ in notifications.withLock { $0 += 1 } }
+            let controller = RecordingSessionController(
+                captureFactory: MeteringCaptureFactory(pipelineStore: MeteringPipelineStore(), microphoneManager: manager),
+                recognitionFactory: MeteringRecognitionFactory(),
+                batchRecordingFactory: UnusedMeteringBatchFactory()
+            )
+            try await controller.prepare(
+                .init(
+                    sessionId: .v7(), startedAt: .now,
+                    plan: .init(finalMode: .realtime, liveSubtitlesEnabled: false),
+                    locale: Locale(identifier: "ja_JP"), sources: [.init(source: .microphone)]
+                ),
+                onEvent: { _ in }, onRuntimeFailure: { _, _, _ in }
+            )
+            _ = try await controller.startPrepared()
+            let admission = SystemAudioSampleAdmission()
+            let delivery = MicrophoneSampleDelivery(
+                admission: admission, audioQueue: queue, onBuffer: { _ in },
+                onFailure: { _ in manager.reportMicrophoneFailure(AudioCaptureError.microphoneDeviceUnavailable) }
+            )
+            queue.suspend()
+            delivery.fail(-1)
+            queue.async { manager.reportMicrophoneFailure(AudioCaptureError.converterCreationFailed) }
+            let stop = Task { try await controller.stop() }
+            let stopRequested = await pollUntil { manager.lifecycleState.withLock { $0.requestedStop } }
+            queue.resume()
+            #expect(stopRequested)
+            switch await stop.result {
+            case .success:
+                Issue.record("A recording with lost microphone audio finalized successfully")
+            case let .failure(error):
+                #expect(error.localizedDescription == AudioCaptureError.microphoneDeviceUnavailable.localizedDescription)
+            }
+            #expect(notifications.withLock(\.self) == 0)
+            #expect(manager.lifecycleState.withLock { $0.firstMicrophoneFailure?.localizedDescription }
+                == AudioCaptureError.microphoneDeviceUnavailable.localizedDescription)
+            await controller.abort()
+        }
+
         private func makeChunk(sample: Float, time: TimeInterval) throws -> CapturedAudioChunk {
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128))
@@ -180,6 +269,7 @@ import DahliaFoundation
 
     private struct MeteringCaptureFactory: AudioCaptureSessionFactory {
         let pipelineStore: MeteringPipelineStore
+        var microphoneManager: CoreAudioMicrophoneManager?
 
         func requestPermission(for _: RecordingAudioSource) async throws {}
 
@@ -189,13 +279,16 @@ import DahliaFoundation
             onUnexpectedStop _: @escaping AudioCaptureUnexpectedStopHandler
         ) -> any AudioCaptureSession {
             pipelineStore.append(pipeline)
-            return MeteringCaptureSession()
+            return MeteringCaptureSession(manager: pipeline.source == .microphone ? microphoneManager : nil)
         }
     }
 
     private actor MeteringCaptureSession: AudioCaptureSession {
+        let manager: CoreAudioMicrophoneManager?
+
+        init(manager: CoreAudioMicrophoneManager?) { self.manager = manager }
         func start() async throws {}
-        func stop() async throws {}
+        func stop() async throws { try await manager?.stopCaptureAndWait() }
     }
 
     private struct MeteringRecognitionFactory: ProgressiveRecognitionSessionFactory {

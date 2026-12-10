@@ -42,7 +42,10 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
 
     package func status(for permission: AppPermission) -> AppPermissionStatus {
         switch permission {
-        case .screenAndSystemAudio:
+        case .systemAudio:
+            // macOS exposes no non-intrusive preflight API for TCC AudioCapture.
+            .requiresReview
+        case .screenRecording:
             screenCaptureStatus()
         case .microphone:
             microphoneStatus()
@@ -53,7 +56,9 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
 
     package func request(_ permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
-        case .screenAndSystemAudio:
+        case .systemAudio:
+            return .requiresReview
+        case .screenRecording:
             let granted = requestScreenCapture()
             screenCaptureDeniedInSession = !granted
             return granted ? .granted : .denied

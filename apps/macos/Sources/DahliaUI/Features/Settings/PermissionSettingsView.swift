@@ -161,7 +161,10 @@ private struct PermissionSettingsRow: View {
     }
 
     private var actionLabel: String {
-        switch status {
+        if permission.opensSystemSettingsDirectly {
+            return L10n.openSystemSettings
+        }
+        return switch status {
         case .notDetermined:
             L10n.allowAccess
         case .requiresReview:
@@ -172,7 +175,8 @@ private struct PermissionSettingsRow: View {
     }
 
     private var isRequestable: Bool {
-        status == .notDetermined || status == .requiresReview
+        !permission.opensSystemSettingsDirectly
+            && (status == .notDetermined || status == .requiresReview)
     }
 
     private var accessibilityActionLabel: Text {

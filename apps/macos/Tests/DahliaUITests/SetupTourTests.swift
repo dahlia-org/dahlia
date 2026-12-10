@@ -342,7 +342,8 @@ import DahliaStorage
 
         @Test
         func setupRequestsOnlyAudioPermissions() {
-            #expect(PermissionSetupStepView.permissions == [.screenAndSystemAudio, .microphone])
+            #expect(PermissionSetupStepView.permissions == [.systemAudio, .microphone])
+            #expect(!PermissionSetupStepView.permissions.contains(.screenRecording))
             #expect(!PermissionSetupStepView.permissions.contains(.calendar))
         }
 

@@ -507,9 +507,14 @@
 "General" = "一般";
 "Permissions" = "権限";
 "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time." = "Dahlia が使用する macOS の権限を確認します。それぞれ異なる機能を制御し、いつでも変更できます。";
-"Screen & System Audio Recording" = "画面とシステムオーディオ録音";
-"Allows Dahlia to transcribe audio from speakers and meeting apps. Dahlia does not save screen video for transcription." = "スピーカーや会議アプリの音声を文字起こしできます。文字起こしのために画面映像を保存することはありません。";
-"Microphone capture also uses ScreenCaptureKit, but macOS still requires the separate Microphone permission below. You may need to restart Dahlia after changing this setting." = "マイクの取得にも ScreenCaptureKit を使用しますが、macOS では下の「マイク」権限も別途必要です。この設定を変更した後は Dahlia の再起動が必要な場合があります。";
+"permissions.systemAudio.title" = "システムオーディオ録音";
+"permissions.systemAudio.description" = "画面収録を使わずに、スピーカーや会議アプリの音声を取得して文字起こしできます。";
+"permissions.systemAudio.footer" = "システム音声の録音開始時に macOS から許可が求められます。システム設定の「システムオーディオ録音のみ」でも管理できます。";
+"permissions.systemAudio.reviewGuidance" = "macOS ではシステムオーディオ録音の現在の許可状態を取得できません。会議アプリの音声が録音されない場合はシステム設定で確認してください。";
+"permissions.systemAudio.deniedGuidance" = "システム設定の「画面収録とシステムオーディオ録音」（システムオーディオ録音のみ）で Dahlia を有効にしてください。";
+"permissions.screenRecording.title" = "画面収録（スクリーンショット）";
+"permissions.screenRecording.description" = "会議中のスクリーンショットを取得できます。音声のみの録音にはこの権限は不要です。";
+"permissions.screenRecording.footer" = "任意です。自動スクリーンショット取得を使用する場合のみ必要です。この設定を変更した後は Dahlia の再起動が必要な場合があります。";
 "Microphone Permission" = "マイク";
 "Allows Dahlia to capture and transcribe your voice from the selected microphone." = "選択したマイクから自分の声を取得して文字起こしできます。";
 "macOS Calendar Permission" = "macOS カレンダー";
@@ -775,8 +780,9 @@
 "Select a template from _custom_instructions/ in the workspace." = "ワークスペース内の _custom_instructions/ からテンプレートを選択します。";
 
 /* Error Messages - Audio */
-"Screen recording access denied. Please allow it in System Settings > Privacy & Security > Screen Recording." = "画面収録のアクセスが拒否されました。システム設定 > プライバシーとセキュリティ > 画面収録 で許可してください";
-"No available displays found" = "利用可能なディスプレイが見つかりません";
+"audio.systemCapture.denied" = "システムオーディオ録音へのアクセスが拒否されました。システム設定 > プライバシーとセキュリティ > 画面収録とシステムオーディオ録音 で許可してください。";
+"audio.systemCapture.interrupted" = "出力デバイスが変わったため、システム音声を停止しました。システム音声をオンにし直すと、新しい区間で録音を再開します。";
+"audio.systemCapture.failed" = "システム音声の取得開始に失敗しました（OSStatus %d）。";
 "Invalid audio hardware format" = "無効なオーディオハードウェアフォーマットです";
 "Failed to create audio format converter" = "オーディオフォーマットコンバーターの作成に失敗しました";
 "Microphone access denied. Please allow it in System Settings > Privacy & Security > Microphone." = "マイクのアクセスが拒否されました。システム設定 > プライバシーとセキュリティ > マイク で許可してください";
@@ -1096,9 +1102,9 @@
 /* Debug */
 "Microphone & Speech Recognition Test" = "マイク・音声認識テスト";
 "Test microphone input and speech recognition without creating a recording." = "録音データを作成せずに、マイク入力と音声認識を確認します。";
-"Captures raw microphone PCM through ScreenCaptureKit without opening AVAudioEngine device I/O." = "AVAudioEngine のデバイス I/O を開かず、ScreenCaptureKit からマイクの raw PCM を取得します。";
-"The test uses ScreenCaptureKit raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings." = "テストでは ScreenCaptureKit の raw 入力を使用し、内蔵マイク、または文字起こし設定で有効にした外部マイクではエコー除去を自動的に適用します。";
-"Captures raw microphone PCM and system audio through ScreenCaptureKit, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo." = "ScreenCaptureKit でマイクの raw PCM とシステム音声を取得し、システム音声を WebRTC AEC3 の参照信号としてスピーカー回り込みを除去します。";
+"Captures raw microphone PCM directly through input-only CoreAudio HAL without voice processing or ScreenCaptureKit." = "VoiceProcessingIO や ScreenCaptureKit を使わず、入力専用 CoreAudio HAL からマイクの raw PCM を直接取得します。";
+"The test uses input-only CoreAudio HAL raw input and automatically enables echo cancellation for the built-in microphone or when enabled for external microphones in Transcription settings." = "テストでは入力専用 CoreAudio HAL の raw 入力を使用し、内蔵マイク、または文字起こし設定で有効にした外部マイクではエコー除去を自動的に適用します。";
+"Captures raw microphone PCM through input-only CoreAudio HAL and system audio through a CoreAudio Process Tap, then uses the system audio as the WebRTC AEC3 reference to remove speaker echo." = "入力専用 CoreAudio HAL でマイクの raw PCM を、CoreAudio Process Tap でシステム音声を取得し、システム音声を WebRTC AEC3 の参照信号としてスピーカー回り込みを除去します。";
 "Echo cancellation became unavailable, so the test is continuing with raw microphone audio." = "エコー除去を利用できなくなったため、マイクの raw 音声でテストを継続しています。";
 "Open Test…" = "テストを開く…";
 "Audio Process Activity Monitor" = "音声プロセス動作モニター";
@@ -1120,7 +1126,7 @@
 "App Recording" = "通常録音";
 "Audio Test" = "音声テスト";
 "Capture Requested" = "取得開始要求";
-"ScreenCaptureKit Configured" = "ScreenCaptureKit 構成完了";
+"CoreAudio Configured" = "CoreAudio 構成完了";
 "Echo Cancellation Configured" = "エコー除去の構成完了";
 "Echo Cancellation Metrics" = "エコー除去メトリクス";
 "First Audio Buffer Received" = "最初の音声バッファ受信";

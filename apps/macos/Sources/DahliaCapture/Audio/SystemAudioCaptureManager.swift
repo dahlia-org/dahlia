@@ -1,20 +1,27 @@
 @preconcurrency import AVFoundation
+import CoreAudio
 @preconcurrency import CoreMedia
 import DahliaFoundation
 import Foundation
 import os
-@preconcurrency import ScreenCaptureKit
 
-package enum SystemAudioCaptureError: Error, LocalizedError {
-    case screenRecordingPermissionDenied
-    case noDisplayFound
+package enum SystemAudioCaptureError: Error, LocalizedError, Equatable {
+    case systemAudioPermissionDenied
+    case outputDeviceChanged
+    case tapCreationFailed(OSStatus)
+    case aggregateDeviceCreationFailed(OSStatus)
+    case ioStartFailed(OSStatus)
 
     package var errorDescription: String? {
         switch self {
-        case .screenRecordingPermissionDenied:
-            L10n.screenRecordingDenied
-        case .noDisplayFound:
-            L10n.noDisplayFound
+        case .systemAudioPermissionDenied:
+            L10n.systemAudioCaptureDenied
+        case .outputDeviceChanged:
+            L10n.systemAudioCaptureInterrupted
+        case let .tapCreationFailed(status),
+             let .aggregateDeviceCreationFailed(status),
+             let .ioStartFailed(status):
+            L10n.systemAudioCaptureFailed(status)
         }
     }
 }
@@ -52,20 +59,20 @@ package struct SystemAudioSampleAdmission: Sendable {
     }
 }
 
-/// Owns the mutable ScreenCaptureKit lifecycle. Delegate callbacks enter through a
-/// generation-scoped adapter and can only mutate this actor by reporting stream completion.
+/// Owns the mutable CoreAudio Process Tap lifecycle for system-audio capture.
+/// Callbacks enter through a generation-scoped adapter and can only mutate this actor by reporting failures.
 package actor SystemAudioCaptureManager {
     package typealias AudioBufferHandler = @Sendable (AVAudioPCMBuffer) -> Void
     package typealias StreamStoppedHandler = @Sendable (Error?) -> Void
 
     private struct ActiveCapture {
         package let generation: UInt64
-        package let stream: SCStream
-        package let adapter: SystemAudioStreamAdapter
+        package let tap: CoreAudioSystemAudioTap
+        package let adapter: SystemAudioTapAdapter
 
-        package init(generation: UInt64, stream: SCStream, adapter: SystemAudioStreamAdapter) {
+        package init(generation: UInt64, tap: CoreAudioSystemAudioTap, adapter: SystemAudioTapAdapter) {
             self.generation = generation
-            self.stream = stream
+            self.tap = tap
             self.adapter = adapter
         }
     }
@@ -87,45 +94,13 @@ package actor SystemAudioCaptureManager {
         self.onStreamStopped = onStreamStopped
     }
 
-    /// 画面収録パーミッションを確認する。
-    package nonisolated static func requestPermission() async -> Bool {
-        do {
-            _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            return true
-        } catch {
-            return false
-        }
-    }
-
     /// システム音声キャプチャを開始する。
     package func startCapture(targetFormat: AVAudioFormat) async throws {
         guard let generation = lifecycle.beginStart() else {
             throw CancellationError()
         }
 
-        let content: SCShareableContent
-        do {
-            content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        } catch {
-            let startWasCancelled = !lifecycle.canContinueStart(generation: generation)
-            lifecycle.abandonStart(generation: generation)
-            if startWasCancelled {
-                throw CancellationError()
-            }
-            throw SystemAudioCaptureError.screenRecordingPermissionDenied
-        }
-        try ensureStartCanContinue(generation: generation)
-
-        guard let display = content.displays.first else {
-            lifecycle.abandonStart(generation: generation)
-            throw SystemAudioCaptureError.noDisplayFound
-        }
-
-        let bundleID = Bundle.main.bundleIdentifier
-        let ownWindows = content.windows.filter { $0.owningApplication?.bundleIdentifier == bundleID }
-        let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
-        let configuration = makeConfiguration()
-        let adapter = SystemAudioStreamAdapter(
+        let adapter = SystemAudioTapAdapter(
             generation: generation,
             targetFormat: targetFormat,
             onAudioBuffer: onAudioBuffer
@@ -134,32 +109,39 @@ package actor SystemAudioCaptureManager {
                 await self?.streamDidStop(generation: generation, error: error)
             }
         }
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: adapter)
+        let tap = CoreAudioSystemAudioTap(
+            name: "Dahlia System Audio",
+            callbackQueue: audioQueue.sampleHandlerQueue,
+            onBuffer: { [adapter] timedBuffer in
+                adapter.receive(timedBuffer.buffer)
+            },
+            onFailure: { [adapter] error in
+                adapter.fail(error)
+            }
+        )
+
+        activeCapture = ActiveCapture(
+            generation: generation,
+            tap: tap,
+            adapter: adapter
+        )
 
         do {
-            try stream.addStreamOutput(
-                adapter,
-                type: .audio,
-                sampleHandlerQueue: audioQueue.sampleHandlerQueue
-            )
-            activeCapture = ActiveCapture(
-                generation: generation,
-                stream: stream,
-                adapter: adapter
-            )
-            try await stream.startCapture()
+            try await tap.start()
             try ensureStartCanContinue(generation: generation)
         } catch {
             let startError = error
             adapter.deactivate()
-            try? await stopCaptureAndWait()
+            if lifecycle.activeGeneration == generation {
+                try? await stopCaptureAndWait()
+            }
             throw startError
         }
     }
 
-    /// capture 停止の完了を待ち、要求停止に伴う delegate callback は通知しない。
+    /// capture 停止の完了を待ち、要求停止に伴う失敗通知は行わない。
     package func stopCaptureAndWait() async throws {
-        guard let request = lifecycle.requestStop() else { return }
+        guard let request = try lifecycle.requestStop() else { return }
         let generation: UInt64
         switch request {
         case let .wait(waitingGeneration):
@@ -175,15 +157,9 @@ package actor SystemAudioCaptureManager {
         }
 
         capture.adapter.deactivate()
-        let result: Result<Void, Error>
-        do {
-            try await capture.stream.stopCapture()
-            await drainAudioCallbacks(for: capture.adapter)
-            result = .success(())
-        } catch {
-            await drainAudioCallbacks(for: capture.adapter)
-            result = .failure(error)
-        }
+        await capture.tap.stop()
+        await drainAudioCallbacks(for: capture.adapter)
+        let result: Result<Void, Error> = capture.tap.captureFailure.map { .failure($0) } ?? .success(())
         finishCapture(generation: generation, result: result)
         try result.get()
     }
@@ -195,10 +171,13 @@ package actor SystemAudioCaptureManager {
         else { return }
 
         capture.adapter.deactivate()
+        await capture.tap.stop()
         await drainAudioCallbacks(for: capture.adapter)
-        finishCapture(generation: generation, result: .success(()))
+        let failure = capture.tap.captureFailure ?? error
+        let result: Result<Void, Error> = failure.map { .failure($0) } ?? .success(())
+        finishCapture(generation: generation, result: result)
         if shouldReport {
-            onStreamStopped(error)
+            onStreamStopped(failure)
         }
     }
 
@@ -213,12 +192,12 @@ package actor SystemAudioCaptureManager {
         if activeCapture?.generation == generation {
             activeCapture = nil
         }
-        lifecycle.finishCompletion(generation: generation)
+        lifecycle.finishCompletion(generation: generation, result: result)
         let waiters = completionWaiters.removeValue(forKey: generation) ?? []
         waiters.forEach { $0.resume(returning: result) }
     }
 
-    private func drainAudioCallbacks(for adapter: SystemAudioStreamAdapter) async {
+    private func drainAudioCallbacks(for adapter: SystemAudioTapAdapter) async {
         await audioQueue.drain {
             adapter.finishDeactivationOnAudioQueue()
         }
@@ -229,26 +208,11 @@ package actor SystemAudioCaptureManager {
             throw CancellationError()
         }
     }
-
-    private func makeConfiguration() -> SCStreamConfiguration {
-        let configuration = SCStreamConfiguration()
-        configuration.capturesAudio = true
-        configuration.sampleRate = 48000
-        configuration.channelCount = 2
-        configuration.width = 2
-        configuration.height = 2
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 1)
-        configuration.showsCursor = false
-        configuration.excludesCurrentProcessAudio = true
-        return configuration
-    }
 }
 
-/// The only unchecked ScreenCaptureKit boundary in the system-audio path.
-///
-/// Immutable callbacks are Sendable. Conversion state is confined to the serial audio queue;
+/// Confines format conversion state to the serial sample-handler queue;
 /// a small lock only closes admission from lifecycle methods running on other executors.
-private final class SystemAudioStreamAdapter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+private final class SystemAudioTapAdapter: @unchecked Sendable {
     package typealias StopHandler = @Sendable (UInt64, Error?) -> Void
 
     private let generation: UInt64
@@ -258,7 +222,6 @@ private final class SystemAudioStreamAdapter: NSObject, SCStreamOutput, SCStream
     private let sampleAdmission = SystemAudioSampleAdmission()
     private var sourceFormat: AVAudioFormat?
     private var converter: AVAudioConverter?
-    private var lastFormatDescription: CMFormatDescription?
 
     package init(
         generation: UInt64,
@@ -280,65 +243,30 @@ private final class SystemAudioStreamAdapter: NSObject, SCStreamOutput, SCStream
     package func finishDeactivationOnAudioQueue() {
         sourceFormat = nil
         converter = nil
-        lastFormatDescription = nil
     }
 
-    package func stream(
-        _: SCStream,
-        didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
-        of type: SCStreamOutputType
-    ) {
-        guard type == .audio else { return }
+    package func receive(_ inputBuffer: AVAudioPCMBuffer) {
         sampleAdmission.performIfAccepting {
-            guard let outputBuffer = convertedBuffer(from: sampleBuffer) else { return }
+            guard let outputBuffer = convertedBuffer(from: inputBuffer) else { return }
             onAudioBuffer(outputBuffer)
         }
     }
 
-    package func stream(_: SCStream, didStopWithError error: Error) {
+    package func fail(_ error: Error) {
         deactivate()
         onStopped(generation, error)
     }
 
-    private func convertedBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {
-        guard let formatDescription = sampleBuffer.formatDescription else { return nil }
-
-        if let lastFormatDescription {
-            if !CMFormatDescriptionEqual(formatDescription, otherFormatDescription: lastFormatDescription) {
-                configureConversion(formatDescription: formatDescription)
-            }
-        } else {
-            configureConversion(formatDescription: formatDescription)
+    private func convertedBuffer(from inputBuffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        if inputBuffer.format == targetFormat {
+            return inputBuffer
         }
-        guard let converter, let sourceFormat else { return nil }
-
-        let frameCount = AVAudioFrameCount(sampleBuffer.numSamples)
-        guard frameCount > 0,
-              let inputBuffer = AVAudioPCMBuffer(
-                  pcmFormat: sourceFormat,
-                  frameCapacity: frameCount
-              ) else { return nil }
-        inputBuffer.frameLength = frameCount
-        let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(
-            sampleBuffer,
-            at: 0,
-            frameCount: Int32(frameCount),
-            into: inputBuffer.mutableAudioBufferList
-        )
-        guard status == noErr else { return nil }
+        if sourceFormat != inputBuffer.format {
+            sourceFormat = inputBuffer.format
+            converter = AudioConverter.makeConverter(from: inputBuffer.format, to: targetFormat)
+            converter?.sampleRateConverterQuality = AVAudioQuality.medium.rawValue
+        }
+        guard let converter else { return nil }
         return AudioConverter.convert(inputBuffer, to: targetFormat, using: converter)
-    }
-
-    private func configureConversion(formatDescription: CMFormatDescription) {
-        lastFormatDescription = formatDescription
-        guard let description = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription),
-              let sourceFormat = AVAudioFormat(streamDescription: description) else {
-            self.sourceFormat = nil
-            converter = nil
-            return
-        }
-        self.sourceFormat = sourceFormat
-        converter = AudioConverter.makeConverter(from: sourceFormat, to: targetFormat)
-        converter?.sampleRateConverterQuality = AVAudioQuality.medium.rawValue
     }
 }

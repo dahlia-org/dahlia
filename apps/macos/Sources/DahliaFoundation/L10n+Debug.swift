@@ -9,25 +9,25 @@ public extension L10n {
         localized: "Test microphone input and speech recognition without creating a recording.",
         bundle: bundle
     ) }
-    static var screenCaptureRawDescription: String { String(
-        localized: "Captures raw microphone PCM through ScreenCaptureKit without opening AVAudioEngine device I/O.",
+    static var coreAudioRawDescription: String { String(
+        localized: "Captures raw microphone PCM directly through input-only CoreAudio HAL without voice processing or ScreenCaptureKit.",
         bundle: bundle
     ) }
-    static var screenCaptureAutomaticDescription: String { String(
+    static var coreAudioAutomaticDescription: String { String(
         localized: """
-        The test uses ScreenCaptureKit raw input and automatically enables echo cancellation for the built-in \
+        The test uses input-only CoreAudio HAL raw input and automatically enables echo cancellation for the built-in \
         microphone or when enabled for external microphones in Transcription settings.
         """,
         bundle: bundle
     ) }
-    static var screenCaptureEchoCancellationDescription: String { String(
+    static var coreAudioEchoCancellationDescription: String { String(
         localized: """
-        Captures raw microphone PCM and system audio through ScreenCaptureKit, then uses the system audio as the \
-        WebRTC AEC3 reference to remove speaker echo.
+        Captures raw microphone PCM through input-only CoreAudio HAL and system audio through a CoreAudio Process Tap, \
+        then uses the system audio as the WebRTC AEC3 reference to remove speaker echo.
         """,
         bundle: bundle
     ) }
-    static var screenCaptureRawFallbackDescription: String { String(
+    static var coreAudioRawFallbackDescription: String { String(
         localized: "Echo cancellation became unavailable, so the test is continuing with raw microphone audio.",
         bundle: bundle
     ) }

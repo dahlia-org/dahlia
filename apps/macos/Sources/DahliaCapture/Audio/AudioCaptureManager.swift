@@ -30,7 +30,7 @@ package enum AudioCaptureError: Error, LocalizedError {
     }
 }
 
-/// ScreenCaptureKit microphone captureで共有する権限・CoreAudioデバイス照会の名前空間。
+/// CoreAudio capture で共有する権限・CoreAudio デバイス照会の名前空間。
 package enum AudioCaptureManager {
     package static func requestMicrophonePermission() async -> Bool {
         let status = AVCaptureDevice.authorizationStatus(for: .audio)

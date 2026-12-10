@@ -13,7 +13,7 @@ import DahliaFoundation
             let generation = try #require(startedGeneration)
 
             #expect(lifecycle.canContinueStart(generation: generation))
-            #expect(lifecycle.requestStop() == .begin(generation: generation))
+            #expect(try lifecycle.requestStop() == .begin(generation: generation))
             #expect(!lifecycle.canContinueStart(generation: generation))
             #expect(lifecycle.beginDelegateCompletion(generation: generation) == nil)
             lifecycle.finishCompletion(generation: generation)
@@ -36,11 +36,12 @@ import DahliaFoundation
             var lifecycle = SystemAudioCaptureLifecycle()
             let startedRetiredGeneration = lifecycle.beginStart()
             let retiredGeneration = try #require(startedRetiredGeneration)
-            _ = lifecycle.requestStop()
+            _ = try lifecycle.requestStop()
             lifecycle.finishCompletion(generation: retiredGeneration)
             let startedActiveGeneration = lifecycle.beginStart()
             let activeGeneration = try #require(startedActiveGeneration)
 
+            lifecycle.finishCompletion(generation: retiredGeneration, result: .failure(SystemAudioCaptureError.outputDeviceChanged))
             #expect(lifecycle.beginDelegateCompletion(generation: retiredGeneration) == nil)
             #expect(lifecycle.activeGeneration == activeGeneration)
             #expect(lifecycle.canContinueStart(generation: activeGeneration))
@@ -52,7 +53,7 @@ import DahliaFoundation
             let startedGeneration = lifecycle.beginStart()
             let generation = try #require(startedGeneration)
 
-            #expect(lifecycle.requestStop() == .begin(generation: generation))
+            #expect(try lifecycle.requestStop() == .begin(generation: generation))
             #expect(!lifecycle.canContinueStart(generation: generation))
             #expect(lifecycle.beginStart() == nil)
             lifecycle.finishCompletion(generation: generation)
@@ -65,11 +66,68 @@ import DahliaFoundation
             let startedGeneration = lifecycle.beginStart()
             let generation = try #require(startedGeneration)
 
-            #expect(lifecycle.requestStop() == .begin(generation: generation))
-            #expect(lifecycle.requestStop() == .wait(generation: generation))
+            #expect(try lifecycle.requestStop() == .begin(generation: generation))
+            #expect(try lifecycle.requestStop() == .wait(generation: generation))
             #expect(lifecycle.isCompletionInProgress)
             lifecycle.finishCompletion(generation: generation)
-            #expect(lifecycle.requestStop() == nil)
+            #expect(try lifecycle.requestStop() == nil)
+        }
+
+        @Test(arguments: ["before-completion", "during-completion", "after-completion"])
+        func everyStopOrderingPreservesTheCompletedCaptureFailure(order: String) throws {
+            var lifecycle = SystemAudioCaptureLifecycle()
+            let startedGeneration = lifecycle.beginStart()
+            let generation = try #require(startedGeneration)
+            if order == "before-completion" {
+                #expect(try lifecycle.requestStop() == .begin(generation: generation))
+                #expect(lifecycle.beginDelegateCompletion(generation: generation) == nil)
+            } else {
+                #expect(lifecycle.beginDelegateCompletion(generation: generation) == true)
+                if order == "during-completion" {
+                    #expect(try lifecycle.requestStop() == .wait(generation: generation))
+                }
+            }
+            lifecycle.finishCompletion(generation: generation, result: .failure(SystemAudioCaptureError.outputDeviceChanged))
+            #expect(lifecycle.activeGeneration == nil)
+            // Late and repeated callers must not depend on the notification task having run.
+            for _ in 0 ..< 2 {
+                #expect(throws: SystemAudioCaptureError.outputDeviceChanged) { _ = try lifecycle.requestStop() }
+            }
+            lifecycle.finishCompletion(generation: generation, result: .success(()))
+            #expect(throws: SystemAudioCaptureError.outputDeviceChanged) { _ = try lifecycle.requestStop() }
+        }
+
+        @Test
+        func acceptedRestartClearsOldFailureAndStaleCompletionCannotStopTheReplacement() throws {
+            var lifecycle = SystemAudioCaptureLifecycle()
+            let retiredStart = lifecycle.beginStart()
+            let retired = try #require(retiredStart)
+            #expect(lifecycle.beginDelegateCompletion(generation: retired) == true)
+            lifecycle.finishCompletion(generation: retired, result: .failure(SystemAudioCaptureError.outputDeviceChanged))
+            let replacementStart = lifecycle.beginStart()
+            let replacement = try #require(replacementStart)
+            #expect(lifecycle.beginStart() == nil)
+            lifecycle.finishCompletion(generation: retired, result: .failure(SystemAudioCaptureError.ioStartFailed(-42)))
+            #expect(lifecycle.activeGeneration == replacement)
+            #expect(lifecycle.canContinueStart(generation: replacement))
+            #expect(try lifecycle.requestStop() == .begin(generation: replacement))
+            lifecycle.finishCompletion(generation: replacement, result: .success(()))
+            #expect(try lifecycle.requestStop() == nil)
+        }
+
+        @Test
+        func staleCompletionCannotReplaceTheNewGenerationsTerminalError() throws {
+            var lifecycle = SystemAudioCaptureLifecycle()
+            let retiredStart = lifecycle.beginStart()
+            let retired = try #require(retiredStart)
+            _ = try lifecycle.requestStop()
+            lifecycle.finishCompletion(generation: retired, result: .failure(SystemAudioCaptureError.outputDeviceChanged))
+            let replacementStart = lifecycle.beginStart()
+            let replacement = try #require(replacementStart)
+            #expect(lifecycle.beginDelegateCompletion(generation: replacement) == true)
+            lifecycle.finishCompletion(generation: replacement, result: .failure(SystemAudioCaptureError.ioStartFailed(-42)))
+            lifecycle.finishCompletion(generation: retired, result: .success(()))
+            #expect(throws: SystemAudioCaptureError.ioStartFailed(-42)) { _ = try lifecycle.requestStop() }
         }
 
         @Test

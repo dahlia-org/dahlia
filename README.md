@@ -6,7 +6,7 @@ A macOS native real-time transcription app. Captures microphone and system audio
 
 ## Features
 
-- **Dual Audio Capture** — Record microphone and system audio through ScreenCaptureKit, with speaker echo cancellation for built-in microphones
+- **Dual Audio Capture** — Record microphone through input-only CoreAudio HAL and system audio through CoreAudio Process Taps, with WebRTC AEC3 speaker echo cancellation for built-in microphones (without ScreenCaptureKit)
 - **On-Device Transcription** — Real-time speech-to-text using Apple Speech framework
 - **Automatic Batch Language Detection** — Detect each recording file's language with WhisperKit, then transcribe it with Apple Speech
 - **AI Summaries** — Generate structured summaries through the Pi agent you install (optional; Pi is not bundled)
@@ -29,7 +29,7 @@ A macOS native real-time transcription app. Captures microphone and system audio
 
 - macOS 26+
 - Apple Silicon (arm64)
-- Microphone and Screen Recording permissions (ScreenCaptureKit is used even for microphone-only recording)
+- Microphone and System Audio Recording permissions (Screen Recording permission is only required when capturing screenshots)
 - Swift 6.2
 - Xcode 26+ (for Swift toolchain)
 

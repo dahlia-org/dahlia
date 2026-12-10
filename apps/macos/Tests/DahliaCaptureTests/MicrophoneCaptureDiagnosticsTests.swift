@@ -29,7 +29,7 @@
         func beginningNewCaptureReplacesPreviousLog() throws {
             let diagnostics = MicrophoneCaptureDiagnostics()
             let previousCaptureID = diagnostics.beginCapture(context: .recording)
-            diagnostics.record(captureID: previousCaptureID, stage: .screenCaptureKitConfigured)
+            diagnostics.record(captureID: previousCaptureID, stage: .coreAudioConfigured)
 
             let currentCaptureID = diagnostics.beginCapture(context: .audioTest)
             diagnostics.record(captureID: previousCaptureID, stage: .attemptFailed)

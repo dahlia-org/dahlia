@@ -8,21 +8,21 @@ import DahliaFoundation
     @MainActor
     struct MicrophoneRecognitionTestModelTests {
         @Test
-        func defaultsToAutomaticScreenCaptureKitPath() {
+        func defaultsToAutomaticCoreAudioPath() {
             let model = MicrophoneRecognitionTestModel()
 
             #expect(model.startInfo == nil)
             #expect(model.showsRawInputLevel)
             #expect(!model.showsProcessedInputLevel)
             #expect(!model.showsReferenceInputLevel)
-            #expect(model.capturePathDescription == L10n.screenCaptureAutomaticDescription)
+            #expect(model.capturePathDescription == L10n.coreAudioAutomaticDescription)
         }
 
         @Test
         func monitorRefreshesCaptureDiagnosticsUntilCancelled() async {
             var providerCallCount = 0
             let initial = makeSnapshot(stage: .captureRequested)
-            let refreshed = makeSnapshot(stage: .screenCaptureKitConfigured)
+            let refreshed = makeSnapshot(stage: .coreAudioConfigured)
             let model = MicrophoneRecognitionTestModel(
                 diagnosticsRefreshDelay: { throw CancellationError() },
                 captureDiagnosticsProvider: {

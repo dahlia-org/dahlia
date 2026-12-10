@@ -7,31 +7,31 @@ import DahliaFoundation
 
     struct DefaultAudioCaptureSessionFactoryTests {
         @Test
-        func microphonePermissionRequiresMicrophoneAndScreenRecording() async throws {
+        func microphonePermissionRequiresOnlyMicrophone() async throws {
             let requests = OSAllocatedUnfairLock(initialState: [String]())
             let factory = DefaultAudioCaptureSessionFactory(
                 requestMicrophonePermission: {
                     requests.withLock { $0.append("microphone") }
                     return true
                 },
-                requestScreenRecordingPermission: {
-                    requests.withLock { $0.append("screenRecording") }
+                requestSystemAudioPermission: {
+                    requests.withLock { $0.append("systemAudio") }
                     return true
                 }
             )
 
             try await factory.requestPermission(for: .microphone)
 
-            #expect(requests.withLock { $0 } == ["microphone", "screenRecording"])
+            #expect(requests.withLock { $0 } == ["microphone"])
         }
 
         @Test
-        func microphoneDenialDoesNotRequestScreenRecording() async {
-            let screenRequestCount = OSAllocatedUnfairLock(initialState: 0)
+        func microphoneDenialThrowsMicrophonePermissionDenied() async {
+            let systemRequestCount = OSAllocatedUnfairLock(initialState: 0)
             let factory = DefaultAudioCaptureSessionFactory(
                 requestMicrophonePermission: { false },
-                requestScreenRecordingPermission: {
-                    screenRequestCount.withLock { $0 += 1 }
+                requestSystemAudioPermission: {
+                    systemRequestCount.withLock { $0 += 1 }
                     return true
                 }
             )
@@ -39,18 +39,18 @@ import DahliaFoundation
             await #expect(throws: AudioCaptureError.self) {
                 try await factory.requestPermission(for: .microphone)
             }
-            #expect(screenRequestCount.withLock { $0 } == 0)
+            #expect(systemRequestCount.withLock { $0 } == 0)
         }
 
         @Test
-        func microphoneCaptureReportsScreenRecordingDenialPrecisely() async {
+        func systemAudioDenialThrowsSystemAudioPermissionDenied() async {
             let factory = DefaultAudioCaptureSessionFactory(
                 requestMicrophonePermission: { true },
-                requestScreenRecordingPermission: { false }
+                requestSystemAudioPermission: { false }
             )
 
-            await #expect(throws: SystemAudioCaptureError.self) {
-                try await factory.requestPermission(for: .microphone)
+            await #expect(throws: SystemAudioCaptureError.systemAudioPermissionDenied) {
+                try await factory.requestPermission(for: .system)
             }
         }
     }

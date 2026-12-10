@@ -1,6 +1,6 @@
 import DahliaFoundation
 
-/// ScreenCaptureKit captureをAudioSourcePipelineへ接続するadapter。
+/// CoreAudio Process Tap capture を AudioSourcePipeline へ接続する adapter。
 package actor SystemAudioCaptureSession: AudioCaptureSession {
     private let manager: SystemAudioCaptureManager
     private let pipeline: AudioSourcePipeline

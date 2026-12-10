@@ -1,36 +1,37 @@
 import DahliaFoundation
 
-/// macOSの実デバイスcapture sessionを生成するdefault factory。
+/// macOS の実デバイス capture session を生成する default factory。
 package struct DefaultAudioCaptureSessionFactory: AudioCaptureSessionFactory {
     package typealias PermissionRequest = @Sendable () async -> Bool
 
     private let requestMicrophonePermission: PermissionRequest
-    private let requestScreenRecordingPermission: PermissionRequest
+    private let requestSystemAudioPermission: PermissionRequest
 
     package init(
         requestMicrophonePermission: @escaping PermissionRequest = {
             await AudioCaptureManager.requestMicrophonePermission()
         },
-        requestScreenRecordingPermission: @escaping PermissionRequest = {
-            await SystemAudioCaptureManager.requestPermission()
+        requestSystemAudioPermission: @escaping PermissionRequest = {
+            // CoreAudio Process Tap triggers macOS's System Audio Recording permission prompt when started;
+            // there is no non-intrusive preflight API and Screen Recording permission is not required for audio.
+            true
         }
     ) {
         self.requestMicrophonePermission = requestMicrophonePermission
-        self.requestScreenRecordingPermission = requestScreenRecordingPermission
+        self.requestSystemAudioPermission = requestSystemAudioPermission
     }
 
     package func requestPermission(for source: RecordingAudioSource) async throws {
         switch source {
         case .microphone:
+            // Microphone-only recording requires only Microphone permission. If AEC reference capture
+            // cannot obtain system audio later, MicrophoneAudioCaptureSession falls back to raw with warning.
             guard await requestMicrophonePermission() else {
                 throw AudioCaptureError.microphonePermissionDenied
             }
-            guard await requestScreenRecordingPermission() else {
-                throw SystemAudioCaptureError.screenRecordingPermissionDenied
-            }
         case .system:
-            guard await requestScreenRecordingPermission() else {
-                throw SystemAudioCaptureError.screenRecordingPermissionDenied
+            guard await requestSystemAudioPermission() else {
+                throw SystemAudioCaptureError.systemAudioPermissionDenied
             }
         }
     }

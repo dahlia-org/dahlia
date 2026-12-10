@@ -1,18 +1,21 @@
 import DahliaFoundation
 
 package enum AppPermission: CaseIterable, Hashable, Identifiable {
-    case screenAndSystemAudio
+    case systemAudio
     case microphone
+    case screenRecording
     case calendar
 
     package var id: Self { self }
 
     package var title: String {
         switch self {
-        case .screenAndSystemAudio:
-            L10n.screenAndSystemAudioPermission
+        case .systemAudio:
+            L10n.systemAudioPermission
         case .microphone:
             L10n.microphonePermission
+        case .screenRecording:
+            L10n.screenRecordingPermission
         case .calendar:
             L10n.calendarPermission
         }
@@ -20,10 +23,12 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
 
     package var description: String {
         switch self {
-        case .screenAndSystemAudio:
-            L10n.screenAndSystemAudioPermissionDescription
+        case .systemAudio:
+            L10n.systemAudioPermissionDescription
         case .microphone:
             L10n.microphonePermissionDescription
+        case .screenRecording:
+            L10n.screenRecordingPermissionDescription
         case .calendar:
             L10n.calendarPermissionDescription
         }
@@ -31,10 +36,12 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
 
     package var systemImage: String {
         switch self {
-        case .screenAndSystemAudio:
+        case .systemAudio:
             "speaker.wave.2"
         case .microphone:
             "mic"
+        case .screenRecording:
+            "rectangle.dashed.badge.record"
         case .calendar:
             "calendar"
         }
@@ -42,13 +49,21 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
 
     package var footer: String? {
         switch self {
-        case .screenAndSystemAudio:
-            L10n.screenAndSystemAudioPermissionFooter
+        case .systemAudio:
+            L10n.systemAudioPermissionFooter
         case .microphone:
             nil
+        case .screenRecording:
+            L10n.screenRecordingPermissionFooter
         case .calendar:
             L10n.calendarPermissionFooter
         }
+    }
+
+    /// macOS does not provide a non-intrusive API to prompt for System Audio Recording outside capture start,
+    /// so the Permissions screen routes directly to System Settings.
+    package var opensSystemSettingsDirectly: Bool {
+        self == .systemAudio
     }
 }
 
@@ -96,10 +111,19 @@ package extension AppPermission {
         case .notDetermined, .granted:
             nil
         case .requiresReview:
-            self == .screenAndSystemAudio ? L10n.screenCapturePermissionReviewGuidance : nil
+            switch self {
+            case .systemAudio:
+                L10n.systemAudioPermissionReviewGuidance
+            case .screenRecording:
+                L10n.screenCapturePermissionReviewGuidance
+            case .microphone, .calendar:
+                nil
+            }
         case .denied:
             switch self {
-            case .screenAndSystemAudio:
+            case .systemAudio:
+                L10n.systemAudioPermissionDeniedGuidance
+            case .screenRecording:
                 L10n.screenCapturePermissionDeniedGuidance
             case .microphone:
                 L10n.microphonePermissionDeniedGuidance

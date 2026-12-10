@@ -1,7 +1,7 @@
 import SwiftUI
 
 package struct PermissionSetupStepView: View {
-    package static let permissions: [AppPermission] = [.screenAndSystemAudio, .microphone]
+    package static let permissions: [AppPermission] = [.systemAudio, .microphone]
 
     package var body: some View {
         PermissionSettingsView(

@@ -1,6 +1,5 @@
 import AppKit
 import CoreGraphics
-@preconcurrency import ScreenCaptureKit
 
 package struct ScreenshotWindowOption: Identifiable, Equatable {
     package struct Snapshot: Equatable, Sendable {
@@ -119,24 +118,10 @@ package struct ScreenshotWindowOption: Identifiable, Equatable {
 }
 
 package extension ScreenshotWindowOption.Snapshot {
-    init(window: SCWindow) {
-        self.init(
-            windowID: window.windowID,
-            appName: window.owningApplication?.applicationName,
-            bundleIdentifier: window.owningApplication?.bundleIdentifier,
-            title: window.title,
-            frame: window.frame,
-            windowLayer: window.windowLayer,
-            isOnScreen: window.isOnScreen
-        )
-    }
-}
-
-package extension ScreenshotWindowOption.Snapshot {
     /// 画面上の通常ウィンドウの ID とタイトル。`onScreen()` と同じ情報源なので、後で差分を取れる。
     static func titlesOnScreen() -> [CGWindowID: String] {
         Dictionary(
-            windowInfoOnScreen().compactMap { window in
+            windowInfo(options: [.optionOnScreenOnly, .excludeDesktopElements]).compactMap { window in
                 guard window[kCGWindowLayer] as? Int == 0,
                       let windowID = window[kCGWindowNumber] as? CGWindowID else { return nil }
                 return (windowID, title(of: window))
@@ -147,13 +132,32 @@ package extension ScreenshotWindowOption.Snapshot {
 
     /// 画面上のウィンドウ。前面から順に並ぶ。
     static func onScreen() -> [Self] {
+        snapshots(from: windowInfo(options: [.optionOnScreenOnly, .excludeDesktopElements]), defaultOnScreen: true)
+    }
+
+    /// 別 Space や最小化を含む全ウィンドウ。ScreenCaptureKit を呼ばずに CGWindowList から取得する。
+    static func allWindows() -> [Self] {
+        snapshots(from: windowInfo(options: [.optionAll, .excludeDesktopElements]), defaultOnScreen: false)
+    }
+
+    /// ウィンドウがまだあるか。別のデスクトップにあるものや最小化したものも「ある」とみなす。
+    static func exists(_ windowID: CGWindowID) -> Bool {
+        windowInfo(options: [.optionAll])
+            .contains { $0[kCGWindowNumber] as? CGWindowID == windowID }
+    }
+
+    private static func snapshots(
+        from windows: [[CFString: Any]],
+        defaultOnScreen: Bool
+    ) -> [Self] {
         var bundleIdentifiers: [pid_t: String?] = [:]
-        return windowInfoOnScreen().compactMap { window in
+        return windows.compactMap { window in
             guard let windowID = window[kCGWindowNumber] as? CGWindowID,
                   let processID = window[kCGWindowOwnerPID] as? pid_t else { return nil }
             let bundleIdentifier = bundleIdentifiers[processID]
                 ?? NSRunningApplication(processIdentifier: processID)?.bundleIdentifier
             bundleIdentifiers[processID] = bundleIdentifier
+            let isOnScreen = (window[kCGWindowIsOnscreen] as? Bool) ?? defaultOnScreen
             return Self(
                 windowID: windowID,
                 appName: window[kCGWindowOwnerName] as? String,
@@ -161,20 +165,13 @@ package extension ScreenshotWindowOption.Snapshot {
                 title: title(of: window),
                 frame: (window[kCGWindowBounds] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero,
                 windowLayer: window[kCGWindowLayer] as? Int ?? 0,
-                isOnScreen: true
+                isOnScreen: isOnScreen
             )
         }
     }
 
-    /// ウィンドウがまだあるか。別のデスクトップにあるものや最小化したものも「ある」とみなす。
-    static func exists(_ windowID: CGWindowID) -> Bool {
-        (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[CFString: Any]] ?? [])
-            .contains { $0[kCGWindowNumber] as? CGWindowID == windowID }
-    }
-
-    private static func windowInfoOnScreen() -> [[CFString: Any]] {
-        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[CFString: Any]] ?? []
+    private static func windowInfo(options: CGWindowListOption) -> [[CFString: Any]] {
+        CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] ?? []
     }
 
     private static func title(of window: [CFString: Any]) -> String {

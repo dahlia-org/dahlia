@@ -1,9 +1,9 @@
 import DahliaFoundation
 
-/// Generation-based lifecycle state for ScreenCaptureKit system-audio capture.
+/// Generation-based lifecycle state for CoreAudio Process Tap system-audio capture.
 ///
 /// The actor owner uses this value to reject stale start and delegate completions.
-package struct SystemAudioCaptureLifecycle: Equatable, Sendable {
+package struct SystemAudioCaptureLifecycle: Sendable {
     package enum StopRequest: Equatable, Sendable {
         case begin(generation: UInt64)
         case wait(generation: UInt64)
@@ -13,9 +13,11 @@ package struct SystemAudioCaptureLifecycle: Equatable, Sendable {
     private(set) var isStopRequested = false
     private(set) var isCompletionInProgress = false
     private var nextGeneration: UInt64 = 0
+    private var completedResult: Result<Void, Error>?
 
     package mutating func beginStart() -> UInt64? {
         guard activeGeneration == nil else { return nil }
+        completedResult = nil
         nextGeneration &+= 1
         activeGeneration = nextGeneration
         isStopRequested = false
@@ -27,8 +29,11 @@ package struct SystemAudioCaptureLifecycle: Equatable, Sendable {
         activeGeneration == generation && !isStopRequested && !isCompletionInProgress
     }
 
-    package mutating func requestStop() -> StopRequest? {
-        guard let activeGeneration else { return nil }
+    package mutating func requestStop() throws -> StopRequest? {
+        guard let activeGeneration else {
+            try completedResult?.get()
+            return nil
+        }
         if isCompletionInProgress {
             return .wait(generation: activeGeneration)
         }
@@ -50,8 +55,10 @@ package struct SystemAudioCaptureLifecycle: Equatable, Sendable {
         clearActiveCapture()
     }
 
-    package mutating func finishCompletion(generation: UInt64) {
+    package mutating func finishCompletion(generation: UInt64, result: Result<Void, Error> = .success(())) {
         guard activeGeneration == generation, isCompletionInProgress else { return }
+        // Native resources can be gone before the owner receives the queued failure notification.
+        completedResult = result
         clearActiveCapture()
     }
 

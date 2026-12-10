@@ -6,6 +6,7 @@
 
 | 計画 | 状態 |
 | --- | --- |
+| [Zoom の画面保護と音声キャプチャ](2026-12-10-zoom-screen-capture-protection-audio-capture.md) | 段階 1〜4 を候補 B（AUHAL＋CoreAudio Process Tap）で実装・自動検証済み。Zoom・Teams・Bluetooth・AEC3 品質・権限移行の実機検証が残る |
 | [Dahlia Bot（AI 秘書）](2026-11-23-dahlia-bot-secretary.md) | 3A-0、3A-2、3A-5 を実装・自動検証済み。Router・秘書のスレッド・Worker は 1 本のスレッド（Agent とそのタスクのスレッド）に統合済み。3A-1、3A-3、3A-4、3B 以降は未着手 |
 | [デスクトップアプリの設定ページの構成見直し](2026-11-29-desktop-settings-structure.md) | 段階 1（サイドバーの再編）と段階 2（表示名の変更）を実装・自動検証済み。段階 3・4 はユーザーの判断待ち |
 | [スライド：Canvas とは別の、ページで区切った成果物（artifacts）](2026-12-02-artifacts-slides.md) | 段階 1・2 を実装・自動検証済み。現在の契約は [スライド](../spec/desktop/slides.md)。段階 3・4（画像の取り込み、書き出し）が残る |

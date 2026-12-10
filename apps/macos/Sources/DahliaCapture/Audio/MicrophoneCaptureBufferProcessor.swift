@@ -23,7 +23,7 @@ package protocol EchoCancellationProcessing: AnyObject {
     func statistics() -> WebRTCAEC3Statistics
 }
 
-/// ScreenCaptureKit の microphone/reference callback を同じ serial queue 上で処理し、
+/// CoreAudio の microphone/reference callback を同じ serial queue 上で処理し、
 /// raw または AEC3 処理済みのマイク音声を録音パイプライン向け形式で出力する。
 package final class MicrophoneCaptureBufferProcessor: @unchecked Sendable {
     package static let maximumEchoAlignmentHold: TimeInterval = 0.1
@@ -43,7 +43,7 @@ package final class MicrophoneCaptureBufferProcessor: @unchecked Sendable {
     private let targetFormat: AVAudioFormat
     private let outputConverter: AVAudioConverter?
     private let echoCancellationProcessor: (any EchoCancellationProcessing)?
-    private var pendingCaptures: [ScreenCaptureAudioBuffer] = []
+    private var pendingCaptures: [HostTimedAudioBuffer] = []
     private var latestReferenceEndPresentationTimeStamp: CMTime?
     private var latestCapturePresentationTimeStamp: CMTime?
     private var processedBufferCount = 0
@@ -83,7 +83,7 @@ package final class MicrophoneCaptureBufferProcessor: @unchecked Sendable {
         }
     }
 
-    package func acceptMicrophone(_ audio: ScreenCaptureAudioBuffer) {
+    package func acceptMicrophone(_ audio: HostTimedAudioBuffer) {
         guard !didFail else { return }
         onRawBuffer?(audio.buffer)
 
@@ -101,7 +101,7 @@ package final class MicrophoneCaptureBufferProcessor: @unchecked Sendable {
         }
     }
 
-    package func acceptSystemAudio(_ audio: ScreenCaptureAudioBuffer) {
+    package func acceptSystemAudio(_ audio: HostTimedAudioBuffer) {
         guard !didFail, usesEchoCancellation else { return }
         onReferenceBuffer?(audio.buffer)
         guard !isEchoCancellationBypassed, let echoCancellationProcessor else { return }
@@ -169,7 +169,7 @@ package final class MicrophoneCaptureBufferProcessor: @unchecked Sendable {
         }
     }
 
-    private func processEchoCancellationCapture(_ audio: ScreenCaptureAudioBuffer) throws {
+    private func processEchoCancellationCapture(_ audio: HostTimedAudioBuffer) throws {
         guard let echoCancellationProcessor else {
             throw AudioCaptureError.echoCancellationUnavailable
         }
