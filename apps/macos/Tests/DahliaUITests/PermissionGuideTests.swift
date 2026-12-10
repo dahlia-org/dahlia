@@ -65,6 +65,17 @@
         }
 
         @Test
+        func systemAudioStatusFollowsTCCPreflight() async {
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 0) == .granted)
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 1) == .denied)
+            #expect(SystemAudioPermissionPreflight.status(fromPreflightResult: 2) == .notDetermined)
+
+            let provider = SystemAppPermissionProvider(preflightSystemAudio: { .granted })
+            #expect(provider.status(for: .systemAudio) == .granted)
+            #expect(await provider.request(.systemAudio) == .granted)
+        }
+
+        @Test
         func resolvedPermissionOpensSystemSettings() async {
             let provider = StubAppPermissionProvider(statuses: [.calendar: .denied])
             let opener = StubSystemSettingsOpener()
