@@ -1,7 +1,7 @@
 # スライド（artifacts）
 
 対象: Desktop（macOS アプリ）と内蔵 AI 用の local MCP（`dahlia-mcp`）。採択: 2026-12-02（ユーザーと詰めた[計画](../../plans/2026-12-02-artifacts-slides.md)）。
-Server、Private Web、Electron は対象外。
+Server、Private Web は対象外。
 
 AI がページで区切って書く成果物。記法と描画は [kumu](https://github.com/mats16/kumu) に揃える。録音中に描き足す
 [ミーティング Canvas](meeting-canvas.md) とは、保存・tool・表示を分ける。

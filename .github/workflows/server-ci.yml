@@ -64,7 +64,6 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        # Server and its bundled UI package only; Electron is validated separately.
         run: pnpm install --frozen-lockfile --filter @dahlia-ai/server...
 
       - name: Validate shared UI
@@ -118,7 +117,6 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        # Server and its bundled UI package only; Electron is validated separately.
         run: pnpm install --frozen-lockfile --filter @dahlia-ai/server...
 
       - name: Bootstrap non-privileged PostgreSQL application role

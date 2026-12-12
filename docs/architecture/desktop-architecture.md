@@ -1,6 +1,6 @@
 # Desktop Architecture (macOS)
 
-対象: GA リリース済みの Swift 製 macOS アプリ（`apps/macos/Sources` 配下の 13 ターゲット、`Tools/SearchRankingBenchmark`、および `PiExtension` / `packages/ui` との接続境界）。Server / Private Web / Electron alpha / Desktop v2 は対象外。
+対象: GA リリース済みの Swift 製 macOS アプリ（`apps/macos/Sources` 配下の 13 ターゲット、`Tools/SearchRankingBenchmark`、および `PiExtension` / `packages/ui` との接続境界）。Server / Private Web は対象外。
 役割: デスクトップアプリの内部設計思想、モジュールトポロジー、責務・所有権境界、および CI で強制する構造契約の正本。録音・文字起こしのデータフローと負荷縮退の契約は [`ARCHITECTURE.md`](../../ARCHITECTURE.md) と [`音声・文字起こしデータフロー`](audio-transcription-data-flow.md) を参照する。
 
 ## 設計思想

@@ -1,7 +1,7 @@
 # Zoom スクリーンキャプチャ防止機能との共存：音声キャプチャの非 ScreenCaptureKit 化
 
 対象: macOS アプリ（`apps/macos`）の音声キャプチャ（`DahliaCapture`）、権限モデル・UI（`DahliaUI`、`DahliaFoundation`）、`Resources/Info.plist`、ドキュメント・同梱スキル。
-Server、Private Web、Electron alpha、Desktop v2（既に Core Audio Tap 方針）、Local MCP（`dahlia-mcp`）は変えない。
+Server、Private Web、Local MCP（`dahlia-mcp`）は変えない。
 状態: 段階 1〜4 を候補 B（入力専用 AUHAL＋Core Audio Process Tap、音声パスから ScreenCaptureKit を完全撤去）で実装・自動検証済み（2026-12-10）。実機検証（Zoom Prevent screen capture・Microsoft Teams 共存・Bluetooth・AEC3 品質・権限移行）が残る。
 
 ## 背景と観測された事象
@@ -174,8 +174,7 @@ Server、Private Web、Electron alpha、Desktop v2（既に Core Audio Tap 方�
 
 ## 対象外とするサーフェス
 
-- **Server / Private Web / Electron alpha（`apps/server`, `packages/ui`, `apps/desktop`）**: macOS ネイティブ録音経路の変更であり影響なし。
-- **Desktop v2（`apps/desktop-v2`）**: 既に Electron の `audio: "loopback"`（Core Audio Tap）前提で設計済みのため対象外。
+- **Server / Private Web（`apps/server`, `packages/ui`）**: macOS ネイティブ録音経路の変更であり影響なし。
 - **Local MCP（`dahlia-mcp`）**: 音声キャプチャの内部バックエンド変更であり、MCP ツール・イベント契約は変わらない。
 - **Zoom 保護画面のスクリーンショット取得迂回**: Zoom のセキュリティ保護機能の意図に反するため、保護対象ミーティングでのスクショ撮影迂回は行わない。
 

@@ -41,8 +41,6 @@ GA は Swift 製の macOS アプリ（`apps/macos`）だけである。ほかは
 | --- | --- |
 | macOS アプリ（`apps/macos`） | GA |
 | Dahlia Server と Private Web（`apps/server`、`packages/ui`） | アルファ |
-| Electron alpha（`apps/desktop`） | アルファ |
-| Desktop v2（`apps/desktop-v2`） | アルファ |
 
 ## Tenets
 

@@ -1,6 +1,6 @@
 # ミーティング Canvas
 
-対象: Desktop（macOS アプリ）と local MCP（`dahlia-mcp`）。採択: 2026-11-29（ユーザー承認の実装計画）。Server、Private Web、Electron、書き出しは対象外。
+対象: Desktop（macOS アプリ）と local MCP（`dahlia-mcp`）。採択: 2026-11-29（ユーザー承認の実装計画）。Server、Private Web、書き出しは対象外。
 
 AI が会議の内容を、文字ではなく構成で説明する画面。議事録は要約が持つ。AI は宣言的な JSON のブロック（`canvas/v1`）を MCP tool で書き、アプリが同梱の HTML/JS で描く。
 利用者は会議の「キャンバス」タブで、録音中も更新を見る。

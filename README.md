@@ -207,16 +207,14 @@ remediation plan, and UI responsiveness policy. The current contract of each the
 See [Calendar event persistence schema](docs/calendar-event-schema.md) for the UID/RECURRENCE-ID key, source mapping,
 and Meeting cardinality contract.
 
-TypeScript packages share the root pnpm workspace (`apps/server`, `apps/desktop`, `packages/ui`); run `pnpm install` once from the
+TypeScript packages share the root pnpm workspace (`apps/server`, `apps/macos/pi-extension-tests`, `packages/ui`); run `pnpm install` once from the
 repository root. Run `cd apps/server && pnpm dev` for Dahlia Server, `cd apps/site && pnpm dev` for the public site,
-and `pnpm check` from the root for Server and shared UI validation. Dahlia Server
+and `pnpm check` from the root for Server, shared UI, and Pi extension validation. Dahlia Server
 uses `apps/server/.env.local` and defaults to `DAHLIA_DATABASE_TYPE=sqlite` with
 `DAHLIA_DATABASE_URL=file:.data/dahlia-auth.sqlite`, so local development does not require PostgreSQL or Docker.
 Database selection is independent from the `OPENAI_API_KEY` and `OPENAI_BASE_URL` AI Gateway configuration.
 
 ### Project Structure
-
-The planned Electron app will live in `apps/desktop` with the npm package name `@dahlia-ai/desktop`.
 
 ```
 apps/
