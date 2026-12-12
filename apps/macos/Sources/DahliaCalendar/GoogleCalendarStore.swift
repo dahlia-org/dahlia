@@ -77,8 +77,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
     @ObservationIgnored private var providerChangeObserver: MainActorEventObservation?
     var provider: GoogleCalendarProvider?
     var refreshGeneration: UInt64 = 0
-    private var refreshTask: Task<Void, Never>?
-    private var refreshTaskID: UUID?
+    private let refresh = CalendarRefresh()
     /// Holds the last fetched events per account, shown while a launch or account switch restores the session.
     /// One small file replaced whole: the events are a disposable snapshot, so they stay out of SQLite and UserDefaults.
     let eventsCache: CalendarEventsCache
@@ -165,33 +164,13 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
     package func refreshIfNeeded(force: Bool = false) async {
         guard isActive else { return }
         if isLoadingAccountData {
-            if let refreshTask {
-                await refreshTask.value
-            }
+            await refresh.waitForCompletion()
             return
         }
 
-        if !force, let refreshTask, !refreshTask.isCancelled {
-            if lastRefreshAt == nil {
-                await refreshTask.value
-            }
-            return
+        await refresh.run(force: force, hasSnapshot: lastRefreshAt != nil) { [weak self] in
+            await self?.performRefresh(force: force)
         }
-
-        if force {
-            refreshTask?.cancel()
-        }
-        let taskID = UUID.v7()
-        let task = Task { [weak self] in
-            guard let self else { return }
-            await performRefresh(force: force)
-        }
-        refreshTaskID = taskID
-        refreshTask = task
-        await task.value
-        guard refreshTaskID == taskID else { return }
-        refreshTask = nil
-        refreshTaskID = nil
     }
 
     /// Reads the selected calendars for any range now, without changing the refreshed projection or its cache.
@@ -422,9 +401,7 @@ package final class GoogleCalendarStore: CalendarConnectionStore {
         refreshGeneration &+= 1
         isLoadingAccountData = false
         guard cancelTask else { return }
-        refreshTask?.cancel()
-        refreshTask = nil
-        refreshTaskID = nil
+        refresh.cancel()
     }
 
     func isCurrentRefresh(_ generation: UInt64) -> Bool {

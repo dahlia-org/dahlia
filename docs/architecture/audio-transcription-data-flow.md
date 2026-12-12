@@ -168,7 +168,9 @@ Local Workspace の ready CAF は設定保持期間まで維持し、新しい M
 5. live recognition が必要な場合は音源ごとの認識器を開始し、router に一つの live worker を接続する。
 6. capture session を開始する。すべての必須開始処理が成功した後、UI lifecycle を recording に進める。
 
-開始途中で失敗した場合は、開始済み runtime を停止し、作成途中の persistence context を rollback する。
+録音開始、音源の追加・差し替え、差し替え失敗時の復元では、`RecordingSessionController` が音源ごとの runtime を登録し、
+音量メーターを接続してから capture を開始する。開始完了時に recording session と音源の世代を照合し、古い結果が現在の録音に反映されるのを防ぐ。
+録音開始に失敗した場合は、開始済み runtime を停止し、作成途中の persistence context を rollback する。
 
 ### Capture と fan-out
 
@@ -278,7 +280,7 @@ version 1 の `audioVoicedFrameRatio` は pitch 検出率ではなく、全分�
 
 ```mermaid
 sequenceDiagram
-    participant UI as CaptionViewModel
+    participant UI as RecordingStore
     participant Controller as RecordingSessionController
     participant Capture as Capture sessions
     participant Router as AudioFrameRouter

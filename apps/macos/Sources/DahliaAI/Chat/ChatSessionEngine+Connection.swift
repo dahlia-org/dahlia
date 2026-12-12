@@ -258,7 +258,7 @@ package extension ChatSessionEngine {
             return try await threadBotTool(payload, threadID: threadID, processID: processID)
         }
         if method == "otel_context" {
-            return await traceContext(payload, threadID: threadID)
+            return traceContext(payload, threadID: threadID)
         }
         // Recorded even after the turn stopped, so the run does not stay running.
         if method == "optimizerResult" {

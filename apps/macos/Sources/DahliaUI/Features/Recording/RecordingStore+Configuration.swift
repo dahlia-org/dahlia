@@ -290,9 +290,9 @@ package extension RecordingStore {
 
     func handleMicrophoneSelectionChange(from oldSelection: MicrophoneSelection, to newSelection: MicrophoneSelection) {
         guard oldSelection != newSelection else { return }
-        if case .starting = recordingLifecycle, let startingMicrophoneSelection {
-            if newSelection != startingMicrophoneSelection {
-                microphoneSelection = startingMicrophoneSelection
+        if let start = recordingLifecycle.start {
+            if newSelection != start.microphoneSelection {
+                microphoneSelection = start.microphoneSelection
             }
             return
         }
@@ -301,9 +301,9 @@ package extension RecordingStore {
 
     func handleSystemAudioSelectionChange(from oldValue: Bool, to newValue: Bool) {
         guard oldValue != newValue else { return }
-        if case .starting = recordingLifecycle, let startingSystemAudioEnabled {
-            if newValue != startingSystemAudioEnabled {
-                isSystemAudioEnabled = startingSystemAudioEnabled
+        if let start = recordingLifecycle.start {
+            if newValue != start.systemAudioEnabled {
+                isSystemAudioEnabled = start.systemAudioEnabled
             }
             return
         }
@@ -316,11 +316,11 @@ package extension RecordingStore {
         persistSetting: Bool = true
     ) {
         guard newLocale != oldLocale || !analyzerReady else { return }
-        if case .starting = recordingLifecycle, let startingTranscriptionLocaleIdentifier {
-            if newLocale != startingTranscriptionLocaleIdentifier {
-                transcriptionLocale = startingTranscriptionLocaleIdentifier
+        if let start = recordingLifecycle.start {
+            if newLocale != start.transcriptionLocale {
+                transcriptionLocale = start.transcriptionLocale
             }
-            settings.transcriptionLocale = startingTranscriptionLocaleIdentifier
+            settings.transcriptionLocale = start.transcriptionLocale
             return
         }
         if persistSetting, settings.transcriptionLocale != newLocale {
@@ -343,13 +343,13 @@ package extension RecordingStore {
         persistSetting: Bool = true
     ) {
         guard newLocale != oldLocale else { return }
-        if case .starting = recordingLifecycle, let startingLiveSubtitleLocaleIdentifier {
-            if newLocale != startingLiveSubtitleLocaleIdentifier {
+        if let start = recordingLifecycle.start {
+            if newLocale != start.liveSubtitleLocale {
                 isSynchronizingLiveSubtitleLocale = true
-                liveSubtitleLocale = startingLiveSubtitleLocaleIdentifier
+                liveSubtitleLocale = start.liveSubtitleLocale
                 isSynchronizingLiveSubtitleLocale = false
             }
-            settings.liveSubtitleLocale = startingLiveSubtitleLocaleIdentifier
+            settings.liveSubtitleLocale = start.liveSubtitleLocale
             return
         }
         if persistSetting, settings.liveSubtitleLocale != newLocale {

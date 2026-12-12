@@ -10,10 +10,12 @@ extension ProjectRecord: FetchableRecord, PersistableRecord {
         return try fetchResolvedAll(workspaceId: record.workspaceId, in: db).first { $0.id == id }
     }
 
+    package static func fetchAll(workspaceId: UUID, in db: Database) throws -> [Self] {
+        try filter(Column("workspace_id") == workspaceId).fetchAll(db)
+    }
+
     package static func fetchResolvedAll(workspaceId: UUID, in db: Database) throws -> [Self] {
-        var records = try Self
-            .filter(Column("workspace_id") == workspaceId)
-            .fetchAll(db)
+        var records = try fetchAll(workspaceId: workspaceId, in: db)
         let paths = resolvedPaths(records)
         for index in records.indices {
             records[index].resolvedPath = paths[records[index].id]

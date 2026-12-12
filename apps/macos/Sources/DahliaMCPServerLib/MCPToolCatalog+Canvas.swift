@@ -2,7 +2,7 @@ import DahliaDomain
 import DahliaFoundation
 import Foundation
 
-extension DahliaMCPServer {
+extension MCPToolCatalog {
     static var canvasOutputSchema: MCPValue {
         objectSchema(
             properties: [

@@ -189,43 +189,7 @@ public final class MeetingAccessStore: Sendable {
         try Row.fetchOne(
             db,
             sql: """
-            WITH RECURSIVE project_paths(id, workspace_id, name) AS (
-                SELECT id, workspace_id, name
-                FROM projects
-                WHERE parentProjectId IS NULL AND workspace_id = ?
-                UNION ALL
-                SELECT child.id, child.workspace_id, project_paths.name || '/' || child.name
-                FROM projects AS child
-                JOIN project_paths ON project_paths.id = child.parentProjectId
-                WHERE child.workspace_id = ?
-            )
-            SELECT
-                meetings.id,
-                meetings.name,
-                meetings.description,
-                projects.name AS project,
-                projects.id AS projectId,
-                meetings.calendar_event_ical_uid AS icalUid,
-                meetings.calendar_event_recurrence_id AS recurrenceId,
-                calendar_events.title AS calendarTitle,
-                \(Self.attendeesSQL) AS attendeesJson,
-                meetings.status,
-                EXISTS(SELECT 1 FROM recording_sessions rs WHERE rs.meetingId = meetings.id AND rs.endedAt IS NULL) AS isRecording,
-                meetings.duration,
-                meetings.createdAt,
-                summaries.meetingId IS NOT NULL AS hasSummary,
-                \(transcriptCountSQL(in: db)) AS transcriptSegmentCount,
-                (SELECT GROUP_CONCAT(tags.name, char(31))
-                 FROM meeting_tags JOIN tags ON tags.id = meeting_tags.tagId
-                 WHERE meeting_tags.meetingId = meetings.id) AS tags
-            FROM meetings
-            LEFT JOIN project_paths AS projects
-              ON projects.id = meetings.projectId
-             AND projects.workspace_id = meetings.workspace_id
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            LEFT JOIN summaries ON summaries.meetingId = meetings.id
+            \(Self.meetingSelect(includingAttendees: true))
             WHERE meetings.id = ? AND meetings.workspace_id = ?
             """,
             arguments: [workspaceID, workspaceID, id, workspaceID]

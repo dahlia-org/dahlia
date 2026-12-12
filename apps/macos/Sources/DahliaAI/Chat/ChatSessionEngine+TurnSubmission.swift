@@ -110,16 +110,12 @@ extension ChatSessionEngine {
         model: String?,
         alreadySaved: Bool,
         startsFreshSession: Bool,
-        compacts: Bool,
-        continuation: AsyncThrowingStream<ChatTurnEvent, any Error>.Continuation
-    ) throws -> Turn {
+        compacts: Bool
+    ) throws -> (Turn, ChatTurnBroadcast.Stream) {
         let threadID = run.threadID
         var turn = Turn(id: run.id, wireID: UUID.v7().uuidString, run: run)
         turn.compacts = compacts
         turn.isCommand = Self.textJoined(inputs).first?.textValue?.hasPrefix("/") == true
-        let readerID = UUID.v7()
-        turn.broadcast.readers[readerID] = continuation
-        continuation.onTermination = { [weak self] _ in Task { await self?.detachReader(threadID: threadID, runID: run.id, readerID: readerID) } }
         do {
             if run.origin != LiveCanvasTranscript.origin {
                 try saveTurnOpening(
@@ -131,14 +127,14 @@ extension ChatSessionEngine {
             endRun(run.id, threadID: threadID, accountID: AppAccount.key, status: "failed", savingThread: false)
             throw error
         }
+        let events = subscribe(to: &turn)
         sessions[threadID]?.turn = turn
         publishStates()
-        sessions[threadID]?.turn?.broadcast.yield(.started(turnID: turn.wireID))
         // The chat clears this report at `.started`; publish it before Pi can stream any output.
         if let servers = sessions[threadID]?.mcpServersNeedingSignIn, !servers.isEmpty {
             sessions[threadID]?.turn?.broadcast.yield(.mcpSignInRequired(servers: servers))
         }
-        return turn
+        return (turn, events)
     }
 
 }

@@ -712,7 +712,7 @@ import WebKit
             model.show(meetingID: fixture.meetingA, store: MeetingCanvasPresentationStore(database: fixture.manager.dbQueue))
             #expect(await pollUntil { model.canvas?.blockIDs == ["a"] })
             if parent == "project" {
-                _ = try ProjectOperationsStore(dbQueue: repository).deleteProjectHierarchy(
+                try ProjectStore(dbQueue: repository).deleteProjectHierarchy(
                     projectId: project.id, workspaceId: fixture.workspaceA, meetingDisposition: .deleteMeetings
                 )
             } else {

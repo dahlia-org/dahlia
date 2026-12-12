@@ -28,26 +28,7 @@ package extension AppPresentation {
                 }
             }
         }
-        .environment(mainWindowNavigation)
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
-        .environment(calendar.calendarProviders)
-        .environment(calendar.macCalendar)
-        .environment(calendar.calendarSources)
-        .environment(calendar.calendarReservations)
-        .environment(recording.liveCanvas)
-        .environment(navigation.windowOpener)
-        .environment(runtime.googleAccounts)
-        .environment(runtime.packageSettings)
-        .environment(navigation.helpTimeline)
-        .environment(\.screenshotImageLoader, runtime.imageLoader)
-        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
-        .dahliaAppearance()
-        .environment(runtime.settings.preferences)
-        .dahliaSimpleWindowStyle()
+        .detachedWindowEnvironment(self)
     }
 
     func canvasWindow(meetingID: UUID?) -> some View {
@@ -58,26 +39,7 @@ package extension AppPresentation {
                 ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
             }
         }
-        .environment(mainWindowNavigation)
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
-        .environment(calendar.calendarProviders)
-        .environment(calendar.macCalendar)
-        .environment(calendar.calendarSources)
-        .environment(calendar.calendarReservations)
-        .environment(recording.liveCanvas)
-        .environment(navigation.windowOpener)
-        .environment(runtime.googleAccounts)
-        .environment(runtime.packageSettings)
-        .environment(navigation.helpTimeline)
-        .environment(\.screenshotImageLoader, runtime.imageLoader)
-        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
-        .dahliaAppearance()
-        .environment(runtime.settings.preferences)
-        .dahliaSimpleWindowStyle()
+        .detachedWindowEnvironment(self)
     }
 
     func slidesWindow(artifactID: UUID?) -> some View {
@@ -88,26 +50,7 @@ package extension AppPresentation {
                 ContentUnavailableView(L10n.slidesUnavailable, systemImage: "rectangle.on.rectangle.slash")
             }
         }
-        .environment(mainWindowNavigation)
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
-        .environment(calendar.calendarProviders)
-        .environment(calendar.macCalendar)
-        .environment(calendar.calendarSources)
-        .environment(calendar.calendarReservations)
-        .environment(recording.liveCanvas)
-        .environment(navigation.windowOpener)
-        .environment(runtime.googleAccounts)
-        .environment(runtime.packageSettings)
-        .environment(navigation.helpTimeline)
-        .environment(\.screenshotImageLoader, runtime.imageLoader)
-        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
-        .dahliaAppearance()
-        .environment(runtime.settings.preferences)
-        .dahliaSimpleWindowStyle()
+        .detachedWindowEnvironment(self)
     }
 
     var microphoneWindow: some View {
@@ -118,11 +61,7 @@ package extension AppPresentation {
             MicrophoneRecognitionTestView(captionViewModel: viewModel)
         }
         .dahliaAppearance()
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .runtimeEnvironment(runtime)
         .environment(runtime.settings.preferences)
         .environment(navigation.helpTimeline)
         .dahliaSimpleWindowStyle()
@@ -135,4 +74,15 @@ package extension AppPresentation {
             .dahliaSimpleWindowStyle()
     }
 
+}
+
+private extension View {
+    func detachedWindowEnvironment(_ app: AppPresentation) -> some View {
+        environment(app.mainWindowNavigation)
+            .runtimeEnvironment(app.runtime)
+            .featureEnvironment(app)
+            .dahliaAppearance()
+            .environment(app.runtime.settings.preferences)
+            .dahliaSimpleWindowStyle()
+    }
 }

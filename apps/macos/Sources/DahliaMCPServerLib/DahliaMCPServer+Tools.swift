@@ -3,36 +3,22 @@ import DahliaFoundation
 import Foundation
 
 extension DahliaMCPServer {
-    // Keep tool names and their argument contracts together in this transport dispatch.
     // swiftlint:disable:next function_body_length
     func executeScopedTool(named name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
         switch name {
         case "query_meetings":
-            try validate(arguments, allowedKeys: [
-                "query", "project", "project_id", "ical_uid", "attendee", "created_from", "created_before",
-                "simple", "limit", "cursor",
-            ])
             return try toolResult(queryMeetings(arguments))
         case "query_screenshots":
-            try validate(arguments, allowedKeys: [
-                "query", "project_id", "meeting_id", "from_elapsed_seconds", "to_elapsed_seconds",
-                "created_from", "created_before", "limit", "cursor",
-            ])
             return try toolResult(queryScreenshots(arguments))
         case "get_meeting_transcript":
-            try validate(arguments, allowedKeys: [
-                "meeting_id", "from_elapsed_seconds", "to_elapsed_seconds", "limit", "cursor", "after", "wait",
-            ])
             return try toolResult(getMeetingTranscript(arguments))
         case "get_screenshots":
-            try validate(arguments, allowedKeys: ["screenshot_ids", "include_images"])
             let result = try store.screenshots(
                 ids: screenshotIDs(arguments),
                 includeImages: boolean(arguments, key: "include_images") ?? true
             )
             return try screenshotsToolResult(list: result.list, images: result.images)
         case "query_projects":
-            try validate(arguments, allowedKeys: ["query", "project_id", "type"])
             let rawType = try string(arguments, key: "type")
             let type = try rawType.map { value in
                 guard let type = ProjectWorkspaceType(rawValue: value) else {
@@ -46,13 +32,11 @@ extension DahliaMCPServer {
                 type: type
             )))
         case "get_project":
-            try validate(arguments, allowedKeys: ["project_id"])
             let projectID = try requiredUUID(arguments, key: "project_id")
             let result = try store.queryProjects(ProjectQuery(projectID: projectID))
             guard !result.projects.isEmpty else { throw MeetingAccessError.projectNotFound }
             return try toolResult(result)
         case "create_project":
-            try validate(arguments, allowedKeys: ["name", "parent_project_id", "project_type", "description"])
             let name = try requiredString(arguments, key: "name")
             let parentID = try optionalUUID(arguments, key: "parent_project_id")
             let projectType = try optionalProjectType(arguments, key: "project_type")
@@ -64,9 +48,6 @@ extension DahliaMCPServer {
                 description: description
             ))
         case "update_project":
-            try validate(arguments, allowedKeys: [
-                "project_id", "revision", "name", "parent_project_id", "description", "project_type",
-            ])
             let projectID = try requiredUUID(arguments, key: "project_id")
             guard let revision = try integer(arguments, key: "revision"), revision >= 1 else {
                 throw ParameterError("revision must be a positive integer")
@@ -93,7 +74,6 @@ extension DahliaMCPServer {
                 )
             ))
         case "set_meeting_project_assignment":
-            try validate(arguments, allowedKeys: ["meeting_id", "expected_project_id", "project_id"])
             return try toolResult(store.setMeetingProjectMemberships(
                 [.init(
                     meetingID: requiredUUID(arguments, key: "meeting_id"),
@@ -102,7 +82,6 @@ extension DahliaMCPServer {
                 projectID: requiredUUID(arguments, key: "project_id")
             ))
         case "remove_meeting_project_assignment":
-            try validate(arguments, allowedKeys: ["meeting_id", "expected_project_id"])
             return try toolResult(store.setMeetingProjectMemberships(
                 [.init(
                     meetingID: requiredUUID(arguments, key: "meeting_id"),
@@ -111,17 +90,14 @@ extension DahliaMCPServer {
                 projectID: nil
             ))
         case "update_meeting_summary":
-            try validate(arguments, allowedKeys: ["meeting_id", "expected_summary_version", "structured_summary"])
             return try toolResult(store.updateMeetingSummary(
                 meetingID: requiredUUID(arguments, key: "meeting_id"),
                 expectedDocumentVersion: requiredString(arguments, key: "expected_summary_version"),
                 document: requiredSummaryDocument(arguments, key: "structured_summary")
             ))
         case "get_meeting_canvas":
-            try validate(arguments, allowedKeys: ["meeting_id"])
             return try canvasResult(store.meetingCanvas(meetingID: requiredUUID(arguments, key: "meeting_id")), includesCanvas: true)
         case "get_meeting_canvas_image":
-            try validate(arguments, allowedKeys: ["meeting_id", "block_id", "format"])
             let formatName = try string(arguments, key: "format") ?? CanvasImageRenderer.Format.webp.rawValue
             guard let format = CanvasImageRenderer.Format(rawValue: formatName) else {
                 throw ParameterError("format must be one of \(CanvasImageRenderer.Format.allCases.map(\.rawValue))")
@@ -136,17 +112,8 @@ extension DahliaMCPServer {
                 "mime_type": MCPValue(image.mimeType),
             ]
             if let blockID { object["block_id"] = MCPValue(blockID) }
-            let data = try MCPValue.object(object).data()
-            return [
-                "content": [
-                    ["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))],
-                    ["type": "image", "data": MCPValue(image.data.base64EncodedString()), "mimeType": MCPValue(image.mimeType)],
-                ],
-                "structuredContent": MCPValue(object),
-                "isError": false,
-            ]
+            return try structuredResult(object, image: image)
         case "update_meeting_canvas":
-            try validate(arguments, allowedKeys: ["meeting_id", "operations"])
             let meetingID = try requiredUUID(arguments, key: "meeting_id")
             guard let operations = arguments["operations"]?.arrayValue,
                   (1 ... MeetingCanvas.maximumOperations).contains(operations.count) else {
@@ -177,12 +144,7 @@ extension DahliaMCPServer {
             "canvas_url": MCPValue(MeetingCanvasLink.url(meetingID: state.meetingID).absoluteString),
         ]
         if includesCanvas { object["canvas"] = try JSONDecoder().decode(MCPValue.self, from: state.canvas.data()) }
-        let data = try MCPValue.object(object).data()
-        return [
-            "content": [["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))]],
-            "structuredContent": MCPValue(object),
-            "isError": false,
-        ]
+        return try structuredResult(object)
     }
 
     func queryMeetings(_ arguments: [String: MCPValue]) throws -> MeetingQueryPage {

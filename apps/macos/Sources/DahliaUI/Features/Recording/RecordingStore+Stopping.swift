@@ -127,7 +127,10 @@ package extension RecordingStore {
             setErrorMessage(firstFailureMessage, meetingId: context.meetingId)
         }
         await recordingSessionController.completeStop()
-        clearStoppedRecordingState()
+        clearRecordingSession()
+        recordingLifecycle = .idle
+        isFinalizingRecording = false
+        finalizingMeetingId = nil
 
         reportStoppedRecording(context, recordingFailureStage: recordingFailureStage, transcriptionFailureStage: transcriptionFailureStage)
 
@@ -166,7 +169,7 @@ package extension RecordingStore {
     func requestedTelemetryAudioSources() -> UsageTelemetryEvent.AudioSources? {
         var sources: Set<RecordingAudioSource> = []
         if selectedMicrophoneID != nil { sources.insert(.microphone) }
-        if startingSystemAudioEnabled ?? isSystemAudioEnabled { sources.insert(.system) }
+        if recordingLifecycle.start?.systemAudioEnabled ?? isSystemAudioEnabled { sources.insert(.system) }
         return UsageTelemetryEvent.AudioSources(sources: sources)
     }
 
@@ -234,24 +237,6 @@ package extension RecordingStore {
             }
             return lhs.startTime < rhs.startTime
         }
-    }
-
-    private func clearStoppedRecordingState() {
-        activeTranscriptionMode = nil
-        activeTranscriptionPlan = nil
-        activeRecordingSessionId = nil
-        activeRecordingTelemetryContext = nil
-        setActiveControllerSources([])
-        pendingRealtimeRecognitionFailure = nil
-        pendingStartWarnings = []
-        startingMicrophoneSelection = nil
-        startingSystemAudioEnabled = nil
-        startingTranscriptionLocaleIdentifier = nil
-        startingLiveSubtitleLocaleIdentifier = nil
-        liveCaptionStore.clear()
-        recordingLifecycle = .idle
-        isFinalizingRecording = false
-        finalizingMeetingId = nil
     }
 
     private func reportStoppedRecording(

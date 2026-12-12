@@ -20,12 +20,12 @@ import Synchronization
             let parent = try await context.service.createProject(name: "Parent", parentProjectId: nil, appearance: style)
             let child = try await context.service.createProject(name: "Child", parentProjectId: parent.id, appearance: style)
             #expect(child.appearance == nil)
-            let updated = try context.service.updateProject(
+            let updated = try await context.service.updateProject(
                 id: child.id, name: child.name, parentProjectId: parent.id,
                 projectType: .undefined, description: "Updated", expectedRevision: child.revision, appearance: style
             )
             #expect(updated.appearance == nil)
-            let promoted = try context.service.updateProject(
+            let promoted = try await context.service.updateProject(
                 id: child.id, name: child.name, parentProjectId: nil,
                 projectType: .undefined, description: "Updated", expectedRevision: updated.revision, appearance: style
             )
@@ -71,7 +71,7 @@ import Synchronization
             let context = try makeContext()
             defer { try? FileManager.default.removeItem(at: context.rootURL) }
             let project = try await context.service.createProject(name: "Project", parentProjectId: nil)
-            let updated = try context.service.updateProject(
+            let updated = try await context.service.updateProject(
                 id: project.id, name: project.name, parentProjectId: nil,
                 projectType: .undefined, description: project.description,
                 expectedRevision: project.revision,
@@ -81,8 +81,8 @@ import Synchronization
             let stored = try #require(try ProjectStore(dbQueue: context.repository).fetchProject(id: project.id))
             #expect(stored.icon == ProjectIcon.music.rawValue)
             #expect(stored.color == "purple")
-            #expect(throws: ProjectWorkspaceError.self) {
-                try context.service.updateProject(
+            await #expect(throws: ProjectWorkspaceError.self) {
+                try await context.service.updateProject(
                     id: project.id, name: project.name, parentProjectId: nil,
                     projectType: .undefined, description: project.description,
                     expectedRevision: project.revision,
@@ -595,7 +595,7 @@ import Synchronization
             let project = try await context.service.createProject(name: "Original", parentProjectId: nil)
             let service = context.service
             let updated = try await Task.detached(priority: .userInitiated) {
-                try service.updateProject(
+                try await service.updateProject(
                     id: project.id,
                     name: "Updated",
                     parentProjectId: nil,
@@ -666,7 +666,7 @@ import Synchronization
                 )
             }
 
-            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
             }
@@ -698,7 +698,7 @@ import Synchronization
                 writeFile: true
             )
 
-            try await context.service.moveMeeting(id: meeting.id, toProjectId: nil)
+            try await context.service.moveMeetings(ids: [meeting.id], toProjectId: nil)
 
             let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
@@ -724,7 +724,7 @@ import Synchronization
                 withDestinationURL: outsideURL
             )
 
-            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
 
             let movedMeeting = try await context.database.dbQueue.read { db in
                 try MeetingRecord.fetchOne(db, key: meeting.id)
@@ -750,7 +750,7 @@ import Synchronization
             try insertSummary(meetingId: meeting.id, path: "Source/Summary.md", context: context)
 
             await #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
-                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             }
 
             let unchangedMeeting = try await context.database.dbQueue.read { db in
@@ -783,7 +783,7 @@ import Synchronization
             try FileManager.default.createSymbolicLink(at: destinationURL, withDestinationURL: outsideURL)
 
             await #expect(throws: ProjectWorkspaceError.invalidMoveDestination) {
-                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             }
 
             #expect(try MeetingReadStore(database: context.repository)
@@ -810,7 +810,7 @@ import Synchronization
             )
 
             await #expect(throws: InspectionFailure.self) {
-                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             }
 
             #expect(try MeetingReadStore(database: context.repository)
@@ -837,7 +837,7 @@ import Synchronization
             try insertSummary(meetingId: remainingMeeting.id, path: "source/summary.md", context: context)
 
             await #expect(throws: ProjectWorkspaceError.summaryFileShared("Summary.md")) {
-                try await context.service.moveMeeting(id: movingMeeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [movingMeeting.id], toProjectId: destination.id)
             }
 
             #expect(try MeetingReadStore(database: context.repository)
@@ -906,7 +906,7 @@ import Synchronization
             )
 
             await #expect(throws: ProjectWorkspaceError.summaryFileAlreadyExists("Summary.md")) {
-                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             }
 
             let unchangedMeeting = try await context.database.dbQueue.read { db in
@@ -978,7 +978,7 @@ import Synchronization
             }
 
             await #expect(throws: (any Error).self) {
-                try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+                try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             }
 
             let unchangedMeeting = try await context.database.dbQueue.read { db in
@@ -1312,12 +1312,12 @@ import Synchronization
             let destination = try await context.service.createProject(name: "Destination", parentProjectId: nil)
             let meeting = try insertMeeting(projectId: source.id, context: context)
             try insertSummary(meetingId: meeting.id, path: "Source/summary.md", context: context, writeFile: true)
-            try await context.service.moveMeeting(id: meeting.id, toProjectId: destination.id)
+            try await context.service.moveMeetings(ids: [meeting.id], toProjectId: destination.id)
             #expect(calls.withLock { $0 } > 0)
         }
 
         private func makeContext(
-            summaryFileResolver: @escaping ProjectWorkspaceService.SummaryFileResolver =
+            summaryFileResolver: @escaping ProjectDomainService.SummaryFileResolver =
                 ProjectDomainService.resolveSummaryFile,
             usesExportFolder: Bool = true
         ) throws -> ProjectWorkspaceTestContext {

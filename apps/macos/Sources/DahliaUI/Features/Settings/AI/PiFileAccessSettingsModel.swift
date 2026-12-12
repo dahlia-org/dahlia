@@ -126,7 +126,7 @@ package final class PiFileAccessSettingsModel {
     ) async throws -> PiFileAccessSettings {
         var updated = snapshot
         let environment = ProcessInfo.processInfo.environment.merging(launch.resolvedEnvironment(secret: secret)) { $1 }
-        let pi = try (try? PiBundle.executableURL(defaults: preferences)) ?? URL(fileURLWithPath: "/bin/sh")
+        let pi = (try? PiBundle.executableURL(defaults: preferences)) ?? URL(fileURLWithPath: "/bin/sh")
         let cwd = URL(fileURLWithPath: (workPath as NSString).expandingTildeInPath, isDirectory: true)
         try change(&updated, CommandLineToolLocator.searchPath(for: pi, environment: environment), cwd, environment)
         return updated

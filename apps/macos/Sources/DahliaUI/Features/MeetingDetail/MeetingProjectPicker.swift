@@ -276,7 +276,7 @@ package struct MeetingProjectPicker: View {
             defer { isAssigningProject = false }
             guard viewModel.details.currentMeetingId == existingMeetingId, viewModel.details.draftMeeting?.id == draftID else { return }
             if removesPersistedProject, let existingMeetingId {
-                guard await sidebarViewModel.moveMeeting(id: existingMeetingId, toProjectId: nil) else { return }
+                guard await sidebarViewModel.moveMeetings(ids: [existingMeetingId], toProjectId: nil) else { return }
                 guard viewModel.details.currentMeetingId == existingMeetingId else { return }
                 sidebarViewModel.selectMeeting(existingMeetingId)
             }
@@ -308,7 +308,7 @@ package struct MeetingProjectPicker: View {
 
         guard viewModel.details.currentMeetingId == meetingId else { return }
         if projectId != viewModel.details.currentProjectId {
-            let moved = await sidebarViewModel.moveMeeting(id: meetingId, toProjectId: projectId)
+            let moved = await sidebarViewModel.moveMeetings(ids: [meetingId], toProjectId: projectId)
             guard moved, viewModel.details.currentMeetingId == meetingId else { return }
         }
         viewModel.details.setExplicitProjectContext(

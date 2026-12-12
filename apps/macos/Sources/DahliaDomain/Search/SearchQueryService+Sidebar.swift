@@ -6,45 +6,64 @@ import GRDB
 package extension SearchQueryService {
     static let sidebarRecordingStartedAtSQL = "COALESCE(meetings.recordingStartedAt, meetings.createdAt)"
 
+    private static let sidebarColumns = """
+        meetings.id AS meetingId,
+        meetings.workspace_id AS workspace_id,
+        meetings.projectId AS projectId,
+        NULL AS projectName,
+        meetings.name AS meetingName,
+        meetings.status AS status,
+        meetings.duration AS duration,
+        meetings.createdAt AS createdAt,
+        meetings.recordingStartedAt AS recordingStartedAt,
+        calendar_events.title AS calendarEventTitle
+    """
+
+    private static let calendarJoin = """
+    LEFT JOIN calendar_events
+      ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
+     AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
+    """
+
     static func fetchMeetingSidebarItems(
         ids: [UUID],
         workspaceId: UUID,
         in db: Database
     ) throws -> [MeetingSidebarItem] {
         guard !ids.isEmpty else { return [] }
+        return try sidebarItems(
+            workspaceId: workspaceId,
+            projects: ProjectRecord.fetchAll(workspaceId: workspaceId, in: db),
+            filter: ("AND meetings.id IN (\(searchPlaceholders(ids.count)))", StatementArguments(ids)),
+            in: db
+        )
+    }
 
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let projectPaths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
-        let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
+    private static func sidebarItems(
+        workspaceId: UUID,
+        projects: [ProjectRecord],
+        filter: (condition: String, arguments: StatementArguments),
+        limit: Int? = nil,
+        in db: Database
+    ) throws -> [MeetingSidebarItem] {
         var arguments: StatementArguments = [workspaceId]
-        arguments += StatementArguments(ids)
-
+        arguments += filter.arguments
+        if let limit { arguments += [limit] }
         var items = try MeetingSidebarItem.fetchAll(
             db,
             sql: """
-            SELECT
-                meetings.id AS meetingId,
-                meetings.workspace_id AS workspace_id,
-                meetings.projectId AS projectId,
-                NULL AS projectName,
-                meetings.name AS meetingName,
-                meetings.status AS status,
-                meetings.duration AS duration,
-                meetings.createdAt AS createdAt,
-                meetings.recordingStartedAt AS recordingStartedAt,
-                calendar_events.title AS calendarEventTitle
+            SELECT \(sidebarColumns)
             FROM meetings
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            WHERE meetings.workspace_id = ?
-              AND meetings.id IN (\(placeholders))
+            \(calendarJoin)
+            WHERE meetings.workspace_id = ? \(filter.condition)
             ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC
+            \(limit == nil ? "" : "LIMIT ?")
             """,
             arguments: arguments
         )
+        let paths = ProjectRecord.resolvedPaths(projects)
         for index in items.indices {
-            items[index].projectName = items[index].projectId.flatMap { projectPaths[$0] }
+            items[index].projectName = items[index].projectId.flatMap { paths[$0] }
         }
         return items
     }
@@ -67,49 +86,38 @@ package extension SearchQueryService {
         limit: Int,
         in db: Database
     ) throws -> MeetingSidebarPage {
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let projectPaths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
-        let cursorFilter = sidebarCursorFilter(cursor)
-
-        var arguments: StatementArguments = [workspaceId]
-        arguments += cursorFilter.arguments
-        arguments += [limit + 1]
-
-        var items = try MeetingSidebarItem.fetchAll(
-            db,
-            sql: """
-            SELECT
-                meetings.id AS meetingId,
-                meetings.workspace_id AS workspace_id,
-                meetings.projectId AS projectId,
-                NULL AS projectName,
-                meetings.name AS meetingName,
-                meetings.status AS status,
-                meetings.duration AS duration,
-                meetings.createdAt AS createdAt,
-                meetings.recordingStartedAt AS recordingStartedAt,
-                calendar_events.title AS calendarEventTitle
-            FROM meetings
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            WHERE meetings.workspace_id = ?
-            \(cursorFilter.condition)
-            ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC
-            LIMIT ?
-            """,
-            arguments: arguments
+        try sidebarPage(
+            workspaceId: workspaceId,
+            projects: ProjectRecord.fetchAll(workspaceId: workspaceId, in: db),
+            after: cursor, limit: limit, in: db
         )
+    }
+
+    internal static func sidebarPage(
+        workspaceId: UUID,
+        projects: [ProjectRecord],
+        filter: (condition: String, arguments: StatementArguments) = ("", []),
+        after cursor: MeetingSidebarCursor?,
+        limit: Int,
+        groupByDate: Bool = true,
+        in db: Database
+    ) throws -> MeetingSidebarPage {
+        var filter = filter
+        if let cursor {
+            filter.condition += """
+             AND (
+                \(sidebarRecordingStartedAtSQL) < ?
+                OR (\(sidebarRecordingStartedAtSQL) = ? AND meetings.id < ?)
+            )
+            """
+            filter.arguments += [cursor.effectiveRecordingStartedAt, cursor.effectiveRecordingStartedAt, cursor.meetingId]
+        }
+        var items = try sidebarItems(workspaceId: workspaceId, projects: projects, filter: filter, limit: limit + 1, in: db)
         let hasMore = items.count > limit
-        if hasMore {
-            items.removeLast()
-        }
-        for index in items.indices {
-            items[index].projectName = items[index].projectId.flatMap { projectPaths[$0] }
-        }
+        if hasMore { items.removeLast() }
         return MeetingSidebarPage(
             items: items,
-            groups: MeetingDateGrouping.groups(from: items),
+            groups: groupByDate ? MeetingDateGrouping.groups(from: items) : [],
             hasMore: hasMore,
             nextCursor: items.last.map(MeetingSidebarCursor.init)
         )
@@ -122,8 +130,7 @@ package extension SearchQueryService {
         totalLimit: Int,
         in db: Database
     ) throws -> MeetingProjectProjection {
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let projectPaths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
+        let projectPaths = try ProjectRecord.resolvedPaths(ProjectRecord.fetchAll(workspaceId: workspaceId, in: db))
         var rows = try projectProjectionRows(
             workspaceId: workspaceId,
             recentLimit: recentLimit,
@@ -177,56 +184,15 @@ package extension SearchQueryService {
         limit: Int,
         in db: Database
     ) throws -> MeetingSidebarPage {
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let projectPaths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
-        let cursorFilter = sidebarCursorFilter(cursor)
-        let projectFilter = key.projectId == nil ? "meetings.projectId IS NULL" : "meetings.projectId = ?"
-
-        var arguments: StatementArguments = [workspaceId]
-        if let projectId = key.projectId {
-            arguments += [projectId]
+        let filter: (String, StatementArguments) = if let projectId = key.projectId {
+            ("AND meetings.projectId = ?", [projectId])
+        } else {
+            ("AND meetings.projectId IS NULL", [])
         }
-        arguments += cursorFilter.arguments
-        arguments += [limit + 1]
-
-        var items = try MeetingSidebarItem.fetchAll(
-            db,
-            sql: """
-            SELECT
-                meetings.id AS meetingId,
-                meetings.workspace_id AS workspace_id,
-                meetings.projectId AS projectId,
-                NULL AS projectName,
-                meetings.name AS meetingName,
-                meetings.status AS status,
-                meetings.duration AS duration,
-                meetings.createdAt AS createdAt,
-                meetings.recordingStartedAt AS recordingStartedAt,
-                calendar_events.title AS calendarEventTitle
-            FROM meetings
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            WHERE meetings.workspace_id = ?
-              AND \(projectFilter)
-              \(cursorFilter.condition)
-            ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC
-            LIMIT ?
-            """,
-            arguments: arguments
-        )
-        let hasMore = items.count > limit
-        if hasMore {
-            items.removeLast()
-        }
-        for index in items.indices {
-            items[index].projectName = items[index].projectId.flatMap { projectPaths[$0] }
-        }
-        return MeetingSidebarPage(
-            items: items,
-            groups: [],
-            hasMore: hasMore,
-            nextCursor: items.last.map(MeetingSidebarCursor.init)
+        return try sidebarPage(
+            workspaceId: workspaceId,
+            projects: ProjectRecord.fetchAll(workspaceId: workspaceId, in: db),
+            filter: filter, after: cursor, limit: limit, groupByDate: false, in: db
         )
     }
 
@@ -241,61 +207,16 @@ package extension SearchQueryService {
         guard !projectIds.isEmpty else {
             return MeetingSidebarPage(items: [], groups: [], hasMore: false, nextCursor: nil)
         }
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let projectPaths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
-        let placeholders = Array(repeating: "?", count: projectIds.count).joined(separator: ", ")
-        let cursorFilter = sidebarCursorFilter(cursor)
-        let dateFilter = dateInterval == nil
-            ? ""
-            : "AND \(sidebarRecordingStartedAtSQL) >= ? AND \(sidebarRecordingStartedAtSQL) < ?"
-
-        var arguments: StatementArguments = [workspaceId]
-        arguments += StatementArguments(projectIds)
+        var condition = "AND meetings.projectId IN (\(searchPlaceholders(projectIds.count)))"
+        var arguments = StatementArguments(projectIds)
         if let dateInterval {
+            condition += " AND \(sidebarRecordingStartedAtSQL) >= ? AND \(sidebarRecordingStartedAtSQL) < ?"
             arguments += [dateInterval.start, dateInterval.end]
         }
-        arguments += cursorFilter.arguments
-        arguments += [limit + 1]
-
-        var items = try MeetingSidebarItem.fetchAll(
-            db,
-            sql: """
-            SELECT
-                meetings.id AS meetingId,
-                meetings.workspace_id AS workspace_id,
-                meetings.projectId AS projectId,
-                NULL AS projectName,
-                meetings.name AS meetingName,
-                meetings.status AS status,
-                meetings.duration AS duration,
-                meetings.createdAt AS createdAt,
-                meetings.recordingStartedAt AS recordingStartedAt,
-                calendar_events.title AS calendarEventTitle
-            FROM meetings
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            WHERE meetings.workspace_id = ?
-              AND meetings.projectId IN (\(placeholders))
-              \(dateFilter)
-              \(cursorFilter.condition)
-            ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC
-            LIMIT ?
-            """,
-            arguments: arguments
-        )
-        let hasMore = items.count > limit
-        if hasMore {
-            items.removeLast()
-        }
-        for index in items.indices {
-            items[index].projectName = items[index].projectId.flatMap { projectPaths[$0] }
-        }
-        return MeetingSidebarPage(
-            items: items,
-            groups: MeetingDateGrouping.groups(from: items),
-            hasMore: hasMore,
-            nextCursor: items.last.map(MeetingSidebarCursor.init)
+        return try sidebarPage(
+            workspaceId: workspaceId,
+            projects: ProjectRecord.fetchAll(workspaceId: workspaceId, in: db),
+            filter: (condition, arguments), after: cursor, limit: limit, in: db
         )
     }
 
@@ -308,17 +229,8 @@ package extension SearchQueryService {
             db,
             sql: """
             SELECT
-                meetings.id AS meetingId,
-                meetings.workspace_id AS workspace_id,
-                meetings.projectId AS projectId,
-                NULL AS projectName,
-                meetings.name AS meetingName,
+                \(sidebarColumns),
                 meetings.description AS meetingDescription,
-                meetings.status AS status,
-                meetings.duration AS duration,
-                meetings.createdAt AS createdAt,
-                meetings.recordingStartedAt AS recordingStartedAt,
-                calendar_events.title AS calendarEventTitle,
                 calendar_events.description AS calendarEventDescription,
                 calendar_events.start AS calendarEventStart,
                 calendar_events.end AS calendarEventEnd,
@@ -331,17 +243,12 @@ package extension SearchQueryService {
                     WHERE meeting_tags.meetingId = meetings.id
                 ) AS tags
             FROM meetings
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
+            \(calendarJoin)
             WHERE meetings.id = ? AND meetings.workspace_id = ?
             """,
             arguments: [meetingId, workspaceId]
         ) else { return nil }
-        let projectPaths = try Dictionary(
-            uniqueKeysWithValues: ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-                .map { ($0.id, $0.path) }
-        )
+        let projectPaths = try ProjectRecord.resolvedPaths(ProjectRecord.fetchAll(workspaceId: workspaceId, in: db))
         item.projectName = item.projectId.flatMap { projectPaths[$0] }
         return item
     }
@@ -414,16 +321,7 @@ package extension SearchQueryService {
                 \(candidateQueries.joined(separator: "\nUNION ALL\n"))
             ), ranked AS (
                 SELECT
-                    meetings.id AS meetingId,
-                    meetings.workspace_id AS workspace_id,
-                    meetings.projectId AS projectId,
-                    NULL AS projectName,
-                    meetings.name AS meetingName,
-                    meetings.status AS status,
-                    meetings.duration AS duration,
-                    meetings.createdAt AS createdAt,
-                    meetings.recordingStartedAt AS recordingStartedAt,
-                    calendar_events.title AS calendarEventTitle,
+                    \(sidebarColumns),
                     ROW_NUMBER() OVER (
                         PARTITION BY meetings.projectId
                         ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC
@@ -432,9 +330,7 @@ package extension SearchQueryService {
                     candidates.projectRowLimit AS projectRowLimit
                 FROM candidates
                 JOIN meetings ON meetings.id = candidates.meetingId
-                LEFT JOIN calendar_events
-                  ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-                 AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
+                \(calendarJoin)
             )
             SELECT *
             FROM ranked

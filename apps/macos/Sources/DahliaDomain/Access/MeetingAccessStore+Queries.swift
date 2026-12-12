@@ -7,14 +7,6 @@ import GRDBSQLite
 
 extension MeetingAccessStore {
     public func queryMeetings(_ query: MeetingQuery = MeetingQuery()) throws -> MeetingQueryPage {
-        var result = try cachedQueryMeetings(query)
-        if query.query?.isEmpty == false {
-            result.searchScope = query.simple ? "device_metadata" : "device_metadata_and_retained_text_including_tags_calendar"
-        }
-        return result
-    }
-
-    private func cachedQueryMeetings(_ query: MeetingQuery) throws -> MeetingQueryPage {
         guard (1 ... 100).contains(query.limit) else {
             throw MeetingAccessError.invalidLimit(maximum: 100)
         }
@@ -46,18 +38,17 @@ extension MeetingAccessStore {
                         meetingID: $0.id
                     ).encoded()
                 } : nil
-                return MeetingQueryPage(workspace: workspace, meetings: meetings, nextCursor: nextCursor)
+                let scope = query.simple ? "device_metadata" : "device_metadata_and_retained_text_including_tags_calendar"
+                return MeetingQueryPage(
+                    workspace: workspace, meetings: meetings, nextCursor: nextCursor,
+                    searchScope: query.query?.isEmpty == false ? scope : nil
+                )
             }
         }
     }
 
     public func queryScreenshots(_ query: ScreenshotTextQuery) throws -> ScreenshotTextQueryPage {
-        var result = try cachedQueryScreenshots(query)
-        if query.query != nil { result.searchScope = "device_retained_text" }
-        return result
-    }
-
-    private func cachedQueryScreenshots(_ query: ScreenshotTextQuery) throws -> ScreenshotTextQueryPage {
+        let searchScope = query.query == nil ? nil : "device_retained_text"
         let text = try validatedScreenshotQueryText(query)
         return try readAccess.read { db in
             let workspace = try fetchWorkspace(in: db)
@@ -84,7 +75,7 @@ extension MeetingAccessStore {
                 var tokens: [String] = []
                 if let text {
                     guard let fullTextQuery = try SearchQueryService.fullTextQuery(text, in: db) else {
-                        return ScreenshotTextQueryPage(workspace: workspace, screenshots: [], nextCursor: nil)
+                        return ScreenshotTextQueryPage(workspace: workspace, screenshots: [], nextCursor: nil, searchScope: searchScope)
                     }
                     tokens = try SearchFTS5Tokenizer.queryTokens(for: text, in: db)
                     source = """
@@ -133,7 +124,7 @@ extension MeetingAccessStore {
                         screenshotID: last?.id
                     ).encoded()
                     : nil
-                return ScreenshotTextQueryPage(workspace: workspace, screenshots: screenshots, nextCursor: nextCursor)
+                return ScreenshotTextQueryPage(workspace: workspace, screenshots: screenshots, nextCursor: nextCursor, searchScope: searchScope)
             }
         }
     }
@@ -280,8 +271,45 @@ extension MeetingAccessStore {
         return data.base64EncodedString()
     }
 
-    func transcriptCountSQL(in _: Database) throws -> String {
-        "(SELECT COUNT(*) FROM transcript_segments WHERE transcript_segments.meetingId = meetings.id)"
+    static func meetingSelect(includingAttendees: Bool) -> String {
+        """
+        WITH RECURSIVE project_paths(id, workspace_id, name) AS (
+            SELECT id, workspace_id, name
+            FROM projects
+            WHERE parentProjectId IS NULL AND workspace_id = ?
+            UNION ALL
+            SELECT child.id, child.workspace_id, project_paths.name || '/' || child.name
+            FROM projects AS child
+            JOIN project_paths ON project_paths.id = child.parentProjectId
+            WHERE child.workspace_id = ?
+        )
+        SELECT
+            meetings.id,
+            meetings.name,
+            meetings.description,
+            projects.name AS project,
+            projects.id AS projectId,
+            meetings.calendar_event_ical_uid AS icalUid,
+            meetings.calendar_event_recurrence_id AS recurrenceId,
+            calendar_events.title AS calendarTitle,
+            meetings.status,
+            EXISTS(SELECT 1 FROM recording_sessions rs WHERE rs.meetingId = meetings.id AND rs.endedAt IS NULL) AS isRecording,
+            meetings.duration,
+            meetings.createdAt,
+            summaries.meetingId IS NOT NULL AS hasSummary,
+            (SELECT COUNT(*) FROM transcript_segments WHERE transcript_segments.meetingId = meetings.id) AS transcriptSegmentCount,
+            (SELECT GROUP_CONCAT(tags.name, char(31))
+             FROM meeting_tags JOIN tags ON tags.id = meeting_tags.tagId
+             WHERE meeting_tags.meetingId = meetings.id) AS tags\(includingAttendees ? ", \(attendeesSQL) AS attendeesJson" : "")
+        FROM meetings
+        LEFT JOIN project_paths AS projects
+          ON projects.id = meetings.projectId
+         AND projects.workspace_id = meetings.workspace_id
+        LEFT JOIN calendar_events
+          ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
+         AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
+        LEFT JOIN summaries ON summaries.meetingId = meetings.id
+        """
     }
 
     private func meetingRows(in db: Database, components: QueryComponents, limit: Int) throws -> [Row] {
@@ -291,42 +319,7 @@ extension MeetingAccessStore {
         return try Row.fetchAll(
             db,
             sql: """
-            WITH RECURSIVE project_paths(id, workspace_id, name) AS (
-                SELECT id, workspace_id, name
-                FROM projects
-                WHERE parentProjectId IS NULL AND workspace_id = ?
-                UNION ALL
-                SELECT child.id, child.workspace_id, project_paths.name || '/' || child.name
-                FROM projects AS child
-                JOIN project_paths ON project_paths.id = child.parentProjectId
-                WHERE child.workspace_id = ?
-            )
-            SELECT
-                meetings.id,
-                meetings.name,
-                meetings.description,
-                projects.name AS project,
-                projects.id AS projectId,
-                meetings.calendar_event_ical_uid AS icalUid,
-                meetings.calendar_event_recurrence_id AS recurrenceId,
-                calendar_events.title AS calendarTitle,
-                meetings.status,
-                EXISTS(SELECT 1 FROM recording_sessions rs WHERE rs.meetingId = meetings.id AND rs.endedAt IS NULL) AS isRecording,
-                meetings.duration,
-                meetings.createdAt,
-                summaries.meetingId IS NOT NULL AS hasSummary,
-                \(transcriptCountSQL(in: db)) AS transcriptSegmentCount,
-                (SELECT GROUP_CONCAT(tags.name, char(31))
-                 FROM meeting_tags JOIN tags ON tags.id = meeting_tags.tagId
-                 WHERE meeting_tags.meetingId = meetings.id) AS tags
-            FROM meetings
-            LEFT JOIN project_paths AS projects
-              ON projects.id = meetings.projectId
-             AND projects.workspace_id = meetings.workspace_id
-            LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            LEFT JOIN summaries ON summaries.meetingId = meetings.id
+            \(Self.meetingSelect(includingAttendees: false))
             WHERE \(components.predicates.joined(separator: " AND "))
             ORDER BY meetings.createdAt DESC, meetings.id DESC
             LIMIT ?

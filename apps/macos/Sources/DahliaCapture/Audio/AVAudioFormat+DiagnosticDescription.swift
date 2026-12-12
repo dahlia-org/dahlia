@@ -2,7 +2,7 @@
 import DahliaFoundation
 
 package extension AVAudioFormat {
-    package var diagnosticDescription: String {
+    var diagnosticDescription: String {
         "\(Int(sampleRate.rounded())) Hz, \(channelCount) ch, \(diagnosticCommonFormatName)"
     }
 

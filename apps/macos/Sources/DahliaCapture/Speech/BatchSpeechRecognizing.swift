@@ -316,7 +316,7 @@ package actor AppleSpeechAssetPreparer {
 }
 
 private extension Result where Success == Void, Failure == Error {
-    package var isSuccess: Bool {
+    var isSuccess: Bool {
         if case .success = self { return true }
         return false
     }

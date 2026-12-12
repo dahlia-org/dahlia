@@ -119,7 +119,7 @@ import GRDB
             let server = try fixture.server()
             #expect(server.skills.contains { $0.name == "slides" })
             let names = Set(server.workspaceToolDefinitions.compactMap { $0["name"]?.stringValue })
-            #expect(DahliaMCPServer.slidesToolNames.isSubset(of: names))
+            #expect(MCPToolCatalog.slidesToolNames.isSubset(of: names))
             let external = try MCPCommandLineOptions(arguments: ["--write", "--telemetry-origin", "codexChat"])
             #expect(!external.isAppInternal)
         }

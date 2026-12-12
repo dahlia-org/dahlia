@@ -102,16 +102,16 @@ extension DahliaMCPServer {
             "delivery": ["push"],
             "inputSchema": [
                 "type": "object",
-                "properties": ["meeting_id": idSchema(.meeting)],
+                "properties": ["meeting_id": MCPToolCatalog.idSchema(.meeting)],
                 "required": ["meeting_id"],
                 "additionalProperties": false,
             ],
             "payloadSchema": [
                 "type": "object",
                 "properties": [
-                    "workspace_id": idSchema(.workspace),
-                    "meeting_id": idSchema(.meeting),
-                    "segment_id": idSchema(.segment),
+                    "workspace_id": MCPToolCatalog.idSchema(.workspace),
+                    "meeting_id": MCPToolCatalog.idSchema(.meeting),
+                    "segment_id": MCPToolCatalog.idSchema(.segment),
                     "text": ["type": "string"],
                     "speaker": ["type": ["string", "null"]],
                     "started_at": MCPValue(date),

@@ -2,13 +2,6 @@ import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-private enum NotesEditorLayout {
-    package static let editorPadding = EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
-    /// `TextEditor` keeps a small internal inset on macOS, so the placeholder needs
-    /// a matching offset instead of using the same outer padding.
-    package static let placeholderPadding = EdgeInsets(top: 10, leading: 9, bottom: 0, trailing: 0)
-}
-
 /// メイン領域のタブ種別。
 package enum DetailTab: String, CaseIterable, Identifiable {
     case summary

@@ -15,18 +15,17 @@ package extension SidebarViewModel {
         guard let workspace = currentWorkspace,
               let dbQueue else { return nil }
 
-        let workspaceID = currentWorkspace?.id
         do {
             let instruction = try await InstructionStore(database: dbQueue).createInstruction(
                 workspaceId: workspace.id,
                 name: nextInstructionName(),
                 content: AppPreferences.defaultSummaryPrompt
             )
-            guard currentWorkspace?.id == workspaceID else { return nil }
+            guard currentWorkspace?.id == workspace.id else { return nil }
             selectedInstruction = instruction
             return instruction
         } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
+            guard currentWorkspace?.id == workspace.id else { return nil }
             lastError = error.localizedDescription
             return nil
         }
@@ -90,92 +89,14 @@ package extension SidebarViewModel {
         description: String = "",
         appearance: ProjectAppearance? = nil
     ) async -> ProjectRecord? {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
-        let workspaceID = currentWorkspace?.id
-        do {
-            let project = try await projectWorkspaceService.createProject(
+        await performProjectMutation { service in
+            try await service.createProject(
                 name: name,
                 parentProjectId: parentProjectId,
                 projectType: projectType,
                 description: description,
                 appearance: appearance
             )
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = nil
-            return project
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func renameProject(
-        id: UUID,
-        newName: String,
-        expectedRevision: Int? = nil
-    ) async -> ProjectRecord? {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
-        let workspaceID = currentWorkspace?.id
-        do {
-            let project = try await projectWorkspaceService.renameProject(
-                id: id,
-                newName: newName,
-                expectedRevision: expectedRevision
-            )
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = nil
-            return project
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func reparentProject(
-        id: UUID,
-        parentProjectId: UUID?,
-        expectedRevision: Int? = nil
-    ) async -> ProjectRecord? {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
-        let workspaceID = currentWorkspace?.id
-        do {
-            let project = try await projectWorkspaceService.reparentProject(
-                id: id,
-                parentProjectId: parentProjectId,
-                expectedRevision: expectedRevision
-            )
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = nil
-            return project
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func updateRootProjectType(
-        id: UUID,
-        projectType: ProjectType,
-        expectedRevision: Int? = nil
-    ) async -> ProjectRecord? {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
-        let workspaceID = currentWorkspace?.id
-        do {
-            let project = try await projectWorkspaceService.updateRootProjectType(
-                id: id,
-                projectType: projectType,
-                expectedRevision: expectedRevision
-            )
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = nil
-            return project
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = error.localizedDescription
-            return nil
         }
     }
 
@@ -188,10 +109,8 @@ package extension SidebarViewModel {
         expectedRevision: Int,
         appearance: ProjectAppearance? = nil
     ) async -> ProjectRecord? {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
-        let workspaceID = currentWorkspace?.id
-        do {
-            let project = try await projectWorkspaceService.updateProjectAsync(
+        await performProjectMutation { service in
+            try await service.updateProject(
                 id: id,
                 name: name,
                 parentProjectId: parentProjectId,
@@ -200,13 +119,6 @@ package extension SidebarViewModel {
                 expectedRevision: expectedRevision,
                 appearance: appearance
             )
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = nil
-            return project
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
-            lastError = error.localizedDescription
-            return nil
         }
     }
 
@@ -216,21 +128,29 @@ package extension SidebarViewModel {
         meetingDisposition: ProjectMeetingDisposition,
         deletesSummaryFiles: Bool = false
     ) async -> Bool {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return false }
-        let workspaceID = currentWorkspace?.id
-        do {
-            try await projectWorkspaceService.deleteProjectHierarchy(
+        await performProjectMutation { service in
+            try await service.deleteProjectHierarchy(
                 id: id,
                 meetingDisposition: meetingDisposition,
                 deletesSummaryFiles: deletesSummaryFiles
             )
-            guard currentWorkspace?.id == workspaceID else { return false }
+        } != nil
+    }
+
+    private func performProjectMutation<Result>(
+        _ operation: (ProjectWorkspaceService) async throws -> Result
+    ) async -> Result? {
+        guard canEditCurrentWorkspace, let projectWorkspaceService else { return nil }
+        let workspaceID = currentWorkspace?.id
+        do {
+            let result = try await operation(projectWorkspaceService)
+            guard currentWorkspace?.id == workspaceID else { return nil }
             lastError = nil
-            return true
+            return result
         } catch {
-            guard currentWorkspace?.id == workspaceID else { return false }
+            guard currentWorkspace?.id == workspaceID else { return nil }
             lastError = error.localizedDescription
-            return false
+            return nil
         }
     }
 
@@ -240,14 +160,13 @@ package extension SidebarViewModel {
               let workspace = currentWorkspace,
               let projectWorkspaceService else { return nil }
 
-        let workspaceID = currentWorkspace?.id
         do {
             let record = try await projectWorkspaceService.fetchOrCreateRootProject(name: name)
-            guard currentWorkspace?.id == workspaceID else { return nil }
+            guard currentWorkspace?.id == workspace.id else { return nil }
             let projectURL = workspace.url?.appending(path: record.path, directoryHint: .isDirectory)
             return (record, projectURL)
         } catch {
-            guard currentWorkspace?.id == workspaceID else { return nil }
+            guard currentWorkspace?.id == workspace.id else { return nil }
             lastError = error.localizedDescription
             return nil
         }

@@ -419,7 +419,7 @@ package enum SummaryService {
 }
 
 private extension SummaryText {
-    package func withFallbackTranscriptRef(_ ref: TranscriptReference) -> SummaryText {
+    func withFallbackTranscriptRef(_ ref: TranscriptReference) -> SummaryText {
         SummaryText(text, transcriptRef: transcriptRef ?? ref)
     }
 }

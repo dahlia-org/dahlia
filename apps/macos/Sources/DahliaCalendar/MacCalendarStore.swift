@@ -71,8 +71,7 @@ package final class MacCalendarStore: CalendarEventSourceStore {
     private var storeChangedTask: Task<Void, Never>?
     private var readRevision: UInt64 = 0
     private var refreshGeneration: UInt64 = 0
-    private var refreshTask: Task<Void, Never>?
-    private var refreshTaskID: UUID?
+    private let refresh = CalendarRefresh()
 
     package init(
         eventStoreProvider: any MacCalendarEventStoreProviding = EventKitMacCalendarEventStore(),
@@ -134,27 +133,9 @@ package final class MacCalendarStore: CalendarEventSourceStore {
 
     package func refreshIfNeeded(force: Bool = false) async {
         guard isActive else { return }
-        if !force, let refreshTask, !refreshTask.isCancelled {
-            if lastRefreshAt == nil {
-                await refreshTask.value
-            }
-            return
+        await refresh.run(force: force, hasSnapshot: lastRefreshAt != nil) { [weak self] in
+            await self?.performRefresh(force: force)
         }
-
-        if force {
-            refreshTask?.cancel()
-        }
-        let taskID = UUID.v7()
-        let task = Task { [weak self] in
-            guard let self else { return }
-            await performRefresh(force: force)
-        }
-        refreshTaskID = taskID
-        refreshTask = task
-        await task.value
-        guard refreshTaskID == taskID else { return }
-        refreshTask = nil
-        refreshTaskID = nil
     }
 
     /// Reads the selected calendars for any range now, without changing the refreshed projection.
@@ -334,9 +315,7 @@ package final class MacCalendarStore: CalendarEventSourceStore {
 
     private func invalidateCurrentRefresh() {
         refreshGeneration &+= 1
-        refreshTask?.cancel()
-        refreshTask = nil
-        refreshTaskID = nil
+        refresh.cancel()
     }
 
     private func isCurrentRefresh(_ generation: UInt64) -> Bool {

@@ -3,10 +3,6 @@ import DahliaFoundation
 import Foundation
 
 public final class DahliaMCPServer {
-    static let maximumScreenshotCount = 10
-    /// Keeps a Markdown response within Claude Code's default 25,000-token MCP output limit for typical summaries.
-    static let maximumMeetingCount = 5
-
     let store: MeetingAccessStore
     let workspaceScope: UUID?
     let isAppInternal: Bool
@@ -127,7 +123,7 @@ public final class DahliaMCPServer {
         case "ping":
             return response(id: id, result: [:])
         case "tools/list":
-            return response(id: id, result: ["tools": MCPValue(toolDefinitions)])
+            return response(id: id, result: ["tools": MCPValue(workspaceToolDefinitions)])
         case "tools/call":
             guard isModern || initialized else {
                 return response(id: id, errorCode: -32002, message: "Server is not initialized")
@@ -247,17 +243,17 @@ public final class DahliaMCPServer {
         var outcome = MCPUsageTelemetryEvent.Outcome.failed
         defer { reportToolCall(named: name, outcome: outcome) }
         do {
+            let publicArguments: [String: Any]
             let internalArguments: [String: MCPValue]
             do {
-                internalArguments = try MCPValue(foundation: PublicMCPIDs.arguments(
-                    arguments.mapValues { try $0.foundationValue() }, tool: name
-                )).objectValue ?? [:]
+                publicArguments = try arguments.mapValues { try $0.foundationValue() }
+                internalArguments = try MCPValue(foundation: PublicMCPIDs.arguments(publicArguments, tool: name)).objectValue ?? [:]
             } catch {
                 throw ParameterError("Invalid TypeID or cursor")
             }
             let result = try MCPValue(foundation: PublicMCPIDs.result(
                 executeTool(named: name, arguments: internalArguments).mapValues { try $0.foundationValue() },
-                tool: name, arguments: arguments.mapValues { try $0.foundationValue() }
+                tool: name, arguments: publicArguments
             )).objectValue ?? [:]
             outcome = .completed
             return response(id: id, result: result)

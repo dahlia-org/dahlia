@@ -68,21 +68,6 @@ package extension SearchQueryService {
         }
     }
 
-    static func sidebarCursorFilter(
-        _ cursor: MeetingSidebarCursor?
-    ) -> (condition: String, arguments: StatementArguments) {
-        guard let cursor else { return ("", []) }
-        return (
-            """
-            AND (
-                \(sidebarRecordingStartedAtSQL) < ?
-                OR (\(sidebarRecordingStartedAtSQL) = ? AND meetings.id < ?)
-            )
-            """,
-            [cursor.effectiveRecordingStartedAt, cursor.effectiveRecordingStartedAt, cursor.meetingId]
-        )
-    }
-
     private static func fullTextSearch(
         workspaceId: UUID,
         criteria: MeetingSearchCriteria,
@@ -288,42 +273,18 @@ package extension SearchQueryService {
         let chronologicalCursor: MeetingSidebarCursor? = if case let .chronological(value) = cursor { value } else {
             nil
         }
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
-        let paths = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.path) })
+        let projects = try ProjectRecord.fetchAll(workspaceId: workspaceId, in: db)
         let includedProjects = descendantProjectIDs(selectedIDs: criteria.projectIDs, projects: projects)
-        let filters = searchFilters(criteria: criteria, includedProjectIDs: includedProjects)
-        let cursorFilter = sidebarCursorFilter(chronologicalCursor)
-        var arguments: StatementArguments = [workspaceId]
-        arguments += filters.arguments
-        arguments += cursorFilter.arguments
-        arguments += [limit + 1]
-        var items = try MeetingSidebarItem.fetchAll(
-            db,
-            sql: """
-            SELECT meetings.id AS meetingId, meetings.workspace_id AS workspace_id,
-                   meetings.projectId AS projectId, NULL AS projectName,
-                   meetings.name AS meetingName, meetings.status AS status,
-                   meetings.duration AS duration, meetings.createdAt AS createdAt,
-                   meetings.recordingStartedAt AS recordingStartedAt,
-                   calendar_events.title AS calendarEventTitle
-            FROM meetings LEFT JOIN calendar_events
-              ON calendar_events.ical_uid = meetings.calendar_event_ical_uid
-             AND calendar_events.recurrence_id = meetings.calendar_event_recurrence_id
-            WHERE meetings.workspace_id = ? \(filters.condition) \(cursorFilter.condition)
-            ORDER BY \(sidebarRecordingStartedAtSQL) DESC, meetings.id DESC LIMIT ?
-            """,
-            arguments: arguments
+        let page = try sidebarPage(
+            workspaceId: workspaceId, projects: projects,
+            filter: searchFilters(criteria: criteria, includedProjectIDs: includedProjects),
+            after: chronologicalCursor, limit: limit, in: db
         )
-        let hasMore = items.count > limit
-        if hasMore { items.removeLast() }
-        for index in items.indices {
-            items[index].projectName = items[index].projectId.flatMap { paths[$0] }
-        }
         return MeetingSearchPage(
-            items: items,
-            groups: MeetingDateGrouping.groups(from: items),
-            hasMore: hasMore,
-            nextCursor: items.last.map { .chronological(MeetingSidebarCursor(item: $0)) },
+            items: page.items,
+            groups: page.groups,
+            hasMore: page.hasMore,
+            nextCursor: page.nextCursor.map(MeetingSearchCursor.chronological),
             replacesResults: cursor != nil && chronologicalCursor == nil
         )
     }
@@ -381,7 +342,7 @@ package extension SearchQueryService {
         in db: Database
     ) throws -> Set<UUID> {
         guard !criteria.projectIDs.isEmpty else { return [] }
-        let projects = try ProjectRecord.fetchResolvedAll(workspaceId: workspaceId, in: db)
+        let projects = try ProjectRecord.fetchAll(workspaceId: workspaceId, in: db)
         return descendantProjectIDs(selectedIDs: criteria.projectIDs, projects: projects)
     }
 
@@ -451,7 +412,7 @@ package extension SearchQueryService {
             .flatMap { try? $0.loadDocument().searchableBodyText } ?? ""
     }
 
-    private static func searchPlaceholders(_ count: Int) -> String {
+    internal static func searchPlaceholders(_ count: Int) -> String {
         Array(repeating: "?", count: count).joined(separator: ",")
     }
 

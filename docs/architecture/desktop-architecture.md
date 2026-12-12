@@ -85,6 +85,7 @@ Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts /
 
 - **接続 capability**: `DahliaStorage` が `ReadDatabase`（読み取りと `ValueObservation`）と `WriteDatabase: ReadDatabase` を公開し、`DatabaseEngine` が単一の SQLite 接続（WAL `DatabasePool`、競合時は `DatabaseQueue` へ縮退）を提供する。
 - **機能別 Store**: SQL と監視クエリはデータ操作を所有する Layer 2 ターゲットの機能別 Store（`MeetingReadStore` / `MeetingWriteStore`、AI / Calendar / Provider / RecordingWorkflow の各 `Persistence/` Store）に限定する。`AppDataStore` のような機械的ラッパーや `MeetingRepository` のような互換ファサードを作らない。
+- **会議一覧と Project**: `SearchQueryService` は日付順の一覧で Workspace による絞り込み、同時刻の並び順、次ページの境界を共有する。全文検索の順位付けは別に扱う。`ProjectStore` が階層の読み書きと削除を担い、`ProjectDomainService` が Workspace のロック、Summary の移動と変更通知を調整する。`ProjectWorkspaceService` は UI からの操作を MainActor 外で実行し、削除時の Summary のゴミ箱移動と失敗時の復元を扱う。
 - **Record の可視範囲**: Storage / Domain 内だけで使う内部専用 Record は `DahliaStorage/Records/` に閉じ、`DahliaFoundation` へ露出しない。複数層で共有する値型だけを `DahliaFoundation/Values/` に置き、DB の protocol conformance・テーブル名・SQL helper は `DahliaStorage` 側に限定する。
 - **安全な親削除と FileStore**:
   - 録音音声を持つ Meeting / Workspace / Project の削除は、共通の `RecordingAudioDeletion` を使う。session lease を保持して清掃計画を永続化し、原本を元パスに保ったまま MainActor 外で DB transaction を commit し、commit 後だけボリューム UUID・inode・作成時刻・親経路の同一性を確認して清掃する。起動時は生存する親の計画を取り消し、削除済みの清掃だけを再試行する。起動時の無条件な孤立ファイル掃除は行わない。
@@ -113,7 +114,8 @@ Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts /
 ### UI 状態・WebView・非 UI からの認証提示
 
 - **Feature Store 分離**: `RecordingStore` は録音要求と停止調整に専念し、`MeetingDetailStore`, `BatchTranscriptionStore`, `SummaryWorkflowStore`, `ScreenshotCaptureStore`, `MeetingNotesStore` を構成時に独立生成して注入する。チャットは `ChatComposerState`, `ChatTimelineState`, `ChatTurnControlState`, `ChatApprovalState` と `ChatSessionController` に分離し、打鍵やストリーミング時の SwiftUI 再評価を局所化する。
-- **Scoped DI**: `AppContainer` は画面へ `RuntimePresentationScope`, `CalendarPresentationScope`, `RecordingPresentationScope`, `NavigationPresentationScope` の型付き Scope を渡す。画面はアプリ全体のサービス一覧を参照しない。設定モーダルは `SettingsModalDestination` の値で保持し、window navigation に `AnyView` を置かない。
+- **Scoped DI**: `AppContainer` は画面へ `RuntimePresentationScope`, `CalendarPresentationScope`, `RecordingPresentationScope`, `NavigationPresentationScope` の型付き Scope を渡す。`AppPresentation` がメイン画面、メニューバー、独立ウィンドウごとに必要な設定と機能を SwiftUI の環境に渡す。画面はアプリ全体のサービス一覧を参照しない。設定モーダルは `SettingsModalDestination` の値で保持し、window navigation に `AnyView` を置かない。
+- **カレンダー更新**: Google と Apple の各 Store はそれぞれ `CalendarRefresh` を持つ。通常の更新は進行中の処理を共有し、取得済みの予定があれば完了を待たない。強制更新は前の処理をキャンセルし、認証状態と結果を反映できる世代の判定は各 Store が担う。
 - **5 系統 WebView 共通ホスト**: Transcript / Chat / Notes / Canvas / Slides は `DahliaUI/DesignSystem/DahliaWebSurfaceHost` が非永続構成・外観・受信元検証・watchdog・後始末・復帰タスクを共有し、受信メッセージは `WebSurfaceMessage` が検証する。Notes は受理済み編集をネイティブへ即時渡し、WebContent 終了時も保存してから再構築する。ローカルファイル scheme adapter は `DahliaWebSupport` で UI と MCP が共有する。
 - **非 UI からの認証提示**: `DahliaProviderAccounts` と `DahliaCalendar` は AppKit を import せず、ブラウザ認証ウィンドウの提示・復帰を Foundation の `AuthenticationWindowPresenting` 経由で UI の `NativeAuthenticationWindow` に委譲する。Apple Calendar の色変換は CoreGraphics を使う。
 
@@ -121,7 +123,8 @@ Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts /
 
 - **Capture / RecordingWorkflow / AI**: `RecordingSessionController`（`DahliaCapture`）が capture / recognition / segmented writer の実リソースを所有し、再構成と認識計画の純粋計算は `RecordingSessionPlanner` に分離する。`DahliaRecordingWorkflow` が SQLite 保存・音声登録・バッチ復旧・`PostRecordingPipeline` を所有する。録音と要約が共有する処理状態 Store は `DahliaDomain` に置き、`DahliaAI` から `DahliaCapture` へ依存させない。
 - **Pi / Chat / Agent / BackgroundJobWorker**: `DahliaAI.PiRuntimeService` と `PiRuntimeManager` が接続・生成・子プロセス有界再試行・トレース秘密失効を所有し、起動コマンドやアプリ依存は `PiRuntimeAdapters` で注入する。`ChatSessionEngine`, `AgentOrchestrator`, `AgentLearningEngine`, `SummaryWorkflowEngine`（`SummaryRequestQueue` / `SummaryWorkflowCoordinator`）, `BackgroundJobWorker`（`jobs_background`、全体 2 枠・検索 1・画像 2）は DB 接続を直接持たず、所有する Store や adapter を通じて動く。Swift と `PiExtension/*.ts` の bridge method 契約は自動テストで照合する。
-- **MCP と Image Broker**: `DahliaMCPServerLib` は `Codable` な `JSONValue` と型付きハンドラで JSON-RPC 2.0 / MCP Events を処理し、DB 接続ではなく `DahliaDomain` の問い合わせ・変更 API を使う。`DahliaImageBrokerServer`（実行ターゲット `Dahlia`）は `DispatchSource` / `DispatchIO` による非同期 I/O で同時処理を 2 件に制限し、UID と `proc_pidpath` を検証する。
+- **チャットの購読**: `ChatSessionEngine` が実行を所有する。`ChatThreadStore` は履歴を開くときと再接続時に同じ形式で保存済みの会話を返す。`ChatTurnBroadcast` は実行中の未確定部分と承認待ちを購読開始時に渡し、その後のイベントを購読者ごとに有界なキューで配信する。
+- **MCP と Image Broker**: `DahliaMCPServerLib` は数値を `Decimal` で保持する `MCPValue` で JSON-RPC 2.0 / MCP Events を処理する。`MCPToolCatalog` の入力スキーマをツール一覧と未知の引数の検出で共有する。`DahliaMCPServer` が公開範囲、書き込み権限、Workspace、引数の型と値を検証し、`DahliaDomain` の問い合わせ・変更 API を使う。`DahliaImageBrokerServer`（実行ターゲット `Dahlia`）は `DispatchSource` / `DispatchIO` による非同期 I/O で同時処理を 2 件に制限し、UID と `proc_pidpath` を検証する。
 
 ### テストの層別配置
 

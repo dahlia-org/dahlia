@@ -203,10 +203,31 @@ package struct RecordingControllerStartRequest {
 }
 
 package enum RecordingLifecycle: Equatable {
+    package struct Start: Equatable {
+        let sessionId: UUID
+        let microphoneSelection: MicrophoneSelection
+        let systemAudioEnabled: Bool
+        let transcriptionLocale: String
+        let liveSubtitleLocale: String
+    }
+
     case idle
-    case starting(UUID)
+    case starting(Start)
     case recording(UUID)
     case stopping(UUID)
+
+    var start: Start? {
+        guard case let .starting(start) = self else { return nil }
+        return start
+    }
+
+    var sessionId: UUID? {
+        switch self {
+        case .idle: nil
+        case let .starting(start): start.sessionId
+        case let .recording(id), let .stopping(id): id
+        }
+    }
 }
 
 package struct RecordingPipelineFailure: LocalizedError {

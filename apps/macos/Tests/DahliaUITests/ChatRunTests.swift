@@ -861,25 +861,5 @@ import DahliaStorage
             #expect(second.objectValue?["items"]?.arrayValue?.count == 1)
             #expect(second.objectValue?["items"]?.arrayValue?.first?.objectValue?["text"] == .string("last"))
         }
-
-        @Test func slowSubscriberIsDisconnectedWithoutFinishingOtherSubscribers() async throws {
-            var broadcast = ChatTurnBroadcast()
-            let (slow, slowReader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(1))
-            let (fast, fastReader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(10))
-            broadcast.readers[UUID.v7()] = slowReader
-            broadcast.readers[UUID.v7()] = fastReader
-            broadcast.yield(.delta(itemID: "one", text: "a"))
-            broadcast.yield(.delta(itemID: "one", text: "b"))
-            #expect(broadcast.readers.count == 1)
-            #expect(broadcast.text == "ab")
-            broadcast.yield(.completed(itemID: "one", text: "ab"))
-            broadcast.finish()
-            var fastEvents: [ChatTurnEvent] = []
-            for try await event in fast {
-                fastEvents.append(event)
-            }
-            #expect(fastEvents.count == 3)
-            await #expect(throws: ChatTurnBroadcast.ReaderOverflow.self) { for try await _ in slow {} }
-        }
     }
 #endif

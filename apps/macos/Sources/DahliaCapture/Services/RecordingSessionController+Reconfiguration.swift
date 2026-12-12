@@ -27,7 +27,7 @@ package extension RecordingSessionController {
     }
 
     /// realtimeでは認識器を維持して投影だけ変更し、batchではlive認識をattach/detachする。
-    package func setLiveSubtitlesEnabled(
+    func setLiveSubtitlesEnabled(
         _ isEnabled: Bool,
         translateSegment: ProgressiveSegmentTranslationHandler?
     ) async throws -> Snapshot {
@@ -199,7 +199,7 @@ package extension RecordingSessionController {
     }
 
     /// 正本文字起こしのlocaleだけを変更する。realtimeでは共有認識器も同じlocaleへ追従する。
-    package func changeTranscriptionLocale(
+    func changeTranscriptionLocale(
         to locale: Locale,
         translateSegment: ProgressiveSegmentTranslationHandler?
     ) async throws -> Snapshot {
@@ -216,7 +216,7 @@ package extension RecordingSessionController {
     }
 
     /// batch中のライブ字幕・ライブチャット用認識器だけを変更する。
-    package func changeLiveRecognitionLocale(
+    func changeLiveRecognitionLocale(
         to locale: Locale,
         translateSegment: ProgressiveSegmentTranslationHandler?
     ) async throws -> Snapshot {
@@ -250,7 +250,7 @@ package extension RecordingSessionController {
     }
 
     /// 既存caller向けに両方のlocaleを同時変更する。
-    package func changeLocale(
+    func changeLocale(
         to locale: Locale,
         translateSegment: ProgressiveSegmentTranslationHandler?
     ) async throws -> Snapshot {
