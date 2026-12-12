@@ -26,7 +26,7 @@ macOS の設定「検索」で、内蔵ランタイムと同じ6系の公式 IPA
 
 選択した辞書は未適用の設定として保存し、再構築が必要な旨を表示する。取得、選択、アプリ再起動では辞書を適用せず、自動再索引もしない。明示的な「全文検索を再構築」でのみ適用中の設定と index generation を同 transaction で切り替え、その後に索引を再構築する。それまでは直前の辞書と索引で検索を継続できる。内蔵 IPADIC への復帰とユーザー辞書の解除にも同じ操作を使う。取得・検証失敗では既存の辞書と索引を保持する。
 
-この設定は Desktop の端末内検索と Local MCP に共通とする。接続ごとの SQLite snapshot から適用中の設定を読み、同一 snapshot の索引と query を異なる辞書で処理しない。Private Web、Electron alpha、Server 検索と Server MCP の辞書は対象外。
+この設定は Desktop の端末内検索と Local MCP に共通とする。接続ごとの SQLite snapshot から適用中の設定を読み、同一 snapshot の索引と query を異なる辞書で処理しない。Private Web、Server 検索と Server MCP の辞書は対象外。
 
 query は2文字以上、最大16 token、最後だけ prefix。field を跨いでも全 token が揃えば一致とし、最も document frequency の小さい token から候補を作り、残りを交差させてから pagination する。候補を推測で打ち切らず、SQLite read の30秒期限を超えれば絞り込みを求める。
 

@@ -1,6 +1,6 @@
 # スライド：Canvas とは別の、ページで区切った成果物（artifacts）
 
-対象: macOS アプリ（`apps/macos`）、local MCP（`dahlia-mcp`）、同梱 skill。Server、Private Web、Electron、Canvas の記法と、ライブキャンバスの動きは変えない。
+対象: macOS アプリ（`apps/macos`）、local MCP（`dahlia-mcp`）、同梱 skill。Server、Private Web、Canvas の記法と、ライブキャンバスの動きは変えない。
 状態: 段階 1・2 を実装・自動検証済み（2026-12-02）。現在の契約は[スライド](../spec/desktop/slides.md)。スライドは独立ウィンドウに 1 ページずつ表示し、← / → で送り、ウィンドウに合わせて拡大縮小する。入口は Workspace のページ、アーティファクトのページ、会議の「アーティファクト」タブ（いずれも 2026-12-02 のユーザーの指示）。段階 3・4（画像の取り込み、書き出し）が残る。
 
 ## 目的

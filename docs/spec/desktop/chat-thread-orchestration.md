@@ -112,7 +112,7 @@ transcript は録音中の会議の確定文とスクリーンショットをチ
 
 この Mac のすべての Thread を対象とし、Workspace をまたぐ一覧・参照・実行を許可する。Workspace 切替では実行を継続する。
 
-Private Web / Electron の Server AI、Local MCP、Server MCP は対象外とする。
+Private Web の Server AI、Local MCP、Server MCP は対象外とする。
 
 ## 却下した案
 

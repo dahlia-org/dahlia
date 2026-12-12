@@ -6,7 +6,7 @@ Dahlia is a macOS app that captures microphone and system audio simultaneously, 
 
 Complete the requested outcome while preserving recording and transcription quality, user data, and behavior that the request does not explicitly change.
 
-Only the Swift macOS app (`apps/macos`) is generally available. Everything else, including the Server, Private Web, the Electron alpha, and Desktop v2, is alpha ([Release stages](PRODUCT.md#リリース段階)).
+Only the Swift macOS app (`apps/macos`) is generally available. Everything else, including the Server and Private Web, is alpha ([Release stages](PRODUCT.md#リリース段階)).
 
 ## Instruction Scope
 
@@ -22,8 +22,6 @@ This file applies to the entire repository. Before editing a path covered by a m
 | `apps/macos/scripts/` | SwiftPM build, signing, notarization, and lint implementations |
 | `apps/server/` | Server tenant isolation, APIs, and runtime: `apps/server/AGENTS.md` |
 | `packages/ui/` | Shared Web UI, browser data layer, and Documents core: `packages/ui/AGENTS.md` |
-| `apps/desktop/` | Online-only Electron alpha: `apps/desktop/AGENTS.md` |
-| `apps/desktop-v2/` | Standalone Electron v2 (recording, on-Mac transcription, summaries): `apps/desktop-v2/AGENTS.md` |
 | `scripts/` | Root compatibility entrypoints for desktop tooling |
 
 `CLAUDE.md` imports the `AGENTS.md` in the same directory with `@AGENTS.md`. Do not maintain duplicate content.
@@ -130,7 +128,7 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
 - Confirm from the test summary—not only exit code 0—that the intended tests actually ran.
 - Changes to public behavior, settings, or schemas include the corresponding tests, localization, and documentation. When a documented contract or decision changes, rewrite or remove the affected text instead of appending a new account. Put the reason for the change in the commit message or pull request, not in the docs. Keep contracts such as allowlists, schemas, and required ordering current, but do not restate implementation details the code already records or add per-PR summaries.
 - A user-reachable behavior change covers every surface it applies to. Decide each item below, and in the final report name the surfaces you changed and those you deliberately left out:
-  - Clients: the macOS app, Private Web, and the Electron alpha, which share `packages/ui`.
+  - Clients: the macOS app and Private Web, which share `packages/ui`.
   - Accounts: the Desktop app account and its provider accounts, and Server accounts on the Web and Server.
   - Entry points: menu commands, keyboard shortcuts, Settings, context menus, and other views that expose the same operation.
   - AI access: whether Local MCP (`dahlia-mcp`) or Server MCP needs the same capability. Route every transport through the same service method.

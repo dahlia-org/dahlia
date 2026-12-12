@@ -289,7 +289,7 @@ describe("deployment routing", () => {
     for (const path of ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "turbo.json", "apps/server", "packages/ui"]) {
       expect(bundle).toContain(`    - ../../${path}\n`);
     }
-    expect(bundle).not.toContain("apps/desktop");
+    expect(bundle).not.toContain("apps/macos");
     expect(bundle).not.toContain("    - ../..\n");
     expect(bundle).toContain('databricks_cli_version: ">= 1.4.0"');
     expect(bundle).toContain("engine: direct");

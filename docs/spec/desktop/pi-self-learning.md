@@ -2,7 +2,7 @@
 
 採択: 2026-11-15。利用者が実装を指示した。Curator は 2026-11-18 に利用者の指示により、スキルの最適化と `/learn` は 2026-11-19 に、同じ上流から移植した。
 対象は macOS の内蔵 Pi チャット。この Mac のアプリのアカウントに保存する。
-Private Web、Electron、Local MCP、Server MCP、要約と画像解析には追加しない。
+Private Web、Local MCP、Server MCP、要約と画像解析には追加しない。
 
 Hermes Agent と hermes-agent-self-evolution の固定コミット、プロンプト、ツールスキーマ、検査パターンと差分は
 [UPSTREAM.md](../../../apps/macos/Sources/Dahlia/PiExtension/hermes/UPSTREAM.md) と、package の

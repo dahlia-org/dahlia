@@ -26,8 +26,6 @@ source of truth、再生成可能性、実測値に基づいて target state を
 | Reliability Scope、Execution Context、UI、Failure / Overload、Conformance | Desktop の録音・保存・応答性。Server の可用性や process crash 耐性の保証へ一般化しない |
 | Runtime Data Flow のローカル処理 | Desktop / local MCP / 内蔵 Pi |
 | Runtime Data Flow の Server・同期・認証境界 | Desktop と Server。API・運用の詳細は [Server README](apps/server/README.md) |
-| Electron alpha（`apps/desktop`） | Server オンライン専用の開発用クライアント。録音・ローカル保存を持たず、Reliability Scope の保証対象外。構成は [Electron README](apps/desktop/README.md) |
-| Desktop v2（`apps/desktop-v2`） | Server・共通 UI と共有しない独立の Electron 開発版。録音・Mac での文字起こし・要約だけを持ち、録音保全は Reliability Scope より弱い（[Desktop v2 の仕様](docs/spec/desktop/electron-v2.md)） |
 | テーマ別の契約 | [Spec index](docs/spec/README.md)。採択と実装・検証の完了は別 |
 
 以下の確認日・適合状況は元の観測時点を示し、文書整理によって再検証済みにはしない。

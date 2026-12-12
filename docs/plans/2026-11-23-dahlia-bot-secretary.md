@@ -1,6 +1,6 @@
 # Dahlia Bot（AI 秘書）
 
-対象: macOS の内蔵 Pi。Local Account / Server Account 共通。Private Web / Electron は内蔵 Pi がないため対象外。
+対象: macOS の内蔵 Pi。Local Account / Server Account 共通。Private Web は内蔵 Pi がないため対象外。
 状態: 3A-0、3A-2、3A-5 を実装・自動検証済み（2026-11-23）。3A-1、3A-3、3A-4、3B 以降は未着手。実モデル（isaac の Claude Opus 5.5）では、本物の Pi と Dahlia の拡張機能で Router と Worker を動かして確かめた（2026-11-23）。Router は3回とも、依頼と顧客の質問をそれぞれ案件にし、指示を埋め込んだニュースレターを閉じた。Worker は、許された Gmail だけを読み取り専用で検索して報告した。実アプリでの画面の確認が残る。
 前提: [Always-on エージェントの仕様](../spec/desktop/always-on-agent.md)（取り込みまで実装済み）が土台になる。この計画は、その段階3以降を扱う。
 アプリ起動中だけ動く。常駐 daemon とクラウド実行は作らない。
