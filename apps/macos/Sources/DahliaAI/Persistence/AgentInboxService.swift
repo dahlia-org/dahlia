@@ -327,8 +327,8 @@ package struct AgentInboxService: Sendable {
             try (
                 AgentEventRecord.fetchAll(
                     db, sql: """
-                    SELECT * FROM \(Self.readyEvents) WHERE agentID=? AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
-                    """, arguments: [Self.transcriptCutoff(now), agentID, now]
+                    SELECT * FROM \(AgentEventDelivery.readyEvents) WHERE agentID=? AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
+                    """, arguments: [AgentEventDelivery.transcriptCutoff(now), agentID, now]
                 ),
                 AgentTaskRecord.fetchAll(
                     db, sql: "SELECT * FROM agent_tasks WHERE agentID=? AND status='active' ORDER BY updatedAt DESC LIMIT 30",
@@ -346,8 +346,8 @@ package struct AgentInboxService: Sendable {
         try dbQueue.read {
             try Bool.fetchOne(
                 $0,
-                sql: "SELECT EXISTS(SELECT 1 FROM \(Self.readyEvents) WHERE agentID=? AND occurredAt<=?)",
-                arguments: [Self.transcriptCutoff(now), agentID, now]
+                sql: "SELECT EXISTS(SELECT 1 FROM \(AgentEventDelivery.readyEvents) WHERE agentID=? AND occurredAt<=?)",
+                arguments: [AgentEventDelivery.transcriptCutoff(now), agentID, now]
             )
                 ?? false
         }
@@ -357,8 +357,8 @@ package struct AgentInboxService: Sendable {
     package func agentsWithUndecidedEvents(now: Date = .now) throws -> [String] {
         try dbQueue.read {
             try String.fetchAll($0, sql: """
-            SELECT DISTINCT agentID FROM \(Self.readyEvents) WHERE occurredAt<=? ORDER BY agentID
-            """, arguments: [Self.transcriptCutoff(now), now])
+            SELECT DISTINCT agentID FROM \(AgentEventDelivery.readyEvents) WHERE occurredAt<=? ORDER BY agentID
+            """, arguments: [AgentEventDelivery.transcriptCutoff(now), now])
         }
     }
 
@@ -384,8 +384,8 @@ package struct AgentInboxService: Sendable {
             let now = Date.now
             return try ids.map { id in
                 guard let event = try AgentEventRecord.fetchOne(
-                    db, sql: "SELECT * FROM \(Self.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?",
-                    arguments: [Self.transcriptCutoff(now), id, agentID, now]
+                    db, sql: "SELECT * FROM \(AgentEventDelivery.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?",
+                    arguments: [AgentEventDelivery.transcriptCutoff(now), id, agentID, now]
                 )
                 else { throw Failure(message: "Event \(id) is not waiting for a decision.") }
                 return event

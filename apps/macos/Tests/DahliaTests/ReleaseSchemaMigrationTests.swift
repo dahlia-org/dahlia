@@ -492,7 +492,8 @@ import DahliaStorage
             }
         }
 
-        @Test func meetingSourceMigrationKeepsSourcesAndTheirEvents() throws {
+        @Test(arguments: [false, true])
+        func meetingSourceMigrationKeepsSourcesAndTheirEvents(existingColumn: Bool) throws {
             let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
             try AppDatabaseManager.migrator.migrate(queue, upTo: "v75_screenshotCropRect")
             let triggerSQL = "SELECT sql FROM sqlite_master WHERE type='trigger' ORDER BY name"
@@ -513,8 +514,20 @@ import DahliaStorage
                     """, arguments: [UUID.v7().uuidString, agent.id, id, kind, Date.now, Date.now])
                 }
             }
+            let sessionID = UUID.v7()
+            if existingColumn {
+                try AppDatabaseManager.migrator.migrate(queue, upTo: "v76_agentMeetingSources")
+                try queue.write { db in
+                    try db.execute(sql: "UPDATE agent_event_inbox SET batchSessionID=?", arguments: [sessionID])
+                    try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier='v76_agentMeetingSources'")
+                }
+            }
             try AppDatabaseManager.migrator.migrate(queue)
             try queue.read { db in
+                let retained = try Int.fetchOne(
+                    db, sql: "SELECT count(*) FROM agent_event_inbox WHERE batchSessionID=?", arguments: [sessionID]
+                )
+                #expect(retained == (existingColumn ? 2 : 0))
                 let kinds = try String.fetchAll(db, sql: """
                 SELECT s.kind FROM agent_event_sources s JOIN agent_event_inbox e ON e.sourceID=s.id
                 WHERE s.kind=e.note AND s.cursor='saved' AND s.enabled=0 AND s.agentID=? ORDER BY s.kind

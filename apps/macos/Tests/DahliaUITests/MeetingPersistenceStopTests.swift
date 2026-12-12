@@ -12,7 +12,8 @@ import GRDB
 
     @MainActor
     struct MeetingPersistenceStopTests {
-        @Test func followUpWaitsForTheRecordedBatchEvenWithALiveDraft() async throws {
+        @Test(arguments: [false, true])
+        func followUpWaitsForTheRecordedBatchEvenWithALiveDraft(discard: Bool) async throws {
             let end = Date.now.addingTimeInterval(-1200)
             let fixture = try BatchAudioTestFixture(name: "Follow-up", endedAt: end, duration: 30)
             let db = fixture.database.dataStore
@@ -43,6 +44,23 @@ import GRDB
             try inbox.close(eventIDs: [id])
             let timeout = try #require(try inbox.inbox(now: end.addingTimeInterval(86401)).events.first)
             #expect(timeout.ref?.contains("transcript_timeout") == true)
+            if discard {
+                try await db.write { db in
+                    try db.execute(sql: "UPDATE recording_sessions SET batchLastError='failed' WHERE id=?", arguments: [fixture.session.id])
+                }
+                #expect(try await RecordingAudioMetadataStore(database: db).claimFailedDiscard(id: fixture.session.id))
+                let later = end.addingTimeInterval(86402)
+                #expect(try inbox.agentsWithUndecidedEvents(now: later) == [other.id])
+                #expect(try inbox.inbox(now: later).events.isEmpty)
+                #expect(throws: AgentInboxService.Failure.self) {
+                    try inbox.createItem(kind: "report", title: "Timeout", meetingEventID: id, now: later)
+                }
+                try inbox.cleanEvents(now: later)
+                try await inbox.recordMeetingEvent(fixture.session, now: later)
+                #expect(try inbox.recentEvents().filter { $0.handledAt != nil }.count == 2)
+                #expect(try directory.inbox(other.id).inbox(now: later).events.count == 1)
+                return
+            }
 
             let final = TranscriptContent(
                 id: .v7(), meetingId: fixture.meeting.id, sessionId: fixture.session.id,

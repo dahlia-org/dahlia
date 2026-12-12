@@ -60,7 +60,7 @@ package extension AgentInboxService {
         return try dbQueue.write { db in
             if let meetingEventID {
                 guard kind == "report" else { throw Failure(message: "Only a report can handle a meeting end.") }
-                try Self.handleMeetingEnd(meetingEventID, agentID: agentID, now: now, in: db)
+                try AgentEventDelivery.handleMeetingEnd(meetingEventID, agentID: agentID, now: now, in: db)
             }
             let taskID = try threadID.map { thread in
                 guard let id = try String.fetchOne(
@@ -144,9 +144,9 @@ package extension AgentInboxService {
             try db.execute(
                 sql: """
                 UPDATE agent_event_inbox SET handledAt=?, taskID=?
-                WHERE id=(SELECT id FROM \(readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?)
+                WHERE id=(SELECT id FROM \(AgentEventDelivery.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?)
                 """,
-                arguments: [now, taskID, transcriptCutoff(now), id, agentID, now]
+                arguments: [now, taskID, AgentEventDelivery.transcriptCutoff(now), id, agentID, now]
             )
         }
     }
