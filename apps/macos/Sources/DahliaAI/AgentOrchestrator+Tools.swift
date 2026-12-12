@@ -67,7 +67,8 @@ extension AgentOrchestrator {
             case "item_create":
                 let item = try inbox.createItem(
                     kind: text("kind"), title: text("title"), body: text("body"), options: list("options"),
-                    recommended: args["recommended"]?.intValue, threadID: text("thread_id").nilIfBlank
+                    recommended: args["recommended"]?.intValue, threadID: text("thread_id").nilIfBlank,
+                    meetingEventID: args["meeting_event_id"].map { $0.stringValue ?? "" }
                 )
                 return .object(["success": .bool(true), "item_id": .string(item.id)])
             default:

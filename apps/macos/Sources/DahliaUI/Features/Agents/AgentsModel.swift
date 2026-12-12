@@ -18,20 +18,20 @@ package final class AgentsModel {
         package var color = AgentAvatar.defaultColor
         /// The first `SOUL.md`; only a new agent takes it here, later it is edited in the side panel.
         package var soul = ""
-        /// The `AgentWorkerTools` patterns its workers go without; only a new agent takes them here, later the side panel.
-        package var workerDeniedTools: [String] = []
+        /// The preview and creation use the same source and worker settings.
+        fileprivate(set) var template: AgentTemplate?
     }
 
-    /// The template gallery shown in place of the New agent card. Closing it returns to the card when it was opened from
-    /// there, or else closes both.
-    package enum TemplateGallery: Equatable { case fromEditor, alone }
+    struct TemplateGallery {
+        let previousDraft: Draft?
+    }
 
     package private(set) var summaries: [AgentOrchestrator.AgentSummary] = []
     /// Each agent's open Item count, kept current by `observeOpenItems` rather than the rows' periodic reload.
     package private(set) var openItems: [String: Int] = [:]
     package private(set) var hasLoaded = false
     package var draft: Draft?
-    package var templateGallery: TemplateGallery?
+    private(set) var templateGallery: TemplateGallery?
     package var pendingDeletion: AgentRecord?
     package var error: String?
     package private(set) var isBusy = false
@@ -84,25 +84,28 @@ package final class AgentsModel {
         draft = Draft()
     }
 
-    /// Opens the template gallery over the window, with a blank New agent card behind it.
     package func browseTemplates() {
-        newAgent()
-        templateGallery = .alone
+        guard !isBusy, templateGallery == nil else { return }
+        templateGallery = TemplateGallery(previousDraft: draft)
+        draft = nil
+        error = nil
     }
 
-    /// Fills the card being made with a template, replacing what the user typed, and shows the card.
     package func apply(_ template: AgentTemplate) {
-        guard draft?.id == nil else { return }
-        draft = Draft(
-            name: template.name, avatar: template.avatar, color: template.color, soul: template.soul,
-            workerDeniedTools: template.workerDeniedTools
-        )
-        templateGallery = nil
+        guard templateGallery != nil, draft == nil else { return }
+        draft = Draft(name: template.name, avatar: template.avatar, color: template.color, soul: template.soul, template: template)
     }
 
-    package func closeTemplateGallery() {
-        if templateGallery == .alone { draft = nil }
-        templateGallery = nil
+    /// Close just the front card. The gallery keeps the draft it was opened from.
+    func cancelEditor() {
+        guard !isBusy else { return }
+        error = nil
+        if draft != nil {
+            draft = nil
+        } else {
+            draft = templateGallery?.previousDraft
+            templateGallery = nil
+        }
     }
 
     package func edit(_ agent: AgentRecord) {
@@ -124,10 +127,11 @@ package final class AgentsModel {
             } else {
                 created = try await service.orchestrator.createAgent(
                     name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul,
-                    workerDeniedTools: draft.workerDeniedTools
+                    workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? []
                 )
             }
             self.draft = nil
+            templateGallery = nil
             error = nil
             await refresh()
             return created

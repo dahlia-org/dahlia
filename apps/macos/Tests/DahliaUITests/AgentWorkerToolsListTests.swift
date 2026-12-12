@@ -59,7 +59,7 @@ import DahliaStorage
                     }
                     .dahliaModal {
                         if state.isPresented {
-                            AgentWorkerToolsCard(isDisabled: false, onClose: close, onDone: close) {
+                            AgentWorkerToolsCard(onClose: close) {
                                 AgentWorkerToolsList(servers: [], denied: .constant([]))
                             }
                             .onAppear { state.cardAppeared = true }
@@ -191,16 +191,21 @@ import DahliaStorage
                     host.layoutSubtreeIfNeeded()
                     try #require(await pollUntil { denied == ["mcp__slack__*", "bash"] })
                 } else {
-                    let event = try #require(NSEvent.mouseEvent(
-                        with: .leftMouseUp, location: CGPoint(x: 20, y: 20), modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 1, clickCount: 1, pressure: 0
-                    ))
-                    NSApplication.shared.sendEvent(event)
-                    try #require(await pollUntil {
+                    host.layoutSubtreeIfNeeded()
+                    try #require(input.currentEditor() === editor)
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        let event = try #require(NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: 20, y: 20), modifierFlags: [],
+                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                            context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
+                        ))
+                        NSApplication.shared.sendEvent(event)
+                    }
+                    let committed = await pollUntil {
                         denied == ["mcp__slack__*", "bash"] && !(window.firstResponder is NSTextView)
                             && input.stringValue == "mcp__slack__*, bash"
-                    })
+                    }
+                    #expect(committed, "Denied \(denied), field \(input.stringValue), responder \(String(describing: window.firstResponder))")
                 }
             }
 

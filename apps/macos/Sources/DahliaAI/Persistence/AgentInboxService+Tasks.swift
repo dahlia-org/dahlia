@@ -73,6 +73,7 @@ package extension AgentInboxService {
     /// Retain undecided signals, including future ones; task history outlives its handled events.
     func cleanEvents(now: Date = .now) throws {
         try dbQueue.write { db in
+            try AgentEventDelivery.retireDiscardedBatches(now: now, in: db)
             try db.execute(sql: "DELETE FROM agent_event_inbox WHERE handledAt<?", arguments: [now.addingTimeInterval(-30 * 86400)])
         }
     }
@@ -80,11 +81,12 @@ package extension AgentInboxService {
     /// Events that need nothing more: noise, or ones already handled.
     func close(eventIDs: [String]) throws {
         try dbQueue.write { db in
+            let now = Date.now
             for id in eventIDs {
-                try db.execute(
-                    sql: "UPDATE agent_event_inbox SET handledAt=?, taskID=NULL WHERE id=? AND agentID=? AND handledAt IS NULL",
-                    arguments: [Date(), id, agentID]
-                )
+                try db.execute(sql: """
+                UPDATE agent_event_inbox SET handledAt=?, taskID=NULL
+                WHERE id=(SELECT id FROM \(AgentEventDelivery.readyEvents) WHERE id=? AND agentID=?)
+                """, arguments: [now, AgentEventDelivery.transcriptCutoff(now), id, agentID])
             }
         }
     }

@@ -1,6 +1,9 @@
 @testable import DahliaAI
 @testable import DahliaUI
 #if canImport(Testing)
+    import DahliaDomain
+    import DahliaFoundation
+    import Foundation
     import Testing
 
     struct AgentTemplateTests {
@@ -12,7 +15,7 @@
             #expect(template.soul.count <= AgentHome.guidanceLimit)
             #expect(AgentTemplate.all.count { $0.id == template.id } == 1)
             #expect(!template.summary.isEmpty)
-            // A template denies only what a switch shows, so the card shows it as switches.
+            // Templates use built-in groups that can be named without any registered connectors.
             let switches = Set(AgentWorkerTools.options(servers: []).flatMap(\.patterns))
             #expect(Set(template.workerDeniedTools).isSubset(of: switches))
         }
@@ -47,6 +50,95 @@
         @Test func writtenPatternsAreSplitOnCommasAndSpaces() {
             #expect(AgentWorkerTools.patterns(" bash, mcp__slack__*,,\nbash  write ") == ["bash", "mcp__slack__*", "write"])
             #expect(AgentWorkerTools.patterns(" , ").isEmpty)
+        }
+    }
+
+    @MainActor
+    struct AgentTemplateSourceTests {
+        @Test func dismissingTemplateCreationReturnsToTheGalleryThenTheOriginalDraft() {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let owner = AgentsModel(service: ChatSessionEngine(runtime: runtime.service))
+            owner.newAgent()
+            owner.draft?.name = "In progress"
+            owner.draft?.soul = "My instructions"
+            let original = owner.draft
+            owner.browseTemplates()
+            owner.apply(.meetingPrep)
+            owner.draft?.name = "Discard this"
+            owner.error = "Failed to save"
+            owner.cancelEditor()
+            #expect(owner.templateGallery != nil && owner.draft == nil && owner.error == nil)
+            owner.cancelEditor()
+            #expect(owner.templateGallery == nil && owner.draft == original)
+        }
+
+        @Test func creationAppliesTheSelectedTemplateAndSettingsCanChangeIt() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached {
+                try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dataStore)
+            }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store, agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            let owner = AgentsModel(service: service)
+            owner.browseTemplates()
+            owner.apply(.meetingPrep)
+            owner.cancelEditor()
+            owner.apply(.meetingFollowUp)
+            #expect(owner.draft?.template == .meetingFollowUp)
+            owner.draft?.name = "Custom follow-up"
+            #expect(try await service.agentRecords().isEmpty)
+            let agent = try #require(await owner.save())
+            #expect(owner.draft == nil && owner.templateGallery == nil)
+            #expect(agent.name == "Custom follow-up")
+            #expect(agent.settings.workerDeniedTools == AgentWorkerTools.fileChanges + AgentWorkerTools.commands)
+            let panel = DahliaBotPanelModel(service: service, runtime: runtime.service)
+            panel.open(agentID: agent.id, tab: .settings)
+            await panel.refresh()
+            let source = try #require(panel.sources.first)
+            #expect(panel.sources.count == 1 && source.enabled && source.kind == "meeting")
+            #expect(source.name == "Meeting")
+            #expect(source.agentID == agent.id && source.server.isEmpty && source.connectionID.isEmpty)
+            #expect(source.sourceOptions.meetingStarted == false && source.sourceOptions.meetingEnded == true)
+            #expect(source.sourceOptions.waitForTranscript == true)
+            #expect(try await service.orchestrator.loadBotSoul(agent.id) == AgentTemplate.meetingFollowUp.soul)
+
+            panel.edit(source)
+            panel.draft?.meetingEnded = false
+            #expect(panel.draft?.needsMeetingEvent == true)
+            await panel.saveDraft()
+            #expect(panel.error == L10n.agentMeetingChooseEvent)
+            panel.draft?.meetingStarted = true
+            await panel.saveDraft()
+            #expect(panel.error == nil && panel.draft == nil)
+            #expect(panel.sources.first?.sourceOptions.meetingStarted == true && panel.sources.first?.sourceOptions.meetingEnded == false)
+            #expect(panel.sources.first?.sourceOptions.waitForTranscript == true)
+            panel.edit(nil)
+            panel.chooseMeetings()
+            panel.draft?.name = ""
+            panel.draft?.meetingStarted = true
+            await panel.saveDraft()
+            #expect(panel.sources.count == 2)
+            #expect(panel.sources.last?.name == "Meeting")
+            #expect(panel.sources.last?.sourceOptions == .init(meetingStarted: true, meetingEnded: true))
+            panel.edit(source)
+            await panel.deleteDraft()
+            #expect(panel.sources.count == 1 && panel.sources.first?.id != source.id)
+
+            owner.browseTemplates()
+            owner.apply(.meetingPrep)
+            let prep = try #require(await owner.save())
+            let calendar = try #require(try await service.orchestrator.loadAlwaysOnSettings(prep.id).0.first)
+            #expect(calendar.kind == "calendar" && calendar.leadHours == 24 && calendar.dailyAt == nil)
+            owner.browseTemplates()
+            owner.newAgent()
+            #expect(owner.draft?.template == nil && owner.templateGallery == nil)
+            owner.draft?.name = AgentTemplate.meetingFollowUp.name
+            let manual = try #require(await owner.save())
+            #expect(manual.settings.workerDeniedTools.isEmpty)
+            #expect(try await service.orchestrator.loadAlwaysOnSettings(manual.id).0.isEmpty)
         }
     }
 #endif

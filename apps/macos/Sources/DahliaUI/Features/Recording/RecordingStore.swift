@@ -177,6 +177,7 @@ package final class RecordingStore {
     package var liveCaptionEventRelay: LiveCaptionEventRelay?
     package var activeRecordingTelemetryContext: RecordingTelemetryContext?
     package var recordingStopTask: Task<Void, Never>?
+    let meetingEvents = AgentMeetingEvents()
     package var isTerminationRequested = false
     package let recordingSessionController: RecordingSessionController
     package var activeTranscriptionPlan: TranscriptionSessionPlan?

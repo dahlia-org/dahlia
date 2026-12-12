@@ -1083,6 +1083,10 @@ import DahliaStorage
             let database = try AppDatabaseManager(path: ":memory:")
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Test", createdAt: .now, lastOpenedAt: .now)
             try await database.dbQueue.write { try workspace.insert($0) }
+            let agent = AgentRecord(
+                id: UUID.v7().uuidString, name: "Test", directory: "test", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now
+            )
+            try await AgentDirectoryStore(database: database.dataStore).insert(agent, sources: [.meetings(start: true, end: true)])
             let probe = RecordingRuntimeProbe()
             let callbacks = FakeCaptureWarningStore()
             let controller = RecordingSessionController(
@@ -1123,6 +1127,10 @@ import DahliaStorage
             if stop != "start-failure" {
                 #expect(viewModel.isListening)
                 #expect(viewModel.recordingActivity.current == .active)
+                await viewModel.meetingEvents.pending?.value
+                let start = try await database.dbQueue.read { try AgentEventRecord.fetchOne($0) }
+                #expect(start?.key?.hasPrefix("meeting.started:") == true)
+                #expect(start?.agentID == agent.id)
                 if stop == "fatal" {
                     let fail = try #require(callbacks.unexpectedStops(for: .system).last)
                     fail(FakeRuntimeError.captureStop)
@@ -1137,6 +1145,9 @@ import DahliaStorage
             #expect(viewModel.recordingActivity.current == .idle)
             #expect(await activity.next() == .idle)
             #expect(await controller.snapshot() == nil)
+            await viewModel.meetingEvents.pending?.value
+            let keys = try await database.dbQueue.read { try String.fetchAll($0, sql: "SELECT key FROM agent_event_inbox ORDER BY occurredAt, id") }
+            #expect(keys.map { String($0.prefix(while: { $0 != ":" })) } == (stop == "start-failure" ? [] : ["meeting.started", "meeting.ended"]))
         }
 
         @Test

@@ -886,7 +886,7 @@
 "help.howItWorks.agents.routingBody" = "The agent's own thread only reads the inbox, talks with you, and routes work. Real work such as research or writing runs as a task in a separate chat thread, and its result returns to the agent when it ends. You can open a task's thread from history to see its progress.";
 "help.howItWorks.agents.tasksBody" = "A task is done when the agent checks the result and finishes it, or when you press Mark Done in the panel. A task that is no longer needed is dismissed. A finished task becomes active again if the agent continues it in the same thread.";
 "help.howItWorks.agents.confirmationBody" = "When the agent needs your decision, it leaves a question, report, or suggestion under Waiting for You on the panel's Inbox tab. Your reply returns to the inbox as an event, and the agent decides what to do next.";
-"help.howItWorks.agents.note" = "Recording and transcription never start an agent. Agent data stays on your Mac and is not synced or backed up.";
+"help.howItWorks.agents.note" = "If you turn on meeting start or end events, the agent processes them after recording. Agent data stays on your Mac and is not synced or backed up.";
 "help.howItWorks.mcp.lead" = "Dahlia MCP lets AI apps such as Claude Code and Codex read the meetings saved in Dahlia on this Mac. The bundled dahlia-mcp runs on your Mac and connects those apps to Dahlia's data.";
 "help.howItWorks.mcp.clients" = "AI apps";
 "help.howItWorks.mcp.clientsCaption" = "Apps that support MCP";
@@ -2212,7 +2212,7 @@
 "Sign in with the same Google account. To use another account, add a provider." = "Sign in with the same Google account. To use another account, add a provider.";
 
 "Authorize Calendar and Drive" = "Authorize Calendar and Drive";
-"settings.agents.alwaysOn.help" = "While the app is open, Dahlia reads the event sources that are on and tells this agent about new events. Nothing is read while recording. Writes to other services, such as replies, follow the same approval settings as your chats.";
+"settings.agents.alwaysOn.help" = "While the app is open, Dahlia tells this agent about events from enabled sources. Automatic runs wait until recording ends. Writes to other services, such as replies, follow the same approval settings as your chats.";
 "settings.agents.alwaysOn.sources" = "Event Sources";
 "settings.agents.alwaysOn.noServers" = "To add mail or Slack, register an MCP server under Agent > Connectors in Settings. Calendar uses the app’s calendar settings.";
 "settings.agents.alwaysOn.editSource" = "Edit Event Source";
@@ -2265,7 +2265,7 @@
 "settings.agents.alwaysOn.botWorkers" = "Workers";
 "settings.agents.alwaysOn.botEffort" = "Reasoning Effort";
 "settings.agents.alwaysOn.botIntakeModel" = "Intake Model";
-"settings.agents.alwaysOn.botIntakeModelHelp" = "The model that reads event sources and records events.";
+"settings.agents.alwaysOn.botIntakeModelHelp" = "The model that reads MCP connectors. Dahlia records meeting and calendar events directly.";
 "settings.agents.alwaysOn.botUnattendedModel" = "Unattended Runs";
 "settings.agents.alwaysOn.botUnattendedModelHelp" = "The model this agent uses when it runs without your input, such as for event notices and task results. Your conversation keeps its own model.";
 "settings.agents.alwaysOn.botSmartRouting" = "Smart model routing";
@@ -2323,6 +2323,7 @@
 "bots.templateUse" = "Use template";
 "bots.template.supervisor.summary" = "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.";
 "bots.template.meetingPrep.summary" = "Briefs you before each meeting on what earlier meetings decided and left open.";
+"bots.template.meetingFollowUp.summary" = "Puts decisions, next steps, and a draft follow-up message in your inbox after recording.";
 "bots.template.actionItemTracker.summary" = "Collects action items from your meetings and reminds you of what is due or overdue.";
 "bots.workerTools" = "Worker tools";
 "bots.workerTools.allowed" = "Allowed tools";
@@ -2344,6 +2345,11 @@
 
 "settings.agents.alwaysOn.counts" = "%d read / %d recorded";
 
+"settings.agents.meeting.start" = "Meeting start";
+"settings.agents.meeting.end" = "Meeting end";
+"settings.agents.meeting.help" = "Events mark the start of a recording on this Mac and its successful save at the end. Automatic runs wait until recording ends.";
+"settings.agents.meeting.chooseEvent" = "Select meeting start, meeting end, or both.";
+"settings.agents.calendar.beforeHours" = "%d hours before meetings";
 "settings.agents.calendar.source" = "Calendar";
 "settings.agents.calendar.daily" = "Daily agenda";
 "settings.agents.calendar.dailyTime" = "Time to notify";

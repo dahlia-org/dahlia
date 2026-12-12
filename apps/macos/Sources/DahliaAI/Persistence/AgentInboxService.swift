@@ -118,8 +118,8 @@ package struct AgentInboxService: Sendable {
         try dbQueue.read { try Bool.fetchOne($0, sql: "SELECT EXISTS(SELECT 1 FROM agent_event_sources WHERE kind='calendar')") ?? false }
     }
 
-    package func saveSource(_ source: AgentSourceRecord, now: Date = .now) throws {
-        guard ["mcp", "calendar"].contains(source.kind), source.intervalMinutes >= 5 else {
+    static func validateSource(_ source: AgentSourceRecord) throws {
+        guard ["mcp", "calendar", "meeting"].contains(source.kind), source.intervalMinutes >= 5 else {
             throw Failure(message: "A source reads at most every 5 minutes.")
         }
         if source.kind == "calendar" {
@@ -130,8 +130,17 @@ package struct AgentInboxService: Sendable {
                   source.leadHours.map({ $0.isFinite && $0 > 0 && $0 < 168 }) ?? true else {
                 throw Failure(message: L10n.agentCalendarInvalidSchedule)
             }
+        } else if source.kind == "meeting" {
+            let options = source.sourceOptions
+            guard options.meetingStarted == true || options.meetingEnded == true else {
+                throw Failure(message: L10n.agentMeetingChooseEvent)
+            }
         }
         guard !source.lacksSlackChannels else { throw Failure(message: L10n.agentSlackAllNeedsChannels) }
+    }
+
+    package func saveSource(_ source: AgentSourceRecord, now: Date = .now) throws {
+        try Self.validateSource(source)
         try dbQueue.write { db in
             var source = source
             let previous = try AgentSourceRecord.fetchOne(db, key: source.id)
@@ -179,7 +188,7 @@ package struct AgentInboxService: Sendable {
     /// The read-only thread for a source, with a fresh Pi session on every run and no ordinary history entry.
     package static func intakeThread(_ source: AgentSourceRecord, now: Date, in db: Database) throws -> String {
         guard let current = try AgentSourceRecord.fetchOne(db, key: source.id),
-              current.revision == source.revision, current.agentID == source.agentID
+              current.kind == "mcp", current.revision == source.revision, current.agentID == source.agentID
         else { throw Failure(message: "Source configuration changed.") }
         let title = "intake-" + AgentDirectoryName.make(for: current.name, taken: [])
         if var thread = try ChatThreadRecord.fetchOne(db, key: source.id) {
@@ -318,8 +327,8 @@ package struct AgentInboxService: Sendable {
             try (
                 AgentEventRecord.fetchAll(
                     db, sql: """
-                    SELECT * FROM agent_event_inbox WHERE agentID=? AND handledAt IS NULL AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
-                    """, arguments: [agentID, now]
+                    SELECT * FROM \(AgentEventDelivery.readyEvents) WHERE agentID=? AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
+                    """, arguments: [AgentEventDelivery.transcriptCutoff(now), agentID, now]
                 ),
                 AgentTaskRecord.fetchAll(
                     db, sql: "SELECT * FROM agent_tasks WHERE agentID=? AND status='active' ORDER BY updatedAt DESC LIMIT 30",
@@ -337,8 +346,8 @@ package struct AgentInboxService: Sendable {
         try dbQueue.read {
             try Bool.fetchOne(
                 $0,
-                sql: "SELECT EXISTS(SELECT 1 FROM agent_event_inbox WHERE agentID=? AND handledAt IS NULL AND occurredAt<=?)",
-                arguments: [agentID, now]
+                sql: "SELECT EXISTS(SELECT 1 FROM \(AgentEventDelivery.readyEvents) WHERE agentID=? AND occurredAt<=?)",
+                arguments: [AgentEventDelivery.transcriptCutoff(now), agentID, now]
             )
                 ?? false
         }
@@ -348,8 +357,8 @@ package struct AgentInboxService: Sendable {
     package func agentsWithUndecidedEvents(now: Date = .now) throws -> [String] {
         try dbQueue.read {
             try String.fetchAll($0, sql: """
-            SELECT DISTINCT agentID FROM agent_event_inbox WHERE handledAt IS NULL AND occurredAt<=? ORDER BY agentID
-            """, arguments: [now])
+            SELECT DISTINCT agentID FROM \(AgentEventDelivery.readyEvents) WHERE occurredAt<=? ORDER BY agentID
+            """, arguments: [AgentEventDelivery.transcriptCutoff(now), now])
         }
     }
 
@@ -372,9 +381,12 @@ package struct AgentInboxService: Sendable {
     /// The agent's undecided events by ID, to hand to a thread; an ID that is not one of them is an error the model sees.
     package func undecidedEvents(_ ids: [String]) throws -> [AgentEventRecord] {
         try dbQueue.read { db in
-            try ids.map { id in
-                guard let event = try AgentEventRecord.fetchOne(db, key: id), event.agentID == agentID, event.handledAt == nil,
-                      event.occurredAt <= .now
+            let now = Date.now
+            return try ids.map { id in
+                guard let event = try AgentEventRecord.fetchOne(
+                    db, sql: "SELECT * FROM \(AgentEventDelivery.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?",
+                    arguments: [AgentEventDelivery.transcriptCutoff(now), id, agentID, now]
+                )
                 else { throw Failure(message: "Event \(id) is not waiting for a decision.") }
                 return event
             }

@@ -244,6 +244,27 @@ extension DatabaseEngine {
             WHERE json_extract(f.metadata, '$.source') = 'screenshot';
             """)
         }
+        migrator.registerMigration("v76_agentMeetingSources") { db in
+            // ALTER validates unrelated triggers on partial legacy schemas. Preserve them as in v62.
+            let triggers = try Row.fetchAll(db, sql: "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+            for trigger in triggers {
+                let name: String = trigger["name"]
+                try db.execute(sql: "DROP TRIGGER \(name.quotedDatabaseIdentifier)")
+            }
+            // Replace only the constrained column, keeping the inbox's foreign keys to these rows intact.
+            try db.execute(sql: """
+            ALTER TABLE agent_event_sources ADD COLUMN sourceKind TEXT NOT NULL DEFAULT 'mcp'
+                CHECK(sourceKind IN ('mcp','calendar','meeting'));
+            UPDATE agent_event_sources SET sourceKind = kind;
+            ALTER TABLE agent_event_sources DROP COLUMN kind;
+            ALTER TABLE agent_event_sources RENAME COLUMN sourceKind TO kind;
+            """)
+            try addColumnIfNeeded(in: db, table: "agent_event_inbox", column: "batchSessionID", type: .blob)
+            for trigger in triggers {
+                let sql: String = trigger["sql"]
+                try db.execute(sql: sql)
+            }
+        }
         return migrator
     }()
 

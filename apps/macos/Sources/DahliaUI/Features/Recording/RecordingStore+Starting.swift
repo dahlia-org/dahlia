@@ -84,7 +84,7 @@ package extension RecordingStore {
         return true
     }
 
-    func markRecordingStarted(recordingSessionId: UUID, errorMeetingId: UUID?) {
+    func markRecordingStarted(recordingSessionId: UUID, errorMeetingId: UUID?, dbQueue: any WriteDatabase) {
         guard recordingLifecycle.start?.sessionId == recordingSessionId else { return }
         recordingStartFailures[errorMeetingId] = nil
         recordingLifecycle = .recording(recordingSessionId)
@@ -92,6 +92,7 @@ package extension RecordingStore {
         setErrorMessage(pendingStartWarnings.isEmpty ? nil : pendingStartWarnings.joined(separator: "\n"), meetingId: recordingErrorMeetingId)
         pendingStartWarnings = []
         screenshotCapture.syncAutomaticScreenshotCaptureState()
+        if let persistenceService { meetingEvents.started(persistenceService, dbQueue: dbQueue) }
     }
 
     func startPersistence(_ request: PersistenceStartRequest) async throws {
@@ -412,7 +413,7 @@ package extension RecordingStore {
                 existingMeetingId: existingMeetingId,
                 activeDraftMeeting: activeDraftMeeting
             )
-            markRecordingStarted(recordingSessionId: recordingSessionId, errorMeetingId: errorMeetingId)
+            markRecordingStarted(recordingSessionId: recordingSessionId, errorMeetingId: errorMeetingId, dbQueue: dbQueue)
             reportRecordingStarted(mode: transcriptionMode, meetingScope: meetingScope, trigger: recordingTrigger)
         } catch {
             await handleRecordingStartFailure(

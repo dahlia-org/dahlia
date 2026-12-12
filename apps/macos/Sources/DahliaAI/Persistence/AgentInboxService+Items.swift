@@ -48,6 +48,7 @@ package extension AgentInboxService {
         options: [String] = [],
         recommended: Int? = nil,
         threadID: String? = nil,
+        meetingEventID: String? = nil,
         now: Date = .now
     ) throws -> AgentItemRecord {
         guard ["question", "report", "suggestion"].contains(kind) else { throw Failure(message: "Make a question, report, or suggestion.") }
@@ -57,6 +58,10 @@ package extension AgentInboxService {
             $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank.map { String($0.prefix(Self.fieldLimit)) }
         }.prefix(Self.optionLimit))
         return try dbQueue.write { db in
+            if let meetingEventID {
+                guard kind == "report" else { throw Failure(message: "Only a report can handle a meeting end.") }
+                try AgentEventDelivery.handleMeetingEnd(meetingEventID, agentID: agentID, now: now, in: db)
+            }
             let taskID = try threadID.map { thread in
                 guard let id = try String.fetchOne(
                     db,
@@ -137,8 +142,11 @@ package extension AgentInboxService {
     internal static func process(_ eventIDs: [String], agentID: String, taskID: String?, now: Date = .now, in db: Database) throws {
         for id in eventIDs {
             try db.execute(
-                sql: "UPDATE agent_event_inbox SET handledAt=?, taskID=? WHERE id=? AND agentID=? AND handledAt IS NULL AND occurredAt<=?",
-                arguments: [now, taskID, id, agentID, now]
+                sql: """
+                UPDATE agent_event_inbox SET handledAt=?, taskID=?
+                WHERE id=(SELECT id FROM \(AgentEventDelivery.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?)
+                """,
+                arguments: [now, taskID, AgentEventDelivery.transcriptCutoff(now), id, agentID, now]
             )
         }
     }
@@ -146,7 +154,7 @@ package extension AgentInboxService {
     internal static func currentSource(_ id: String, revision: Int, in db: Database) throws -> AgentSourceRecord {
         guard let source = try AgentSourceRecord.fetchOne(db, key: id)
         else { throw Failure(message: "Source not found.") }
-        guard source.enabled, source.revision == revision else { throw Failure(message: "Source configuration changed.") }
+        guard source.kind == "mcp", source.enabled, source.revision == revision else { throw Failure(message: "Source configuration changed.") }
         return source
     }
 

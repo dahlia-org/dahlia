@@ -25,8 +25,15 @@ package struct AgentDirectoryStore: Sendable {
         return agent
     }
 
-    package func insert(_ agent: AgentRecord) async throws {
-        try await database.write { try agent.insert($0) }
+    package func insert(_ agent: AgentRecord, sources: [AgentSourcePreset] = []) async throws {
+        try await database.write { db in
+            try agent.insert(db)
+            for preset in sources {
+                let source = preset.source(for: agent)
+                try AgentInboxService.validateSource(source)
+                try source.insert(db)
+            }
+        }
     }
 
     package func update(_ id: String, name: String, avatar: String, color: String, now: Date) async throws -> AgentRecord {

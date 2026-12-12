@@ -70,6 +70,9 @@ package final class DahliaBotPanelModel {
         package var dailyTime = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: .now) ?? .now
         package var leadEnabled = true
         package var leadHours = 24.0
+        package var meetingStarted = false
+        package var meetingEnded = true
+        var needsMeetingEvent: Bool { kind == "meeting" && !meetingStarted && !meetingEnded }
         package var kind = "mcp"
         /// `mail`, `slack`, or empty, as `AgentSourceRecord.service`.
         package var service = ""
@@ -84,8 +87,6 @@ package final class DahliaBotPanelModel {
     }
 
     package static let intervals = [5, 15, 30, 60]
-    /// The calendar Source's default name, in English like a connector's.
-    package static let calendarName = "Calendar"
     package static let taskPage = 30
     package static let inboxPage = 30
 

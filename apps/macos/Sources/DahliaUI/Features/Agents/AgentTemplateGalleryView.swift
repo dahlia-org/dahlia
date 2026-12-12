@@ -1,12 +1,9 @@
-import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-/// As Orca's bot templates: the templates on the left, the chosen one's details on the right. Using one fills the New
-/// agent card; a blank agent starts it empty.
+/// Keep the selected template and scroll positions while the creation card is open.
 package struct AgentTemplateGalleryView: View {
-    @Bindable var model: AgentsModel
-    package let servers: [AgentMCPServer]
+    let model: AgentsModel
 
     @Environment(\.locale) private var locale
     @State private var selectedID = AgentTemplate.all.first?.id
@@ -14,7 +11,7 @@ package struct AgentTemplateGalleryView: View {
     package var body: some View {
         GeometryReader { geometry in
             ZStack {
-                DahliaModalBackdrop(action: model.closeTemplateGallery)
+                DahliaModalBackdrop(action: model.cancelEditor)
 
                 VStack(spacing: 0) {
                     header
@@ -29,7 +26,8 @@ package struct AgentTemplateGalleryView: View {
                         .frame(width: 340)
                         Divider()
                         if let template = AgentTemplate.all.first(where: { $0.id == selectedID }) {
-                            detail(template)
+                            // Rebind the Return shortcut when the selection changes.
+                            detail(template).id(template.id)
                         }
                     }
                 }
@@ -39,7 +37,6 @@ package struct AgentTemplateGalleryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .transition(.identity)
-        .onExitCommand(perform: model.closeTemplateGallery)
     }
 
     private var header: some View {
@@ -53,10 +50,11 @@ package struct AgentTemplateGalleryView: View {
                 Label(L10n.agentTemplateBlank, systemImage: "plus")
             }
             .buttonStyle(.dahlia(.secondary))
-            Button(L10n.close, systemImage: "xmark", action: model.closeTemplateGallery)
+            Button(L10n.close, systemImage: "xmark", action: model.cancelEditor)
                 .labelStyle(.iconOnly)
                 .dahliaFixedSymbol()
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .help(L10n.close)
         }
         .padding(.horizontal, 24)
@@ -100,9 +98,15 @@ package struct AgentTemplateGalleryView: View {
                 }
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.defaultAction)
+                if !template.sources.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L10n.agentAlwaysOnSources).font(.dahliaSectionHeader).foregroundStyle(.secondary)
+                        Text(template.sourceSummary)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.agentWorkerTools).font(.dahliaSectionHeader).foregroundStyle(.secondary)
-                    Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: servers, locale: locale))
+                    Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: [], locale: locale))
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.agentBotSoul).font(.dahliaSectionHeader).foregroundStyle(.secondary)

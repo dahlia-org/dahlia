@@ -49,9 +49,14 @@ import DahliaStorage
             model.servers = DahliaBotPanelModel.sourceServers(in: settings, providers: [first, second])
             #expect(model.servers == ["local_slack", "first_slack", "custom_slack", "second_slack"])
             model.edit(nil)
-            #expect(model.draft?.kind == "calendar" && model.draft?.name == DahliaBotPanelModel.calendarName)
+            #expect(model.draft?.kind == "calendar" && model.draft?.name == "Calendar")
+            model.chooseMeetings()
+            #expect(model.draft?.name == "Meeting")
             model.choose(server: model.serverGroups[0][0])
             #expect(model.draft?.server == "local_slack" && model.draft?.name == model.displayName("local_slack"))
+            model.draft?.name = "Weekly sync"
+            model.chooseMeetings()
+            #expect(model.draft?.name == "Weekly sync")
         }
 
         @Test(arguments: ["system.ai.google_drive", "system.ai.google_calendar", "system.ai.web_search"])

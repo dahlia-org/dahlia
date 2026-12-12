@@ -29,6 +29,7 @@ package final class MeetingPersistenceService {
     package private(set) var projectId: UUID?
     package private(set) var projectName: String?
     package private(set) var recordingSession: RecordingSessionRecord
+    package var onRecordingSaved: ((RecordingSessionRecord) -> Void)?
     package let previousRecordingSessions: [RecordingSessionRecord]
     package let recordingStartTime: Date
     private let createsMeeting: Bool
@@ -191,6 +192,8 @@ package final class MeetingPersistenceService {
                 )
             )
             recordingSession = persistedSession
+            onRecordingSaved?(persistedSession)
+            onRecordingSaved = nil
             return .success
         } catch {
             return .failure(message: error.localizedDescription)

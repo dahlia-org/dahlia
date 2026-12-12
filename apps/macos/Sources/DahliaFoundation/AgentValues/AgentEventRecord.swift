@@ -9,6 +9,7 @@ package struct AgentEventRecord: Codable, Identifiable, Sendable {
     package var topic: String?
     package var note: String
     package var ref: String?
+    package var batchSessionID: UUID?
     package var occurredAt: Date
     package var taskID: String?
     package var handledAt: Date?
