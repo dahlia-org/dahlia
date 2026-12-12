@@ -300,7 +300,7 @@ package actor TranscriptionEventPipeline {
 }
 
 private extension TranscriptionEvent {
-    package var requiresDurablePersistence: Bool {
+    var requiresDurablePersistence: Bool {
         switch self {
         case .finalized, .translation:
             true

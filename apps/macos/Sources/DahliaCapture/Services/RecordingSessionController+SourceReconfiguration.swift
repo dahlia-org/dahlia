@@ -5,25 +5,14 @@ import Foundation
 
 package extension RecordingSessionController {
     struct SourcePipelinePreparation {
-        package let source: RecordingAudioSource
-        package let pipeline: AudioSourcePipeline
-        package let preparedRecognition: PreparedProgressiveRecognitionSession?
-
-        package init(source: RecordingAudioSource, pipeline: AudioSourcePipeline, preparedRecognition: PreparedProgressiveRecognitionSession? = nil) {
-            self.source = source
-            self.pipeline = pipeline
-            self.preparedRecognition = preparedRecognition
-        }
+        let pipeline: AudioSourcePipeline
+        let preparedRecognition: PreparedProgressiveRecognitionSession?
+        var source: RecordingAudioSource { pipeline.source }
     }
 
     struct RecognitionAttachment {
-        package let preparedRecognition: PreparedProgressiveRecognitionSession?
-        package let recognition: (any ProgressiveRecognitionSession)?
-
-        package init(preparedRecognition: PreparedProgressiveRecognitionSession? = nil, recognition: (any ProgressiveRecognitionSession)? = nil) {
-            self.preparedRecognition = preparedRecognition
-            self.recognition = recognition
-        }
+        let preparedRecognition: PreparedProgressiveRecognitionSession?
+        let recognition: (any ProgressiveRecognitionSession)?
     }
 
     /// 対象音源だけを追加・削除する。他音源のcaptureは継続する。
@@ -104,7 +93,6 @@ package extension RecordingSessionController {
             throw AudioCaptureError.converterCreationFailed
         }
         return SourcePipelinePreparation(
-            source: source,
             pipeline: AudioSourcePipeline(
                 source: source,
                 captureFormat: captureFormat,
@@ -146,38 +134,16 @@ package extension RecordingSessionController {
                 sessionId: snapshot.sessionId
             )
             runtimeID = newRuntimeID
-            let newCapture = captureFactory.makeSession(
-                for: preparation.pipeline,
-                onWarning: captureWarningHandler(
-                    source: preparation.source,
-                    runtimeID: newRuntimeID,
-                    sessionId: snapshot.sessionId
-                ),
-                onUnexpectedStop: captureFailureHandler(
-                    source: preparation.source,
-                    runtimeID: newRuntimeID,
-                    sessionId: snapshot.sessionId
-                )
-            )
+            let newCapture = makeCaptureSession(for: preparation.pipeline, runtimeID: newRuntimeID, sessionId: snapshot.sessionId)
             capture = newCapture
-            sourceRuntimes[preparation.source] = SourceRuntime(
+            let runtime = SourceRuntime(
                 id: newRuntimeID,
                 pipeline: preparation.pipeline,
                 capture: newCapture,
                 recognition: attachment.recognition,
                 batchRangeOrigin: batchRangeOrigin
             )
-            attachAudioLevelMeter(
-                to: preparation.pipeline,
-                runtimeID: newRuntimeID,
-                sessionId: snapshot.sessionId
-            )
-            try await newCapture.start()
-            try requireCurrentSourceRuntime(
-                source: preparation.source,
-                runtimeID: newRuntimeID,
-                sessionId: snapshot.sessionId
-            )
+            try await startSourceRuntime(runtime, sessionId: snapshot.sessionId)
             return try commitCurrentSources(
                 sessionId: snapshot.sessionId,
                 expectedSource: preparation.source,
@@ -208,16 +174,7 @@ package extension RecordingSessionController {
            sourceRuntimes[preparation.source]?.id == runtimeID {
             sourceRuntimes[preparation.source] = nil
         }
-        try? await capture?.stop()
-        preparation.pipeline.router.removeAllConsumers()
-        await preparation.pipeline.router.waitUntilIdle()
-        if let prepared = attachment.preparedRecognition {
-            discardPreparedRecognition(prepared, source: preparation.source, sessionId: sessionId)
-        }
-        await attachment.recognition?.cancel()
-        if attachment.recognition == nil {
-            await attachment.preparedRecognition?.session.cancel()
-        }
+        await cancelSourcePipeline(preparation, attachment: attachment, capture: capture, sessionId: sessionId)
         if didBeginBatchRange {
             try? await batchRecording?.endRangeForReconfiguration(source: preparation.source)
         }
@@ -306,17 +263,7 @@ package extension RecordingSessionController {
         } catch {
             await onRuntimeFailure?(source, error.localizedDescription, false)
         }
-        runtime.pipeline.router.removeAllConsumers()
-        await runtime.pipeline.router.waitUntilIdle()
-        if snapshot.plan.finalMode == .realtime {
-            do {
-                try await runtime.recognition?.finish()
-            } catch {
-                await onRuntimeFailure?(source, error.localizedDescription, true)
-            }
-        } else {
-            await runtime.recognition?.cancel()
-        }
+        await retireSourceRuntime(runtime, finalMode: snapshot.plan.finalMode)
         do {
             try await batchRecording?.endRangeForReconfiguration(source: source)
         } catch {
@@ -447,25 +394,9 @@ package extension RecordingSessionController {
         sourceRuntimeGenerations[source] = previousRuntime.id
         var restoredRuntime = previousRuntime
         restoredRuntime.batchRangeOrigin = batchRangeOrigin
-        sourceRuntimes[source] = restoredRuntime
-        attachAudioLevelMeter(
-            to: previousRuntime.pipeline,
-            runtimeID: previousRuntime.id,
-            sessionId: sessionId
-        )
         do {
-            try await previousRuntime.capture.start()
-            try requireCurrentSourceRuntime(
-                source: source,
-                runtimeID: previousRuntime.id,
-                sessionId: sessionId
-            )
-            guard case var .capturing(currentSnapshot) = state,
-                  currentSnapshot.sessionId == sessionId else {
-                throw RecordingSessionControllerError.sessionNotActive
-            }
-            currentSnapshot.enabledSources = Set(sourceRuntimes.keys)
-            transition(to: .capturing(currentSnapshot))
+            try await startSourceRuntime(restoredRuntime, sessionId: sessionId)
+            _ = try commitCurrentSources(sessionId: sessionId)
         } catch {
             if sourceRuntimes[source]?.id == previousRuntime.id {
                 sourceRuntimes[source] = nil

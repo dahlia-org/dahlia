@@ -76,7 +76,7 @@ extension DahliaMCPServer {
 
     /// A malformed entry becomes nil so that only that ID fails; the public layer sends NSNull for an invalid TypeID.
     func screenshotIDs(_ arguments: [String: MCPValue]) throws -> [UUID?] {
-        let maximumCount = Self.maximumScreenshotCount
+        let maximumCount = MCPToolCatalog.maximumScreenshotCount
         guard let values = arguments["screenshot_ids"]?.arrayValue, (1 ... maximumCount).contains(values.count) else {
             throw ParameterError("screenshot_ids must be an array containing 1 to \(maximumCount) screenshot TypeID strings")
         }
@@ -86,8 +86,9 @@ extension DahliaMCPServer {
         return ids
     }
 
-    func validate(_ arguments: [String: MCPValue], allowedKeys: Set<String>) throws {
-        let unexpected = Set(arguments.keys).subtracting(allowedKeys)
+    func validate(_ arguments: [String: MCPValue], for definition: [String: MCPValue]) throws {
+        let properties = definition["inputSchema"]?.objectValue?["properties"]?.objectValue ?? [:]
+        let unexpected = Set(arguments.keys).subtracting(properties.keys)
         guard unexpected.isEmpty else {
             throw ParameterError("Unexpected parameters: \(unexpected.sorted().joined(separator: ", "))")
         }
@@ -136,6 +137,17 @@ extension DahliaMCPServer {
             throw ParameterError("\(key) must be an ISO 8601 date")
         }
         return date
+    }
+
+    /// Canvas and slides contain user-defined keys that must bypass the snake_case encoder.
+    func structuredResult(_ object: [String: MCPValue], image: CanvasImageRenderer.Snapshot? = nil) throws -> [String: MCPValue] {
+        let value = MCPValue.object(object)
+        let data = try value.data()
+        var content: [MCPValue] = [["type": "text", "text": MCPValue(String(decoding: data, as: UTF8.self))]]
+        if let image {
+            content.append(["type": "image", "data": MCPValue(image.data.base64EncodedString()), "mimeType": MCPValue(image.mimeType)])
+        }
+        return ["content": .array(content), "structuredContent": value, "isError": false]
     }
 
     func toolResult(_ value: some Encodable) throws -> [String: MCPValue] {

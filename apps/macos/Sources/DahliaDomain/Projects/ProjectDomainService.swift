@@ -341,10 +341,6 @@ package struct ProjectDomainService: Sendable {
         return changed
     }
 
-    package func moveMeeting(id: UUID, toProjectId: UUID?) throws {
-        try moveMeetings(ids: [id], toProjectId: toProjectId)
-    }
-
     package func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) throws {
         let changed = try withMutationLock {
             try moveMeetingsUnlocked(ids: ids, toProjectId: toProjectId)

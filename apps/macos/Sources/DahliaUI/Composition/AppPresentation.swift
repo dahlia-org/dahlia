@@ -180,23 +180,9 @@ package struct AppPresentation {
         }
         .modifier(MainWindowOpenWindowRegistrationModifier())
         .environment(mainWindowNavigation)
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .runtimeEnvironment(runtime)
         .environment(runtime.settings.preferences)
-        .environment(calendar.calendarProviders)
-        .environment(calendar.macCalendar)
-        .environment(calendar.calendarSources)
-        .environment(calendar.calendarReservations)
-        .environment(recording.liveCanvas)
-        .environment(navigation.windowOpener)
-        .environment(runtime.googleAccounts)
-        .environment(runtime.packageSettings)
-        .environment(navigation.helpTimeline)
-        .environment(\.screenshotImageLoader, runtime.imageLoader)
-        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
+        .featureEnvironment(self)
     }
 
     package var menu: some View {
@@ -206,23 +192,9 @@ package struct AppPresentation {
             calendarViewModel: menuBarCalendarViewModel,
             mainWindowNavigation: mainWindowNavigation
         )
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .runtimeEnvironment(runtime)
         .environment(runtime.settings.preferences)
-        .environment(calendar.calendarProviders)
-        .environment(calendar.macCalendar)
-        .environment(calendar.calendarSources)
-        .environment(calendar.calendarReservations)
-        .environment(recording.liveCanvas)
-        .environment(navigation.windowOpener)
-        .environment(runtime.googleAccounts)
-        .environment(runtime.packageSettings)
-        .environment(navigation.helpTimeline)
-        .environment(\.screenshotImageLoader, runtime.imageLoader)
-        .environment(\.audioProcessActivityMonitor, recording.audioProcessMonitor)
+        .featureEnvironment(self)
     }
 
     package var menuLabel: some View {
@@ -230,11 +202,7 @@ package struct AppPresentation {
             viewModel: viewModel,
             calendarViewModel: menuBarCalendarViewModel
         )
-        .environment(runtime.settings)
-        .environment(runtime.workspaceSettings)
-        .environment(runtime.tracingSettings)
-        .environment(runtime.pi)
-        .environment(\.resourceLocator, runtime.pi.runtime.resources)
+        .runtimeEnvironment(runtime)
         .environment(runtime.settings.preferences)
     }
 
@@ -327,4 +295,30 @@ package struct AppPresentation {
         meetingDetectionService.start()
     }
 
+}
+
+extension View {
+    func runtimeEnvironment(_ runtime: RuntimePresentationScope) -> some View {
+        self
+            .environment(runtime.settings)
+            .environment(runtime.workspaceSettings)
+            .environment(runtime.tracingSettings)
+            .environment(runtime.pi)
+            .environment(\.resourceLocator, runtime.pi.runtime.resources)
+    }
+
+    func featureEnvironment(_ app: AppPresentation) -> some View {
+        self
+            .environment(app.calendar.calendarProviders)
+            .environment(app.calendar.macCalendar)
+            .environment(app.calendar.calendarSources)
+            .environment(app.calendar.calendarReservations)
+            .environment(app.recording.liveCanvas)
+            .environment(app.navigation.windowOpener)
+            .environment(app.runtime.googleAccounts)
+            .environment(app.runtime.packageSettings)
+            .environment(app.navigation.helpTimeline)
+            .environment(\.screenshotImageLoader, app.runtime.imageLoader)
+            .environment(\.audioProcessActivityMonitor, app.recording.audioProcessMonitor)
+    }
 }

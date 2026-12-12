@@ -24,7 +24,7 @@ extension RecordingSessionController {
             locale: transcriptionLocale,
             snapshot: snapshot
         )
-        await retirePreviousRuntime(previousRuntime, finalMode: snapshot.plan.finalMode)
+        await retireSourceRuntime(previousRuntime, finalMode: snapshot.plan.finalMode)
 
         guard case let .capturing(finalSnapshot) = state,
               finalSnapshot.sessionId == snapshot.sessionId else {
@@ -56,7 +56,9 @@ extension RecordingSessionController {
                 sessionId: snapshot.sessionId
             )
             runtimeID = replacementRuntimeID
-            let replacementCapture = makeReplacementCapture(preparation, runtimeID: replacementRuntimeID, sessionId: snapshot.sessionId)
+            let replacementCapture = makeCaptureSession(
+                for: preparation.pipeline, runtimeID: replacementRuntimeID, sessionId: snapshot.sessionId
+            )
             capture = replacementCapture
 
             didAttemptPreviousCaptureStop = true
@@ -84,24 +86,14 @@ extension RecordingSessionController {
                 snapshot: snapshot
             )
 
-            sourceRuntimes[preparation.source] = SourceRuntime(
+            let runtime = SourceRuntime(
                 id: replacementRuntimeID,
                 pipeline: preparation.pipeline,
                 capture: replacementCapture,
                 recognition: attachment.recognition,
                 batchRangeOrigin: batchRangeOrigin
             )
-            attachAudioLevelMeter(
-                to: preparation.pipeline,
-                runtimeID: replacementRuntimeID,
-                sessionId: snapshot.sessionId
-            )
-            try await replacementCapture.start()
-            try requireCurrentSourceRuntime(
-                source: preparation.source,
-                runtimeID: replacementRuntimeID,
-                sessionId: snapshot.sessionId
-            )
+            try await startSourceRuntime(runtime, sessionId: snapshot.sessionId)
             _ = try commitCurrentSources(
                 sessionId: snapshot.sessionId,
                 expectedSource: preparation.source,
@@ -143,16 +135,7 @@ extension RecordingSessionController {
                 sourceRuntimeGenerations[preparation.source] = previousRuntime.id
             }
         }
-        try? await capture?.stop()
-        preparation.pipeline.router.removeAllConsumers()
-        await preparation.pipeline.router.waitUntilIdle()
-        if let prepared = attachment.preparedRecognition {
-            discardPreparedRecognition(prepared, source: preparation.source, sessionId: sessionId)
-        }
-        await attachment.recognition?.cancel()
-        if attachment.recognition == nil {
-            await attachment.preparedRecognition?.session.cancel()
-        }
+        await cancelSourcePipeline(preparation, attachment: attachment, capture: capture, sessionId: sessionId)
         guard didAttemptPreviousCaptureStop else { return }
         let restoredRangeOrigin = await restoreBatchRangeIfNeeded(previousRuntime, locale: locale)
         try await restorePreviousRuntime(
@@ -189,41 +172,4 @@ extension RecordingSessionController {
             return nil
         }
     }
-
-    private func retirePreviousRuntime(
-        _ previousRuntime: SourceRuntime,
-        finalMode: TranscriptionMode
-    ) async {
-        let source = previousRuntime.pipeline.source
-        previousRuntime.pipeline.router.removeAllConsumers()
-        await previousRuntime.pipeline.router.waitUntilIdle()
-        if finalMode == .realtime {
-            do {
-                try await previousRuntime.recognition?.finish()
-            } catch {
-                await onRuntimeFailure?(source, error.localizedDescription, true)
-            }
-        } else {
-            await previousRuntime.recognition?.cancel()
-        }
-    }
-
-    private func makeReplacementCapture(
-        _ preparation: SourcePipelinePreparation, runtimeID: UUID, sessionId: UUID
-    ) -> any AudioCaptureSession {
-        captureFactory.makeSession(
-            for: preparation.pipeline,
-            onWarning: captureWarningHandler(
-                source: preparation.source,
-                runtimeID: runtimeID,
-                sessionId: sessionId
-            ),
-            onUnexpectedStop: captureFailureHandler(
-                source: preparation.source,
-                runtimeID: runtimeID,
-                sessionId: sessionId
-            )
-        )
-    }
-
 }

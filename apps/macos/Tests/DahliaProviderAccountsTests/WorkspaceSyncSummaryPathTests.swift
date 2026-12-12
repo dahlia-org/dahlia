@@ -172,9 +172,8 @@ import GRDB
             defer { try? FileManager.default.removeItem(at: context.workspaceURL) }
             let secondProjectURL = context.workspaceURL.appending(path: "Second", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: secondProjectURL, withIntermediateDirectories: false)
-            let secondProject = try ProjectOperationsStore(dbQueue: context.repository).fetchOrCreateProject(
-                name: "Second",
-                workspaceId: context.project.workspaceId
+            let secondProject = try ProjectStore(dbQueue: context.repository).createProject(
+                workspaceId: context.project.workspaceId, parentProjectId: nil, name: "Second", description: "", projectType: nil
             )
             let second = try insertMeeting(
                 project: secondProject,
@@ -246,7 +245,9 @@ import GRDB
                 lastOpenedAt: .now
             )
             try WorkspaceStore(database: repository).insertWorkspace(workspace)
-            let project = try ProjectOperationsStore(dbQueue: repository).fetchOrCreateProject(name: projectName, workspaceId: workspace.id)
+            let project = try ProjectStore(dbQueue: repository).createProject(
+                workspaceId: workspace.id, parentProjectId: nil, name: projectName, description: "", projectType: nil
+            )
             let meeting = MeetingRecord(
                 id: .v7(),
                 workspaceId: workspace.id,

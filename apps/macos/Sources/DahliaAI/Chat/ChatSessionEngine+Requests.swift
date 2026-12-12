@@ -77,9 +77,7 @@ package extension ChatSessionEngine {
 
     /// Restoring history never starts a Pi process.
     func resumeThread(id: String) async throws -> ChatThread {
-        try await runtime.requireConfigured()
-        _ = try history().thread(id: id, accountID: AppAccount.key)
-        return try await loadThread(id: id)
+        try await loadThread(id: id)
     }
 
     func startThread(model: String?, effort: String) async throws -> ChatThread {
@@ -274,7 +272,6 @@ package extension ChatSessionEngine {
         }
         try await validateUnattendedStart(threadID: threadID, account: AppAccount.key)
         try live(threadID, connection)
-        let (events, continuation) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
         let runID = UUID.v7()
         var userRun = ChatRunRecord(
             id: runID, threadID: threadID, rootRunID: runID, status: "running",
@@ -308,15 +305,14 @@ package extension ChatSessionEngine {
             )
         }
         sessions[threadID]?.approvalMethod = approvalMethod
-        let turn = try publishTurn(
+        let (turn, events) = try publishTurn(
             run,
             inputs: inputs,
             notice: notice,
             model: requestedModel,
             alreadySaved: queued == nil,
             startsFreshSession: startsFreshSession,
-            compacts: compactInstructions != nil,
-            continuation: continuation
+            compacts: compactInstructions != nil
         )
         return try await submitTurn(
             turn,

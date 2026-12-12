@@ -326,7 +326,9 @@ import GRDB
             )
             try WorkspaceStore(database: repo).insertWorkspace(workspace)
 
-            let project = try ProjectOperationsStore(dbQueue: repo).fetchOrCreateProject(name: "Acme", workspaceId: workspace.id)
+            let project = try ProjectStore(dbQueue: repo).createProject(
+                workspaceId: workspace.id, parentProjectId: nil, name: "Acme", description: "", projectType: nil
+            )
 
             let meeting = MeetingRecord(
                 id: .v7(),

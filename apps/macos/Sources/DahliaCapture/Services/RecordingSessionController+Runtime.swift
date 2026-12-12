@@ -477,7 +477,7 @@ package final class RecordingAudioLevelDeliveryGate: Sendable {
 }
 
 private extension TranscriptionEvent {
-    package func belongs(to sessionId: UUID) -> Bool {
+    func belongs(to sessionId: UUID) -> Bool {
         switch self {
         case let .preview(segment), let .finalized(segment):
             segment.sessionId == sessionId
@@ -491,7 +491,7 @@ private extension TranscriptionEvent {
 }
 
 private extension RecordingSessionController.State {
-    package func belongs(to sessionId: UUID) -> Bool {
+    func belongs(to sessionId: UUID) -> Bool {
         switch self {
         case .idle:
             false

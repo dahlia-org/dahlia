@@ -41,6 +41,7 @@ suites=(
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results
     preparingAnAgentHomeDoesNotHoldTheSharedDatabaseWriter # home I/O never holds the durable SQLite writer
     ChatRunTests                         # bounded run subscriptions and history projections
+    ChatTurnBroadcastTests          # new readers receive only the active message and pending approvals
     ChatSubscriptionTests           # dropped readers reattach or reload completed history
     ChatHistoryPagingTests           # bounded initial chat history and stale page cancellation
     ChatThinkingPresentationTests    # immediate submission acknowledgement before Pi startup

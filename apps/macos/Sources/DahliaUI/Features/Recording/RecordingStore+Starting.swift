@@ -85,13 +85,9 @@ package extension RecordingStore {
     }
 
     func markRecordingStarted(recordingSessionId: UUID, errorMeetingId: UUID?) {
-        guard recordingLifecycle == .starting(recordingSessionId) else { return }
+        guard recordingLifecycle.start?.sessionId == recordingSessionId else { return }
         recordingStartFailures[errorMeetingId] = nil
         recordingLifecycle = .recording(recordingSessionId)
-        startingMicrophoneSelection = nil
-        startingSystemAudioEnabled = nil
-        startingTranscriptionLocaleIdentifier = nil
-        startingLiveSubtitleLocaleIdentifier = nil
         isListening = true
         setErrorMessage(pendingStartWarnings.isEmpty ? nil : pendingStartWarnings.joined(separator: "\n"), meetingId: recordingErrorMeetingId)
         pendingStartWarnings = []
@@ -227,7 +223,7 @@ package extension RecordingStore {
         meetingScope: UsageTelemetryEvent.MeetingScope,
         previousBatchTranscriptionState: BatchTranscriptionState?
     ) async {
-        guard recordingLifecycle == .starting(recordingSessionId) else { return }
+        guard recordingLifecycle.start?.sessionId == recordingSessionId else { return }
         let mode = UsageTelemetryEvent.TranscriptionModeValue(activeTranscriptionMode ?? .realtime)
         let sources = UsageTelemetryEvent.AudioSources(sources: activeControllerSources)
             ?? requestedTelemetryAudioSources()
@@ -259,18 +255,7 @@ package extension RecordingStore {
         screenshotCapture.stopAutomaticScreenshotCapture()
         await persistenceService?.cancel()
         persistenceService = nil
-        activeTranscriptionMode = nil
-        activeTranscriptionPlan = nil
-        activeRecordingSessionId = nil
-        activeRecordingTelemetryContext = nil
-        setActiveControllerSources([])
-        pendingRealtimeRecognitionFailure = nil
-        pendingStartWarnings = []
-        startingMicrophoneSelection = nil
-        startingSystemAudioEnabled = nil
-        startingTranscriptionLocaleIdentifier = nil
-        startingLiveSubtitleLocaleIdentifier = nil
-        liveCaptionStore.clear()
+        clearRecordingSession()
         store.clear()
         store.loadSegments(rollbackState.segments)
         store.loadRecordingSessions(rollbackState.recordingSessions)
@@ -304,9 +289,7 @@ package extension RecordingStore {
     // MARK: - Recording Control
 
     func prepareActiveTranscriptionPlan(_ plan: TranscriptionSessionPlan, sessionID: UUID) {
-        activeTranscriptionMode = plan.finalMode
         activeTranscriptionPlan = plan
-        activeRecordingSessionId = sessionID
         setActiveControllerSources([])
         if plan.liveSubtitlesEnabled {
             liveCaptionStore.start(sessionId: sessionID)
@@ -383,10 +366,10 @@ package extension RecordingStore {
         let rollbackState = captureRecordingStartRollback(preservedDraftContext: preservedDraftContext)
         var meetingScope: UsageTelemetryEvent.MeetingScope = rollbackState.recordingSessions.isEmpty ? .new : .continued
         markRecordingStarting(recordingSessionId)
-        let transcriptionMode = TranscriptionMode.batch
         do {
             let configuration = try await prepareStartPlan(database: dbQueue, workspaceId: workspaceId, sessionId: recordingSessionId)
 
+            let transcriptionMode = configuration.plan.finalMode
             let recordingStartTime = Date.now
             prepareRecordingStart(
                 existingMeetingId: existingMeetingId,
@@ -476,7 +459,7 @@ package extension RecordingStore {
     }
 
     private func finishStartingLiveConfiguration(_ transcriptionPlan: TranscriptionSessionPlan, recordingSessionId: UUID) async throws {
-        _ = try await reconcileStartingLiveConfiguration(
+        try await reconcileStartingLiveConfiguration(
             transcriptionPlan,
             recordingSessionId: recordingSessionId
         )

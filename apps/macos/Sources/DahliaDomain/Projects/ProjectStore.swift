@@ -376,3 +376,57 @@ package struct ProjectStore: Sendable {
         }
     }
 }
+
+package extension ProjectStore {
+    func deleteProjectHierarchy(
+        projectId: UUID,
+        workspaceId: UUID,
+        meetingDisposition: ProjectMeetingDisposition,
+        workspaceExportUpdates: [MeetingWorkspaceExportUpdate] = [],
+        managedAudioRootURL: URL = BatchAudioStorage.managedRootURL
+    ) throws {
+        let meetingIds = try meetingIds(projectHierarchy: projectId, workspaceId: workspaceId)
+        let audio = meetingDisposition == .deleteMeetings
+            ? try RecordingAudioDeletion(meetingIds: meetingIds, database: dbQueue, managedRootURL: managedAudioRootURL)
+            : nil
+        defer { withExtendedLifetime(audio) {} }
+        do {
+            try dbQueue.write { db in
+                let hierarchy = try ProjectRecord.hierarchy(projectId: projectId, workspaceId: workspaceId, in: db)
+                guard !hierarchy.isEmpty else { return }
+                let projectIds = Set(hierarchy.map(\.id))
+
+                switch meetingDisposition {
+                case let .move(destinationId):
+                    guard let destination = try ProjectRecord.fetchOne(db, key: destinationId),
+                          destination.workspaceId == workspaceId,
+                          !projectIds.contains(destinationId)
+                    else {
+                        throw ProjectWorkspaceError.invalidMoveDestination
+                    }
+                    if !meetingIds.isEmpty {
+                        _ = try MeetingRecord
+                            .filter(meetingIds.contains(Column("id")))
+                            .updateAll(db, Column("projectId").set(to: destinationId))
+                        try Self.updateWorkspaceExports(workspaceExportUpdates, forMeetingIds: meetingIds, in: db)
+                    }
+                case .deleteMeetings:
+                    break
+                }
+
+                if meetingDisposition == .deleteMeetings, !meetingIds.isEmpty {
+                    _ = try MeetingRecord.filter(meetingIds.contains(Column("id"))).deleteAll(db)
+                }
+                for id in hierarchy.reversed().map(\.id) {
+                    _ = try ProjectRecord.deleteOne(db, key: id)
+                }
+            }
+        } catch let operationError {
+            if let audio {
+                try audio.cancel(after: operationError)
+            }
+            throw operationError
+        }
+        audio?.discard()
+    }
+}

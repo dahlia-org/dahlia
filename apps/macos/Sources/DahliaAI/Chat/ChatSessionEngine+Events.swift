@@ -58,12 +58,7 @@ package extension ChatSessionEngine {
             let text = PiChatSessionFiles.text(blocks, type: "text", key: "text")
             try countLearningIteration(turn.run, blocks: blocks)
             try history().appendRunResponse(turn.run, items: ChatHistoryCodec.assistantItems(message), text: text)
-            if !thinking.isEmpty { turn.broadcast.yield(.reasoningCompleted(itemID: itemID, text: thinking)) }
-            if !text.isEmpty { turn.broadcast.yield(.completed(itemID: itemID, text: text)) }
-            turn.broadcast.text = ""
-            turn.broadcast.reasoning = ""
-            turn.broadcast.itemID = nil
-            turn.broadcast.activity = nil
+            turn.broadcast.completeMessage(itemID: itemID, thinking: thinking, text: text)
             turn.lastError = message["stopReason"]?.stringValue == "error"
                 ? message["errorMessage"]?.stringValue ?? "" : nil
             turn.lastErrorProvider = message["provider"]?.stringValue

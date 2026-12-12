@@ -63,9 +63,17 @@ package extension ChatSessionEngine {
         }
     }
 
-    func detachReader(threadID: String, runID: UUID, readerID: UUID) {
+    internal func subscribe(to turn: inout Turn) -> ChatTurnBroadcast.Stream {
+        let threadID = turn.run.threadID
+        let runID = turn.id
+        return turn.broadcast.subscribe(turnID: turn.wireID) { [weak self] readerID in
+            Task { await self?.detachReader(threadID: threadID, runID: runID, readerID: readerID) }
+        }
+    }
+
+    private func detachReader(threadID: String, runID: UUID, readerID: UUID) {
         guard sessions[threadID]?.turn?.id == runID else { return }
-        sessions[threadID]?.turn?.broadcast.readers[readerID] = nil
+        sessions[threadID]?.turn?.broadcast.detach(readerID)
     }
 
     /// History and the partial message are captured without an actor suspension, so no event falls between them.
@@ -74,36 +82,9 @@ package extension ChatSessionEngine {
         let store = try history()
         let record = try store.thread(id: threadID, accountID: AppAccount.key)
         guard var turn = sessions[threadID]?.turn else { return nil }
-        let page = try store.messagePage(threadID: threadID)
-        let parent = try store.parentSummary(for: record)
-        let snapshot = ChatThread(
-            id: record.id,
-            title: record.title,
-            messages: page.messages,
-            model: record.model,
-            reasoningEffort: record.reasoningEffort,
-            approvalMethod: sessions[threadID]?.approvalMethod,
-            earlierMessagesCursor: page.earlierCursor, isReadOnly: record.scheduleID != nil || store.isRetiredBotThread(record.id),
-            parentThread: parent,
-            lastItemSeq: page.lastItemSeq,
-            intakeContext: store.intakeContext(record.id)
-        )
-        let id = UUID.v7()
-        let (stream, reader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
-        reader.yield(.started(turnID: turn.wireID))
-        if turn.broadcast.isCompacting { reader.yield(.compactionStarted) }
-        if let itemID = turn.broadcast.itemID {
-            if !turn.broadcast.reasoning.isEmpty { reader.yield(.reasoningDelta(itemID: itemID, summaryIndex: 0, text: turn.broadcast.reasoning)) }
-            if !turn.broadcast.text.isEmpty { reader.yield(.delta(itemID: itemID, text: turn.broadcast.text)) }
-        }
-        if let activity = turn.broadcast.activity { reader.yield(.toolActivity(activity)) }
-        for approval in turn.broadcast.approvals.values {
-            reader.yield(.approvalRequested(approval))
-        }
-        turn.broadcast.readers[id] = reader
+        let snapshot = try store.snapshot(of: record, approvalMethod: sessions[threadID]?.approvalMethod)
+        let stream = subscribe(to: &turn)
         sessions[threadID]?.turn = turn
-        let runID = turn.id
-        reader.onTermination = { [weak self] _ in Task { await self?.detachReader(threadID: threadID, runID: runID, readerID: id) } }
         return ChatTurnHandle(
             id: turn.id, events: stream, approvalMethod: sessions[threadID]?.approvalMethod,
             snapshot: snapshot, isCommand: turn.isCommand

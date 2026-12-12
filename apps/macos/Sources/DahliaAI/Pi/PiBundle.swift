@@ -103,7 +103,7 @@ package enum DahliaMCPBundle {
 package extension PiBundle {
     @concurrent
     static func isAvailable(preferences: PreferencesAccess) async -> Bool {
-        try (try? executableURL(defaults: preferences)) != nil
+        (try? executableURL(defaults: preferences)) != nil
     }
 
     @concurrent

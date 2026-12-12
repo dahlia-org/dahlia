@@ -933,6 +933,8 @@ import DahliaStorage
 
             #expect(await probe.actions.contains(.captureStart(.system)))
             #expect(!viewModel.isRecordingLifecycleBusy)
+            #expect(viewModel.activeRecordingSessionId == nil)
+            #expect(viewModel.activeTranscriptionMode == nil)
             #expect(viewModel.details.currentMeetingId == nil)
             #expect(viewModel.details.draftMeeting?.id == draftID)
             #expect(try await database.dbQueue.read { try MeetingRecord.fetchCount($0) } == 0)
@@ -1170,6 +1172,8 @@ import DahliaStorage
             await viewModel.startListening(dbQueue: database.dataStore, projectURL: nil, workspaceId: workspace.id, projectId: nil, workspaceURL: nil)
 
             #expect(viewModel.isListening)
+            #expect(viewModel.activeTranscriptionMode == .batch)
+            #expect(viewModel.activeRecordingSessionId != nil)
             #expect(!viewModel.isRecordingAudioSourceActive(.microphone))
             #expect(viewModel.errorMessage == [
                 L10n.recordingWithoutMicrophonePermission,
@@ -1177,6 +1181,8 @@ import DahliaStorage
             ].joined(separator: "\n"))
             viewModel.stopListening()
             #expect(await pollUntil { !viewModel.isRecordingLifecycleBusy })
+            #expect(viewModel.activeRecordingSessionId == nil)
+            #expect(viewModel.activeTranscriptionMode == nil)
         }
     }
 

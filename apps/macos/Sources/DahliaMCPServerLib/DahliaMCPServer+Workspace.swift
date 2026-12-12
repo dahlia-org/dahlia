@@ -26,19 +26,13 @@ extension DahliaMCPServer {
     }
 
     func executeTool(named name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
-        guard isAppInternal || !Self.slidesToolNames.contains(name) else { throw ParameterError("Unknown tool: \(name)") }
-        if name == "list_workspaces" {
-            try validate(arguments, allowedKeys: [])
-            return try toolResult(["workspaces": workspaces()])
-        }
-        if name == "get_meetings" { return try toolResult(getMeetings(arguments)) }
-        let definitions = Self.readOnlyToolDefinitions
-        guard let definition = definitions.first(where: { $0["name"]?.stringValue == name }) else {
+        guard isAppInternal || !MCPToolCatalog.slidesToolNames.contains(name) else { throw ParameterError("Unknown tool: \(name)") }
+        guard let definition = MCPToolCatalog.reads.first(where: { $0["name"]?.stringValue == name }) else {
             return try workspaceWrite(name: name, arguments: arguments)
         }
-        let schema = definition["inputSchema"]?.objectValue
-        let keys = (schema?["properties"]?.objectValue)?.keys.map(\.self) ?? []
-        try validate(arguments, allowedKeys: Set(keys + ["workspace_id"]))
+        try validate(arguments, for: definition)
+        if name == "list_workspaces" { return try toolResult(["workspaces": workspaces()]) }
+        if name == "get_meetings" { return try toolResult(getMeetings(arguments)) }
         if name == "get_screenshots" { _ = try boolean(arguments, key: "include_images") }
         var scopedArguments = arguments
         let requestedWorkspace = try optionalUUID(arguments, key: "workspace_id")
@@ -46,13 +40,13 @@ extension DahliaMCPServer {
         if let workspaceScope, let requestedWorkspace, workspaceScope != requestedWorkspace { throw MeetingAccessError.workspaceNotFound }
         if let id = requestedWorkspace ?? workspaceScope {
             guard try workspaces().contains(where: { $0.id == id }) else { throw MeetingAccessError.workspaceNotFound }
-            return try scopedRead(name: name, arguments: scopedArguments, workspaceID: id)
+            return try executeInWorkspace(name: name, arguments: scopedArguments, workspaceID: id)
         }
         if name == "get_screenshots" {
             return try readScreenshotsWithoutScope(arguments, scopedArguments: scopedArguments)
         }
         if let id = try entityWorkspace(name: name, arguments: arguments) {
-            return try scopedRead(name: name, arguments: scopedArguments, workspaceID: id)
+            return try executeInWorkspace(name: name, arguments: scopedArguments, workspaceID: id)
         }
         if name.hasPrefix("get_") { throw ParameterError("workspace_id is required for this tool") }
         guard arguments["cursor"] == nil else {
@@ -73,7 +67,6 @@ extension DahliaMCPServer {
     /// Each ID resolves to its own Workspace, so one call may span Workspaces. `workspace_id` or the configured scope
     /// narrows the call; IDs outside it are reported as not_found.
     private func getMeetings(_ arguments: [String: MCPValue]) throws -> MeetingBatch {
-        try validate(arguments, allowedKeys: ["meeting_ids", "summary_format", "workspace_id"])
         let requestedWorkspace = try optionalUUID(arguments, key: "workspace_id")
         if let workspaceScope, let requestedWorkspace, workspaceScope != requestedWorkspace { throw MeetingAccessError.workspaceNotFound }
         let structured = switch try string(arguments, key: "summary_format") ?? "markdown" {
@@ -124,13 +117,11 @@ extension DahliaMCPServer {
     }
 
     private func workspaceWrite(name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
-        guard let definition = Self.writeToolDefinitions.first(where: { $0["name"]?.stringValue == name }) else {
+        guard let definition = MCPToolCatalog.writes.first(where: { $0["name"]?.stringValue == name }) else {
             throw ParameterError("Unknown or disabled write tool")
         }
         guard store.allowsWrites else { throw MeetingAccessError.writeAccessRequired }
-        let schema = definition["inputSchema"]?.objectValue
-        let keys = (schema?["properties"]?.objectValue)?.keys.map(\.self) ?? []
-        try validate(arguments, allowedKeys: Set(keys + ["workspace_id"]))
+        try validate(arguments, for: definition)
         var target = try optionalUUID(arguments, key: "workspace_id") ?? workspaceScope
         if let workspaceScope, target != workspaceScope { throw MeetingAccessError.workspaceNotFound }
         let references: [String: WorkspaceEntity] = [
@@ -147,10 +138,10 @@ extension DahliaMCPServer {
         }
         var scopedArguments = arguments
         scopedArguments.removeValue(forKey: "workspace_id")
-        return try scopedRead(name: name, arguments: scopedArguments, workspaceID: target)
+        return try executeInWorkspace(name: name, arguments: scopedArguments, workspaceID: target)
     }
 
-    private func scopedRead(name: String, arguments: [String: MCPValue], workspaceID: UUID) throws -> [String: MCPValue] {
+    private func executeInWorkspace(name: String, arguments: [String: MCPValue], workspaceID: UUID) throws -> [String: MCPValue] {
         let server = DahliaMCPServer(store: store.scoped(to: workspaceID), isAppInternal: isAppInternal)
         server.transcriptWaitTimeout = transcriptWaitTimeout
         server.canvasPageURL = canvasPageURL
@@ -159,17 +150,11 @@ extension DahliaMCPServer {
     }
 
     var workspaceToolDefinitions: [[String: MCPValue]] {
-        let reads = (Self.readOnlyToolDefinitions + (store.allowsWrites ? Self.writeToolDefinitions : [])).filter { definition in
-            isAppInternal || !Self.slidesToolNames.contains(definition["name"]?.stringValue ?? "")
+        let tools = MCPToolCatalog.reads + (store.allowsWrites ? MCPToolCatalog.writes : [])
+        return tools.filter { definition in
+            isAppInternal || !MCPToolCatalog.slidesToolNames.contains(definition["name"]?.stringValue ?? "")
         }.map { definition in
             var definition = definition
-            var schema = definition["inputSchema"]?.objectValue ?? [:]
-            var properties = schema["properties"]?.objectValue ?? [:]
-            var workspaceSchema = Self.idSchema(.workspace).objectValue ?? [:]
-            workspaceSchema["description"] = "Workspace scope. Required for new records unless a parent ID identifies the Workspace. Cannot widen the configured scope."
-            properties["workspace_id"] = .object(workspaceSchema)
-            schema["properties"] = .object(properties)
-            definition["inputSchema"] = .object(schema)
             if workspaceScope == nil, (definition["annotations"]?.objectValue)?["readOnlyHint"]?.boolValue == true,
                (definition["name"]?.stringValue)?.hasPrefix("get_") != true {
                 // Cross-Workspace query results wrap each original result, including its own cursors and errors.
@@ -177,19 +162,13 @@ extension DahliaMCPServer {
             }
             return definition
         }
-        return [[
-            "name": "list_workspaces",
-            "description": "List local workspaces added to this Mac within the configured scope.",
-            "inputSchema": ["type": "object", "properties": [:], "additionalProperties": false],
-            "annotations": ["readOnlyHint": true],
-        ]] + reads
     }
 
     private func readAcrossWorkspaces(name: String, scopedArguments: [String: MCPValue]) throws -> [String: MCPValue] {
         var groups: [[String: MCPValue]] = []
         for workspace in try workspaces() {
             do {
-                let result = try scopedRead(name: name, arguments: scopedArguments, workspaceID: workspace.id)
+                let result = try executeInWorkspace(name: name, arguments: scopedArguments, workspaceID: workspace.id)
                 groups.append([
                     "workspace_id": MCPValue(workspace.id.uuidString.lowercased()),
                     "workspace_name": MCPValue(workspace.name),
@@ -209,18 +188,13 @@ extension DahliaMCPServer {
                 ])
             }
         }
-        let object: [String: MCPValue] = ["workspaces": MCPValue(groups)]
-        return try [
-            "content": [["type": "text", "text": MCPValue(String(decoding: MCPValue.object(object).data(), as: UTF8.self))]],
-            "structuredContent": MCPValue(object),
-            "isError": false,
-        ]
+        return try structuredResult(["workspaces": MCPValue(groups)])
     }
 
     private func validatedMeetingIDs(_ arguments: [String: MCPValue]) throws -> [String] {
-        guard let ids = arguments["meeting_ids"]?.arrayValue, (1 ... Self.maximumMeetingCount).contains(ids.count),
+        guard let ids = arguments["meeting_ids"]?.arrayValue, (1 ... MCPToolCatalog.maximumMeetingCount).contains(ids.count),
               case let rawIDs = ids.compactMap(\.stringValue), rawIDs.count == ids.count else {
-            throw ParameterError("meeting_ids must be an array of 1 to \(Self.maximumMeetingCount) meeting TypeID strings")
+            throw ParameterError("meeting_ids must be an array of 1 to \(MCPToolCatalog.maximumMeetingCount) meeting TypeID strings")
         }
         guard Set(rawIDs).count == rawIDs.count else { throw ParameterError("meeting_ids must not contain duplicates") }
         return rawIDs
@@ -257,7 +231,7 @@ extension DahliaMCPServer {
                 images: []
             )
         }
-        return try scopedRead(name: "get_screenshots", arguments: scopedArguments, workspaceID: id)
+        return try executeInWorkspace(name: "get_screenshots", arguments: scopedArguments, workspaceID: id)
     }
 
 }

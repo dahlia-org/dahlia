@@ -49,13 +49,13 @@ package final class MainSidebarAccountMenuCoordinator: NSObject {
         guard let button else { return }
 
         self.navigation.reset()
-        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) {
+        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) { [weak self, navigation] in
             MainSidebarAccountRootMenuView(
-                navigation: self.navigation,
-                onShowAppearance: { [weak self] in self?.presentAppearanceMenu(anchorMinY: $0) },
-                onShowLanguages: { [weak self] in self?.presentLanguageMenu(anchorMinY: $0) },
-                onDismissSubmenu: { [weak self] in self?.closeSubmenu() },
-                onOpenSettings: { [weak self] in self?.openSettings() }
+                navigation: navigation,
+                onShowAppearance: { self?.presentAppearanceMenu(anchorMinY: $0) },
+                onShowLanguages: { self?.presentLanguageMenu(anchorMinY: $0) },
+                onDismissSubmenu: { self?.closeSubmenu() },
+                onOpenSettings: { self?.openSettings() }
             )
         }
         let panel = makePanel(content: content)
@@ -66,20 +66,20 @@ package final class MainSidebarAccountMenuCoordinator: NSObject {
     }
 
     private func presentLanguageMenu(anchorMinY: CGFloat? = nil) {
-        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) {
+        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) { [weak self, navigation] in
             MainSidebarAccountLanguageMenuView(
-                navigation: self.navigation,
-                onSelectLanguage: { [weak self] in self?.dismissMenu() }
+                navigation: navigation,
+                onSelectLanguage: { self?.dismissMenu() }
             )
         }
         presentSubmenu(content, menu: .languages, anchorMinY: anchorMinY)
     }
 
     private func presentAppearanceMenu(anchorMinY: CGFloat? = nil) {
-        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) {
+        let content = MainSidebarAccountMenuPanel(width: MainSidebarAccountMenuLayout.menuWidth) { [weak self, navigation] in
             MainSidebarAccountAppearanceMenuView(
-                navigation: self.navigation,
-                onSelectAppearance: { [weak self] in self?.dismissMenu() }
+                navigation: navigation,
+                onSelectAppearance: { self?.dismissMenu() }
             )
         }
         presentSubmenu(content, menu: .appearance, anchorMinY: anchorMinY)

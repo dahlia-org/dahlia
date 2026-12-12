@@ -52,7 +52,6 @@ package final class RecordingStore {
     package var isPreparingAnalyzer = false
     /// Locale changes re-prepare only an analyzer the app asked for; other instances (tests) stay idle.
     package var hasRequestedAnalyzer = false
-    package var activeTranscriptionMode: TranscriptionMode?
     package var failedPersistenceMeetingId: UUID?
     /// Error banners keyed by the Meeting they concern, so each shows only on that Meeting; the `nil` key holds errors that concern no Meeting.
     package var errorMessages: [UUID?: String] = [:]
@@ -183,7 +182,8 @@ package final class RecordingStore {
     package var activeTranscriptionPlan: TranscriptionSessionPlan?
     /// Whether this recording saves confirmed speech while it records, which a live Canvas needs.
     package var savesSpeechWhileRecording: Bool { activeTranscriptionPlan?.persistsRealtimeTranscript == true }
-    package var activeRecordingSessionId: UUID?
+    package var activeTranscriptionMode: TranscriptionMode? { activeTranscriptionPlan?.finalMode }
+    package var activeRecordingSessionId: UUID? { activeTranscriptionPlan == nil ? nil : recordingLifecycle.sessionId }
     package var recordingLifecycle: RecordingLifecycle = .idle {
         didSet { updateCanBeginRecording() }
     }
@@ -217,10 +217,6 @@ package final class RecordingStore {
     package var pendingRealtimeRecognitionFailure: (source: RecordingAudioSource?, message: String)?
     /// Non-fatal warnings raised while starting, shown together once recording starts.
     package var pendingStartWarnings: [String] = []
-    package var startingMicrophoneSelection: MicrophoneSelection?
-    package var startingSystemAudioEnabled: Bool?
-    package var startingTranscriptionLocaleIdentifier: String?
-    package var startingLiveSubtitleLocaleIdentifier: String?
     package let settings: AppSettings
     package let liveCanvas: LiveCanvasCoordinator
     package var settingsObservation: MainActorObservation<RecordingSettingsSnapshot>?

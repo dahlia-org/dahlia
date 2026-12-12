@@ -181,7 +181,7 @@ package actor AudioProcessActivityMonitor {
 }
 
 private extension AudioProcessActivityMonitor {
-    package var shouldMonitorCoreAudio: Bool {
+    var shouldMonitorCoreAudio: Bool {
         debugMonitoring || !runningInputObservers.isEmpty
     }
 

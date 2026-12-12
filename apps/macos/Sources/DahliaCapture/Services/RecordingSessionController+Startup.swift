@@ -4,7 +4,7 @@ import DahliaFoundation
 import Foundation
 
 package extension RecordingSessionController {
-    package func startPreparedSource(
+    func startPreparedSource(
         _ preparedSource: PreparedSource,
         locale: Locale,
         snapshot: Snapshot
@@ -44,37 +44,15 @@ package extension RecordingSessionController {
             runtimeID: runtimeID,
             sessionId: snapshot.sessionId
         )
-        let capture = captureFactory.makeSession(
-            for: pipeline,
-            onWarning: captureWarningHandler(
-                source: configuration.source,
-                runtimeID: runtimeID,
-                sessionId: snapshot.sessionId
-            ),
-            onUnexpectedStop: captureFailureHandler(
-                source: configuration.source,
-                runtimeID: runtimeID,
-                sessionId: snapshot.sessionId
-            )
-        )
-        sourceRuntimes[configuration.source] = SourceRuntime(
+        let capture = makeCaptureSession(for: pipeline, runtimeID: runtimeID, sessionId: snapshot.sessionId)
+        let runtime = SourceRuntime(
             id: runtimeID,
             pipeline: pipeline,
             capture: capture,
             recognition: recognition,
             batchRangeOrigin: batchRangeOrigin
         )
-        attachAudioLevelMeter(
-            to: pipeline,
-            runtimeID: runtimeID,
-            sessionId: snapshot.sessionId
-        )
-        try await capture.start()
-        try requireCurrentSourceRuntime(
-            source: configuration.source,
-            runtimeID: runtimeID,
-            sessionId: snapshot.sessionId
-        )
+        try await startSourceRuntime(runtime, sessionId: snapshot.sessionId)
     }
 
     private func attachInitialBatchRange(

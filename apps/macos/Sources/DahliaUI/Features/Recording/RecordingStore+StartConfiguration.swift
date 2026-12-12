@@ -39,11 +39,13 @@ extension RecordingStore {
     }
 
     func markRecordingStarting(_ recordingSessionId: UUID) {
-        startingMicrophoneSelection = microphoneSelection
-        startingSystemAudioEnabled = isSystemAudioEnabled
-        startingTranscriptionLocaleIdentifier = transcriptionLocale
-        startingLiveSubtitleLocaleIdentifier = liveSubtitleLocale
-        recordingLifecycle = .starting(recordingSessionId)
+        recordingLifecycle = .starting(.init(
+            sessionId: recordingSessionId,
+            microphoneSelection: microphoneSelection,
+            systemAudioEnabled: isSystemAudioEnabled,
+            transcriptionLocale: transcriptionLocale,
+            liveSubtitleLocale: liveSubtitleLocale
+        ))
         activeRecordingTelemetryContext = nil
         pendingRealtimeRecognitionFailure = nil
         pendingStartWarnings = []
@@ -57,7 +59,7 @@ extension RecordingStore {
         guard let workspace = try await WorkspaceReadStore(database: database).workspace(id: workspaceId) else {
             throw SummaryWorkflowPreparationError.meetingUnavailable
         }
-        var transcriptionPlan = TranscriptionSessionPlan(
+        let transcriptionPlan = TranscriptionSessionPlan(
             finalMode: TranscriptionMode.batch,
             liveSubtitlesEnabled: settings.liveSubtitleOverlayEnabled,
             // A live Canvas reads the speech this saves while recording.
@@ -68,17 +70,12 @@ extension RecordingStore {
         let finalTranscriptionLocale = Locale(identifier: Self.resolvedSupportedLocaleIdentifier(
             preferredIdentifier: settings.transcriptionLocale, supportedLocales: supportedLocales
         ))
-        let liveRecognitionLocale = resolvedLiveRecognitionLocale(mode: TranscriptionMode.batch)
+        let liveRecognitionLocale = resolvedLiveRecognitionLocale(mode: transcriptionPlan.finalMode)
         prepareActiveTranscriptionPlan(transcriptionPlan, sessionID: sessionId)
         let processing = processingSnapshot(
             workspace: workspace, plan: transcriptionPlan, locale: finalTranscriptionLocale
         )
         let batchSampleRate = batchRecordingSampleRate(for: transcriptionPlan)
-        transcriptionPlan = try await reconcileStartingPlan(
-            transcriptionPlan,
-            recordingSessionId: sessionId
-        )
-        activeTranscriptionPlan = transcriptionPlan
         try ensureSessionIsActive(sessionId)
 
         return StartingTranscriptionConfiguration(

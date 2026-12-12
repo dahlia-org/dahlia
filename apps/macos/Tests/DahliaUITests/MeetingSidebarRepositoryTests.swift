@@ -578,6 +578,38 @@ import Synchronization
         }
 
         @Test
+        func chronologicalSearchContinuesAcrossEqualDatesWithinTheProjectHierarchy() async throws {
+            let fixture = try MeetingSidebarRepositoryFixture()
+            let date = Date(timeIntervalSince1970: 1_800_000_000)
+            let root = try await fixture.manager.dbQueue.write { db in
+                let root = try fixture.insertProject(name: "Root", in: db)
+                let child = try fixture.insertProject(name: "Child", parentID: root, in: db)
+                _ = try fixture.insertMeeting(name: "A", projectId: child, createdAt: date, in: db)
+                _ = try fixture.insertMeeting(name: "B", projectId: root, createdAt: date, in: db)
+                _ = try fixture.insertMeeting(name: "Other", createdAt: date, in: db)
+                return root
+            }
+            let criteria = MeetingSearchCriteria(projectIDs: [root], startDate: date)
+            let first = try await SearchQueryService.searchMeetingSidebarPage(
+                workspaceId: fixture.workspace.id, criteria: criteria, limit: 1, dbQueue: fixture.manager.dbQueue
+            )
+            let cursor = try #require(first.nextCursor)
+            let second = try await SearchQueryService.searchMeetingSidebarPage(
+                workspaceId: fixture.workspace.id, criteria: criteria, after: cursor, limit: 1, dbQueue: fixture.manager.dbQueue
+            )
+
+            #expect(first.hasMore)
+            #expect(!second.hasMore)
+            #expect(second.nextCursor != nil)
+            let items = first.items + second.items
+            #expect(items.count == 2)
+            #expect(Set(items.map(\.meetingName)) == ["A", "B"])
+            #expect(Set(items.compactMap(\.projectName)) == ["Root", "Root/Child"])
+            #expect(items.map(\.id) == items.map(\.id).sorted { $0.uuidString > $1.uuidString })
+            #expect((first.groups + second.groups).flatMap(\.meetings) == items)
+        }
+
+        @Test
         func capsProjectHierarchyMeetingPage() throws {
             let fixture = try MeetingSidebarRepositoryFixture()
             let projectID = try fixture.manager.dbQueue.write { db in

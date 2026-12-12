@@ -68,27 +68,6 @@ package extension SidebarViewModel {
     }
 
     @discardableResult
-    func moveMeeting(id: UUID, toProjectId: UUID?) async -> Bool {
-        guard canEditCurrentWorkspace, let projectWorkspaceService else { return false }
-        let workspaceID = currentWorkspace?.id
-        do {
-            try await projectWorkspaceService.moveMeeting(id: id, toProjectId: toProjectId)
-            guard currentWorkspace?.id == workspaceID else { return false }
-            let projectName = toProjectId.flatMap { projectId in
-                allProjectItems.first(where: { $0.projectId == projectId })?.projectName
-            }
-            updateCachedMeetingProject(id: id, projectId: toProjectId, projectName: projectName)
-            restartCurrentMeetingSearch()
-            lastError = nil
-            return true
-        } catch {
-            guard currentWorkspace?.id == workspaceID else { return false }
-            lastError = error.localizedDescription
-            return false
-        }
-    }
-
-    @discardableResult
     func moveMeetings(ids: Set<UUID>, toProjectId: UUID?) async -> Bool {
         guard canEditCurrentWorkspace, let projectWorkspaceService, !ids.isEmpty else { return false }
         let workspaceID = currentWorkspace?.id

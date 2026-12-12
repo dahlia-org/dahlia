@@ -114,8 +114,7 @@ package extension RecordingStore {
         recordingSessionId: UUID
     ) {
         guard activeRecordingSessionId == recordingSessionId,
-              recordingLifecycle == .starting(recordingSessionId) ||
-              recordingLifecycle == .recording(recordingSessionId) else { return }
+              isSessionActive(recordingSessionId) else { return }
         recordingAudioLevelStore.update(source: source, level: level)
     }
 
@@ -144,14 +143,14 @@ package extension RecordingStore {
         let captionStoreWasActive = liveCaptionStore.activeSessionId == recordingSessionId
 
         switch recordingLifecycle {
-        case let .starting(sessionId) where sessionId == recordingSessionId:
+        case .starting:
             plan.liveSubtitlesEnabled = isEnabled
             activeTranscriptionPlan = plan
             if isEnabled {
                 liveCaptionStore.start(sessionId: recordingSessionId)
             }
             return
-        case let .recording(sessionId) where sessionId == recordingSessionId:
+        case .recording:
             break
         default:
             return
@@ -206,31 +205,21 @@ package extension RecordingStore {
         }
     }
 
-    func reconcileStartingPlan(
-        _ initialPlan: TranscriptionSessionPlan,
-        recordingSessionId: UUID
-    ) async throws -> TranscriptionSessionPlan {
-        var plan = initialPlan
-        while recordingLifecycle == .starting(recordingSessionId) {
-            let desiredSubtitles = activeTranscriptionPlan?.liveSubtitlesEnabled
-                ?? settings.liveSubtitleOverlayEnabled
-            guard plan.liveSubtitlesEnabled != desiredSubtitles else { return plan }
-
-            try ensureSessionIsActive(recordingSessionId)
-            guard activeTranscriptionPlan?.liveSubtitlesEnabled == desiredSubtitles else { continue }
-
-            plan.liveSubtitlesEnabled = desiredSubtitles
-            return plan
-        }
-        throw CancellationError()
+    internal func clearRecordingSession() {
+        activeTranscriptionPlan = nil
+        activeRecordingTelemetryContext = nil
+        setActiveControllerSources([])
+        pendingRealtimeRecognitionFailure = nil
+        pendingStartWarnings = []
+        liveCaptionStore.clear()
     }
 
     func reconcileStartingLiveConfiguration(
         _ initialPlan: TranscriptionSessionPlan,
         recordingSessionId: UUID
-    ) async throws -> TranscriptionSessionPlan {
+    ) async throws {
         var appliedPlan = initialPlan
-        while recordingLifecycle == .starting(recordingSessionId) {
+        while recordingLifecycle.start?.sessionId == recordingSessionId {
             guard let latestPlan = activeTranscriptionPlan else { throw CancellationError() }
             if appliedPlan.liveSubtitlesEnabled != latestPlan.liveSubtitlesEnabled {
                 let locale = appliedLiveRecognitionLocale()
@@ -245,7 +234,7 @@ package extension RecordingStore {
             guard activeTranscriptionPlan?.liveSubtitlesEnabled == latestPlan.liveSubtitlesEnabled else {
                 continue
             }
-            return latestPlan
+            return
         }
         throw CancellationError()
     }
@@ -285,11 +274,6 @@ package extension RecordingStore {
     }
 
     func isSessionActive(_ recordingSessionId: UUID) -> Bool {
-        switch recordingLifecycle {
-        case let .starting(sessionId), let .recording(sessionId):
-            sessionId == recordingSessionId
-        case .idle, .stopping:
-            false
-        }
+        recordingLifecycle.start?.sessionId == recordingSessionId || recordingLifecycle == .recording(recordingSessionId)
     }
 }

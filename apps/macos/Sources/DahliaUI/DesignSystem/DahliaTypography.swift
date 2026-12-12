@@ -71,20 +71,6 @@ package struct DahliaFixedSymbolLabelStyle: LabelStyle {
     package init() {}
 }
 
-package struct DahliaFixedSymbolTitleAndIconLabelStyle: LabelStyle {
-    package func makeBody(configuration: Configuration) -> some View {
-        Label {
-            configuration.title
-        } icon: {
-            configuration.icon
-                .dahliaFixedSymbol()
-        }
-        .labelStyle(.titleAndIcon)
-    }
-
-    package init() {}
-}
-
 package extension View {
     func dahliaAppearance() -> some View {
         modifier(DahliaAppearanceModifier())
