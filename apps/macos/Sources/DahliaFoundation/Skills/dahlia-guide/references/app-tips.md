@@ -389,22 +389,34 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 
 Help > Chat and agent differences / チャットとエージェントの違い shows this in the app.
 
-Templates / テンプレート in the New agent card or the empty Agents card opens Agent templates / エージェントのテンプレート:
-the templates on the left, the chosen one's description, worker tools, and `SOUL.md` on the right, with
-Use template / テンプレートを使う. The Supervisor template manages workers' chat threads on the user's behalf: it starts work, follows progress,
+Templates / テンプレート in the New agent card or the empty Agents card opens Agent templates / エージェントのテンプレート.
+Select a template on the left to see its description, event sources, worker tools, and `SOUL.md` on the right.
+Use template / テンプレートを使う opens a New agent card above the gallery. This card hides the Templates button
+and shows read-only badges for the template's event sources (if any) and worker tools. Use ×, Escape, or a click outside
+to return to the same selection. Closing the gallery restores any draft you opened it from.
+You can edit the name, avatar, and instructions. Creating the agent applies the template's sources and tool permissions.
+A blank agent shows no badges and starts with no sources or tool restrictions. After creation, use the agent's settings
+to change worker tools or edit, disable, or delete sources. Existing agents keep their settings.
+The Supervisor template manages workers' chat threads on the user's behalf. It starts work, follows progress,
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
-The Meeting Prep template briefs the user before each meeting, as an inbox item, on what earlier Dahlia meetings
-decided and left open; it needs a Calendar event source with Before meetings / 会議の前に知らせる on, added in the agent's
-settings under Event Sources / イベントソース. The Action Item Tracker template collects action items from meeting
+Meeting Prep includes a Calendar source with Before meetings / 会議の前に知らせる set to 24 hours. It briefs the user
+in the inbox on what earlier Dahlia meetings decided and left open.
+Meeting Follow-up includes a Meetings source with Meeting end enabled. It uses the summary or confirmed transcript
+to report decisions, next steps, agreed owners and deadlines, and a draft message in the inbox. It sends nothing.
+If the summary cannot be tied to just that recording, it reads the transcript between the start and end offsets
+in the event, even if another recording was added later. If text is still unavailable after a day, it reports that once.
+Meeting Follow-up passes the end event ID to `item_create` as `meeting_event_id`. Saving the report also closes
+all end signals for that recording in this agent's inbox. Retrying a handled event cannot create a second report.
+The Action Item Tracker template collects action items from meeting
 summaries into `action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
 user asks it to make directly in conversation (an inbox answer cannot create a schedule). Meetings still recording
 or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
-previously pending meetings per check, rotating the saved queue so older ones are revisited. Both templates close
+previously pending meetings per check, rotating the saved queue so older ones are revisited. All three meeting templates close
 their triggering event after successful local handling, including a check with nothing to report; failed work
 stays retryable. Tracker saves any undelivered report with its scan state and retries that report before a new
 scan, retaining its Item ID through event acknowledgement so advancing the checkpoint does not lose a notification.
 Only the Item ID saved with that report counts as delivery evidence; matching titles never do. If creation succeeded
-but its ID was not saved, retry can produce a duplicate notification. Both send nothing and change no calendar; the Tracker writes
+but its ID was not saved, retry can produce a duplicate notification. These templates send nothing and leave calendars unchanged. Tracker writes
 its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
 In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
@@ -432,9 +444,8 @@ connector, `mcp__slack__post_*` for some of its tools). The switches (Change fil
 コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove
 their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
 matches stay available. With any tool denied, workers also cannot launch or message other threads,
-or start Omnigent sessions. Set it on the second page of the New agent card (the Worker
-tools / ワーカーのツール row) or later in the agent's right-panel settings, where Workers / ワーカー shows a summary and Edit / 編集 opens the same
-card; it applies to workers that start afterwards.
+or start Omnigent sessions. After creating the agent, open Settings in its right panel. Under Workers / ワーカー, choose
+Edit / 編集 beside the Worker tools / ワーカーのツール summary. Changes apply to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 
 Agents and chats can also read calendar events, invitation status, and when the user is busy, from the
@@ -447,6 +458,14 @@ the thread's approval method. Google calendars are read-only. To let Dahlia chan
 answer its invitations, add that Google account to Apple Calendar and turn on Apple Calendar in Dahlia's calendar
 settings. For recurring invitations, Dahlia replies to one occurrence. If a calendar requires a reply for the whole
 series, answer it in Calendar.
+
+Calendar and meeting sources default to the names `Calendar` and `Meeting` in every language, including
+when a template adds them. You can rename each source in Advanced / 詳細設定.
+In an agent's settings, add Meetings / ミーティング under Event Sources / イベントソース to receive Meeting start /
+ミーティングの開始, Meeting end / ミーティングの終了 (the default), or both. These mark the actual start of recording
+on this Mac and the successful save at the end, including a successful retry. Each added recording has its own
+signals. Automatic turns wait until recording ends, even for start signals. The end signal can precede the
+transcript or summary. A disabled source or paused automation skips new signals. There is no backfill.
 
 An agent's Calendar event source creates a signal only when its daily, weekly, or before-meeting time arrives,
 with the time it was recorded; it does not reserve future events in the inbox. Daily and weekly signals list
@@ -487,7 +506,7 @@ and the agent learns of a change at its next turn. Editing SOUL.md does not chan
 
 | | Chat and workers | Agent | Intake |
 | --- | --- | --- | --- |
-| Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per source, while the app is open |
+| Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per MCP source, while the app is open |
 | Commands and files | Working folder, read, write, run commands (workers: unless denied in Worker tools) | Only its home, no commands | None |
 | Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None |
 | Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only |
@@ -498,7 +517,7 @@ and the agent learns of a change at its next turn. Editing SOUL.md does not chan
 | Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None |
 | Writes to other services | Follow the approval mode | Never | Never |
 
-Each event source's intake runs in one read-only thread, `intake-<source name>`; open it with the history icon button
+Only MCP event sources use intake. Each runs in one read-only thread, `intake-<source name>`; open it with the history icon button
 to the left of the source's toggle in the agent's settings. The borderless icon highlights its background on hover and
 aligns vertically with the toggle. Its accessibility label is Intake thread / 取り込みのスレッド. Its header is Agents / <agent name> / <intake icon> Intake: <source name>,
 using the same depth as a subagent thread. Click the agent avatar or name to open that agent’s current conversation and panel. Hover over it to open the agent list and switch to another agent, as with meeting breadcrumbs. The agent conversation’s header supports the same switcher. The visible Intake label identifies its purpose without a tooltip. Every run starts a fresh Pi session there, so it never sees earlier runs.

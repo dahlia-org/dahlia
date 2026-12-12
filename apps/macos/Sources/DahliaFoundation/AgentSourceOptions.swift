@@ -19,6 +19,9 @@ package struct AgentSourceOptions: Codable, Equatable, Sendable {
     package var weekday: Int?
     /// Calendar: only meetings the user accepted, organizes, or has alone.
     package var acceptedOnly: Bool?
+    /// Dahlia meetings: signals from a recording session on this Mac.
+    package var meetingStarted: Bool?
+    package var meetingEnded: Bool?
 
     package init(
         addressedOnly: Bool? = nil,
@@ -28,7 +31,9 @@ package struct AgentSourceOptions: Codable, Equatable, Sendable {
         excludeChannels: [String]? = nil,
         weeklyAt: String? = nil,
         weekday: Int? = nil,
-        acceptedOnly: Bool? = nil
+        acceptedOnly: Bool? = nil,
+        meetingStarted: Bool? = nil,
+        meetingEnded: Bool? = nil
     ) {
         self.addressedOnly = addressedOnly
         self.allowedDomains = allowedDomains
@@ -38,5 +43,7 @@ package struct AgentSourceOptions: Codable, Equatable, Sendable {
         self.weeklyAt = weeklyAt
         self.weekday = weekday
         self.acceptedOnly = acceptedOnly
+        self.meetingStarted = meetingStarted
+        self.meetingEnded = meetingEnded
     }
 }

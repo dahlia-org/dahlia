@@ -105,18 +105,27 @@ import GRDB
             )
             store.upsertRecordingSession(RecordingSessionTimeline(from: service.recordingSession))
             viewModel.store = store
+            let agent = AgentRecord(
+                id: UUID.v7().uuidString, name: "Test", directory: "test", avatar: "mascot:E1", color: "#b3dbf4", createdAt: .now, updatedAt: .now
+            )
+            let db = fixture.database.dataStore
+            try await AgentDirectoryStore(database: db).insert(agent, sources: [.meetings(start: false, end: true)])
+            viewModel.meetingEvents.started(service, dbQueue: db)
             viewModel.setFailedPersistenceServiceForTesting(service)
 
             let failureMessage = await viewModel.prepareForTermination()
             #expect(failureMessage != nil)
             #expect(failureMessage == viewModel.errorMessages[service.meetingId])
             #expect(store.recordingSessions.first?.endedAt == nil)
+            await viewModel.meetingEvents.pending?.value
+            #expect(try await db.read { try AgentEventRecord.fetchCount($0) } == 0)
             viewModel.store = TranscriptStore()
 
             try await fixture.database.dbQueue.write { db in
                 try db.execute(sql: "DROP TRIGGER fail_termination_persistence")
             }
             #expect(await viewModel.prepareForTermination() == nil)
+            #expect(try await db.read { try AgentEventRecord.fetchCount($0) } == 1)
             #expect(store.recordingSessions.first?.endedAt != nil)
             #expect(viewModel.store.recordingSessions.isEmpty)
         }

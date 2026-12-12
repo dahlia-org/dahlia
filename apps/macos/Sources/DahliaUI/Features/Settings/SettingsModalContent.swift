@@ -63,7 +63,7 @@ private struct AgentWorkerToolsModal: View {
     package var body: some View {
         ZStack {
             DahliaModalBackdrop(action: onClose)
-            AgentWorkerToolsCard(isDisabled: false, onClose: onClose, onDone: onClose) {
+            AgentWorkerToolsCard(onClose: onClose) {
                 AgentWorkerToolsSettings(model: model, agentID: agentID)
             }
         }

@@ -233,8 +233,8 @@ package extension ContentView {
             }
             .overlay {
                 if botPanel.draft != nil { DahliaBotSourceEditor(model: botPanel) }
-                if agents.draft != nil { AgentEditorView(model: agents, onCreated: { openBotThread($0) }) }
             }
+            .agentEditor(model: agents) { openBotThread($0) }
             .confirmationDialog(
                 L10n.agentDeleteConfirmation(agents.pendingDeletion?.name ?? ""),
                 isPresented: Binding(get: { agents.pendingDeletion != nil }, set: { if !$0 { agents.pendingDeletion = nil } }),

@@ -1,15 +1,6 @@
-import AppKit
-import CoreAudio
-import CoreMedia
-import DahliaAI
-import DahliaCapture
-import DahliaDomain
 import DahliaFoundation
 import DahliaRecordingWorkflow
-import Observation
-import Speech
-import SwiftUI
-import UniformTypeIdentifiers
+import Foundation
 
 package extension RecordingStore {
     func stopSummaryWorkForTermination() async {
@@ -34,6 +25,7 @@ package extension RecordingStore {
             isTerminationRequested = false
             return errorMessages[failedPersistenceMeetingId] ?? L10n.recordingPersistenceRetryFailed
         }
+        await meetingEvents.pending?.value
         do {
             try await batch.batchTranscriptionCoordinator?.shutdown()
             return nil

@@ -23,7 +23,9 @@ package enum AgentPrompts {
         thread_send.
         - When Dahlia says new events are waiting, call inbox_read and decide on every event: hand it to a new thread \
         (thread_launch with its event_ids) or to the open task it belongs to (thread_send with its event_ids), or close \
-        it (event_close) when it needs nothing. Events you hand over reach the thread as data, with their text. Read \
+        it (event_close) when it needs nothing. For a meeting.ended follow-up report, pass its event ID as \
+        meeting_event_id to item_create so the report and event closure commit together. \
+        Events you hand over reach the thread as data, with their text. Read \
         every event, its note and reference, and the open tasks before you act.
         - When a task needs nothing more, finish it with task_finish: its thread moves out of the user's chat list to \
         Settled. A thread that stopped is not a finished task: it may wait for the user or for an answer.

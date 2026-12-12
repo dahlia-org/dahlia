@@ -15,7 +15,13 @@ package extension AgentOrchestrator {
 
     /// `soul` becomes the agent's first `SOUL.md`; `workerDeniedTools` are the `AgentWorkerTools` patterns its workers go without.
     func createAgent(
-        name: String, avatar: String, color: String, soul: String, workerDeniedTools: [String] = [], now: Date = .now
+        name: String,
+        avatar: String,
+        color: String,
+        soul: String,
+        workerDeniedTools: [String] = [],
+        sources: [AgentSourcePreset] = [],
+        now: Date = .now
     ) async throws -> AgentRecord {
         let name = try Self.agentName(name)
         guard runtime.isValidAgentAvatar(avatar: avatar, color: color) else { throw PiRuntimeError.invalidProtocolResponse }
@@ -32,7 +38,7 @@ package extension AgentOrchestrator {
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
         try await initializeAgentHome(home, agent, soul)
         do {
-            try await agentStore().insert(agent)
+            try await agentStore().insert(agent, sources: sources)
             return agent
         } catch {
             try? FileManager.default.removeItem(at: home)

@@ -31,6 +31,11 @@ package struct DahliaBotSourceEditor: View {
                             }
                             .buttonStyle(.dahlia(draft.wrappedValue.kind == "calendar" ? .primary : .secondary))
                             .accessibilityAddTraits(draft.wrappedValue.kind == "calendar" ? .isSelected : [])
+                            Button { model.chooseMeetings() } label: {
+                                Label(L10n.meetings, systemImage: "waveform").frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.dahlia(draft.wrappedValue.kind == "meeting" ? .primary : .secondary))
+                            .accessibilityAddTraits(draft.wrappedValue.kind == "meeting" ? .isSelected : [])
                             ForEach(model.serverGroups, id: \.self) { group in
                                 let selected = draft.wrappedValue.kind == "mcp" && group.contains(draft.wrappedValue.server)
                                 Button { if !selected, let first = group.first { model.choose(server: first) } } label: {
@@ -42,6 +47,8 @@ package struct DahliaBotSourceEditor: View {
                         }
                     } else if draft.wrappedValue.kind == "calendar" {
                         Label(L10n.agentCalendarSource, systemImage: "calendar")
+                    } else if draft.wrappedValue.kind == "meeting" {
+                        Label(L10n.meetings, systemImage: "waveform")
                     } else {
                         // Its events belong to this server, so an existing source keeps it.
                         serverLabel(draft.wrappedValue.server)
@@ -50,6 +57,16 @@ package struct DahliaBotSourceEditor: View {
                 Form {
                     if draft.wrappedValue.kind == "calendar" {
                         calendarSections(draft)
+                    } else if draft.wrappedValue.kind == "meeting" {
+                        Section {
+                            Toggle(L10n.agentMeetingStart, isOn: draft.meetingStarted)
+                            Toggle(L10n.agentMeetingEnd, isOn: draft.meetingEnded)
+                            if draft.wrappedValue.needsMeetingEvent {
+                                Text(L10n.agentMeetingChooseEvent).font(.dahliaSecondary).foregroundStyle(.red)
+                            }
+                        } footer: {
+                            Text(L10n.agentMeetingHelp).font(.dahliaSecondary)
+                        }
                     } else {
                         Section {
                             if let sourceID = draft.wrappedValue.id {
@@ -75,10 +92,9 @@ package struct DahliaBotSourceEditor: View {
                             TextField(
                                 L10n.name,
                                 text: draft.name,
-                                prompt: Text(draft.wrappedValue.kind == "calendar" ? DahliaBotPanelModel.calendarName : model
-                                    .displayName(draft.wrappedValue.server))
+                                prompt: Text(model.defaultName(draft.wrappedValue))
                             )
-                            if draft.wrappedValue.kind != "calendar", draft.wrappedValue.service.isEmpty {
+                            if draft.wrappedValue.kind == "mcp", draft.wrappedValue.service.isEmpty {
                                 TextField(
                                     L10n.agentAlwaysOnAllowedSenders,
                                     text: draft.allowedSenders,
@@ -86,9 +102,7 @@ package struct DahliaBotSourceEditor: View {
                                 )
                             }
                         }
-                        // The same text intake sends, so a choice's effect can be checked before saving. The calendar
-                        // runs no intake; the app writes its signals.
-                        if draft.wrappedValue.kind != "calendar" {
+                        if draft.wrappedValue.kind == "mcp" {
                             DisclosureGroup(L10n.agentSourcePromptPreview) {
                                 Text(model.draftPrompt)
                                     .font(.dahliaSecondary)
@@ -126,7 +140,7 @@ package struct DahliaBotSourceEditor: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(
                         model.isBusy || (draft.wrappedValue.kind == "mcp" && draft.wrappedValue.server.isEmpty)
-                            || model.draftSource(draft.wrappedValue).lacksSlackChannels
+                            || draft.wrappedValue.needsMeetingEvent || model.draftSource(draft.wrappedValue).lacksSlackChannels
                     )
                 }
             }

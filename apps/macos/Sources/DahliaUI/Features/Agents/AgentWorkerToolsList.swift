@@ -3,7 +3,7 @@ import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-/// Worker tool settings shared by creation and settings: common permission switches and detailed deny patterns.
+/// Worker tool settings for an existing agent.
 package struct AgentWorkerToolsList: View {
     package let servers: [AgentMCPServer]
     @Binding var denied: [String]
@@ -69,8 +69,7 @@ package struct AgentWorkerToolsList: View {
         text = patterns.joined(separator: ", ")
     }
 
-    /// What the New agent card and the template gallery say about the workers' tools: the switches turned off by name,
-    /// then the other patterns as written.
+    /// Names the disabled groups, followed by individual patterns.
     package static func summary(_ denied: [String], servers: [AgentMCPServer], locale: Locale) -> String {
         let off = AgentWorkerTools.options(servers: servers).filter { $0.patterns.allSatisfy(denied.contains) }
         let covered = Set(off.flatMap(\.patterns))
@@ -80,34 +79,22 @@ package struct AgentWorkerToolsList: View {
 
 }
 
-/// The workers' tools as a card over the window: the New agent card's second page, and the side panel's editor.
+/// The worker tools editor opened from the agent's settings.
 package struct AgentWorkerToolsCard<Content: View>: View {
-    package var onBack: (() -> Void)?
-    package let isDisabled: Bool
     package let onClose: () -> Void
-    package let onDone: () -> Void
     @ViewBuilder let content: Content
     @FocusState private var isDoneFocused: Bool
 
     package var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                if let onBack {
-                    Button(L10n.back, systemImage: "chevron.left", action: onBack)
-                        .labelStyle(.iconOnly)
-                        .dahliaFixedSymbol()
-                        .buttonStyle(.plain)
-                        .help(L10n.back)
-                }
-                ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: isDisabled, onClose: onClose, closeShortcut: .cancelAction)
-            }
+            ProjectEditorSheetHeader(title: L10n.agentWorkerTools, isDisabled: false, onClose: onClose, closeShortcut: .cancelAction)
             Form { content }
                 .formStyle(.grouped)
                 .scrollContentBackground(.hidden)
                 .frame(height: 320)
             HStack {
                 Spacer()
-                Button(action: onDone) {
+                Button(action: onClose) {
                     Text(L10n.done).frame(minWidth: 64).padding(.vertical, 3)
                 }
                 .buttonStyle(.dahlia(.primary))

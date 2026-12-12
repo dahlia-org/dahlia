@@ -203,8 +203,7 @@ package struct DahliaBotPanelView: View {
     func sourceCard(_ source: AgentSourceRecord) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                (source.kind == "calendar" ? Image(systemName: "calendar") : AgentMCPServiceLogo
-                    .image(for: model.services[source.server] ?? source.server, resources: resources))
+                sourceIcon(source)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 24, height: 24)
@@ -215,8 +214,7 @@ package struct DahliaBotPanelView: View {
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 10) {
-                    // Calendar sources record their signals without an intake run.
-                    if source.kind != "calendar" {
+                    if source.kind == "mcp" {
                         ChatIconButton(label: L10n.agentOpenIntakeThread, systemImage: "clock.arrow.circlepath") {
                             Task { await model.openIntakeThread(source) }
                         }
@@ -226,13 +224,17 @@ package struct DahliaBotPanelView: View {
                 }
             }
             HStack(alignment: .firstTextBaseline) {
-                Text([
-                    source.kind == "calendar" ? L10n.agentCalendarSource : L10n.agentAlwaysOnIntervalMinutes(source.intervalMinutes),
-                    L10n.agentAlwaysOnCounts(read: source.lastReadCount, recorded: source.lastRecordedCount),
-                    source.lastIntakeAt.map { L10n.agentAlwaysOnLastIntake($0.formatted(date: .abbreviated, time: .shortened)) }
-                        ?? L10n.agentAlwaysOnNeverRead,
-                ].joined(separator: " · "))
-                    .font(.dahliaSecondary).foregroundStyle(.secondary)
+                if source.kind == "meeting" {
+                    Text(L10n.agentMeetingHelp).font(.dahliaSecondary).foregroundStyle(.secondary)
+                } else {
+                    Text([
+                        source.kind == "calendar" ? L10n.agentCalendarSource : L10n.agentAlwaysOnIntervalMinutes(source.intervalMinutes),
+                        L10n.agentAlwaysOnCounts(read: source.lastReadCount, recorded: source.lastRecordedCount),
+                        source.lastIntakeAt.map { L10n.agentAlwaysOnLastIntake($0.formatted(date: .abbreviated, time: .shortened)) }
+                            ?? L10n.agentAlwaysOnNeverRead,
+                    ].joined(separator: " · "))
+                        .font(.dahliaSecondary).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(L10n.edit) { model.edit(source) }
             }
@@ -251,6 +253,11 @@ package struct DahliaBotPanelView: View {
     private func eventIcon(_ event: AgentEventRecord) -> Image {
         if event.sourceID == nil, event.key?.hasPrefix("timer:") == true { return Image(systemName: "repeat") }
         guard let source = model.sources.first(where: { $0.id == event.sourceID }) else { return Image(systemName: "person.crop.circle") }
+        return sourceIcon(source)
+    }
+
+    private func sourceIcon(_ source: AgentSourceRecord) -> Image {
+        if source.kind == "meeting" { return Image(systemName: "waveform") }
         if source.kind == "calendar" { return Image(systemName: "calendar") }
         return AgentMCPServiceLogo.image(for: model.services[source.server] ?? source.server, resources: resources)
     }

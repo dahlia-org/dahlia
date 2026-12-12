@@ -241,6 +241,7 @@ export const botTools: Record<string, { name: string; description: string; param
       options: ids("Up to five answers the user can pick."),
       recommended: { type: "integer", description: "The index of the option you recommend." },
       thread_id: string("The task's thread this Item is about."),
+      meeting_event_id: string("For a recording follow-up report, pass the pending meeting.ended event ID. Saving the report also closes that recording's end events for this agent."),
     }, ["kind", "title"]) },
     { name: "task_finish", description: "End a task when nothing more is needed: done, or dismissed when it was not worth doing. Its thread moves to Settled in the user's chat list. A thread that stopped is not a finished task. Sending to its thread again opens it again.", parameters: object({
       thread_id: string("The task's thread."), status: { type: "string", enum: ["done", "dismissed"] },

@@ -231,6 +231,7 @@ package struct AgentsExplainer: View {
                         caption: L10n.howItWorksAgentsCalendarCaption,
                         tint: .red
                     )
+                    ExplainerNode(systemImage: "waveform", title: L10n.meetings, tint: .teal)
                     ExplainerNode(systemImage: "bell", title: L10n.howItWorksAgentsReminders, tint: .indigo)
                     ExplainerNode(
                         systemImage: "arrowshape.turn.up.left",

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the always-on agent reads: an MCP server, what to read there, how often, and how far it has read.
+/// An agent's MCP connector, calendar schedule, or Dahlia meeting signals.
 package struct AgentSourceRecord: Codable, Identifiable, Sendable {
     package var id: String
     package var agentID: String
@@ -21,7 +21,7 @@ package struct AgentSourceRecord: Codable, Identifiable, Sendable {
     package var lastRecordedCount = 0
     package var dailyAt: String?
     package var leadHours: Double?
-    /// `mail`, `slack`, or empty for another MCP server and the calendar. Fixed when the Source is created.
+    /// `mail`, `slack`, or empty for other sources. Fixed when the Source is created.
     package var service = ""
     /// `AgentSourceOptions` as JSON.
     package var options = "{}"

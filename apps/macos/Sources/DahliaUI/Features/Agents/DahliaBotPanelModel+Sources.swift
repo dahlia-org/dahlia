@@ -107,26 +107,31 @@ package extension DahliaBotPanelModel {
         edited.weekday = options.weekday ?? 2
         if let time = Self.time(options.weeklyAt) { edited.weeklyTime = time }
         edited.acceptedOnly = options.acceptedOnly == true
+        edited.meetingStarted = options.meetingStarted == true
+        edited.meetingEnded = options.meetingEnded == true
         draft = edited
     }
 
-    /// A new source's server; the name and the kind of settings follow it until the user changes the name.
-    func choose(server: String) {
-        guard var changed = draft, changed.id == nil else { return }
-        let previousName = changed.kind == "calendar" ? Self.calendarName : displayName(changed.server)
-        if changed.name.isEmpty || changed.name == previousName { changed.name = displayName(server) }
-        changed.server = server
-        changed.kind = "mcp"
-        changed.service = ["mail", "slack"].contains(group(server)) ? group(server) : ""
-        draft = changed
+    func defaultName(_ draft: Draft) -> String {
+        switch draft.kind {
+        case "calendar": AgentSourcePreset.calendarName
+        case "meeting": AgentSourcePreset.meetingName
+        default: displayName(draft.server)
+        }
     }
 
-    func chooseCalendar() {
+    func chooseCalendar() { choose(kind: "calendar") }
+    func chooseMeetings() { choose(kind: "meeting") }
+    func choose(server: String) { choose(kind: "mcp", server: server) }
+
+    /// Follow the selected source until the user gives it a custom name.
+    private func choose(kind: String, server: String = "") {
         guard var changed = draft, changed.id == nil else { return }
-        if changed.name.isEmpty || changed.name == displayName(changed.server) { changed.name = Self.calendarName }
-        changed.kind = "calendar"
-        changed.server = ""
-        changed.service = ""
+        let useDefaultName = changed.name.isEmpty || changed.name == defaultName(changed)
+        changed.kind = kind
+        changed.server = server
+        changed.service = kind == "mcp" && ["mail", "slack"].contains(group(server)) ? group(server) : ""
+        if useDefaultName { changed.name = defaultName(changed) }
         draft = changed
     }
 
@@ -149,16 +154,15 @@ package extension DahliaBotPanelModel {
 
     /// The Source the draft saves. The preview shows this Source's prompt, so it is what intake will send.
     func draftSource(_ draft: Draft, now: Date = .now) -> AgentSourceRecord {
-        let isCalendar = draft.kind == "calendar"
+        let isMCP = draft.kind == "mcp"
         let existing = sources.first { $0.id == draft.id }
-        // Slack and the calendar have no sender limit.
-        let senders = draft.kind == "calendar" || draft.service == "slack" ? [] : draft.allowedSenders.split(separator: ",")
+        let senders = !isMCP || draft.service == "slack" ? [] : draft.allowedSenders.split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var source = AgentSourceRecord(
             id: existing?.id ?? draft.id ?? "", agentID: agentID ?? "",
-            name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
-                ?? (isCalendar ? Self.calendarName : displayName(draft.server)),
-            server: draft.server, instructions: draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines),
+            name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank ?? defaultName(draft),
+            server: draft.server,
+            instructions: isMCP ? draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines) : existing?.instructions ?? "",
             intervalMinutes: draft.intervalMinutes, allowedSenders: String(
                 decoding: (try? JSONEncoder().encode(senders)) ?? Data("[]".utf8),
                 as: UTF8.self
@@ -167,8 +171,8 @@ package extension DahliaBotPanelModel {
             lastIntakeAt: existing?.lastIntakeAt,
             createdAt: existing?.createdAt ?? now, updatedAt: now
         )
-        source.connectionID = isCalendar ? "" : existing?.connectionID ?? connections[draft.server] ?? ""
-        source.kind = isCalendar ? "calendar" : "mcp"
+        source.connectionID = isMCP ? existing?.connectionID ?? connections[draft.server] ?? "" : ""
+        source.kind = draft.kind
         source.service = existing?.service ?? draft.service
         var options = AgentSourceOptions()
         switch source.service {
@@ -181,7 +185,10 @@ package extension DahliaBotPanelModel {
             options.excludeChannels = Self.channels(draft.excludeChannels)
         default: break
         }
-        if isCalendar {
+        if draft.kind == "meeting" {
+            options.meetingStarted = draft.meetingStarted
+            options.meetingEnded = draft.meetingEnded
+        } else if draft.kind == "calendar" {
             source.dailyAt = draft.dailyEnabled ? Self.clock(draft.dailyTime) : nil
             source.leadHours = draft.leadEnabled ? draft.leadHours : nil
             if draft.weeklyEnabled {
@@ -209,7 +216,12 @@ package extension DahliaBotPanelModel {
         default: nil
         }
         if source.kind == "calendar" { return L10n.agentCalendarScheduleHelp }
+        if source.kind == "meeting" { return meetingSummary(start: options.meetingStarted == true, end: options.meetingEnded == true) }
         return [choice, source.instructions.nilIfBlank].compactMap(\.self).joined(separator: " · ")
+    }
+
+    nonisolated static func meetingSummary(start: Bool, end: Bool) -> String {
+        [start ? L10n.agentMeetingStart : nil, end ? L10n.agentMeetingEnd : nil].compactMap(\.self).joined(separator: " · ")
     }
 
     static func scopeName(_ scope: AgentSourceOptions.SlackScope) -> String {
@@ -248,7 +260,7 @@ package extension DahliaBotPanelModel {
         let generation = agentGeneration
         var source = draftSource(draft)
         // Another MCP server has no settings of its own, so what to read is the whole request.
-        guard !source.name.isEmpty, source.kind == "calendar" || (!source.server.isEmpty && !source.connectionID.isEmpty
+        guard !source.name.isEmpty, source.kind != "mcp" || (!source.server.isEmpty && !source.connectionID.isEmpty
             && (!source.service.isEmpty || !source.instructions.isEmpty)) else {
             error = L10n.agentAlwaysOnRequired
             return

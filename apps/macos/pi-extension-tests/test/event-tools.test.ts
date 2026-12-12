@@ -138,6 +138,20 @@ test('tool observations attach item links to intakeSeen and omit them on failure
   assert.deepEqual(calls[1], { name: 'intakeReadFailed', args: {} });
 });
 
+test('a report can pass a meeting end event to the inbox in the same call', async () => {
+  const registered = [], calls = [];
+  registerBotTools({ registerTool(tool) { registered.push(tool); } }, async (_ctx, method, payload) => {
+    calls.push({ method, args: payload.args });
+    return { success: true };
+  }, 'bot');
+  const item = registered.find(tool => tool.name === 'item_create');
+  assert.equal(item.parameters.properties.meeting_event_id.type, 'string');
+  assert.deepEqual(item.parameters.required, ['kind', 'title']);
+  const args = { kind: 'report', title: 'Follow-up', meeting_event_id: 'end-event' };
+  await item.execute('', args, undefined, undefined, {});
+  assert.deepEqual(calls, [{ method: 'botTool', args }]);
+});
+
 test('reminder schema exposes only bot-owned operations', async () => {
   const reminder = botTools.bot.find(tool => tool.name === 'remind');
   assert.deepEqual(reminder.parameters.required, ['at', 'note']);

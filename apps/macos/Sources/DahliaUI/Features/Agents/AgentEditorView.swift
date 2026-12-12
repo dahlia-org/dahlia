@@ -1,32 +1,37 @@
-import DahliaAI
-import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-/// Makes a new agent or changes one's name and picture, as a card over the window. A new agent also takes what it is
-/// and does, its first `SOUL.md`, and the tools its workers may use, and can start from a template.
+extension View {
+    func agentEditor(model: AgentsModel, onCreated: @escaping (AgentRecord) -> Void) -> some View {
+        let presented = model.draft != nil || model.templateGallery != nil
+        return disabled(presented)
+            .accessibilityHidden(presented)
+            .dahliaModal {
+                if presented { AgentEditorView(model: model, onCreated: onCreated) }
+            }
+    }
+}
+
+/// Edits the agent's name and picture, and its first `SOUL.md` during creation.
 package struct AgentEditorView: View {
-    @Bindable var model: AgentsModel
+    let model: AgentsModel
     package let onCreated: (AgentRecord) -> Void
 
-    @Environment(PreferencesStore.self) private var preferences
     @Environment(\.locale) private var locale
     @State private var isPickingAvatar = false
-    /// Whether the card shows its second page, the workers' tools.
-    @State private var isEditingWorkerTools = false
-    @State private var servers: [AgentMCPServer] = []
     @FocusState private var isNameFocused: Bool
 
     package var body: some View {
-        Group {
+        let hasDraft = model.draft != nil
+        ZStack {
             if model.templateGallery != nil {
-                AgentTemplateGalleryView(model: model, servers: servers)
-            } else {
-                card
+                AgentTemplateGalleryView(model: model)
+                    .disabled(hasDraft)
+                    .allowsHitTesting(!hasDraft)
+                    .accessibilityHidden(hasDraft)
             }
+            if hasDraft { card }
         }
-        // Small and in memory: the servers registered in Settings, named by the workers' tools.
-        .onAppear { servers = AgentWorkerTools.listedServers(AgentMCPSettings.load(defaults: preferences.access)) }
     }
 
     private var card: some View {
@@ -36,21 +41,18 @@ package struct AgentEditorView: View {
         })
         let isNew = model.draft?.id == nil
         return ZStack {
-            DahliaModalBackdrop(action: cancel)
-
-            if isNew, isEditingWorkerTools {
-                workerToolsPage(draft.workerDeniedTools)
-            } else {
-                editor(draft, isNew: isNew)
-            }
+            DahliaModalBackdrop(action: model.cancelEditor)
+                .disabled(model.isBusy)
+            editor(draft, isNew: isNew)
         }
         .transition(.identity)
-        .onExitCommand(perform: cancel)
     }
 
     private func editor(_ draft: Binding<AgentsModel.Draft>, isNew: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            ProjectEditorSheetHeader(title: isNew ? L10n.agentNew : L10n.agentEdit, isDisabled: model.isBusy, onClose: cancel)
+            ProjectEditorSheetHeader(
+                title: isNew ? L10n.agentNew : L10n.agentEdit, isDisabled: model.isBusy, onClose: model.cancelEditor, closeShortcut: .cancelAction
+            )
             HStack(spacing: 14) {
                 Button { isPickingAvatar = true } label: {
                     AgentAvatarView(avatar: draft.wrappedValue.avatar, color: draft.wrappedValue.color, size: 72)
@@ -92,30 +94,19 @@ package struct AgentEditorView: View {
                     }
                     .background(DahliaDesign.contentHighlightColor, in: .rect(cornerRadius: 8))
                     .accessibilityLabel(L10n.agentSoulPlaceholder)
-                Button { isEditingWorkerTools = true } label: {
-                    HStack(spacing: 8) {
-                        Label(L10n.agentWorkerTools, systemImage: "wrench.and.screwdriver")
-                        Spacer(minLength: 12)
-                        Text(AgentWorkerToolsList.summary(draft.wrappedValue.workerDeniedTools, servers: servers, locale: locale))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.dahlia(.secondary))
+                if let template = draft.wrappedValue.template { templateBadges(template) }
             }
             if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-            // As Orca's: the × and the backdrop cancel, so the footer holds only the templates and the action.
             HStack {
                 Spacer()
                 // The app's own button styles, in its accent, a little taller here as a dialog's main actions.
-                if isNew {
-                    Button { model.templateGallery = .fromEditor } label: {
+                if isNew, draft.wrappedValue.template == nil {
+                    Button(action: model.browseTemplates) {
                         Label(L10n.agentTemplates, systemImage: "square.grid.2x2").padding(.vertical, 3)
                     }
                     .buttonStyle(.dahlia(.secondary))
                     .fixedSize()
+                    .disabled(model.isBusy)
                 }
                 Button(action: save) {
                     Text(isNew ? L10n.agentCreate : L10n.save).frame(minWidth: 64).padding(.vertical, 3)
@@ -131,26 +122,30 @@ package struct AgentEditorView: View {
         .onAppear { isNameFocused = true }
     }
 
-    /// The second page: a switch per tool group, back to the first page when done.
-    private func workerToolsPage(_ denied: Binding<[String]>) -> some View {
-        AgentWorkerToolsCard(
-            onBack: { isEditingWorkerTools = false }, isDisabled: model.isBusy, onClose: cancel,
-            onDone: { isEditingWorkerTools = false }
-        ) {
-            AgentWorkerToolsList(servers: servers, denied: denied)
+    private func templateBadges(_ template: AgentTemplate) -> some View {
+        FlowLayout(spacing: DahliaDesign.chipSpacing, rowSpacing: DahliaDesign.chipRowSpacing) {
+            if !template.sources.isEmpty {
+                badge(L10n.agentAlwaysOnSources, systemImage: "bolt", value: template.sourceSummary)
+            }
+            badge(
+                L10n.agentWorkerTools, systemImage: "wrench.and.screwdriver",
+                value: AgentWorkerToolsList.summary(template.workerDeniedTools, servers: [], locale: locale)
+            )
         }
+    }
+
+    private func badge(_ title: String, systemImage: String, value: String) -> some View {
+        Label(value, systemImage: systemImage)
+            .font(.dahliaSecondary.weight(.medium))
+            .dahliaChipSurface()
+            .help(title)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
     }
 
     private func save() {
         Task {
             if let created = await model.save() { onCreated(created) }
         }
-    }
-
-    private func cancel() {
-        guard !model.isBusy else { return }
-        model.templateGallery = nil
-        model.draft = nil
-        model.error = nil
     }
 }

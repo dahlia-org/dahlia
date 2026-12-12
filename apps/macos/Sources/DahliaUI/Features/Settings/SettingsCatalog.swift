@@ -283,18 +283,18 @@ package struct SettingsCatalog {
                 read: { .string($0.language ?? "") }, write: { $0.language = $1.nilIfBlank }
             ),
             Self.agentSetting(
-                "agent.intakeModel", "Agent intake model", "The model that reads the agent's sources; empty uses Pi's default.",
+                "agent.intakeModel", "Agent MCP intake model", "Reads MCP event sources. An empty value uses Pi's default.",
                 .model(images: false), title: { L10n.agentBotIntakeModel },
                 read: { .string($0.intakeModel ?? "") }, write: { $0.intakeModel = $1.nilIfBlank }
             ),
             Self.agentSetting(
-                "agent.intakeEffort", "Agent intake reasoning effort", "How much the intake model reasons.",
+                "agent.intakeEffort", "Agent MCP intake reasoning effort", "How much the model reasons when reading MCP sources.",
                 .effort(model: "agent.intakeModel"), title: { L10n.reasoningEffort },
                 read: { .string($0.intakeEffort ?? "") }, write: { $0.intakeEffort = $1.nilIfBlank }
             ),
             Self.agentSetting(
                 "agent.unattendedModel", "Agent unattended model",
-                "The model of the agent's turns nobody started, such as events and schedules; empty uses the conversation's.",
+                "Handles events, including meeting starts and ends, and schedules. An empty value uses the conversation's model.",
                 .model(images: false), title: { L10n.agentBotUnattendedModel },
                 read: { .string($0.unattendedModel ?? "") }, write: { $0.unattendedModel = $1.nilIfBlank }
             ),

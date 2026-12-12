@@ -9,7 +9,7 @@ import DahliaUI
     import Testing
 
     extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
-        @Test(arguments: ["directory", "database"])
+        @Test(arguments: ["directory", "database", "source"])
         func failedAgentCreationLeavesNoRowOrPartialHome(failure: String) async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
@@ -18,7 +18,7 @@ import DahliaUI
             if failure == "directory" {
                 try FileManager.default.createDirectory(at: agentsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try "BLOCKED".write(to: agentsURL, atomically: true, encoding: .utf8)
-            } else {
+            } else if failure == "database" {
                 try await db
                     .write {
                         try $0
@@ -26,14 +26,17 @@ import DahliaUI
                     }
             }
             await #expect(throws: (any Error).self) {
-                _ = try await fixture.service.orchestrator.createAgent(name: "Retry", avatar: "mascot:E1", color: "#b3dbf4", soul: "Guidance")
+                _ = try await fixture.service.orchestrator.createAgent(
+                    name: "Retry", avatar: "mascot:E1", color: "#b3dbf4", soul: "Guidance",
+                    sources: failure == "source" ? [.beforeMeetings(hours: 24), .meetings(start: false, end: false)] : []
+                )
             }
             #expect(try await db.read { try AgentRecord.fetchCount($0) } == 1)
             #expect(!FileManager.default.fileExists(atPath: agentsURL.appending(path: "retry").path))
             if failure == "directory" {
                 #expect(try String(contentsOf: agentsURL, encoding: .utf8) == "BLOCKED")
                 try FileManager.default.removeItem(at: agentsURL)
-            } else {
+            } else if failure == "database" {
                 try await db.write { try $0.execute(sql: "DROP TRIGGER fail_new_agent") }
             }
             let made = try await fixture.service.orchestrator.createAgent(name: "Retry", avatar: "mascot:E1", color: "#b3dbf4", soul: "Guidance")

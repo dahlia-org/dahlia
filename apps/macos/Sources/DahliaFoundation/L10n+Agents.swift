@@ -172,10 +172,7 @@ public extension L10n {
     static var agentAlwaysOnDeleteSourceMessage: String { String(localized: "settings.agents.alwaysOn.deleteSourceMessage", bundle: bundle) }
     static var agentAlwaysOnServer: String { String(localized: "settings.agents.alwaysOn.server", bundle: bundle) }
     static var agentAlwaysOnMail: String { String(localized: "settings.agents.alwaysOn.mail", bundle: bundle) }
-    static var agentAlwaysOnConnectionUnavailable: String {
-        String(localized: "settings.agents.alwaysOn.connectionUnavailable", bundle: bundle)
-    }
-
+    static var agentAlwaysOnConnectionUnavailable: String { String(localized: "settings.agents.alwaysOn.connectionUnavailable", bundle: bundle) }
     static var agentAlwaysOnInstructions: String { String(localized: "settings.agents.alwaysOn.instructions", bundle: bundle) }
     static var agentAlwaysOnInstructionsPlaceholder: String { String(
         localized: "settings.agents.alwaysOn.instructionsPlaceholder",
@@ -184,6 +181,14 @@ public extension L10n {
     static var agentAlwaysOnInterval: String { String(localized: "settings.agents.alwaysOn.interval", bundle: bundle) }
     static func agentAlwaysOnIntervalMinutes(_ value: Int) -> String {
         String(format: String(localized: "settings.agents.alwaysOn.intervalMinutes", bundle: bundle), locale: .current, value)
+    }
+
+    static var agentMeetingStart: String { String(localized: "settings.agents.meeting.start", bundle: bundle) }
+    static var agentMeetingEnd: String { String(localized: "settings.agents.meeting.end", bundle: bundle) }
+    static var agentMeetingHelp: String { String(localized: "settings.agents.meeting.help", bundle: bundle) }
+    static var agentMeetingChooseEvent: String { String(localized: "settings.agents.meeting.chooseEvent", bundle: bundle) }
+    static func agentCalendarBeforeHours(_ hours: Int) -> String {
+        String(format: String(localized: "settings.agents.calendar.beforeHours", bundle: bundle), hours)
     }
 
     static var agentCalendarSource: String { String(localized: "settings.agents.calendar.source", bundle: bundle) }
@@ -204,10 +209,7 @@ public extension L10n {
     static var agentMailAddressedOnly: String { String(localized: "settings.agents.mail.addressedOnly", bundle: bundle) }
     static var agentMailAddressedOnlyHelp: String { String(localized: "settings.agents.mail.addressedOnlyHelp", bundle: bundle) }
     static var agentMailAllowedDomains: String { String(localized: "settings.agents.mail.allowedDomains", bundle: bundle) }
-    static var agentMailAllowedDomainsPlaceholder: String {
-        String(localized: "settings.agents.mail.allowedDomainsPlaceholder", bundle: bundle)
-    }
-
+    static var agentMailAllowedDomainsPlaceholder: String { String(localized: "settings.agents.mail.allowedDomainsPlaceholder", bundle: bundle) }
     static var agentMailSendersHelp: String { String(localized: "settings.agents.mail.sendersHelp", bundle: bundle) }
     static var agentSlackScope: String { String(localized: "settings.agents.slack.scope", bundle: bundle) }
     static var agentSlackScopeMentions: String { String(localized: "settings.agents.slack.scopeMentions", bundle: bundle) }
@@ -313,6 +315,7 @@ public extension L10n {
     static var agentTemplateUse: String { String(localized: "bots.templateUse", bundle: bundle) }
     static var agentTemplateSupervisorSummary: String { String(localized: "bots.template.supervisor.summary", bundle: bundle) }
     static var agentTemplateMeetingPrepSummary: String { String(localized: "bots.template.meetingPrep.summary", bundle: bundle) }
+    static var agentTemplateMeetingFollowUpSummary: String { String(localized: "bots.template.meetingFollowUp.summary", bundle: bundle) }
     static var agentTemplateActionItemTrackerSummary: String { String(localized: "bots.template.actionItemTracker.summary", bundle: bundle) }
     static var agentWorkerTools: String { String(localized: "bots.workerTools", bundle: bundle) }
     static var agentWorkerToolsAllowed: String { String(localized: "bots.workerTools.allowed", bundle: bundle) }
