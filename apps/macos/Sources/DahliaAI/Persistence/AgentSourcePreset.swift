@@ -4,7 +4,7 @@ import Foundation
 /// Built-in sources need no connector credentials. Each new agent gets independent source rows.
 package enum AgentSourcePreset: Equatable, Sendable {
     case beforeMeetings(hours: Int)
-    case meetings(start: Bool, end: Bool)
+    case meetings(start: Bool, end: Bool, waitForTranscript: Bool = false)
 
     // Saved names stay the same in every language, like connector names.
     package static let calendarName = "Calendar"
@@ -20,10 +20,11 @@ package enum AgentSourcePreset: Equatable, Sendable {
             source.kind = "calendar"
             source.name = Self.calendarName
             source.leadHours = Double(hours)
-        case let .meetings(start, end):
+        case let .meetings(start, end, waitForTranscript):
             source.kind = "meeting"
             source.name = Self.meetingName
             source.sourceOptions = .init(meetingStarted: start, meetingEnded: end)
+            if waitForTranscript { source.sourceOptions.waitForTranscript = true }
         }
         return source
     }

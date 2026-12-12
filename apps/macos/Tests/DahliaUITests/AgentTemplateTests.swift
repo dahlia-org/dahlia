@@ -101,7 +101,8 @@
             #expect(panel.sources.count == 1 && source.enabled && source.kind == "meeting")
             #expect(source.name == "Meeting")
             #expect(source.agentID == agent.id && source.server.isEmpty && source.connectionID.isEmpty)
-            #expect(source.sourceOptions == .init(meetingStarted: false, meetingEnded: true))
+            #expect(source.sourceOptions.meetingStarted == false && source.sourceOptions.meetingEnded == true)
+            #expect(source.sourceOptions.waitForTranscript == true)
             #expect(try await service.orchestrator.loadBotSoul(agent.id) == AgentTemplate.meetingFollowUp.soul)
 
             panel.edit(source)
@@ -112,7 +113,8 @@
             panel.draft?.meetingStarted = true
             await panel.saveDraft()
             #expect(panel.error == nil && panel.draft == nil)
-            #expect(panel.sources.first?.sourceOptions == .init(meetingStarted: true, meetingEnded: false))
+            #expect(panel.sources.first?.sourceOptions.meetingStarted == true && panel.sources.first?.sourceOptions.meetingEnded == false)
+            #expect(panel.sources.first?.sourceOptions.waitForTranscript == true)
             panel.edit(nil)
             panel.chooseMeetings()
             panel.draft?.name = ""

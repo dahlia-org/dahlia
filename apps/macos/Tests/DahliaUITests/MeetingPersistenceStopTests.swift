@@ -12,6 +12,53 @@ import GRDB
 
     @MainActor
     struct MeetingPersistenceStopTests {
+        @Test func followUpWaitsForTheRecordedBatchEvenWithALiveDraft() async throws {
+            let end = Date.now.addingTimeInterval(-1200)
+            let fixture = try BatchAudioTestFixture(name: "Follow-up", endedAt: end, duration: 30)
+            let db = fixture.database.dataStore
+            let directory = AgentDirectoryStore(database: db)
+            let agent = AgentRecord(
+                id: UUID.v7().uuidString, name: "Follow-up", directory: "follow", avatar: "mascot:E1", color: "#b3dbf4",
+                createdAt: end, updatedAt: end
+            )
+            try await directory.insert(agent, sources: AgentTemplate.meetingFollowUp.sources + [.meetings(start: false, end: true)])
+            var other = agent
+            other.id = UUID.v7().uuidString
+            other.directory = "ordinary"
+            try await directory.insert(other, sources: [.meetings(start: false, end: true)])
+            let inbox = directory.inbox(agent.id)
+            try await inbox.recordMeetingEvent(fixture.session)
+            #expect(try inbox.agentsWithUndecidedEvents() == [other.id])
+            #expect(try inbox.inbox().events.isEmpty)
+            let id = try #require(try inbox.recentEvents().first?.id)
+            let draft = TranscriptContent(
+                id: .v7(), meetingId: fixture.meeting.id, sessionId: fixture.session.id,
+                startTime: fixture.now, text: "Draft", isConfirmed: true, audioSource: "mic"
+            )
+            try await db.write { try draft.insert($0) }
+            #expect(try !inbox.hasUndecidedEvents())
+            #expect(try inbox.inbox().events.isEmpty)
+            #expect(throws: AgentInboxService.Failure.self) { try inbox.undecidedEvents([id]) }
+            #expect(throws: AgentInboxService.Failure.self) { try inbox.createItem(kind: "report", title: "Draft", meetingEventID: id) }
+            try inbox.close(eventIDs: [id])
+            let timeout = try #require(try inbox.inbox(now: end.addingTimeInterval(86401)).events.first)
+            #expect(timeout.ref?.contains("transcript_timeout") == true)
+
+            let final = TranscriptContent(
+                id: .v7(), meetingId: fixture.meeting.id, sessionId: fixture.session.id,
+                startTime: fixture.now, text: "Final", isConfirmed: true, audioSource: "mic"
+            )
+            try BatchTranscriptionPersistence.complete(
+                sessionId: fixture.session.id, meetingId: fixture.meeting.id, records: [final], completedAt: .now, dbQueue: db
+            )
+            #expect(try inbox.agentsWithUndecidedEvents().contains(agent.id))
+            #expect(try inbox.hasUndecidedEvents())
+            #expect(try inbox.inbox().events.count == 2)
+            #expect(try inbox.undecidedEvents([id]).first?.ref?.contains("transcript_timeout") == false)
+            _ = try inbox.createItem(kind: "report", title: "Final", meetingEventID: id)
+            #expect(try !inbox.hasUndecidedEvents())
+        }
+
         @Test
         func stopCompletesAfterFinalizedEventsArePersisted() async throws {
             let fixture = try makeDatabase()

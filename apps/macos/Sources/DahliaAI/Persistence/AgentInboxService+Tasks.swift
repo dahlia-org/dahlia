@@ -80,11 +80,12 @@ package extension AgentInboxService {
     /// Events that need nothing more: noise, or ones already handled.
     func close(eventIDs: [String]) throws {
         try dbQueue.write { db in
+            let now = Date.now
             for id in eventIDs {
-                try db.execute(
-                    sql: "UPDATE agent_event_inbox SET handledAt=?, taskID=NULL WHERE id=? AND agentID=? AND handledAt IS NULL",
-                    arguments: [Date(), id, agentID]
-                )
+                try db.execute(sql: """
+                UPDATE agent_event_inbox SET handledAt=?, taskID=NULL
+                WHERE id=(SELECT id FROM \(Self.readyEvents) WHERE id=? AND agentID=?)
+                """, arguments: [now, Self.transcriptCutoff(now), id, agentID])
             }
         }
     }

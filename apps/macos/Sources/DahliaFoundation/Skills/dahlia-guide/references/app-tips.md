@@ -401,10 +401,12 @@ The Supervisor template manages workers' chat threads on the user's behalf. It s
 and sends follow-up instructions, routing work from mail, Slack, and calendar.
 Meeting Prep includes a Calendar source with Before meetings / 会議の前に知らせる set to 24 hours. It briefs the user
 in the inbox on what earlier Dahlia meetings decided and left open.
-Meeting Follow-up includes a Meetings source with Meeting end enabled. It uses the summary or confirmed transcript
+Meeting Follow-up includes a Meeting source with Meeting end enabled. For batch transcription this source holds
+the event until that recording finishes transcription. A live draft does not wake the agent. After a day without
+completion, it reports the delay once without using the draft or summary. It uses the summary or confirmed transcript
 to report decisions, next steps, agreed owners and deadlines, and a draft message in the inbox. It sends nothing.
 If the summary cannot be tied to just that recording, it reads the transcript between the start and end offsets
-in the event, even if another recording was added later. If text is still unavailable after a day, it reports that once.
+in the event, even if another recording was added later.
 Meeting Follow-up passes the end event ID to `item_create` as `meeting_event_id`. Saving the report also closes
 all end signals for that recording in this agent's inbox. Retrying a handled event cannot create a second report.
 The Action Item Tracker template collects action items from meeting

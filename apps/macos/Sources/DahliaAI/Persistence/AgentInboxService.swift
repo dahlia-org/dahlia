@@ -327,8 +327,8 @@ package struct AgentInboxService: Sendable {
             try (
                 AgentEventRecord.fetchAll(
                     db, sql: """
-                    SELECT * FROM agent_event_inbox WHERE agentID=? AND handledAt IS NULL AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
-                    """, arguments: [agentID, now]
+                    SELECT * FROM \(Self.readyEvents) WHERE agentID=? AND occurredAt<=? ORDER BY occurredAt, id LIMIT 50
+                    """, arguments: [Self.transcriptCutoff(now), agentID, now]
                 ),
                 AgentTaskRecord.fetchAll(
                     db, sql: "SELECT * FROM agent_tasks WHERE agentID=? AND status='active' ORDER BY updatedAt DESC LIMIT 30",
@@ -346,8 +346,8 @@ package struct AgentInboxService: Sendable {
         try dbQueue.read {
             try Bool.fetchOne(
                 $0,
-                sql: "SELECT EXISTS(SELECT 1 FROM agent_event_inbox WHERE agentID=? AND handledAt IS NULL AND occurredAt<=?)",
-                arguments: [agentID, now]
+                sql: "SELECT EXISTS(SELECT 1 FROM \(Self.readyEvents) WHERE agentID=? AND occurredAt<=?)",
+                arguments: [Self.transcriptCutoff(now), agentID, now]
             )
                 ?? false
         }
@@ -357,8 +357,8 @@ package struct AgentInboxService: Sendable {
     package func agentsWithUndecidedEvents(now: Date = .now) throws -> [String] {
         try dbQueue.read {
             try String.fetchAll($0, sql: """
-            SELECT DISTINCT agentID FROM agent_event_inbox WHERE handledAt IS NULL AND occurredAt<=? ORDER BY agentID
-            """, arguments: [now])
+            SELECT DISTINCT agentID FROM \(Self.readyEvents) WHERE occurredAt<=? ORDER BY agentID
+            """, arguments: [Self.transcriptCutoff(now), now])
         }
     }
 
@@ -381,9 +381,12 @@ package struct AgentInboxService: Sendable {
     /// The agent's undecided events by ID, to hand to a thread; an ID that is not one of them is an error the model sees.
     package func undecidedEvents(_ ids: [String]) throws -> [AgentEventRecord] {
         try dbQueue.read { db in
-            try ids.map { id in
-                guard let event = try AgentEventRecord.fetchOne(db, key: id), event.agentID == agentID, event.handledAt == nil,
-                      event.occurredAt <= .now
+            let now = Date.now
+            return try ids.map { id in
+                guard let event = try AgentEventRecord.fetchOne(
+                    db, sql: "SELECT * FROM \(Self.readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?",
+                    arguments: [Self.transcriptCutoff(now), id, agentID, now]
+                )
                 else { throw Failure(message: "Event \(id) is not waiting for a decision.") }
                 return event
             }

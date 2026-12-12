@@ -80,11 +80,12 @@ package struct AgentTemplate: Identifiable, Sendable, Equatable {
     package static let meetingFollowUp = Self(
         id: "meeting-follow-up", name: "Meeting Follow-up", avatar: AgentAvatar.mascot("H2"), color: "#c9b8e8",
         workerDeniedTools: AgentWorkerTools.fileChanges + AgentWorkerTools.commands,
-        sources: [.meetings(start: false, end: true)],
+        sources: [.meetings(start: false, end: true, waitForTranscript: true)],
         soul: """
         After a meeting I record in Dahlia, help me follow through. Work in my language and do the reading yourself.
 
-        1. For each meeting.ended event, pass the reference's meeting_id in get_meetings' meeting_ids. Use the \
+        1. If the meeting.ended reference has transcript_timeout=true, report once that transcription did not finish \
+        within a day, without using a draft or summary. Otherwise pass the reference's meeting_id in get_meetings' meeting_ids. Use the \
         summary only if it covers exactly this recording. Otherwise call get_meeting_transcript with the reference's \
         meeting_id, from_elapsed_seconds and to_elapsed_seconds, keeping both bounds on every page and retry. \
         Report only this recording, even if more have been appended since. Close an empty time range without a \
@@ -94,7 +95,7 @@ package struct AgentTemplate: Identifiable, Sendable, Equatable {
         owners and deadlines only where agreed, and draft a message I can send to the participants. Separate open \
         questions from commitments. Never send anything, change a calendar, edit the meeting, or launch a task.
         3. Use event_close only when no report is needed, including confirmed deletions and start signals. If the \
-        meeting is still recording, the transcript is pending, or a read fails, leave the event open for retry. \
+        meeting is still recording or a read fails, leave the event open for retry. \
         If no usable text is available after a day, report that once as in step 2. If delivery is uncertain, \
         read the inbox again. Retry only pending events, always with the same meeting_event_id.
 
@@ -176,7 +177,7 @@ package struct AgentTemplate: Identifiable, Sendable, Equatable {
         sources.map { source in
             switch source {
             case let .beforeMeetings(hours): L10n.agentCalendarSource + " · " + L10n.agentCalendarBeforeHours(hours)
-            case let .meetings(start, end): DahliaBotPanelModel.meetingSummary(start: start, end: end)
+            case let .meetings(start, end, _): DahliaBotPanelModel.meetingSummary(start: start, end: end)
             }
         }.joined(separator: "\n")
     }

@@ -73,7 +73,7 @@
             try await inbox.recordMeetingEvent(session, now: now)
             let end = now.addingTimeInterval(30)
             session.endedAt = end
-            session.duration = 30
+            session.duration = 30.1234
             try await inbox.recordMeetingEvent(session, now: end)
             let startEvent = try #require(try starts.inbox(now: end).events.first)
             let endEvent = try #require(try ends.inbox(now: end).events.first)
@@ -87,13 +87,13 @@
             #expect(ref.objectValue?["meeting_id"] == .string(TypeID.encode(meeting.id, as: .meeting)))
             #expect(ref.objectValue?["recording_id"] == .string(TypeID.encode(session.id, as: .recording)))
             #expect(ref.objectValue?["from_elapsed_seconds"] == .number(0))
-            #expect(ref.objectValue?["to_elapsed_seconds"] == .number(30))
+            #expect(ref.objectValue?["to_elapsed_seconds"] == .number(30.123))
             try ends.close(eventIDs: [endEvent.id])
             try await inbox.recordMeetingEvent(session, now: end)
             #expect(try ends.inbox(now: end).events.isEmpty)
 
             session.id = .v7()
-            session.offsetSeconds = 30
+            session.offsetSeconds = 30.1234
             session.startedAt = end.addingTimeInterval(100)
             session.duration = 12
             let appendedEnd = end.addingTimeInterval(112)
@@ -113,8 +113,8 @@
             #expect(events.count == 2)
             let appended = try #require(events.first { $0.id != endEvent.id })
             let appendedRef = try JSONDecoder().decode(JSONValue.self, from: Data(#require(appended.ref).utf8))
-            #expect(appendedRef.objectValue?["from_elapsed_seconds"] == .number(30))
-            #expect(appendedRef.objectValue?["to_elapsed_seconds"] == .number(42))
+            #expect(appendedRef.objectValue?["from_elapsed_seconds"] == .number(30.123))
+            #expect(appendedRef.objectValue?["to_elapsed_seconds"] == .number(42.123))
             #expect(try starts.recentEvents().count == 1)
             try ends.deleteSource(id: source.id)
             #expect(try ends.recentEvents().isEmpty)

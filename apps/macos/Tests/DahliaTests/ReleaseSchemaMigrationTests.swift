@@ -508,9 +508,9 @@ import DahliaStorage
                         id: id, agentID: agent.id, name: kind, server: "", instructions: "", intervalMinutes: 15,
                         allowedSenders: "[]", cursor: "saved", enabled: false, createdAt: .now, updatedAt: .now, kind: kind
                     ).insert(db)
-                    try AgentEventRecord(
-                        id: UUID.v7().uuidString, agentID: agent.id, sourceID: id, note: kind, occurredAt: .now, createdAt: .now
-                    ).insert(db)
+                    try db.execute(sql: """
+                    INSERT INTO agent_event_inbox(id,agentID,sourceID,note,occurredAt,createdAt) VALUES(?,?,?,?,?,?)
+                    """, arguments: [UUID.v7().uuidString, agent.id, id, kind, Date.now, Date.now])
                 }
             }
             try AppDatabaseManager.migrator.migrate(queue)

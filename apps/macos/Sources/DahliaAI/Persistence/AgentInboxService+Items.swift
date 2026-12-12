@@ -142,8 +142,11 @@ package extension AgentInboxService {
     internal static func process(_ eventIDs: [String], agentID: String, taskID: String?, now: Date = .now, in db: Database) throws {
         for id in eventIDs {
             try db.execute(
-                sql: "UPDATE agent_event_inbox SET handledAt=?, taskID=? WHERE id=? AND agentID=? AND handledAt IS NULL AND occurredAt<=?",
-                arguments: [now, taskID, id, agentID, now]
+                sql: """
+                UPDATE agent_event_inbox SET handledAt=?, taskID=?
+                WHERE id=(SELECT id FROM \(readyEvents) WHERE id=? AND agentID=? AND occurredAt<=?)
+                """,
+                arguments: [now, taskID, transcriptCutoff(now), id, agentID, now]
             )
         }
     }

@@ -258,6 +258,7 @@ extension DatabaseEngine {
             UPDATE agent_event_sources SET sourceKind = kind;
             ALTER TABLE agent_event_sources DROP COLUMN kind;
             ALTER TABLE agent_event_sources RENAME COLUMN sourceKind TO kind;
+            ALTER TABLE agent_event_inbox ADD COLUMN batchSessionID BLOB;
             """)
             for trigger in triggers {
                 let sql: String = trigger["sql"]

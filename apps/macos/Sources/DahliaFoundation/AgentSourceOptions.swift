@@ -22,6 +22,7 @@ package struct AgentSourceOptions: Codable, Equatable, Sendable {
     /// Dahlia meetings: signals from a recording session on this Mac.
     package var meetingStarted: Bool?
     package var meetingEnded: Bool?
+    package var waitForTranscript: Bool?
 
     package init(
         addressedOnly: Bool? = nil,

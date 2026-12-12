@@ -1,6 +1,6 @@
 {
   "agent_event_inbox" : [
-    "'golden-event'|'golden-agent'|NULL|NULL|NULL|'Saved event'|NULL|NULL|'2026-05-28 20:26:40.000'|'golden-task'|NULL|'2026-05-28 20:26:40.000'"
+    "'golden-event'|'golden-agent'|NULL|NULL|NULL|'Saved event'|NULL|NULL|'2026-05-28 20:26:40.000'|'golden-task'|NULL|'2026-05-28 20:26:40.000'|NULL"
   ],
   "agent_memories" : [
     "X'019EC00000007000800000000000000A'|'local'|'memory'|'Saved memory'|0|'user'|'2026-05-28 20:26:40.000'|'2026-05-28 20:26:40.000'|NULL"

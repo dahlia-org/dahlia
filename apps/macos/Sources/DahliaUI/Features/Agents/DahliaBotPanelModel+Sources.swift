@@ -188,6 +188,7 @@ package extension DahliaBotPanelModel {
         if draft.kind == "meeting" {
             options.meetingStarted = draft.meetingStarted
             options.meetingEnded = draft.meetingEnded
+            options.waitForTranscript = existing?.sourceOptions.waitForTranscript
         } else if draft.kind == "calendar" {
             source.dailyAt = draft.dailyEnabled ? Self.clock(draft.dailyTime) : nil
             source.leadHours = draft.leadEnabled ? draft.leadHours : nil
