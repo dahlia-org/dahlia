@@ -185,7 +185,7 @@ import os
         }
 
         @Test
-        func aggregateDeviceDescriptionCreatesPrivateTapOnlyAggregate() throws {
+        func privateTapOnlyAggregateStartsWithoutWaitingForPlayback() throws {
             let description = CoreAudioSystemAudioTap.aggregateDeviceDescription(
                 name: "Dahlia System Audio",
                 aggregateUID: "agg-uid",
@@ -196,7 +196,7 @@ import os
             #expect(description[kAudioAggregateDeviceUIDKey] as? String == "agg-uid")
             #expect(description[kAudioAggregateDeviceIsPrivateKey] as? Bool == true)
             #expect(description[kAudioAggregateDeviceIsStackedKey] as? Bool == false)
-            #expect(description[kAudioAggregateDeviceTapAutoStartKey] as? Bool == true)
+            #expect(description[kAudioAggregateDeviceTapAutoStartKey] as? Bool == false)
             #expect(description[kAudioAggregateDeviceSubDeviceListKey] == nil)
 
             let taps = try #require(description[kAudioAggregateDeviceTapListKey] as? [[String: Any]])
