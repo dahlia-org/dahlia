@@ -1,14 +1,12 @@
 import AppKit
 import DahliaDomain
 import DahliaFoundation
+import DahliaWebSupport
 import os
 import WebKit
 
 /// Renders a meeting's Canvas to an image with the page the Canvas tab uses, so an AI can see what it drew
 /// (`get_meeting_canvas_image`).
-///
-/// The whole Canvas is always laid out at the page's 960 px width; one block is cut out of that page, so its size and
-/// line breaks match what the user sees.
 @MainActor
 public enum CanvasImageRenderer {
     public struct Snapshot: Equatable, Sendable {
@@ -30,15 +28,11 @@ public enum CanvasImageRenderer {
         init(_ message: String) { errorDescription = message }
     }
 
-    /// The Canvas page's fixed width: a 16:9 slide's 13.333 in at 1 px = 1 pt.
-    public nonisolated static let pageWidth = MeetingCanvas.pageWidth
-    /// 2× keeps the 9 px small text legible; a taller image is scaled down to stay within common image-input limits.
     static let scale: CGFloat = 2
-    static let maximumPixelHeight: CGFloat = 7680
 
     /// For the MCP helper's worker thread, which answers each request synchronously while the main thread runs WebKit.
     public nonisolated static func renderBlocking(
-        _ canvas: MeetingCanvas, blockID: String?, format: Format = .webp, pageURL: URL?
+        _ canvas: MeetingCanvas, crop: String?, format: Format = .webp, pageURL: URL?
     ) throws -> Snapshot {
         precondition(!Thread.isMainThread, "Rendering waits for the main thread")
         let result = OSAllocatedUnfairLock<Result<Snapshot, any Error>?>(initialState: nil)
@@ -46,7 +40,7 @@ public enum CanvasImageRenderer {
         Task { @MainActor in
             let value: Result<Snapshot, any Error>
             do {
-                let snapshot = try await render(canvas, blockID: blockID, format: format, pageURL: pageURL)
+                let snapshot = try await render(canvas, crop: crop, format: format, pageURL: pageURL)
                 value = .success(snapshot)
             } catch let error as MeetingCanvasError {
                 value = .failure(error)
@@ -61,57 +55,35 @@ public enum CanvasImageRenderer {
     }
 
     public static func render(
-        _ canvas: MeetingCanvas, blockID: String?, format: Format = .webp, pageURL: URL?
+        _ canvas: MeetingCanvas, crop: String?, format: Format = .webp, pageURL: URL?
     ) async throws -> Snapshot {
-        if let blockID, !canvas.blockIDs.contains(blockID) {
-            throw MeetingCanvasError("block_id: no top-level block \"\(blockID)\"; block_ids are \(canvas.blockIDs)")
+        if let crop, !canvas.nodeIDs.contains(crop), !canvas.groupIDs.contains(crop) {
+            throw MeetingCanvasError("crop must name a node or group on this Canvas")
         }
         guard let url = pageURL else { throw RenderError("The Canvas page is missing from the app.") }
         _ = NSApplication.shared
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: pageWidth, height: 600), configuration: configuration)
-        // Light, as a reviewer of the drawing reads it best; the page follows the view's appearance.
-        view.appearance = NSAppearance(named: .aqua)
+        configuration.setURLSchemeHandler(
+            SlidesFileSchemeHandler(directory: url.deletingLastPathComponent()), forURLScheme: SlidesFileSchemeHandler.scheme
+        )
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 960, height: 600), configuration: configuration)
         let loader = Loader()
         view.navigationDelegate = loader
         try await loader.load(url, in: view)
 
-        let blocks = try canvas.displayBlocks.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
-        let update: [String: Any] = ["reset": true, "title": canvas.title, "order": canvas.blockIDs, "blocks": blocks]
-        let pageHeight: Double = try await measure(view, script: """
-        window.dahliaCanvas.apply(update);
-        await document.fonts.ready;
-        await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
-        // The initial about:blank is complete before the requested srcdoc starts loading.
-        await Promise.all([...document.querySelectorAll("iframe")].map((frame) => frame.contentDocument?.URL === "about:srcdoc"
-          && frame.contentDocument.readyState === "complete"
-          ? null : new Promise((done) => frame.addEventListener("load", done, { once: true }))));
-        // Let the frames' own image-load relayouts run first.
-        await new Promise((done) => setTimeout(done, 0));
-        return Math.ceil(document.documentElement.scrollHeight);
-        """, arguments: ["update": update])
-        // The snapshot covers only the view, so the view takes the page's full height. The width stays, so does the layout.
-        view.setFrameSize(NSSize(width: pageWidth, height: max(CGFloat(pageHeight), 1)))
-        let rect: [Double] = try await measure(view, script: """
-        await new Promise((done) => setTimeout(done, 0));
-        const node = blockID === null ? document.querySelector("main")
-          : [...document.querySelectorAll("#blocks > [data-block-id]")].find((node) => node.dataset.blockId === blockID);
-        const rect = node.getBoundingClientRect();
-        return [rect.left + scrollX, rect.top + scrollY, rect.width, rect.height];
-        """, arguments: ["blockID": blockID ?? NSNull()])
-        guard rect.count == 4, rect[2] > 0, rect[3] > 0 else { throw RenderError("The block has nothing to show.") }
-        // A block keeps a little of the page around it, as it sits on the page.
-        let margin: CGFloat = blockID == nil ? 0 : 8
-        let target = NSRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]).insetBy(dx: -margin, dy: -margin)
-            .intersection(view.bounds)
-
-        let factor = min(scale, maximumPixelHeight / target.height)
+        let size: [Double] = try await measure(
+            view, script: "return await window.dahliaCanvas.snapshot(source, crop);",
+            arguments: ["source": canvas.source, "crop": crop ?? NSNull()]
+        )
+        guard size.count == 2, size[0] > 0, size[1] > 0 else { throw RenderError("The Canvas has nothing to show.") }
+        let target = NSRect(x: 0, y: 0, width: ceil(size[0]), height: ceil(size[1]))
+        let factor = min(scale, 3840 / max(target.width, target.height))
+        view.setFrameSize(target.size)
         return try await snapshot(view, rect: target, factor: factor, format: format)
     }
 
-    /// The view's rect at `factor` image pixels per page px, redrawn at a fixed size so every Mac returns the same image.
     static func snapshot(_ view: WKWebView, rect target: NSRect, factor: CGFloat, format: Format) async throws -> Snapshot {
         let snapshot = WKSnapshotConfiguration()
         snapshot.rect = target
@@ -168,7 +140,7 @@ public enum CanvasImageRenderer {
 
         func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             let url = action.request.url, isMainFrame = action.targetFrame?.isMainFrame ?? false
-            return isMainFrame && url?.isFileURL == true || !isMainFrame && url?.absoluteString == "about:srcdoc" ? .allow : .cancel
+            return isMainFrame && url?.isFileURL == true ? .allow : .cancel
         }
     }
 }

@@ -103,7 +103,7 @@ public enum SlidesNotation {
         guard var object = page.objectValue else { return page }
         let type = object["type"]?.stringValue ?? "page"
         let textFields: [String] = switch type {
-        case "page", "blank": ["source"]
+        case "page", "blank": ["citation"]
         case "text", "tag": ["text"]
         case "card": ["text", "items"]
         case "arrow": ["label"]
@@ -162,7 +162,7 @@ public enum SlidesNotation {
     }
 
     /// The window draws only the bundled Tabler set; kumu would fetch any other Iconify icon from the network.
-    private static func rejectUnknownIcons(_ value: JSONValue, at path: String) throws {
+    static func rejectUnknownIcons(_ value: JSONValue, at path: String) throws {
         switch value {
         case let .object(object):
             // A code element's `json` is the text it shows.

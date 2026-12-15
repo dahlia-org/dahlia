@@ -18,21 +18,19 @@ public extension MeetingAccessStore {
         }
     }
 
-    /// Applies the operations in one short transaction; the first update creates the Canvas.
-    func updateMeetingCanvas(meetingID: UUID, operations: [JSONValue]) throws -> MeetingCanvasState {
+    /// Replace the complete board, even if the previous source is no longer readable.
+    func updateMeetingCanvas(meetingID: UUID, canvas: MeetingCanvas) throws -> MeetingCanvasState {
         try requireWriteAccess()
+        try canvas.validate()
         let state = try writeAccess.write { db in
             try requireCanvasMeeting(meetingID, in: db)
-            let stored = try storedCanvas(meetingID: meetingID, in: db)
-            var canvas = stored.canvas
-            try canvas.apply(operations)
-            let body = try String(decoding: canvas.data(), as: UTF8.self)
             let now = Date()
-            try db.execute(sql: """
+            let revision = try Int.fetchOne(db, sql: """
             INSERT INTO meeting_canvases (meetingId, body, revision, createdAt, updatedAt) VALUES (?, ?, 1, ?, ?)
             ON CONFLICT(meetingId) DO UPDATE SET body = excluded.body, revision = revision + 1, updatedAt = excluded.updatedAt
-            """, arguments: [meetingID, body, now, now])
-            return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: stored.revision + 1)
+            RETURNING revision
+            """, arguments: [meetingID, canvas.source, now, now])!
+            return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: revision)
         }
         DahliaMeetingCanvasChangeNotification.post(meetingID: meetingID)
         return state

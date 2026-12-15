@@ -211,8 +211,8 @@ importers:
         specifier: ^1.6.2
         version: 1.6.2(hono@4.13.0)(zod@4.4.3)
       '@mats16/kumu':
-        specifier: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz
-        version: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz
+        specifier: https://github.com/mats16/kumu/releases/download/v0.8.1/mats16-kumu-0.8.1.tgz
+        version: https://github.com/mats16/kumu/releases/download/v0.8.1/mats16-kumu-0.8.1.tgz
       '@tiptap/core':
         specifier: 3.31.3
         version: 3.31.3(@tiptap/pm@3.31.3)
@@ -1678,9 +1678,9 @@ packages:
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
 
-  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz':
-    resolution: {integrity: sha512-Dpk8FkkTQBIhucPhrgDBV4NYUvKHGanhHpmian8LQCXni/AOO2P7gPJjCNTlN0QonTwM/fHJe3oFwKHdzsxcmA==, tarball: https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz}
-    version: 0.3.2
+  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.8.1/mats16-kumu-0.8.1.tgz':
+    resolution: {integrity: sha512-IQFAGzAO1nwiXHUCyraiRpw2RVhu2g1b+4hTZOXTw5g1QG3VWj5WIfFG7n/7ZS0mT7pvbZsubQAoDIJaJvUkAw==, tarball: https://github.com/mats16/kumu/releases/download/v0.8.1/mats16-kumu-0.8.1.tgz}
+    version: 0.8.1
     engines: {node: '>=24'}
     hasBin: true
 
@@ -6718,7 +6718,7 @@ snapshots:
       zod: 4.4.3
       zod-from-json-schema: 0.5.6
 
-  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.3.2/mats16-kumu-0.3.2.tgz': {}
+  '@mats16/kumu@https://github.com/mats16/kumu/releases/download/v0.8.1/mats16-kumu-0.8.1.tgz': {}
 
   '@modelcontextprotocol/core@2.0.0':
     dependencies:

@@ -5,7 +5,12 @@ import SwiftUI
 
 package extension CanvasWebSurface {
     init(resources: ResourceLocator, contentID: UUID, canvas: MeetingCanvas) {
-        self.init(contentID: contentID, canvas: canvas, resourceURL: resources.url(forResource: "canvas-surface", withExtension: "html"))
+        self.init(
+            contentID: contentID,
+            canvas: canvas,
+            resourceURL: resources.url(forResource: "canvas-surface", withExtension: "html"),
+            schemeHandler: { SlidesFileSchemeHandler(directory: $0) }
+        )
     }
 }
 

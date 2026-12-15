@@ -23,7 +23,7 @@ import Foundation
         func kumuChecksPages() throws {
             let page = try Self.page(#"""
             {"kicker": "これから", "title": "流れを 1 本にする", "body": [{"type": "row", "arrows": true, "items": [
-              {"type": "card", "num": 1, "title": "取り込む", "text": "届いたまま残す", "fill": "PANEL"},
+              {"type": "card", "num": 1, "title": "取り込む", "text": "届いたまま残す", "backgroundColor": "PANEL"},
               {"type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"}]}]}
             """#)
             #expect(try Self.message(page) == nil)
@@ -31,7 +31,7 @@ import Foundation
             let color = try Self.page(#"{"title": "a", "body": [{"type": "card", "title": "b", "text": "c", "fill": "NAVY"}]}"#)
             #expect(try Self.message(color)?.hasPrefix("page.body[0]") == true)
             let key = try Self.page(#"{"title": "a", "body": [{"type": "card", "head": "b", "text": "c"}]}"#)
-            #expect(try Self.message(key)?.contains("title に変わった") == true)
+            #expect(try Self.message(key)?.contains("Did you mean title") == true)
             let unknown = try Self.page(#"{"title": "a", "body": [{"type": "html", "html": "<b>"}]}"#)
             #expect(try Self.message(unknown)?.hasPrefix("page.body[0]") == true)
         }
@@ -115,7 +115,7 @@ import Foundation
         @Test
         func listsImagesAndPageLinks() throws {
             let page = try Self.page(#"""
-            {"title": "a", "source": "[back](#page_01jq3z2x4v8k9m0n1p2r3s4t5y)", "background": {"src": "https://example.com/bg.png"}, "body": [
+            {"title": "a", "citation": "[back](#page_01jq3z2x4v8k9m0n1p2r3s4t5y)", "background": {"src": "https://example.com/bg.png"}, "body": [
               {"type": "image", "src": "https://example.com/a.png", "h": 2},
               {"type": "row", "items": [{"type": "card", "title": "b", "image": "asset:gcp/bigquery.png", "text": "[next](#page_01jq3z2x4v8k9m0n1p2r3s4t5x)"}]},
               {"type": "list", "items": [{"text": "c", "image": "https://example.com/c.png"}, "d"]}

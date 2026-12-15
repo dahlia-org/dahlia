@@ -80,7 +80,7 @@
                 defer { harness.stop() }
                 #expect(await harness.waitFor("typeof window.dahliaSlides === 'object'"))
                 let row: [String: Any] = ["type": "row", "arrows": true, "items": [
-                    ["type": "card", "num": 1, "title": "取り込む", "text": "届いたまま残す", "fill": "PANEL"],
+                    ["type": "card", "num": 1, "title": "取り込む", "text": "届いたまま残す", "backgroundColor": "PANEL"],
                     ["type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"],
                 ]]
                 let body: [String: Any] = ["kicker": "これから", "title": "流れを 1 本にする", "body": [row, ["type": "code", "code": "swift build"]]]
@@ -112,7 +112,7 @@
                 // The panel at the bottom left shows while the mouse is over it.
                 #expect(try await harness.evaluate("""
                 (() => {
-                    const pill = document.querySelector('#deck input').closest('div[style*="opacity"]');
+                    const pill = document.querySelector('#deck input').closest('.kumu-viewer-ui');
                     const box = pill.getBoundingClientRect(), stage = pill.parentElement;
                     stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: box.left + 4, clientY: box.top + 4 }));
                     return pill.style.opacity === '1';
@@ -121,7 +121,7 @@
                 // A click on the right 30% turns to the next page.
                 _ = try await harness.evaluate("""
                 (() => {
-                    const stage = document.querySelector('#deck svg[data-kumu-id]').closest('div[style*="container-type"]');
+                    const stage = document.querySelector('#deck svg[data-kumu-id]').closest('.kumu-viewer-stage');
                     const box = stage.getBoundingClientRect(), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: box.right - 10, clientY: box.top + box.height / 2 };
                     stage.dispatchEvent(new PointerEvent('pointerdown', at));
                     stage.dispatchEvent(new PointerEvent('pointerup', at));
@@ -180,7 +180,7 @@
                 let id = "page_01kbn0000000000000000000a0"
                 try await harness.apply(order: [id], pages: [["id": id, "body": body]], reset: true, header: ["theme": "navy"], validate: false)
                 let shown = try await harness.evaluate("document.getElementById('deck').textContent") as? String
-                #expect(shown?.contains("このページを描けません") == true && shown?.contains("head: title に変わった") == true)
+                #expect(shown?.contains("このページを描けません") == true && shown?.contains("Did you mean title") == true)
             }
 
             private actor PreparationGate {

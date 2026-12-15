@@ -21,24 +21,25 @@ for (const input of Object.keys(metadata.inputs).filter((name) => name.includes(
   assert(licenses.length > 0, `Bundled dependency ${pkg.name} has no license file`);
   packages.set(`${pkg.name}@${pkg.version}`, licenses.sort().map((name) => readFileSync(join(folder, name), "utf8").trim()).join("\n\n"));
 }
-// kumu's published bundle already contains BudouX, whose npm package ships no license file (licenses/ keeps it).
-const inside = { "@mats16/kumu@0.3.2": ["budoux@0.9.3"] };
-for (const [bundle, names] of Object.entries(inside)) {
-  if (!packages.has(bundle)) continue;
-  for (const name of names) packages.set(name, readFileSync(join(root, "licenses", `${name.replace("@", "-")}.txt`), "utf8").trim());
+const kumu = dirname(require.resolve("@mats16/kumu/package.json"));
+const notices = readFileSync(join(kumu, "THIRD_PARTY_LICENSES.md"), "utf8");
+// Only the browser compiler and viewer ship with Dahlia. Keep their notices from the release.
+for (const name of ["budoux@0.9.3", "elkjs@0.11.0", "preact@11.3.0"]) {
+  const entry = notices.split(`## ${name} `)[1]?.split("\n## ")[0];
+  assert(entry, `Missing kumu license entry for ${name}`);
+  const texts = entry.match(/\[N\d+\]/g);
+  assert(texts?.length);
+  packages.set(name, texts.map((id) => {
+    const text = notices.split(`### ${id}\n`)[1]?.split("\n### [N")[0]?.trim();
+    assert(text, `Missing kumu notice ${id}`);
+    return text;
+  }).join("\n\n"));
 }
-const bundled = [...packages.keys()].find((name) => name.startsWith("@mats16/kumu@"));
-assert(!bundled || inside[bundled], `List the packages bundled inside ${bundled} (its THIRD_PARTY_LICENSES.md) in document-assets.mjs`);
-const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "canvas-icons.global.js", "chat-surface.global.js", "slides-surface.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
-// Lucide's canonical icon names (one module per name, aliases included) for the Swift validator of canvas/v1 `icon` keys.
-const lucide = join(dirname(require.resolve("lucide")), "../esm/icons");
-const iconNames = readdirSync(lucide).filter((name) => name.endsWith(".mjs")).map((name) => name.slice(0, -4)).sort();
-const { icons } = await import("lucide");
-const pascal = (name) => name.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
-for (const name of iconNames) assert(icons[pascal(name)], `Lucide has no icon data for ${name}`);
-// The slides page checks for the app's validator, which runs in JavaScriptCore from DahliaFoundation.
-files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/slides-check.global.js"), readFileSync(join(root, "dist/documents/slides-check.global.js"), "utf8"));
-files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"), JSON.stringify(iconNames) + "\n");
+const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "chat-surface.global.js", "slides-surface.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
+files.set(join(output, "viewer.css"), readFileSync(join(kumu, "viewer.css"), "utf8"));
+for (const name of ["canvas-check.global.js", "slides-check.global.js"]) {
+  files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources", name), readFileSync(join(root, "dist/documents", name), "utf8"));
+}
 // The slides page draws Iconify's Tabler set from the bundle (kumu would fetch it from api.iconify.design); Swift checks the names.
 const tablerFolder = dirname(require.resolve("@iconify-json/tabler/icons.json"));
 const tabler = JSON.parse(readFileSync(join(tablerFolder, "icons.json"), "utf8"));
