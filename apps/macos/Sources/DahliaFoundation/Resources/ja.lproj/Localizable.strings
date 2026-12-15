@@ -441,6 +441,7 @@
 "canvas.delete" = "キャンバスを削除…";
 "canvas.openWindow" = "別ウィンドウで開く";
 "canvas.copyLink" = "キャンバスのリンクをコピー";
+"canvas.readFailed" = "保存済みのキャンバスを読み込めません";
 "canvas.unavailable" = "キャンバスがありません";
 "slides" = "スライド";
 "slides.window" = "Dahlia Slides";

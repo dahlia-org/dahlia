@@ -106,16 +106,31 @@ import WebKit
         }
 
         @Test
-        func replacesLegacySourceAndValidatesTheWholeGraphBeforeSaving() throws {
+        @MainActor
+        func unreadableBoardRequiresDeletionBeforeReplacement() async throws {
             let fixture = try Fixture()
             let server = try fixture.server()
-            try fixture.manager.dbQueue.write { db in
+            let legacy = #"{"apiVersion":"canvas/v1","title":"Old","blocks":[{"id":"a","type":"label","text":"Keep this"}]}"#
+            try await fixture.manager.dbQueue.write { db in
                 try MeetingCanvasRecord(
-                    meetingId: fixture.meetingA, body: #"{"apiVersion":"canvas/v1","title":"Old","blocks":[]}"#,
+                    meetingId: fixture.meetingA, body: legacy,
                     revision: 3, createdAt: .now, updatedAt: .now
                 ).insert(db)
             }
             let meetingID = TypeID.encode(fixture.meetingA, as: .meeting)
+            let model = MeetingCanvasModel()
+            let store = MeetingCanvasPresentationStore(database: fixture.manager.dbQueue)
+            model.show(meetingID: fixture.meetingA, store: store)
+            #expect(await pollUntil { model.readFailed && model.hasCanvas })
+            let failed = try Self.call(server, "get_meeting_canvas", ["meeting_id": meetingID])
+            #expect(failed["isError"] as? Bool == true)
+            let rejected = try Self.update(server, fixture.meetingA, [Self.label("new")])
+            #expect(rejected["isError"] as? Bool == true)
+            let preserved = try await fixture.manager.dbQueue.read { db in try MeetingCanvasRecord.fetchOne(db, key: fixture.meetingA) }
+            #expect(preserved?.body == legacy)
+            #expect(preserved?.revision == 3)
+            try await model.delete()
+            #expect(await pollUntil { model.isLoaded && !model.readFailed && !model.hasCanvas })
             let board: [String: Any] = [
                 "apiVersion": "canvas/v1", "kind": "canvas", "name": "Map", "layout": "mindmap",
                 "nodes": [Self.label("root"), Self.label("child")],
@@ -123,7 +138,8 @@ import WebKit
             ]
             let result = try Self.call(server, "update_meeting_canvas", ["meeting_id": meetingID, "canvas": board])
             let saved = try #require(result["structuredContent"] as? [String: Any])
-            #expect(saved["revision"] as? Int == 4)
+            #expect(saved["revision"] as? Int == 1)
+            #expect(await pollUntil { model.canvas?.title == "Map" && !model.readFailed })
             #expect(saved["node_ids"] as? [String] == ["root", "child"])
             let read = try Self.call(server, "get_meeting_canvas", ["meeting_id": meetingID])
             let content = try #require(read["structuredContent"] as? [String: Any])

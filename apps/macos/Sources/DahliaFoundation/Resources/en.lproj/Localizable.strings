@@ -441,6 +441,7 @@
 "canvas.delete" = "Delete Canvas…";
 "canvas.openWindow" = "Open in Window";
 "canvas.copyLink" = "Copy Canvas Link";
+"canvas.readFailed" = "Cannot read the saved Canvas";
 "canvas.unavailable" = "Canvas unavailable";
 "slides" = "Slides";
 "slides.window" = "Dahlia Slides";

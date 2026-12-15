@@ -88,6 +88,8 @@ extension ControlPanelView {
                     }
                     .frame(maxWidth: mainContentWidth.maxWidth)
                     .frame(maxWidth: .infinity)
+            } else if canvasModel.readFailed {
+                ContentUnavailableView(L10n.canvasReadFailed, systemImage: "exclamationmark.triangle")
             } else if canvasModel.isLoaded || viewModel.details.currentMeetingId == nil {
                 ContentUnavailableView {
                     Label(L10n.noCanvasYet, systemImage: "rectangle.on.rectangle")

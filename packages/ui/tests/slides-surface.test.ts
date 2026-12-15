@@ -42,6 +42,19 @@ describe("slides surface", () => {
     expect(compiled.failed.get(A)).toMatch(/Unknown key head .*title/);
   });
 
+  it("keeps Dahlia 2.1.4 page sources intact when rendering diagnostics", async () => {
+    const bodies = new Map<string, unknown>([
+      [A, { title: "Overview", body: [{ type: "card", title: "A", fill: "CARD" }] }],
+      [B, { title: "Sources", source: "Meeting", body: [{ type: "text", text: "B" }] }],
+    ]);
+    const original = structuredClone(bodies);
+    const compiled = await compileSlides({ title: "Deck", header: {}, order: [A, B], bodies });
+    expect(compiled.scene?.pages).toHaveLength(2);
+    expect(compiled.failed.get(A)).toContain("fill");
+    expect(compiled.failed.get(B)).toContain("source");
+    expect(bodies).toEqual(original);
+  });
+
   it("keeps legacy fragment labels visible without hiding valid pages", async () => {
     const body = { title: "Legacy link", body: [{ type: "text", text: "[Summary](#summary)" }] };
     const compiled = await compileSlides({ title: "t", header: {}, order: [A, B], bodies: new Map([[A, body], [B, { title: "Valid", body: [] }]]) });

@@ -7,6 +7,7 @@
 ## 記法と Local MCP
 
 - kumu 0.8.1 の `canvas/v1` を使う。`kind: "canvas"`、`name`、`nodes` が必須で、`groups` と `edges` でまとまりと接続を表す。ID は全体で一意。配置は `flow` または `mindmap`。旧ブロック形式は変換しない。
+- 旧形式などで保存済みのボードを読み込めない場合は、タブと独立ウィンドウに読み込みエラーを表示し、作成操作と MCP での上書きを止める。利用者が会議メニューで削除を確認すると新規作成できる。
 - `get_meeting_canvas` は本文と `revision`、`node_ids`、`group_ids`、`canvas_url` を返す。未作成なら空で revision 0。
 - `update_meeting_canvas` は `--write` で公開する。`meeting_id` と `canvas` を受け、JavaScriptCore で kumu のコンパイルを確認した後、1 transaction で全体を置き換える。上限は 1 MiB、ノードとグループ合計 200 個、接続 400 本。失敗時は更新しない。競合時は後勝ち。削除後も次の更新で作成できる。
 - `get_meeting_canvas_image` は読み取り用。画面外の WKWebView で同じ図を SVG から描く。`crop` にノードかグループの ID を指定すると全体の配置を保って切り出す。既定は WebP で JPEG と PNG も選べる。2 倍を上限に長辺が 3840 px に収まる倍率を返す。未作成は `not_found`、未知の ID は `invalid_input`、描画失敗は `render_failed`。

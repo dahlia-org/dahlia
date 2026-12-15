@@ -18,12 +18,13 @@ public extension MeetingAccessStore {
         }
     }
 
-    /// Replace the complete board, even if the previous source is no longer readable.
+    /// Only the user can remove an unreadable board. Check inside the write transaction.
     func updateMeetingCanvas(meetingID: UUID, canvas: MeetingCanvas) throws -> MeetingCanvasState {
         try requireWriteAccess()
         try canvas.validate()
         let state = try writeAccess.write { db in
             try requireCanvasMeeting(meetingID, in: db)
+            _ = try storedCanvas(meetingID: meetingID, in: db)
             let now = Date()
             let revision = try Int.fetchOne(db, sql: """
             INSERT INTO meeting_canvases (meetingId, body, revision, createdAt, updatedAt) VALUES (?, ?, 1, ?, ?)
@@ -51,6 +52,9 @@ public extension MeetingAccessStore {
             db, sql: "SELECT body, revision FROM meeting_canvases WHERE meetingId = ?", arguments: [meetingID]
         ) else { return MeetingCanvasState(meetingID: meetingID, canvas: MeetingCanvas(), revision: 0) }
         let body: String = row["body"]
-        return try MeetingCanvasState(meetingID: meetingID, canvas: MeetingCanvas(data: Data(body.utf8)), revision: row["revision"])
+        guard let canvas = try? MeetingCanvas(data: Data(body.utf8)) else {
+            throw MeetingCanvasError("Cannot read the saved Canvas. Only the user can delete it in Dahlia before starting a new board.")
+        }
+        return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: row["revision"])
     }
 }

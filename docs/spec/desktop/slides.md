@@ -17,7 +17,7 @@ AI がページで区切って書く成果物。記法と描画は [kumu](https:
 
 - 1 ページは、kumu 0.8.1 の `slides/v1` のページのファイルから `apiVersion` と `kind` を外したもの。色は使い方の名前で書く。
   ページの ID は本文の外に持つ。`artifacts.apiVersion` はいつも `slides/v1`。
-- 以前の版が保存したページ（旧い色名とキー）は変換しない。組めないページとして kumu の指摘（新しいキーの名前）を出し、
+- 以前の版が保存したページ（2.1.4 のカードの `fill` やページの `source` を含む）は変換しない。表示時は保存内容を変えずに該当ページに kumu の指摘を出し、
   AI が `update` で書き直す（2026-12-07 ユーザー決定: 後方互換は要らない）。
 - 検証は kumu の組み立てそのもの。`packages/ui` が kumu から作る `DahliaFoundation/Resources/slides-check.global.js` を
   JavaScriptCore で動かし、ページを header（テーマと `authorNotes`）と一緒に 1 枚のデッキとして組む。組めなければ kumu の

@@ -38,7 +38,7 @@ package struct MeetingCanvasWindowView: View {
                     canvas: canvas
                 )
             } else if model.isLoaded {
-                ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
+                ContentUnavailableView(model.readFailed ? L10n.canvasReadFailed : L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
