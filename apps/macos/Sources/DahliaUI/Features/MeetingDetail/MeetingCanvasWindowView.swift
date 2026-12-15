@@ -4,16 +4,9 @@ import SwiftUI
 
 package struct MeetingCanvasWindowView: View {
     @Environment(\.resourceLocator) private var resources
-    /// The Canvas opens at its maximum zoom; the header is additional window content.
-    package static let defaultSize: CGSize = {
-        let width = CanvasWebSurface.pageWidth * CanvasWebSurface.maximumZoom
-        return CGSize(width: width, height: width * 9 / 16 + DahliaDesign.windowHeaderHeight + 1)
-    }()
 
     package static func initialSize(in visibleSize: CGSize) -> CGSize {
-        let header = DahliaDesign.windowHeaderHeight + 1
-        let width = min(defaultSize.width, visibleSize.width, (visibleSize.height - header) * 16 / 9)
-        return CGSize(width: width, height: width * 9 / 16 + header)
+        CGSize(width: (visibleSize.width * 0.9).rounded(), height: (visibleSize.height * 0.9).rounded())
     }
 
     package let meetingID: UUID
@@ -45,7 +38,7 @@ package struct MeetingCanvasWindowView: View {
                     canvas: canvas
                 )
             } else if model.isLoaded {
-                ContentUnavailableView(L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
+                ContentUnavailableView(model.readFailed ? L10n.canvasReadFailed : L10n.canvasUnavailable, systemImage: "rectangle.on.rectangle.slash")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

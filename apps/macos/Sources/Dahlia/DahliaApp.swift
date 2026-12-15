@@ -43,7 +43,6 @@ struct DahliaApp: App {
             AppSceneHost(bootstrap: bootstrap) { $0.canvasWindow(meetingID: meetingID) }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: MeetingCanvasWindowView.defaultSize.width, height: MeetingCanvasWindowView.defaultSize.height)
         .defaultWindowPlacement { _, context in
             WindowPlacement(size: MeetingCanvasWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
         }
@@ -51,14 +50,13 @@ struct DahliaApp: App {
         .restorationBehavior(.disabled)
         .commands { SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation) }
 
-        // The same default size as the Canvas window: its 16:9 content area fits one page exactly.
         WindowGroup(L10n.slides, id: WindowID.slides, for: UUID.self) { $artifactID in
             AppSceneHost(bootstrap: bootstrap) { $0.slidesWindow(artifactID: artifactID) }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: MeetingCanvasWindowView.defaultSize.width, height: MeetingCanvasWindowView.defaultSize.height)
+        .defaultSize(width: SlidesWindowView.defaultSize.width, height: SlidesWindowView.defaultSize.height)
         .defaultWindowPlacement { _, context in
-            WindowPlacement(size: MeetingCanvasWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
+            WindowPlacement(size: SlidesWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
         }
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)

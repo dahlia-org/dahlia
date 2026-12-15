@@ -144,9 +144,9 @@ chat in the right side panel (even if a chat is already open) and asks it to lay
 creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
 If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
 An AI can look at what it drew with `get_meeting_canvas_image` (Dahlia MCP, read access is enough): an image of the
-whole page, or of one block cut out of it with the same layout, so it can fix overlaps and cut-off text.
-The Canvas updates
-while you watch, including during recording. The page is a fixed 960 points wide, like a slide, and shrinks to fit the Meeting's configured content width, even in a narrow tab; it does not follow the interface text size setting. A separate window opens with a 1440 × 810 pt Canvas viewport at the maximum 1.5× zoom (16:9, excluding the header); on smaller screens it opens proportionally smaller to fit the visible area, including the header and divider. Resizing scales the page; longer content scrolls vertically.
+whole board or a crop of a node or group in the same layout.
+An unreadable saved Canvas stays in place. To start over, the user must confirm Delete Canvas in the Meeting menu. This permanently removes the old board.
+The Canvas updates while you watch, including during recording. Use the controls beside the title in the tab or separate window to switch between flow and mind map. In flow, choose rightward or downward. This changes only that view. Saved data and MCP images keep the original layout. A mind map requires one root and one parent per other box. Drag or scroll to pan, pinch to zoom, and use Fit to see the whole board. The separate window opens at 90% of the available screen width and height.
 Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
 Language / 認識言語 and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
 transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens or reuses a live chat for that Meeting that
@@ -174,8 +174,7 @@ is available in the Meeting actions menu and the separate window. Links use `dah
 for agents to link in chat. A link opens local data; it does not publish the Canvas. You can view it and
 delete it with Delete Canvas… / キャンバスを削除… in the Meeting's actions menu; the recording, transcript, and summary
 stay. An AI still following the Meeting starts a new Canvas with its next update. Canvas updates need no approval in
-any approval mode. Links in the Canvas open in your browser; HTML blocks never run scripts or load anything from the
-network.
+any approval mode. Web links you click open in your browser. The Canvas uses local fonts and icons.
 
 ## Slides
 
@@ -197,7 +196,7 @@ Workspace to use, it asks you first.
 - The window shows one page at a time, scaled to fit the window. ← and → (also Space, Page Up/Down) go back and forward,
   and so do clicks on the left or right 30% of the page and horizontal swipes; links to other pages jump there. Hover over
   the bottom left for the controls (page number, previous and next, speaker notes, laser and pen, full screen); N shows the
-  notes, and F shows the page alone in full screen (Esc or F returns). It opens at the same size as the Canvas window (1440 × 810 pt page area). The header reads
+  notes, and F shows the page alone in full screen (Esc or F returns). It opens with a 1440 × 810 pt page area, scaled down proportionally on smaller screens. The header reads
   `Dahlia Slides - {title}`, shows the page number, and has the link button. It follows updates while open.
 - Links use `dahlia://artifacts/{artifact_id}` (`art_…` public ID, or UUID) and open the window from chat or another app; the
   MCP response includes `slides_url`. Slides updates need no approval in any approval mode.

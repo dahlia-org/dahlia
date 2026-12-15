@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as compiler from "@mats16/kumu/compile";
-import { iconURL, nextIndex } from "../src/content-surface/slides";
+import { nextIndex } from "../src/content-surface/slides";
 import { checkPage, compileSlides, deckInput, withoutBrokenLinks } from "../src/content-surface/slides-deck";
 
 vi.mock("@mats16/kumu/compile", { spy: true });
@@ -22,42 +22,43 @@ describe("slides surface", () => {
     expect(nextIndex(["a"], 0, [], false)).toBe(0);
   });
 
-  it("draws kumu's Tabler icon URLs from the bundled icons in their color, and nothing else", () => {
-    const icons = { cloud: '<path stroke="currentColor" d="M1 1"/>' };
-    const kumu = (name: string) => `https://wsrv.nl/?url=${encodeURIComponent(`https://api.iconify.design/${name}.svg?color=%23FF3621`)}&output=png&w=512`;
-    expect(decodeURIComponent(iconURL(kumu("tabler/cloud"), icons)!.slice("data:image/svg+xml,".length))).toBe(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path stroke="#FF3621" d="M1 1"/></svg>',
-    );
-    expect(iconURL(kumu("tabler/missing"), icons)).toBeNull();
-    expect(iconURL(kumu("logos/aws"), icons)).toBeNull();
-    expect(iconURL(kumu("tabler/constructor"), icons)).toBeNull();
-    expect(iconURL("https://example.com/a.png", icons)).toBeNull();
-  });
-
   it("keeps links to pages in the deck and turns the others into their text", () => {
     expect(withoutBrokenLinks(`[to a](#${A}) [gone](#${B}) [web](https://e.com)`, new Set([A]))).toBe(`[to a](#${A}) gone [web](https://e.com)`);
   });
 
   it("builds pages with page links, and shows a page that cannot be built as its error", async () => {
     const bodies = new Map<string, unknown>([
-      [A, { title: "次のページへ", body: [{ type: "text", text: `[詳しく](#${B})`, fill: "PANEL" }] }],
+      [A, { title: "次のページへ", body: [{ type: "text", text: `[詳しく](#${B})`, backgroundColor: "PANEL" }] }],
       [B, { title: "壊れたページ", body: [{ type: "nope" }] }],
     ]);
     const compiled = await compileSlides({ title: "t", header: { theme: "white" }, order: [A, B], bodies });
-    expect(compiled.presentation?.slides).toHaveLength(2);
+    expect(compiled.scene?.pages).toHaveLength(2);
     expect([...compiled.failed.keys()]).toEqual([B]);
   });
 
   it("shows a page in Dahlia 2.0.3's notation as kumu's error, which names the new key", async () => {
     const compiled = await compileSlides({ title: "t", header: { theme: "navy" }, order: [A], bodies: new Map([[A, { title: "旧い形", body: [{ type: "card", head: "a", text: "b" }] }]]) });
-    expect(compiled.presentation?.slides).toHaveLength(1);
-    expect(compiled.failed.get(A)).toMatch(/head: title に変わった/);
+    expect(compiled.scene?.pages).toHaveLength(1);
+    expect(compiled.failed.get(A)).toMatch(/Unknown key head .*title/);
+  });
+
+  it("keeps Dahlia 2.1.4 page sources intact when rendering diagnostics", async () => {
+    const bodies = new Map<string, unknown>([
+      [A, { title: "Overview", body: [{ type: "card", title: "A", fill: "CARD" }] }],
+      [B, { title: "Sources", source: "Meeting", body: [{ type: "text", text: "B" }] }],
+    ]);
+    const original = structuredClone(bodies);
+    const compiled = await compileSlides({ title: "Deck", header: {}, order: [A, B], bodies });
+    expect(compiled.scene?.pages).toHaveLength(2);
+    expect(compiled.failed.get(A)).toContain("fill");
+    expect(compiled.failed.get(B)).toContain("source");
+    expect(bodies).toEqual(original);
   });
 
   it("keeps legacy fragment labels visible without hiding valid pages", async () => {
     const body = { title: "Legacy link", body: [{ type: "text", text: "[Summary](#summary)" }] };
     const compiled = await compileSlides({ title: "t", header: {}, order: [A, B], bodies: new Map([[A, body], [B, { title: "Valid", body: [] }]]) });
-    expect(compiled.presentation?.slides).toHaveLength(2);
+    expect(compiled.scene?.pages).toHaveLength(2);
     expect(compiled.failed.size).toBe(0);
     expect(body.body[0]!.text).toBe("[Summary](#summary)");
   });
@@ -70,7 +71,7 @@ describe("slides surface", () => {
         [A, { title: "Valid", body: [{ type: "card", title: "Content" }] }],
         [B, { title: "Invalid", body: [{ type: "card", head: "old" }] }],
       ]) });
-      expect(compiled.presentation?.slides).toHaveLength(2);
+      expect(compiled.scene?.pages).toHaveLength(2);
       expect([...compiled.failed.keys()]).toEqual([B]);
       expect(compile).toHaveBeenCalledTimes(2);
     } finally {
@@ -82,13 +83,13 @@ describe("slides surface", () => {
     const order = Array.from({ length: 200 }, (_, i) => `page_${i.toString().padStart(26, "0")}`);
     const bodies = new Map(order.map((id, i) => [id, i % 2 ? { title: "Valid" } : { title: "Invalid", body: [{ type: "card", head: "old" }] }]));
     const compiled = await compileSlides({ title: "t", header: {}, order, bodies });
-    expect(compiled.presentation?.slides).toHaveLength(200);
+    expect(compiled.scene?.pages).toHaveLength(200);
     expect(compiled.failed.size).toBe(100);
   });
 
   it("checks one page as kumu builds it", async () => {
     expect(await checkPage({}, { title: "ok", body: [{ type: "text", text: `[x](#${B})` }] })).toBeNull();
-    expect(await checkPage({}, { title: "bad", body: [{ type: "card", text: "x", fill: "BLUE" }] })).toMatch(/^page\.body\[0\]\.fill: /);
+    expect(await checkPage({}, { title: "bad", body: [{ type: "card", text: "x", fill: "BLUE" }] })).toMatch(/^page\.body\[0\].*Unknown key fill/);
   });
 
   it("keeps code, escaped links, and notes literal while removing only broken markup links", async () => {
@@ -117,7 +118,7 @@ describe("slides surface", () => {
     ] };
     expect(await checkPage({}, body)).toBeNull();
     const compiled = await compileSlides({ title: "t", header: {}, order: [A, B], bodies: new Map<string, unknown>([[A, body], [B, { title: "Valid" }]]) });
-    expect(compiled.presentation?.slides).toHaveLength(2);
+    expect(compiled.scene?.pages).toHaveLength(2);
     expect([...compiled.failed.keys()]).toEqual([]);
     expect(body.background.src).toBe(asset);
   });

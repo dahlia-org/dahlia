@@ -64,41 +64,32 @@ extension ControlPanelView {
                 .frame(maxWidth: mainContentWidth.maxWidth)
                 .frame(maxWidth: .infinity)
             if let canvas = canvasModel.canvas, let meetingID = canvasModel.meetingID {
-                HStack(alignment: .top) {
-                    Text(verbatim: canvas.title)
-                        .font(.system(size: DahliaTypography.size(offset: 6), weight: .bold))
-                        .textSelection(.enabled)
-                    Spacer(minLength: 12)
-                    Button {
-                        openWindow(id: WindowID.canvas, value: meetingID)
-                    } label: {
-                        Label(L10n.openCanvasWindow, systemImage: "arrow.up.forward.app")
-                            .labelStyle(.iconOnly)
-                            .dahliaFixedSymbol()
-                            .frame(width: DahliaDesign.windowHeaderControlSize, height: DahliaDesign.windowHeaderControlSize)
-                            .contentShape(.rect)
+                CanvasWebSurface(resources: resources, contentID: meetingID, canvas: canvas)
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            openWindow(id: WindowID.canvas, value: meetingID)
+                        } label: {
+                            Label(L10n.openCanvasWindow, systemImage: "arrow.up.forward.app")
+                                .labelStyle(.iconOnly)
+                                .dahliaFixedSymbol()
+                                .frame(width: DahliaDesign.windowHeaderControlSize, height: DahliaDesign.windowHeaderControlSize)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(DahliaDesign.secondaryTextColor)
+                        .background(
+                            isCanvasOpenHovered ? DahliaDesign.contentHighlightColor : .clear,
+                            in: .rect(cornerRadius: DahliaDesign.Highlight.regularCornerRadius)
+                        )
+                        .background(.regularMaterial, in: .rect(cornerRadius: DahliaDesign.Highlight.regularCornerRadius))
+                        .onHover { isCanvasOpenHovered = $0 }
+                        .dahliaHoverHelp(label: L10n.openCanvasWindow)
+                        .padding(16)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(DahliaDesign.secondaryTextColor)
-                    .background(
-                        isCanvasOpenHovered ? DahliaDesign.contentHighlightColor : .clear,
-                        in: .rect(cornerRadius: DahliaDesign.Highlight.regularCornerRadius)
-                    )
-                    .onHover { isCanvasOpenHovered = $0 }
-                    .dahliaHoverHelp(label: L10n.openCanvasWindow)
-                }
-                .padding(.horizontal, DahliaDesign.tabContentInset)
-                .padding(.top, DahliaDesign.tabContentInset)
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
-                .zIndex(1)
-                CanvasWebSurface(
-                    resources: resources,
-                    contentID: meetingID,
-                    canvas: MeetingCanvas(blocks: canvas.blocks)
-                )
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
+                    .frame(maxWidth: mainContentWidth.maxWidth)
+                    .frame(maxWidth: .infinity)
+            } else if canvasModel.readFailed {
+                ContentUnavailableView(L10n.canvasReadFailed, systemImage: "exclamationmark.triangle")
             } else if canvasModel.isLoaded || viewModel.details.currentMeetingId == nil {
                 ContentUnavailableView {
                     Label(L10n.noCanvasYet, systemImage: "rectangle.on.rectangle")

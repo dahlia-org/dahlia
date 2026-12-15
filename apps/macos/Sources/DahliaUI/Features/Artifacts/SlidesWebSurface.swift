@@ -214,19 +214,7 @@ package struct SlidesWebSurface: NSViewRepresentable {
         }
 
         package func webView(_: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
-            switch CanvasWebSurface.decision(
-                url: navigationAction.request.url,
-                isMainFrame: navigationAction.targetFrame?.isMainFrame ?? false,
-                isLinkClick: navigationAction.navigationType == .linkActivated
-            ) {
-            case .allow:
-                return .allow
-            case .cancel:
-                return .cancel
-            case let .openInBrowser(url):
-                openURL(url)
-                return .cancel
-            }
+            CanvasWebSurface.navigationPolicy(for: navigationAction, openURL: openURL)
         }
     }
 }

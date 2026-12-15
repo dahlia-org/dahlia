@@ -201,7 +201,7 @@ package struct ControlPanelView: View {
                     selection: $selectedTab,
                     viewModel: viewModel,
                     canEdit: sidebarViewModel.canEditCurrentWorkspace,
-                    showsCanvas: canvasModel.canvas != nil,
+                    showsCanvas: canvasModel.hasCanvas,
                     onRename: beginMeetingRename,
                     onDelete: requestCurrentMeetingDeletion,
                     onDeleteCanvas: { isConfirmingCanvasDeletion = true }

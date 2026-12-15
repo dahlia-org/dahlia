@@ -5,6 +5,19 @@ import SwiftUI
 /// One slides artifact, one page at a time; ← and → turn pages and the page scales with the window.
 package struct SlidesWindowView: View {
     @Environment(\.resourceLocator) private var resources
+
+    /// The slide viewport opens at 16:9; the header is additional window content.
+    package static let defaultSize: CGSize = {
+        let width: CGFloat = 1440
+        return CGSize(width: width, height: width * 9 / 16 + DahliaDesign.windowHeaderHeight + 1)
+    }()
+
+    package static func initialSize(in visibleSize: CGSize) -> CGSize {
+        let header = DahliaDesign.windowHeaderHeight + 1
+        let width = min(defaultSize.width, visibleSize.width, (visibleSize.height - header) * 16 / 9)
+        return CGSize(width: width, height: width * 9 / 16 + header)
+    }
+
     package let artifactID: UUID
     package let store: ArtifactPresentationStore?
     @State private var model = SlidesArtifactModel()

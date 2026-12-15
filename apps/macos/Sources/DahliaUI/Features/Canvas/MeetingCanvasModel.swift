@@ -12,9 +12,12 @@ import Observation
 package final class MeetingCanvasModel {
     package init() {}
 
-    package private(set) var canvas: MeetingCanvas?
+    private var display: MeetingCanvasPresentationStore.Display?
     package private(set) var isLoaded = false
-    package private(set) var meetingName: String?
+    package var canvas: MeetingCanvas? { display?.canvas }
+    package var meetingName: String? { display?.meetingName }
+    package var hasCanvas: Bool { display?.hasCanvas == true }
+    package var readFailed: Bool { isLoaded && (display == nil || (hasCanvas && canvas == nil)) }
     package private(set) var meetingID: UUID?
     private var store: MeetingCanvasPresentationStore?
     private var observer: NSObjectProtocol?
@@ -31,9 +34,8 @@ package final class MeetingCanvasModel {
         loading?.cancel()
         self.meetingID = meetingID
         self.store = store
-        canvas = nil
+        display = nil
         isLoaded = false
-        meetingName = nil
         generation += 1
         guard let meetingID, let store else { return }
         // Observe before the first read, so a Canvas written in between is not missed.
@@ -65,8 +67,7 @@ package final class MeetingCanvasModel {
         loading = Task {
             let result = try? await store.display(meetingID: meetingID)
             guard generation == self.generation else { return }
-            canvas = result?.canvas
-            meetingName = result?.meetingName
+            display = result
             isLoaded = true
         }
     }

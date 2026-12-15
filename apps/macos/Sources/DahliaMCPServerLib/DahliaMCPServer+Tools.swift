@@ -104,28 +104,21 @@ extension DahliaMCPServer {
             }
             let state = try store.meetingCanvas(meetingID: requiredUUID(arguments, key: "meeting_id"))
             guard state.revision > 0 else { return toolError(code: "not_found", message: "This meeting has no Canvas yet.") }
-            let blockID = try string(arguments, key: "block_id")
-            let image = try CanvasImageRenderer.renderBlocking(state.canvas, blockID: blockID, format: format, pageURL: canvasPageURL)
+            let crop = try string(arguments, key: "crop")
+            let image = try CanvasImageRenderer.renderBlocking(state.canvas, crop: crop, format: format, pageURL: canvasPageURL)
             var object: [String: MCPValue] = [
                 "meeting_id": MCPValue(state.meetingID.uuidString.lowercased()), "revision": MCPValue(state.revision),
                 "width": MCPValue(image.width), "height": MCPValue(image.height), "scale": MCPValue(image.scale),
                 "mime_type": MCPValue(image.mimeType),
             ]
-            if let blockID { object["block_id"] = MCPValue(blockID) }
+            if let crop { object["crop"] = MCPValue(crop) }
             return try structuredResult(object, image: image)
         case "update_meeting_canvas":
             let meetingID = try requiredUUID(arguments, key: "meeting_id")
-            guard let operations = arguments["operations"]?.arrayValue,
-                  (1 ... MeetingCanvas.maximumOperations).contains(operations.count) else {
-                throw ParameterError("operations must be an array of 1 to \(MeetingCanvas.maximumOperations) operations")
-            }
-            // Bounded before the write transaction, so a large update never holds the database the recording also writes.
-            let data = try MCPValue.array(operations).data()
-            guard data.count <= MeetingCanvas.maximumBytes else {
-                throw ParameterError("operations must be at most \(MeetingCanvas.maximumBytes) bytes; split the update")
-            }
+            guard let source = arguments["canvas"] else { throw ParameterError("canvas is required") }
+            let canvas = try MeetingCanvas(data: source.data())
             return try canvasResult(
-                store.updateMeetingCanvas(meetingID: meetingID, operations: JSONDecoder().decode([DahliaFoundation.JSONValue].self, from: data)),
+                store.updateMeetingCanvas(meetingID: meetingID, canvas: canvas),
                 includesCanvas: false
             )
         case "list_slides", "get_slides", "get_slides_image", "update_slides":
@@ -140,10 +133,10 @@ extension DahliaMCPServer {
         var object: [String: MCPValue] = [
             "meeting_id": MCPValue(state.meetingID.uuidString.lowercased()),
             "revision": MCPValue(state.revision),
-            "block_ids": MCPValue(state.canvas.blockIDs),
+            "node_ids": MCPValue(state.canvas.nodeIDs), "group_ids": MCPValue(state.canvas.groupIDs),
             "canvas_url": MCPValue(MeetingCanvasLink.url(meetingID: state.meetingID).absoluteString),
         ]
-        if includesCanvas { object["canvas"] = try JSONDecoder().decode(MCPValue.self, from: state.canvas.data()) }
+        if includesCanvas { object["canvas"] = try JSONDecoder().decode(MCPValue.self, from: Data(state.canvas.source.utf8)) }
         return try structuredResult(object)
     }
 

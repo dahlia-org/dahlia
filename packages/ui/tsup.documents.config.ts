@@ -6,7 +6,7 @@ export default defineConfig({
     "document-editor": "src/documents/native-editor.ts",
     "transcript-surface": "src/content-surface/transcript.ts",
     "canvas-surface": "src/content-surface/canvas.ts",
-    "canvas-icons": "src/content-surface/canvas-icons.ts",
+    "canvas-check": "src/content-surface/canvas-check.ts",
     "slides-surface": "src/content-surface/slides.ts",
     "slides-check": "src/content-surface/slides-check.ts",
     "chat-surface": "src/content-surface/chat.ts",

@@ -56,7 +56,7 @@ suites=(
     CalendarProviderCollectionTests       # a blocked or removed provider cannot gate healthy calendar projections
     BackupStorageModelTests               # destination switches discard stale backup lists
     ScreenshotImageLoaderTests            # interactive decode never waits behind cacheable decode
-    MeetingCanvasDisplayTests             # stale meeting reads are dropped; only changed blocks reach the page
+    MeetingCanvasDisplayTests             # stale meeting reads are dropped; the current board reaches the viewer
     DahliaWebSurfaceHostTests              # cancelled document recovery cannot retire its replacement
     WebSurfacePresentationTests          # one projection frame, reload invalidates old completions
     DocumentEditorLifecycleTests         # WebContent recovery retains accepted edits and private drafts

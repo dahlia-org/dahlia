@@ -1,6 +1,6 @@
 # Writing the page JSON
 
-Every component and page type, with its keys and an example, is in [components.md](components.md). This file covers how to choose components and what is easy to get wrong. Keys are checked against the kumu 0.3.2 notation (`slides/v1`) when `update_slides` runs; Dahlia compiles each page the way the window draws it. A refused operation names its location and nothing in that call is saved, so fix that part and send the whole call again.
+Every component and page type, with its keys and an example, is in [components.md](components.md). This file covers how to choose components and what is easy to get wrong. Keys are checked against the kumu 0.8.1 notation (`slides/v1`) when `update_slides` runs; Dahlia compiles each page the way the window draws it. A refused operation names its location and nothing in that call is saved, so fix that part and send the whole call again.
 
 ## The page body
 
@@ -28,7 +28,7 @@ Keys of a body page:
 - `lead`: one sentence that supports the title. One line.
 - `body`: components, placed top to bottom.
 - `takeaway`: the conclusion in a dark band at the bottom. `"text"` or `{"text": …, "subtitle": …}`. Leave it out if it only repeats the title.
-- `source`: source line (markup allowed). Add it, with a link when there is one, to every page that shows numbers.
+- `citation`: source line (markup allowed). Add it, with a link when there is one, to every page that shows numbers.
 - `authorNotes`: list of strings, kept with the page for the author. They are not shown on the page. Use them for facts taken off the page and caveats.
 - `speakerNotes`: notes for the speaker. Press N or use the notes control to show them. Keep anything the audience must see on the slide itself.
 
@@ -72,7 +72,7 @@ When unsure, put `card`s in a `row`. Fewer components on a page get the point ac
 
 ## Markup
 
-Works in component `text`, table cells, `source`, card/list item `text`, and flow/arrow labels. Page and card titles, card/list item titles, page kickers and leads, and `takeaway` text are plain strings; put links in the body or `source`.
+Works in component `text`, table cells, `citation`, card/list item `text`, and flow/arrow labels. Page and card titles, card/list item titles, page kickers and leads, and `takeaway` text are plain strings; put links in the body or `citation`.
 
 | Syntax | Meaning |
 |---|---|
@@ -139,7 +139,7 @@ These follow the upstream style for Japanese slides. Dahlia does not lint them, 
 - Put a half-width space between Japanese and Latin letters or digits (「3 段で回す」「API と UI」).
 - Do not put emoji, long dashes (——), or placeholders such as `TODO` and `XXX` on a page.
 - Within a bullet list, either end every item with 「。」 or none.
-- Give large numbers a unit, and add `source` to pages with numbers.
+- Give large numbers a unit, and add `citation` to pages with numbers.
 - Avoid empty phrases and hype such as 「〜を実現」「シームレス」「革新的」. Say what changes and how.
 - Keep text at 11pt or larger. Do not shrink `fontSize` to fit more text; cut the text or split the page.
 

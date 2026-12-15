@@ -1,147 +1,61 @@
 import Foundation
+import JavaScriptCore
 
-/// The Canvas an agent draws for one meeting, in the declarative `canvas/v1` notation.
-///
-/// Writers state the arrangement and meaning only; the app's bundled page decides layout and colors.
-/// Every write is validated here, so a stored Canvas always decodes.
+/// A complete kumu canvas/v1 snapshot. The viewer and MCP use the same source without re-encoding it on MainActor.
 public struct MeetingCanvas: Equatable, Sendable {
-    public static let pageWidth: CGFloat = 960
-
-    public static let apiVersion = "canvas/v1"
-    public static let maximumBlocks = 200
     public static let maximumBytes = 1024 * 1024
-    public static let maximumOperations = 50
-    public static let maximumTitleLength = 200
-    public static let tones = ["accent", "positive", "caution", "critical", "muted"]
+    public let source: String
+    public let title: String
+    public let nodeIDs: [String]
+    public let groupIDs: [String]
 
-    public var title: String
-    /// Top-level blocks in display order. Each is an object with a unique `id`.
-    public var blocks: [JSONValue]
-
-    /// Display-only conversion keeps legacy lists from expanding the stored or MCP payload past its size limit.
-    public var displayBlocks: [JSONValue] {
-        blocks.map(Self.normalizeStoredBlock)
+    public init() {
+        source = #"{"apiVersion":"canvas/v1","kind":"canvas","name":"","nodes":[]}"#
+        title = ""
+        nodeIDs = []
+        groupIDs = []
     }
 
-    public init(title: String = "", blocks: [JSONValue] = []) {
-        self.title = title
-        self.blocks = blocks
-    }
-
-    public var blockIDs: [String] {
-        blocks.compactMap { $0.objectValue?["id"]?.stringValue }
-    }
-
-    /// Decodes and validates a stored Canvas.
     public init(data: Data) throws {
-        guard let object = try? JSONDecoder().decode(JSONValue.self, from: data).objectValue else {
-            throw MeetingCanvasError("The Canvas must be a JSON object")
+        guard data.count <= Self.maximumBytes else { throw MeetingCanvasError("canvas must be at most 1048576 bytes") }
+        guard let object = try? JSONDecoder().decode(JSONValue.self, from: data).objectValue,
+              object["apiVersion"]?.stringValue == "canvas/v1", object["kind"]?.stringValue == "canvas",
+              let name = object["name"]?.stringValue, let nodes = object["nodes"]?.arrayValue else {
+            throw MeetingCanvasError("Expected a kumu canvas/v1 object with kind canvas, name and nodes")
         }
-        if let key = Set(object.keys).subtracting(["apiVersion", "title", "blocks"]).min() {
-            throw MeetingCanvasError("Unknown key \"\(key)\"")
+        let groups = object["groups"]?.arrayValue ?? []
+        let edges = object["edges"]?.arrayValue ?? []
+        guard nodes.count + groups.count <= 200, edges.count <= 400 else {
+            throw MeetingCanvasError("Use at most 200 nodes and groups combined and 400 edges")
         }
-        guard object["apiVersion"]?.stringValue == Self.apiVersion else {
-            throw MeetingCanvasError("apiVersion must be \(Self.apiVersion)")
+        do {
+            try SlidesNotation.rejectUnknownIcons(.array(nodes), at: "canvas.nodes")
+        } catch let error as SlidesNotationError {
+            throw MeetingCanvasError(error.message)
         }
-        guard let title = object["title"]?.stringValue, let storedBlocks = object["blocks"]?.arrayValue else {
-            throw MeetingCanvasError("title must be a string and blocks an array")
-        }
-        let blocks = storedBlocks.map(Self.normalizeStoredBlock)
-        for (index, block) in blocks.enumerated() {
-            try Self.validate(block, at: "blocks[\(index)]")
-        }
-        guard Set(blocks.compactMap { $0.objectValue?["id"]?.stringValue }).count == blocks.count else {
-            throw MeetingCanvasError("Block ids must be unique")
-        }
-        self.init(title: title, blocks: storedBlocks)
+        source = String(decoding: data, as: UTF8.self)
+        title = name
+        nodeIDs = nodes.compactMap { $0.objectValue?["id"]?.stringValue }
+        groupIDs = groups.compactMap { $0.objectValue?["id"]?.stringValue }
     }
 
-    /// Retired list keys remain readable in saved canvases; new operations use only the current notation.
-    private static func normalizeStoredBlock(_ block: JSONValue) -> JSONValue {
-        guard var object = block.objectValue else { return block }
-        if ["row", "grid"].contains(object["type"]?.stringValue ?? ""), let items = object["items"]?.arrayValue {
-            object["items"] = .array(items.map(normalizeStoredBlock))
+    /// Run the same compiler as the viewer before opening the SQLite write transaction.
+    public func validate() throws {
+        guard let url = Bundle.dahliaFoundation.url(forResource: "canvas-check.global", withExtension: "js"),
+              let script = try? String(contentsOf: url, encoding: .utf8), let context = JSContext()
+        else { throw MeetingCanvasError("The Canvas checker is missing from the app.") }
+        context.evaluateScript(script)
+        guard context.exception == nil, let check = context.evaluateScript("""
+        source => {
+          const out = {};
+          DahliaDocuments.checkCanvas(JSON.parse(source))
+            .then(error => { out.error = error; }, error => { out.error = String(error); });
+          return out;
         }
-        if object["type"]?.stringValue == "list", object["head"] != nil || object["ordered"] != nil,
-           Set(object.keys).isSubset(of: ["type", "id", "head", "ordered", "items", "tone"]),
-           object["head"].map({ $0.stringValue != nil }) ?? true,
-           object["ordered"].map({ $0.boolValue != nil }) ?? true,
-           let items = object["items"]?.arrayValue, !items.isEmpty, items.allSatisfy({ $0.stringValue != nil }) {
-            let ordered = object.removeValue(forKey: "ordered")?.boolValue == true
-            object["type"] = .string("card")
-            object["text"] = .string(items.enumerated().map { index, item in
-                "\(ordered ? "\(index + 1)." : "-") \(item.stringValue ?? "")"
-            }.joined(separator: "\n"))
-            object.removeValue(forKey: "items")
-        }
-        return .object(object)
-    }
-
-    public func data() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(JSONValue.object([
-            "apiVersion": .string(Self.apiVersion), "title": .string(title), "blocks": .array(blocks),
-        ]))
-        guard data.count <= Self.maximumBytes else {
-            throw MeetingCanvasError("The Canvas would exceed \(Self.maximumBytes) bytes; delete or shorten blocks")
-        }
-        return data
-    }
-
-    /// Applies `update_meeting_canvas` operations in order. A thrown error leaves a partial result; callers discard it.
-    public mutating func apply(_ operations: [JSONValue]) throws {
-        guard (1 ... Self.maximumOperations).contains(operations.count) else {
-            throw MeetingCanvasError("operations must contain 1 to \(Self.maximumOperations) items")
-        }
-        for (index, operation) in operations.enumerated() {
-            try apply(operation, at: "operations[\(index)]")
-        }
-        guard blocks.count <= Self.maximumBlocks else {
-            throw MeetingCanvasError("The Canvas would have more than \(Self.maximumBlocks) blocks")
-        }
-    }
-
-    private mutating func apply(_ operation: JSONValue, at path: String) throws {
-        guard let object = operation.objectValue else { throw MeetingCanvasError("\(path): must be an object") }
-        let keys = Set(object.keys)
-        if let block = object["upsert"] {
-            if let key = keys.subtracting(["upsert", "after", "before"]).min() {
-                throw MeetingCanvasError("\(path): unknown key \"\(key)\"")
-            }
-            guard !(keys.contains("after") && keys.contains("before")) else {
-                throw MeetingCanvasError("\(path): use either after or before")
-            }
-            try Self.validate(block, at: "\(path).upsert")
-            let id = block.objectValue?["id"]?.stringValue ?? ""
-            let anchorKey = keys.contains("after") ? "after" : keys.contains("before") ? "before" : nil
-            let anchor = try anchorKey.map { key in
-                guard let anchor = object[key]?.stringValue, anchor != id, blockIDs.contains(anchor) else {
-                    throw MeetingCanvasError("\(path).\(key): no other block has this id")
-                }
-                return anchor
-            }
-            let existing = blockIDs.firstIndex(of: id)
-            guard let anchorKey, let anchor else {
-                if let existing { blocks[existing] = block } else { blocks.append(block) }
-                return
-            }
-            if let existing { blocks.remove(at: existing) }
-            let position = blockIDs.firstIndex(of: anchor) ?? blocks.endIndex
-            blocks.insert(block, at: anchorKey == "after" ? position + 1 : position)
-        } else if let id = object["delete"] {
-            guard keys == ["delete"], let id = id.stringValue else {
-                throw MeetingCanvasError("\(path): delete takes a block id and no other keys")
-            }
-            blocks.removeAll { $0.objectValue?["id"]?.stringValue == id }
-        } else if let title = object["title"] {
-            guard keys == ["title"], let title = title.stringValue, title.count <= Self.maximumTitleLength else {
-                throw MeetingCanvasError("\(path): title takes a string of at most \(Self.maximumTitleLength) characters and no other keys")
-            }
-            self.title = title
-        } else {
-            throw MeetingCanvasError("\(path): each operation needs upsert, delete, or title")
-        }
+        """), let result = check.call(withArguments: [source]), context.exception == nil,
+        let error = result.forProperty("error"), !error.isUndefined
+        else { throw MeetingCanvasError("The Canvas checker failed.") }
+        if !error.isNull { throw MeetingCanvasError(error.toString()) }
     }
 }
 

@@ -35,6 +35,7 @@ public extension L10n {
     static var canvasWindow: String { String(localized: "canvas.window", bundle: bundle) }
     static var openCanvasWindow: String { String(localized: "canvas.openWindow", bundle: bundle) }
     static var copyCanvasLink: String { String(localized: "canvas.copyLink", bundle: bundle) }
+    static var canvasReadFailed: String { String(localized: "canvas.readFailed", bundle: bundle) }
     static var canvasUnavailable: String { String(localized: "canvas.unavailable", bundle: bundle) }
     static var slides: String { String(localized: "slides", bundle: bundle) }
     static var slidesWindow: String { String(localized: "slides.window", bundle: bundle) }

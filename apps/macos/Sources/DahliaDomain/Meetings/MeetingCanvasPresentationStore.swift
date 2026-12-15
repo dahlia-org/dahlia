@@ -8,6 +8,7 @@ package struct MeetingCanvasPresentationStore: Sendable {
     package init(database: any WriteDatabase) { self.database = database }
 
     package struct Display: Sendable {
+        package let hasCanvas: Bool
         package let canvas: MeetingCanvas?
         package let meetingName: String?
     }
@@ -22,8 +23,12 @@ package struct MeetingCanvasPresentationStore: Sendable {
 
     package func display(meetingID: UUID) async throws -> Display {
         try await database.read { db in
-            let canvas = try MeetingCanvasRecord.fetchOne(db, key: meetingID).map { try MeetingCanvas(data: Data($0.body.utf8)) }
-            return try Display(canvas: canvas, meetingName: MeetingRecord.fetchOne(db, key: meetingID)?.name)
+            let row = try MeetingCanvasRecord.fetchOne(db, key: meetingID)
+            return try Display(
+                hasCanvas: row != nil,
+                canvas: row.flatMap { try? MeetingCanvas(data: Data($0.body.utf8)) },
+                meetingName: MeetingRecord.fetchOne(db, key: meetingID)?.name
+            )
         }
     }
 

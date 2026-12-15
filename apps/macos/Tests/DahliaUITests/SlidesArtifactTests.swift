@@ -312,7 +312,7 @@ import GRDB
             let old = ["title": "old", "body": [["type": "card", "head": "x", "text": "y"]]] as [String: Any]
             let rejected = try Self.call(server, "update_slides", ["artifact_id": id, "operations": [["insert": [old]]]])
             #expect(Self.errorCode(rejected) == "invalid_input")
-            let page = ["title": "new", "body": [["type": "card", "title": "x", "text": "y", "fill": "ACCENT_SOFT"]]] as [String: Any]
+            let page = ["title": "new", "body": [["type": "card", "title": "x", "text": "y", "backgroundColor": "ACCENT_SOFT"]]] as [String: Any]
             let operations: [[String: Any]] = [["insert": [page]], ["header": ["theme": "white"]]]
             #expect(try Self.call(server, "update_slides", ["artifact_id": id, "operations": operations])["isError"] as? Bool == false)
             let pages = try #require(Self.content(Self.call(server, "get_slides", ["artifact_id": id]))["pages"] as? [[String: Any]])
@@ -333,7 +333,7 @@ import GRDB
                 "meeting_id": Self.mtg(fixture.meetingA),
                 "operations": [["insert": [
                     Self.page("Cover"),
-                    ["title": "流れを 1 本にする", "body": [["type": "card", "title": "a", "text": "b", "fill": "PANEL"]]],
+                    ["title": "流れを 1 本にする", "body": [["type": "card", "title": "a", "text": "b", "backgroundColor": "PANEL"]]],
                 ]]],
             ]))
             let artifactID = try #require(created["artifact_id"] as? String)
@@ -416,6 +416,21 @@ import GRDB
 
     @MainActor
     struct SlidesWindowTests {
+        @Test
+        func standaloneWindowFitsSmallScreensWithoutChangingTheViewportRatio() {
+            #expect(SlidesWindowView.initialSize(in: CGSize(width: 1728, height: 1084)) == SlidesWindowView.defaultSize)
+            #expect(SlidesWindowView.defaultSize.width == 1440)
+            for visible in [CGSize(width: 1280, height: 800), CGSize(width: 1440, height: 800)] {
+                let size = SlidesWindowView.initialSize(in: visible)
+                let viewportHeight = size.height - DahliaDesign.windowHeaderHeight - 1
+                #expect(size.width <= visible.width)
+                #expect(size.height <= visible.height)
+                #expect(abs(size.width / viewportHeight - 16 / 9) < 0.000001)
+            }
+            #expect(SlidesWindowView.initialSize(in: CGSize(width: 1280, height: 800)).width == 1280)
+            #expect(SlidesWindowView.initialSize(in: CGSize(width: 1440, height: 800)).height == 800)
+        }
+
         @Test
         func linksRoundTripPublicIDsAndAcceptUUIDs() throws {
             let id = UUID.v7()

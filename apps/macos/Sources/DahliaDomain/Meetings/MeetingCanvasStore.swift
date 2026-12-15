@@ -18,21 +18,20 @@ public extension MeetingAccessStore {
         }
     }
 
-    /// Applies the operations in one short transaction; the first update creates the Canvas.
-    func updateMeetingCanvas(meetingID: UUID, operations: [JSONValue]) throws -> MeetingCanvasState {
+    /// Only the user can remove an unreadable board. Check inside the write transaction.
+    func updateMeetingCanvas(meetingID: UUID, canvas: MeetingCanvas) throws -> MeetingCanvasState {
         try requireWriteAccess()
+        try canvas.validate()
         let state = try writeAccess.write { db in
             try requireCanvasMeeting(meetingID, in: db)
-            let stored = try storedCanvas(meetingID: meetingID, in: db)
-            var canvas = stored.canvas
-            try canvas.apply(operations)
-            let body = try String(decoding: canvas.data(), as: UTF8.self)
+            _ = try storedCanvas(meetingID: meetingID, in: db)
             let now = Date()
-            try db.execute(sql: """
+            let revision = try Int.fetchOne(db, sql: """
             INSERT INTO meeting_canvases (meetingId, body, revision, createdAt, updatedAt) VALUES (?, ?, 1, ?, ?)
             ON CONFLICT(meetingId) DO UPDATE SET body = excluded.body, revision = revision + 1, updatedAt = excluded.updatedAt
-            """, arguments: [meetingID, body, now, now])
-            return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: stored.revision + 1)
+            RETURNING revision
+            """, arguments: [meetingID, canvas.source, now, now])!
+            return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: revision)
         }
         DahliaMeetingCanvasChangeNotification.post(meetingID: meetingID)
         return state
@@ -53,6 +52,9 @@ public extension MeetingAccessStore {
             db, sql: "SELECT body, revision FROM meeting_canvases WHERE meetingId = ?", arguments: [meetingID]
         ) else { return MeetingCanvasState(meetingID: meetingID, canvas: MeetingCanvas(), revision: 0) }
         let body: String = row["body"]
-        return try MeetingCanvasState(meetingID: meetingID, canvas: MeetingCanvas(data: Data(body.utf8)), revision: row["revision"])
+        guard let canvas = try? MeetingCanvas(data: Data(body.utf8)) else {
+            throw MeetingCanvasError("Cannot read the saved Canvas. Only the user can delete it in Dahlia before starting a new board.")
+        }
+        return MeetingCanvasState(meetingID: meetingID, canvas: canvas, revision: row["revision"])
     }
 }
