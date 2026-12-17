@@ -4,7 +4,7 @@
 
 ## 基本方針
 
-GPT-5.6 には、手順を細かく固定するより、成果、重要な制約、利用できる根拠、完了条件を明確に伝える。既に安定している一般的な振る舞いは説明せず、Dahlia 固有の判断を変える情報を優先する。
+既存の指示を出発点に、成果、重要な制約、利用できる根拠、完了条件を明確に伝える。既に安定している一般的な振る舞いは説明せず、Dahlia 固有の判断を変える情報を優先する。
 
 `AGENTS.md` に残す情報:
 
@@ -32,6 +32,7 @@ GPT-5.6 には、手順を細かく固定するより、成果、重要な制約
 - `apps/macos/Sources/DahliaUI/AGENTS.md`: Presentation、垂直 Feature 構造、DesignSystem、WebView、UI 規約
 - `apps/macos/Tests/AGENTS.md`: 層別テスト配置、隔離、実装規約、実行結果の判定
 - `apps/server/AGENTS.md`: Server のテナント分離、公開 API、実行環境の可搬性
+- `packages/ui/AGENTS.md`: Desktop と Private Web の共有 UI、Documents の生成物、両環境の検証
 - `docs/code-review.md`: 複数のレビュー手段で共有する finding の採用基準、チェックリスト、保守手順
 
 同じルールが複数階層に必要に見える場合は、上位に成果または制約を置き、下位にはその階層でだけ必要な実装条件を置く。`CLAUDE.md` は同じディレクトリの `AGENTS.md` を `@AGENTS.md` で参照する。重複した指示を記載しない。
@@ -63,18 +64,17 @@ Codex と Claude の両方を同じ規則へ誘導する。
 ## 更新と評価
 
 1. 実際の失敗例または新しい要件を特定する。
-2. 矛盾、重複、古い例を先に削除する。
+2. 矛盾、重複、古い例を探す。書式、コードスタイル、UI デザインの一般論は一つずつ削除候補にし、製品やツールが依存する規約と出力形式は残す。
 3. 決定的に検出できる問題は、レビュー指示ではなく test、lint、CI へ移す。
 4. 一度に 1 グループだけ変更し、その失敗を直す最小の指示を追加する。
 5. 問題を含む差分と安全な差分の両方で、見逃しと false positive を確認する。
 6. 小さなコード修正、UI のローカライズ、DB マイグレーション、テストのみの変更など、代表的な依頼で確認する。
-7. 成果の達成、不要な確認回数、検証漏れ、false positive、指示の総量を変更前後で比較する。
+7. 変更前後で同じ課題、同じ開始状態、普段使うモデルと推論強度をそろえ、成果の達成、不要な確認回数、検証漏れ、false positive、指示の総量を比較する。
 
 短くなったこと自体を成功とせず、必要な制約、根拠、検証結果を保ったまま代表的な作業の成功率が落ちないことを基準にする。
 
 ## 参照
 
-- [Using GPT-5.6 — Prompting best practices](https://developers.openai.com/api/docs/guides/model-guidance?model=gpt-5.6#prompting-best-practices)
-- [Prompting guidance for GPT-5.6 Sol](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6)
+- [Using GPT-6.3 Astra — Prompting best practices](https://developers.openai.com/api/docs/guides/latest-model?site_locale=en#gpt-6.3-astra-prompting-best-practices)
 - [Codex code review in GitHub](https://learn.chatgpt.com/docs/third-party/github)
 - [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
