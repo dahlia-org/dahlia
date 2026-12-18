@@ -65,6 +65,10 @@ Treat the Canvas as a shared whiteboard. Someone joining midway should see the m
 what has been decided and what remains open at a glance. Keep a short overview card in the drawing and update it
 as the discussion moves. Group details by topic. Keep earlier topics in place when attention shifts.
 
+In an existing or requested `mindmap`, use an existing card for the overview where possible. Keep one rooted tree.
+Attach each new card or topic group to exactly one parent supported by the discussion, even if the group uses
+`flow` internally. If no parent fits, add the detail to an existing card without inventing a connection.
+
 - **First request.** Check for an existing board and build on it. Find earlier Meetings with the same `ical_uid`
   or in the same Project and read at most three summaries, newest first. Add relevant background in one write,
   clearly labeled as prior context. If there is nothing to add, skip the write. Reply immediately in a line or two and link

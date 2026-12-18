@@ -18,8 +18,9 @@ When the team chooses June, update the overview and mark the existing cards 「�
 Keep both reasons and the open support question. If the last utterance names the weekend owner, update that card
 and the overview in the same snapshot. Leave the rest in place when recording stops.
 
-For an explicitly requested `mindmap`, use a rooted tree. Each child has one parent. Mention secondary relationships
-in text to avoid duplicating the same item.
+In a saved or requested `mindmap`, keep the rooted tree. For example, update the pilot root card with the overview
+and connect a new Support group to that root. Only the notes inside a `flow` group can be disconnected in this
+example. Give each branch one parent and mention secondary relationships in text.
 
 ## Flow · follow a case
 
