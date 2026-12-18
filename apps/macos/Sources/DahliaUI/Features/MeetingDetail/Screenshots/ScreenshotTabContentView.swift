@@ -21,19 +21,12 @@ package struct ScreenshotTabContentView: View {
 
     package var body: some View {
         if screenshotStore.records.isEmpty {
-            ScrollView {
-                VStack(spacing: 0) {
-                    pageHeader
-                    ContentUnavailableView {
-                        Label(L10n.screenshots, systemImage: "photo.on.rectangle.angled")
-                    } description: {
-                        Text(L10n.noScreenshotsYet)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 280)
-                }
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
-            }
+            EmptyMeetingTab(
+                pageHeader: pageHeader,
+                title: L10n.screenshots,
+                systemImage: "photo.on.rectangle.angled",
+                message: L10n.noScreenshotsYet
+            )
         } else {
             ScreenshotCollectionView(
                 pageHeader: AnyView(VStack(spacing: 0) { pageHeader

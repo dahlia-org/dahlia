@@ -140,7 +140,6 @@ extension ControlPanelView {
             meetingID: viewModel.details.currentMeetingId,
             historyStore: viewModel.details.summaryHistory,
             document: viewModel.summaries.currentSummaryDocument,
-            hasSummary: viewModel.summaries.hasCurrentMeetingSummary,
             showsHistory: sidebarViewModel.currentWorkspace.map { $0.url == nil } == true,
             canPromote: sidebarViewModel.currentWorkspace != nil,
             onPromoted: { [meetingID = viewModel.details.currentMeetingId] document in

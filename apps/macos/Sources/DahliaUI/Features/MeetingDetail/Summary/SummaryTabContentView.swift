@@ -10,7 +10,6 @@ package struct SummaryTabContentView: View {
     @State private var reload = 0
     @State private var loadMore = 0
     package let document: SummaryDocument?
-    package let hasSummary: Bool
     /// False for a Workspace with a folder: its exported file follows only the latest summary.
     package let showsHistory: Bool
     package let canPromote: Bool
@@ -24,7 +23,7 @@ package struct SummaryTabContentView: View {
 
     package var body: some View {
         VStack(alignment: .leading, spacing: DahliaDesign.blockSpacing) {
-            if hasSummary, showsHistory {
+            if showsHistory {
                 HStack {
                     Picker(L10n.summaryVersion, selection: $history.selectedVersion) {
                         Text(L10n.summaryCurrentVersion).font(.dahliaBody).tag(nil as Int?)
@@ -86,7 +85,7 @@ package struct SummaryTabContentView: View {
                     Button(L10n.retry) { reload += 1 }
                 }
             }
-            if let displayedDocument, hasSummary || history.selectedVersion != nil {
+            if let displayedDocument {
                 if history.selectedVersion != nil {
                     Text(displayedDocument.title).font(.dahliaTitle2)
                 }
@@ -99,19 +98,13 @@ package struct SummaryTabContentView: View {
                 .id(history.selectedVersion)
             } else if history.selectedVersion != nil, history.error == nil {
                 ProgressView()
-            } else if !hasSummary {
-                ContentUnavailableView {
-                    Label(L10n.summary, systemImage: "list.bullet.clipboard")
-                } description: {
-                    Text(L10n.noSummaryYet)
-                }
             }
         }
         .padding(.horizontal, DahliaDesign.detailHorizontalPadding)
         .padding(.vertical, DahliaDesign.tabContentInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: document) {
-            if hasSummary, showsHistory, let meetingID, let historyStore { await history.load(meetingID: meetingID, store: historyStore) }
+            if showsHistory, let meetingID, let historyStore { await history.load(meetingID: meetingID, store: historyStore) }
         }
         .onChange(of: showsHistory) {
             history.selectedVersion = nil

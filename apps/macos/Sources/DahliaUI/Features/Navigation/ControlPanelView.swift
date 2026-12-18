@@ -79,6 +79,8 @@ package struct ControlPanelView: View {
                 canvasTabContent
             case .artifacts:
                 artifactsTabContent
+            case .summary where !viewModel.summaries.hasCurrentMeetingSummary:
+                EmptyMeetingTab(pageHeader: pageHeader, title: L10n.summary, systemImage: "list.bullet.clipboard", message: L10n.noSummaryYet)
             default:
                 ScrollView {
                     VStack(spacing: 0) {
