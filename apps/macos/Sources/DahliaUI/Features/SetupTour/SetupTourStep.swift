@@ -35,7 +35,7 @@ package enum SetupTourStep: Int, CaseIterable, Identifiable {
         switch self {
         case .pi: L10n.piSetupDescription
         case .workingLanguages: L10n.workingLanguagesSetupDescription
-        case .permissions: L10n.audioPermissionSetupDescription
+        case .permissions: L10n.permissionSetupDescription
         case .modelProvider: L10n.modelProviderSetupDescription
         case .calendar: L10n.calendarSetupDescription
         case .completion: L10n.setupCompletionDescription

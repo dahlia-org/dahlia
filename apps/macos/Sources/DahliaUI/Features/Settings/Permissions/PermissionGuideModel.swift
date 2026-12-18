@@ -53,10 +53,6 @@ package final class PermissionGuideModel {
         requestingPermission = permission
         statuses[permission] = await provider.request(permission)
         requestingPermission = nil
-        // The screen capture prompt can open System Settings itself.
-        if permission == .screenRecording, status(for: permission) == .denied {
-            guidedPermission = permission
-        }
         await refresh()
     }
 

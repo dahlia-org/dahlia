@@ -559,6 +559,10 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
 
+Setup and its final review show System Audio Recording, Microphone, and Screen Recording (Screenshots).
+Screen Recording is optional for audio-only meetings. If access is not granted, choose **Open System Settings**
+in Setup or Settings > Permissions to add or enable Dahlia, even the first time.
+
 System Audio Recording in Settings > Permissions shows the macOS permission status when available; otherwise,
 it asks you to check access in System Settings. Opening the permission guide or returning to Dahlia checks the
 status again, but macOS can retain the previous result until Dahlia restarts. If the display still differs from
@@ -569,8 +573,8 @@ In Settings > Permissions, use the info button beside a permission for details. 
 from Setup or Settings, a dashed outline marks the permission while the guide is visible. If there is no room
 around the System Settings window, use its controls directly.
 Drag the app from the guide to **System Audio Recording Only** for meeting audio, or to **Screen & System
-Audio Recording** for screenshots. If Dahlia is listed, enable the existing entry. For Microphone, turn on
-Dahlia. For Apple Calendar, choose full access. Close the guide with × to continue manually.
+Audio Recording** for screenshots. You can also click **+** below the corresponding list and select Dahlia
+in the app picker. If Dahlia is listed, enable the existing entry. For Microphone, turn on Dahlia. For Apple Calendar, choose full access. Close the guide with × to continue manually.
 
 When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.
 

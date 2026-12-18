@@ -46,10 +46,6 @@ public extension L10n {
     static var allowAccess: String { String(localized: "Allow Access", bundle: bundle) }
     static var checkAccess: String { String(localized: "Check Access", bundle: bundle) }
     static var openSystemSettings: String { String(localized: "Open System Settings", bundle: bundle) }
-    static var screenCapturePermissionReviewGuidance: String { String(
-        localized: "macOS does not report whether this access has never been requested or was previously denied. Check access to continue; if needed, enable Dahlia in System Settings.",
-        bundle: bundle
-    ) }
     static var screenCapturePermissionDeniedGuidance: String { String(
         localized: "In System Settings, enable Dahlia under Screen & System Audio Recording. Restart Dahlia if macOS asks you to.",
         bundle: bundle
@@ -274,8 +270,8 @@ public extension L10n {
     ) }
     static var recognitionAndOCRLanguages: String { String(localized: "Recognition and OCR Languages", bundle: bundle) }
     static var modelProviderSetupDescription: String { String(localized: "setup.modelProviderDescription", bundle: bundle) }
-    static var audioPermissionSetupDescription: String { String(
-        localized: "Allow access to the audio sources Dahlia records. You can continue and grant access later.",
+    static var permissionSetupDescription: String { String(
+        localized: "setup.permissionsDescription",
         bundle: bundle
     ) }
     static var calendarSetupTitle: String { String(localized: "Calendar (Optional)", bundle: bundle) }
