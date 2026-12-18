@@ -6,126 +6,308 @@ import Foundation
     import Testing
 
     struct ScreenshotSharedContentRegionDetectorTests {
-        @Test
-        func convertsVisionCoordinatesToImageCoordinates() {
-            let region = ScreenshotSharedContentRegionDetector.region(
-                from: [candidate(x: 0.1, y: 0.2, width: 0.8, height: 0.6)],
-                imageSize: CGSize(width: 1000, height: 1000)
+        @Test(arguments: [
+            (CGRect(x: 32, y: 54, width: 576, height: 252), 0, false),
+            (CGRect(x: 32, y: 54, width: 576, height: 252), 24, false),
+            (CGRect(x: 32, y: 54, width: 576, height: 252), 24, true),
+            (CGRect(x: 96, y: 16, width: 448, height: 252), 0, true),
+            (CGRect(x: 160, y: 32, width: 320, height: 240), 0, false),
+            (CGRect(x: 128, y: 20, width: 384, height: 216), 0, false),
+        ])
+        func detectsSharedRegionInTopLeftCoordinates(_ expected: CGRect, radius: Int, dark: Bool) async throws {
+            let image = try makeImage(
+                width: 640,
+                height: 360,
+                sharedContentRect: CGRect(x: expected.minX, y: 360 - expected.maxY, width: expected.width, height: expected.height),
+                cornerRadius: CGFloat(radius),
+                sharedContentIsDark: dark
             )
-
-            #expect(region == CGRect(x: 100, y: 200, width: 800, height: 600))
+            #expect(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate == expected)
         }
 
         @Test(arguments: [
-            CGRect(x: 0.05, y: 0.095, width: 0.90, height: 0.81),
-            CGRect(x: 0.125, y: 0.05, width: 0.75, height: 0.90),
+            CGRect?.none,
+            CGRect(x: 0, y: 0, width: 640, height: 360),
+            CGRect(x: 140, y: 10, width: 220, height: 340),
+            CGRect(x: 20, y: 20, width: 160, height: 90),
         ])
-        func acceptsDominantSlideAspectRatios(_ boundingBox: CGRect) {
-            let region = ScreenshotSharedContentRegionDetector.region(
-                from: [ScreenshotSharedContentCandidate(boundingBox: boundingBox, confidence: 0.9)],
-                imageSize: CGSize(width: 1600, height: 1000)
-            )
-
-            #expect(region != nil)
-        }
-
-        @Test
-        func rejectsEquallyDominantRectangles() {
-            let region = ScreenshotSharedContentRegionDetector.region(
-                from: [
-                    candidate(x: 0.05, y: 0.095, width: 0.90, height: 0.81),
-                    candidate(x: 0.09, y: 0.131, width: 0.82, height: 0.738),
-                ],
-                imageSize: CGSize(width: 1600, height: 1000)
-            )
-
-            #expect(region == nil)
+        func fallsBackToOriginalWhenNoSharedRegionQualifies(_ rect: CGRect?) async throws {
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: rect)
+            #expect(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate == nil)
         }
 
         @Test(arguments: [
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: 0.1, y: 0.1, width: 0.6, height: 0.3),
-                confidence: 0.9
-            ),
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: 0.25, y: 0.05, width: 0.5, height: 0.9),
-                confidence: 0.9
-            ),
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: 0.05, y: 0.25, width: 0.9, height: 0.5),
-                confidence: 0.9
-            ),
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: -0.1, y: 0.1, width: 0.9, height: 0.6),
-                confidence: 0.9
-            ),
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: 0.1, y: 0.1, width: 0.9, height: 0.6),
-                confidence: 0.79
-            ),
+            CGRect(x: 128, y: 292, width: 202, height: 24),
+            CGRect(x: 64, y: 292, width: 480, height: 32),
+            CGRect(x: 128, y: 12, width: 202, height: 24),
+            CGRect(x: 0, y: 292, width: 640, height: 32),
+            CGRect(x: 12, y: 292, width: 100, height: 28),
+            CGRect(x: 110, y: 160, width: 18, height: 8),
+            CGRect(x: 0, y: 278, width: 640, height: 4),
+        ], [
+            CGRect(x: 4, y: 2, width: 632, height: 356),
+            CGRect(x: 12, y: 2, width: 616, height: 356),
+            CGRect(x: 0, y: 0, width: 640, height: 360),
         ])
-        func rejectsAmbiguousCandidates(_ candidate: ScreenshotSharedContentCandidate) {
-            let region = ScreenshotSharedContentRegionDetector.region(
-                from: [candidate],
-                imageSize: CGSize(width: 1600, height: 1000)
-            )
+        func keepsHeadingOutsideFullScreenChart(_ heading: CGRect, _ slide: CGRect) async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            for showHeading in [false, true] {
+                let page = showHeading ? slide : CGRect(x: 0, y: 0, width: 640, height: 360)
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: page) { context in
+                    if showHeading {
+                        context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                        context.fill(heading)
+                    }
+                    context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                    context.fill(CGRect(x: 128, y: 54, width: 384, height: 216))
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect((frame.cropRect == nil) == showHeading)
+                #expect(frame.fingerprintsSharedContent != showHeading)
+            }
+        }
 
-            #expect(region == nil)
+        @Test(arguments: [
+            CGRect(x: 32, y: 24, width: 576, height: 240),
+            CGRect(x: 8, y: 20, width: 624, height: 238),
+        ])
+        func headingOnDetectionMissClearsPreviousChart(_ chart: CGRect) async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            let slide = CGRect(x: 0, y: 0, width: 640, height: 360)
+            for title in [false, true] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                    context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                    context.fill(chart)
+                    if title {
+                        context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                        context.fill(CGRect(x: 32, y: 310, width: 202, height: 24))
+                    }
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect((frame.cropRect == nil) == title)
+                #expect(frame.fingerprintsSharedContent != title)
+            }
+            #expect(await processor.stabilizedSharedContentRegion(nil, imageSize: slide.size) == nil)
+        }
+
+        @Test(arguments: [4, 6])
+        func dividerUnderTitleIsNotAGalleryBoundary(_ thickness: Int) async throws {
+            let slide = CGRect(x: 4, y: 2, width: 632, height: 356)
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                context.fill(CGRect(x: 112, y: 24, width: 416, height: 172))
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 32, y: 310, width: 202, height: 24))
+                context.fill(CGRect(x: 4, y: 302 - thickness, width: 632, height: thickness))
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.cropRect == nil)
+            #expect(!frame.fingerprintsSharedContent)
+        }
+
+        @Test(arguments: [true, false], [(40, 0.4), (40, 0.82), (84, 0.4), (84, 0.82)])
+        func keepsLightBandOnGrayPage(_ heading: Bool, _ layout: (Int, CGFloat)) async throws {
+            let (bandHeight, gray) = layout
+            let slide = CGRect(x: 0, y: 0, width: 640, height: 360)
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                context.setFillColor(CGColor(gray: gray, alpha: 1))
+                context.fill(CGRect(x: 0, y: heading ? 0 : bandHeight, width: 640, height: 360 - bandHeight))
+                context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                context.fill(CGRect(x: 128, y: heading ? 54 : 90, width: 384, height: 216))
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 32, y: (heading ? 360 - bandHeight / 2 : bandHeight / 2) - 10, width: 202, height: 20))
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.cropRect == nil)
+            #expect(!frame.fingerprintsSharedContent)
         }
 
         @Test
-        func blankImageFallsBackToFullImage() async throws {
-            let image = try makeImage(width: 640, height: 360, sharedContentRect: nil)
-
-            #expect(await ScreenshotSharedContentRegionDetector.region(in: image) == nil)
+        func largeChartDoesNotHideSlideTitle() async throws {
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: CGRect(x: 0, y: 0, width: 640, height: 360)) { context in
+                context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                context.fill(CGRect(x: 40, y: 40, width: 560, height: 256))
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 128, y: 306, width: 202, height: 32))
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.cropRect == nil)
+            #expect(!frame.fingerprintsSharedContent)
         }
 
         @Test
-        func visionDetectsASingleLargeSharedRegion() async throws {
-            let image = try makeImage(
-                width: 640,
-                height: 360,
-                sharedContentRect: CGRect(x: 32, y: 54, width: 576, height: 252)
-            )
-
-            #expect(await ScreenshotSharedContentRegionDetector.region(in: image) != nil)
+        func internalDividerPreservesSlideCrop() async throws {
+            let slide = CGRect(x: 80, y: 44, width: 480, height: 270)
+            for (lower, upper) in [(10, 10), (0, 10), (10, 0)] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                    context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                    context.fill(CGRect(x: 312, y: 44 + lower, width: 16, height: 270 - lower - upper))
+                }
+                let processor = AutomaticScreenshotFrameProcessor()
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.fingerprintsSharedContent)
+                #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) == CGRect(x: 80, y: 46, width: 480, height: 270))
+            }
         }
 
         @Test
-        func visionDetectsASingleLargeRoundedSharedRegion() async throws {
-            let image = try makeImage(
-                width: 640,
-                height: 360,
-                sharedContentRect: CGRect(x: 32, y: 54, width: 576, height: 252),
-                cornerRadius: 24
-            )
-
-            #expect(await ScreenshotSharedContentRegionDetector.roundedRectangleRegion(in: image) != nil)
+        func alignedPanesKeepCaptionsInTheFrame() async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            let slide = CGRect(x: 8, y: 50, width: 624, height: 260)
+            let divided = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 312, y: 70, width: 16, height: 220))
+            }
+            let shared = await processor.prepare(divided, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            #expect(shared?.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) == slide)
+            for captions in [false, true] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: nil) { context in
+                    context.setFillColor(CGColor(gray: 0.4, alpha: 1))
+                    context.fill(CGRect(x: 8, y: 50, width: 304, height: 260))
+                    context.setFillColor(CGColor(gray: 0.65, alpha: 1))
+                    context.fill(CGRect(x: 328, y: 50, width: 304, height: 260))
+                    if captions {
+                        context.setFillColor(CGColor(gray: 0.95, alpha: 1))
+                        context.fill(CGRect(x: 200, y: 12, width: 240, height: 20))
+                    }
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.cropRect == nil)
+                #expect(!frame.fingerprintsSharedContent)
+            }
         }
 
         @Test
-        func visionDetectsDarkRoundedSharedRegion() async throws {
-            let image = try makeImage(
-                width: 640,
-                height: 360,
-                sharedContentRect: CGRect(x: 32, y: 54, width: 576, height: 252),
-                cornerRadius: 24,
-                sharedContentIsDark: true
-            )
-
-            #expect(await ScreenshotSharedContentRegionDetector.roundedRectangleRegion(in: image) != nil)
+        func participantGridDoesNotSelectATile() async throws {
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: nil, participantGrid: true)
+            #expect(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate == nil)
         }
 
-        private func candidate(
-            x: CGFloat,
-            y: CGFloat,
-            width: CGFloat,
-            height: CGFloat
-        ) -> ScreenshotSharedContentCandidate {
-            ScreenshotSharedContentCandidate(
-                boundingBox: CGRect(x: x, y: y, width: width, height: height),
-                confidence: 0.9
-            )
+        @Test(arguments: [
+            // Meet side tiles, Teams top gallery, Zoom floating participant panel.
+            (CGRect(x: 12, y: 44, width: 464, height: 262), CGRect(x: 490, y: 22, width: 144, height: 310), 1, 4),
+            (CGRect(x: 96, y: 94, width: 448, height: 252), CGRect(x: 40, y: 8, width: 560, height: 76), 5, 1),
+            (CGRect(x: 64, y: 36, width: 512, height: 288), CGRect(x: 510, y: 14, width: 124, height: 80), 1, 1),
+        ])
+        func separatesSlidesFromParticipants(_ slide: CGRect, gallery: CGRect, columns: Int, rows: Int) async throws {
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: nil) { context in
+                context.translateBy(x: 0, y: 360)
+                context.scaleBy(x: 1, y: -1)
+                context.setFillColor(CGColor(gray: 0.25, alpha: 1))
+                context.fill(CGRect(x: 0, y: 0, width: 640, height: 8))
+                context.setFillColor(CGColor(gray: 0.95, alpha: 1))
+                context.fill(slide)
+                context.setFillColor(CGColor(gray: 0.3, alpha: 1))
+                context.fill(slide.insetBy(dx: 24, dy: 42))
+                let width = gallery.width / CGFloat(columns)
+                let height = gallery.height / CGFloat(rows)
+                for column in 0 ..< columns {
+                    for row in 0 ..< rows {
+                        let tile = CGRect(
+                            x: gallery.minX + CGFloat(column) * width, y: gallery.minY + CGFloat(row) * height,
+                            width: width, height: height
+                        )
+                        context.setFillColor(CGColor(gray: 0.4 + CGFloat(column + row) * 0.1, alpha: 1))
+                        context.fill(tile.insetBy(dx: 2, dy: 2))
+                    }
+                }
+            }
+            let region = try #require(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate)
+            let intersection = region.intersection(slide)
+            let overlap = intersection.width * intersection.height
+            #expect(overlap / (region.width * region.height + slide.width * slide.height - overlap) >= 0.90)
+        }
+
+        @Test
+        func fullWidthShareBelowLightGallery() async throws {
+            let image = try makeImage(width: 640, height: 450, sharedContentRect: nil) { context in
+                context.setFillColor(CGColor(gray: 0.65, alpha: 1))
+                context.fill(CGRect(x: 0, y: 360, width: 640, height: 90))
+                context.setFillColor(CGColor(gray: 1, alpha: 1))
+                context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.fingerprintsSharedContent)
+            #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 450)) == CGRect(x: 0, y: 90, width: 640, height: 360))
+        }
+
+        @Test(arguments: [true, false])
+        func detachedToolbarDoesNotCancelSlideCrop(_ atTop: Bool) async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            let slide = CGRect(x: 80, y: atTop ? 30 : 60, width: 480, height: 270)
+            for labels in [false, true] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                    context.setFillColor(CGColor(gray: 0.98, alpha: 1))
+                    context.fill(CGRect(x: 0, y: atTop ? 306 : 48, width: 640, height: 6))
+                    if labels {
+                        for x in stride(from: 200, to: 440, by: 10) {
+                            context.fill(CGRect(x: x, y: atTop ? 328 : 16, width: 4, height: 16))
+                        }
+                    }
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.fingerprintsSharedContent)
+                #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) ==
+                    CGRect(x: 80, y: 360 - slide.maxY, width: 480, height: 270))
+            }
+        }
+
+        @Test(arguments: [true, false], [8, 20])
+        func inverseTitleDoesNotGetCropped(_ atTop: Bool, padding: Int) async throws {
+            let page = CGRect(x: 0, y: 0, width: 640, height: 360)
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: page) { context in
+                context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                context.fill(CGRect(x: 128, y: 54, width: 384, height: 216))
+                let bandHeight = 24 + padding
+                let y = atTop ? 360 - bandHeight : 0
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 0, y: y, width: 640, height: bandHeight))
+                context.setFillColor(CGColor(gray: 0.98, alpha: 1))
+                for x in stride(from: 32, to: 220, by: 10) {
+                    context.fill(CGRect(x: x, y: atTop ? y + padding : 8, width: 4, height: 16))
+                }
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.cropRect == nil)
+            #expect(!frame.fingerprintsSharedContent)
+        }
+
+        @Test(arguments: [true, false])
+        func separatesDenseDockFromPlainFooter(_ hasIcons: Bool) async throws {
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: nil) { context in
+                context.setFillColor(CGColor(gray: 0.2, alpha: 1))
+                context.fill(CGRect(x: 70, y: 108, width: 500, height: 224))
+                context.setFillColor(CGColor(gray: 0.95, alpha: 1))
+                context.fill(CGRect(x: 70, y: 108, width: 500, height: 18))
+                if hasIcons {
+                    context.setFillColor(CGColor(gray: 0.05, alpha: 1))
+                    for offset in stride(from: 90, to: 550, by: 8) {
+                        context.fill(CGRect(x: offset, y: 112, width: 4, height: 10))
+                    }
+                }
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.fingerprintsSharedContent)
+            let rect = try #require(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)))
+            #expect(rect.minY == 28)
+            #expect(rect.maxY == (hasIcons ? 234 : 252))
         }
 
         private func makeImage(
@@ -133,7 +315,9 @@ import Foundation
             height: Int,
             sharedContentRect: CGRect?,
             cornerRadius: CGFloat = 0,
-            sharedContentIsDark: Bool = false
+            sharedContentIsDark: Bool = false,
+            participantGrid: Bool = false,
+            draw: (CGContext) -> Void = { _ in }
         ) throws -> CGImage {
             let colorSpace = CGColorSpaceCreateDeviceRGB()
             guard let context = CGContext(
@@ -149,6 +333,14 @@ import Foundation
             }
             context.setFillColor(CGColor(gray: sharedContentIsDark ? 0.95 : 0.1, alpha: 1))
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            if participantGrid {
+                for column in 0 ..< 2 {
+                    for row in 0 ..< 2 {
+                        context.setFillColor(CGColor(gray: 0.2 + CGFloat(column + row) * 0.18, alpha: 1))
+                        context.fill(CGRect(x: 4 + column * 320, y: 24 + row * 156, width: 312, height: 150))
+                    }
+                }
+            }
             if let sharedContentRect {
                 context.setFillColor(CGColor(gray: sharedContentIsDark ? 0.1 : 0.95, alpha: 1))
                 context.addPath(CGPath(
@@ -159,6 +351,7 @@ import Foundation
                 ))
                 context.fillPath()
             }
+            draw(context)
             guard let image = context.makeImage() else { throw TestImageError.imageUnavailable }
             return image
         }

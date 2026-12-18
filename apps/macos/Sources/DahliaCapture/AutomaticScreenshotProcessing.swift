@@ -366,7 +366,7 @@ package actor AutomaticScreenshotFrameProcessor {
     private static let maximumSharedContentEdgeDriftRatio: CGFloat = 0.02
 
     private let reportDiagnostic: @Sendable (ScreenshotCaptureDiagnostic) -> Void
-    private let detectSharedContentRegion: @Sendable (CGImage) async -> CGRect?
+    private let analyze: @Sendable (CGImage) async -> ScreenshotSharedContentRegionDetector.Detection?
     private var stableSharedContentRegion: CGRect?
     private var stableSharedContentImageSize: CGSize?
     private var didMissPreviousSharedContentDetection = false
@@ -374,12 +374,14 @@ package actor AutomaticScreenshotFrameProcessor {
 
     package init(
         reportDiagnostic: @escaping @Sendable (ScreenshotCaptureDiagnostic) -> Void = { _ in },
-        detectSharedContentRegion: @escaping @Sendable (CGImage) async -> CGRect? = {
-            await ScreenshotSharedContentRegionDetector.region(in: $0)
-        }
+        detectSharedContentRegion: (@Sendable (CGImage) async -> CGRect?)? = nil
     ) {
         self.reportDiagnostic = reportDiagnostic
-        self.detectSharedContentRegion = detectSharedContentRegion
+        if let detectSharedContentRegion {
+            analyze = { await .init(candidate: detectSharedContentRegion($0), pixels: []) }
+        } else {
+            analyze = { await ScreenshotSharedContentRegionDetector.analyze($0) }
+        }
     }
 
     package func prepare(
@@ -393,14 +395,18 @@ package actor AutomaticScreenshotFrameProcessor {
         if detectsChangesInSharedContentOnly || cropsToSharedContent {
             let generation = sharedContentRegionGeneration
             let state = ScreenshotCaptureMetrics.signposter.beginInterval("SharedContentRegion")
-            let detectedRegion = await detectSharedContentRegion(image)
+            let detection = await analyze(image)
             ScreenshotCaptureMetrics.signposter.endInterval("SharedContentRegion", state)
             guard !Task.isCancelled,
                   generation == sharedContentRegionGeneration else { return nil }
-            region = stabilizedSharedContentRegion(
-                detectedRegion,
-                imageSize: imageSize
-            )
+            // Check the actual crop, including a previous region retained after a miss or small drift.
+            let stable = stabilizedSharedContentRegion(detection?.candidate, imageSize: imageSize)
+            if let stable, detection?.wouldClipContent(stable, imageSize: imageSize) == true {
+                resetSharedContentRegion()
+                region = nil
+            } else {
+                region = stable
+            }
         } else {
             resetSharedContentRegion()
             region = nil
