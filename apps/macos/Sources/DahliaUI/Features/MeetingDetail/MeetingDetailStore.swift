@@ -13,7 +13,6 @@ package final class MeetingDetailStore {
     package var summaryHistory: SummaryHistoryStore? { documentDatabaseQueue.map { SummaryHistoryStore(database: $0) } }
 
     package var canvasPresentation: MeetingCanvasPresentationStore? { documentDatabaseQueue.map { MeetingCanvasPresentationStore(database: $0) } }
-    package var artifactPresentation: ArtifactPresentationStore? { documentDatabaseQueue.map { ArtifactPresentationStore(database: $0) } }
 
     package struct Context {
         package var isListening = false

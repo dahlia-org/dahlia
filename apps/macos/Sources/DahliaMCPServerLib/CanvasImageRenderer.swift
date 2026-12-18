@@ -66,7 +66,7 @@ public enum CanvasImageRenderer {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(
-            SlidesFileSchemeHandler(directory: url.deletingLastPathComponent()), forURLScheme: SlidesFileSchemeHandler.scheme
+            CanvasFileSchemeHandler(directory: url.deletingLastPathComponent()), forURLScheme: CanvasFileSchemeHandler.scheme
         )
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 960, height: 600), configuration: configuration)
         let loader = Loader()

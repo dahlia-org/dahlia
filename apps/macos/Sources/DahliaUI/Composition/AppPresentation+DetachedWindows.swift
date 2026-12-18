@@ -42,17 +42,6 @@ package extension AppPresentation {
         .detachedWindowEnvironment(self)
     }
 
-    func slidesWindow(artifactID: UUID?) -> some View {
-        Group {
-            if let artifactID {
-                SlidesWindowView(artifactID: artifactID, store: appDatabase.map { ArtifactPresentationStore(database: $0.dataStore) })
-            } else {
-                ContentUnavailableView(L10n.slidesUnavailable, systemImage: "rectangle.on.rectangle.slash")
-            }
-        }
-        .detachedWindowEnvironment(self)
-    }
-
     var microphoneWindow: some View {
         VStack(spacing: 0) {
             DahliaWindowHeader(reservesWindowControls: true) {

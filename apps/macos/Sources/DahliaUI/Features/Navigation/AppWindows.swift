@@ -7,7 +7,6 @@ package enum WindowID {
     /// The stored value keeps its old name so macOS restores open chat windows.
     package static let chat = "codex-chat"
     package static let canvas = "meeting-canvas"
-    package static let slides = "slides"
 }
 
 package enum MainWindowMetrics {

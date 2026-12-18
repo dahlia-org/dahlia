@@ -124,7 +124,7 @@ package enum WorkspaceBackupTransfer {
     /// Page bodies link to pages by public TypeID, so a new Workspace's page IDs are written into them too.
     package static func remapPageLinks(_ body: String, pages: [DatabaseValue: DatabaseValue]) throws -> String {
         let page = try JSONDecoder().decode(JSONValue.self, from: Data(body.utf8))
-        let remapped = SlidesNotation.remappingPageLinks(in: page) { target in
+        let remapped = LegacyPageLinks.remappingPageLinks(in: page) { target in
             guard let id = try? TypeID.decode(target, as: .page),
                   let mapped = pages[id.databaseValue].flatMap(UUID.fromDatabaseValue) else { return target }
             return TypeID.encode(mapped, as: .page)

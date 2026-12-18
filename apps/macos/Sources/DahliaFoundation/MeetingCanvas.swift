@@ -28,11 +28,7 @@ public struct MeetingCanvas: Equatable, Sendable {
         guard nodes.count + groups.count <= 200, edges.count <= 400 else {
             throw MeetingCanvasError("Use at most 200 nodes and groups combined and 400 edges")
         }
-        do {
-            try SlidesNotation.rejectUnknownIcons(.array(nodes), at: "canvas.nodes")
-        } catch let error as SlidesNotationError {
-            throw MeetingCanvasError(error.message)
-        }
+        try Self.rejectUnknownIcons(.array(nodes), at: "canvas.nodes")
         source = String(decoding: data, as: UTF8.self)
         title = name
         nodeIDs = nodes.compactMap { $0.objectValue?["id"]?.stringValue }
@@ -76,5 +72,39 @@ public enum DahliaMeetingCanvasChangeNotification {
         DistributedNotificationCenter.default().postNotificationName(
             name(meetingID: meetingID), object: nil, userInfo: nil, deliverImmediately: true
         )
+    }
+}
+
+private extension MeetingCanvas {
+    static let iconNames: Set<String> = {
+        guard let url = Bundle.dahliaFoundation.url(forResource: "CanvasIcons", withExtension: "json"),
+              let names = try? JSONDecoder().decode([String].self, from: Data(contentsOf: url)) else {
+            preconditionFailure("Missing Canvas icon names")
+        }
+        return Set(names)
+    }()
+
+    /// The window draws only the bundled Tabler set; kumu would fetch any other Iconify icon from the network.
+    static func rejectUnknownIcons(_ value: JSONValue, at path: String) throws {
+        switch value {
+        case let .object(object):
+            // A code element's `json` is the text it shows.
+            let isCode = object["type"]?.stringValue == "code"
+            for key in object.keys.sorted() where !(isCode && key == "json") {
+                let child = object[key] ?? .null
+                if key == "icon", let name = child.stringValue {
+                    guard name.hasPrefix("tabler:"), iconNames.contains(String(name.dropFirst("tabler:".count))) else {
+                        throw MeetingCanvasError("\(path).icon: \"\(name)\" is not a bundled icon (Tabler icons only, such as tabler:database)")
+                    }
+                } else {
+                    try rejectUnknownIcons(child, at: "\(path).\(key)")
+                }
+            }
+        case let .array(items):
+            for (index, item) in items.enumerated() {
+                try rejectUnknownIcons(item, at: "\(path)[\(index)]")
+            }
+        default: break
+        }
     }
 }

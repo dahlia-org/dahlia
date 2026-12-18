@@ -69,12 +69,6 @@ package extension AppPreferences {
         set { preferences.set(newValue, for: PreferenceKeys.liveCanvasEnabled) }
     }
 
-    /// Beta: shows artifacts (the Artifacts page, the Workspace page's section, and the meeting tab). The MCP tools work either way.
-    var artifactsBetaEnabled: Bool {
-        get { preferences.value(for: PreferenceKeys.artifactsBetaEnabled, default: false) }
-        set { preferences.set(newValue, for: PreferenceKeys.artifactsBetaEnabled) }
-    }
-
     var liveSubtitleOverlaySegmentCount: Int {
         get { preferences.value(for: PreferenceKeys.liveSubtitleOverlaySegmentCount, default: 2) }
         set { preferences.set(newValue, for: PreferenceKeys.liveSubtitleOverlaySegmentCount) }

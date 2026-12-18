@@ -50,18 +50,6 @@ struct DahliaApp: App {
         .restorationBehavior(.disabled)
         .commands { SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation) }
 
-        WindowGroup(L10n.slides, id: WindowID.slides, for: UUID.self) { $artifactID in
-            AppSceneHost(bootstrap: bootstrap) { $0.slidesWindow(artifactID: artifactID) }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: SlidesWindowView.defaultSize.width, height: SlidesWindowView.defaultSize.height)
-        .defaultWindowPlacement { _, context in
-            WindowPlacement(size: SlidesWindowView.initialSize(in: context.defaultDisplay.visibleRect.size))
-        }
-        .windowResizability(.contentMinSize)
-        .restorationBehavior(.disabled)
-        .commands { SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation) }
-
         Window(L10n.audioRecognitionTest, id: WindowID.audioRecognitionTest) {
             AppSceneHost(bootstrap: bootstrap) { $0.microphoneWindow }
         }

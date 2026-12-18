@@ -15,8 +15,6 @@ import GRDB
             #expect(defaults.accountScope == nil)
             #expect(defaults.workspaceID == nil)
             #expect(!defaults.allowsWrites)
-            #expect(!defaults.isAppInternal)
-            #expect(try MCPCommandLineOptions(arguments: ["--app-internal"]).isAppInternal)
             let local = try MCPCommandLineOptions(arguments: ["--account", "local", "--write"])
             #expect(local.accountScope == .local)
             #expect(local.allowsWrites)
@@ -27,14 +25,15 @@ import GRDB
                 let workspace = try MCPCommandLineOptions(arguments: [flag, TypeID.encode(id, as: .workspace)])
                 #expect(workspace.workspaceID == id)
             }
-            let chat = try MCPCommandLineOptions(arguments: ["--telemetry-origin", "codexChat"])
+            let chat = try MCPCommandLineOptions(arguments: ["--write", "--telemetry-origin", "codexChat"])
+            #expect(chat.allowsWrites)
             #expect(chat.telemetryOrigin == .codexChat)
         }
 
         @Test(arguments: [
             ["--account"], ["--account", ""], ["--account", "invalid"],
             ["--account", "local", "--account", "local"],
-            ["--workspace"], ["--write", "--write"], ["--app-internal", "--app-internal"], ["--unknown"],
+            ["--workspace"], ["--write", "--write"], ["--unknown"],
         ])
         func rejectsMalformedOrRepeatedOptions(arguments: [String]) {
             #expect(throws: (any Error).self) { try MCPCommandLineOptions(arguments: arguments) }

@@ -7,8 +7,6 @@ export default defineConfig({
     "transcript-surface": "src/content-surface/transcript.ts",
     "canvas-surface": "src/content-surface/canvas.ts",
     "canvas-check": "src/content-surface/canvas-check.ts",
-    "slides-surface": "src/content-surface/slides.ts",
-    "slides-check": "src/content-surface/slides-check.ts",
     "chat-surface": "src/content-surface/chat.ts",
   },
   globalName: "DahliaDocuments", format: "iife", platform: "browser", target: "es2022",

@@ -13,14 +13,14 @@
             defer { try? FileManager.default.removeItem(at: directory) }
             let url = directory.appending(path: "dahlia.sqlite")
             try AppDatabaseManager.migratedFile(path: url.path).close()
-            let writer = try DahliaMCPServer(databaseURL: url, workspaceID: .v7(), allowsWrites: true, isAppInternal: true)
+            let writer = try DahliaMCPServer(databaseURL: url, workspaceID: .v7(), allowsWrites: true)
             let reader = try DahliaMCPServer(databaseURL: url)
 
             let tools = writer.workspaceToolDefinitions
             let names = try tools.map { try #require($0["name"]?.stringValue) }
             #expect(names.count == Set(names).count)
             #expect(names.contains("create_project"))
-            #expect(names.contains("update_slides"))
+            #expect(Set(names).isDisjoint(with: ["list_slides", "get_slides", "get_slides_image", "update_slides"]))
             let shared = reader.workspaceToolDefinitions
             let sharedNames = shared.compactMap { $0["name"]?.stringValue }
             #expect(!sharedNames.contains("create_project"))

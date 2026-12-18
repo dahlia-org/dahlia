@@ -26,7 +26,6 @@ extension DahliaMCPServer {
     }
 
     func executeTool(named name: String, arguments: [String: MCPValue]) throws -> [String: MCPValue] {
-        guard isAppInternal || !MCPToolCatalog.slidesToolNames.contains(name) else { throw ParameterError("Unknown tool: \(name)") }
         guard let definition = MCPToolCatalog.reads.first(where: { $0["name"]?.stringValue == name }) else {
             return try workspaceWrite(name: name, arguments: arguments)
         }
@@ -125,7 +124,7 @@ extension DahliaMCPServer {
         var target = try optionalUUID(arguments, key: "workspace_id") ?? workspaceScope
         if let workspaceScope, target != workspaceScope { throw MeetingAccessError.workspaceNotFound }
         let references: [String: WorkspaceEntity] = [
-            "meeting_id": .meeting, "project_id": .project, "parent_project_id": .project, "artifact_id": .artifact,
+            "meeting_id": .meeting, "project_id": .project, "parent_project_id": .project,
         ]
         for (key, table) in references where arguments[key] != nil && !(arguments[key] == .null) {
             let id = try requiredUUID(arguments, key: key)
@@ -142,18 +141,15 @@ extension DahliaMCPServer {
     }
 
     private func executeInWorkspace(name: String, arguments: [String: MCPValue], workspaceID: UUID) throws -> [String: MCPValue] {
-        let server = DahliaMCPServer(store: store.scoped(to: workspaceID), isAppInternal: isAppInternal)
+        let server = DahliaMCPServer(store: store.scoped(to: workspaceID))
         server.transcriptWaitTimeout = transcriptWaitTimeout
         server.canvasPageURL = canvasPageURL
-        server.slidesPageURL = slidesPageURL
         return try server.executeScopedTool(named: name, arguments: arguments)
     }
 
     var workspaceToolDefinitions: [[String: MCPValue]] {
         let tools = MCPToolCatalog.reads + (store.allowsWrites ? MCPToolCatalog.writes : [])
-        return tools.filter { definition in
-            isAppInternal || !MCPToolCatalog.slidesToolNames.contains(definition["name"]?.stringValue ?? "")
-        }.map { definition in
+        return tools.map { definition in
             var definition = definition
             if workspaceScope == nil, (definition["annotations"]?.objectValue)?["readOnlyHint"]?.boolValue == true,
                (definition["name"]?.stringValue)?.hasPrefix("get_") != true {
@@ -205,9 +201,6 @@ extension DahliaMCPServer {
             "get_meeting_transcript": ("meeting_id", .meeting),
             "get_meeting_canvas": ("meeting_id", .meeting),
             "get_meeting_canvas_image": ("meeting_id", .meeting),
-            "get_slides": ("artifact_id", .artifact),
-            "get_slides_image": ("artifact_id", .artifact),
-            "list_slides": ("meeting_id", .meeting),
             "get_project": ("project_id", .project),
             // A meeting filter names one workspace, so other workspaces would only report not_found.
             "query_screenshots": ("meeting_id", .meeting),

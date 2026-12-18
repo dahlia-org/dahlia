@@ -13,7 +13,6 @@ package struct AccessibleWorkspace: Encodable {
 package enum WorkspaceEntity: String {
     case meeting = "meetings"
     case project = "projects"
-    case artifact = "artifacts"
 }
 
 package extension MeetingAccessStore {

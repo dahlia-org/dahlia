@@ -2,8 +2,8 @@
 const FONTS = [["Noto Sans JP", 400, "NotoSansJP-400"], ["Noto Sans JP", 700, "NotoSansJP-700"], ["Cascadia Mono", 400, "CascadiaMono-400"], ["Cascadia Mono", 700, "CascadiaMono-700"]] as const;
 
 export async function loadAssets() {
-  for (const [family, weight, file] of FONTS) document.fonts.add(new FontFace(family, `url(dahlia-slides://file/${file}.woff2)`, { weight: String(weight) }));
-  const response = await fetch("dahlia-slides://file/slides-icons.json");
+  for (const [family, weight, file] of FONTS) document.fonts.add(new FontFace(family, `url(dahlia-canvas://file/${file}.woff2)`, { weight: String(weight) }));
+  const response = await fetch("dahlia-canvas://file/canvas-icons.json");
   const icons = await response.json() as Record<string, string>;
   return {
     webFonts: false,

@@ -10,7 +10,7 @@ extension ControlPanelView {
                 summaryTabContent
             case .notes:
                 notesTabContent
-            case .transcript, .screenshots, .canvas, .artifacts:
+            case .transcript, .screenshots, .canvas:
                 EmptyView()
             }
         }
@@ -20,41 +20,6 @@ extension ControlPanelView {
             Rectangle().fill(tabContentBackgroundColor)
         }
 
-    }
-
-    /// Laid out like the Canvas tab, so the header keeps the width of the other tabs.
-    var artifactsTabContent: some View {
-        VStack(spacing: 0) {
-            pageHeader
-                .frame(maxWidth: mainContentWidth.maxWidth)
-                .frame(maxWidth: .infinity)
-            if meetingSlides.items.isEmpty {
-                ContentUnavailableView {
-                    Label(L10n.noMeetingArtifacts, systemImage: "rectangle.on.rectangle")
-                } description: {
-                    Text(L10n.noArtifactsDescription)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ArtifactListHeader()
-                        Divider()
-                        ForEach(meetingSlides.items) { item in
-                            ArtifactRow(item: item, canEdit: sidebarViewModel.canEditCurrentWorkspace) { pendingArtifactDeletion = item }
-                            Divider()
-                        }
-                    }
-                    .padding(.horizontal, DahliaDesign.tabContentInset)
-                    .padding(.top, DahliaDesign.tabContentInset)
-                    .frame(maxWidth: mainContentWidth.maxWidth)
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .artifactDeletionConfirmation($pendingArtifactDeletion) { item in
-            Task { try? await meetingSlides.delete(item.id) }
-        }
     }
 
     /// The page renders in a web view so its layout runs in the WebContent process; the header stays native above it.

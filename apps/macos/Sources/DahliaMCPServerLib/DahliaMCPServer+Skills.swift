@@ -7,7 +7,7 @@ import Foundation
 struct DahliaMCPSkill {
     static let extensionID = "io.modelcontextprotocol/skills"
     /// Skills whose workflow ends in a write tool; read-only servers do not offer them.
-    private static let writeOnlyNames: Set = ["meeting-canvas", "slides", "summary-editor"]
+    private static let writeOnlyNames: Set = ["meeting-canvas", "summary-editor"]
 
     struct File {
         let uri: String
@@ -93,7 +93,7 @@ struct DahliaMCPSkill {
 extension DahliaMCPServer {
     var skills: [DahliaMCPSkill] {
         DahliaMCPSkill.all.filter {
-            (store.allowsWrites || !$0.requiresWrites) && (isAppInternal || $0.name != "slides")
+            store.allowsWrites || !$0.requiresWrites
         }
     }
 

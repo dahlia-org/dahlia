@@ -9,7 +9,7 @@
         func swiftPMRunnerResolvesTheAppOwnedResourcesAfterUIMoves() throws {
             let bundle = try #require(ResourceLocator.application.bundle)
             #expect(bundle.bundleURL.lastPathComponent == "Dahlia_Dahlia.bundle")
-            for name in ["chat-surface", "transcript-surface", "document-editor", "canvas-surface", "slides-surface"] {
+            for name in ["chat-surface", "transcript-surface", "document-editor", "canvas-surface"] {
                 #expect(bundle.url(forResource: name, withExtension: "html") != nil)
             }
         }

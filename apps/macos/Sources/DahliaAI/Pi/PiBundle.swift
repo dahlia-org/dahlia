@@ -119,7 +119,7 @@ package enum DahliaMCPBundle {
         }
         let scope = workspaceID.map { ["--workspace-id", TypeID.encode($0, as: .workspace)] } ?? []
         return launch + scope + [
-            "--write", "--app-internal",
+            "--write",
             "--telemetry-origin", "codexChat",
         ]
     }

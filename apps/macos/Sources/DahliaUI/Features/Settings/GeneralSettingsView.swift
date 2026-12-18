@@ -79,17 +79,6 @@ package struct GeneralSettingsView: View {
             }
 
             DataProtectionPreferencesView()
-
-            Section {
-                Toggle(isOn: Bindable(settings).artifactsBetaEnabled) {
-                    Text(L10n.artifactsBeta)
-                    Text(L10n.artifactsBetaDescription)
-                }
-                .toggleStyle(.dahliaSwitch)
-            } header: {
-                Text(L10n.betaFeatures)
-                    .font(.dahliaSectionHeader)
-            }
         }
         .formStyle(.grouped)
         .font(.dahliaBody)

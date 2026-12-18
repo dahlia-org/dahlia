@@ -11,9 +11,8 @@ package enum MainWindowLocation: Equatable {
     case meetingDraft(DraftMeeting, noteText: String)
     case projects
     case project(UUID)
-    /// The Workspace's landing page: recent meetings, artifacts, and projects, with links to their lists.
+    /// The Workspace's landing page: recent meetings and projects, with links to their lists.
     case workspaceHome
-    case artifacts
     case chat
     case chatThread(accountID: String, threadID: String)
     /// A Databricks workspace's Omnigent session, shown read-only in the chat section.
@@ -31,7 +30,7 @@ package enum MainWindowLocation: Equatable {
         switch self {
         case .upcomingSchedule, .unprocessedRecordings, .meeting, .meetingDraft:
             .meetings
-        case .projects, .project, .workspaceHome, .artifacts:
+        case .projects, .project, .workspaceHome:
             .projects
         case .chat, .chatThread, .omnigentSession:
             .chat
