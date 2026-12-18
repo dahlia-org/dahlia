@@ -39,6 +39,15 @@ struct DahliaApp: App {
         .restorationBehavior(.disabled)
         .commands { SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation) }
 
+        WindowGroup(AgentViewText.details, id: WindowID.agentView, for: AgentViewWindowID.self) { $target in
+            AppSceneHost(bootstrap: bootstrap) { $0.agentViewWindow(target) }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 960, height: 720)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .commands { SettingsCommands(mainWindowNavigation: bootstrap.presentation?.mainWindowNavigation) }
+
         WindowGroup(L10n.canvas, id: WindowID.canvas, for: UUID.self) { $meetingID in
             AppSceneHost(bootstrap: bootstrap) { $0.canvasWindow(meetingID: meetingID) }
         }

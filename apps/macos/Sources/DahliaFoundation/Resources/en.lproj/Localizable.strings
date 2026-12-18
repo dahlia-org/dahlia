@@ -2477,13 +2477,22 @@
 "Bottom-right crop corner" = "Bottom-right crop corner";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again.";
 
+"bots.views.details" = "Agent details";
+"bots.views.edit" = "Edit view";
+"bots.views.name" = "Display name";
+"bots.views.intro" = "Register a page you can switch to from chat. Saving does not create files.";
+"bots.views.htmlHint" = "Enter an HTML path relative to the folder below, such as reports/index.html. JavaScript is disabled.";
+"bots.views.workspaceHint" = "Enter an HTML path relative to the agent’s working folder, such as Accounts/dashboard.html.";
+"bots.views.appHint" = "Enter a Node.js project folder under the directory below, such as dashboard. The preview path must start with /.";
+"bots.views.folder" = "Project folder";
+"bots.views.remove" = "Remove view";
 "bots.views.dashboard" = "Dashboard";
 "bots.views.invalid" = "Check the view definition, file path and permissions. Reload before editing again.";
 "bots.views.new" = "Add view";
 "bots.views.app" = "Local app";
-"bots.views.html" = "HTML in views/";
+"bots.views.html" = "Agent HTML";
 "bots.views.workspace" = "Workspace HTML";
-"bots.views.path" = "Relative path";
+"bots.views.path" = "HTML file";
 "bots.views.command" = "Start command";
 "bots.views.preview" = "Preview path";
 "bots.views.launch" = "Review and start";

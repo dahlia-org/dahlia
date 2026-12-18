@@ -31,6 +31,11 @@ package extension AppPresentation {
         .detachedWindowEnvironment(self)
     }
 
+    func agentViewWindow(_ target: AgentViewWindowID?) -> some View {
+        AgentViewWindow(target: target)
+            .detachedWindowEnvironment(self)
+    }
+
     func canvasWindow(meetingID: UUID?) -> some View {
         Group {
             if let meetingID {

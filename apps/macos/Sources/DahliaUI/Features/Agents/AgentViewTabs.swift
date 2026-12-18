@@ -4,46 +4,31 @@ import SwiftUI
 
 struct AgentViewTabs<Chat: View>: View {
     @Environment(PiApplicationServices.self) private var pi
-    let id: String
-    let hasWorkspace: Bool
+    let agent: AgentRecord
+    let header: (AgentViewBreadcrumb?) -> ChatHeader
+    private var id: String { agent.id }
+    private var hasWorkspace: Bool { agent.settings.workspaceScope != nil }
     @ViewBuilder let chat: () -> Chat
     @State private var views: [AgentViewDefinition] = []
     @State private var selection: UUID?
-    @State private var draft: AgentViewDefinition?
+    @State private var draft: AgentViewDraft?
     @State private var error = false
     @State private var saving = false
     private var selected: AgentViewDefinition? { views.first { $0.id == selection } }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                ScrollView(.horizontal) {
-                    HStack {
-                        tab(L10n.chat, nil)
-                        ForEach(views) { view in tab(view.name, view.id) }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                if let selected {
-                    Button(L10n.edit, systemImage: "pencil") { draft = selected }
-                }
-                Button(AgentViewText.add, systemImage: "plus") { draft = .init(name: "") }
-                Button(AgentViewText.reload, systemImage: "arrow.clockwise") { Task { await reload() } }
-            }
-            .labelStyle(.iconOnly).disabled(draft != nil)
-            .padding(.horizontal, 16).padding(.vertical, 5)
-            Divider()
+            header(AgentViewBreadcrumb(
+                agentID: id, views: views, selection: $selection, draft: $draft,
+                reload: { Task { await reload() } }
+            ))
+            .zIndex(1)
             if error { Text(AgentViewText.invalid).foregroundStyle(.red).padding(8) }
-            if let draft = Binding($draft) {
+            if let draft {
                 editor(draft).disabled(saving)
             } else if let selected {
-                if selected.kind == .workspace, !hasWorkspace {
-                    ContentUnavailableView(AgentViewText.invalid, systemImage: "folder.badge.questionmark")
-                } else if selected.kind == .app {
-                    AgentAppView(id: id, definition: selected).id(selected.id)
-                } else {
-                    AgentHTMLView(id: id, definition: selected).id(selected.id)
-                }
+                AgentViewContent(agentID: id, definition: selected, hasWorkspace: hasWorkspace)
+                    .id(selected.id)
             } else { chat() }
         }
         .font(.dahliaBody)
@@ -55,38 +40,56 @@ struct AgentViewTabs<Chat: View>: View {
         }
     }
 
-    private func tab(_ title: String, _ key: UUID?) -> some View {
-        Button { selection = key } label: {
-            Text(title).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 4)
-                .background(selection == key ? Color.accentColor.opacity(0.15) : .clear, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .accessibilityAddTraits(selection == key ? .isSelected : [])
-    }
-
-    private func editor(_ value: Binding<AgentViewDefinition>) -> some View {
+    private func editor(_ model: AgentViewDraft) -> some View {
+        @Bindable var model = model
+        let value = $model.value
         let view = value.wrappedValue
+        let existing = views.contains { $0.id == view.id }
         return Form {
-            TextField(L10n.name, text: value.name)
-            Picker(AgentViewText.kind, selection: value.kind) {
-                Text(AgentViewText.html).tag(AgentViewDefinition.Kind.html)
-                if hasWorkspace || view.kind == .workspace {
-                    Text(AgentViewText.workspace).tag(AgentViewDefinition.Kind.workspace).disabled(!hasWorkspace)
+            Section {
+                TextField(AgentViewText.name, text: value.name, prompt: Text(AgentViewText.dashboard))
+                Picker(AgentViewText.kind, selection: $model.kind) {
+                    Text(AgentViewText.html).font(.dahliaBody).tag(AgentViewDefinition.Kind.html)
+                    if hasWorkspace || view.kind == .workspace {
+                        Text(AgentViewText.workspace).font(.dahliaBody).tag(AgentViewDefinition.Kind.workspace).disabled(!hasWorkspace)
+                    }
+                    Text(AgentViewText.app).font(.dahliaBody).tag(AgentViewDefinition.Kind.app)
                 }
-                Text(AgentViewText.app).tag(AgentViewDefinition.Kind.app)
+            } header: {
+                Text(existing ? AgentViewText.edit : AgentViewText.add).font(.dahliaHeadline)
+                Text(AgentViewText.intro).font(.dahliaBody)
             }
-            TextField(AgentViewText.path, text: value.path)
-            if view.kind == .app {
-                TextField(AgentViewText.command, text: Binding(get: { value.wrappedValue.command ?? "" }, set: { value.wrappedValue.command = $0 }))
-                TextField(AgentViewText.preview, text: Binding(get: { value.wrappedValue.preview ?? "/" }, set: { value.wrappedValue.preview = $0 }))
-                Text(AgentViewText.warning).foregroundStyle(.secondary)
+            Section {
+                if view.kind == .workspace {
+                    Text(AgentViewText.workspaceHint)
+                } else {
+                    Text(view.kind == .app ? AgentViewText.appHint : AgentViewText.htmlHint)
+                    Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).appending(path: "views").path).textSelection(.enabled)
+                }
+                TextField(
+                    view.kind == .app ? AgentViewText.folder : AgentViewText.path,
+                    text: value.path,
+                    prompt: Text(verbatim: view.kind == .app ? "dashboard" : "index.html")
+                )
+                if view.kind == .app {
+                    TextField(
+                        AgentViewText.command,
+                        text: Binding(get: { value.wrappedValue.command ?? "" }, set: { value.wrappedValue.command = $0 }),
+                        prompt: Text(verbatim: "npm run dev")
+                    )
+                    TextField(
+                        AgentViewText.preview,
+                        text: Binding(get: { value.wrappedValue.preview ?? "/" }, set: { value.wrappedValue.preview = $0 })
+                    )
+                    Text(AgentViewText.warning).foregroundStyle(.secondary)
+                }
             }
             HStack {
-                if views.contains(where: { $0.id == view.id }) {
-                    Button(L10n.delete, role: .destructive) { save(view, remove: true) }
+                if existing {
+                    Button(AgentViewText.remove, role: .destructive) { save(view, remove: true) }
                 }
                 Spacer()
-                Button(L10n.cancel) { draft = nil }
+                Button(L10n.cancel) { draft = nil }.keyboardShortcut(.cancelAction)
                 Button(L10n.save) { save(view, remove: false) }.buttonStyle(.dahlia(.primary))
                     .disabled(!view.valid || (!hasWorkspace && view.kind == .workspace))
             }
@@ -129,6 +132,22 @@ struct AgentViewTabs<Chat: View>: View {
     }
 }
 
+struct AgentViewContent: View {
+    let agentID: String
+    let definition: AgentViewDefinition
+    let hasWorkspace: Bool
+
+    var body: some View {
+        if definition.kind == .workspace, !hasWorkspace {
+            AgentViewPlaceholder()
+        } else if definition.kind == .app {
+            AgentAppView(id: agentID, definition: definition)
+        } else {
+            AgentHTMLView(id: agentID, definition: definition)
+        }
+    }
+}
+
 private struct AgentHTMLView: View {
     @Environment(PiApplicationServices.self) private var pi
     let id: String
@@ -143,7 +162,7 @@ private struct AgentHTMLView: View {
             if let html {
                 AgentWebPreview(content: .html(html, path)) { page = $0 }
             } else {
-                ContentUnavailableView(AgentViewText.wait, systemImage: "doc", description: Text(path))
+                AgentViewPlaceholder(path: path)
             }
         }
         .task(id: path) {
@@ -155,5 +174,18 @@ private struct AgentHTMLView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+}
+
+struct AgentViewPlaceholder: View {
+    var path: String?
+
+    var body: some View {
+        ContentUnavailableView(
+            path == nil ? AgentViewText.invalid : AgentViewText.wait,
+            systemImage: path == nil ? "folder.badge.questionmark" : "doc",
+            description: path.map { Text(verbatim: $0) }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

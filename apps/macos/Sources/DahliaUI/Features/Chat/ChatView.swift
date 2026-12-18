@@ -33,33 +33,12 @@ package struct ChatView: View {
 
     package var body: some View {
         VStack(spacing: 0) {
-            ChatHeader(
-                title: session.displayTitle,
-                showsHistory: showsHistory,
-                hasConversation: !session.timeline.messages.isEmpty,
-                onBack: hideHistory,
-                onNewChat: startNewChat,
-                onShowFullScreen: onShowFullScreen,
-                reservesSidebarToggle: reservesSidebarToggle,
-                reservesWindowControls: reservesWindowControls,
-                leadingInset: headerLeadingInset,
-                showsTitle: !isSidePanel || session.parentThread != nil || session.intakeContext != nil,
-                showsNewChatButton: showsNewChatButton,
-                parentTitle: session.parentThread.map {
-                    ChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.composer.meetingNamesByID)
-                },
-                onOpenParent: session.parentThread.map { parent in { openHistoryThread(parent) } },
-                agent: agent ?? session.intakeContext?.agent,
-                onOpenAgent: (agent ?? session.intakeContext?.agent).map { agent in
-                    { navigation.openAgent(agent) }
-                },
-                intakeSourceName: session.intakeContext?.sourceName
-            )
-            .zIndex(1)
-
             if let agent, !showsHistory {
-                AgentViewTabs(id: agent.id, hasWorkspace: agent.settings.workspaceScope != nil) { conversation }.id(agent.id)
-            } else { conversation }
+                AgentViewTabs(agent: agent, header: header) { conversation }.id(agent.id)
+            } else {
+                header(nil).zIndex(1)
+                conversation
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .scrollEdgeEffectHidden()
@@ -80,6 +59,32 @@ package struct ChatView: View {
             guard showsHistory, didStartBackendThread else { return }
             Task { await coordinator.refreshHistory() }
         }
+    }
+
+    private func header(_ views: AgentViewBreadcrumb?) -> ChatHeader {
+        ChatHeader(
+            title: session.displayTitle,
+            showsHistory: showsHistory,
+            hasConversation: !session.timeline.messages.isEmpty,
+            onBack: hideHistory,
+            onNewChat: startNewChat,
+            onShowFullScreen: onShowFullScreen,
+            reservesSidebarToggle: reservesSidebarToggle,
+            reservesWindowControls: reservesWindowControls,
+            leadingInset: headerLeadingInset,
+            showsTitle: !isSidePanel || session.parentThread != nil || session.intakeContext != nil,
+            showsNewChatButton: showsNewChatButton,
+            parentTitle: session.parentThread.map {
+                ChatMeetingReference.displayText(for: $0.title.nilIfBlank ?? L10n.newChat, namesByID: session.composer.meetingNamesByID)
+            },
+            onOpenParent: session.parentThread.map { parent in { openHistoryThread(parent) } },
+            agent: agent ?? session.intakeContext?.agent,
+            onOpenAgent: (agent ?? session.intakeContext?.agent).map { agent in
+                { navigation.openAgent(agent) }
+            },
+            intakeSourceName: session.intakeContext?.sourceName,
+            agentViews: views
+        )
     }
 
     @ViewBuilder

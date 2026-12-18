@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Hover owns dismissal; a submenu must not intercept clicks on its parent rows.
 package struct BreadcrumbPopover<Content: View>: NSViewRepresentable {
-    @Binding var isPresented: Bool
+    let isPresented: Bool
     package let arrowEdge: Edge
     @ViewBuilder let content: Content
 
@@ -45,9 +45,9 @@ package struct BreadcrumbPopover<Content: View>: NSViewRepresentable {
         }
     }
 
-    package init(isPresented: Binding<Bool>, arrowEdge: Edge, @ViewBuilder content: @escaping () -> Content) {
+    package init(isPresented: Bool, arrowEdge: Edge, @ViewBuilder content: @escaping () -> Content) {
         self.arrowEdge = arrowEdge
-        self._isPresented = isPresented
+        self.isPresented = isPresented
         self.content = content()
     }
 }

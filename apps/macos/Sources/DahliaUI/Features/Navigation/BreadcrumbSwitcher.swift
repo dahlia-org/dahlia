@@ -7,7 +7,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
     package var hasExportFolder = false
     package var sectionTitle: String?
     package var arrowEdge: Edge = .bottom
-    package let action: () -> Void
+    package let action: (() -> Void)?
     @ViewBuilder let options: Options
 
     @Environment(\.breadcrumbAncestorIDs) private var ancestorIDs
@@ -19,9 +19,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
 
     package var body: some View {
         Button {
-            hoverSession.dismissAll()
-            isPresented = false
-            action()
+            activate(action)
         } label: {
             HStack(spacing: 6) {
                 icon
@@ -48,22 +46,33 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         .buttonStyle(.plain)
         .allowsWindowActivationEvents(true)
         .onKeyPress(.downArrow) {
-            isPresented = true
+            activate()
             return .handled
+        }
+        .onChange(of: hoverSession.isSelected(id: hoverID)) {
+            if !hoverSession.isSelected(id: hoverID) { isPresented = false }
         }
         .onChange(of: hoverSession.dismissalGeneration) {
             isTriggerHovered = false
             isContentHovered = false
             isPresented = false
-            updateHover()
+            updateHover(entering: false)
         }
         .onHover {
             isTriggerHovered = $0
-            updateHover()
+            updateHover(entering: $0)
         }
-        .accessibilityAction(named: Text(L10n.actions)) { isPresented = true }
+        .accessibilityAction(named: Text(L10n.actions)) { activate() }
         .background {
-            BreadcrumbPopover(isPresented: $isPresented, arrowEdge: arrowEdge) {
+            if hoverSession.isActivated(id: hoverID) {
+                OutsideClickMonitor {
+                    hoverSession.dismiss(id: hoverID)
+                    isPresented = false
+                }
+            }
+        }
+        .background {
+            BreadcrumbPopover(isPresented: isPresented && hoverSession.isSelected(id: hoverID), arrowEdge: arrowEdge) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         if let sectionTitle {
@@ -87,29 +96,36 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
                 }
                 .onHover {
                     isContentHovered = $0
-                    updateHover()
+                    updateHover(entering: $0)
                 }
                 .onDisappear {
                     isContentHovered = false
-                    updateHover()
+                    updateHover(entering: false)
                 }
             }
         }
-        .task(id: hoverSession.isHovered(id: hoverID)) {
-            let isHovered = hoverSession.isHovered(id: hoverID)
-            if isHovered, isPresented { return }
+        .task(id: hoverSession.isActive(id: hoverID)) {
+            let isActive = hoverSession.isActive(id: hoverID)
+            if isActive, isPresented { return }
             do {
-                try await Task.sleep(for: .milliseconds(isHovered ? 300 : 150))
-                isPresented = isHovered
+                try await Task.sleep(for: .milliseconds(isActive ? 300 : 150))
+                guard isActive == hoverSession.isActive(id: hoverID) else { return }
+                isPresented = isActive
             } catch {}
         }
         .onDisappear {
-            hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: false)
+            hoverSession.dismiss(id: hoverID)
         }
     }
 
-    private func updateHover() {
-        hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: isTriggerHovered || isContentHovered)
+    private func activate(_ action: (() -> Void)? = nil) {
+        isPresented = hoverSession.activate(id: hoverID, ancestors: ancestorIDs, action: action)
+    }
+
+    private func updateHover(entering: Bool) {
+        if entering || (!isTriggerHovered && !isContentHovered) {
+            hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: entering)
+        }
     }
 
     package init(
@@ -118,7 +134,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         hasExportFolder: Bool = false,
         sectionTitle: String? = nil,
         arrowEdge: Edge = .bottom,
-        action: @escaping () -> Void,
+        action: (() -> Void)? = nil,
         @ViewBuilder options: () -> Options
     ) {
         self.title = title
@@ -138,7 +154,7 @@ package extension BreadcrumbSwitcher where Icon == Image {
         hasExportFolder: Bool = false,
         sectionTitle: String? = nil,
         arrowEdge: Edge = .bottom,
-        action: @escaping () -> Void,
+        action: (() -> Void)? = nil,
         @ViewBuilder options: () -> Options
     ) {
         self.init(

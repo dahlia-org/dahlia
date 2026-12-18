@@ -405,7 +405,10 @@ Afterwards those task threads use ordinary chat settings.
 Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers
 stop if the existing folder cannot be matched to the selected Workspace.
 
-Use + next to Chat to add an agent view and the pencil to edit or remove its registration. Templates seed
+Hover over or click Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
+Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
+Closing that window stops any local app launched in it.
+Choose Add view to register a page, or the pencil beside a view to edit or remove it. Registration does not create or delete files. Templates seed
 views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
 Use relative .html paths under views/ or the agent's working folder (requires Workspace scope) for static pages (inline CSS, no scripts).
 In views.json, set `workspaceRelative` to true for `workspace` entries. Older Account Analyst entries without this key resolve under Accounts/.

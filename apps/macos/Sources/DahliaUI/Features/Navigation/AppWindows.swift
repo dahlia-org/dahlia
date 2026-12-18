@@ -6,6 +6,7 @@ package enum WindowID {
     package static let applicationLogs = "application-logs"
     /// The stored value keeps its old name so macOS restores open chat windows.
     package static let chat = "codex-chat"
+    package static let agentView = "agent-view"
     package static let canvas = "meeting-canvas"
 }
 
