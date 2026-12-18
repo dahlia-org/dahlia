@@ -244,7 +244,9 @@ package struct DahliaBotPanelView: View {
     }
 
     private func eventRow(_ event: AgentEventRecord) -> some View {
-        DahliaBotEventRow(event: event, icon: eventIcon(event), isExpanded: expandedEventID == event.id) {
+        DahliaBotEventRow(
+            event: event, runStatus: model.scheduleStatuses[event.id], icon: eventIcon(event), isExpanded: expandedEventID == event.id
+        ) {
             expandedEventID = expandedEventID == event.id ? nil : event.id
         }
     }
@@ -267,6 +269,7 @@ package struct DahliaBotPanelView: View {
 /// from the link under its icon and time.
 package struct DahliaBotEventRow: View {
     package let event: AgentEventRecord
+    var runStatus: String?
     package let icon: Image
     package let isExpanded: Bool
     package let toggle: () -> Void
@@ -303,6 +306,10 @@ package struct DahliaBotEventRow: View {
                         .accessibilityHidden(true)
                     Text(event.occurredAt, format: .dateTime.hour().minute())
                         .font(.dahliaSecondary).foregroundStyle(.secondary).monospacedDigit()
+                }
+                if let runStatus {
+                    Text(L10n.chatRunStatus(runStatus)).font(.dahliaSecondary)
+                    if isExpanded { Text(event.id).font(.caption.monospaced()).textSelection(.enabled).frame(width: 90) }
                 }
                 if let url { DahliaBotEventLink(url: url) }
             }

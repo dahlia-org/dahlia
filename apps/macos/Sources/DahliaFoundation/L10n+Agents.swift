@@ -113,10 +113,7 @@ public extension L10n {
     static var agentCuratorNoChange: String { String(localized: "settings.agents.optimization.agentCuratorNoChange", bundle: bundle) }
     static var agentSkillPin: String { String(localized: "settings.agents.optimization.agentSkillPin", bundle: bundle) }
     static var agentSkillPinHelp: String { String(localized: "settings.agents.optimization.agentSkillPinHelp", bundle: bundle) }
-    static var agentSkillProvenanceBundled: String { String(
-        localized: "settings.agents.optimization.agentSkillProvenanceBundled",
-        bundle: bundle
-    ) }
+    static var agentSkillProvenanceBundled: String { String(localized: "settings.agents.optimization.agentSkillProvenanceBundled", bundle: bundle) }
     static var agentSkillProvenancePackage: String { String(
         localized: "settings.agents.optimization.agentSkillProvenancePackage",
         bundle: bundle
@@ -301,6 +298,8 @@ public extension L10n {
     static var agentNew: String { String(localized: "bots.new", bundle: bundle) }
     static var agentEdit: String { String(localized: "bots.edit", bundle: bundle) }
     static var agentDelete: String { String(localized: "bots.delete", bundle: bundle) }
+    static var agentWorkersBusy: String { String(localized: "bots.workersBusy", bundle: bundle) }
+    static var agentWorkerScope: String { String(localized: "bots.workerScope", bundle: bundle) }
     static func agentDeleteConfirmation(_ name: String) -> String {
         String(format: String(localized: "bots.deleteConfirmation", bundle: bundle), locale: .current, name)
     }
@@ -316,6 +315,7 @@ public extension L10n {
     static var agentTemplateSupervisorSummary: String { String(localized: "bots.template.supervisor.summary", bundle: bundle) }
     static var agentTemplateMeetingPrepSummary: String { String(localized: "bots.template.meetingPrep.summary", bundle: bundle) }
     static var agentTemplateMeetingFollowUpSummary: String { String(localized: "bots.template.meetingFollowUp.summary", bundle: bundle) }
+    static var agentTemplateAccountAnalystSummary: String { String(localized: "bots.template.accountAnalyst.summary", bundle: bundle) }
     static var agentTemplateActionItemTrackerSummary: String { String(localized: "bots.template.actionItemTracker.summary", bundle: bundle) }
     static var agentWorkerTools: String { String(localized: "bots.workerTools", bundle: bundle) }
     static var agentWorkerToolsAllowed: String { String(localized: "bots.workerTools.allowed", bundle: bundle) }

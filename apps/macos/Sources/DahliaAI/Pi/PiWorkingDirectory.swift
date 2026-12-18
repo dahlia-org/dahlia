@@ -36,11 +36,60 @@ package struct PiWorkingDirectory: Sendable {
         }
     }
 
+    private static let ownerFile = ".dahlia-workspace-id"
+
+    private static func owner(_ folder: URL) -> String? {
+        let marker = folder.appending(path: ownerFile)
+        guard let values = try? marker.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink == false, let size = values.fileSize, size <= 36,
+              let id = try? String(contentsOf: marker, encoding: .utf8) else { return nil }
+        return id
+    }
+
+    /// A folder outlives its last agent. Reserve unknown folders too, without adopting their contents.
+    static func workspaceFolders(root: URL) -> [String: UUID?] {
+        let parent = root.appending(path: "Workspaces")
+        guard (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+              let folders = try? FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: [.isSymbolicLinkKey])
+        else { return [:] }
+        var result: [String: UUID?] = [:]
+        for folder in folders {
+            let linked = try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink
+            let id = linked == false ? owner(folder).flatMap(UUID.init(uuidString:)) : nil
+            let name = folder.lastPathComponent
+            let valid = id.flatMap { AgentSettings.WorkspaceScope(workspaceID: $0, workspaceFolder: name) }
+            result.updateValue(valid?.workspaceID, forKey: name)
+        }
+        return result
+    }
+
+    /// Never follow an existing link into another Workspace when preparing a worker's sandbox root.
+    static func workerDirectory(root: URL, scope: AgentSettings.WorkspaceScope) throws -> URL {
+        var folder = URL(fileURLWithPath: CanonicalPath.realPath(root), isDirectory: true)
+        for (index, component) in scope.pathComponents.enumerated() {
+            folder.append(path: component, directoryHint: .isDirectory)
+            let created = mkdir(folder.path, 0o700) == 0
+            if !created, errno != EEXIST { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true, CanonicalPath.realPath(folder) == folder.path else {
+                throw PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed)
+            }
+            if index == 1 {
+                let id = scope.workspaceID?.uuidString ?? AgentSettings.WorkspaceScope.all.workspaceFolder
+                if created {
+                    try Data(id.utf8).write(to: folder.appending(path: ownerFile), options: .withoutOverwriting)
+                }
+                guard owner(folder) == id else { throw AgentInboxService.Failure(message: L10n.agentAnalysisConflict) }
+            }
+        }
+        return folder
+    }
+
     /// Tests keep chat out of the home folder.
     package var override: URL?
 
     /// The account's folder, created when missing.
-    package func url(defaults: PreferencesAccess) throws -> URL {
+    package func url(defaults: PreferencesAccess, create: Bool = true) throws -> URL {
         let configured = (defaults.string(for: PreferenceKey(Self.defaultsKey())) ?? "")
             .trimmingCharacters(in: .whitespaces).nilIfBlank ?? Self.defaultPath
         let path = (configured as NSString).expandingTildeInPath
@@ -49,7 +98,7 @@ package struct PiWorkingDirectory: Sendable {
         }
         let url = override ?? URL(fileURLWithPath: path, isDirectory: true)
         do {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            if create { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         } catch {
             throw PiRuntimeError.launchFailed(error.localizedDescription)
         }

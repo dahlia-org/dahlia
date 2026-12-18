@@ -167,6 +167,31 @@ import DahliaStorage
                 return try #require(try fixture.inbox.inbox().events.last)
             }
 
+            @Test func runNowSendsTheEditedPromptOnceWithoutGrantingUserAuthority() async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let replies = CommandLog()
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [.bot: [
+                    call("schedule", ["action": .string("create"), "schedule": .string("30m"), "note": .string("Again")]),
+                ]], replies: replies)
+                defer { cleanUp(fixture) }
+                let inbox = fixture.inbox
+                let thread = try await fixture.service.botThread(fixture.agentID)
+                let timer = try inbox.createTimer(name: "Check", schedule: "30m", note: "Old")
+                let prompt = "  Check once.\nKeep the second line.  "
+                try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: prompt)
+                let id = try inbox.runTimer(id: timer.id)
+                await fixture.service.orchestrator.drainAlwaysOn()
+                let store = AgentDirectoryStore(database: db)
+                let events = try inbox.recentEvents()
+                #expect(await pollUntil { (try? store.scheduleStatuses(events)[id]) == "completed" })
+                await fixture.service.orchestrator.drainAlwaysOn()
+                #expect(prompts(replies) == [prompt])
+                #expect(try await firstRun(fixture, thread: thread).id.uuidString == id)
+                #expect(try inbox.timers().count == 1)
+                #expect(try inbox.inbox().events.isEmpty)
+                #expect(try tasks(fixture).isEmpty)
+            }
+
             /// Runs one notice turn to its end.
             private func notify(_ fixture: Fixture, now: Date = .now) async throws {
                 let before = try await botRuns(fixture).count
@@ -184,6 +209,70 @@ import DahliaStorage
                 try #require(try await fixture.db.read {
                     try ChatRunRecord.fetchOne($0, sql: "SELECT * FROM chat_runs WHERE threadID=? ORDER BY createdAt LIMIT 1", arguments: [thread])
                 })
+            }
+
+            @Test(arguments: [true, false])
+            func analystScheduleHandsItsWorkspaceAndSkillToTheWorker(webEnabled: Bool) async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let start = try #require(ISO8601DateFormatter().date(from: "2026-03-01T23:59:00Z"))
+                let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Work", createdAt: start, lastOpenedAt: start)
+                try await WorkspaceStore(database: db).insertWorkspaceAsync(workspace)
+                let template = AgentTemplate.accountAnalyst
+                var agent = AgentRecord(
+                    id: UUID.v7().uuidString, name: template.name, directory: "analyst", avatar: template.avatar,
+                    color: template.color, createdAt: start, updatedAt: start
+                )
+                agent.settings.workspaceScope = .init(workspaceID: workspace.id, workspaceFolder: "work", analyzesAccounts: true)
+                agent.settings.workerDeniedTools = template.workerDeniedTools
+                let directory = AgentDirectoryStore(database: db)
+                let preset = try #require(template.timer)
+                try await directory.insert(agent, sources: template.sources, timers: [preset])
+                let inbox = directory.inbox(agent.id)
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+                let due = start.addingTimeInterval(60)
+                #expect(try inbox.fireTimers(now: start, calendar: calendar) == 0)
+                #expect(try inbox.fireTimers(now: due, calendar: calendar) == 1)
+                #expect(try inbox.fireTimers(now: due, calendar: calendar) == 0)
+                let event = try #require(try inbox.recentEvents().first)
+                #expect(event.note == preset.note && event.handledAt != nil)
+                #expect(try inbox.inbox().events.isEmpty)
+                let replies = CommandLog()
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [
+                    .bot: [
+                        threadCall("thread_launch", [
+                            "title": .string("Review"), "message": .string(preset.note),
+                            "client_request_id": .string("weekly"),
+                        ]),
+                    ],
+                    .interactive: [threadCall("skill_view", ["name": .string("account-analysis")])],
+                ], replies: replies, holdsLaunched: false)
+                defer { cleanUp(fixture) }
+                let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: fixture.pi.rootURL).agentURL()
+                let entry = AgentWebAccessSettings.entryURL(agentURL: agentURL)
+                try FileManager.default.createDirectory(at: entry.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data().write(to: entry)
+                try AgentWebAccessSettings.save(.init(webSearchEnabled: webEnabled), agentURL: agentURL)
+                try AgentHome.saveSoul(template.soul, home: fixture.home)
+                await fixture.service.orchestrator.drainAlwaysOn(now: due)
+                #expect(await pollUntil { prompts(replies).first == preset.note })
+                #expect(try await botRuns(fixture).isEmpty)
+                #expect(await pollUntil { fixture.pi.launches.all.contains { $0.profile == .interactive && $0.mode == .chat } })
+                for profile in [PiExecutionProfile.bot, .interactive] {
+                    let launch = try #require(fixture.pi.launches.all.first { $0.profile == profile && $0.mode == .chat })
+                    if profile == .bot {
+                        #expect(launch.arguments.contains { $0.contains("# Account analysis") })
+                    } else {
+                        #expect(launch.arguments.contains { $0.hasSuffix("/account-analysis") })
+                    }
+                    #expect(launch.environment["DAHLIA_PI_MCP_COMMAND"]?.contains(TypeID.encode(workspace.id, as: .workspace)) == true)
+                    #expect(launch.environment["DAHLIA_PI_WEB_ACCESS"] == (profile == .interactive && webEnabled ? entry.path : ""))
+                    if profile == .interactive { #expect(launch.cwd.path.hasSuffix("/Workspaces/work/Accounts")) }
+                }
+                #expect(await pollUntil {
+                    answers(replies).contains { $0.objectValue?["content"]?.stringValue?.contains("# Account analysis") == true }
+                })
+                #expect(try inbox.inbox().events.isEmpty)
             }
 
             /// A notice names only how many events wait. Super Agent reads them with `inbox_read` and hands them to a thread it
@@ -218,7 +307,7 @@ import DahliaStorage
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
                 #expect(launch.environment["DAHLIA_PI_MEMORY_ENABLED"] == "1" && launch.environment["DAHLIA_PI_WEB_ACCESS"]?.isEmpty == true)
-                #expect(launch.arguments.contains(ChatSessionEngine.botMemoryGuidance))
+                #expect(launch.arguments.contains(AgentPrompts.botMemoryGuidance))
                 let system = try #require(launch.arguments.firstIndex(of: "--system-prompt").map { launch.arguments[$0 + 1] })
                 #expect(system == ChatSessionEngine.botSystemPrompt(name: "Super Agent"))
                 #expect(launch.arguments.contains(ChatSessionEngine.guidancePrompt("A 社を最優先にする")))
@@ -1097,14 +1186,16 @@ import DahliaStorage
                 #expect(try taskLaunch.environment["DAHLIA_PI_WORKER_DENIED_TOOLS"] == AgentLearningText.json(denied))
                 #expect(taskLaunch.environment["DAHLIA_PI_MCP_COMMAND"]?.isEmpty == true)
                 let agentLaunch = try #require(fixture.pi.launches.all.first { $0.profile == .bot })
+                #expect(!agentLaunch.arguments.contains { $0.hasSuffix("/account-analysis") })
+                #expect(!taskLaunch.arguments.contains { $0.hasSuffix("/account-analysis") })
                 #expect(agentLaunch.environment["DAHLIA_PI_MCP_COMMAND"]?.isEmpty == false)
 
                 let taskThread = try #require(try tasks(fixture).first?.threadID)
                 var child = ChatThreadRecord(id: UUID.v7().uuidString, accountID: provider, title: "要点", createdAt: .now, updatedAt: .now)
                 child.parentThreadID = taskThread
                 try ChatThreadStore(dbQueue: db).createThread(child)
-                #expect(try await fixture.service.workerDeniedTools(child.id) == denied)
-                #expect(try await fixture.service.workerDeniedTools(threadID).isEmpty)
+                #expect(try AgentDirectoryStore(database: db).workerAgent(child.id)?.settings.workerDeniedTools == denied)
+                #expect(try AgentDirectoryStore(database: db).workerAgent(threadID) == nil)
             }
 
             /// A task waiting for the user's approval shows it on its card, so Super Agent hears about the task only once it ends.
@@ -1224,7 +1315,7 @@ import DahliaStorage
                 await fixture.service.closeSession(thread)
             }
 
-            @Test(arguments: ["bot", "thread", "restart", "user"])
+            @Test(arguments: ["bot", "schedule", "thread", "restart", "user"])
             func everyAutomaticBotTurnObeysRecordingAndPause(origin: String) async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let replies = CommandLog()
@@ -1417,21 +1508,6 @@ import DahliaStorage
                 #expect(try store.thread(id: child.id, accountID: AppAccount.key).agentID == two.id)
             }
 
-            @Test func changingOneAgentModelPreservesTheOtherChoice() async throws {
-                let db = try AppDatabaseManager(path: ":memory:").dbQueue
-                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
-                defer { cleanUp(fixture) }
-                try await fixture.service.orchestrator.setAgentModel(fixture.agentID, use: .unattended, model: "notice", effort: "high")
-                try await fixture.service.orchestrator.setAgentModel(fixture.agentID, use: .intake, model: "intake", effort: "low")
-                var agent = try await fixture.service.agent(fixture.agentID)
-                #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
-                #expect(agent.settings.unattendedModel == "notice" && agent.settings.unattendedEffort == "high")
-                try await fixture.service.orchestrator.setAgentModel(fixture.agentID, use: .unattended, model: "", effort: "")
-                agent = try await fixture.service.agent(fixture.agentID)
-                #expect(agent.settings.unattendedModel == nil && agent.settings.unattendedEffort == nil)
-                #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
-            }
-
             @Test func agentSettingsPersistIndependentlyOfUserGuidance() async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
@@ -1615,7 +1691,7 @@ import DahliaStorage
                     }
                     #expect(await fixture.service.requesterApprovalCeiling(requester, thread: launched) == .ask)
                     #expect(await fixture.service.effectiveApprovalMethod(launched) == .ask)
-                    await #expect(throws: (any Error).self) { try await fixture.service.workerDeniedTools(launched) }
+                    #expect(throws: (any Error).self) { try AgentDirectoryStore(database: db).workerAgent(launched) }
                 }
                 // A successful lookup without a task policy still uses the requester's choice.
                 #expect(await fixture.service.requesterApprovalCeiling(requester, thread: UUID.v7().uuidString) == .fullAccess)

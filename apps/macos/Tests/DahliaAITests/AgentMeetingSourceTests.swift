@@ -54,14 +54,20 @@
                 try workspace.insert(db)
                 try meeting.insert(db)
             }
-            func subscribe(_ start: Bool) async throws -> AgentInboxService {
-                let agent = AgentRecord(
+            func subscribe(_ start: Bool, workspaceID: UUID? = nil) async throws -> AgentInboxService {
+                var agent = AgentRecord(
                     id: UUID.v7().uuidString, name: "Test", directory: UUID.v7().uuidString,
                     avatar: "mascot:E1", color: "#b3dbf4", createdAt: now, updatedAt: now
                 )
+                if let workspaceID {
+                    agent.settings.workspaceScope = .init(workspaceID: workspaceID, workspaceFolder: "selected")
+                }
                 try await directory.insert(agent, sources: [.meetings(start: start, end: !start)])
                 return directory.inbox(agent.id)
             }
+            let other = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: now, lastOpenedAt: now)
+            try await database.write { try other.insert($0) }
+            let excluded = try await subscribe(false, workspaceID: other.id)
             let starts = try await subscribe(true)
             let ends = try await subscribe(false)
             let inbox = directory.inbox()
@@ -75,6 +81,7 @@
             session.endedAt = end
             session.duration = 30.1234
             try await inbox.recordMeetingEvent(session, now: end)
+            #expect(try excluded.inbox(now: end).events.isEmpty)
             let startEvent = try #require(try starts.inbox(now: end).events.first)
             let endEvent = try #require(try ends.inbox(now: end).events.first)
             #expect(startEvent.occurredAt == now && endEvent.occurredAt == end)

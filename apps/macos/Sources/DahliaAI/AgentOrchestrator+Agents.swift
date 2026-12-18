@@ -21,6 +21,8 @@ package extension AgentOrchestrator {
         soul: String,
         workerDeniedTools: [String] = [],
         sources: [AgentSourcePreset] = [],
+        timers: [AgentTimerPreset] = [],
+        workspaceScope: AgentSettings.WorkspaceScope = .all,
         now: Date = .now
     ) async throws -> AgentRecord {
         let name = try Self.agentName(name)
@@ -30,15 +32,17 @@ package extension AgentOrchestrator {
         // Inventory never substitutes for an exclusive claim, and a failed listing is not an empty directory.
         let folders = try FileManager.default.contentsOfDirectory(atPath: agentsURL.path)
         let taken = try await agentStore().directories().union(folders)
+        var settings = AgentSettings(workerDeniedTools: workerDeniedTools)
+        settings.workspaceScope = workspaceScope
         let agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
-            avatar: avatar, color: color, settings: AgentSettings(workerDeniedTools: workerDeniedTools), createdAt: now, updatedAt: now
+            avatar: avatar, color: color, settings: settings, createdAt: now, updatedAt: now
         )
         let home = agentsURL.appending(path: agent.directory, directoryHint: .isDirectory)
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
         try await initializeAgentHome(home, agent, soul)
         do {
-            try await agentStore().insert(agent, sources: sources)
+            try await agentStore().insert(agent, sources: sources, timers: timers)
             return agent
         } catch {
             try? FileManager.default.removeItem(at: home)

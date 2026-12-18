@@ -16,7 +16,6 @@ package extension ChatSessionEngine {
                 let tracingCurrent = await runtime.hasCurrentChatTracing(session.connection)
                 guard sessions[threadID]?.connection === session.connection else { return try await connection(threadID: threadID) }
                 if sessions[threadID]?.turn != nil { return session.connection }
-                // The bot's process has no user file grants.
                 if try isCurrentConfiguration(session, threadID: threadID, tracingCurrent: tracingCurrent) { return session.connection }
                 // Process configuration is fixed at startup. Reopen idle threads before the next turn, including revocations.
                 await closeSession(threadID)
@@ -85,20 +84,26 @@ package extension ChatSessionEngine {
         let mcp = mcpSettings()
         let mcpServers = mcp.piServers
         let scope = try launchScope(profile, threadID: threadID, workRoot: workingDirectory.url(defaults: preferences))
-        let workURL = scope.cwd
-        let fileAccess = scope.fileAccess ?? fileAccessSettings()
+        let owner = try history().agents.agent(ofThread: threadID)
+        let worker = try history().agents.workerAgent(threadID)
+        let target = (owner ?? worker)?.settings.workspaceScope
+        let workerScope = worker?.settings.workspaceScope
+        let workURL = try workerScope.map { try PiWorkingDirectory.workerDirectory(root: scope.cwd, scope: $0) } ?? scope.cwd
+        let fileAccess = workerScope == nil ? scope.fileAccess ?? fileAccessSettings() : PiFileAccessSettings()
         // Pi runs a thread in the folder its session file names, so an older thread moves to the folder set now.
         if let sessionFile {
             try PiChatSessionFiles.setWorkingDirectory(workURL, in: sessionFile)
         }
-        let mcpCommand = try Self.mcpCommand(executableURL: mcpExecutableURL ?? adapters.resolveMCPExecutable())
-        let dataPaths = try dataAccessPrompt(fileAccess)
+        let mcpCommand = try DahliaMCPBundle.command(
+            executableURL: mcpExecutableURL ?? adapters.resolveMCPExecutable(), workspaceID: target?.workspaceID
+        )
+        let dataPaths = try target?.workspaceID == nil ? dataAccessPrompt(fileAccess) : "\nRead meeting data through Dahlia MCP only."
         // Native MCP starts configured servers before tool hooks. Keep the shared file empty and register only
         // this process's immutable snapshot through the extension, so simultaneous launches cannot broaden it.
         try PiProviderConfiguration.writeMCPServers([:], agentURL: agentLocator.agentURL())
         let scopedServers = scope.servers ?? mcpServers.keys.sorted()
         // An agent's worker goes without the tools the agent turned off for its workers.
-        let workerDenied = try workerDeniedTools(threadID)
+        let workerDenied = worker?.settings.workerDeniedTools ?? []
         let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: workerDenied)
         let dahliaMCPCommand = try serverNames.contains("dahlia") ? AgentLearningText.json(mcpCommand) : ""
         let serverConfiguration = try AgentLearningText.json(mcpServers.filter { serverNames.contains($0.key) })
@@ -123,7 +128,7 @@ package extension ChatSessionEngine {
         if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied),
            FileManager.default.fileExists(atPath: webAccessURL.path) {
             try AgentWebAccessSettings.writeDefault(agentURL: agentURL)
-            webAccess = true
+            webAccess = try workerScope?.analyzesAccounts != true || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
         }
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? runtime.resourceURL("dahlia-mcp.ts").path) ?? "builtin:mcp"
@@ -137,7 +142,7 @@ package extension ChatSessionEngine {
         )
         let tools = AgentWorkerTools.tools(profileTools, denied: workerDenied)
         // The extension registers the sign-ins named by this process snapshot.
-        let agentName = agent(ofThread: threadID)?.name ?? ""
+        let agentName = owner?.name ?? ""
         var arguments = sessionArguments + [
             "-e", mcpExtension,
             "--tools", tools.joined(separator: ","),
@@ -146,8 +151,10 @@ package extension ChatSessionEngine {
                 : ChatPrompts.systemPrompt + dataPaths,
         ]
         try await appendLaunchInstructions(&arguments, profile: profile, threadID: threadID, memorySetting: memorySetting, isChild: isChild)
-        let memoryPrompt = try launchMemoryPrompt(threadID: threadID, profile: profile, memoryEnabled: memoryEnabled)
         let reviewArguments = Array(arguments.dropFirst(sessionArguments.count))
+        let skill = try target?.analyzesAccounts == true ? PiBundle.analysisSkill(resources: runtime.resources) : nil
+        if let target { arguments += try PiBundle.workspaceArguments(target, skill: skill, profile: profile) }
+        let memoryPrompt = try launchMemoryPrompt(threadID: threadID, profile: profile, memoryEnabled: memoryEnabled)
         if let memoryPrompt { arguments += ["--append-system-prompt", memoryPrompt] }
         // The index is an optimization: without the ranking it keeps Pi's order.
         let skillRank: [String]
@@ -168,7 +175,7 @@ package extension ChatSessionEngine {
                     omnigentWorkspace: omnigentWorkspace ?? omnigentConnectionID?.uuidString ?? "",
                     webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
                 ),
-                fileAccess: fileAccess, profile: profile, privateAppendedSystemPrompt: profilePrompt
+                fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: profilePrompt
             ),
             chatBridge: { [weak self] method, payload in
                 guard let self else { return .string(method == "approval" ? "cancel" : "ask") }
@@ -177,6 +184,7 @@ package extension ChatSessionEngine {
         )
         sessions[threadID] = try Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: fileAccess,
+            scopedWorker: worker?.scopedWorker, analysisSkill: skill,
             reviewArguments: reviewArguments, reviewMemoryPrompt: memoryPrompt, reviewEnvironment: [
                 "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json(serverNames),
@@ -373,8 +381,11 @@ package extension ChatSessionEngine {
     }
 
     private func isCurrentConfiguration(_ session: Session, threadID: String, tracingCurrent: Bool) throws -> Bool {
-        try tracingCurrent && session.providerGeneration == providerGeneration &&
-            (session.profile == .bot || session.fileAccess == fileAccessSettings()) && session.profile == launchProfile(threadID) &&
+        // Reopen scoped workers from history so each turn validates the current sandbox directory.
+        try session.scopedWorker == nil && history().agents.workerAgent(threadID)?.settings.workspaceScope == nil &&
+            tracingCurrent && session.providerGeneration == providerGeneration &&
+            (session.profile == .bot || session.fileAccess == fileAccessSettings()) &&
+            session.profile == launchProfile(threadID) &&
             session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: preferences) &&
             session.omnigentConnectionID == omnigentConnection()
     }

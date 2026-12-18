@@ -21,6 +21,21 @@ import DahliaStorage
         private func create(_ text: String)
             -> [String: JSONValue] { ["action": .string("create"), "name": .string("sample"), "content": .string(text)] }
 
+        @Test func analysisSkillIsVisibleOnlyDuringTheScopedCall() async throws {
+            let (service, _, root) = try setup()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let skill = try PiBundle.analysisSkill(resources: .testApplication)
+            let listed = try await service.execute(
+                "skills_list", payload: .object([:]), account: "a", root: root, thread: nil, analysisSkill: skill
+            )
+            #expect(listed.objectValue?["count"] == .number(1))
+            await #expect(throws: (any Error).self) {
+                try await service.execute(
+                    "skill_view", payload: .object(["name": .string("account-analysis")]), account: "a", root: root, thread: nil
+                )
+            }
+        }
+
         @Test(arguments: ["bundled", "package"])
         func catalogWinnerIsPreservedWhenAnAccountSkillHasTheSameName(source: String) async throws {
             let (service, _, root) = try setup()

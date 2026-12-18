@@ -4,8 +4,28 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-/// An agent's repeating schedules. Each adds one event to its agent's inbox when its time comes; the agent decides what
-/// to do with it, as with any event. No event is added ahead of its time, so pausing or deleting cancels nothing.
+package struct AgentTimerPreset: Equatable, Sendable {
+    package let name: String
+    package let schedule: String
+    package let note: String
+
+    package init(name: String, schedule: String, note: String) {
+        self.name = name
+        self.schedule = schedule
+        self.note = note
+    }
+
+    func timer(agentID: String, now: Date) throws -> AgentTimerRecord {
+        let note = try AgentInboxService.timerNote(note)
+        return try AgentTimerRecord(
+            id: UUID.v7().uuidString, agentID: agentID, name: AgentInboxService.timerName(name.nilIfBlank ?? note),
+            schedule: AgentInboxService.timerSchedule(schedule), note: note, enabled: true,
+            lastFiredAt: now, lastFireDate: nil, createdAt: now, updatedAt: now
+        )
+    }
+}
+
+/// The timer's existing note is the exact prompt. A fire commits its run and receipt together.
 package extension AgentInboxService {
     static let timerNameLimit = 80
 
@@ -27,11 +47,7 @@ package extension AgentInboxService {
 
     @discardableResult
     func createTimer(name: String, schedule: String, note: String, now: Date = .now) throws -> AgentTimerRecord {
-        let note = try Self.timerNote(note)
-        let timer = try AgentTimerRecord(
-            id: UUID.v7().uuidString, agentID: agentID, name: Self.timerName(name.nilIfBlank ?? note), schedule: Self.timerSchedule(schedule),
-            note: note, enabled: true, lastFiredAt: now, lastFireDate: nil, createdAt: now, updatedAt: now
-        )
+        let timer = try AgentTimerPreset(name: name, schedule: schedule, note: note).timer(agentID: agentID, now: now)
         try dbQueue.write { try timer.insert($0) }
         return timer
     }
@@ -65,22 +81,24 @@ package extension AgentInboxService {
         return saved
     }
 
-    /// Events it already added stay for the agent to decide on.
+    /// Accepted runs keep their prompt and history.
     func removeTimer(id: String) throws {
         let timer = try timer(id)
         try dbQueue.write { _ = try timer.delete($0) }
     }
 
-    /// Adds its event now, outside its schedule, which stays as it was.
+    /// Queues its prompt now, outside its schedule, which stays as it was.
     @discardableResult
     func runTimer(id: String, now: Date = .now) throws -> String {
-        let event = try Self.event(for: timer(id), now: now)
-        try dbQueue.write { try event.insert($0) }
-        return event.id
+        try dbQueue.write { db in
+            guard let timer = try AgentTimerRecord.fetchOne(db, key: id), timer.agentID == agentID else {
+                throw Failure(message: "Schedule not found.")
+            }
+            return try Self.enqueue(timer, now: now, in: db)
+        }
     }
 
-    /// Every agent's enabled timers whose time has come add one event each: after the app was closed or paused, only the
-    /// latest missed time. Housekeeping calls it on an inbox without an agent.
+    /// Combine missed occurrences into one run per timer.
     @discardableResult
     func fireTimers(now: Date = .now, calendar: Calendar = .current) throws -> Int {
         let calendar = Self.schedulingCalendar(calendar)
@@ -89,7 +107,7 @@ package extension AgentInboxService {
             for var timer in try AgentTimerRecord.fetchAll(db, sql: "SELECT * FROM agent_timers WHERE enabled=1") {
                 guard let schedule = try? AgentSchedule.parse(timer.schedule),
                       let occurrence = Self.dueOccurrence(timer, schedule: schedule, now: now, calendar: calendar) else { continue }
-                try Self.event(for: timer, now: now).insert(db)
+                _ = try Self.enqueue(timer, now: now, in: db)
                 timer.lastFiredAt = now
                 if case .calendar = schedule { timer.lastFireDate = Self.localDate(occurrence, calendar: calendar) }
                 try timer.update(db)
@@ -99,7 +117,7 @@ package extension AgentInboxService {
         }
     }
 
-    /// When it next adds its event in the current time zone, for the user to see; nil when paused or unreadable.
+    /// When it next queues its prompt in the current time zone, for the user to see; nil when paused or unreadable.
     static func nextFire(_ timer: AgentTimerRecord, now: Date = .now, calendar: Calendar = .current) -> Date? {
         let calendar = schedulingCalendar(calendar)
         guard timer.enabled, let schedule = try? AgentSchedule.parse(timer.schedule) else { return nil }
@@ -160,13 +178,18 @@ package extension AgentInboxService {
         return calendar.date(from: utc.dateComponents([.year, .month, .day], from: next))
     }
 
-    /// The topic names the timer, so `inbox_read` hints at the task an earlier run of it still has open.
-    private static func event(for timer: AgentTimerRecord, now: Date) throws -> AgentEventRecord {
-        let ref = try String(decoding: JSONEncoder().encode(["schedule_id": timer.id, "name": timer.name, "schedule": timer.schedule]), as: UTF8.self)
-        return AgentEventRecord(
-            id: UUID.v7().uuidString, agentID: timer.agentID, sourceID: nil, key: "timer:" + timer.id, topic: "timer:" + timer.id,
-            note: timer.note, ref: ref, occurredAt: now, taskID: nil, handledAt: nil, createdAt: now
-        )
+    private static func enqueue(_ timer: AgentTimerRecord, now: Date, in db: Database) throws -> String {
+        let threadID = try thread(agentID: timer.agentID, now: now, in: db)
+        let id = try AgentDirectoryStore.queueAgentRun(threadID: threadID, prompt: timer.note, now: now, in: db).uuidString
+        let ref = try text(.object([
+            "schedule_id": .string(timer.id), "name": .string(timer.name), "schedule": .string(timer.schedule),
+            "run_id": .string(id), "thread_id": .string(threadID),
+        ]))
+        try AgentEventRecord(
+            id: id, agentID: timer.agentID, key: "timer:" + timer.id, topic: "timer:" + timer.id,
+            note: timer.note, ref: ref, occurredAt: now, handledAt: now, createdAt: now
+        ).insert(db)
+        return id
     }
 
     static func timerName(_ name: String) throws -> String {
@@ -176,8 +199,7 @@ package extension AgentInboxService {
     }
 
     static func timerNote(_ note: String) throws -> String {
-        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !note.isEmpty, note.count <= noteLimit else { throw Failure(message: "A schedule needs a note of 1 to 500 characters.") }
+        guard note.nilIfBlank != nil, note.count <= noteLimit else { throw Failure(message: "A schedule needs a note of 1 to 500 characters.") }
         return note
     }
 

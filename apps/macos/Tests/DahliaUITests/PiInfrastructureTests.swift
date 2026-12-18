@@ -12,7 +12,7 @@ import Foundation
     struct PiInfrastructureTests {
         @Test
         func builtInMCPLaunchEnablesInternalSlideSurface() {
-            let command = ChatSessionEngine.mcpCommand(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
+            let command = DahliaMCPBundle.command(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
             #expect(command.contains("--app-internal"))
         }
 

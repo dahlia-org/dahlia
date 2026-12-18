@@ -48,6 +48,7 @@ package actor AgentSkillService {
         account: String,
         root: URL,
         thread: String?,
+        analysisSkill: URL? = nil,
         review: String? = nil,
         curator: Bool = false,
         expectedSnapshots: [String: AgentSkillSnapshot] = [:],
@@ -55,6 +56,10 @@ package actor AgentSkillService {
     ) throws -> JSONValue {
         let args = payload.objectValue ?? [:]
         var catalog = catalogs[account] ?? [:]
+        // Keep template skills local to the calling session, outside the shared account catalog.
+        if let analysisSkill, method == "skills_list" || method == "skill_view" {
+            catalog["account-analysis"] = analysisSkill.appending(path: "SKILL.md")
+        }
         if let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) {
             // Discover newly created skills without replacing Pi's winner for a name collision.
             for name in names where Self.validName(name) && catalog[name] == nil {

@@ -2,6 +2,12 @@ import Foundation
 
 public extension L10n {
     static var agentBotSoulHelp: String { String(localized: "bots.soulHelp", bundle: bundle) }
+    static var agentAnalysisInvalid: String { String(localized: "bots.analysis.invalid", bundle: bundle) }
+    static var agentAnalysisConflict: String { String(localized: "bots.analysis.conflict", bundle: bundle) }
+    static var agentAnalysisReview: String { String(localized: "bots.analysis.review", bundle: bundle) }
+    static var agentAnalysisReviewNote: String { String(localized: "bots.analysis.reviewnote", bundle: bundle) }
+    static var agentAnalysisWeekly: String { String(localized: "bots.analysis.weekly", bundle: bundle) }
+    static var agentTimerPrompt: String { String(localized: "bots.timers.prompt", bundle: bundle) }
     static var agentTimers: String { String(localized: "bots.timers", bundle: bundle) }
     static var agentTimersHelp: String { String(localized: "bots.timers.help", bundle: bundle) }
     static var agentTimersEmpty: String { String(localized: "bots.timers.empty", bundle: bundle) }
@@ -36,10 +42,7 @@ public extension L10n {
     static var agentMemoryUser: String { String(localized: "settings.agents.learning.agentMemoryUser", bundle: bundle) }
     static var agentMemoryEnvironment: String { String(localized: "settings.agents.learning.agentMemoryEnvironment", bundle: bundle) }
     static var agentMemoryUserExample: String { String(localized: "settings.agents.learning.agentMemoryUserExample", bundle: bundle) }
-    static var agentMemoryEnvironmentExample: String { String(
-        localized: "settings.agents.learning.agentMemoryEnvironmentExample",
-        bundle: bundle
-    ) }
+    static var agentMemoryEnvironmentExample: String { String(localized: "settings.agents.learning.agentMemoryEnvironmentExample", bundle: bundle) }
     static var agentNotes: String { String(localized: "settings.agents.learning.agentNotes", bundle: bundle) }
     static var agentNotesExample: String { String(localized: "settings.agents.learning.agentNotesExample", bundle: bundle) }
     static var agentNotesEmpty: String { String(localized: "settings.agents.learning.agentNotesEmpty", bundle: bundle) }

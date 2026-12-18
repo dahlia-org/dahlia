@@ -100,7 +100,7 @@ package extension ChatSessionEngine {
         guard let queued = scheduledRuns[threadID] else { return }
         guard unattendedRunEligible(queued, account: account) else { throw CancellationError() }
         // A notice belongs to an agent's current thread; a thread replaced or left by a deleted agent meanwhile gets none.
-        if queued.origin == "bot" {
+        if queued.origin == "bot" || queued.origin == "schedule" {
             try validateBotActivity()
             guard isSuperAgentThread(threadID) else { throw CancellationError() }
         }

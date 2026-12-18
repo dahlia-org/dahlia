@@ -141,7 +141,8 @@ extension PiRuntimeService {
                 PiSandbox.command(
                     resources: resources,
                     cwd: options.cwd, agentURL: agentURL, piExecutableURL: executableURL,
-                    fileAccess: options.fileAccess, profile: options.profile, searchPath: searchPath, environment: environment
+                    fileAccess: options.fileAccess, workspaceScope: options.workspaceScope, profile: options.profile,
+                    searchPath: searchPath, environment: environment
                 )
             ), as: UTF8.self)
             environment["DAHLIA_PI_SANDBOX_HIDDEN_ENV"] = try String(

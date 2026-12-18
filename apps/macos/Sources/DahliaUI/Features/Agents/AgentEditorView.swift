@@ -18,6 +18,8 @@ package struct AgentEditorView: View {
     package let onCreated: (AgentRecord) -> Void
 
     @Environment(\.locale) private var locale
+    @State private var timerHovered = false
+    @State private var foldersLoaded = false
     @State private var isPickingAvatar = false
     @FocusState private var isNameFocused: Bool
 
@@ -43,7 +45,14 @@ package struct AgentEditorView: View {
         return ZStack {
             DahliaModalBackdrop(action: model.cancelEditor)
                 .disabled(model.isBusy)
-            editor(draft, isNew: isNew)
+            ViewThatFits(in: .vertical) {
+                editor(draft, isNew: isNew).fixedSize(horizontal: false, vertical: true)
+                ScrollView { editor(draft, isNew: isNew) }.frame(width: 520)
+            }
+        }
+        .task {
+            if isNew { await model.loadWorkspaceFolders() }
+            if !Task.isCancelled { foldersLoaded = true }
         }
         .transition(.identity)
     }
@@ -94,7 +103,7 @@ package struct AgentEditorView: View {
                     }
                     .background(DahliaDesign.contentHighlightColor, in: .rect(cornerRadius: 8))
                     .accessibilityLabel(L10n.agentSoulPlaceholder)
-                if let template = draft.wrappedValue.template { templateBadges(template) }
+                creationOptions(draft)
             }
             if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
@@ -113,7 +122,9 @@ package struct AgentEditorView: View {
                 }
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.isBusy || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(model.isBusy || (isNew && !foldersLoaded) || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || (draft.wrappedValue.enableTimer && !AgentTimerPrompt.valid(draft.wrappedValue.timerPrompt))
+                    || (draft.wrappedValue.template == .accountAnalyst && model.workspaceScope(for: draft.wrappedValue) == nil))
             }
         }
         .padding(24)
@@ -122,10 +133,45 @@ package struct AgentEditorView: View {
         .onAppear { isNameFocused = true }
     }
 
-    private func templateBadges(_ template: AgentTemplate) -> some View {
+    @ViewBuilder
+    private func creationOptions(_ draft: Binding<AgentsModel.Draft>) -> some View {
+        if let template = draft.wrappedValue.template { templateBadges(template, enabled: draft.enableTimer) }
+        if draft.wrappedValue.enableTimer { AgentTimerPrompt(prompt: draft.timerPrompt) }
+        if !model.workspaces.isEmpty || draft.wrappedValue.template == .accountAnalyst {
+            Picker(L10n.workspace, selection: draft.workspaceID) {
+                if draft.wrappedValue.template == .accountAnalyst {
+                    Text(L10n.selectWorkspaceTransferDestination).tag(UUID?.none)
+                } else {
+                    Text(L10n.mcpAllWorkspaces).tag(UUID?.none)
+                }
+                ForEach(model.workspaces) { workspace in
+                    Text(model.workspaceLabel(workspace)).tag(Optional(workspace.id))
+                }
+            }
+            Text(model.workspaceScope(for: draft.wrappedValue)?.path ?? L10n.agentAnalysisInvalid)
+                .font(.dahliaSecondary)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+    }
+
+    private func templateBadges(_ template: AgentTemplate, enabled: Binding<Bool>) -> some View {
         FlowLayout(spacing: DahliaDesign.chipSpacing, rowSpacing: DahliaDesign.chipRowSpacing) {
             if !template.sources.isEmpty {
                 badge(L10n.agentAlwaysOnSources, systemImage: "bolt", value: template.sourceSummary)
+            }
+            if template.timer != nil {
+                Toggle(isOn: enabled) {
+                    Label(L10n.agentAnalysisWeekly, systemImage: enabled.wrappedValue ? "clock.fill" : "clock")
+                        .font(.dahliaSecondary.weight(.medium))
+                        .strikethrough(!enabled.wrappedValue)
+                        .dahliaChipSurface(isHovered: timerHovered, tint: enabled.wrappedValue ? .accentColor : nil)
+                        .contentShape(.capsule)
+                }
+                .toggleStyle(.button)
+                .buttonStyle(.plain)
+                .onHover { timerHovered = $0 }
+                .help(L10n.agentTimersHelp)
             }
             badge(
                 L10n.agentWorkerTools, systemImage: "wrench.and.screwdriver",

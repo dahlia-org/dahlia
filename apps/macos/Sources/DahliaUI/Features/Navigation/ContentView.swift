@@ -49,7 +49,7 @@ package struct ContentView: View {
     ) {
         self.pi = pi
         _botPanel = State(initialValue: DahliaBotPanelModel(service: pi.chat, runtime: pi.runtime, onOpenThread: mainWindowNavigation.openThread))
-        _agents = State(initialValue: AgentsModel(service: pi.chat))
+        _agents = State(initialValue: AgentsModel(service: pi.chat, workspaces: { workspaceManagementModel.workspaces }))
         self.viewModel = viewModel
         self.updateController = updateController
         self.sidebarViewModel = sidebarViewModel

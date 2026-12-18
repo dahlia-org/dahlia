@@ -50,7 +50,7 @@ package extension ChatSessionEngine {
         let agentID = session.profile == .bot ? agent(currentThread: threadID)?.id : nil
         return try await learning.tool(
             method, payload: payload, profile: session.profile, run: turn.run,
-            authorization: turn.authorization, agentID: agentID, account: account
+            authorization: turn.authorization, agentID: agentID, account: account, analysisSkill: session.analysisSkill
         )
     }
 

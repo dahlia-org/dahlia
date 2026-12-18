@@ -2,6 +2,34 @@ import Foundation
 
 /// App-owned preferences stored together in `agents.settingsJSON`. SOUL.md remains the user's guidance.
 package struct AgentSettings: Codable, Equatable, Sendable {
+    package struct WorkspaceScope: Codable, Equatable, Sendable {
+        package static let all = Self()
+        package let workspaceID: UUID?
+        package let workspaceFolder: String
+        package let analyzesAccounts: Bool
+
+        package var pathComponents: [String] { ["Workspaces", workspaceFolder] + (analyzesAccounts ? ["Accounts"] : []) }
+        package var path: String { pathComponents.joined(separator: "/") }
+
+        private init() {
+            workspaceID = nil
+            workspaceFolder = "__all__"
+            analyzesAccounts = false
+        }
+
+        package init?(workspaceID: UUID?, workspaceFolder: String, analyzesAccounts: Bool = false) {
+            if workspaceID == nil {
+                guard workspaceFolder == Self.all.workspaceFolder, !analyzesAccounts else { return nil }
+            } else if workspaceFolder.lowercased() == Self.all.workspaceFolder { return nil }
+            guard !workspaceFolder.isEmpty, !workspaceFolder.hasPrefix("."), workspaceFolder.utf8.count <= 255,
+                  workspaceFolder.rangeOfCharacter(from: .controlCharacters.union(.init(charactersIn: "/:\\"))) == nil else { return nil }
+            self.workspaceID = workspaceID
+            self.workspaceFolder = workspaceFolder
+            self.analyzesAccounts = analyzesAccounts
+        }
+    }
+
+    package var workspaceScope: WorkspaceScope?
     package var language: String?
     package var intakeModel: String?
     package var intakeEffort: String?
@@ -39,6 +67,14 @@ package extension AgentSettings {
     init(from decoder: any Decoder) throws {
         self.init()
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        if let scope = try values.decodeIfPresent(WorkspaceScope.self, forKey: .workspaceScope) {
+            guard WorkspaceScope(
+                workspaceID: scope.workspaceID, workspaceFolder: scope.workspaceFolder, analyzesAccounts: scope.analyzesAccounts
+            ) == scope else {
+                throw DecodingError.dataCorruptedError(forKey: .workspaceScope, in: values, debugDescription: "Invalid agent folder")
+            }
+            workspaceScope = scope
+        }
         language = try values.decodeIfPresent(String.self, forKey: .language)
         intakeModel = try values.decodeIfPresent(String.self, forKey: .intakeModel)
         intakeEffort = try values.decodeIfPresent(String.self, forKey: .intakeEffort)

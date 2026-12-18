@@ -306,6 +306,14 @@ package extension DahliaBotPanelModel {
 
     func run(_ timer: AgentTimerRecord) async {
         await perform { inbox in try inbox.runTimer(id: timer.id) }
+        if error == nil { await service.scheduleRuns(accountID: AppAccount.key) }
+    }
+
+    func savePrompt(_ timer: AgentTimerRecord, prompt: String) async {
+        guard agentID == timer.agentID else { return }
+        let generation = agentGeneration
+        await perform { inbox in try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: prompt) }
+        if generation == agentGeneration, editingTimer?.id == timer.id, error == nil { editingTimer = nil }
     }
 
     func delete(_ timer: AgentTimerRecord) async {

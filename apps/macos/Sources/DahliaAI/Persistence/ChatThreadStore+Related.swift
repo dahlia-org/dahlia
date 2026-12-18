@@ -72,6 +72,16 @@ package extension ChatThreadStore {
     ) throws -> ChatRunRecord {
         try enqueueRun(run) { db in
             try handoff?.apply(threadID: run.threadID, in: db)
+            if let id = try ChatThreadRecord.fetchOne(db, key: requesterID)?.agentID {
+                guard let agent = try AgentRecord.fetchOne(db, key: id), agent.threadID == requesterID else { throw CancellationError() }
+                if agent.settings.workspaceScope != nil {
+                    guard try Bool.fetchOne(db, sql: """
+                    SELECT EXISTS(SELECT 1 FROM agent_tasks WHERE agentID=? AND threadID=?
+                        UNION ALL SELECT 1 FROM chat_threads WHERE agentID=? AND id=? AND parentThreadID=?)
+                    """, arguments: [id, run.threadID, id, run.threadID, requesterID]) == true
+                    else { throw AgentInboxService.Failure(message: L10n.agentWorkerScope) }
+                }
+            }
             // Resolve the policy after the handoff creates its Task, in the same transaction.
             if let worker = try AgentDirectoryStore.workerApprovalMethod(requester: requesterID, thread: run.threadID, in: db) {
                 try db.execute(sql: "UPDATE chat_runs SET approvalMethod=? WHERE id=?", arguments: [worker.rawValue, run.id])

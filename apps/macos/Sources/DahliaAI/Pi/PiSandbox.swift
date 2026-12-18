@@ -90,6 +90,7 @@ package enum PiSandbox {
         piExecutableURL: URL,
         applicationSupportURL: URL = DahliaApplicationSupport.currentDirectoryURL,
         fileAccess: PiFileAccessSettings = .init(),
+        workspaceScope: AgentSettings.WorkspaceScope? = nil,
         profile executionProfile: PiExecutionProfile = .interactive,
         searchPath: String = "",
         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -154,6 +155,18 @@ package enum PiSandbox {
 
             """
         default: profile += "\n(deny file-write*)\n"
+        }
+        if workspaceScope?.workspaceID != nil {
+            // Raw diagnostic reads would bypass the Workspace filter on the MCP helper.
+            profile += """
+
+            (deny file-read* (subpath (param "FILE_STORE")) (literal (param "DATABASE"))
+              (literal (string-append (param "DATABASE") "-wal")) (literal (string-append (param "DATABASE") "-shm")))
+
+            """
+        }
+        if workspaceScope?.analyzesAccounts != true {
+            profile += "\n(deny file-read* (subpath (string-append (param \"SKILLS\") \"/account-analysis\")))\n"
         }
         return ["/usr/bin/sandbox-exec", "-p", profile] + arguments
     }

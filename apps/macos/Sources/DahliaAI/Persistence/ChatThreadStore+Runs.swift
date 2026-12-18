@@ -64,8 +64,10 @@ package extension ChatThreadStore {
     }
 
     /// Manual acceptance commits the run, opening, and conversation choices together before Pi can receive input.
-    func beginUserRun(_ run: ChatRunRecord, message: JSONValue) throws -> ChatRunRecord {
+    internal func beginUserRun(_ run: ChatRunRecord, worker: ScopedWorker? = nil, message: JSONValue) throws -> ChatRunRecord {
         try enqueueRun(run) { db in
+            // Deletion can win during Pi startup, before this manual run protects its Task.
+            guard try AgentDirectoryStore.workerAgent(run.threadID, in: db)?.scopedWorker == worker else { throw CancellationError() }
             try Self.beginTurn(threadID: run.threadID, message: message, model: run.model, effort: run.effort, runID: run.id, in: db)
         }
     }
@@ -81,6 +83,8 @@ package extension ChatThreadStore {
 
     private func transitionQueuedRun(_ expected: ChatRunRecord, status: String, input: String? = nil) throws -> ChatRunRecord? {
         try dbQueue.write { db in
+            if status == "running", expected.origin == "schedule",
+               try String.fetchOne(db, sql: "SELECT id FROM agents WHERE threadID=?", arguments: [expected.threadID]) == nil { return nil }
             let transitioned = try ChatRunRecord.fetchOne(db, sql: """
             UPDATE chat_runs SET status=?, input=?,
                 startedAt=CASE WHEN ?='running' THEN COALESCE(startedAt, ?) ELSE startedAt END,

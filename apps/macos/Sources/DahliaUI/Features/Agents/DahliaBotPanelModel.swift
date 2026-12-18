@@ -105,8 +105,15 @@ package final class DahliaBotPanelModel {
     package private(set) var hasMoreItems = false
 
     package var sources: [AgentSourceRecord] = []
+    var scheduleStatuses: [String: String] = [:]
     package var events: [AgentEventRecord] = []
-    package var timers: [AgentTimerRecord] = []
+    var editingTimer: AgentTimerRecord?
+    package var timers: [AgentTimerRecord] = [] {
+        didSet {
+            if let editingTimer, !timers.contains(where: { $0.id == editingTimer.id }) { self.editingTimer = nil }
+        }
+    }
+
     package var servers: [String] = []
     package var connections: [String: String] = [:]
     /// Each server's service, for its logo and name.
@@ -306,7 +313,11 @@ package final class DahliaBotPanelModel {
             let loaded = try await service.orchestrator.loadAlwaysOnSettings(agentID)
             // The window may have moved to another agent while this one loaded.
             guard generation == agentGeneration else { return }
-            (sources, events, timers, paused) = loaded
+            sources = loaded.sources
+            events = loaded.events
+            timers = loaded.timers
+            paused = loaded.paused
+            scheduleStatuses = loaded.scheduleStatuses
             try await refreshTasks()
             guard generation == agentGeneration else { return }
             if soulDraft == nil {

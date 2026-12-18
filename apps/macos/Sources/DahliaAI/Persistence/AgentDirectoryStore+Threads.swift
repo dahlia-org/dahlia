@@ -4,22 +4,34 @@ import DahliaStorage
 import Foundation
 import GRDB
 
+struct ScopedWorker: Equatable, Sendable {
+    let agentID: String
+    let scope: AgentSettings.WorkspaceScope
+}
+
+extension AgentRecord {
+    var scopedWorker: ScopedWorker? {
+        settings.workspaceScope.map { ScopedWorker(agentID: id, scope: $0) }
+    }
+}
+
 package extension AgentDirectoryStore {
     func agent(currentThread threadID: String) throws -> AgentRecord? {
         try database.read { try AgentRecord.fetchOne($0, sql: "SELECT * FROM agents WHERE threadID=?", arguments: [threadID]) }
     }
 
-    func workerDeniedTools(_ threadID: String) throws -> [String] {
-        let agent = try database.read {
-            try AgentRecord.fetchOne($0, sql: """
-            WITH RECURSIVE up(id, parentThreadID) AS (
-                SELECT id, parentThreadID FROM chat_threads WHERE id=?
-                UNION ALL SELECT t.id, t.parentThreadID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
-            )
-            SELECT a.* FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
-            """, arguments: [threadID])
-        }
-        return agent?.settings.workerDeniedTools ?? []
+    func workerAgent(_ threadID: String) throws -> AgentRecord? {
+        try database.read { try Self.workerAgent(threadID, in: $0) }
+    }
+
+    internal static func workerAgent(_ threadID: String, in db: Database) throws -> AgentRecord? {
+        try AgentRecord.fetchOne(db, sql: """
+        WITH RECURSIVE up(id, parentThreadID) AS (
+            SELECT id, parentThreadID FROM chat_threads WHERE id=?
+            UNION SELECT t.id, t.parentThreadID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
+        )
+        SELECT a.* FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
+        """, arguments: [threadID])
     }
 
     func agent(ofThread threadID: String) throws -> AgentRecord? {

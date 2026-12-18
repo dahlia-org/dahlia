@@ -275,8 +275,8 @@ package struct ChatThreadStore: ChatItemStore, Sendable {
         try dbQueue.write { db in
             var continued: [UUID] = []
             if continuing {
-                // Not a run the user stopped, one that waited for the user (its request is gone), a schedule's (it keeps no
-                // Pi session), or one the app keeps crashing on: three continuations within five minutes end it.
+                // Not a run the user stopped, one that waited for the user (its request is gone), a schedule (replaying could duplicate
+                // side effects), or one the app keeps crashing on: three continuations within five minutes end it.
                 let cut = try ChatRunRecord.fetchAll(db, sql: """
                 SELECT r.* FROM chat_runs r WHERE r.status = 'running' AND r.stoppedByUser = 0 AND r.origin <> 'schedule'
                     AND r.profile IN ('interactive', 'bot')

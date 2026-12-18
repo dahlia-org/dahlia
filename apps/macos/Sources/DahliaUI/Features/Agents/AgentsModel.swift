@@ -20,6 +20,13 @@ package final class AgentsModel {
         package var soul = ""
         /// The preview and creation use the same source and worker settings.
         fileprivate(set) var template: AgentTemplate?
+        var workspaceID: UUID?
+        var enableTimer = false
+        var timerPrompt = ""
+        var selectedTimers: [AgentTimerPreset] {
+            guard enableTimer, let timer = template?.timer else { return [] }
+            return [AgentTimerPreset(name: timer.name, schedule: timer.schedule, note: timerPrompt)]
+        }
     }
 
     struct TemplateGallery {
@@ -38,7 +45,12 @@ package final class AgentsModel {
     @ObservationIgnored private var identityModels: [String: AgentIdentityModel] = [:]
     private let service: ChatSessionEngine
 
-    package init(service: ChatSessionEngine) {
+    private var existingFolders: [String: UUID?] = [:]
+    private let workspaceList: () -> [WorkspaceRecord]
+    var workspaces: [WorkspaceRecord] { workspaceList() }
+
+    package init(service: ChatSessionEngine, workspaces: @escaping () -> [WorkspaceRecord] = { [] }) {
+        workspaceList = workspaces
         self.service = service
     }
 
@@ -93,7 +105,35 @@ package final class AgentsModel {
 
     package func apply(_ template: AgentTemplate) {
         guard templateGallery != nil, draft == nil else { return }
-        draft = Draft(name: template.name, avatar: template.avatar, color: template.color, soul: template.soul, template: template)
+        draft = Draft(
+            name: template.name, avatar: template.avatar, color: template.color, soul: template.soul, template: template,
+            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil, enableTimer: template.timer != nil,
+            timerPrompt: template.timer?.note ?? ""
+        )
+    }
+
+    func loadWorkspaceFolders() async {
+        let folders = await service.workspaceFolders()
+        guard !Task.isCancelled else { return }
+        existingFolders = folders
+    }
+
+    func workspaceLabel(_ workspace: WorkspaceRecord) -> String {
+        guard workspaces.contains(where: { $0.id != workspace.id && $0.name == workspace.name }) else { return workspace.name }
+        return "\(workspace.name) (\(TypeID.encode(workspace.id, as: .workspace).suffix(8)))"
+    }
+
+    func workspaceScope(for draft: Draft) -> AgentSettings.WorkspaceScope? {
+        if draft.workspaceID == nil, draft.template != .accountAnalyst { return .all }
+        guard let workspace = workspaces.first(where: { $0.id == draft.workspaceID }) else { return nil }
+        let scopes = summaries.compactMap(\.agent.settings.workspaceScope)
+        let folder = scopes.first { $0.workspaceID == workspace.id }?.workspaceFolder
+            ?? existingFolders.compactMap { $0.value == workspace.id ? $0.key : nil }.min()
+            ?? AgentDirectoryName.workspace(
+                for: workspace.name,
+                taken: Set(scopes.map(\.workspaceFolder) + [AgentSettings.WorkspaceScope.all.workspaceFolder]).union(existingFolders.keys)
+            )
+        return .init(workspaceID: workspace.id, workspaceFolder: folder, analyzesAccounts: draft.template == .accountAnalyst)
     }
 
     /// Close just the front card. The gallery keeps the draft it was opened from.
@@ -125,9 +165,14 @@ package final class AgentsModel {
                 try await service.orchestrator.updateAgent(id, name: draft.name, avatar: draft.avatar, color: draft.color)
                 identityModels[id]?.didSaveExternally()
             } else {
+                guard let scope = workspaceScope(for: draft) else {
+                    error = L10n.agentAnalysisInvalid
+                    return nil
+                }
                 created = try await service.orchestrator.createAgent(
                     name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul,
-                    workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? []
+                    workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? [],
+                    timers: draft.selectedTimers, workspaceScope: scope
                 )
             }
             self.draft = nil

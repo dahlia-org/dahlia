@@ -35,7 +35,7 @@ skills. Bundled/package skills require an account copy under a distinct name.
 Reviews use a separate Pi process and a complete GRDB snapshot annotated with saved
 run provenance; Pi RPC has no supported mixed-origin clone API. Parent prompt/tool
 arguments are preserved, but runtime dispatch allows only memory/skill tools.
-Dahlia does not port Hermes's cron jobs: an agent keeps repeating timers that add events to its inbox.
+Dahlia does not port Hermes's cron jobs: an agent keeps repeating timers that send prompts to its current thread.
 
 The review suffix preserves upstream's "You can only call memory and skill management
 tools…" wording ("skill" when memory is unavailable). The 16-response and aggregate

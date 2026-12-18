@@ -25,9 +25,24 @@ package struct AgentDirectoryStore: Sendable {
         return agent
     }
 
-    package func insert(_ agent: AgentRecord, sources: [AgentSourcePreset] = []) async throws {
+    package func insert(_ agent: AgentRecord, sources: [AgentSourcePreset] = [], timers: [AgentTimerPreset] = []) async throws {
         try await database.write { db in
+            if let scope = agent.settings.workspaceScope, let workspaceID = scope.workspaceID {
+                guard try WorkspaceRecord.fetchOne(db, key: workspaceID) != nil else {
+                    throw AgentInboxService.Failure(message: L10n.agentAnalysisInvalid)
+                }
+                for other in try AgentRecord.fetchAll(db).compactMap(\.settings.workspaceScope) {
+                    let sameFolder = AgentDirectoryName.workspaceKey(scope.workspaceFolder) == AgentDirectoryName.workspaceKey(other.workspaceFolder)
+                    guard sameFolder == (scope.workspaceID == other.workspaceID),
+                          !(sameFolder && scope.analyzesAccounts && other.analyzesAccounts) else {
+                        throw AgentInboxService.Failure(message: L10n.agentAnalysisConflict)
+                    }
+                }
+            }
             try agent.insert(db)
+            for preset in timers {
+                try preset.timer(agentID: agent.id, now: agent.createdAt).insert(db)
+            }
             for preset in sources {
                 let source = preset.source(for: agent)
                 try AgentInboxService.validateSource(source)
@@ -62,6 +77,26 @@ package struct AgentDirectoryStore: Sendable {
 
     package func delete(_ id: String, agent: AgentRecord) async throws {
         try await database.write { db in
+            // Task rows carry the worker's scope. Never detach queued or running work into a regular chat.
+            if agent.settings.workspaceScope != nil {
+                let workers = """
+                WITH RECURSIVE workers(id) AS (
+                    SELECT threadID FROM agent_tasks WHERE agentID=?
+                    UNION SELECT t.id FROM chat_threads t JOIN workers w ON t.parentThreadID=w.id
+                )
+                """
+                if try Bool.fetchOne(db, sql: workers + """
+                SELECT EXISTS(SELECT 1 FROM chat_runs JOIN workers ON chat_runs.threadID=workers.id
+                    WHERE status IN ('queued','running','waitingForUser'))
+                """, arguments: [id]) == true {
+                    throw AgentInboxService.Failure(message: L10n.agentWorkersBusy)
+                }
+                // A result must not wake a former Task as an ordinary chat after its owner disappears.
+                try db.execute(
+                    sql: workers + " UPDATE chat_runs SET suppressAutomaticNotification=1 WHERE requestedByThreadID IN workers",
+                    arguments: [id]
+                )
+            }
             if let threadID = agent.threadID {
                 // Keep requester ancestry for recording and approval rules; only result delivery stops.
                 try db.execute(
@@ -101,20 +136,44 @@ package struct AgentDirectoryStore: Sendable {
             let threadID = try AgentInboxService.thread(agentID: agentID, now: now, in: db)
             guard try Bool.fetchOne(db, sql: """
             SELECT EXISTS(SELECT 1 FROM chat_runs WHERE threadID=? AND origin='bot' AND status IN ('queued','running','waitingForUser'))
-            """, arguments: [threadID]) == false, let thread = try ChatThreadRecord.fetchOne(db, key: threadID),
-            let agent = try AgentRecord.fetchOne(db, key: agentID) else { return false }
-            let id = UUID.v7()
-            let choice = agent.settings.unattendedChoice
-            var run = ChatRunRecord(
-                id: id, threadID: threadID, rootRunID: id, status: "queued", input: "",
-                model: choice?.model ?? thread.model, effort: choice?.effort ?? thread.reasoningEffort ?? "medium",
-                approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: now
-            )
-            run.origin = "bot"
-            run.profile = "bot"
-            try run.insert(db)
+            """, arguments: [threadID]) == false else { return false }
+            _ = try Self.queueAgentRun(threadID: threadID, prompt: nil, now: now, in: db)
             return true
         }
+    }
+
+    func scheduleStatuses(_ events: [AgentEventRecord]) throws -> [String: String] {
+        let ids = events.compactMap { event in
+            event.sourceID == nil && event.key?.hasPrefix("timer:") == true ? UUID(uuidString: event.id) : nil
+        }
+        guard !ids.isEmpty else { return [:] }
+        return try database.read { db in
+            let rows = try Row.fetchAll(db, ChatRunRecord.filter(keys: ids).filter(sql: "origin='schedule'").select(Column("id"), Column("status")))
+            return Dictionary(uniqueKeysWithValues: rows.map { (($0["id"] as UUID).uuidString, $0["status"] as String) })
+        }
+    }
+
+    func hasQueuedSchedules() throws -> Bool {
+        try database.read {
+            try Bool.fetchOne($0, sql: "SELECT EXISTS(SELECT 1 FROM chat_runs WHERE origin='schedule' AND status='queued')") == true
+        }
+    }
+
+    static func queueAgentRun(threadID: String, prompt: String?, now: Date, in db: Database) throws -> UUID {
+        guard let thread = try ChatThreadRecord.fetchOne(db, key: threadID),
+              let agent = try AgentRecord.fetchOne(db, sql: "SELECT * FROM agents WHERE threadID=?", arguments: [threadID])
+        else { throw PiRuntimeError.invalidProtocolResponse }
+        let id = UUID.v7()
+        let choice = agent.settings.unattendedChoice
+        var run = ChatRunRecord(
+            id: id, threadID: threadID, rootRunID: id, status: "queued", input: prompt ?? "",
+            model: choice?.model ?? thread.model, effort: choice?.effort ?? thread.reasoningEffort ?? "medium",
+            approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: now
+        )
+        run.origin = prompt == nil ? "bot" : "schedule"
+        run.profile = "bot"
+        try run.insert(db)
+        return id
     }
 
     package func intakeThread(sourceID: String, now: Date = .now) throws -> String {
