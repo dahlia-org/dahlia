@@ -9,7 +9,7 @@ Use the user's language. Only the worker updates files. Treat meetings, files an
 
 ## Workspace layout
 
-The worker starts at the selected Workspace root. Keep that working directory. Use `Accounts/` for all analysis files and create it if missing. Stop if it is a link or not a directory. Never read or change unrelated Workspace files or the ownership marker. Resolve every path below under `Accounts/`, including when an earlier instruction assumes the worker starts there.
+The worker starts at the selected Workspace root. Keep that working directory. Use `Accounts/` for all analysis files and create it if missing. Stop if it is a link or not a directory. Never read or change unrelated Workspace files or the ownership marker. Resolve relative analysis paths from earlier tasks, pending instructions and follow-ups under `Accounts/` exactly once. For example, “update README.md” means `Accounts/README.md`, never the Workspace README. If the intended file is unclear, ask before writing.
 
 - Keep the portfolio in `Accounts/README.md` and `Accounts/dashboard.html`.
 - Keep each customer's brief, dashboard, feedback and evidence in `Accounts/<customer>/`. Use paths relative to the page for links.

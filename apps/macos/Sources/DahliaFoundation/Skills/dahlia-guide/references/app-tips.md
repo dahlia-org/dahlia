@@ -445,7 +445,8 @@ Turn off the meeting source separately to stop updates after meetings. Ask in ch
 Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search
 plugin is installed and enabled and their Web Search switch permits it. Keep private information out of queries.
 Open Dashboard next to Chat to compare accounts, then follow a company link. The page refreshes after edits.
-Workers start at the Workspace root. The account-analysis skill keeps README.md and dashboard.html under `Accounts/`. Each customer
+Workers start at the Workspace root. The account-analysis skill keeps README.md and dashboard.html under `Accounts/`.
+When resuming an older analysis task, a request to update README.md still refers to `Accounts/README.md`. Each customer
 subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
 

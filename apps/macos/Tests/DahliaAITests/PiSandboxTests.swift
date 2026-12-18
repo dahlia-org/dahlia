@@ -536,6 +536,33 @@ import Foundation
         }
 
         @Test
+        func reopenedAnalystKeepsPortfolioPathsAtTheWorkspaceRoot() throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "Analyst-\(UUID())")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "work", analyzesAccounts: true))
+            let work = try PiWorkingDirectory.workerDirectory(root: root, scope: scope)
+            let old = work.appending(path: "Accounts")
+            try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+            try Data("workspace".utf8).write(to: work.appending(path: "README.md"))
+            try Data("portfolio".utf8).write(to: old.appending(path: "README.md"))
+            let file = root.appending(path: "session.jsonl")
+            try JSONEncoder().encode(["type": "session", "cwd": old.path]).write(to: file)
+            let skill = try PiBundle.analysisSkill(resources: .testApplication)
+            for _ in 0 ..< 2 {
+                try PiChatSessionFiles.setWorkingDirectory(work, in: file)
+                let header = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
+                #expect(header["cwd"] == work.path)
+                let arguments = try PiBundle.workspaceArguments(scope, skill: skill, profile: .interactive)
+                let prompts = zip(arguments, arguments.dropFirst()).filter { $0.0 == "--append-system-prompt" }.map(\.1)
+                let layout = try #require(prompts.first { $0.contains("Accounts/README.md") })
+                #expect(layout.contains("earlier tasks"))
+                #expect(try String(contentsOf: work.appending(path: "Accounts/README.md"), encoding: .utf8) == "portfolio")
+                #expect(try String(contentsOf: work.appending(path: "README.md"), encoding: .utf8) == "workspace")
+            }
+        }
+
+        @Test
         func anOlderThreadMovesToTheWorkingFolder() throws {
             let file = FileManager.default.temporaryDirectory.appending(path: "PiSandboxTests-\(UUID()).jsonl")
             defer { try? FileManager.default.removeItem(at: file) }

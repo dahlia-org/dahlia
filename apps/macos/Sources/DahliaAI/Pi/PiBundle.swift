@@ -87,10 +87,9 @@ package enum PiBundle {
     static func workspaceArguments(_ target: AgentSettings.WorkspaceScope, skill: URL?, profile: PiExecutionProfile) throws -> [String] {
         var arguments: [String] = []
         if let skill {
-            // The bot can only read its home and has no skill_view tool.
-            try arguments += profile == .bot
-                ? ["--append-system-prompt", String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8)]
-                : ["--skill", skill.path]
+            // A resumed worker can act on old relative paths before it calls skill_view.
+            try arguments += ["--append-system-prompt", String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8)]
+            if profile != .bot { arguments += ["--skill", skill.path] }
         }
         let context = try AgentLearningText.json([
             "workspace_id": target.workspaceID.map { TypeID.encode($0, as: .workspace) } ?? "all",
