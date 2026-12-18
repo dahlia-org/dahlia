@@ -34,12 +34,42 @@ import SwiftUI
             } : nil)
             #expect(isPresented == !navigates)
             #expect(navigated == navigates)
-            #expect(session.isHovered(id: id) == !navigates)
-            #expect(session.isHovered(id: parentID) == !navigates)
-            #expect(session.dismissalGeneration == (navigates ? 1 : 0))
-            session.update(id: id, ancestors: [parentID], isHovered: false)
             #expect(!session.isHovered(id: id))
             #expect(!session.isHovered(id: parentID))
+            #expect(session.isActivated(id: id) == !navigates)
+            #expect(session.isActive(id: parentID) == !navigates)
+            #expect(session.dismissalGeneration == (navigates ? 1 : 0))
+            session.dismissAll()
+            #expect(!session.isActive(id: id))
+            #expect(!session.isActive(id: parentID))
+        }
+
+        @Test
+        func keyboardActivationAndOutsideDismissalDoNotFabricateHoverOrDismissOtherBranches() async throws {
+            let session = BreadcrumbHoverSession()
+            let parentID = UUID()
+            let id = UUID()
+            let siblingID = UUID()
+            #expect(session.activate(id: id, ancestors: [parentID], action: nil))
+            #expect(session.activate(id: siblingID, ancestors: [], action: nil))
+            #expect(!session.isHovered(id: id))
+            #expect(session.isActive(id: parentID))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let trigger = NSView(frame: NSRect(x: 0, y: 0, width: 50, height: 50))
+            window.contentView?.addSubview(trigger)
+            let monitor = OutsideClickMonitor.Coordinator { session.dismiss(id: parentID) }
+            let click = try #require(NSEvent.mouseEvent(
+                with: .leftMouseUp, location: CGPoint(x: 150, y: 150), modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0
+            ))
+            #expect(monitor.handle(click, in: trigger) === click)
+            #expect(await pollUntil { !session.isActive(id: parentID) })
+            #expect(!session.isActive(id: id))
+            #expect(session.isActive(id: siblingID))
+            session.dismissAll()
+            #expect(!session.isActive(id: siblingID))
         }
 
         @Test

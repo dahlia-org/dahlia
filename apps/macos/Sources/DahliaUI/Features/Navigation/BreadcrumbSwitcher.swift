@@ -61,6 +61,14 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         }
         .accessibilityAction(named: Text(L10n.actions)) { activate() }
         .background {
+            if hoverSession.isActivated(id: hoverID) {
+                OutsideClickMonitor {
+                    hoverSession.dismiss(id: hoverID)
+                    isPresented = false
+                }
+            }
+        }
+        .background {
             BreadcrumbPopover(isPresented: $isPresented, arrowEdge: arrowEdge) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
@@ -93,22 +101,22 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
                 }
             }
         }
-        .task(id: hoverSession.isHovered(id: hoverID)) {
-            let isHovered = hoverSession.isHovered(id: hoverID)
-            if isHovered, isPresented { return }
+        .task(id: hoverSession.isActive(id: hoverID)) {
+            let isActive = hoverSession.isActive(id: hoverID)
+            if isActive, isPresented { return }
             do {
-                try await Task.sleep(for: .milliseconds(isHovered ? 300 : 150))
-                isPresented = isHovered
+                try await Task.sleep(for: .milliseconds(isActive ? 300 : 150))
+                guard isActive == hoverSession.isActive(id: hoverID) else { return }
+                isPresented = isActive
             } catch {}
         }
         .onDisappear {
-            hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: false)
+            hoverSession.dismiss(id: hoverID)
         }
     }
 
     private func activate(_ action: (() -> Void)? = nil) {
-        isTriggerHovered = hoverSession.activate(id: hoverID, ancestors: ancestorIDs, action: action)
-        isPresented = isTriggerHovered
+        isPresented = hoverSession.activate(id: hoverID, ancestors: ancestorIDs, action: action)
     }
 
     private func updateHover() {

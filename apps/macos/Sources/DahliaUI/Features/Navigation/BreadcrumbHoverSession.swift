@@ -7,6 +7,7 @@ import SwiftUI
 package final class BreadcrumbHoverSession {
     package private(set) var dismissalGeneration = 0
     private var hoveredPaths: [UUID: [UUID]] = [:]
+    private var activatedPaths: [UUID: [UUID]] = [:]
 
     package func update(id: UUID, ancestors: [UUID], isHovered: Bool) {
         if isHovered {
@@ -22,13 +23,27 @@ package final class BreadcrumbHoverSession {
             action()
             return false
         }
-        update(id: id, ancestors: ancestors, isHovered: true)
+        activatedPaths[id] = ancestors + [id]
         return true
     }
 
     package func dismissAll() {
         hoveredPaths.removeAll()
+        activatedPaths.removeAll()
         dismissalGeneration += 1
+    }
+
+    package func dismiss(id: UUID) {
+        hoveredPaths = hoveredPaths.filter { !$0.value.contains(id) }
+        activatedPaths = activatedPaths.filter { !$0.value.contains(id) }
+    }
+
+    package func isActivated(id: UUID) -> Bool {
+        activatedPaths.values.contains { $0.contains(id) }
+    }
+
+    package func isActive(id: UUID) -> Bool {
+        isHovered(id: id) || isActivated(id: id)
     }
 
     package func isHovered(id: UUID) -> Bool {
