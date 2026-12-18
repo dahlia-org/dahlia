@@ -27,14 +27,15 @@ package final class EventKitCalendarPermissionRequester: CalendarPermissionReque
 package final class SystemAppPermissionProvider: AppPermissionProviding {
     private let calendarPermissionRequester: any CalendarPermissionRequesting
     private let preflightSystemAudio: @Sendable () -> AppPermissionStatus
-    private let preflightScreenCapture: () -> Bool
+    private let preflightScreenCapture: @Sendable () -> Bool
     private let requestScreenCapture: () -> Bool
     private var screenCaptureDeniedInSession = false
+    private var screenCaptureGeneration = 0
 
     package init(
         calendarPermissionRequester: any CalendarPermissionRequesting = EventKitCalendarPermissionRequester(),
         preflightSystemAudio: @escaping @Sendable () -> AppPermissionStatus = SystemAudioPermissionPreflight.readStatus,
-        preflightScreenCapture: @escaping () -> Bool = CGPreflightScreenCaptureAccess,
+        preflightScreenCapture: @escaping @Sendable () -> Bool = CGPreflightScreenCaptureAccess,
         requestScreenCapture: @escaping () -> Bool = CGRequestScreenCaptureAccess
     ) {
         self.calendarPermissionRequester = calendarPermissionRequester
@@ -46,39 +47,48 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
     package func status(for permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
         case .systemAudio:
-            await SystemAudioPermissionPreflight.status(using: preflightSystemAudio)
+            await Self.read(preflightSystemAudio)
         case .screenRecording:
-            screenCaptureStatus()
+            await screenCaptureStatus()
         case .microphone:
-            microphoneStatus()
+            await Self.microphoneStatus()
         case .calendar:
-            calendarStatus()
+            await Self.calendarStatus()
         }
     }
 
     package func request(_ permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
         case .systemAudio:
-            return await SystemAudioPermissionPreflight.status(using: preflightSystemAudio)
+            return await Self.read(preflightSystemAudio)
         case .screenRecording:
             let granted = requestScreenCapture()
+            screenCaptureGeneration += 1
             screenCaptureDeniedInSession = !granted
             return granted ? .granted : .denied
         case .microphone:
-            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            if await Self.microphoneStatus() == .notDetermined {
                 _ = await AVCaptureDevice.requestAccess(for: .audio)
             }
-            return microphoneStatus()
+            return await Self.microphoneStatus()
         case .calendar:
-            if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
+            if await Self.calendarStatus() == .notDetermined {
                 await calendarPermissionRequester.requestFullAccess()
             }
-            return calendarStatus()
+            return await Self.calendarStatus()
         }
     }
 
-    private func screenCaptureStatus() -> AppPermissionStatus {
-        if preflightScreenCapture() {
+    @concurrent
+    private static func read<T: Sendable>(_ preflight: @Sendable () -> T) async -> T {
+        preflight()
+    }
+
+    private func screenCaptureStatus() async -> AppPermissionStatus {
+        screenCaptureGeneration += 1
+        let generation = screenCaptureGeneration
+        if await Self.read(preflightScreenCapture) {
+            guard generation == screenCaptureGeneration, !Task.isCancelled else { return .granted }
             screenCaptureDeniedInSession = false
             return .granted
         }
@@ -87,7 +97,8 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
         return screenCaptureDeniedInSession ? .denied : .requiresReview
     }
 
-    private func microphoneStatus() -> AppPermissionStatus {
+    @concurrent
+    private static func microphoneStatus() async -> AppPermissionStatus {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .notDetermined:
             .notDetermined
@@ -102,7 +113,8 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
         }
     }
 
-    private func calendarStatus() -> AppPermissionStatus {
+    @concurrent
+    private static func calendarStatus() async -> AppPermissionStatus {
         switch EKEventStore.authorizationStatus(for: .event) {
         case .notDetermined:
             .notDetermined
@@ -122,11 +134,6 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
 /// TCC's `TCCAccessPreflight` SPI and falls back to `.requiresReview` when the symbol is unavailable.
 enum SystemAudioPermissionPreflight {
     private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
-
-    @concurrent
-    static func status(using preflight: @Sendable () -> AppPermissionStatus) async -> AppPermissionStatus {
-        preflight()
-    }
 
     static func readStatus() -> AppPermissionStatus {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW) else {
