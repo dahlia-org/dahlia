@@ -1,17 +1,20 @@
 import Observation
 import SwiftUI
 
-/// Keeps ancestor popovers open while the pointer is inside a nested submenu.
+/// One selected branch keeps ancestors open without presenting unrelated menus.
 @MainActor
 @Observable
 package final class BreadcrumbHoverSession {
     package private(set) var dismissalGeneration = 0
+    private var branch: [UUID] = []
+    private var activatedDepth = 0
     private var hoveredPaths: [UUID: [UUID]] = [:]
-    private var activatedPaths: [UUID: [UUID]] = [:]
 
     package func update(id: UUID, ancestors: [UUID], isHovered: Bool) {
         if isHovered {
-            hoveredPaths[id] = ancestors + [id]
+            let path = ancestors + [id]
+            if !branch.starts(with: path) { select(path) }
+            hoveredPaths[id] = path
         } else {
             hoveredPaths.removeValue(forKey: id)
         }
@@ -23,31 +26,43 @@ package final class BreadcrumbHoverSession {
             action()
             return false
         }
-        activatedPaths[id] = ancestors + [id]
+        select(ancestors + [id])
+        activatedDepth = branch.count
         return true
     }
 
     package func dismissAll() {
+        branch = []
+        activatedDepth = 0
         hoveredPaths.removeAll()
-        activatedPaths.removeAll()
         dismissalGeneration += 1
     }
 
     package func dismiss(id: UUID) {
-        hoveredPaths = hoveredPaths.filter { !$0.value.contains(id) }
-        activatedPaths = activatedPaths.filter { !$0.value.contains(id) }
+        guard let index = branch.firstIndex(of: id) else { return }
+        select(Array(branch.prefix(index)))
+    }
+
+    package func isSelected(id: UUID) -> Bool {
+        branch.contains(id)
     }
 
     package func isActivated(id: UUID) -> Bool {
-        activatedPaths.values.contains { $0.contains(id) }
+        branch.prefix(activatedDepth).contains(id)
     }
 
     package func isActive(id: UUID) -> Bool {
-        isHovered(id: id) || isActivated(id: id)
+        isSelected(id: id) && (isHovered(id: id) || isActivated(id: id))
     }
 
     package func isHovered(id: UUID) -> Bool {
         hoveredPaths.values.contains { $0.contains(id) }
+    }
+
+    private func select(_ path: [UUID]) {
+        activatedDepth = min(activatedDepth, zip(branch, path).prefix { $0.0 == $0.1 }.count)
+        branch = path
+        hoveredPaths = hoveredPaths.filter { path.starts(with: $0.value) }
     }
 
     package init() {}

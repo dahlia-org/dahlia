@@ -49,15 +49,18 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
             activate()
             return .handled
         }
+        .onChange(of: hoverSession.isSelected(id: hoverID)) {
+            if !hoverSession.isSelected(id: hoverID) { isPresented = false }
+        }
         .onChange(of: hoverSession.dismissalGeneration) {
             isTriggerHovered = false
             isContentHovered = false
             isPresented = false
-            updateHover()
+            updateHover(entering: false)
         }
         .onHover {
             isTriggerHovered = $0
-            updateHover()
+            updateHover(entering: $0)
         }
         .accessibilityAction(named: Text(L10n.actions)) { activate() }
         .background {
@@ -69,7 +72,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
             }
         }
         .background {
-            BreadcrumbPopover(isPresented: $isPresented, arrowEdge: arrowEdge) {
+            BreadcrumbPopover(isPresented: isPresented && hoverSession.isSelected(id: hoverID), arrowEdge: arrowEdge) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         if let sectionTitle {
@@ -93,11 +96,11 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
                 }
                 .onHover {
                     isContentHovered = $0
-                    updateHover()
+                    updateHover(entering: $0)
                 }
                 .onDisappear {
                     isContentHovered = false
-                    updateHover()
+                    updateHover(entering: false)
                 }
             }
         }
@@ -119,8 +122,10 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         isPresented = hoverSession.activate(id: hoverID, ancestors: ancestorIDs, action: action)
     }
 
-    private func updateHover() {
-        hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: isTriggerHovered || isContentHovered)
+    private func updateHover(entering: Bool) {
+        if entering || (!isTriggerHovered && !isContentHovered) {
+            hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: entering)
+        }
     }
 
     package init(

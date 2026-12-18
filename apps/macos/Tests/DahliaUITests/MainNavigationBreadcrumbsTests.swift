@@ -45,13 +45,11 @@ import SwiftUI
         }
 
         @Test
-        func keyboardActivationAndOutsideDismissalDoNotFabricateHoverOrDismissOtherBranches() async throws {
+        func keyboardActivationAndOutsideDismissalDoNotFabricateHover() async throws {
             let session = BreadcrumbHoverSession()
             let parentID = UUID()
             let id = UUID()
-            let siblingID = UUID()
             #expect(session.activate(id: id, ancestors: [parentID], action: nil))
-            #expect(session.activate(id: siblingID, ancestors: [], action: nil))
             #expect(!session.isHovered(id: id))
             #expect(session.isActive(id: parentID))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
@@ -67,9 +65,58 @@ import SwiftUI
             #expect(monitor.handle(click, in: trigger) === click)
             #expect(await pollUntil { !session.isActive(id: parentID) })
             #expect(!session.isActive(id: id))
-            #expect(session.isActive(id: siblingID))
+            #expect(!session.isSelected(id: id))
+        }
+
+        @Test(arguments: [false, true])
+        func siblingHandoffSelectsOneBranchAndIgnoresOldCallbacks(explicit: Bool) {
+            let session = BreadcrumbHoverSession()
+            let firstID = UUID()
+            let secondID = UUID()
+            #expect(session.activate(id: firstID, ancestors: [], action: nil))
+            if explicit {
+                #expect(session.activate(id: secondID, ancestors: [], action: nil))
+            } else {
+                session.update(id: secondID, ancestors: [], isHovered: true)
+            }
+            #expect(!session.isSelected(id: firstID))
+            #expect(!session.isActive(id: firstID))
+            #expect(!session.isActivated(id: firstID))
+            #expect(session.isActive(id: secondID))
+            session.update(id: firstID, ancestors: [], isHovered: false)
+            session.dismiss(id: firstID)
+            #expect(session.isActive(id: secondID))
+            session.update(id: secondID, ancestors: [], isHovered: false)
+            #expect(session.isActive(id: secondID) == explicit)
+        }
+
+        @Test
+        func nestedHandoffRetainsActivatedAncestorsWithoutResurrectingSiblings() {
+            let session = BreadcrumbHoverSession()
+            let parentID = UUID()
+            let firstID = UUID()
+            let secondID = UUID()
+            #expect(session.activate(id: parentID, ancestors: [], action: nil))
+            session.update(id: firstID, ancestors: [parentID], isHovered: true)
+            #expect(session.isActivated(id: parentID))
+            #expect(session.isActive(id: firstID))
+            #expect(session.activate(id: firstID, ancestors: [parentID], action: nil))
+            session.update(id: secondID, ancestors: [parentID], isHovered: true)
+            #expect(session.isActivated(id: parentID))
+            #expect(!session.isActive(id: firstID))
+            #expect(session.isActive(id: secondID))
+            session.update(id: parentID, ancestors: [], isHovered: true)
+            #expect(session.isSelected(id: secondID))
+            session.dismiss(id: firstID)
+            #expect(session.isActive(id: secondID))
+            session.update(id: secondID, ancestors: [parentID], isHovered: false)
+            #expect(!session.isActive(id: secondID))
+            #expect(session.isActive(id: parentID))
+            session.dismiss(id: secondID)
+            #expect(session.isActivated(id: parentID))
             session.dismissAll()
-            #expect(!session.isActive(id: siblingID))
+            #expect(!session.isActive(id: parentID))
+            #expect(!session.isActive(id: secondID))
         }
 
         @Test
