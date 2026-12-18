@@ -41,12 +41,10 @@ enum PermissionGuidePanel {
                 guard !Task.isCancelled, workspace.frontmostApplication == app else { return }
                 let window = CGRect(x: bounds.minX, y: primary.frame.maxY - bounds.maxY, width: bounds.width, height: bounds.height)
                 let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.midX, y: window.midY)) } ?? primary
-                let visible = screen.visibleFrame
-                if panel.frame.width > 260, origin(window: window, visible: visible, size: panel.frame.size) == nil {
-                    panel.orderOut(nil)
-                    panel = makePanel(permission, width: 260, dismiss: dismiss)
+                let placement = fit(&panel, window: window, visible: screen.visibleFrame) { width in
+                    makePanel(permission, width: width, dismiss: dismiss)
                 }
-                guard let origin = origin(window: window, visible: visible, size: panel.frame.size) else { return }
+                guard let origin = placement else { return }
                 if !panel.isVisible {
                     let start = source.flatMap { screen.visibleFrame.contains($0) ? $0 : nil }
                     model.visibleGuide = permission
@@ -105,6 +103,16 @@ enum PermissionGuidePanel {
             }
         }
         return nil
+    }
+
+    static func fit(_ panel: inout NSPanel, window: CGRect, visible: CGRect, make: (CGFloat) -> NSPanel) -> CGPoint? {
+        if let point = origin(window: window, visible: visible, size: panel.frame.size) { return point }
+        // Wrapped instructions can make the compact panel taller than the standard panel.
+        let alternate = make(panel.frame.width == 260 ? 410 : 260)
+        guard let point = origin(window: window, visible: visible, size: alternate.frame.size) else { return nil }
+        panel.orderOut(nil)
+        panel = alternate
+        return point
     }
 
     static func origin(window: CGRect, visible: CGRect, size: CGSize) -> CGPoint? {

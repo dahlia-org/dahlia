@@ -188,6 +188,25 @@ import Foundation
         }
 
         @Test
+        func movingSettingsCanRequireTheShorterStandardGuideAgain() throws {
+            _ = NSApplication.shared
+            func make(_ width: CGFloat) -> NSPanel {
+                let frame = CGRect(x: 0, y: 0, width: width, height: width == 260 ? 160 : 130)
+                return NSPanel(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            }
+            let screen = CGRect(x: 0, y: 0, width: 1200, height: 840)
+            var panel = make(410)
+            let initial = CGRect(x: 160, y: 60, width: 720, height: 690)
+            _ = try #require(PermissionGuidePanel.fit(&panel, window: initial, visible: screen, make: make))
+            #expect(panel.frame.width == 260)
+            let moved = initial.offsetBy(dx: 80, dy: 78)
+            let origin = try #require(PermissionGuidePanel.fit(&panel, window: moved, visible: screen, make: make))
+            #expect(panel.frame.width == 410)
+            #expect(origin.y == 0)
+            #expect(PermissionGuidePanel.fit(&panel, window: screen, visible: screen, make: make) == nil)
+        }
+
+        @Test
         func screenPromptCanOpenSettingsWithoutASecondLaunch() async {
             let provider = StubAppPermissionProvider(requestedStatuses: [.screenRecording: .denied])
             let opener = StubSystemSettingsOpener()
