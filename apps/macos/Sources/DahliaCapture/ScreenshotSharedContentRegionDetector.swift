@@ -8,6 +8,7 @@ enum ScreenshotSharedContentRegionDetector {
     struct Detection: Sendable {
         let candidate: CGRect?
         let pixels: [UInt8]
+        var dock: CGRect?
 
         func wouldClipContent(_ region: CGRect, imageSize: CGSize) -> Bool {
             guard pixels.count == width * height else { return false }
@@ -20,7 +21,7 @@ enum ScreenshotSharedContentRegionDetector {
                 width: (region.maxX * scaleX).rounded() - left,
                 height: (region.maxY * scaleY).rounded() - top
             )
-            return hasSlideContentOutside(rect, pixels: pixels)
+            return hasSlideContentOutside(rect, pixels: pixels, dock: dock)
         }
     }
 
@@ -56,9 +57,14 @@ enum ScreenshotSharedContentRegionDetector {
         let pixels = withExtendedLifetime(context) {
             Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height))
         }
-        let region = detect(pixels, scaleX: scaleX, scaleY: scaleY)
+        guard let window = detect(pixels, scaleX: scaleX, scaleY: scaleY) else {
+            return Detection(candidate: nil, pixels: pixels)
+        }
+        let share = excludingDock(window, pixels: pixels)
+        let region = share.applying(CGAffineTransform(scaleX: scaleX, y: scaleY)).integral
         let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        return Detection(candidate: region?.intersection(frame), pixels: pixels)
+        let dock = window.divided(atDistance: share.height, from: .minYEdge).remainder
+        return Detection(candidate: region.intersection(frame), pixels: pixels, dock: dock.isEmpty ? nil : dock)
     }
 
     private struct Edge {
@@ -194,13 +200,12 @@ enum ScreenshotSharedContentRegionDetector {
         guard let region else { return nil }
         // A floating video tile can break a slide border and leave an inner chart as the strongest rectangle.
         let enclosing = slides.lazy.filter { $0.rect.insetBy(dx: 1, dy: 1).contains(region) }.max { $0.score < $1.score }
-        let selected = enclosing != nil && hasBlackMargins(region, pixels: pixels) ? region : (enclosing?.rect ?? region)
-        return excludingDock(selected, pixels: pixels).applying(CGAffineTransform(scaleX: scaleX, y: scaleY)).integral
+        return enclosing != nil && hasBlackMargins(region, pixels: pixels) ? region : (enclosing?.rect ?? region)
     }
 
     /// Check each margin independently so a gray body cannot hide a white heading band.
     /// Video thumbnails in a light gallery usually have much more texture than a slide heading.
-    private static func hasSlideContentOutside(_ rect: CGRect, pixels: UnsafePointer<UInt8>) -> Bool {
+    private static func hasSlideContentOutside(_ rect: CGRect, pixels: UnsafePointer<UInt8>, dock: CGRect?) -> Bool {
         let left = Int(rect.minX)
         let right = Int(rect.maxX)
         let top = Int(rect.minY)
@@ -210,6 +215,7 @@ enum ScreenshotSharedContentRegionDetector {
             var first = rows.upperBound
             var last = rows.lowerBound
             var ink = 0
+            var inverseTextRows = 0
             // Only count ink between light rows, including solid rules inside the page.
             var pending = 0
             var texture = 0
@@ -217,11 +223,21 @@ enum ScreenshotSharedContentRegionDetector {
                 let line = pixels + y * width
                 var light = 0
                 var dark = 0
-                for x in columns {
+                var strokes = 0
+                // Keep the stabilized crop, but ignore icons already classified as Dock in this frame.
+                let excluded = dock.flatMap { rect in
+                    (Int(rect.minY) ..< Int(rect.maxY)).contains(y) ? Int(rect.minX) ..< Int(rect.maxX) : nil
+                }
+                for x in columns where excluded?.contains(x) != true {
                     if line[x] > 220 { light += 1 }
                     if line[x] < 160 { dark += 1 }
-                    if x > columns.lowerBound, (3 ... 28).contains(abs(Int(line[x]) - Int(line[x - 1]))) { texture += 1 }
+                    if x > columns.lowerBound, x != excluded?.upperBound {
+                        if (3 ... 28).contains(abs(Int(line[x]) - Int(line[x - 1]))) { texture += 1 }
+                        if line[x - 1] < 160, line[x] > 220 { strokes += 1 }
+                    }
                 }
+                // A reversed title can touch the page edge, outside the first or last light row.
+                if dark * 2 > columns.count, strokes >= 3 { inverseTextRows += 1 }
                 if light * 2 >= columns.count {
                     first = min(first, y)
                     last = y
@@ -233,7 +249,7 @@ enum ScreenshotSharedContentRegionDetector {
             }
             // A detached light strip surrounded by other UI is often a meeting toolbar.
             guard first < last, first - rows.lowerBound <= 4 || rows.upperBound - last <= 5 else { return false }
-            return ink >= 20 && texture * 20 < rows.count * columns.count
+            return (ink >= 20 || inverseTextRows >= 2) && texture * 20 < rows.count * columns.count
         }
         return containsContent(0 ..< top, 0 ..< width) || containsContent(bottom ..< height, 0 ..< width) ||
             containsContent(top ..< bottom, 0 ..< left) || containsContent(top ..< bottom, right ..< width)

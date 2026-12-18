@@ -200,6 +200,27 @@ import Foundation
         }
 
         @Test(arguments: [true, false])
+        func inverseTitleDoesNotGetCropped(_ atTop: Bool) async throws {
+            let page = CGRect(x: 0, y: 0, width: 640, height: 360)
+            let image = try makeImage(width: 640, height: 360, sharedContentRect: page) { context in
+                context.setFillColor(CGColor(gray: 0.5, alpha: 1))
+                context.fill(CGRect(x: 128, y: 54, width: 384, height: 216))
+                let y = atTop ? 328 : 0
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 0, y: y, width: 640, height: 32))
+                context.setFillColor(CGColor(gray: 0.98, alpha: 1))
+                for x in stride(from: 32, to: 220, by: 10) {
+                    context.fill(CGRect(x: x, y: y + 8, width: 4, height: 16))
+                }
+            }
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.cropRect == nil)
+            #expect(!frame.fingerprintsSharedContent)
+        }
+
+        @Test(arguments: [true, false])
         func separatesDenseDockFromPlainFooter(_ hasIcons: Bool) async throws {
             let image = try makeImage(width: 640, height: 360, sharedContentRect: nil) { context in
                 context.setFillColor(CGColor(gray: 0.2, alpha: 1))
@@ -213,7 +234,11 @@ import Foundation
                     }
                 }
             }
-            let rect = try #require(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate)
+            let processor = AutomaticScreenshotFrameProcessor()
+            let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            let frame = try #require(result)
+            #expect(frame.fingerprintsSharedContent)
+            let rect = try #require(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)))
             #expect(rect.minY == 28)
             #expect(rect.maxY == (hasIcons ? 234 : 252))
         }
