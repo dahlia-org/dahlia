@@ -22,6 +22,7 @@ package extension AgentOrchestrator {
         workerDeniedTools: [String] = [],
         sources: [AgentSourcePreset] = [],
         timers: [AgentTimerPreset] = [],
+        views: AgentViews = .init(),
         workspaceScope: AgentSettings.WorkspaceScope = .all,
         now: Date = .now
     ) async throws -> AgentRecord {
@@ -42,6 +43,7 @@ package extension AgentOrchestrator {
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
         try await initializeAgentHome(home, agent, soul)
         do {
+            try views.install(in: URL(fileURLWithPath: CanonicalPath.realPath(home), isDirectory: true))
             try await agentStore().insert(agent, sources: sources, timers: timers)
             return agent
         } catch {

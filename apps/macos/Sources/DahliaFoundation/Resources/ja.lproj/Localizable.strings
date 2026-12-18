@@ -2496,3 +2496,23 @@
 "Bottom-left crop corner" = "切り抜き範囲の左下";
 "Bottom-right crop corner" = "切り抜き範囲の右下";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "切り抜き範囲を保存できませんでした。画像が更新されたか、利用できなくなった可能性があります。開き直してお試しください。";
+
+"bots.views.dashboard" = "ダッシュボード";
+"bots.views.invalid" = "ビューの定義、ファイルの場所、権限を確認し、再読み込みしてください。";
+"bots.views.new" = "ビューを追加";
+"bots.views.app" = "ローカルアプリ";
+"bots.views.html" = "views/ 内の HTML";
+"bots.views.workspace" = "ワークスペースの HTML";
+"bots.views.path" = "相対パス";
+"bots.views.command" = "起動コマンド";
+"bots.views.preview" = "プレビューのパス";
+"bots.views.launch" = "確認して起動";
+"bots.views.approve" = "今回のみ許可して起動";
+"bots.views.warning" = "信頼できるコードのみ実行してください。依存ファイルを含むフォルダの一時コピーでコマンドを実行します。変更の反映には再起動が必要です。";
+"bots.views.logs" = "ログ";
+"bots.views.restart" = "再起動";
+"bots.views.wait" = "HTML ファイルを待っています。作成されると自動で表示します。";
+"bots.views.home" = "最初のページ";
+"bots.views.failed" = "ローカルアプリを起動できません。Node.js、プロジェクト、ログを確認してください。";
+"bots.views.reload" = "ビューを再読み込み";
+"bots.views.kind" = "ビューの種類";

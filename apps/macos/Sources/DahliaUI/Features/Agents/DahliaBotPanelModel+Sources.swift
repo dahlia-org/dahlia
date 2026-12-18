@@ -312,7 +312,7 @@ package extension DahliaBotPanelModel {
     func savePrompt(_ timer: AgentTimerRecord, prompt: String) async {
         guard agentID == timer.agentID else { return }
         let generation = agentGeneration
-        await perform { inbox in try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: prompt) }
+        await perform { inbox in try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: prompt, expectedNote: timer.note) }
         if generation == agentGeneration, editingTimer?.id == timer.id, error == nil { editingTimer = nil }
     }
 

@@ -2496,3 +2496,23 @@
 "Bottom-left crop corner" = "Bottom-left crop corner";
 "Bottom-right crop corner" = "Bottom-right crop corner";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again.";
+
+"bots.views.dashboard" = "Dashboard";
+"bots.views.invalid" = "Check the view definition, file path and permissions. Reload before editing again.";
+"bots.views.new" = "Add view";
+"bots.views.app" = "Local app";
+"bots.views.html" = "HTML in views/";
+"bots.views.workspace" = "Workspace HTML";
+"bots.views.path" = "Relative path";
+"bots.views.command" = "Start command";
+"bots.views.preview" = "Preview path";
+"bots.views.launch" = "Review and start";
+"bots.views.approve" = "Allow once and start";
+"bots.views.warning" = "Only run code you trust. This starts the command on a temporary copy of this folder, including dependencies. Changes require a restart.";
+"bots.views.logs" = "Logs";
+"bots.views.restart" = "Restart";
+"bots.views.wait" = "Waiting for HTML. The view will refresh when the file is ready.";
+"bots.views.home" = "First page";
+"bots.views.failed" = "Unable to start the local app. Check Node.js, the project and the logs.";
+"bots.views.reload" = "Reload views";
+"bots.views.kind" = "View type";

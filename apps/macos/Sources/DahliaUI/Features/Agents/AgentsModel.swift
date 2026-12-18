@@ -172,7 +172,7 @@ package final class AgentsModel {
                 created = try await service.orchestrator.createAgent(
                     name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul,
                     workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? [],
-                    timers: draft.selectedTimers, workspaceScope: scope
+                    timers: draft.selectedTimers, views: draft.template?.views ?? .init(), workspaceScope: scope
                 )
             }
             self.draft = nil

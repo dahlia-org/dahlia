@@ -8,6 +8,7 @@ import os
 package actor ChatSessionEngine: ChatServicing {
     package nonisolated var providerDirectory: ProviderAccountDirectory { runtime.directory }
 
+    package nonisolated let viewProcesses = AgentViewProcesses()
     package var learningSkills: AgentSkillService?
     package nonisolated let learning: AgentLearningEngine
     package nonisolated let interactiveActivity = ChatActivitySource()

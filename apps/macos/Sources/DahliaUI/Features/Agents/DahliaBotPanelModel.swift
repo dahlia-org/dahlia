@@ -107,7 +107,18 @@ package final class DahliaBotPanelModel {
     package var sources: [AgentSourceRecord] = []
     var scheduleStatuses: [String: String] = [:]
     package var events: [AgentEventRecord] = []
-    var editingTimer: AgentTimerRecord?
+    struct TimerDraft {
+        let original: AgentTimerRecord
+        var note: String
+        var id: String { original.id }
+
+        init(_ timer: AgentTimerRecord) {
+            original = timer
+            note = timer.note
+        }
+    }
+
+    var editingTimer: TimerDraft?
     package var timers: [AgentTimerRecord] = [] {
         didSet {
             if let editingTimer, !timers.contains(where: { $0.id == editingTimer.id }) { self.editingTimer = nil }

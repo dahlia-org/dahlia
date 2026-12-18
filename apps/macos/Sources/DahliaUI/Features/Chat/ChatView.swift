@@ -57,106 +57,9 @@ package struct ChatView: View {
             )
             .zIndex(1)
 
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    if showsWelcome {
-                        Spacer(minLength: 12)
-                    }
-
-                    if showsHistory {
-                        ChatHistoryView(
-                            threads: coordinator.history,
-                            meetingNamesByID: session.composer.meetingNamesByID,
-                            hasMore: coordinator.historyCursor != nil,
-                            isLoading: coordinator.isLoadingHistory,
-                            contentMaxWidth: contentMaxWidth,
-                            activityForThread: coordinator.activity(for:),
-                            onNewChat: startNewChat,
-                            onOpenThread: openHistoryThread,
-                            onLoadMore: loadMoreHistory
-                        )
-                    } else if showsWelcome {
-                        ChatWelcomeHeader(showsIcon: geometry.size.height >= 480)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 24)
-                    } else if showsEmptyState {
-                        // The side panel lists the shortcuts and recent chats above its bottom composer.
-                        // An agent's thread starts empty.
-                        Spacer(minLength: 12)
-                        if session.isReadOnly {
-                            readOnlyEmptyState
-                        } else if agent == nil, session.canShowEditableEmptyState {
-                            emptyState
-                                .frame(maxHeight: geometry.size.height * 0.4)
-                                .padding(.bottom, 12)
-                        }
-                    } else {
-                        ChatConversationView(
-                            conversationID: session.id,
-                            session: session,
-                            showsStandaloneThinking: session.turnControl.showsStandaloneThinking,
-                            meetingNamesByID: session.composer.meetingNamesByID,
-                            meetingReferencesByID: session.composer.meetingReferencesByID,
-                            contentMaxWidth: contentMaxWidth,
-                            hasStoredEarlierMessages: session.timeline.earlierMessagesCursor != nil,
-                            isLoadingEarlierMessages: session.timeline.isLoadingEarlierMessages,
-                            canLoadEarlierMessages: !session.turnControl.isGenerating && !session.turnControl.isRestoring,
-                            onLoadEarlierMessages: { await session.loadEarlierMessages() },
-                            parentThreadID: session.backendThreadID,
-                            currentRunID: session.turnControl.runtimeState?.turnID,
-                            agent: agent,
-                            coordinator: coordinator,
-                            onOpenThread: openHistoryThread,
-                            meetingHoverCard: meetingHoverCard
-                        )
-                    }
-
-                    if let errorMessage = session.errorMessage {
-                        ChatErrorView(
-                            message: errorMessage,
-                            onRetry: session.hasRetryableSubmission ? session.retry : retryConnection,
-                            onSkipAndContinue: session.canSkipFailedSubmission ? { session.skipFailedSubmissionAndResumeQueue() } : nil
-                        )
-                        .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    } else if let earlierMessagesError = session.timeline.earlierMessagesError {
-                        ChatErrorView(message: earlierMessagesError, onRetry: {
-                            Task { await session.loadEarlierMessages() }
-                        })
-                        .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    } else if let historyError = coordinator.historyError, showsHistory || (showsEmptyState && agent == nil) {
-                        ChatErrorView(
-                            message: historyError,
-                            onRetry: retryHistory
-                        )
-                        .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    }
-
-                    if !showsHistory {
-                        // Keep one composer in the view tree, preserving focus and attachments when the first message is sent.
-                        conversationControls
-                            .frame(maxWidth: contentMaxWidth ?? .infinity)
-                    }
-
-                    if showsWelcome {
-                        if dismissedIntegrationsSessionID != session.id {
-                            ChatAppIntegrationsView(
-                                onOpenSettings: { navigation.openSettings(category: .mcp) },
-                                onDismiss: { dismissedIntegrationsSessionID = session.id }
-                            )
-                            .padding(.horizontal, ChatDesign.composerHorizontalPadding)
-                            .padding(.bottom, 18)
-                        }
-
-                        emptyState
-                            .frame(maxHeight: geometry.size.height * 0.28)
-
-                        Spacer(minLength: 12)
-                    }
-                }
-                .frame(maxWidth: showsWelcome ? (contentMaxWidth ?? .infinity) : .infinity)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .coordinateSpace(name: ChatAddPanelLayout.coordinateSpaceName)
+            if let agent, !showsHistory {
+                AgentViewTabs(id: agent.id, hasWorkspace: agent.settings.workspaceScope != nil) { conversation }.id(agent.id)
+            } else { conversation }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .scrollEdgeEffectHidden()
@@ -301,6 +204,109 @@ package struct ChatView: View {
             .padding(.horizontal, ChatDesign.composerHorizontalPadding)
             .padding(.bottom, ChatDesign.composerBottomPadding)
         }
+    }
+
+    private var conversation: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                if showsWelcome {
+                    Spacer(minLength: 12)
+                }
+
+                if showsHistory {
+                    ChatHistoryView(
+                        threads: coordinator.history,
+                        meetingNamesByID: session.composer.meetingNamesByID,
+                        hasMore: coordinator.historyCursor != nil,
+                        isLoading: coordinator.isLoadingHistory,
+                        contentMaxWidth: contentMaxWidth,
+                        activityForThread: coordinator.activity(for:),
+                        onNewChat: startNewChat,
+                        onOpenThread: openHistoryThread,
+                        onLoadMore: loadMoreHistory
+                    )
+                } else if showsWelcome {
+                    ChatWelcomeHeader(showsIcon: geometry.size.height >= 480)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 24)
+                } else if showsEmptyState {
+                    // The side panel lists the shortcuts and recent chats above its bottom composer.
+                    // An agent's thread starts empty.
+                    Spacer(minLength: 12)
+                    if session.isReadOnly {
+                        readOnlyEmptyState
+                    } else if agent == nil, session.canShowEditableEmptyState {
+                        emptyState
+                            .frame(maxHeight: geometry.size.height * 0.4)
+                            .padding(.bottom, 12)
+                    }
+                } else {
+                    ChatConversationView(
+                        conversationID: session.id,
+                        session: session,
+                        showsStandaloneThinking: session.turnControl.showsStandaloneThinking,
+                        meetingNamesByID: session.composer.meetingNamesByID,
+                        meetingReferencesByID: session.composer.meetingReferencesByID,
+                        contentMaxWidth: contentMaxWidth,
+                        hasStoredEarlierMessages: session.timeline.earlierMessagesCursor != nil,
+                        isLoadingEarlierMessages: session.timeline.isLoadingEarlierMessages,
+                        canLoadEarlierMessages: !session.turnControl.isGenerating && !session.turnControl.isRestoring,
+                        onLoadEarlierMessages: { await session.loadEarlierMessages() },
+                        parentThreadID: session.backendThreadID,
+                        currentRunID: session.turnControl.runtimeState?.turnID,
+                        agent: agent,
+                        coordinator: coordinator,
+                        onOpenThread: openHistoryThread,
+                        meetingHoverCard: meetingHoverCard
+                    )
+                }
+
+                if let errorMessage = session.errorMessage {
+                    ChatErrorView(
+                        message: errorMessage,
+                        onRetry: session.hasRetryableSubmission ? session.retry : retryConnection,
+                        onSkipAndContinue: session.canSkipFailedSubmission ? { session.skipFailedSubmissionAndResumeQueue() } : nil
+                    )
+                    .frame(maxWidth: contentMaxWidth ?? .infinity)
+                } else if let earlierMessagesError = session.timeline.earlierMessagesError {
+                    ChatErrorView(message: earlierMessagesError, onRetry: {
+                        Task { await session.loadEarlierMessages() }
+                    })
+                    .frame(maxWidth: contentMaxWidth ?? .infinity)
+                } else if let historyError = coordinator.historyError, showsHistory || (showsEmptyState && agent == nil) {
+                    ChatErrorView(
+                        message: historyError,
+                        onRetry: retryHistory
+                    )
+                    .frame(maxWidth: contentMaxWidth ?? .infinity)
+                }
+
+                if !showsHistory {
+                    // Keep one composer in the view tree, preserving focus and attachments when the first message is sent.
+                    conversationControls
+                        .frame(maxWidth: contentMaxWidth ?? .infinity)
+                }
+
+                if showsWelcome {
+                    if dismissedIntegrationsSessionID != session.id {
+                        ChatAppIntegrationsView(
+                            onOpenSettings: { navigation.openSettings(category: .mcp) },
+                            onDismiss: { dismissedIntegrationsSessionID = session.id }
+                        )
+                        .padding(.horizontal, ChatDesign.composerHorizontalPadding)
+                        .padding(.bottom, 18)
+                    }
+
+                    emptyState
+                        .frame(maxHeight: geometry.size.height * 0.28)
+
+                    Spacer(minLength: 12)
+                }
+            }
+            .frame(maxWidth: showsWelcome ? (contentMaxWidth ?? .infinity) : .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .coordinateSpace(name: ChatAddPanelLayout.coordinateSpaceName)
     }
 
     private func meetingHoverCard(id: UUID) async -> MeetingSidebarHoverCard? {

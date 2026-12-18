@@ -421,12 +421,22 @@ Afterwards those task threads use ordinary chat settings.
 Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers
 stop if the existing folder cannot be matched to the selected Workspace.
 
+Use + next to Chat to add an agent view and the pencil to edit or remove its registration. Templates seed
+views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
+Use relative .html paths under views/ or the agent's working folder (requires Workspace scope) for static pages (inline CSS, no scripts).
+For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
+Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
+A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
+Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
+
 Create one Account Analyst per Workspace. No customer name is required. Click the clock badge to toggle
 the Monday 08:00 local review (initially on). Edit its prompt before creation or in Schedules. You can run it now, pause or delete it.
+If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
 Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.
 Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search
 plugin is installed and enabled and their Web Search switch permits it. Keep private information out of queries.
-Open README.md or dashboard.html in the displayed Accounts folder to compare accounts. Each customer
+Open Dashboard next to Chat to compare accounts, then follow a company link. The page refreshes after edits.
+You can also open README.md or dashboard.html in the displayed Accounts folder. Each customer
 subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
 

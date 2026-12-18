@@ -201,6 +201,18 @@ import DahliaStorage
             #expect(try other.dbQueue.read { try AgentTimerRecord.fetchCount($0) } == 0)
         }
 
+        @Test func promptEditsCompareOnlyTheOriginalText() throws {
+            let inbox = try inbox()
+            let timer = try inbox.createTimer(name: "Review", schedule: "30m", note: "Original")
+            try inbox.setTimerEnabled(id: timer.id, enabled: false)
+            let updated = try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: "Approved", expectedNote: timer.note)
+            #expect(!updated.enabled)
+            #expect(throws: AgentInboxService.Failure.self) {
+                try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: "Stale", expectedNote: timer.note)
+            }
+            #expect(try inbox.timer(timer.id).note == "Approved")
+        }
+
         @Test func acceptedPromptsSurviveRestartWithoutAnInboxNoticeOrReplay() throws {
             let inbox = try inbox()
             let store = ChatThreadStore(dbQueue: inbox.dbQueue)

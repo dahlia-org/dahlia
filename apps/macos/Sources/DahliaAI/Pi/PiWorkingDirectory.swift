@@ -63,6 +63,17 @@ package struct PiWorkingDirectory: Sendable {
         return result
     }
 
+    /// Check every component without following links and keep the spelling the volume actually uses.
+    static func existingDirectory(_ url: URL) throws -> URL {
+        let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard fd >= 0 else { throw PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed) }
+        defer { close(fd) }
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(fd, F_GETPATH, &path) == 0 else { throw PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed) }
+        let name = String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return URL(fileURLWithPath: name, isDirectory: true)
+    }
+
     /// Never follow an existing link into another Workspace when preparing a worker's sandbox root.
     static func workerDirectory(root: URL, scope: AgentSettings.WorkspaceScope) throws -> URL {
         var folder = URL(fileURLWithPath: CanonicalPath.realPath(root), isDirectory: true)
@@ -70,10 +81,7 @@ package struct PiWorkingDirectory: Sendable {
             folder.append(path: component, directoryHint: .isDirectory)
             let created = mkdir(folder.path, 0o700) == 0
             if !created, errno != EEXIST { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-            let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard values.isDirectory == true, values.isSymbolicLink != true, CanonicalPath.realPath(folder) == folder.path else {
-                throw PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed)
-            }
+            folder = try existingDirectory(folder)
             if index == 1 {
                 let id = scope.workspaceID?.uuidString ?? AgentSettings.WorkspaceScope.all.workspaceFolder
                 if created {

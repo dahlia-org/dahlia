@@ -131,6 +131,8 @@
             #expect(owner.error == L10n.agentAnalysisConflict)
             #expect(try await service.agentRecords().count == 1)
             let saved = try await service.agent(agent.id)
+            let dashboard = try #require(try await service.agentViews(agent.id).first)
+            #expect(dashboard.kind == .workspace && dashboard.path == "dashboard.html")
             #expect(saved.settings.workspaceScope?.workspaceID == workspace.id)
             #expect(saved.settings.workspaceScope?.path == "Workspaces/customer-work/Accounts")
             let settings = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
@@ -148,6 +150,15 @@
             let soul = try await service.orchestrator.loadBotSoul(agent.id)
             #expect(soul == AgentTemplate.accountAnalyst.soul)
             #expect(AgentTemplate.accountAnalyst.soul.contains("account-analysis"))
+            let other = AgentViewDefinition(name: "Report", kind: .workspace, path: "Report.HTML")
+            try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
+            try await service.orchestrator.changeAgentSettings(agent.id) { $0.workspaceScope = nil }
+            try await service.saveAgentViews(agent.id, definitions: [dashboard], replacing: [dashboard, other])
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
+            }
+            try await service.saveAgentViews(agent.id, definitions: [], replacing: [dashboard])
+            #expect(try await service.agentViews(agent.id).isEmpty)
         }
 
         @Test func creationAppliesTheSelectedTemplateAndSettingsCanChangeIt() async throws {

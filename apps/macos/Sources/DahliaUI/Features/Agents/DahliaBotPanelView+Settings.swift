@@ -135,18 +135,22 @@ extension DahliaBotPanelView {
                 } ?? L10n.agentTimerPaused]).joined(separator: " · "))
                     .font(.dahliaSecondary).foregroundStyle(.secondary)
                 Spacer()
-                Button(L10n.edit) { model.editingTimer = timer }.disabled(model.editingTimer != nil)
+                Button(L10n.edit) { model.editingTimer = .init(timer) }.disabled(model.editingTimer != nil)
                 Button(L10n.agentTimerRun) { Task { await model.run(timer) } }
                 Button(L10n.delete, role: .destructive) { deletingTimer = timer }
             }
             .disabled(model.editingTimer?.id == timer.id)
             if let draft = Binding($model.editingTimer), draft.wrappedValue.id == timer.id {
+                if !draft.wrappedValue.original.note.utf8.elementsEqual(timer.note.utf8) {
+                    Text(L10n.agentSettingsChanged).foregroundStyle(.orange)
+                    Text(timer.note).textSelection(.enabled)
+                }
                 AgentTimerPrompt(prompt: draft.note)
                 HStack {
                     Button(L10n.cancel) { model.editingTimer = nil }
                     Button(L10n.save) {
-                        let value = draft.wrappedValue.note
-                        Task { await model.savePrompt(timer, prompt: value) }
+                        let value = draft.wrappedValue
+                        Task { await model.savePrompt(value.original, prompt: value.note) }
                     }
                     .disabled(!AgentTimerPrompt.valid(draft.wrappedValue.note))
                 }

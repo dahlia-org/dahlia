@@ -267,7 +267,9 @@ import Foundation
             try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
             let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "work", analyzesAccounts: true))
+            try FileManager.default.createDirectory(at: root.appending(path: "workspaces"), withIntermediateDirectories: false)
             let work = try PiWorkingDirectory.workerDirectory(root: root, scope: scope)
+            #expect(work.path == CanonicalPath.realPath(work))
             #expect(try PiWorkingDirectory.workerDirectory(root: root, scope: scope) == work)
             let folders = PiWorkingDirectory.workspaceFolders(root: root)
             #expect(try #require(folders["work"]) == scope.workspaceID)

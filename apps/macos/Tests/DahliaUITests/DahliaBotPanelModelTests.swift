@@ -40,14 +40,17 @@ import DahliaStorage
             )
             panel.open(agentID: "first", tab: .inbox)
             panel.timers = [timer]
-            panel.editingTimer = timer
+            panel.editingTimer = .init(timer)
             panel.editingTimer?.note = "Draft"
-            panel.timers = [timer]
+            var changed = timer
+            changed.note = "Approved"
+            panel.timers = [changed]
+            #expect(panel.editingTimer?.original.note == "Review")
             #expect(panel.editingTimer?.note == "Draft")
             panel.timers = []
             #expect(panel.editingTimer == nil)
             panel.timers = [timer]
-            panel.editingTimer = timer
+            panel.editingTimer = .init(timer)
             panel.open(agentID: "second", tab: .inbox)
             #expect(panel.editingTimer == nil)
         }

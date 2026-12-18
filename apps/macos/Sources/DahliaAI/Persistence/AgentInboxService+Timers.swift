@@ -4,27 +4,6 @@ import DahliaStorage
 import Foundation
 import GRDB
 
-package struct AgentTimerPreset: Equatable, Sendable {
-    package let name: String
-    package let schedule: String
-    package let note: String
-
-    package init(name: String, schedule: String, note: String) {
-        self.name = name
-        self.schedule = schedule
-        self.note = note
-    }
-
-    func timer(agentID: String, now: Date) throws -> AgentTimerRecord {
-        let note = try AgentInboxService.timerNote(note)
-        return try AgentTimerRecord(
-            id: UUID.v7().uuidString, agentID: agentID, name: AgentInboxService.timerName(name.nilIfBlank ?? note),
-            schedule: AgentInboxService.timerSchedule(schedule), note: note, enabled: true,
-            lastFiredAt: now, lastFireDate: nil, createdAt: now, updatedAt: now
-        )
-    }
-}
-
 /// The timer's existing note is the exact prompt. A fire commits its run and receipt together.
 package extension AgentInboxService {
     static let timerNameLimit = 80
@@ -39,7 +18,11 @@ package extension AgentInboxService {
 
     /// Another agent's timer does not exist for this one.
     func timer(_ id: String) throws -> AgentTimerRecord {
-        guard let timer = try dbQueue.read({ try AgentTimerRecord.fetchOne($0, key: id) }), timer.agentID == agentID else {
+        try dbQueue.read { try timer(id, in: $0) }
+    }
+
+    private func timer(_ id: String, in db: Database) throws -> AgentTimerRecord {
+        guard let timer = try AgentTimerRecord.fetchOne(db, key: id), timer.agentID == agentID else {
             throw Failure(message: "Schedule not found. List your schedules first.")
         }
         return timer
@@ -54,31 +37,36 @@ package extension AgentInboxService {
 
     /// A new schedule starts again from now, as a new timer does; a new name or note keeps when it last fired.
     @discardableResult
-    func updateTimer(id: String, name: String?, schedule: String?, note: String?, now: Date = .now) throws -> AgentTimerRecord {
-        var timer = try timer(id)
-        if let name { timer.name = try Self.timerName(name) }
-        if let note { timer.note = try Self.timerNote(note) }
-        if let schedule {
-            timer.schedule = try Self.timerSchedule(schedule)
-            (timer.lastFiredAt, timer.lastFireDate) = (now, nil)
+    func updateTimer(
+        id: String, name: String?, schedule: String?, note: String?, expectedNote: String? = nil, now: Date = .now
+    ) throws -> AgentTimerRecord {
+        try dbQueue.write { db in
+            var timer = try timer(id, in: db)
+            if let expectedNote, !timer.note.utf8.elementsEqual(expectedNote.utf8) { throw Failure(message: L10n.agentSettingsChanged) }
+            if let name { timer.name = try Self.timerName(name) }
+            if let note { timer.note = try Self.timerNote(note) }
+            if let schedule {
+                timer.schedule = try Self.timerSchedule(schedule)
+                (timer.lastFiredAt, timer.lastFireDate) = (now, nil)
+            }
+            timer.updatedAt = now
+            try timer.update(db)
+            return timer
         }
-        timer.updatedAt = now
-        let saved = timer
-        try dbQueue.write { try saved.update($0) }
-        return saved
     }
 
     /// Resuming starts again from now: the times it was paused through are not added afterwards.
     @discardableResult
     func setTimerEnabled(id: String, enabled: Bool, now: Date = .now) throws -> AgentTimerRecord {
-        var timer = try timer(id)
-        guard timer.enabled != enabled else { return timer }
-        timer.enabled = enabled
-        if enabled { (timer.lastFiredAt, timer.lastFireDate) = (now, nil) }
-        timer.updatedAt = now
-        let saved = timer
-        try dbQueue.write { try saved.update($0) }
-        return saved
+        try dbQueue.write { db in
+            var timer = try timer(id, in: db)
+            guard timer.enabled != enabled else { return timer }
+            timer.enabled = enabled
+            if enabled { (timer.lastFiredAt, timer.lastFireDate) = (now, nil) }
+            timer.updatedAt = now
+            try timer.update(db)
+            return timer
+        }
     }
 
     /// Accepted runs keep their prompt and history.
