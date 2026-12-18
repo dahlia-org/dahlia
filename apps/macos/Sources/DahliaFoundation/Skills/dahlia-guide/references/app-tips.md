@@ -563,7 +563,14 @@ System Audio Recording in Settings > Permissions shows the macOS permission stat
 it asks you to check access in System Settings. Opening the permission guide or returning to Dahlia checks the
 status again, but macOS can retain the previous result until Dahlia restarts. If the display still differs from
 System Settings after granting or revoking access, finish any recording, then quit and reopen Dahlia. The button
-opens System Settings; macOS requests permission when system audio recording starts.
+opens System Settings. macOS also requests permission when system audio recording starts.
+
+In Settings > Permissions, use the info button beside a permission for details. When you open System Settings
+from Setup or Settings, a dashed outline marks the permission while the guide is visible. If there is no room
+around the System Settings window, use its controls directly.
+Drag the app from the guide to **System Audio Recording Only** for meeting audio, or to **Screen & System
+Audio Recording** for screenshots. If Dahlia is listed, enable the existing entry. For Microphone, turn on
+Dahlia. For Apple Calendar, choose full access. Close the guide with × to continue manually.
 
 When an agent settings panel reports that its settings changed, it reloads the current model and effort. Review those values before retrying; an older open panel cannot overwrite a later model choice just by changing effort.
 

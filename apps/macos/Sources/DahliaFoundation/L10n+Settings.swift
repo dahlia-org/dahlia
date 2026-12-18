@@ -10,6 +10,12 @@ public extension L10n {
         localized: "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time.",
         bundle: bundle
     ) }
+    static var permissionGuideCompleteInSettings: String { String(localized: "permissions.guide.completeInSettings", bundle: bundle) }
+    static var permissionGuideDragAudio: String { String(localized: "permissions.guide.dragAudio", bundle: bundle) }
+    static var permissionGuideDragScreen: String { String(localized: "permissions.guide.dragScreen", bundle: bundle) }
+    static var permissionGuideAlternative: String { String(localized: "permissions.guide.alternative", bundle: bundle) }
+    static var permissionGuideEnable: String { String(localized: "permissions.guide.enable", bundle: bundle) }
+    static var permissionGuideCalendar: String { String(localized: "permissions.guide.calendar", bundle: bundle) }
     static var systemAudioPermission: String { String(localized: "permissions.systemAudio.title", bundle: bundle) }
     static var systemAudioPermissionDescription: String { String(localized: "permissions.systemAudio.description", bundle: bundle) }
     static var systemAudioPermissionFooter: String { String(localized: "permissions.systemAudio.footer", bundle: bundle) }
@@ -267,10 +273,7 @@ public extension L10n {
         bundle: bundle
     ) }
     static var recognitionAndOCRLanguages: String { String(localized: "Recognition and OCR Languages", bundle: bundle) }
-    static var modelProviderSetupDescription: String { String(
-        localized: "setup.modelProviderDescription",
-        bundle: bundle
-    ) }
+    static var modelProviderSetupDescription: String { String(localized: "setup.modelProviderDescription", bundle: bundle) }
     static var audioPermissionSetupDescription: String { String(
         localized: "Allow access to the audio sources Dahlia records. You can continue and grant access later.",
         bundle: bundle
@@ -280,10 +283,7 @@ public extension L10n {
         localized: "Connect a calendar to see upcoming meetings in Dahlia. You can set this up later.",
         bundle: bundle
     ) }
-    static var setupCompletionDescription: String { String(
-        localized: "setup.completionDescription",
-        bundle: bundle
-    ) }
+    static var setupCompletionDescription: String { String(localized: "setup.completionDescription", bundle: bundle) }
     static var setupSummary: String { String(localized: "Setup Summary", bundle: bundle) }
     static var diagnostics: String { String(localized: "Diagnostics", bundle: bundle) }
     static var notifications: String { String(localized: "Notifications", bundle: bundle) }

@@ -2,6 +2,8 @@
 import Foundation
 
 #if canImport(Testing)
+    import AppKit
+    import SwiftUI
     import Testing
 
     @MainActor
@@ -46,7 +48,7 @@ import Foundation
 
         @Test
         func systemAudioOpensSystemSettingsDirectlyWithoutPrompting() async {
-            let provider = StubAppPermissionProvider(statuses: [.systemAudio: .requiresReview])
+            let provider = StubAppPermissionProvider(statuses: [.systemAudio: .notDetermined])
             let opener = StubSystemSettingsOpener()
             let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
 
@@ -54,12 +56,173 @@ import Foundation
 
             #expect(provider.permissionRequests.isEmpty)
             #expect(opener.openedPermissions == [.systemAudio])
+            #expect(model.guidedPermission == .systemAudio)
+            #expect(await model.checkGuide(.systemAudio) == .wait)
+            provider.statuses[.systemAudio] = .granted
+            #expect(await model.checkGuide(.systemAudio) == .returnToDahlia)
+            #expect(model.status(for: .systemAudio) == .granted)
+            #expect(provider.statusRequests == [.systemAudio, .systemAudio])
+        }
+
+        @Test(arguments: [AppPermissionStatus.granted, .restricted])
+        func reviewingAccessDoesNotPromptForAGrant(status: AppPermissionStatus) async {
+            let provider = StubAppPermissionProvider(statuses: [.microphone: status])
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            await model.refresh()
+            await model.performPrimaryAction(for: .microphone)
+            #expect(model.guidedPermission == nil)
+        }
+
+        @Test(arguments: [false, true])
+        func openingSettingsDuringInitialRefreshDoesNotReclaimFocus(refreshFinishesFirst: Bool) async throws {
+            let provider = PendingPermissionProvider()
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            var started = provider.started.makeAsyncIterator()
+            let refresh = Task { await model.refresh() }
+            await started.next()
+            model.openSystemSettings(for: .systemAudio)
+            let check = Task { await model.checkGuide(.systemAudio) }
+            await started.next()
+            try #require(provider.pending.count == 2)
+            if refreshFinishesFirst {
+                provider.pending.removeFirst().resume(returning: .granted)
+                await refresh.value
+            }
+            provider.pending.removeLast().resume(returning: .granted)
+            #expect(await check.value == .dismiss)
+            if !refreshFinishesFirst {
+                provider.pending.removeFirst().resume(returning: .denied)
+                await refresh.value
+            }
+            #expect(model.status(for: .systemAudio) == .granted)
+        }
+
+        @Test(arguments: [AppPermission.systemAudio, .screenRecording])
+        func guidePollPreservesOtherRefreshResults(guided: AppPermission) async throws {
+            let provider = PendingPermissionProvider(pendingPermission: .microphone)
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            var started = provider.started.makeAsyncIterator()
+            let refresh = Task { await model.refresh() }
+            await started.next()
+            model.openSystemSettings(for: guided)
+            #expect(await model.checkGuide(guided) == .dismiss)
+            try #require(provider.pending.count == 1)
+            provider.pending.removeFirst().resume(returning: .denied)
+            await refresh.value
+            #expect(model.status(for: .microphone) == .denied)
+            #expect(model.status(for: .calendar) == .granted)
+            #expect(model.status(for: guided) == .granted)
+        }
+
+        @Test
+        func dismissedGuideIgnoresPendingGrant() async throws {
+            let provider = PendingPermissionProvider()
+            let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
+            model.openSystemSettings(for: .systemAudio)
+            var started = provider.started.makeAsyncIterator()
+            let check = Task { await model.checkGuide(.systemAudio) }
+            await started.next()
+            model.guidedPermission = nil
+            try #require(provider.pending.count == 1)
+            let pending = provider.pending.removeLast()
+            pending.resume(returning: .granted)
+            #expect(await check.value == .dismiss)
+            #expect(model.status(for: .systemAudio) == .requiresReview)
+        }
+
+        @Test
+        func liftedPermissionKeepsItsPlace() {
+            let content = LabeledContent("Dahlia", value: "Granted").frame(width: 400, height: 60)
+            let card = NSHostingView(rootView: content.permissionGuidePlaceholder(isLifted: false))
+            let placeholder = NSHostingView(rootView: content.permissionGuidePlaceholder(isLifted: true))
+            #expect(card.fittingSize == placeholder.fittingSize)
+        }
+
+        @Test
+        func guideDoesNotActivateDahliaAndSizesToItsContent() {
+            _ = NSApplication.shared
+            let audio = PermissionGuidePanel.makePanel(.systemAudio) {}
+            let microphone = PermissionGuidePanel.makePanel(.microphone) {}
+            #expect(audio.styleMask.contains(.nonactivatingPanel))
+            #expect(!audio.hidesOnDeactivate)
+            #expect(audio.frame.height > microphone.frame.height)
+            #expect(microphone.frame.height > 0)
+        }
+
+        @Test
+        func guideMovesFromSelectedRowUnlessMotionIsReduced() {
+            let target = CGRect(x: 120, y: 70, width: 410, height: 124)
+            let source = CGPoint(x: 750, y: 600)
+            let start = PermissionGuidePanel.revealOrigin(source: source, target: target, reduceMotion: false)
+            #expect(start.x + target.width / 2 == source.x)
+            #expect(start.y + target.height / 2 > source.y)
+            #expect(PermissionGuidePanel.revealOrigin(source: source, target: target, reduceMotion: true) == target.origin)
+        }
+
+        @Test
+        func guideFitsOnSecondaryScreenAtBottomEdge() throws {
+            let screen = CGRect(x: -1440, y: 100, width: 1440, height: 900)
+            let window = CGRect(x: -640, y: 100, width: 720, height: 800)
+            let size = CGSize(width: 410, height: 130)
+            let origin = try #require(PermissionGuidePanel.origin(window: window, visible: screen, size: size))
+            #expect(screen.contains(CGRect(origin: origin, size: size)))
+            #expect(!window.intersects(CGRect(origin: origin, size: size)))
+            let raised = window.offsetBy(dx: -100, dy: 200)
+            let below = try #require(PermissionGuidePanel.origin(window: raised, visible: screen, size: size))
+            #expect(below.y + size.height < raised.minY)
+        }
+
+        @Test
+        func compactGuideAvoidsSettingsControlsWhenStandardGuideCannotFit() throws {
+            _ = NSApplication.shared
+            let screen = CGRect(x: 0, y: 70, width: 1440, height: 805)
+            let window = CGRect(x: 360, y: 115, width: 720, height: 690)
+            let size = CGSize(width: 410, height: 130)
+            #expect(PermissionGuidePanel.origin(window: window, visible: screen, size: size) == nil)
+            let compact = PermissionGuidePanel.makePanel(.systemAudio, width: 260) {}
+            let origin = try #require(PermissionGuidePanel.origin(window: window, visible: screen, size: compact.frame.size))
+            let frame = CGRect(origin: origin, size: compact.frame.size)
+            #expect(screen.contains(frame))
+            #expect(!window.intersects(frame))
+            #expect(PermissionGuidePanel.origin(window: screen, visible: screen, size: compact.frame.size) == nil)
+        }
+
+        @Test
+        func movingSettingsCanRequireTheShorterStandardGuideAgain() throws {
+            _ = NSApplication.shared
+            func make(_ width: CGFloat) -> NSPanel {
+                let frame = CGRect(x: 0, y: 0, width: width, height: width == 260 ? 160 : 130)
+                return NSPanel(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            }
+            let screen = CGRect(x: 0, y: 0, width: 1200, height: 840)
+            var panel = make(410)
+            let initial = CGRect(x: 160, y: 60, width: 720, height: 690)
+            _ = try #require(PermissionGuidePanel.fit(&panel, window: initial, visible: screen, make: make))
+            #expect(panel.frame.width == 260)
+            let moved = initial.offsetBy(dx: 80, dy: 78)
+            let origin = try #require(PermissionGuidePanel.fit(&panel, window: moved, visible: screen, make: make))
+            #expect(panel.frame.width == 410)
+            #expect(origin.y == 0)
+            #expect(PermissionGuidePanel.fit(&panel, window: screen, visible: screen, make: make) == nil)
+        }
+
+        @Test
+        func screenPromptCanOpenSettingsWithoutASecondLaunch() async {
+            let provider = StubAppPermissionProvider(requestedStatuses: [.screenRecording: .denied])
+            let opener = StubSystemSettingsOpener()
+            let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
+            await model.performPrimaryAction(for: .screenRecording)
+            #expect(model.guidedPermission == .screenRecording)
+            #expect(opener.openedPermissions.isEmpty)
         }
 
         @Test
         func screenCaptureDenialSurvivesStatusRefreshInTheSameSession() async {
             let provider = SystemAppPermissionProvider(
-                preflightScreenCapture: { false },
+                preflightScreenCapture: {
+                    #expect(!Thread.isMainThread)
+                    return false
+                },
                 requestScreenCapture: { false }
             )
 
@@ -84,7 +247,7 @@ import Foundation
 
         @Test(arguments: [false, true])
         func suspendedRefreshCannotPublishAfterReplacementOrCancellation(cancel: Bool) async throws {
-            let provider = PendingSystemAudioProvider()
+            let provider = PendingPermissionProvider()
             let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
             var started = provider.started.makeAsyncIterator()
             let oldRefresh = Task { await model.refresh() }
@@ -114,7 +277,7 @@ import Foundation
 
         @Test
         func pendingRefreshCannotReplaceAPermissionRequest() async throws {
-            let provider = PendingSystemAudioProvider(microphoneStatus: .notDetermined)
+            let provider = PendingPermissionProvider(microphoneStatus: .notDetermined)
             let model = PermissionGuideModel(provider: provider, settingsOpener: StubSystemSettingsOpener())
             var started = provider.started.makeAsyncIterator()
             let refresh = Task { await model.refresh() }
@@ -157,6 +320,7 @@ import Foundation
             model.openSystemSettings(for: .screenRecording)
 
             #expect(model.settingsOpenFailed)
+            #expect(model.guidedPermission == nil)
         }
 
         @Test
@@ -188,20 +352,22 @@ import Foundation
     }
 
     @MainActor
-    private final class PendingSystemAudioProvider: AppPermissionProviding {
+    private final class PendingPermissionProvider: AppPermissionProviding {
         let started: AsyncStream<Void>
         private let events: AsyncStream<Void>.Continuation
         var pending: [CheckedContinuation<AppPermissionStatus, Never>] = []
         private var microphoneStatus: AppPermissionStatus
 
-        init(microphoneStatus: AppPermissionStatus = .granted) {
+        private let pendingPermission: AppPermission
+
+        init(microphoneStatus: AppPermissionStatus = .granted, pendingPermission: AppPermission = .systemAudio) {
+            self.pendingPermission = pendingPermission
             (started, events) = AsyncStream.makeStream()
             self.microphoneStatus = microphoneStatus
         }
 
         func status(for permission: AppPermission) async -> AppPermissionStatus {
-            if permission == .microphone { return microphoneStatus }
-            guard permission == .systemAudio else { return .granted }
+            guard permission == pendingPermission else { return permission == .microphone ? microphoneStatus : .granted }
             return await withCheckedContinuation {
                 pending.append($0)
                 events.yield(())

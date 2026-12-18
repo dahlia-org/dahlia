@@ -508,6 +508,12 @@
 "General" = "General";
 "Permissions" = "Permissions";
 "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time." = "Review the macOS permissions Dahlia uses. Each permission controls a different feature and can be changed at any time.";
+"permissions.guide.completeInSettings" = "Complete in System Settings";
+"permissions.guide.dragAudio" = "Drag Dahlia to “System Audio Recording Only”";
+"permissions.guide.dragScreen" = "Drag Dahlia to “Screen & System Audio Recording”";
+"permissions.guide.alternative" = "If Dahlia is already listed, turn it on.";
+"permissions.guide.enable" = "Turn on Dahlia in the list.";
+"permissions.guide.calendar" = "Give Dahlia full access to calendars.";
 "permissions.systemAudio.title" = "System Audio Recording";
 "permissions.systemAudio.description" = "Allows Dahlia to capture and transcribe audio from speakers and meeting apps without screen recording.";
 "permissions.systemAudio.footer" = "macOS requests this permission when system audio recording starts. You can also manage it under System Audio Recording Only in System Settings. If the status stays unchanged after you update access, finish any recording, then quit and reopen Dahlia.";
