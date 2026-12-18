@@ -101,8 +101,7 @@
             }
         }
 
-        @Test(arguments: [true, false])
-        func accountAnalystUsesConfirmedMeetingsAndLocalFileTools(customizePrompt: Bool) async throws {
+        @Test func accountAnalystUsesConfirmedMeetingsAndLocalFileTools() async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Customer Work", createdAt: .now, lastOpenedAt: .now)
@@ -112,7 +111,8 @@
                 return ChatThreadStore(dbQueue: database)
             }.value
             let service = ChatSessionEngine(
-                runtime: runtime.service, historyStore: store, agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+                runtime: runtime.service, historyStore: store, workingDirectory: PiWorkingDirectory(override: runtime.rootURL),
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
             )
             let owner = AgentsModel(service: service, workspaces: { [workspace] })
             owner.browseTemplates()
@@ -120,9 +120,7 @@
             owner.draft?.workspaceID = nil
             #expect(await owner.save() == nil)
             owner.draft?.workspaceID = workspace.id
-            #expect(owner.draft?.timerPrompt == AgentTemplate.accountAnalyst.timer?.note)
             let preset = try #require(AgentTemplate.accountAnalyst.timer)
-            if customizePrompt { owner.draft?.timerPrompt = "Review the portfolio" }
             let agent = try #require(await owner.save())
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
@@ -131,14 +129,22 @@
             #expect(try await service.agentRecords().count == 1)
             let saved = try await service.agent(agent.id)
             let dashboard = try #require(try await service.agentViews(agent.id).first)
-            #expect(dashboard.kind == .workspace && dashboard.path == "dashboard.html")
+            #expect(dashboard.kind == .workspace && dashboard.path == "Accounts/dashboard.html")
             #expect(saved.settings.workspaceScope?.workspaceID == workspace.id)
-            #expect(saved.settings.workspaceScope?.path == "Workspaces/customer-work/Accounts")
+            let scope = try #require(saved.settings.workspaceScope)
+            #expect(scope.path == "Workspaces/customer-work")
+            let root = runtime.rootURL
+            try await Task.detached {
+                let folder = try PiWorkingDirectory.workerDirectory(root: root, scope: scope).appending(path: "Accounts")
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data("Portfolio".utf8).write(to: folder.appending(path: "dashboard.html"))
+            }.value
+            #expect(try await service.viewHTML(agent.id, view: dashboard, path: dashboard.path) == Data("Portfolio".utf8))
             let settings = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
             let source = try #require(settings.sources.first)
             #expect(settings.timers.count == 1)
             let timer = try #require(settings.timers.first)
-            #expect(timer.note == (customizePrompt ? "Review the portfolio" : preset.note))
+            #expect(timer.note == preset.note)
             #expect(timer.enabled && timer.schedule == "every monday at 08:00")
             #expect(settings.sources.count == 1 && source.enabled && source.kind == "meeting")
             #expect(source.sourceOptions.meetingStarted == false && source.sourceOptions.meetingEnded == true)

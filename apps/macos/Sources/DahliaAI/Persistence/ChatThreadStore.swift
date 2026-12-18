@@ -278,7 +278,7 @@ package struct ChatThreadStore: ChatItemStore, Sendable {
                 // Not a run the user stopped, one that waited for the user (its request is gone), a schedule (replaying could duplicate
                 // side effects), or one the app keeps crashing on: three continuations within five minutes end it.
                 let cut = try ChatRunRecord.fetchAll(db, sql: """
-                SELECT r.* FROM chat_runs r WHERE r.status = 'running' AND r.stoppedByUser = 0 AND r.origin <> 'schedule'
+                SELECT r.* FROM chat_runs r WHERE r.status = 'running' AND r.stoppedByUser = 0 AND r.origin NOT IN ('schedule','introduction')
                     AND r.profile IN ('interactive', 'bot')
                     AND NOT EXISTS (SELECT 1 FROM chat_runs root WHERE root.id=r.rootRunID AND root.stoppedByUser=1)
                 """)
@@ -322,7 +322,7 @@ package struct ChatThreadStore: ChatItemStore, Sendable {
                 sql: """
                 UPDATE chat_runs SET status = 'interrupted', input = '',
                     resultDeliveredAt = CASE WHEN ? AND requestedByThreadID IS NOT NULL THEN NULL ELSE ? END
-                WHERE status IN ('queued', 'running', 'waitingForUser') AND NOT (origin='schedule' AND status='queued')
+                WHERE status IN ('queued', 'running', 'waitingForUser') AND NOT (origin IN ('schedule','introduction') AND status='queued')
                     AND NOT (? AND status = 'queued')
                 """,
                 arguments: [continuing, now, continuing]

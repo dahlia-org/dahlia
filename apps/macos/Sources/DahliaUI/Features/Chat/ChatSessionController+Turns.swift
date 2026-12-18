@@ -35,12 +35,8 @@ package extension ChatSessionController {
                 return false
             }
             turnControl.activeTurnSupportsImages = composer.selectedModelSupportsImages
-            turnControl.activeTurnIsCommand = text?.hasPrefix("/") == true
-            let inputs = makeAgentInputs(
-                text: text,
-                context: context,
-                images: images
-            )
+            turnControl.activeTurnDefersSteering = text?.hasPrefix("/") == true
+            let inputs = makeAgentInputs(text: text, context: context, images: images)
             let startsFreshSession = turnControl.preparingSubmission?.input.startsFreshSession == true
             let turn = try await beginPreparedTurn(
                 threadID: backendThreadID, inputs: inputs, approvalMethod: approvalMethod,
@@ -80,6 +76,10 @@ package extension ChatSessionController {
             )
 
             return turnCompleted
+        } catch let automatic as ChatAutomaticTurnInProgress {
+            guard (try? ensureSubmissionCanContinue(submissionID)) != nil, isBoundToCurrentAccount else { return false }
+            beginFollowingRun(automatic.handle)
+            return false
         } catch is CancellationError {
             updateLimiter.submit(force: true)
             timeline.completeTurnResponse(responseID: responseID, accumulator: accumulator)
@@ -138,7 +138,6 @@ package extension ChatSessionController {
     private func commitTurnProjection(
         _ submission: ChatManualSubmission, context: ChatContext?, turnID: UUID, responseID: String, startsFreshSession: Bool
     ) {
-        turnControl.lastSubmittedText = submission.text
         turnControl.lastManualSubmission = submission
         var userMessage = ChatMessage(
             id: timeline.preparingUserMessage?.id ?? UUID.v7().uuidString,

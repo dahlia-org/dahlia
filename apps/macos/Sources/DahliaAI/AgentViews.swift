@@ -6,15 +6,20 @@ package struct AgentViewDefinition: Identifiable, Codable, Sendable, Equatable {
     package enum Kind: String, Codable, CaseIterable, Sendable { case html, workspace, app }
     package var id: UUID
     package var name: String
-    package var kind: Kind
+    package var kind: Kind {
+        didSet { workspaceRelative = kind == .workspace ? true : nil }
+    }
+
     package var path: String
     package var command: String?
     package var preview: String?
+    fileprivate var workspaceRelative: Bool?
 
     package init(name: String, kind: Kind = .html, path: String = "index.html", command: String? = nil, preview: String? = nil) {
         id = UUID()
         self.name = name
         self.kind = kind
+        workspaceRelative = kind == .workspace ? true : nil
         self.path = path
         self.command = command
         self.preview = preview
@@ -78,18 +83,25 @@ package struct AgentViews: Sendable, Equatable {
         return data
     }
 
-    static func load(_ home: URL) throws -> [AgentViewDefinition] {
+    static func load(_ home: URL, analyzesAccounts: Bool = false) throws -> [AgentViewDefinition] {
         let file = home.appending(path: "views.json")
         var info = stat()
         if lstat(file.path, &info) != 0, errno == ENOENT { return [] }
-        let definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: read(file, limit: 262_144))
+        var definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: read(file, limit: 262_144))
+        // Older workspace views were relative to the worker, which started inside Accounts for analysts.
+        for index in definitions.indices where definitions[index].kind == .workspace && definitions[index].workspaceRelative == nil {
+            if analyzesAccounts { definitions[index].path = "Accounts/" + definitions[index].path }
+            definitions[index].workspaceRelative = true
+        }
         try check(definitions)
         return definitions
     }
 
-    static func save(_ definitions: [AgentViewDefinition], home: URL, replacing original: [AgentViewDefinition]) throws {
+    static func save(
+        _ definitions: [AgentViewDefinition], home: URL, replacing original: [AgentViewDefinition], analyzesAccounts: Bool = false
+    ) throws {
         try check(definitions)
-        guard try load(home) == original else { throw invalid }
+        guard try load(home, analyzesAccounts: analyzesAccounts) == original else { throw invalid }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data = try encoder.encode(definitions)
@@ -108,13 +120,14 @@ package extension ChatSessionEngine {
     }
 
     func agentViews(_ id: String) throws -> [AgentViewDefinition] {
-        try AgentViews.load(viewHome(id))
+        try AgentViews.load(viewHome(id), analyzesAccounts: agent(id).settings.workspaceScope?.analyzesAccounts == true)
     }
 
     func saveAgentViews(_ id: String, definitions: [AgentViewDefinition], replacing original: [AgentViewDefinition]) throws {
+        let scope = try agent(id).settings.workspaceScope
         if definitions.contains(where: { $0.kind == .workspace && !original.contains($0) }),
-           try agent(id).settings.workspaceScope == nil { throw AgentViews.invalid }
-        try AgentViews.save(definitions, home: viewHome(id), replacing: original)
+           scope == nil { throw AgentViews.invalid }
+        try AgentViews.save(definitions, home: viewHome(id), replacing: original, analyzesAccounts: scope?.analyzesAccounts == true)
     }
 
     func viewHTML(_ id: String, view: AgentViewDefinition, path: String) throws -> Data {

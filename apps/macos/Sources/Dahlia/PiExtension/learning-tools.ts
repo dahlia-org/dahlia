@@ -68,9 +68,12 @@ export const learningTools = ["memory", "skills_list", "skill_view", "skill_mana
 // App context must follow command/template expansion rather than changing their raw input.
 export function registerContextUpdates(pi: any, bridge: any) {
   // Request context for this turn only. Swift supplies any change from the launch snapshot again after a reload.
+  let textOnly = true;
   let memory: string | undefined;
   pi.on("before_agent_start", async (event: any, ctx: any) => {
+    textOnly = true;
     const update = await bridge(ctx, "context_update", {});
+    textOnly = update?.textOnly !== false;
     memory = typeof update?.memory === "string" && update.memory ? update.memory : undefined;
     if (typeof update?.languageRule === "string" && update.languageRule) {
       event.systemPromptOptions.sections.dahlia_reply_language = update.languageRule;
@@ -86,4 +89,5 @@ export function registerContextUpdates(pi: any, bridge: any) {
       }] };
     }
   });
+  return () => textOnly;
 }

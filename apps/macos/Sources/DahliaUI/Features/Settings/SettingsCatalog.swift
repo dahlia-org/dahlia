@@ -278,8 +278,9 @@ package struct SettingsCatalog {
     var agent: [SettingsCatalogDomain] {
         [
             Self.agentSetting(
-                "agent.language", "Agent language", "The language the agent works in; empty follows the conversation.",
-                .choice([""] + SummaryLanguage.allCases.map(\.englishName)), title: { L10n.language },
+                "agent.language", "Agent language", "Auto uses the app language for the first reply and follows the conversation afterward.",
+                .choice([""] + SummaryLanguage.allCases.map(\.englishName)),
+                location: "New agent or the agent's panel → Settings", title: { L10n.language },
                 read: { .string($0.language ?? "") }, write: { $0.language = $1.nilIfBlank }
             ),
             Self.agentSetting(

@@ -2287,6 +2287,7 @@
 "bots.section" = "Agents";
 "bots.idle" = "Talk to it, and it routes your requests and moves them along";
 "bots.needsAttention" = "%d need you";
+"bots.created" = "Agent created";
 "bots.notice" = "Checking %d new events";
 "bots.retiredReadOnly" = "This is an earlier conversation with this agent. To continue, talk to it from Agents in the sidebar.";
 "bots.showPanel" = "Show panel";
@@ -2308,7 +2309,7 @@
 "bots.timers.approvalDetails" = "Save this standing request?\n\nName: %@\nSchedule: %@\nRequest:\n%@";
 "bots.timers.next" = "Next: %@";
 "bots.timers.deleteConfirmation" = "Delete the schedule “%@”?";
-"bots.languageHelp" = "The language this agent replies in, even when you write in another language. Ask explicitly to switch. Auto follows the conversation. Changes take effect on the next turn.";
+"bots.languageHelp" = "The agent uses your selection from its first message. Auto uses the app language for the first message and follows the conversation afterward. A specific language stays in effect unless you ask to switch. Changes apply on the next turn.";
 "bots.soulEmpty" = "Nothing written yet.";
 "bots.showInFinder" = "Show in Finder";
 "bots.settings" = "Settings";

@@ -67,7 +67,7 @@ extension ChatSessionEngine {
                 }
                 await connection.finishHandledPrompt(turnID: turn.wireID)
             }
-            return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+            return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, defersSteering: turn.defersSteering)
         }
         do {
             let accepted = try await prepareAndSubmitPrompt(
@@ -83,7 +83,7 @@ extension ChatSessionEngine {
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[run.threadID]?.turn?.id == turn.id {
                 await connection.finishHandledPrompt(turnID: turn.wireID)
-                return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+                return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, defersSteering: turn.defersSteering)
             }
         } catch {
             // Readers that attached while the prompt was pending live only in the stored turn.
@@ -100,7 +100,7 @@ extension ChatSessionEngine {
             if error is CancellationError { await runtime.close(connection) }
             throw error
         }
-        return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, isCommand: turn.isCommand)
+        return ChatTurnHandle(id: turn.id, events: events, approvalMethod: approvalMethod, defersSteering: turn.defersSteering)
     }
 
     func publishTurn(
@@ -115,7 +115,7 @@ extension ChatSessionEngine {
         let threadID = run.threadID
         var turn = Turn(id: run.id, wireID: UUID.v7().uuidString, run: run)
         turn.compacts = compacts
-        turn.isCommand = Self.textJoined(inputs).first?.textValue?.hasPrefix("/") == true
+        turn.defersSteering = run.origin == "introduction" || Self.textJoined(inputs).first?.textValue?.hasPrefix("/") == true
         do {
             if run.origin != LiveCanvasTranscript.origin {
                 try saveTurnOpening(

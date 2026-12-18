@@ -1,6 +1,7 @@
 @testable import DahliaAI
 #if canImport(Testing)
     import AppKit
+    import DahliaFoundation
     import SwiftUI
     import Testing
     @testable import DahliaUI
@@ -32,7 +33,8 @@
         func templateEditorKeepsTheGalleryUnderneath(exit: String) async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
-            let model = AgentsModel(service: ChatSessionEngine(runtime: runtime.service))
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Default", createdAt: .now, lastOpenedAt: .now)
+            let model = AgentsModel(service: ChatSessionEngine(runtime: runtime.service), workspaces: { [workspace] })
             model.browseTemplates()
             let host = NSHostingView(rootView: Color.clear.agentEditor(model: model) { _ in }.dahliaModalHost())
             host.frame = CGRect(x: 0, y: 0, width: 960, height: 680)
@@ -69,7 +71,11 @@
             try press("\r", keyCode: 36)
             try #require(await pollUntil { model.draft?.template == .meetingFollowUp })
             host.layoutSubtreeIfNeeded()
-            #expect(scrollViews(in: host) == panes)
+            let editorPanes = scrollViews(in: host)
+            #expect(editorPanes.filter { panes.contains($0) } == panes)
+            let preview = try #require(editorPanes.first { !panes.contains($0) })
+            #expect(preview.documentView?.bounds.height ?? 0 > preview.contentView.bounds.height)
+            #expect(!(preview.documentView is NSTextView))
             if exit == "escape" {
                 try press("\u{1b}", keyCode: 53)
             } else {

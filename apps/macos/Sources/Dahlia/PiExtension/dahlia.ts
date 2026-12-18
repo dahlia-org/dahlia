@@ -257,7 +257,8 @@ export default async function (pi: any) {
     registerLearningTools(pi, bridge);
     registerSettingsTools(pi, bridge, approve);
     registerCalendarTools(pi, bridge, approve);
-    if (!["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")) registerContextUpdates(pi, bridge);
+    const textOnly = ["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")
+      ? undefined : registerContextUpdates(pi, bridge);
     if (env.DAHLIA_PI_MCP_COMMAND) {
       const [command, ...args] = JSON.parse(env.DAHLIA_PI_MCP_COMMAND);
       pi.registerMcpServer("dahlia", { command, args, exposure: "direct", description: "Dahlia meetings, projects, and workspaces" });
@@ -379,6 +380,7 @@ export default async function (pi: any) {
     }
 
     pi.on("tool_call", async (event: any, ctx: any) => {
+      if (env.DAHLIA_PI_PROFILE === "bot" && textOnly?.()) return block("Wait for the user before starting work.");
       const name = event.toolName;
       const deniedBy = deniedToolPattern(name, workerDeniedTools);
       if (deniedBy) return block(`This agent does not let its workers use this tool (${deniedBy}).`);

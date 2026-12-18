@@ -54,7 +54,8 @@ package extension ChatSessionEngine {
                       try history().run(id: run.id)?.status == "queued" else { continue }
                 scheduledRuns[run.threadID] = run
                 do {
-                    _ = try await beginTurn(
+                    _ = try await prepareInteractiveTurn(
+                        fromQueue: true,
                         threadID: run.threadID,
                         inputs: run.origin == "restart" ? ChatHistoryCodec.decodeInputs(run.input) : [.text(run.input)],
                         model: run.model,
@@ -100,7 +101,7 @@ package extension ChatSessionEngine {
         guard let queued = scheduledRuns[threadID] else { return }
         guard unattendedRunEligible(queued, account: account) else { throw CancellationError() }
         // A notice belongs to an agent's current thread; a thread replaced or left by a deleted agent meanwhile gets none.
-        if queued.origin == "bot" || queued.origin == "schedule" {
+        if queued.origin == "bot" || queued.origin == "schedule" || queued.origin == "introduction" {
             try validateBotActivity()
             guard isSuperAgentThread(threadID) else { throw CancellationError() }
         }

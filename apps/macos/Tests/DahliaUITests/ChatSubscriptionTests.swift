@@ -12,7 +12,7 @@ import DahliaFoundation
         func attachedCompactionKeepsFollowUpsDeliverable(manual: Bool) async {
             let service = TestChatService(mode: .blockBeforeOutput)
             let (events, reader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream()
-            await service.setAttachment(ChatTurnHandle(id: .v7(), events: events, isCommand: manual))
+            await service.setAttachment(ChatTurnHandle(id: .v7(), events: events, defersSteering: manual))
             let session = ChatSessionController(
                 backendThreadID: "thread-1", approvalMethod: .autoReview, service: service, settings: TestChatFixtures.appSettings()
             )
@@ -37,6 +37,31 @@ import DahliaFoundation
                 await service.completeBlockedTurn()
             }
             #expect(await pollUntil { !session.hasPendingGenerationWork })
+        }
+
+        @Test(arguments: [ChatDeliveryMode.steer, .queue])
+        func failedGreetingRetriesEachPendingRequestOnce(mode: ChatDeliveryMode) async throws {
+            let service = TestChatService(mode: .staleRollout)
+            let (events, reader) = AsyncThrowingStream<ChatTurnEvent, any Error>.makeStream()
+            await service.setAttachment(ChatTurnHandle(id: .v7(), events: events, defersSteering: true))
+            let session = ChatSessionController(
+                backendThreadID: "thread-1", approvalMethod: .ask, service: service, settings: TestChatFixtures.appSettings()
+            )
+            await session.synchronizeThread()
+            reader.yield(.started(turnID: "greeting"))
+            try #require(await pollUntil { session.turnControl.activeTurnID != nil })
+            for message in ["Install", "Verify"] {
+                session.composer.draft = message
+                session.sendDraft(mode: mode)
+            }
+            reader.yield(.failed(message: "Connection lost"))
+            reader.finish()
+            try #require(await pollUntil { !session.turnControl.isGenerating && session.errorMessage != nil })
+            #expect(session.hasRetryableSubmission)
+            session.retry()
+            try #require(await pollUntil { !session.hasPendingGenerationWork })
+            #expect(await service.sentTextBlocks == [["Install"], ["Verify"]])
+            #expect(await service.steeredTextBlocks.isEmpty)
         }
 
         @Test(arguments: ["stop", "failure", "eof"])

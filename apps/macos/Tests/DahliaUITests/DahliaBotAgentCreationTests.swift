@@ -9,6 +9,181 @@ import DahliaUI
     import Testing
 
     extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
+        func firstRun(_ fixture: Fixture, thread: String) async throws -> ChatRunRecord {
+            try #require(try await fixture.db.read {
+                try ChatRunRecord.fetchOne($0, sql: "SELECT * FROM chat_runs WHERE threadID=? ORDER BY createdAt LIMIT 1", arguments: [thread])
+            })
+        }
+
+        @Test(arguments: ["", "japanese", "french"])
+        func creationLanguageAppliesFromTheFirstMessage(language: String) async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let replies = CommandLog()
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], replies: replies)
+            defer { cleanUp(fixture) }
+            let service = fixture.service
+            let model = await MainActor.run {
+                let model = AgentsModel(service: service)
+                model.newAgent()
+                model.draft?.name = "New"
+                model.draft?.language = language
+                if language == "french" {
+                    model.browseTemplates()
+                    model.apply(.meetingPrep)
+                }
+                return model
+            }
+            let agent = try #require(await model.save())
+            let thread = try #require(agent.threadID)
+            #expect(agent.settings.language == language.nilIfBlank)
+            try #require(await pollUntil { (try? await self.firstRun(fixture, thread: thread).status) == "completed" })
+            let prompts = replies.all.compactMap { $0.objectValue?["systemPrompt"]?.stringValue }
+            let system = try #require(prompts.first)
+            #expect(system.contains(#""workspaceRelative": true"#))
+            #expect(system.contains("the opening question in your tool-free greeting"))
+            let update = try #require(replies.all.compactMap(\.objectValue).compactMap(contextUpdate).first)
+            #expect(update.objectValue?["textOnly"] == .bool(true))
+            #expect(update.objectValue?["languageRule"] == .string(AgentPrompts.languageRule(language.nilIfBlank ?? L10n.languageCode)))
+        }
+
+        @Test func installationTaskCanStartOnlyAfterTheIntroduction() async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let replies = CommandLog()
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [.bot: [
+                threadCall("thread_launch", ["title": .string("Setup"), "message": .string("Install the workspace dependency")]),
+            ]], replies: replies)
+            defer { cleanUp(fixture) }
+            let agent = try await fixture.service.orchestrator.createAgent(
+                name: "Builder", avatar: AgentAvatar.mascot("H1"), color: AgentAvatar.defaultColor, soul: "Help set up the workspace."
+            )
+            let thread = try #require(agent.threadID)
+            try #require(await pollUntil { (try? await self.firstRun(fixture, thread: thread).status) == "completed" })
+            let introduction = try await firstRun(fixture, thread: thread)
+            #expect(introduction.origin == "introduction" && introduction.approvalMethod == "ask")
+            #expect(prompts(replies).count == 1)
+            #expect(prompts(replies).first?.contains("offer to help install") == true)
+            #expect(answers(replies).first?.objectValue?["error"]?.stringValue?.contains("Wait for the user") == true)
+            let messages = try await fixture.service.loadThread(id: thread).messages
+            #expect(messages.first?.text == L10n.agentBotCreated)
+            #expect(messages.last?.text == "Done.")
+            #expect(!messages.contains { $0.role == .user })
+            #expect(try tasks(fixture).isEmpty)
+
+            let handle = try await fixture.service.beginTurn(
+                threadID: thread, inputs: [.text("Install the workspace dependency")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            for try await _ in handle.events {}
+            let task = try #require(try tasks(fixture).first)
+            #expect(task.agentID == agent.id && task.title == "Setup")
+        }
+
+        @Test(arguments: [false, true])
+        func userMessageDuringIntroductionStartupTakesPriority(timerAlreadyRunning: Bool) async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let transport = TestPiTransport { command in
+                if timerAlreadyRunning {
+                    if command["message"] == .string("Weekly review") { return TestPiTransport.acknowledge(command) }
+                } else if command["type"] == .string("set_thinking_level") { return [] }
+                return TestPiTransport.acknowledge(command) + (command["type"] == .string("prompt") ? [TestPiTransport.settled()] : [])
+            }
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], botTransport: transport)
+            defer { cleanUp(fixture) }
+            let service = fixture.service
+            try fixture.inbox.setPaused(true)
+            let agent = try await service.orchestrator.createAgent(name: "New", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
+            let thread = try #require(agent.threadID)
+            let lease = await service.acquireThreadLease(threadID: thread)
+            let opening = try await firstRun(fixture, thread: thread)
+            let store = ChatThreadStore(dbQueue: db)
+            let id = UUID.v7()
+            var timer = ChatRunRecord(
+                id: id, threadID: thread, rootRunID: id, status: "queued", input: "Weekly review",
+                effort: opening.effort, approvalMethod: "ask", createdAt: .now
+            )
+            timer.origin = "schedule"
+            timer.profile = "bot"
+            _ = try store.enqueueRun(timer)
+            try fixture.inbox.setPaused(false)
+            async let drain: Void = service.scheduleRuns(accountID: AppAccount.key)
+            let command = await transport.command { command in
+                timerAlreadyRunning ? command["message"] == .string("Weekly review") : command["type"] == .string("set_thinking_level")
+            }
+            if timerAlreadyRunning {
+                await drain
+                try await denyTimerAndSend(service, thread: thread, transport: transport, effort: opening.effort)
+            } else {
+                async let submitted = service.beginTurn(
+                    threadID: thread, inputs: [.text("Hello")], model: nil, effort: opening.effort, approvalMethod: .ask
+                )
+                let interrupted = await pollUntil { (try? store.run(id: opening.id)?.status) == "interrupted" }
+                await transport.emit(TestPiTransport.response(id: try #require(command["id"])))
+                try #require(interrupted)
+                let handle = try await submitted
+                for try await _ in handle.events {}
+                #expect(try store.run(id: handle.id)?.origin == "user")
+            }
+            await drain
+            await service.scheduleRuns(accountID: AppAccount.key)
+            #expect(await pollUntil { (try? store.run(id: id)?.status) == "completed" })
+            let prompts = await transport.commands.filter { $0["type"] == .string("prompt") }
+            let expected = timerAlreadyRunning ? ["Weekly review", "Hello"] : ["Hello", "Weekly review"]
+            #expect(prompts.count == (timerAlreadyRunning ? 3 : 2))
+            #expect(prompts.suffix(2).compactMap { $0["message"]?.stringValue } == expected)
+            await service.releaseThreadLease(threadID: thread, leaseID: lease)
+        }
+
+        @MainActor private func denyTimerAndSend(
+            _ service: ChatSessionEngine, thread: String, transport: TestPiTransport, effort: String
+        ) async throws {
+            async let decision = service.requestApproval(threadID: thread, payload: .object([
+                "kind": .string("mcpToolCall"), "server": .string("calendar"), "tool": .string("calendar_event_create"),
+                "arguments": .object(["title": .string("Follow up")]),
+            ]))
+            try #require(await pollUntil { await service.runtimeStates().contains { $0.threadID == thread && !$0.approvals.isEmpty } })
+            let session = ChatSessionController(
+                backendThreadID: thread, effort: effort, approvalMethod: .ask, service: service, settings: TestChatFixtures.appSettings()
+            )
+            defer { session.release() }
+            session.submit("Hello", includesCurrentContext: false)
+            try #require(await pollUntil { session.canDecidePendingApproval })
+            #expect(session.turnControl.pendingManualInputs.map(\.text) == ["Hello"])
+            let request = try #require(session.approval.pendingApproval)
+            session.respondToApproval(id: request.id, decision: .decline)
+            let answer = await decision
+            #expect(answer == .decline)
+            await transport.emit(TestPiTransport.settled())
+            #expect(await pollUntil { !session.hasPendingGenerationWork })
+            #expect(session.errorMessage == nil)
+        }
+
+        @Test(arguments: [true, false])
+        func pausedIntroductionSurvivesRestartUnlessUserSpeaksFirst(userFirst: Bool) async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let replies = CommandLog()
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], replies: replies)
+            defer { cleanUp(fixture) }
+            try fixture.inbox.setPaused(true)
+            let agent = try await fixture.service.orchestrator.createAgent(name: "New", avatar: "mascot:E1", color: "#b3dbf4", soul: "")
+            let thread = try #require(agent.threadID)
+            let store = ChatThreadStore(dbQueue: db)
+            try store.recoverInterruptedThreads()
+            let opening = try #require(try store.latestRun(threadID: thread))
+            #expect(opening.status == "queued" && opening.origin == "introduction")
+            if userFirst {
+                let handle = try await fixture.service.beginTurn(
+                    threadID: thread, inputs: [.text("Hello")], model: nil, effort: "medium", approvalMethod: .ask
+                )
+                for try await _ in handle.events {}
+            }
+            try fixture.inbox.setPaused(false)
+            await fixture.service.orchestrator.drainAlwaysOn()
+            let expected = userFirst ? "interrupted" : "completed"
+            #expect(await pollUntil { (try? store.run(id: opening.id)?.status) == expected })
+            try store.recoverInterruptedThreads(continuing: true)
+            #expect(try store.queuedRuns().isEmpty)
+            #expect(replies.all.count { $0.objectValue?["type"] == .string("prompt") } == 1)
+        }
+
         @Test func changingOneAgentModelPreservesTheOtherChoice() async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])

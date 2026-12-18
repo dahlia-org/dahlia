@@ -2287,6 +2287,7 @@
 "bots.section" = "エージェント";
 "bots.idle" = "話しかけると、用件を振り分けて進めます";
 "bots.needsAttention" = "要対応 %d 件";
+"bots.created" = "エージェントを作成しました";
 "bots.notice" = "新しいイベント %d 件を確認";
 "bots.retiredReadOnly" = "これはこのエージェントとの以前の会話です。続きは、サイドバーのエージェントから話してください。";
 "bots.showPanel" = "パネルを表示";
@@ -2308,7 +2309,7 @@
 "bots.timers.approvalDetails" = "この内容を定期の依頼として保存しますか？\n\n名前: %@\nスケジュール: %@\n依頼:\n%@";
 "bots.timers.next" = "次回: %@";
 "bots.timers.deleteConfirmation" = "スケジュール「%@」を削除しますか？";
-"bots.languageHelp" = "別の言語で話しかけても、エージェントは設定した言語で返答します。別の言語で返答してほしいときは、そのように伝えてください。「自動」では会話の言語に合わせます。変更は次のターンから反映されます。";
+"bots.languageHelp" = "初回のメッセージから、選んだ言語で返答します。「自動」では初回はアプリの表示言語を使い、その後は会話の言語に合わせます。言語を指定した場合は、明示的に切り替えを頼むまでその言語を使います。変更は次のターンから反映されます。";
 "bots.soulEmpty" = "まだ何も書かれていません。";
 "bots.showInFinder" = "Finder で表示";
 "bots.settings" = "設定";

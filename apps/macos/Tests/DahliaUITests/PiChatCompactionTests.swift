@@ -114,8 +114,8 @@ import Foundation
             let thread = try await chat.startThread(model: nil, effort: "medium")
             let turn = try await chat.beginTurn(threadID: thread.id, inputs: [.text(text)], model: nil, effort: "medium", approvalMethod: .ask)
             let attached = try #require(await chat.attach(threadID: thread.id))
-            #expect(turn.isCommand == text.hasPrefix("/"))
-            #expect(attached.isCommand == turn.isCommand)
+            #expect(turn.defersSteering == text.hasPrefix("/"))
+            #expect(attached.defersSteering == turn.defersSteering)
             await chat.closeSession(thread.id)
             await pi.service.shutdown()
         }

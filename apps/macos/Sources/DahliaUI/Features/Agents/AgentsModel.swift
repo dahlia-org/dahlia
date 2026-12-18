@@ -18,14 +18,10 @@ package final class AgentsModel {
         package var color = AgentAvatar.defaultColor
         /// Initial instructions for a blank agent. Templates supply their own SOUL.md.
         package var soul = ""
+        package var language = ""
         /// The preview and creation use the same source and worker settings.
         fileprivate(set) var template: AgentTemplate?
         var workspaceID: UUID?
-        var timerPrompt = ""
-        var timers: [AgentTimerPreset] {
-            guard let timer = template?.timer else { return [] }
-            return [AgentTimerPreset(name: timer.name, schedule: timer.schedule, note: timerPrompt)]
-        }
     }
 
     struct TemplateGallery {
@@ -105,9 +101,9 @@ package final class AgentsModel {
     package func apply(_ template: AgentTemplate) {
         guard templateGallery != nil, draft == nil else { return }
         draft = Draft(
-            name: template.name, avatar: template.avatar, color: template.color, template: template,
-            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil,
-            timerPrompt: template.timer?.note ?? ""
+            name: template.name, avatar: template.avatar, color: template.color,
+            language: templateGallery?.previousDraft?.language ?? "", template: template,
+            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil
         )
     }
 
@@ -170,8 +166,9 @@ package final class AgentsModel {
                 }
                 created = try await service.orchestrator.createAgent(
                     name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.template?.soul ?? draft.soul,
-                    workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? [],
-                    timers: draft.timers, views: draft.template?.views ?? .init(), workspaceScope: scope
+                    language: draft.language, workerDeniedTools: draft.template?.workerDeniedTools ?? [],
+                    sources: draft.template?.sources ?? [], timers: draft.template?.timer.map { [$0] } ?? [],
+                    views: draft.template?.views ?? .init(), workspaceScope: scope
                 )
             }
             self.draft = nil

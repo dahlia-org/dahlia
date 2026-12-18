@@ -255,7 +255,7 @@ import DahliaStorage
             #expect(throws: DatabaseError.self) { try inbox.runTimer(id: timer.id) }
             #expect(try inbox.timer(timer.id) == timer)
             #expect(try events(inbox).isEmpty)
-            #expect(try !AgentDirectoryStore(database: inbox.dbQueue).hasQueuedSchedules())
+            #expect(try !AgentDirectoryStore(database: inbox.dbQueue).hasQueuedAgentPrompts())
             try inbox.dbQueue.write { try $0.execute(sql: "DROP TRIGGER reject_receipt") }
             #expect(try inbox.fireTimers(now: due) == 1)
             #expect(try inbox.fireTimers(now: due) == 0)

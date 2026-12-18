@@ -79,6 +79,10 @@ package extension ChatSessionEngine {
     /// History and the partial message are captured without an actor suspension, so no event falls between them.
     func attach(threadID: String) async throws -> ChatTurnHandle? {
         try await runtime.requireConfigured()
+        return try attachedTurn(threadID: threadID)
+    }
+
+    internal func attachedTurn(threadID: String) throws -> ChatTurnHandle? {
         let store = try history()
         let record = try store.thread(id: threadID, accountID: AppAccount.key)
         guard var turn = sessions[threadID]?.turn else { return nil }
@@ -87,7 +91,7 @@ package extension ChatSessionEngine {
         sessions[threadID]?.turn = turn
         return ChatTurnHandle(
             id: turn.id, events: stream, approvalMethod: sessions[threadID]?.approvalMethod,
-            snapshot: snapshot, isCommand: turn.isCommand
+            snapshot: snapshot, defersSteering: turn.defersSteering
         )
     }
 

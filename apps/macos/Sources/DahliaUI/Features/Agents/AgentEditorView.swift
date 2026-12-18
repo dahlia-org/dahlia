@@ -122,7 +122,6 @@ package struct AgentEditorView: View {
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.isBusy || (isNew && !foldersLoaded) || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || (draft.wrappedValue.template?.timer != nil && !AgentTimerPrompt.valid(draft.wrappedValue.timerPrompt))
                     || (draft.wrappedValue.template == .accountAnalyst && model.workspaceScope(for: draft.wrappedValue) == nil))
             }
         }
@@ -135,25 +134,41 @@ package struct AgentEditorView: View {
     @ViewBuilder
     private func creationOptions(_ draft: Binding<AgentsModel.Draft>) -> some View {
         if let template = draft.wrappedValue.template {
+            ScrollView {
+                Text(verbatim: template.soul)
+                    .font(.dahliaBody)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 13)
+            }
+            .padding(.vertical, 8)
+            .frame(height: 140)
+            .background(DahliaDesign.contentHighlightColor, in: .rect(cornerRadius: 8))
+            .accessibilityLabel(L10n.agentBotSoul)
             templateBadges(template)
-            if template.timer != nil { AgentTimerPrompt(prompt: draft.timerPrompt) }
         }
-        if !model.workspaces.isEmpty || draft.wrappedValue.template == .accountAnalyst {
-            Picker(L10n.workspace, selection: draft.workspaceID) {
-                if draft.wrappedValue.template == .accountAnalyst {
-                    Text(L10n.selectWorkspaceTransferDestination).tag(UUID?.none)
-                } else {
-                    Text(L10n.mcpAllWorkspaces).tag(UUID?.none)
-                }
-                ForEach(model.workspaces) { workspace in
-                    Text(model.workspaceLabel(workspace)).tag(Optional(workspace.id))
+        let requiresWorkspace = draft.wrappedValue.template == .accountAnalyst
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
+            GridRow {
+                AgentLanguagePicker.label
+                AgentLanguagePicker(language: draft.language).buttonSizing(.flexible)
+            }
+            if !model.workspaces.isEmpty || requiresWorkspace {
+                GridRow {
+                    Text(L10n.workspace)
+                    Picker(L10n.workspace, selection: draft.workspaceID) {
+                        Text(requiresWorkspace ? L10n.selectWorkspaceTransferDestination : L10n.mcpAllWorkspaces)
+                            .font(.dahliaBody).tag(UUID?.none)
+                        ForEach(model.workspaces) { workspace in
+                            Text(model.workspaceLabel(workspace)).font(.dahliaBody).tag(Optional(workspace.id))
+                        }
+                    }
+                    .labelsHidden()
+                    .buttonSizing(.flexible)
                 }
             }
-            Text(model.workspaceScope(for: draft.wrappedValue)?.path ?? L10n.agentAnalysisInvalid)
-                .font(.dahliaSecondary)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
         }
+        .disabled(model.isBusy)
     }
 
     private func templateBadges(_ template: AgentTemplate) -> some View {

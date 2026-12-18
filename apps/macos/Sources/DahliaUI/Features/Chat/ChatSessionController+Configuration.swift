@@ -136,7 +136,6 @@ package extension ChatSessionController {
     }
 
     func recordFailedManualSubmission(_ submission: ChatManualSubmission) {
-        turnControl.lastSubmittedText = submission.text
         turnControl.lastManualSubmission = submission
         let message = submission.startsFreshSession ? errorMessage ?? turnControl.noticeMessage : nil
         turnControl.failedSubmission = ChatTurnControlState.SubmissionFailure(input: submission, message: message)

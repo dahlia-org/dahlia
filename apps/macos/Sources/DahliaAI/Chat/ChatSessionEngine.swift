@@ -239,7 +239,7 @@ package actor ChatSessionEngine: ChatServicing {
         var sawPrompt = false
         /// A `/compact` turn, which ends with Pi's manual compaction instead of an agent run.
         var compacts = false
-        var isCommand = false
+        var defersSteering = false
         /// SOUL snapshot handed to Pi after command expansion; committed only when the prompt is accepted.
         var soulDelivery: String?
     }
@@ -267,8 +267,13 @@ package actor ChatSessionEngine: ChatServicing {
     package var sessions: [String: Session] = [:]
     var opening: [String: Task<PiRPCConnection, any Error>] = [:]
     var leases: [String: Set<UUID>] = [:]
-    /// Threads whose beginTurn is still preparing; their process is in use before `turn` is set.
-    package var startingTurns: [String: Int] = [:]
+    enum TurnStart {
+        case preparing, automaticAgentTurn
+        case handingOff(CheckedContinuation<Void, Never>)
+    }
+
+    /// A thread stays reserved while Pi starts and while an automatic agent turn hands off to the user's turn.
+    var startingTurns: [String: TurnStart] = [:]
     /// New threads have no session file until their first turn; Pi creates it then.
     var newThreads: [String: (directory: URL, model: String)] = [:]
     /// Provisional Pi session IDs; the accepted opening Item makes each binding durable.

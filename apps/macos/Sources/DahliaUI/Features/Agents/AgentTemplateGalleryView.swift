@@ -98,13 +98,12 @@ package struct AgentTemplateGalleryView: View {
                 }
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.defaultAction)
-                if let timer = template.timer {
+                if template.timer != nil {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.agentTimers).font(.dahliaSectionHeader).foregroundStyle(.secondary)
                         Label(L10n.agentAnalysisWeekly, systemImage: "clock")
                             .font(.dahliaSecondary.weight(.medium))
                             .dahliaChipSurface()
-                        Text(timer.note).font(.dahliaSecondary)
                     }
                 }
                 if !template.sources.isEmpty {

@@ -147,7 +147,7 @@ package extension ChatSessionEngine {
             "-e", mcpExtension,
             "--tools", tools.joined(separator: ","),
             "--system-prompt", profile == .bot
-                ? (isChild ? Self.botTaskSystemPrompt(name: agentName) : Self.botSystemPrompt(name: agentName))
+                ? (isChild ? AgentPrompts.botTaskSystemPrompt(name: agentName) : Self.botSystemPrompt(name: agentName))
                 : ChatPrompts.systemPrompt + dataPaths,
         ]
         try await appendLaunchInstructions(&arguments, profile: profile, threadID: threadID, memorySetting: memorySetting, isChild: isChild)
@@ -255,6 +255,11 @@ package extension ChatSessionEngine {
     // Routes one process's events to its current turn until the process exits.
 
     private func handleChatBridge(_ method: String, payload: JSONValue, threadID: String, processID: UUID) async throws -> JSONValue {
+        if sessions[threadID]?.turn?.run.origin == "introduction", method != "optimizerResult",
+           let domain = PiBridgeMethod(rawValue: method)?.domain,
+           [.orchestration, .agents, .calendar, .settings, .learning].contains(domain) {
+            return .object(["error": .string("Send only your first message. Wait for the user before starting work.")])
+        }
         if Self.learningToolMethods.contains(method) {
             return await learningToolResult(method, payload: payload, threadID: threadID, processID: processID)
         }
@@ -274,20 +279,16 @@ package extension ChatSessionEngine {
                 return try await learning.optimizerResult(payload, account: AppAccount.key, root: skillsRoot())
             } catch { return .object(["success": .bool(false), "error": .string(error.localizedDescription)]) }
         }
-        if Self.threadToolMethods.contains(method) {
-            do {
+        do {
+            if Self.threadToolMethods.contains(method) {
                 return try await threadTool(method, payload: payload, threadID: threadID, processID: processID)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch { return .object(["error": .string(error.localizedDescription)]) }
-        }
-        if method.hasPrefix("omni_") {
-            do {
+            }
+            if method.hasPrefix("omni_") {
                 return try await omnigentTool(method, payload: payload, threadID: threadID, processID: processID)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch { return .object(["error": .string(error.localizedDescription)]) }
-        }
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch { return .object(["error": .string(error.localizedDescription)]) }
         return await answer(method, payload: payload, threadID: threadID, processID: processID)
     }
 
