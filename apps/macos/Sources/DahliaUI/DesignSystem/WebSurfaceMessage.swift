@@ -13,7 +13,6 @@ package enum WebSurfaceMessage: Equatable, Sendable {
     case decide(thread: String, request: String, action: Int)
     case showMeeting(UUID, CGRect)
     case showReference(UUID, CGRect)
-    case page(index: Int, count: Int)
     case update(String, recovery: String?)
     case error(String)
     case height(Double)
@@ -73,9 +72,6 @@ package enum WebSurfaceMessage: Equatable, Sendable {
 
     private static func document(_ type: String, body: [String: Any]) -> Self? {
         switch type {
-        case "page":
-            guard let index = body["index"] as? Int, let count = body["count"] as? Int, index >= 0, count >= 0 else { return nil }
-            return .page(index: index, count: count)
         case "update":
             guard let update = body["update"] as? String else { return nil }
             return .update(update, recovery: body["recovery"] as? String)

@@ -245,7 +245,7 @@ package extension ContentView {
             return exists
         case .meetingDraft:
             return sidebarViewModel.dbQueue != nil && sidebarViewModel.currentWorkspace != nil
-        case .projects, .workspaceHome, .artifacts:
+        case .projects, .workspaceHome:
             return true
         case let .project(projectID):
             return sidebarViewModel.allProjectItems.contains(where: { $0.projectId == projectID })
@@ -275,7 +275,7 @@ package extension ContentView {
                 dbQueue: dbQueue,
                 workspaceURL: workspace.url
             )
-        case .projects, .project, .workspaceHome, .artifacts:
+        case .projects, .project, .workspaceHome:
             mainWindowNavigation.showProjects()
         case .chat:
             restoreFullScreenChatPresentation()

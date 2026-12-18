@@ -1,4 +1,4 @@
-import "./slides-check-globals";
+import "./canvas-check-globals";
 import { compileCanvas } from "@mats16/kumu/canvas";
 
 // JavaScriptCore drains promise jobs at the end of the call. ELK schedules its layout through timers in browsers.

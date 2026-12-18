@@ -104,7 +104,6 @@ import DahliaStorage
                 "meetings.microphoneNotifications",
                 "meetings.calendarNotifications",
                 "meetings.notificationPresentation",
-                "general.artifactsBeta",
             ]),
             (.calendar, [
                 "calendar.sources",
@@ -284,7 +283,6 @@ import DahliaStorage
             #expect(changeable == [
                 "appearance.theme", "appearance.language", "appearance.textSize", "appearance.chatWidth", "appearance.mainWidth",
                 "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown",
-                "general.artifactsBeta",
                 "calendar.allDay", "calendar.withoutOtherAttendees", "calendar.withoutMeetingURL", "calendar.unconfirmed",
                 "calendar.declined", "calendar.outOfOffice",
                 "meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack",

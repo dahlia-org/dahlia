@@ -2,7 +2,7 @@ import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-/// The Projects section's detail pane: the Workspace's landing page, the project or artifact catalog, or one project's detail.
+/// The Projects section's detail pane: the Workspace's landing page, the project catalog, or one project's detail.
 package struct ProjectManagementView: View {
     @Environment(AppSettings.self) private var settings
     package var sidebarViewModel: SidebarViewModel
@@ -13,12 +13,10 @@ package struct ProjectManagementView: View {
     package let onOpenProject: (UUID) -> Void
     package let onOpenMeeting: (UUID) -> Void
     package let onShowProjectCatalog: () -> Void
-    package let onShowArtifacts: () -> Void
     package let onEditProject: (ProjectOverviewItem) -> Void
     package let onRequestProjectDeletion: (ProjectOverviewItem) -> Void
 
     private var canEdit: Bool { sidebarViewModel.canEditCurrentWorkspace }
-    @Preference(UIPreferenceKeys.artifactsBetaEnabled) private var artifactsBetaEnabled = false
 
     package var body: some View {
         projectCatalog
@@ -45,24 +43,18 @@ package struct ProjectManagementView: View {
             } actions: {
                 Button(L10n.retry, action: sidebarViewModel.retryProjectCatalogLoading)
             }
-        } else if mainWindowNavigation
-            .currentLocation == .workspaceHome || (mainWindowNavigation.currentLocation == .artifacts && !artifactsBetaEnabled),
-            let workspace = sidebarViewModel.currentWorkspace {
+        } else if mainWindowNavigation.currentLocation == .workspaceHome,
+                  let workspace = sidebarViewModel.currentWorkspace {
             WorkspaceHomeView(
                 workspaceName: workspace.name,
                 workspaceID: workspace.id,
                 meetingStore: sidebarViewModel.workspaceReads,
-                artifactStore: sidebarViewModel.artifactPresentation,
                 projects: sidebarViewModel.allProjectItems,
-                canEdit: canEdit,
                 appearanceForProject: projectAppearance,
                 onOpenMeeting: onOpenMeeting,
                 onOpenProject: onOpenProject,
-                onShowProjects: onShowProjectCatalog,
-                onShowArtifacts: artifactsBetaEnabled ? onShowArtifacts : nil
+                onShowProjects: onShowProjectCatalog
             )
-        } else if mainWindowNavigation.currentLocation == .artifacts {
-            ArtifactCatalogView(workspaceID: sidebarViewModel.currentWorkspace?.id, store: sidebarViewModel.artifactPresentation, canEdit: canEdit)
         } else if case let .project(projectID) = mainWindowNavigation.currentLocation,
                   let project = sidebarViewModel.allProjectItems.first(where: { $0.projectId == projectID }) {
             ProjectDetailView(

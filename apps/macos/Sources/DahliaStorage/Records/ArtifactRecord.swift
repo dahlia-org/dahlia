@@ -2,7 +2,7 @@ import DahliaFoundation
 import Foundation
 import GRDB
 
-/// A Workspace-owned artifact (now `slides`) that agents write through `dahlia-mcp`; its pages are `artifact_pages` rows.
+/// Legacy Workspace data retained for schema and backup compatibility.
 package struct ArtifactRecord: Codable, Sendable {
     package var id: UUID
     package var workspaceId: UUID

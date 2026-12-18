@@ -121,8 +121,6 @@ extension DahliaMCPServer {
                 store.updateMeetingCanvas(meetingID: meetingID, canvas: canvas),
                 includesCanvas: false
             )
-        case "list_slides", "get_slides", "get_slides_image", "update_slides":
-            return try executeSlidesTool(named: name, arguments: arguments)
         default:
             throw ParameterError("Unknown tool: \(name)")
         }

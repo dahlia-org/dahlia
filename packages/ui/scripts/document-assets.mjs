@@ -35,12 +35,10 @@ for (const name of ["budoux@0.9.3", "elkjs@0.11.0", "preact@11.3.0"]) {
     return text;
   }).join("\n\n"));
 }
-const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "chat-surface.global.js", "slides-surface.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
+const files = new Map(["document-core.global.js", "document-editor.global.js", "transcript-surface.global.js", "canvas-surface.global.js", "chat-surface.global.js"].map((name) => [join(output, name), readFileSync(join(root, "dist/documents", name), "utf8")]));
 files.set(join(output, "viewer.css"), readFileSync(join(kumu, "viewer.css"), "utf8"));
-for (const name of ["canvas-check.global.js", "slides-check.global.js"]) {
-  files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources", name), readFileSync(join(root, "dist/documents", name), "utf8"));
-}
-// The slides page draws Iconify's Tabler set from the bundle (kumu would fetch it from api.iconify.design); Swift checks the names.
+files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/canvas-check.global.js"), readFileSync(join(root, "dist/documents/canvas-check.global.js"), "utf8"));
+// The Canvas page draws Iconify's Tabler set from the bundle (kumu would fetch it from api.iconify.design); Swift checks the names.
 const tablerFolder = dirname(require.resolve("@iconify-json/tabler/icons.json"));
 const tabler = JSON.parse(readFileSync(join(tablerFolder, "icons.json"), "utf8"));
 const tablerInfo = JSON.parse(readFileSync(join(tablerFolder, "info.json"), "utf8"));
@@ -52,8 +50,8 @@ for (const [name, alias] of Object.entries(tabler.aliases ?? {})) {
   assert(tablerBodies[name], `Tabler alias ${name} has no icon`);
 }
 const tablerNames = Object.keys(tablerBodies).sort();
-files.set(join(output, "slides-icons.json"), JSON.stringify(Object.fromEntries(tablerNames.map((name) => [name, tablerBodies[name]]))) + "\n");
-files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/SlidesIcons.json"), JSON.stringify(tablerNames) + "\n");
+files.set(join(output, "canvas-icons.json"), JSON.stringify(Object.fromEntries(tablerNames.map((name) => [name, tablerBodies[name]]))) + "\n");
+files.set(resolve(root, "../../apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"), JSON.stringify(tablerNames) + "\n");
 const tablerPackage = JSON.parse(readFileSync(join(tablerFolder, "package.json"), "utf8"));
 packages.set(`${tablerPackage.name}@${tablerPackage.version} (Tabler Icons ${tablerInfo.version})`, readFileSync(join(root, "licenses", `tabler-icons-${tablerInfo.version}.txt`), "utf8").trim());
 files.set(join(output, "document-editor.css"), readFileSync(join(root, "src/documents/editor.css"), "utf8"));

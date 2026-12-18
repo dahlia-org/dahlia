@@ -139,7 +139,7 @@ extension DahliaMCPServer {
         return date
     }
 
-    /// Canvas and slides contain user-defined keys that must bypass the snake_case encoder.
+    /// Canvas contains user-defined keys that must bypass the snake_case encoder.
     func structuredResult(_ object: [String: MCPValue], image: CanvasImageRenderer.Snapshot? = nil) throws -> [String: MCPValue] {
         let value = MCPValue.object(object)
         let data = try value.data()

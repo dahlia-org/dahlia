@@ -1,19 +1,19 @@
 import Foundation
 import WebKit
 
-/// Answers `dahlia-slides://file/<name>` with the fonts kumu measures lines with and the Tabler icons, bundled beside the
-/// slides page. The window and `get_slides_image` share it, so both draw the same lines and icons.
-@MainActor public final class SlidesFileSchemeHandler: NSObject, WKURLSchemeHandler {
-    public static let scheme = "dahlia-slides"
+/// Answers `dahlia-canvas://file/<name>` with the fonts kumu measures lines with and the Tabler icons, bundled beside the
+/// Canvas page. The window and `get_meeting_canvas_image` share it, so both draw the same lines and icons.
+@MainActor public final class CanvasFileSchemeHandler: NSObject, WKURLSchemeHandler {
+    public static let scheme = "dahlia-canvas"
     static let files = [
         "NotoSansJP-400.woff2": "font/woff2", "NotoSansJP-700.woff2": "font/woff2",
-        "CascadiaMono-400.woff2": "font/woff2", "CascadiaMono-700.woff2": "font/woff2", "slides-icons.json": "application/json",
+        "CascadiaMono-400.woff2": "font/woff2", "CascadiaMono-700.woff2": "font/woff2", "canvas-icons.json": "application/json",
     ]
 
     private let directory: URL
     private var stopped: Set<ObjectIdentifier> = []
 
-    /// `directory` holds the slides page and its fonts.
+    /// `directory` holds the Canvas page and its fonts.
     public init(directory: URL) {
         self.directory = directory
     }

@@ -10,8 +10,6 @@ let sidebarViewModelLogger = AppLogger(category: "SidebarViewModel")
 @Observable
 @MainActor
 package final class SidebarViewModel {
-    package var artifactPresentation: ArtifactPresentationStore? { dbQueue.map { ArtifactPresentationStore(database: $0) } }
-
     package var workspaceReads: WorkspaceReadStore? { dbQueue.map { WorkspaceReadStore(database: $0) } }
 
     package typealias UnprocessedRecordingDiscarder = @MainActor @Sendable (any WriteDatabase, UUID, UUID) async throws -> Bool

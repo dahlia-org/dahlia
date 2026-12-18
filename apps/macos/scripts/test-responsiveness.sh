@@ -60,7 +60,6 @@ suites=(
     DahliaWebSurfaceHostTests              # cancelled document recovery cannot retire its replacement
     WebSurfacePresentationTests          # one projection frame, reload invalidates old completions
     DocumentEditorLifecycleTests         # WebContent recovery retains accepted edits and private drafts
-    SlidesSurfaceTests                    # hidden slide updates preserve the displayed DOM
     LiveCanvasReceiptTests                # attached readers see one receipt before model output
     LiveCanvasCoordinatorTests            # stopped deliveries cannot interfere with the next recording
     LiveCanvasTranscriptTests             # frozen drafts remain paged after canonical replacement

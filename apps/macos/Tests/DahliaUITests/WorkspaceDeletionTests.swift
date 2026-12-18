@@ -11,7 +11,7 @@ import DahliaStorage
     struct WorkspaceDeletionTests {
         @Test(arguments: [false, true], [false, true])
         func transferPreservesArtifactsAndTheirLinks(linked: Bool, rollsBack: Bool) async throws {
-            let fixture = try await Task.detached { try SlidesArtifactTests.Fixture() }.value
+            let fixture = try await Task.detached { try WorkspaceMeetingsFixture() }.value
             let artifactID = UUID.v7()
             let pageID = UUID.v7()
             let body = #"{"title":"Kept","body":[{"type":"text","text":"[self](#\#(TypeID.encode(pageID, as: .page)))"}]}"#

@@ -14,9 +14,9 @@ enum MCPToolCatalog {
         "inputSchema": ["type": "object", "properties": [:], "additionalProperties": false],
         "annotations": ["readOnlyHint": true],
     ]] + (allMeetingToolDefinitions + [canvasReadToolDefinition, canvasImageToolDefinition]
-        + slidesReadToolDefinitions + projectReadToolDefinitions).map(withWorkspace)
+        + projectReadToolDefinitions).map(withWorkspace)
 
-    static let writes = (meetingWriteToolDefinitions + [canvasWriteToolDefinition, slidesWriteToolDefinition]
+    static let writes = (meetingWriteToolDefinitions + [canvasWriteToolDefinition]
         + projectWriteToolDefinitions).map(withWorkspace)
 
     private static func withWorkspace(_ tool: [String: MCPValue]) -> [String: MCPValue] {

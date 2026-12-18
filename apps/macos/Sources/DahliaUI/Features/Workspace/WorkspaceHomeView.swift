@@ -2,7 +2,7 @@ import DahliaDomain
 import DahliaFoundation
 import SwiftUI
 
-/// The Workspace's landing page: the most recently updated meetings, artifacts, and projects, each linking to its list.
+/// The Workspace's landing page: the most recently updated meetings and projects, each linking to its list.
 package struct WorkspaceHomeView: View {
     package static let recentCount = 5
 
@@ -10,19 +10,13 @@ package struct WorkspaceHomeView: View {
     package let workspaceName: String
     package let workspaceID: UUID?
     package let meetingStore: WorkspaceReadStore?
-    package let artifactStore: ArtifactPresentationStore?
     package let projects: [ProjectOverviewItem]
-    package let canEdit: Bool
     package let appearanceForProject: (UUID) -> ProjectAppearance
     package let onOpenMeeting: (UUID) -> Void
     package let onOpenProject: (UUID) -> Void
     package let onShowProjects: () -> Void
-    /// Nil while the artifacts beta is off, which hides the artifacts section.
-    package let onShowArtifacts: (() -> Void)?
 
     @State private var meetings = RecentMeetingsModel()
-    @State private var artifacts = SlidesListModel()
-    @State private var pendingDeletion: SlidesListModel.Item?
 
     package var body: some View {
         ScrollView {
@@ -40,20 +34,6 @@ package struct WorkspaceHomeView: View {
                             action: { onOpenMeeting(meeting.id) }
                         )
                         Divider()
-                    }
-                }
-
-                if let onShowArtifacts {
-                    section(
-                        L10n.recentArtifacts,
-                        isEmpty: artifacts.items.isEmpty,
-                        emptyText: L10n.noArtifactsDescription,
-                        showAll: onShowArtifacts
-                    ) {
-                        ForEach(artifacts.items.prefix(Self.recentCount)) { item in
-                            ArtifactRow(item: item, canEdit: canEdit) { pendingDeletion = item }
-                            Divider()
-                        }
                     }
                 }
 
@@ -78,10 +58,6 @@ package struct WorkspaceHomeView: View {
         }
         .task(id: workspaceID) {
             meetings.show(workspaceID: workspaceID, store: meetingStore)
-            artifacts.show(workspaceID: workspaceID, store: artifactStore)
-        }
-        .artifactDeletionConfirmation($pendingDeletion) { item in
-            Task { try? await artifacts.delete(item.id) }
         }
     }
 

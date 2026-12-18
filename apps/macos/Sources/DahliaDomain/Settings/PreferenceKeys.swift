@@ -15,7 +15,6 @@ package enum PreferenceKeys {
     package static let liveSubtitleTranslationTargetLanguage = PreferenceKey<String>(AppPreferences.liveSubtitleTranslationTargetLanguageKey)
     package static let liveSubtitleOverlayEnabled = PreferenceKey<Bool>("liveSubtitleOverlayEnabled")
     package static let liveCanvasEnabled = PreferenceKey<Bool>("liveCanvasEnabled")
-    package static let artifactsBetaEnabled = PreferenceKey<Bool>("artifactsBetaEnabled")
     package static let liveSubtitleOverlaySegmentCount = PreferenceKey<Int>("liveSubtitleOverlaySegmentCount")
     package static let liveSubtitleSourceModeRawValue = PreferenceKey<String>("liveSubtitleSourceMode")
     package static let storedAutomaticScreenshotIntervalSeconds = PreferenceKey<Int>(AppPreferences.automaticScreenshotIntervalSecondsUserDefaultsKey)

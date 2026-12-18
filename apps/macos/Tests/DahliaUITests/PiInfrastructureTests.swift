@@ -11,16 +11,16 @@ import Foundation
     @MainActor
     struct PiInfrastructureTests {
         @Test
-        func builtInMCPLaunchEnablesInternalSlideSurface() {
+        func builtInMCPLaunchEnablesWrites() {
             let command = DahliaMCPBundle.command(executableURL: URL(filePath: "/tmp/dahlia-mcp"))
-            #expect(command.contains("--app-internal"))
+            #expect(command.contains("--write"))
         }
 
         @Test
         func presetSkillsAreBundledInAgentSkills() {
             let urls = PiBundle.presetSkillURLs(resources: .testApplication)
             #expect(urls.map(\.lastPathComponent) == [
-                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer", "slides",
+                "dahlia-guide", "meeting-canvas", "meeting-live-follow", "meeting-reviewer", "meeting-search", "projects-optimizer",
                 "summary-editor",
                 "skill-creator",
             ])

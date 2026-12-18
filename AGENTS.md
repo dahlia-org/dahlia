@@ -74,7 +74,7 @@ Use these terms in code, docs, and reports.
 - Build the macOS app with Swift 6.2, SwiftUI, macOS 26+, Swift 6 strict concurrency, and SwiftPM only. Do not generate an Xcode project.
 - Check [Package.swift](Package.swift) for runtime dependencies and vendored targets and [BuildTools](apps/macos/BuildTools/Package.swift) for SwiftFormat.
 - Keep Pi external to the app bundle. Follow the [Pi runtime contract](docs/spec/desktop/pi-runtime.md) for PATH discovery and opt-in managed installation with pinned, SHA-256-verified Bun.
-- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for bundled Documents, chat, Canvas, and slides assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `pnpm --filter @dahlia-ai/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
+- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for bundled Documents, chat, and Canvas assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `pnpm --filter @dahlia-ai/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
 - Telemetry is allowlist-only and best-effort. Follow [`docs/telemetry.md`](docs/telemetry.md): never send content, identifiers, paths, or free text; never wait for delivery; and never call a telemetry SDK outside its designated adapter.
 - Never destroy a released user's database. Do not modify migrations that have shipped in a release; unshipped migrations may be revised. Follow `apps/macos/Sources/DahliaStorage/AGENTS.md`.
 

@@ -373,11 +373,9 @@ public enum MeetingAccessError: Error, LocalizedError, Equatable {
     case workspaceBusy
     case workspaceRollbackFailed
     case summaryNotFound
-    case slidesRevisionConflict
     case summaryVersionConflict
     case summaryScreenshotNotFound
     case invalidSummaryUpdate(String)
-    case artifactNotFound
 
     public var errorDescription: String? {
         switch self {
@@ -433,24 +431,20 @@ public enum MeetingAccessError: Error, LocalizedError, Equatable {
             "The workspace update failed and its filesystem rollback also failed."
         case .summaryNotFound:
             "The meeting has no summary yet. Generate the summary in Dahlia before updating it."
-        case .slidesRevisionConflict:
-            "The slides changed during validation. Read them again and retry the update."
         case .summaryVersionConflict:
             "The summary changed after it was read. Call get_meetings with summary_format structured again before retrying."
         case .summaryScreenshotNotFound:
             "An image block references a screenshot that does not belong to this meeting."
         case let .invalidSummaryUpdate(message):
             message
-        case .artifactNotFound:
-            "The artifact was not found in the configured workspace."
         }
     }
 
     public var reasonCode: String {
         switch self {
-        case .workspaceNotFound, .meetingNotFound, .projectNotFound, .screenshotNotFound, .summaryNotFound, .artifactNotFound:
+        case .workspaceNotFound, .meetingNotFound, .projectNotFound, .screenshotNotFound, .summaryNotFound:
             "not_found"
-        case .projectConflict, .meetingMembershipConflict, .summaryVersionConflict, .slidesRevisionConflict:
+        case .projectConflict, .meetingMembershipConflict, .summaryVersionConflict:
             "revision_conflict"
         case .summaryScreenshotNotFound:
             "invalid_reference"

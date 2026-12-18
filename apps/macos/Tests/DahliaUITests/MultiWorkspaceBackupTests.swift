@@ -11,6 +11,50 @@ import GRDB
 
     struct MultiWorkspaceBackupTests {
         @Test
+        func migrationKeepsExistingRowsAndArtifactsFollowTheirWorkspace() throws {
+            let queue = try DatabaseQueue(configuration: AppDatabaseManager.configuration())
+            try AppDatabaseManager.migrator.migrate(queue, upTo: "v73_agentTimers")
+            let workspace = UUID.v7()
+            let meeting = UUID.v7()
+            try queue.write { db in
+                try db.execute(
+                    sql: "INSERT INTO workspaces (id, name, createdAt, lastOpenedAt) VALUES (?, 'Kept', ?, ?)",
+                    arguments: [workspace, Date.now, Date.now]
+                )
+                try MeetingRecord(
+                    id: meeting, workspaceId: workspace, projectId: nil, name: "Kept", status: .ready, duration: nil,
+                    createdAt: .now, updatedAt: .now
+                ).insert(db)
+            }
+            try AppDatabaseManager.migrator.migrate(queue)
+            let artifact = UUID.v7()
+            try queue.write { db in
+                #expect(try MeetingRecord.fetchOne(db, key: meeting)?.name == "Kept")
+                try ArtifactRecord(
+                    id: artifact, workspaceId: workspace, kind: "slides", apiVersion: "slides/v1", title: "T", header: "{}",
+                    revision: 1, createdAt: .now, updatedAt: .now
+                ).insert(db)
+                try ArtifactPageRecord(id: .v7(), artifactId: artifact, position: 0, body: "{}", revision: 1, updatedAt: .now).insert(db)
+                try MeetingArtifactRecord(meetingId: meeting, artifactId: artifact, createdAt: .now).insert(db)
+                #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
+                #expect(try AppDatabaseManager.hasExpectedCurrentSchema(db))
+                _ = try WorkspaceRecord.deleteOne(db, key: workspace)
+                #expect(try ArtifactRecord.fetchCount(db) == 0 && ArtifactPageRecord.fetchCount(db) == 0 && MeetingArtifactRecord.fetchCount(db) == 0)
+            }
+        }
+
+        @Test
+        func newWorkspaceRestoreRewritesPageLinks() throws {
+            let old = UUID.v7()
+            let new = UUID.v7()
+            let other = TypeID.encode(.v7(), as: .page)
+            let body = #"{"body":[{"text":"[a](#\#(TypeID.encode(old, as: .page))) [b](#\#(other))","type":"text"}]}"#
+            let rewritten = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [old.databaseValue: new.databaseValue])
+            #expect(rewritten.contains(TypeID.encode(new, as: .page)) && rewritten.contains(other))
+            #expect(!rewritten.contains(TypeID.encode(old, as: .page)))
+        }
+
+        @Test
         func remappingPageLinksPreservesLiteralIDsAndExternalURLs() throws {
             let original = UUID.v7()
             let replacement = UUID.v7()
@@ -26,7 +70,7 @@ import GRDB
                     .object(["type": .string("arrow"), "label": .string("**[arrow](#\(oldID))**")]),
                 ]),
             ])
-            #expect(SlidesNotation.pageLinks(in: page).sorted() == [oldID, oldID, "page_00000000000000000000000000"].sorted())
+            #expect(LegacyPageLinks.pageLinks(in: page).sorted() == [oldID, oldID, "page_00000000000000000000000000"].sorted())
             let body = try String(decoding: JSONEncoder().encode(page), as: UTF8.self)
             let remapped = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [original.databaseValue: replacement.databaseValue])
             let restored = try JSONDecoder().decode(JSONValue.self, from: Data(remapped.utf8))
@@ -45,10 +89,10 @@ import GRDB
             let unknown = "page_00000000000000000000000000"
             let body = #"{"title":"Areas","pageLayout":"image-left","areas":{"image":[{"type":"stack","items":[{"type":"text","text":"[local](#\#(oldID)) [missing](#\#(unknown))"},{"type":"code","code":"[literal](#\#(oldID))"}]}]}}"#
             let page = try JSONDecoder().decode(JSONValue.self, from: Data(body.utf8))
-            #expect(SlidesNotation.pageLinks(in: page).sorted() == [oldID, unknown].sorted())
+            #expect(LegacyPageLinks.pageLinks(in: page).sorted() == [oldID, unknown].sorted())
             let remapped = try WorkspaceBackupTransfer.remapPageLinks(body, pages: [original.databaseValue: replacement.databaseValue])
             let restored = try JSONDecoder().decode(JSONValue.self, from: Data(remapped.utf8))
-            #expect(SlidesNotation.pageLinks(in: restored).sorted() == [newID, unknown].sorted())
+            #expect(LegacyPageLinks.pageLinks(in: restored).sorted() == [newID, unknown].sorted())
             let items = try #require(restored.objectValue?["areas"]?.objectValue?["image"]?.arrayValue?.first?.objectValue?["items"]?.arrayValue)
             #expect(items[1].objectValue?["code"] == .string("[literal](#\(oldID))"))
         }

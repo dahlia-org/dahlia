@@ -1,7 +1,7 @@
 # Agent の分析ファイルと表示用の成果物
 
 対象は macOS の Agent がワーカーを通じて作る業務分析。[3層の管理境界](../../../ARCHITECTURE.md#desktop-agent-artifacts)に従う。
-既存の[ミーティング Canvas](meeting-canvas.md) と[スライド](slides.md)の保存形式は各機能の仕様に従う。
+[ミーティング Canvas](meeting-canvas.md) の保存形式は専用の仕様に従う。
 
 ## 作業先と参照範囲
 

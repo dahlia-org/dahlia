@@ -8,7 +8,7 @@
 
 既定は SQLite read-only、明示 `--write` が公開 write tool を有効にする。`--write` 単独も許可する。任意の `--workspace` / `--workspace-id` は読み書きの範囲を制限する。更新・削除先は対象 ID、新規作成先は明示的な `workspace_id` または一意の親 ID で解決する。ワークスペースをまたぐ参照と曖昧な作成先は拒否する。helper は migration や permission 変更をせず、初期化時の schema 検証でアプリ更新後の初回起動を必要とする。
 
-発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary と Calendar 参加者のスナップショット（`get_meetings` の `attendees`。予定がなければ省略し、一覧には含めない）、原文 transcript のページング、保存済み screenshot（クロップ座標があれば透過的に適用）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas`・`get_meeting_canvas_image`（描いた画像）と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。内蔵 AI 専用のスライド機能は `list_slides`・`get_slides`・`get_slides_image`（描いた画像）と、`--write` のときの `update_slides` で読み書きする（[スライド](slides.md)）。外部 MCP クライアントにはスライドの tool・専用 skill・関連 resource を公開せず、直接指定も拒否する。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
+発見は compact metadata と [summary 本文の検索](search.md)、詳細は保存済み summary と Calendar 参加者のスナップショット（`get_meetings` の `attendees`。予定がなければ省略し、一覧には含めない）、原文 transcript のページング、保存済み screenshot（クロップ座標があれば透過的に適用）を返す。保存済み取得では音声、note、翻訳、未確定 transcript と transcript 全文検索は対象外。未確定文を MCP へ公開しない。Notes（Documents）は MCP の対象外とする。会議の Canvas は `get_meeting_canvas`・`get_meeting_canvas_image`（描いた画像）と、`--write` のときの `update_meeting_canvas` で読み書きする（[ミーティング Canvas](meeting-canvas.md)）。summary schema v3 の description と meeting metadata の更新は [サマリー](summary.md) に従う。
 
 スクリーンショットの `file_path` は切り抜き前の原本、`crop_rect` は左上原点の正規化座標を示す。画像応答は切り抜き済みであり、座標を再適用しない。`mime_type` は `query_screenshots` と `get_screenshots(include_images: false)` では原本の形式、既定の画像付き応答では返却画像の形式を示す。原本のデコーダー選択には query または画像なしの metadata を使う。保存契約は [画像](../shared/sync.md#画像の-variant-と保存形式) に従う。
 
@@ -24,7 +24,6 @@
 | meeting-reviewer | 1件の会議を目的に照らして振り返り、タイムスタンプ付きで改善点を示す |
 | meeting-search | 検索パラメーター（`ical_uid`・`attendee`・Project・期間）の使い分けと検索シナリオ |
 | projects-optimizer | Project 構成、meeting assignment、description の改善と Project の分け方 |
-| slides | スライド（artifact）の書き方。kumu の skill を Dahlia の tool 向けに直したもので、ページの順と 1 ページ 1 メッセージ、部品と記法（kumu の `slides/v1`）、`get_slides_image` での見直し。内蔵 AI の書き込み可能な接続だけに配る |
 | summary-editor | 指示による訂正と、文字起こし・スクリーンショットを確認した見直し。証拠の判断基準を含む |
 
 Thread は Workspace・Project に属さず、開いている Meeting／Project は送信時の context としてだけ渡す。Workspace 切替では会話を維持する。

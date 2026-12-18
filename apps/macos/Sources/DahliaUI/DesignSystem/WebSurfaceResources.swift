@@ -9,17 +9,7 @@ package extension CanvasWebSurface {
             contentID: contentID,
             canvas: canvas,
             resourceURL: resources.url(forResource: "canvas-surface", withExtension: "html"),
-            schemeHandler: { SlidesFileSchemeHandler(directory: $0) }
-        )
-    }
-}
-
-package extension SlidesWebSurface {
-    init(resources: ResourceLocator, contentID: UUID, deck: SlidesDeck, onPage: @escaping (Int, Int) -> Void = { _, _ in }) {
-        self.init(
-            contentID: contentID, deck: deck,
-            resourceURL: resources.url(forResource: "slides-surface", withExtension: "html"),
-            schemeHandler: { SlidesFileSchemeHandler(directory: $0) }, onPage: onPage
+            schemeHandler: { CanvasFileSchemeHandler(directory: $0) }
         )
     }
 }

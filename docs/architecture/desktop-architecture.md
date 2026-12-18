@@ -16,7 +16,7 @@
 3. **リリース済みユーザーデータの保護を妥協しない**: `DahliaStorage/Migrations/Frozen/` の出荷済みマイグレーションは名前・順序・SQL 本文を完全凍結し、`eraseDatabaseOnSchemaChange = false` を保つ。親削除は清掃計画を永続化して原本を元パスに保持したまま DB commit し、commit 後だけボリューム・ファイル・親経路の同一性を確認して清掃する。
 4. **最適化は実測根拠に基づいて採否を決める**: MainActor 同期 DB/ファイル I/O や削除順序不整合のような契約違反は即修正する。一方、起動処理の後ろ倒し、設定通知の細粒度化、JSC スレッド共有、共有 Actor 分割のように T3 退行・編集直列化・再入の副作用を伴う変更は、実測で遅延要因が確認された場合だけ導入する。
 5. **単一の Composition Root と Scoped DI**: 起動・グラフ構築・サービス寿命は実行ターゲット `Dahlia`（`AppBootstrap` → `PreparedAppDatabase` → `AppContainer`）が単一所有し、画面には機能ごとの型付き Scope だけを渡す。Service Locator と機能サービスの `static let shared` は持たない。
-6. **型付き境界と局所的な状態観察**: 状態管理は `@Observable` に統一する（`ObservableObject` / `@Published` 禁止）。設定は型付き `PreferencesStore` / `PreferencesAccess`、プロセス内ドメイン通知は所有者の型付きイベント、MCP は `Codable` JSON-RPC 2.0、5 系統 WebView は共通ホスト `DahliaWebSurfaceHost` を使う。
+6. **型付き境界と局所的な状態観察**: 状態管理は `@Observable` に統一する（`ObservableObject` / `@Published` 禁止）。設定は型付き `PreferencesStore` / `PreferencesAccess`、プロセス内ドメイン通知は所有者の型付きイベント、MCP は `Codable` JSON-RPC 2.0、4 系統 WebView は共通ホスト `DahliaWebSurfaceHost` を使う。
 
 ## モジュールトポロジー
 
@@ -50,7 +50,7 @@ Layer 2: Bounded Domain & Feature Engines
   │                                BackgroundJobWorker, AI/Chat/Agent 永続 Store)
   │     depends on: DahliaDomain, DahliaProviderAccounts, DahliaStorage, DahliaFoundation, GRDB
   │     forbidden:  DahliaCapture (録音・要約の共有状態は DahliaDomain に置く)
-  └── DahliaMCPServerLib          (Codable JSON-RPC 2.0, MCP Events, Canvas/Slides 画像描画)
+  └── DahliaMCPServerLib          (Codable JSON-RPC 2.0, MCP Events, Canvas 画像描画)
         depends on: DahliaDomain, DahliaWebSupport, DahliaFoundation
         forbidden:  SwiftUI, GRDB, DahliaStorage, DahliaAI, DahliaCapture, DahliaCalendar
 
@@ -69,14 +69,14 @@ Layer 0: Shared Kernel & 共有リソースバンドル
         depends on: libwebp
 ```
 
-Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts / Calendar / AI と検索 benchmark は `SwiftUI` と `AppKit` を import しない。`DahliaMCPServerLib` の Canvas / Slides 画像レンダラーは AppKit / WebKit を使い、SwiftUI には依存しない。`Combine` は Sparkle の KVO 境界（`CheckForUpdatesViewModel.swift`）を除き全ターゲットで禁止する。
+Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts / Calendar / AI と検索 benchmark は `SwiftUI` と `AppKit` を import しない。`DahliaMCPServerLib` の Canvas 画像レンダラーは AppKit / WebKit を使い、SwiftUI には依存しない。`Combine` は Sparkle の KVO 境界（`CheckForUpdatesViewModel.swift`）を除き全ターゲットで禁止する。
 
 ### ディレクトリ配置の規則
 
 - `DahliaDomain` はトップレベルに `.swift` ファイルを直置きしない。責務に合うサブディレクトリ（`Workspaces/`, `Projects/`, `Meetings/`, `Transcripts/`, `Summary/`, `Screenshots/`, `Search/`, `Documents/`, `Access/`, `Recording/`, `Settings/`, `MCP/`, `Integration/`, `Database/`, `Backup/`）へ置く。
 - `DahliaUI` はトップレベルを `Features/`, `DesignSystem/`, `Composition/` の 3 つに限定する。横断的な `Views/`・`ViewModels/`・`Models/`・`Services/` フォルダを作らない。
-  - `Features/`: 垂直スライス（`Recording/`, `MeetingDetail/`, `Meetings/`, `SidebarSearch/`, `Chat/`, `Agents/`, `Calendar/`, `Canvas/`, `Artifacts/`, `Documents/`, `Navigation/`, `Projects/`, `Settings/`, `SetupTour/`, `Startup/`, `Summary/`, `Workspace/`）。View、表示モデル、Feature Store、UI 結合 Coordinator（`MeetingLaunchCoordinator`, `SettingsCatalog`, `SettingsUIRouter`, `MeetingDetectionService` 等）を機能の近くに置く。
-  - `DesignSystem/`: Typography、共通コントロール、Modal、および 5 系統 WebView 共通ホスト（`DahliaWebSurfaceHost`）。
+  - `Features/`: 垂直スライス（`Recording/`, `MeetingDetail/`, `Meetings/`, `SidebarSearch/`, `Chat/`, `Agents/`, `Calendar/`, `Canvas/`, `Documents/`, `Navigation/`, `Projects/`, `Settings/`, `SetupTour/`, `Startup/`, `Summary/`, `Workspace/`）。View、表示モデル、Feature Store、UI 結合 Coordinator（`MeetingLaunchCoordinator`, `SettingsCatalog`, `SettingsUIRouter`, `MeetingDetectionService` 等）を機能の近くに置く。
+  - `DesignSystem/`: Typography、共通コントロール、Modal、および 4 系統 WebView 共通ホスト（`DahliaWebSurfaceHost`）。
   - `Composition/`: 画面へ注入する型付き Scope（`RuntimePresentationScope`, `CalendarPresentationScope`, `RecordingPresentationScope`, `NavigationPresentationScope`）と機能間の配線。
 
 ## 所有権と横断パターン
@@ -116,7 +116,7 @@ Foundation / Storage / Capture / Domain / RecordingWorkflow / ProviderAccounts /
 - **Feature Store 分離**: `RecordingStore` は録音要求と停止調整に専念し、`MeetingDetailStore`, `BatchTranscriptionStore`, `SummaryWorkflowStore`, `ScreenshotCaptureStore`, `MeetingNotesStore` を構成時に独立生成して注入する。チャットは `ChatComposerState`, `ChatTimelineState`, `ChatTurnControlState`, `ChatApprovalState` と `ChatSessionController` に分離し、打鍵やストリーミング時の SwiftUI 再評価を局所化する。
 - **Scoped DI**: `AppContainer` は画面へ `RuntimePresentationScope`, `CalendarPresentationScope`, `RecordingPresentationScope`, `NavigationPresentationScope` の型付き Scope を渡す。`AppPresentation` がメイン画面、メニューバー、独立ウィンドウごとに必要な設定と機能を SwiftUI の環境に渡す。画面はアプリ全体のサービス一覧を参照しない。設定モーダルは `SettingsModalDestination` の値で保持し、window navigation に `AnyView` を置かない。
 - **カレンダー更新**: Google と Apple の各 Store はそれぞれ `CalendarRefresh` を持つ。通常の更新は進行中の処理を共有し、取得済みの予定があれば完了を待たない。強制更新は前の処理をキャンセルし、認証状態と結果を反映できる世代の判定は各 Store が担う。
-- **5 系統 WebView 共通ホスト**: Transcript / Chat / Notes / Canvas / Slides は `DahliaUI/DesignSystem/DahliaWebSurfaceHost` が非永続構成・外観・受信元検証・watchdog・後始末・復帰タスクを共有し、受信メッセージは `WebSurfaceMessage` が検証する。Notes は受理済み編集をネイティブへ即時渡し、WebContent 終了時も保存してから再構築する。ローカルファイル scheme adapter は `DahliaWebSupport` で UI と MCP が共有する。
+- **4 系統 WebView 共通ホスト**: Transcript / Chat / Notes / Canvas は `DahliaUI/DesignSystem/DahliaWebSurfaceHost` が非永続構成・外観・受信元検証・watchdog・後始末・復帰タスクを共有し、受信メッセージは `WebSurfaceMessage` が検証する。Notes は受理済み編集をネイティブへ即時渡し、WebContent 終了時も保存してから再構築する。ローカルファイル scheme adapter は `DahliaWebSupport` で UI と MCP が共有する。
 - **非 UI からの認証提示**: `DahliaProviderAccounts` と `DahliaCalendar` は AppKit を import せず、ブラウザ認証ウィンドウの提示・復帰を Foundation の `AuthenticationWindowPresenting` 経由で UI の `NativeAuthenticationWindow` に委譲する。Apple Calendar の色変換は CoreGraphics を使う。
 
 ### AI・録音・MCP・Broker の境界

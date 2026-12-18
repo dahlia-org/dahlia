@@ -10,8 +10,6 @@ package enum DetailTab: String, CaseIterable, Identifiable {
     case transcript
     /// Always shown; a meeting without a Canvas offers to ask chat to draw one.
     case canvas
-    /// The artifacts linked to the meeting.
-    case artifacts
 
     package var id: String { rawValue }
 
@@ -22,7 +20,6 @@ package enum DetailTab: String, CaseIterable, Identifiable {
         case .screenshots: L10n.screenshots
         case .transcript: L10n.transcript
         case .canvas: L10n.canvas
-        case .artifacts: L10n.artifacts
         }
     }
 }
@@ -46,8 +43,6 @@ package struct ControlPanelView: View {
     @Environment(AppSettings.self) private var appSettings
     @State var canvasModel = MeetingCanvasModel()
     @State private var isConfirmingCanvasDeletion = false
-    @State var meetingSlides = SlidesListModel()
-    @State var pendingArtifactDeletion: SlidesListModel.Item?
     @State var isCanvasOpenHovered = false
     @Preference(UIPreferenceKeys.screenshotMinimumWidth) private var screenshotMinimumWidth = ScreenshotGridSizing.defaultMinimumWidth
     @State private var notesEditorError = ""
@@ -77,8 +72,6 @@ package struct ControlPanelView: View {
                 screenshotsTabContent
             case .canvas:
                 canvasTabContent
-            case .artifacts:
-                artifactsTabContent
             case .summary where !viewModel.summaries.hasCurrentMeetingSummary:
                 EmptyMeetingTab(pageHeader: pageHeader, title: L10n.summary, systemImage: "list.bullet.clipboard", message: L10n.noSummaryYet)
             default:
@@ -129,11 +122,6 @@ package struct ControlPanelView: View {
         }
         .task(id: viewModel.details.currentMeetingId) {
             canvasModel.show(meetingID: viewModel.details.currentMeetingId, store: viewModel.details.canvasPresentation)
-            meetingSlides.show(
-                workspaceID: viewModel.details.currentMeetingId.flatMap { _ in sidebarViewModel.currentWorkspace?.id },
-                meetingID: viewModel.details.currentMeetingId,
-                store: viewModel.details.artifactPresentation
-            )
         }
         .confirmationDialog(L10n.deleteCanvasConfirmation, isPresented: $isConfirmingCanvasDeletion, titleVisibility: .visible) {
             Button(L10n.delete, role: .destructive) {

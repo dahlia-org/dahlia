@@ -10,6 +10,5 @@ package enum UIPreferenceKeys {
     package static let chatContinueAfterRestart = PreferenceKey<Bool>(AppPreferences.chatContinueAfterRestartUserDefaultsKey)
     package static let liveSubtitleOverlayEnabled = PreferenceKey<Bool>("liveSubtitleOverlayEnabled")
     package static let liveCanvasEnabled = PreferenceKey<Bool>("liveCanvasEnabled")
-    package static let artifactsBetaEnabled = PreferenceKey<Bool>("artifactsBetaEnabled")
     package static let screenshotMinimumWidth = PreferenceKey<Double>("screenshotMinimumWidth")
 }

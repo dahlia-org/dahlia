@@ -18,7 +18,6 @@ do {
 let configuredAccountScope = options.accountScope
 let configuredWorkspaceID = options.workspaceID
 let configuredAllowsWrites = options.allowsWrites
-let configuredIsAppInternal = options.isAppInternal
 let configuredTelemetryOrigin = options.telemetryOrigin
 let usageTelemetryClient: MCPUsageTelemetryClient? = if configuredTelemetryOrigin != nil {
     MCPUsageTelemetryClient()
@@ -34,17 +33,15 @@ runMCPStandardIOWorker {
             let store = try MeetingAccessStore(workspaceID: workspaceID, allowsWrites: configuredAllowsWrites)
             server = DahliaMCPServer(
                 store: store,
-                isAppInternal: configuredIsAppInternal,
                 telemetryOrigin: configuredTelemetryOrigin,
                 usageTelemetryReporter: { event in usageTelemetryClient?.record(event) }
             )
         } else {
             server = try DahliaMCPServer(
-                accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites, isAppInternal: configuredIsAppInternal
+                accountScope: configuredAccountScope, allowsWrites: configuredAllowsWrites
             )
         }
         server.canvasPageURL = MCPApplicationResources.locator.url(forResource: "canvas-surface", withExtension: "html")
-        server.slidesPageURL = MCPApplicationResources.locator.url(forResource: "slides-surface", withExtension: "html")
         while let line = readLine() {
             if let response = server.handleLine(line) { server.emit(response) }
         }

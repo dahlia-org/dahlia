@@ -25,7 +25,7 @@ package struct CanvasWebSurface: NSViewRepresentable {
     package func makeNSView(context: Context) -> WKWebView {
         let configuration = context.coordinator.host.configuration(handler: context.coordinator)
         if let directory = resourceURL?.deletingLastPathComponent() {
-            configuration.setURLSchemeHandler(schemeHandler(directory), forURLScheme: "dahlia-slides")
+            configuration.setURLSchemeHandler(schemeHandler(directory), forURLScheme: "dahlia-canvas")
         }
         let view = WKWebView(frame: .zero, configuration: configuration)
         context.coordinator.host.configure(view, navigation: context.coordinator)

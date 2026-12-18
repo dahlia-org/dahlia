@@ -65,7 +65,6 @@ package extension ContentView {
                                 onOpenProject: openProjectDetail,
                                 onOpenMeeting: openProjectMeeting,
                                 onShowProjectCatalog: showProjectCatalog,
-                                onShowArtifacts: { showWorkspacePage(.artifacts) },
                                 onEditProject: presentProjectEditor,
                                 onRequestProjectDeletion: { projectPendingDeletion = $0 }
                             )
