@@ -44,7 +44,7 @@ import DahliaStorage
             }
 
             /// A call to one of the ordinary thread tools (`thread_start` and the rest), which Pi bridges by name.
-            private func threadCall(_ method: String, _ args: [String: JSONValue]) -> JSONValue {
+            func threadCall(_ method: String, _ args: [String: JSONValue]) -> JSONValue {
                 .object(["bridge": .string(method), "args": .object(args)])
             }
 
@@ -126,7 +126,7 @@ import DahliaStorage
             }
 
             /// The bridge replies Dahlia sent, decoded, and the prompts it sent.
-            private func answers(_ replies: CommandLog) -> [JSONValue] {
+            func answers(_ replies: CommandLog) -> [JSONValue] {
                 replies.all.compactMap { reply in
                     reply.objectValue?["value"]?.stringValue.flatMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
                 }

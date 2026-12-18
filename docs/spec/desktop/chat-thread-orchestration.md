@@ -110,7 +110,7 @@ transcript は録音中の会議の確定文とスクリーンショットをチ
 
 ## 操作境界
 
-この Mac のすべての Thread を対象とし、Workspace をまたぐ一覧・参照・実行を許可する。Workspace 切替では実行を継続する。
+この Mac のすべての Thread を対象とし、Workspace をまたぐ一覧・参照・実行を許可する。Workspace 切替では実行を継続する。Workspace 設定のある Agent の Task は手動で再開しても、同じ Agent 配下の Task とその子以外には作業を渡せない。独立した Thread の作成も拒否する。
 
 Private Web の Server AI、Local MCP、Server MCP は対象外とする。
 

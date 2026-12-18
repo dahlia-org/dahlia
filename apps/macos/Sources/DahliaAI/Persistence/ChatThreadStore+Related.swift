@@ -67,21 +67,32 @@ package extension ChatThreadStore {
         }
     }
 
+    internal func validateWorkerTarget(_ target: String, requesterID: String) throws {
+        try dbQueue.read { try Self.validateWorkerTarget(target, requesterID: requesterID, in: $0) }
+    }
+
+    /// A manually resumed Task still belongs to its agent through agent_tasks, even with no requester on its current run.
+    internal static func validateWorkerTarget(_ target: String, requesterID: String, in db: Database) throws {
+        if let id = try ChatThreadRecord.fetchOne(db, key: requesterID)?.agentID {
+            guard let agent = try AgentRecord.fetchOne(db, key: id), agent.threadID == requesterID else { throw CancellationError() }
+            guard agent.settings.workspaceScope != nil else { return }
+            guard try Bool.fetchOne(db, sql: """
+            SELECT EXISTS(SELECT 1 FROM agent_tasks WHERE agentID=? AND threadID=?
+                UNION ALL SELECT 1 FROM chat_threads WHERE agentID=? AND id=? AND parentThreadID=?)
+            """, arguments: [id, target, id, target, requesterID]) == true
+            else { throw AgentInboxService.Failure(message: L10n.agentWorkerScope) }
+        } else if let owner = try AgentDirectoryStore.workerAgent(requesterID, in: db)?.scopedWorker,
+                  try AgentDirectoryStore.workerAgent(target, in: db)?.scopedWorker != owner {
+            throw AgentInboxService.Failure(message: L10n.agentWorkerScope)
+        }
+    }
+
     func enqueueWorkerRun(
         _ run: ChatRunRecord, requesterID: String, handoff: AgentTaskHandoff? = nil
     ) throws -> ChatRunRecord {
         try enqueueRun(run) { db in
             try handoff?.apply(threadID: run.threadID, in: db)
-            if let id = try ChatThreadRecord.fetchOne(db, key: requesterID)?.agentID {
-                guard let agent = try AgentRecord.fetchOne(db, key: id), agent.threadID == requesterID else { throw CancellationError() }
-                if agent.settings.workspaceScope != nil {
-                    guard try Bool.fetchOne(db, sql: """
-                    SELECT EXISTS(SELECT 1 FROM agent_tasks WHERE agentID=? AND threadID=?
-                        UNION ALL SELECT 1 FROM chat_threads WHERE agentID=? AND id=? AND parentThreadID=?)
-                    """, arguments: [id, run.threadID, id, run.threadID, requesterID]) == true
-                    else { throw AgentInboxService.Failure(message: L10n.agentWorkerScope) }
-                }
-            }
+            try Self.validateWorkerTarget(run.threadID, requesterID: requesterID, in: db)
             // Resolve the policy after the handoff creates its Task, in the same transaction.
             if let worker = try AgentDirectoryStore.workerApprovalMethod(requester: requesterID, thread: run.threadID, in: db) {
                 try db.execute(sql: "UPDATE chat_runs SET approvalMethod=? WHERE id=?", arguments: [worker.rawValue, run.id])

@@ -416,7 +416,8 @@ use Workspaces/<folder>/ under the configured chat working folder (default ~/Dah
 uses Workspaces/__all__/ and covers every Workspace. Workers of new agents do not inherit extra chat file grants.
 Check the selection in the agent settings. Create a new agent to change it. Older agents without this setting
 keep their original working folder. External connectors have separate permissions.
-Agents with a Workspace setting can send more work only to their own tasks or helpers. Finish or stop pending
+Agents with a Workspace setting can send more work only to their own tasks or helpers. This also applies
+when you resume a task yourself. A resumed task cannot launch an independent chat. Finish or stop pending
 and active worker runs before deleting the agent. Deletion stops automatic result notifications to those tasks.
 Afterwards those task threads use ordinary chat settings.
 Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers

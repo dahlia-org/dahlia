@@ -24,6 +24,30 @@ import DahliaUI
             #expect(agent.settings.intakeModel == "intake" && agent.settings.intakeEffort == "low")
         }
 
+        @Test func manualTaskCannotLaunchOrSendOutsideItsAgent() async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let store = ChatThreadStore(dbQueue: db)
+            let target = UUID.v7().uuidString
+            try store.createThread(ChatThreadRecord(id: target, accountID: AppAccount.key, title: "Ordinary", createdAt: .now, updatedAt: .now))
+            let replies = CommandLog()
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [.interactive: [
+                threadCall("thread_launch", ["title": .string("Launch"), "message": .string("Work")]),
+                threadCall("thread_launch", ["title": .string("Idle")]),
+                threadCall("thread_send", ["thread_id": .string(target), "message": .string("Work"), "client_request_id": .string("send")]),
+            ]], replies: replies, holdsLaunched: false)
+            defer { cleanUp(fixture) }
+            try AgentDirectoryStore(database: db).updateSettings(fixture.agentID) { $0.workspaceScope = .all }
+            let task = try await fixture.service.startThread(model: nil, effort: "medium").id
+            try fixture.inbox.openTask(threadID: task, title: "Task", instructions: "Work", eventIDs: [])
+            let handle = try await fixture.service.beginTurn(
+                threadID: task, inputs: [.text("Continue")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            for try await _ in handle.events {}
+            #expect(answers(replies).count { $0.objectValue?["error"]?.stringValue == L10n.agentWorkerScope } == 3)
+            #expect(try store.latestRun(threadID: target) == nil)
+            #expect(try await db.read { try ChatThreadRecord.fetchCount($0) } == 2)
+        }
+
         @Test func scopedWorkersKeepTheirOwnerUntilIdleAndReopenAsOrdinaryChats() async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
@@ -60,7 +84,7 @@ import DahliaUI
             try store.setRunStatus(queued.id, status: "completed")
             var request = run(child)
             request.requestedByThreadID = thread
-            let nested = try store.enqueueRun(request)
+            let nested = try store.enqueueWorkerRun(request, requesterID: thread)
             await #expect(throws: AgentInboxService.Failure.self) { try await fixture.service.orchestrator.deleteAgent(fixture.agentID) }
             try store.setRunStatus(nested.id, status: "completed")
             let pending = try store.undeliveredRuns(requesterID: thread)

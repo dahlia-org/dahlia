@@ -36,6 +36,7 @@ package extension ChatThreadStore {
         try dbQueue.write { db in
             try ChatThreadLaunchRecord(requesterID: requesterID, rootRunID: rootRunID, requestID: clientRequestID, threadID: threadID).insert(db)
             try handoff?.apply(threadID: threadID, in: db)
+            try Self.validateWorkerTarget(threadID, requesterID: requesterID, in: db)
         }
     }
 

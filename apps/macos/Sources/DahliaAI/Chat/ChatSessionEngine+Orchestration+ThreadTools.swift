@@ -179,6 +179,7 @@ extension ChatSessionEngine {
             guard let turn = ownedTurn else {
                 throw PiRuntimeError.rpcError(code: nil, message: "Only a running run you requested can be steered; use queue")
             }
+            try history().validateWorkerTarget(targetID, requesterID: caller.id)
             steeredRequests[steerKey] = turn.run
             if let traceparent = Self.traceparent(args) { traceLinks[targetID, default: []].append(traceparent) }
             do {
