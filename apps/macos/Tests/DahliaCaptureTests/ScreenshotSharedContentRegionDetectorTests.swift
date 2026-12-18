@@ -265,18 +265,19 @@ import Foundation
             }
         }
 
-        @Test(arguments: [true, false])
-        func inverseTitleDoesNotGetCropped(_ atTop: Bool) async throws {
+        @Test(arguments: [true, false], [8, 20])
+        func inverseTitleDoesNotGetCropped(_ atTop: Bool, padding: Int) async throws {
             let page = CGRect(x: 0, y: 0, width: 640, height: 360)
             let image = try makeImage(width: 640, height: 360, sharedContentRect: page) { context in
                 context.setFillColor(CGColor(gray: 0.5, alpha: 1))
                 context.fill(CGRect(x: 128, y: 54, width: 384, height: 216))
-                let y = atTop ? 328 : 0
+                let bandHeight = 24 + padding
+                let y = atTop ? 360 - bandHeight : 0
                 context.setFillColor(CGColor(gray: 0.1, alpha: 1))
-                context.fill(CGRect(x: 0, y: y, width: 640, height: 32))
+                context.fill(CGRect(x: 0, y: y, width: 640, height: bandHeight))
                 context.setFillColor(CGColor(gray: 0.98, alpha: 1))
                 for x in stride(from: 32, to: 220, by: 10) {
-                    context.fill(CGRect(x: x, y: y + 8, width: 4, height: 16))
+                    context.fill(CGRect(x: x, y: atTop ? y + padding : 8, width: 4, height: 16))
                 }
             }
             let processor = AutomaticScreenshotFrameProcessor()

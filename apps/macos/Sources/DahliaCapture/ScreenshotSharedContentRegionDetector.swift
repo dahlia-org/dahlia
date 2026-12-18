@@ -233,22 +233,15 @@ enum ScreenshotSharedContentRegionDetector {
     private struct InverseTitle {
         private var textRows = 0
         private var paperRows = 0
-        private var lastText: Int?
-        private var lastPaper: Int?
-        private(set) var found = false
+        private var hasText = false
+        private var hasPaper = false
+        var found: Bool { hasText && hasPaper }
 
-        mutating func observe(row: Int, paper: Bool, text: Bool) {
-            // At 320 × 180 allow up to eight rows of padding on either side of the title.
+        mutating func observe(paper: Bool, text: Bool) {
             textRows = text ? textRows + 1 : 0
             paperRows = paper ? paperRows + 1 : 0
-            if textRows >= 2 {
-                lastText = row
-                if let lastPaper, row - textRows - lastPaper <= 8 { found = true }
-            }
-            if paperRows >= 5 {
-                lastPaper = row
-                if let lastText, row - paperRows - lastText <= 8 { found = true }
-            }
+            if textRows >= 2 { hasText = true }
+            if paperRows >= 5 { hasPaper = true }
         }
     }
 
@@ -285,7 +278,7 @@ enum ScreenshotSharedContentRegionDetector {
                         if line[x - 1] < 160, line[x] > 220 { strokes += 1 }
                     }
                 }
-                inverseTitle.observe(row: y, paper: light * 2 >= columns.count, text: dark * 2 > columns.count && strokes >= 3)
+                inverseTitle.observe(paper: light * 2 >= columns.count, text: dark * 2 > columns.count && strokes >= 3)
                 if light * 2 >= columns.count {
                     first = min(first, y)
                     last = y
