@@ -11,6 +11,7 @@ package final class PermissionGuideModel {
     var visibleGuide: AppPermission?
 
     private var refreshGeneration = 0
+    private var polledDuringRefresh: Set<AppPermission> = []
     private let provider: any AppPermissionProviding
     private let settingsOpener: any SystemSettingsOpening
 
@@ -31,11 +32,12 @@ package final class PermissionGuideModel {
         guard requestingPermission == nil else { return }
         refreshGeneration += 1
         let generation = refreshGeneration
+        polledDuringRefresh.removeAll()
         let permissions = AppPermission.allCases.filter { $0 != .systemAudio } + [.systemAudio]
         for permission in permissions {
             let status = await provider.status(for: permission)
             guard generation == refreshGeneration, !Task.isCancelled else { return }
-            statuses[permission] = status
+            if !polledDuringRefresh.contains(permission) { statuses[permission] = status }
         }
     }
 
@@ -71,7 +73,7 @@ package final class PermissionGuideModel {
         let generation = refreshGeneration
         let status = await provider.status(for: permission)
         guard !Task.isCancelled, guidedPermission == permission, generation == refreshGeneration else { return .dismiss }
-        refreshGeneration += 1
+        polledDuringRefresh.insert(permission)
         let previous = self.status(for: permission)
         statuses[permission] = status
         if status == .restricted { return .dismiss }

@@ -26,15 +26,9 @@ package struct PermissionSettingsView: View {
     }
 
     package var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if showsDescription {
-                    Text(L10n.permissionGuideDescription)
-                        .foregroundStyle(DahliaDesign.secondaryTextColor)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 4)
-                }
-                ForEach(permissions) { permission in
+        Form {
+            ForEach(permissions) { permission in
+                Section {
                     PermissionSettingsRow(
                         permission: permission,
                         status: model.status(for: permission),
@@ -49,12 +43,16 @@ package struct PermissionSettingsView: View {
                             await model.performPrimaryAction(for: permission)
                         }
                     }
+                } header: {
+                    if showsDescription, permission == permissions.first {
+                        Text(L10n.permissionGuideDescription)
+                            .font(.dahliaBody)
+                            .foregroundStyle(DahliaDesign.secondaryTextColor)
+                    }
                 }
             }
-            .frame(maxWidth: 700)
-            .padding(20)
-            .frame(maxWidth: .infinity)
         }
+        .formStyle(.grouped)
         .font(.dahliaBody)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -73,27 +71,22 @@ package struct PermissionSettingsView: View {
 }
 
 extension View {
-    func permissionCard(isLifted: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: DahliaDesign.Card.regularCornerRadius)
-        return padding(14)
-            .foregroundStyle(DahliaDesign.primaryTextColor)
-            .background(Color(nsColor: .windowBackgroundColor), in: shape)
-            .opacity(isLifted ? 0 : 1)
+    func permissionGuidePlaceholder(isLifted: Bool) -> some View {
+        opacity(isLifted ? 0 : 1)
             .disabled(isLifted)
             .accessibilityHidden(isLifted)
             .overlay {
                 if isLifted {
-                    Text(PermissionGuideL10n.completeInSettings)
-                        .font(.dahliaHeadline)
-                        .foregroundStyle(DahliaDesign.secondaryTextColor)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 14)
+                    RoundedRectangle(cornerRadius: DahliaDesign.Card.compactCornerRadius)
+                        .strokeBorder(DahliaDesign.primaryTextColor.opacity(0.34), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .overlay {
+                            Text(L10n.permissionGuideCompleteInSettings)
+                                .font(.dahliaHeadline)
+                                .foregroundStyle(DahliaDesign.secondaryTextColor)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 14)
+                        }
                 }
-                shape.strokeBorder(
-                    DahliaDesign.primaryTextColor.opacity(isLifted ? 0.34 : 0.2),
-                    style: StrokeStyle(lineWidth: isLifted ? 1.5 : 1, dash: isLifted ? [5, 4] : [])
-                )
-                .allowsHitTesting(false)
             }
             .animation(.easeInOut(duration: 0.16), value: isLifted)
     }
@@ -111,31 +104,34 @@ private struct PermissionSettingsRow: View {
     @State private var rowFrame = CGRect.zero
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: permission.systemImage)
-                .font(.dahliaTitle)
-                .frame(width: 32)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(permission.title)
-                        .font(prominentLabel ? .dahliaTitle2.bold() : .dahliaHeadline)
-                    if showsHelp, !helpText.isEmpty {
-                        SettingsInfoButton(help: helpText)
-                    }
-                }
-                Text(permission.description)
-                    .font(prominentLabel ? .dahliaBody : .dahliaSecondary)
-                    .foregroundStyle(DahliaDesign.secondaryTextColor)
-                Label(status.label, systemImage: status.systemImage)
-                    .font(.dahliaSecondary)
-                    .foregroundStyle(statusColor)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        LabeledContent {
             actionButton
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(permission.title)
+                            .font(prominentLabel ? .dahliaTitle2.bold() : .dahliaHeadline)
+                        if showsHelp, !helpText.isEmpty {
+                            SettingsInfoButton(help: helpText)
+                        }
+                    }
+                    Text(permission.description)
+                        .font(prominentLabel ? .dahliaBody : .dahliaSecondary)
+                        .foregroundStyle(DahliaDesign.secondaryTextColor)
+                    Label(status.label, systemImage: status.systemImage)
+                        .font(.dahliaSecondary)
+                        .foregroundStyle(statusColor)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: permission.systemImage)
+                    .font(.dahliaTitle)
+                    .dahliaFixedSymbol()
+            }
         }
-        .permissionCard(isLifted: isLifted)
+        .padding(.vertical, 6)
+        .permissionGuidePlaceholder(isLifted: isLifted)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rowFrame = $0 }
     }
 

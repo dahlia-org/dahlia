@@ -566,7 +566,8 @@ System Settings after granting or revoking access, finish any recording, then qu
 opens System Settings. macOS also requests permission when system audio recording starts.
 
 In Settings > Permissions, use the info button beside a permission for details. When you open System Settings
-to grant access from Setup or Settings, the dashed card prompts you to finish in System Settings.
+from Setup or Settings, a dashed outline marks the permission while the guide is visible. If there is no room
+around the System Settings window, use its controls directly.
 Drag the app from the guide to **System Audio Recording Only** for meeting audio, or to **Screen & System
 Audio Recording** for screenshots. If Dahlia is listed, enable the existing entry. For Microphone, turn on
 Dahlia. For Apple Calendar, choose full access. Close the guide with × to continue manually.

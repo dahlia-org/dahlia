@@ -4,8 +4,8 @@ import SwiftUI
 
 @MainActor
 enum PermissionGuidePanel {
-    static func makePanel(_ permission: AppPermission, dismiss: @escaping () -> Void) -> NSPanel {
-        let content = NSHostingView(rootView: PermissionGuideContent(permission: permission, dismiss: dismiss))
+    static func makePanel(_ permission: AppPermission, width: CGFloat = 410, dismiss: @escaping () -> Void) -> NSPanel {
+        let content = NSHostingView(rootView: PermissionGuideContent(permission: permission, dismiss: dismiss).frame(width: width))
         let panel = NSPanel(
             contentRect: CGRect(origin: .zero, size: content.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -23,7 +23,8 @@ enum PermissionGuidePanel {
     }
 
     static func present(_ permission: AppPermission, from source: CGPoint?, model: PermissionGuideModel) async {
-        let panel = makePanel(permission) { model.guidedPermission = nil }
+        let dismiss = { model.guidedPermission = nil }
+        var panel = makePanel(permission, dismiss: dismiss)
         defer {
             panel.orderOut(nil)
             if model.visibleGuide == permission { model.visibleGuide = nil }
@@ -40,7 +41,12 @@ enum PermissionGuidePanel {
                 guard !Task.isCancelled, workspace.frontmostApplication == app else { return }
                 let window = CGRect(x: bounds.minX, y: primary.frame.maxY - bounds.maxY, width: bounds.width, height: bounds.height)
                 let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.midX, y: window.midY)) } ?? primary
-                let origin = origin(window: window, visible: screen.visibleFrame, size: panel.frame.size)
+                let visible = screen.visibleFrame
+                if panel.frame.width > 260, origin(window: window, visible: visible, size: panel.frame.size) == nil {
+                    panel.orderOut(nil)
+                    panel = makePanel(permission, width: 260, dismiss: dismiss)
+                }
+                guard let origin = origin(window: window, visible: visible, size: panel.frame.size) else { return }
                 if !panel.isVisible {
                     let start = source.flatMap { screen.visibleFrame.contains($0) ? $0 : nil }
                     model.visibleGuide = permission
@@ -101,22 +107,15 @@ enum PermissionGuidePanel {
         return nil
     }
 
-    static func origin(window: CGRect, visible: CGRect, size: CGSize) -> CGPoint {
-        let x = window.maxX - size.width - 10
-        let y = window.minY - size.height - 8
-        if y < visible.minY {
-            let sideY = max(visible.minY, min(window.minY, visible.maxY - size.height))
-            if window.maxX + 8 + size.width <= visible.maxX {
-                return CGPoint(x: window.maxX + 8, y: sideY)
-            }
-            if window.minX - 8 - size.width >= visible.minX {
-                return CGPoint(x: window.minX - 8 - size.width, y: sideY)
-            }
-        }
-        return CGPoint(
-            x: max(visible.minX, min(x, visible.maxX - size.width)),
-            y: max(visible.minY, min(y, visible.maxY - size.height))
-        )
+    static func origin(window: CGRect, visible: CGRect, size: CGSize) -> CGPoint? {
+        let x = max(visible.minX, min(window.maxX - size.width - 10, visible.maxX - size.width))
+        let y = max(visible.minY, min(window.minY, visible.maxY - size.height))
+        return [
+            CGPoint(x: x, y: window.minY - size.height - 8),
+            CGPoint(x: window.maxX + 8, y: y),
+            CGPoint(x: window.minX - 8 - size.width, y: y),
+            CGPoint(x: x, y: window.maxY + 8),
+        ].first { visible.contains(CGRect(origin: $0, size: size)) }
     }
 }
 
@@ -165,8 +164,14 @@ private struct PermissionGuideContent: View {
                 .accessibilityHint(title)
             }
         }
-        .permissionCard()
-        .frame(width: 410)
+        .padding(14)
+        .foregroundStyle(DahliaDesign.primaryTextColor)
+        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: DahliaDesign.Card.regularCornerRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: DahliaDesign.Card.regularCornerRadius)
+                .strokeBorder(DahliaDesign.primaryTextColor.opacity(0.2))
+                .allowsHitTesting(false)
+        }
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -174,17 +179,17 @@ private struct PermissionGuideContent: View {
 
     private var title: String {
         switch permission {
-        case .systemAudio: PermissionGuideL10n.dragAudio
-        case .screenRecording: PermissionGuideL10n.dragScreen
+        case .systemAudio: L10n.permissionGuideDragAudio
+        case .screenRecording: L10n.permissionGuideDragScreen
         case .microphone, .calendar: permission.title
         }
     }
 
     private var detail: String {
         switch permission {
-        case .systemAudio, .screenRecording: PermissionGuideL10n.alternative
-        case .microphone: PermissionGuideL10n.enable
-        case .calendar: PermissionGuideL10n.calendar
+        case .systemAudio, .screenRecording: L10n.permissionGuideAlternative
+        case .microphone: L10n.permissionGuideEnable
+        case .calendar: L10n.permissionGuideCalendar
         }
     }
 }
