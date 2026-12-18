@@ -60,10 +60,8 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
         }
     }
 
-    /// macOS does not provide a non-intrusive API to prompt for System Audio Recording outside capture start,
-    /// so the Permissions screen routes directly to System Settings.
     package var opensSystemSettingsDirectly: Bool {
-        self == .systemAudio
+        self == .systemAudio || self == .screenRecording
     }
 }
 
@@ -111,14 +109,7 @@ package extension AppPermission {
         case .notDetermined, .granted:
             nil
         case .requiresReview:
-            switch self {
-            case .systemAudio:
-                L10n.systemAudioPermissionReviewGuidance
-            case .screenRecording:
-                L10n.screenCapturePermissionReviewGuidance
-            case .microphone, .calendar:
-                nil
-            }
+            self == .systemAudio ? L10n.systemAudioPermissionReviewGuidance : nil
         case .denied:
             switch self {
             case .systemAudio:

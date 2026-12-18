@@ -28,20 +28,15 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
     private let calendarPermissionRequester: any CalendarPermissionRequesting
     private let preflightSystemAudio: @Sendable () -> AppPermissionStatus
     private let preflightScreenCapture: @Sendable () -> Bool
-    private let requestScreenCapture: () -> Bool
-    private var screenCaptureDeniedInSession = false
-    private var screenCaptureGeneration = 0
 
     package init(
         calendarPermissionRequester: any CalendarPermissionRequesting = EventKitCalendarPermissionRequester(),
         preflightSystemAudio: @escaping @Sendable () -> AppPermissionStatus = SystemAudioPermissionPreflight.readStatus,
-        preflightScreenCapture: @escaping @Sendable () -> Bool = CGPreflightScreenCaptureAccess,
-        requestScreenCapture: @escaping () -> Bool = CGRequestScreenCaptureAccess
+        preflightScreenCapture: @escaping @Sendable () -> Bool = CGPreflightScreenCaptureAccess
     ) {
         self.calendarPermissionRequester = calendarPermissionRequester
         self.preflightSystemAudio = preflightSystemAudio
         self.preflightScreenCapture = preflightScreenCapture
-        self.requestScreenCapture = requestScreenCapture
     }
 
     package func status(for permission: AppPermission) async -> AppPermissionStatus {
@@ -49,7 +44,7 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
         case .systemAudio:
             await Self.read(preflightSystemAudio)
         case .screenRecording:
-            await screenCaptureStatus()
+            await Self.read(preflightScreenCapture) ? .granted : .denied
         case .microphone:
             await Self.microphoneStatus()
         case .calendar:
@@ -59,13 +54,8 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
 
     package func request(_ permission: AppPermission) async -> AppPermissionStatus {
         switch permission {
-        case .systemAudio:
-            return await Self.read(preflightSystemAudio)
-        case .screenRecording:
-            let granted = requestScreenCapture()
-            screenCaptureGeneration += 1
-            screenCaptureDeniedInSession = !granted
-            return granted ? .granted : .denied
+        case .systemAudio, .screenRecording:
+            return await status(for: permission)
         case .microphone:
             if await Self.microphoneStatus() == .notDetermined {
                 _ = await AVCaptureDevice.requestAccess(for: .audio)
@@ -82,19 +72,6 @@ package final class SystemAppPermissionProvider: AppPermissionProviding {
     @concurrent
     private static func read<T: Sendable>(_ preflight: @Sendable () -> T) async -> T {
         preflight()
-    }
-
-    private func screenCaptureStatus() async -> AppPermissionStatus {
-        screenCaptureGeneration += 1
-        let generation = screenCaptureGeneration
-        if await Self.read(preflightScreenCapture) {
-            guard generation == screenCaptureGeneration, !Task.isCancelled else { return .granted }
-            screenCaptureDeniedInSession = false
-            return .granted
-        }
-        // CoreGraphics exposes only a Boolean preflight result, so a false value
-        // cannot reliably distinguish an initial request from a previous denial.
-        return screenCaptureDeniedInSession ? .denied : .requiresReview
     }
 
     @concurrent

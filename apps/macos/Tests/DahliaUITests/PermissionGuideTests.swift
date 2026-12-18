@@ -46,22 +46,22 @@ import Foundation
             #expect(model.status(for: .microphone) == .granted)
         }
 
-        @Test
-        func systemAudioOpensSystemSettingsDirectlyWithoutPrompting() async {
-            let provider = StubAppPermissionProvider(statuses: [.systemAudio: .notDetermined])
+        @Test(arguments: [AppPermission.systemAudio, .screenRecording])
+        func capturePermissionsOpenSystemSettingsDirectlyWithoutPrompting(permission: AppPermission) async {
+            let provider = StubAppPermissionProvider(statuses: [permission: permission == .systemAudio ? .notDetermined : .denied])
             let opener = StubSystemSettingsOpener()
             let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
 
-            await model.performPrimaryAction(for: .systemAudio)
+            await model.performPrimaryAction(for: permission)
 
             #expect(provider.permissionRequests.isEmpty)
-            #expect(opener.openedPermissions == [.systemAudio])
-            #expect(model.guidedPermission == .systemAudio)
-            #expect(await model.checkGuide(.systemAudio) == .wait)
-            provider.statuses[.systemAudio] = .granted
-            #expect(await model.checkGuide(.systemAudio) == .returnToDahlia)
-            #expect(model.status(for: .systemAudio) == .granted)
-            #expect(provider.statusRequests == [.systemAudio, .systemAudio])
+            #expect(opener.openedPermissions == [permission])
+            #expect(model.guidedPermission == permission)
+            #expect(await model.checkGuide(permission) == .wait)
+            provider.statuses[permission] = .granted
+            #expect(await model.checkGuide(permission) == .returnToDahlia)
+            #expect(model.status(for: permission) == .granted)
+            #expect(provider.statusRequests == [permission, permission])
         }
 
         @Test(arguments: [AppPermissionStatus.granted, .restricted])
@@ -206,29 +206,14 @@ import Foundation
             #expect(PermissionGuidePanel.fit(&panel, window: screen, visible: screen, make: make) == nil)
         }
 
-        @Test
-        func screenPromptCanOpenSettingsWithoutASecondLaunch() async {
-            let provider = StubAppPermissionProvider(requestedStatuses: [.screenRecording: .denied])
-            let opener = StubSystemSettingsOpener()
-            let model = PermissionGuideModel(provider: provider, settingsOpener: opener)
-            await model.performPrimaryAction(for: .screenRecording)
-            #expect(model.guidedPermission == .screenRecording)
-            #expect(opener.openedPermissions.isEmpty)
-        }
+        @Test(arguments: [false, true])
+        func screenRecordingStatusFollowsPreflight(granted: Bool) async {
+            let provider = SystemAppPermissionProvider(preflightScreenCapture: {
+                #expect(!Thread.isMainThread)
+                return granted
+            })
 
-        @Test
-        func screenCaptureDenialSurvivesStatusRefreshInTheSameSession() async {
-            let provider = SystemAppPermissionProvider(
-                preflightScreenCapture: {
-                    #expect(!Thread.isMainThread)
-                    return false
-                },
-                requestScreenCapture: { false }
-            )
-
-            #expect(await provider.status(for: .screenRecording) == .requiresReview)
-            #expect(await provider.request(.screenRecording) == .denied)
-            #expect(await provider.status(for: .screenRecording) == .denied)
+            #expect(await provider.status(for: .screenRecording) == (granted ? .granted : .denied))
         }
 
         @Test

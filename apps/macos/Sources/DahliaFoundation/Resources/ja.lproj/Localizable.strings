@@ -515,7 +515,7 @@
 "permissions.guide.enable" = "一覧で Dahlia をオンにしてください。";
 "permissions.guide.calendar" = "Dahlia にカレンダーへのフルアクセスを許可してください。";
 "permissions.systemAudio.title" = "システムオーディオ録音";
-"permissions.systemAudio.description" = "画面収録を使わずに、スピーカーや会議アプリの音声を取得して文字起こしできます。";
+"permissions.systemAudio.description" = "会議アプリなどで再生される音声を録音して文字起こしできます。";
 "permissions.systemAudio.footer" = "システム音声の録音開始時に macOS から許可が求められます。システム設定の「システムオーディオ録音のみ」でも管理できます。権限を変更しても表示が変わらない場合は、録音を終えてから Dahlia を終了して開き直してください。";
 "permissions.systemAudio.reviewGuidance" = "macOS ではシステムオーディオ録音の現在の許可状態を取得できません。会議アプリの音声が録音されない場合はシステム設定で確認してください。";
 "permissions.systemAudio.deniedGuidance" = "システム設定の「画面収録とシステムオーディオ録音」（システムオーディオ録音のみ）で Dahlia を有効にしてください。";
@@ -534,7 +534,6 @@
 "Restricted" = "制限されています";
 "Check Access" = "アクセスを確認";
 "Open System Settings" = "システム設定を開く";
-"macOS does not report whether this access has never been requested or was previously denied. Check access to continue; if needed, enable Dahlia in System Settings." = "macOS では、未要求か以前に拒否されたかを判別できません。アクセスを確認し、必要な場合はシステム設定で Dahlia を有効にしてください。";
 "In System Settings, enable Dahlia under Screen & System Audio Recording. Restart Dahlia if macOS asks you to." = "システム設定の「画面収録とシステムオーディオ録音」で Dahlia を有効にしてください。macOS に求められた場合は Dahlia を再起動します。";
 "In System Settings, enable Dahlia under Microphone." = "システム設定の「マイク」で Dahlia を有効にしてください。";
 "In System Settings, give Dahlia full access under Calendars." = "システム設定の「カレンダー」で Dahlia にフルアクセスを許可してください。";
@@ -1442,7 +1441,7 @@
 "Choose the languages Dahlia should recognize. Set the AI output language in Manage Workspaces." = "Dahliaが認識する言語を選びます。AIの出力言語は「ワークスペース」で変更できます。";
 "Recognition and OCR Languages" = "認識・OCR対象の言語";
 "setup.modelProviderDescription" = "要約などのAI機能で使うモデルプロバイダーにサインインします。複数同時に使えます。スキップすると要約などは使えませんが、後から設定の「プロバイダー」で設定できます。";
-"Allow access to the audio sources Dahlia records. You can continue and grant access later." = "Dahliaが録音するオーディオへのアクセスを許可します。後から許可することもできます。";
+"setup.permissionsDescription" = "Dahliaが録音やスクリーンショットの取得に使う権限を確認します。後から許可することもできます。";
 "Calendar (Optional)" = "カレンダー（オプション）";
 "Connect a calendar to see upcoming meetings in Dahlia. You can set this up later." = "カレンダーを接続すると、Dahliaで今後のミーティングを確認できます。後から設定することもできます。";
 "setup.completionDescription" = "選択内容を確認して、Dahliaを始めます。";

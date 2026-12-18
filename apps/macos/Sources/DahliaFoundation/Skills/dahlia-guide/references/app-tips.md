@@ -559,6 +559,10 @@ of the main pane, including the schedule or a preserved draft, and is hidden whi
 | MCP reports a schema error after an update | Open Dahlia once so it can migrate the database |
 | Cannot retranscribe | The audio was removed by the retention period |
 
+Setup and its final review show System Audio Recording, Microphone, and Screen Recording (Screenshots).
+Screen Recording is optional for audio-only meetings. If access is not granted, choose **Open System Settings**
+in Setup or Settings > Permissions to add or enable Dahlia, even the first time.
+
 System Audio Recording in Settings > Permissions shows the macOS permission status when available; otherwise,
 it asks you to check access in System Settings. Opening the permission guide or returning to Dahlia checks the
 status again, but macOS can retain the previous result until Dahlia restarts. If the display still differs from
