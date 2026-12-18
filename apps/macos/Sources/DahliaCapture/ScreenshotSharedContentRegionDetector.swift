@@ -218,12 +218,38 @@ enum ScreenshotSharedContentRegionDetector {
         for y in top ..< bottom {
             let line = pixels + y * width + center
             guard abs(Int(line[0]) - stage) < 6, abs(Int(line[-1]) - stage) < 6,
-                  abs(Int(line[1]) - stage) < 6 else { continue }
+                  abs(Int(line[1]) - stage) < 6 else {
+                if y == top || y == bottom - 1 { return false }
+                continue
+            }
             gutter += 1
             if abs(Int(line[-offset]) - stage) >= 12, abs(Int(line[offset]) - stage) >= 12 { paired += 1 }
         }
         let span = bottom - top
         return gutter * 10 >= span * 9 && paired * 2 > span
+    }
+
+    /// A thin rule near a separate toolbar cannot establish a slide background for its labels.
+    private struct InverseTitle {
+        private var textRows = 0
+        private var paperRows = 0
+        private var lastText: Int?
+        private var lastPaper: Int?
+        private(set) var found = false
+
+        mutating func observe(row: Int, paper: Bool, text: Bool) {
+            // At 320 × 180 allow up to eight rows of padding on either side of the title.
+            textRows = text ? textRows + 1 : 0
+            paperRows = paper ? paperRows + 1 : 0
+            if textRows >= 2 {
+                lastText = row
+                if let lastPaper, row - textRows - lastPaper <= 8 { found = true }
+            }
+            if paperRows >= 5 {
+                lastPaper = row
+                if let lastText, row - paperRows - lastText <= 8 { found = true }
+            }
+        }
     }
 
     /// Check each margin independently so a gray body cannot hide a white heading band.
@@ -238,7 +264,7 @@ enum ScreenshotSharedContentRegionDetector {
             var first = rows.upperBound
             var last = rows.lowerBound
             var ink = 0
-            var inverseTextRows = 0
+            var inverseTitle = InverseTitle()
             // Only count ink between light rows, including solid rules inside the page.
             var pending = 0
             var texture = 0
@@ -259,8 +285,7 @@ enum ScreenshotSharedContentRegionDetector {
                         if line[x - 1] < 160, line[x] > 220 { strokes += 1 }
                     }
                 }
-                // A reversed title can touch the page edge, outside the first or last light row.
-                if dark * 2 > columns.count, strokes >= 3 { inverseTextRows += 1 }
+                inverseTitle.observe(row: y, paper: light * 2 >= columns.count, text: dark * 2 > columns.count && strokes >= 3)
                 if light * 2 >= columns.count {
                     first = min(first, y)
                     last = y
@@ -272,7 +297,7 @@ enum ScreenshotSharedContentRegionDetector {
             }
             // A detached light strip surrounded by other UI is often a meeting toolbar.
             guard first < last, first - rows.lowerBound <= 4 || rows.upperBound - last <= 5 else { return false }
-            return (ink >= 20 || inverseTextRows >= 2) && texture * 20 < rows.count * columns.count
+            return (ink >= 20 || inverseTitle.found) && texture * 20 < rows.count * columns.count
         }
         return containsContent(0 ..< top, 0 ..< width) || containsContent(bottom ..< height, 0 ..< width) ||
             containsContent(top ..< bottom, 0 ..< left) || containsContent(top ..< bottom, right ..< width)

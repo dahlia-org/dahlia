@@ -144,6 +144,22 @@ import Foundation
         }
 
         @Test
+        func internalDividerPreservesSlideCrop() async throws {
+            let slide = CGRect(x: 80, y: 44, width: 480, height: 270)
+            for (lower, upper) in [(10, 10), (0, 10), (10, 0)] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                    context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                    context.fill(CGRect(x: 312, y: 44 + lower, width: 16, height: 270 - lower - upper))
+                }
+                let processor = AutomaticScreenshotFrameProcessor()
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.fingerprintsSharedContent)
+                #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) == CGRect(x: 80, y: 46, width: 480, height: 270))
+            }
+        }
+
+        @Test
         func alignedPanesKeepCaptionsInTheFrame() async throws {
             let processor = AutomaticScreenshotFrameProcessor()
             let slide = CGRect(x: 8, y: 50, width: 624, height: 260)
@@ -225,6 +241,28 @@ import Foundation
             let frame = try #require(result)
             #expect(frame.fingerprintsSharedContent)
             #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 450)) == CGRect(x: 0, y: 90, width: 640, height: 360))
+        }
+
+        @Test(arguments: [true, false])
+        func detachedToolbarDoesNotCancelSlideCrop(_ atTop: Bool) async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            let slide = CGRect(x: 80, y: atTop ? 30 : 60, width: 480, height: 270)
+            for labels in [false, true] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                    context.setFillColor(CGColor(gray: 0.98, alpha: 1))
+                    context.fill(CGRect(x: 0, y: atTop ? 306 : 48, width: 640, height: 6))
+                    if labels {
+                        for x in stride(from: 200, to: 440, by: 10) {
+                            context.fill(CGRect(x: x, y: atTop ? 328 : 16, width: 4, height: 16))
+                        }
+                    }
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.fingerprintsSharedContent)
+                #expect(frame.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) ==
+                    CGRect(x: 80, y: 360 - slide.maxY, width: 480, height: 270))
+            }
         }
 
         @Test(arguments: [true, false])
