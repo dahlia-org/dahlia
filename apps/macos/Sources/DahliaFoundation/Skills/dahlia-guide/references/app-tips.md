@@ -146,7 +146,7 @@ If the previous chat has unsent text, references, images, queued input, or an ac
 An AI can look at what it drew with `get_meeting_canvas_image` (Dahlia MCP, read access is enough): an image of the
 whole board or a crop of a node or group in the same layout.
 An unreadable saved Canvas stays in place. To start over, the user must confirm Delete Canvas in the Meeting menu. This permanently removes the old board.
-The Canvas updates while you watch, including during recording. Use the controls beside the title in the tab or separate window to switch between flow and mind map. In flow, choose rightward or downward. This changes only that view. Saved data and MCP images keep the original layout. A mind map requires one root and one parent per other box. Drag or scroll to pan, pinch to zoom, and use Fit to see the whole board. The separate window opens at 90% of the available screen width and height.
+The AI uses flow by default for new boards. The Canvas updates while you watch, including during recording. Use the controls beside the title in the tab or separate window to switch between flow and mind map. In flow, choose rightward or downward. This changes only that view. Saved data and MCP images keep the original layout. A mind map requires one root and one parent per other box. Drag or scroll to pan, pinch to zoom, and use Fit to see the whole board. The separate window opens at 90% of the available screen width and height.
 Update Canvas / キャンバスの更新, a switch in the Live / ライブ section of the recording panel at the bottom left (beside
 Language / 認識言語 and Subtitles; off by default, kept for later recordings), hands the recording to an AI chat: a recording started with it on also creates the first draft with live
 transcription (whatever Transcript First Draft / 文字起こしの初版 says), and Dahlia opens or reuses a live chat for that Meeting that
@@ -162,6 +162,8 @@ state, it starts at once from the speech saved so far (screenshots from then on)
 next recording / 次の録音から使えます. Stop it with Stop Receiving / 受け取りを止める above the chat's input, by turning the
 switch off, or by stopping the recording; the chat and Canvas stay. Stop Receiving also withdraws batches not yet sent to the model, including ones preparing images; a reply already submitted continues. Stopping a reply alone skips retries of that batch and keeps delivery open for new speech.
 Such a chat is left out of memory and skill reviews and skill optimization examples.
+The live chat is instructed to keep a shared whiteboard with an overview, topic groups, options and reasons.
+It adds any final details in place and posts the wrap-up in chat, leaving the accumulated board intact.
 When recording stops, Dahlia freezes the undelivered live draft before final transcription can replace it. If the chat's
 thread already exists, it finishes from that draft; its wrap-up is based on the live draft, not the final transcript.
 Resuming the same Meeting reuses its live chat and discards the previous recording’s unsent input. Already submitted
