@@ -299,7 +299,10 @@ import Foundation
             let read = "cat '\(skills.path)/account-analysis/SKILL.md'"
             #expect(try run(read, cwd: shared, agent: agent) != 0)
             #expect(try run(read, cwd: work, agent: agent, workspaceScope: scope) == 0)
-            #expect(try run("echo ok > README.md", cwd: work, agent: agent, workspaceScope: scope) == 0)
+            #expect(try run("echo ok > README.md", cwd: work, agent: agent, workspaceScope: ordinary) == 0)
+            #expect(try run("mkdir Accounts && echo ok > Accounts/README.md", cwd: work, agent: agent, workspaceScope: scope) == 0)
+            try FileManager.default.createSymbolicLink(at: work.appending(path: "Accounts/link"), withDestinationURL: work.appending(path: "README.md"))
+            #expect(try run("echo no > Accounts/link", cwd: work, agent: agent, workspaceScope: scope) != 0)
             #expect(try run("echo no > '\(shared.path)/other.md'", cwd: work, agent: agent, workspaceScope: scope) != 0)
             let link = root.appending(path: "Workspaces/other")
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: shared)
@@ -542,6 +545,8 @@ import Foundation
             defer { try? FileManager.default.removeItem(at: root) }
             let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "work", analyzesAccounts: true))
             let work = try PiWorkingDirectory.workerDirectory(root: root, scope: scope)
+            let agent = root.appending(path: "agent")
+            try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
             let old = work.appending(path: "Accounts")
             try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
             try Data("workspace".utf8).write(to: work.appending(path: "README.md"))
@@ -549,15 +554,20 @@ import Foundation
             let file = root.appending(path: "session.jsonl")
             try JSONEncoder().encode(["type": "session", "cwd": old.path]).write(to: file)
             let skill = try PiBundle.analysisSkill(resources: .testApplication)
-            for _ in 0 ..< 2 {
+            for attempt in 1 ... 2 {
                 try PiChatSessionFiles.setWorkingDirectory(work, in: file)
                 let header = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
-                #expect(header["cwd"] == work.path)
+                let cwd = try URL(fileURLWithPath: #require(header["cwd"]))
+                #expect(cwd.path == work.path)
                 let arguments = try PiBundle.workspaceArguments(scope, skill: skill, profile: .interactive)
                 let prompts = zip(arguments, arguments.dropFirst()).filter { $0.0 == "--append-system-prompt" }.map(\.1)
                 let layout = try #require(prompts.first { $0.contains("Accounts/README.md") })
                 #expect(layout.contains("earlier tasks"))
-                #expect(try String(contentsOf: work.appending(path: "Accounts/README.md"), encoding: .utf8) == "portfolio")
+                // Exercise the file tool's shell redirection and a saved command in the worker sandbox.
+                #expect(try run(#"printf stale | /bin/sh -c 'cat > "$1"' sh README.md"#, cwd: cwd, agent: agent, workspaceScope: scope) != 0)
+                #expect(try run("echo stale > README.md", cwd: cwd, agent: agent, workspaceScope: scope) != 0)
+                #expect(try run("printf update\(attempt) > Accounts/README.md", cwd: cwd, agent: agent, workspaceScope: scope) == 0)
+                #expect(try String(contentsOf: old.appending(path: "README.md"), encoding: .utf8) == "update\(attempt)")
                 #expect(try String(contentsOf: work.appending(path: "README.md"), encoding: .utf8) == "workspace")
             }
         }

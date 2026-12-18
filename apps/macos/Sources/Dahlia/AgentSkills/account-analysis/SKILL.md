@@ -30,6 +30,6 @@ The worker starts at the selected Workspace root. Keep that working directory. U
 
 ## Compare accounts and verify
 
-Update the root README.md from all account briefs, comparing changes, risks, priorities and next questions. Link each row to its brief. Render the root dashboard.html with links to individual dashboards. Never aggregate unlike metrics. Every dashboard is static UTF-8 with inline CSS, escaped data and relative local links only. No scripts, forms, remote assets, embedded content or network calls. The Markdown must suffice to rebuild it.
+Update `Accounts/README.md` from all account briefs, comparing changes, risks, priorities and next questions. Link each row to its brief. Render `Accounts/dashboard.html` with links to individual dashboards. Never aggregate unlike metrics. Every dashboard is static UTF-8 with inline CSS, escaped data and relative local links only. No scripts, forms, remote assets, embedded content or network calls. The Markdown must suffice to rebuild it.
 
 feedback.md is user-owned. Never write it. Prioritize explicit corrections, label them as user input and flag conflicting observations without changing the source. Preserve human edits, re-read before replacing files and stop on concurrent changes. Never delete files. Skip unchanged writes and repair missing outputs even on retry. Read back files and check relative links. Return paths, material changes, unresolved gaps and one question. Report partial writes so the task can retry.

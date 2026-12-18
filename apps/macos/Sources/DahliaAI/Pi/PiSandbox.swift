@@ -142,7 +142,16 @@ package enum PiSandbox {
             .replacingOccurrences(of: "; ADDITIONAL_FILE_ACCESS", with: rules.joined(separator: "\n"))
             .replacingOccurrences(of: "; SHELL_STARTUP_PROTECTION", with: shellRules.joined(separator: "\n"))
         switch executionProfile {
-        case .interactive: break
+        case .interactive:
+            if workspaceScope?.analyzesAccounts == true {
+                // Old tasks can replay paths relative to Accounts through file tools or Bash.
+                profile += """
+
+                (deny file-write* (require-all (subpath (param "WORK"))
+                  (require-not (subpath (string-append (param "WORK") "/Accounts")))))
+
+                """
+            }
         case .bot:
             // Writes stay in Super Agent's home (inside Dahlia's data in a development build). The files that steer it are
             // never written with file tools, even there.
