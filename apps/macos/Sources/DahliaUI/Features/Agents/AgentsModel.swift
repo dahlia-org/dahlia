@@ -16,15 +16,14 @@ package final class AgentsModel {
         package var name = ""
         package var avatar = AgentAvatar.random()
         package var color = AgentAvatar.defaultColor
-        /// The first `SOUL.md`; only a new agent takes it here, later it is edited in the side panel.
+        /// Initial instructions for a blank agent. Templates supply their own SOUL.md.
         package var soul = ""
         /// The preview and creation use the same source and worker settings.
         fileprivate(set) var template: AgentTemplate?
         var workspaceID: UUID?
-        var enableTimer = false
         var timerPrompt = ""
-        var selectedTimers: [AgentTimerPreset] {
-            guard enableTimer, let timer = template?.timer else { return [] }
+        var timers: [AgentTimerPreset] {
+            guard let timer = template?.timer else { return [] }
             return [AgentTimerPreset(name: timer.name, schedule: timer.schedule, note: timerPrompt)]
         }
     }
@@ -106,8 +105,8 @@ package final class AgentsModel {
     package func apply(_ template: AgentTemplate) {
         guard templateGallery != nil, draft == nil else { return }
         draft = Draft(
-            name: template.name, avatar: template.avatar, color: template.color, soul: template.soul, template: template,
-            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil, enableTimer: template.timer != nil,
+            name: template.name, avatar: template.avatar, color: template.color, template: template,
+            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil,
             timerPrompt: template.timer?.note ?? ""
         )
     }
@@ -170,9 +169,9 @@ package final class AgentsModel {
                     return nil
                 }
                 created = try await service.orchestrator.createAgent(
-                    name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.soul,
+                    name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.template?.soul ?? draft.soul,
                     workerDeniedTools: draft.template?.workerDeniedTools ?? [], sources: draft.template?.sources ?? [],
-                    timers: draft.selectedTimers, views: draft.template?.views ?? .init(), workspaceScope: scope
+                    timers: draft.timers, views: draft.template?.views ?? .init(), workspaceScope: scope
                 )
             }
             self.draft = nil

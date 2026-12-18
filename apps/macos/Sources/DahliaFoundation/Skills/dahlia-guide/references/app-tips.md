@@ -392,9 +392,10 @@ Help > Chat and agent differences / チャットとエージェントの違い s
 Templates / テンプレート in the New agent card or the empty Agents card opens Agent templates / エージェントのテンプレート.
 Select a template on the left to see its description, event sources, worker tools, and `SOUL.md` on the right.
 Use template / テンプレートを使う opens a New agent card above the gallery. This card hides the Templates button
-and shows read-only badges for the template's event sources (if any) and worker tools. Use ×, Escape, or a click outside
+and shows read-only badges for the template's event sources, schedule (if any), and worker tools. Use ×, Escape, or a click outside
 to return to the same selection. Closing the gallery restores any draft you opened it from.
-You can edit the name, avatar, and instructions. Creating the agent applies the template's sources and tool permissions.
+You can edit the name, avatar, and scheduled prompt. Creation copies the template’s SOUL.md and enables its schedule if present.
+Edit SOUL.md in the agent’s settings after creation, or enter instructions when starting from a blank agent.
 A blank agent shows no badges and starts with no sources or tool restrictions. After creation, use the agent's settings
 to change worker tools or edit, disable, or delete sources. Existing agents keep their settings.
 The Supervisor template manages workers' chat threads on the user's behalf. It starts work, follows progress,
@@ -429,8 +430,8 @@ Install Node and prepare dependencies first. Keep credentials out of this folder
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
 Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
 
-Create one Account Analyst per Workspace. No customer name is required. Click the clock badge to toggle
-the Monday 08:00 local review (initially on). Edit its prompt before creation or in Schedules. You can run it now, pause or delete it.
+Create one Account Analyst per Workspace. No customer name is required. The clock badge shows the weekly review
+on Mondays at 08:00 local time. Edit its prompt before creation or in Schedules. You can run it now, pause or delete it.
 If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
 Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.
 Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search

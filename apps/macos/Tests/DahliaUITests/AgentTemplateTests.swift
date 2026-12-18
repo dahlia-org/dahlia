@@ -102,7 +102,7 @@
         }
 
         @Test(arguments: [true, false])
-        func accountAnalystUsesConfirmedMeetingsAndLocalFileTools(enabled: Bool) async throws {
+        func accountAnalystUsesConfirmedMeetingsAndLocalFileTools(customizePrompt: Bool) async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Customer Work", createdAt: .now, lastOpenedAt: .now)
@@ -117,13 +117,12 @@
             let owner = AgentsModel(service: service, workspaces: { [workspace] })
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
-            #expect(owner.draft?.enableTimer == true)
             owner.draft?.workspaceID = nil
             #expect(await owner.save() == nil)
             owner.draft?.workspaceID = workspace.id
             #expect(owner.draft?.timerPrompt == AgentTemplate.accountAnalyst.timer?.note)
-            owner.draft?.timerPrompt = "Review the portfolio"
-            owner.draft?.enableTimer = enabled
+            let preset = try #require(AgentTemplate.accountAnalyst.timer)
+            if customizePrompt { owner.draft?.timerPrompt = "Review the portfolio" }
             let agent = try #require(await owner.save())
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
@@ -137,12 +136,10 @@
             #expect(saved.settings.workspaceScope?.path == "Workspaces/customer-work/Accounts")
             let settings = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
             let source = try #require(settings.sources.first)
-            #expect(settings.timers.count == (enabled ? 1 : 0))
-            if enabled {
-                let timer = try #require(settings.timers.first)
-                #expect(timer.note == "Review the portfolio")
-                #expect(timer.enabled && timer.schedule == "every monday at 08:00")
-            }
+            #expect(settings.timers.count == 1)
+            let timer = try #require(settings.timers.first)
+            #expect(timer.note == (customizePrompt ? "Review the portfolio" : preset.note))
+            #expect(timer.enabled && timer.schedule == "every monday at 08:00")
             #expect(settings.sources.count == 1 && source.enabled && source.kind == "meeting")
             #expect(source.sourceOptions.meetingStarted == false && source.sourceOptions.meetingEnded == true)
             #expect(source.sourceOptions.waitForTranscript == true)
@@ -177,6 +174,7 @@
             owner.apply(.meetingFollowUp)
             #expect(owner.draft?.template == .meetingFollowUp)
             owner.draft?.name = "Custom follow-up"
+            owner.draft?.soul = "Ignored blank-agent draft"
             #expect(try await service.agentRecords().isEmpty)
             let agent = try #require(await owner.save())
             #expect(owner.draft == nil && owner.templateGallery == nil)
@@ -186,6 +184,7 @@
             panel.open(agentID: agent.id, tab: .settings)
             await panel.refresh()
             let source = try #require(panel.sources.first)
+            #expect(panel.timers.isEmpty)
             #expect(panel.sources.count == 1 && source.enabled && source.kind == "meeting")
             #expect(source.name == "Meeting")
             #expect(source.agentID == agent.id && source.server.isEmpty && source.connectionID.isEmpty)
