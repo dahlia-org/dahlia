@@ -125,8 +125,12 @@ package extension ChatSessionController {
             synchronizeApprovalMethodIfNeeded()
             return
         }
-        guard let submission = turnControl.failedSubmission?.input ?? turnControl.lastManualSubmission else { return }
-        retryManualSubmission(submission)
+        if let submission = turnControl.failedSubmission?.input ?? turnControl.lastManualSubmission {
+            retryManualSubmission(submission)
+        } else if !turnControl.pendingManualInputs.isEmpty {
+            errorMessage = nil
+            resumeQueue()
+        }
     }
 
     func respondToApproval(id: String, decision: ChatApprovalDecision) {

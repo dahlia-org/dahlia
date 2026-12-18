@@ -5,6 +5,21 @@ import Foundation
     import Testing
 
     struct AgentViewTests {
+        @Test func legacyAnalystViewsKeepTheirFilesAfterEditing() throws {
+            let home = URL(fileURLWithPath: CanonicalPath.realPath(FileManager.default.temporaryDirectory), isDirectory: true)
+                .appending(path: UUID().uuidString)
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let legacy = #"[{"id":"\#(UUID())","kind":"workspace","name":"Dashboard","path":"dashboard.html"}]"#
+            try Data(legacy.utf8).write(to: home.appending(path: "views.json"))
+            #expect(try AgentViews.load(home).first?.path == "dashboard.html")
+            let original = try AgentViews.load(home, analyzesAccounts: true)
+            #expect(original.first?.path == "Accounts/dashboard.html")
+            let edited = original + [AgentViewDefinition(name: "Other", kind: .workspace, path: "dashboard.html")]
+            try AgentViews.save(edited, home: home, replacing: original, analyzesAccounts: true)
+            #expect(try AgentViews.load(home, analyzesAccounts: true) == edited)
+        }
+
         @Test func templateAndEdits() throws {
             let home = URL(fileURLWithPath: CanonicalPath.realPath(FileManager.default.temporaryDirectory), isDirectory: true)
                 .appending(path: UUID().uuidString)

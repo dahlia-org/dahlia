@@ -168,7 +168,8 @@ package extension ChatSessionEngine {
         )
     }
 
-    private func prepareInteractiveTurn(
+    internal func prepareInteractiveTurn(
+        fromQueue: Bool = false,
         threadID: String,
         inputs: [AgentInput],
         model: String?,
@@ -178,11 +179,33 @@ package extension ChatSessionEngine {
     ) async throws -> ChatTurnHandle {
         let interval = ApplicationDiagnostics.performance.beginInterval("ChatTurnPreparation")
         defer { ApplicationDiagnostics.performance.endInterval("ChatTurnPreparation", interval) }
-        guard startingTurns[threadID] == nil else { throw PiRuntimeError.rpcError(code: nil, message: "turn already starting") }
-        startingTurns[threadID] = 1
         let wasSuperAgent = isSuperAgentThread(threadID)
+        let followsAutomaticTurn: Bool
+        switch startingTurns[threadID] {
+        case .automaticAgentTurn where !fromQueue:
+            if let pending = scheduledRuns[threadID], pending.origin == "introduction" {
+                try history().interruptQueuedRun(pending.id)
+            }
+            await withCheckedContinuation { startingTurns[threadID] = .handingOff($0) }
+            followsAutomaticTurn = true
+        case nil:
+            startingTurns[threadID] = fromQueue && wasSuperAgent ? .automaticAgentTurn : .preparing
+            followsAutomaticTurn = !fromQueue && wasSuperAgent && sessions[threadID]?.turn.map { $0.run.origin != "user" } == true
+        default:
+            throw PiRuntimeError.rpcError(code: nil, message: "turn already starting")
+        }
+        defer {
+            if followsAutomaticTurn, sessions[threadID]?.turn == nil { runDidSettle(threadID, accountID: AppAccount.key) }
+        }
         interactiveActivity.beginTurn()
         do {
+            if followsAutomaticTurn {
+                try Task.checkCancellation()
+                // A timer can need approval. Its subscriber must stay live while the user's input waits.
+                if sessions[threadID]?.turn != nil, let handle = try attachedTurn(threadID: threadID) {
+                    throw ChatAutomaticTurnInProgress(handle: handle)
+                }
+            }
             let worker = try history().agents.workerAgent(threadID)?.scopedWorker
             if startsFreshSession { try await prepareFreshSession(threadID: threadID) }
             let handle = try await startTurn(
@@ -237,8 +260,13 @@ package extension ChatSessionEngine {
     }
 
     func finishStartingTurn(_ threadID: String) {
-        startingTurns[threadID, default: 1] -= 1
-        if startingTurns[threadID] == 0 { startingTurns[threadID] = nil }
+        if case let .handingOff(user) = startingTurns[threadID] {
+            scheduledRuns[threadID] = nil
+            startingTurns[threadID] = .preparing
+            user.resume()
+        } else {
+            startingTurns[threadID] = nil
+        }
         interactiveActivity.update(isBusy: hasInteractiveWork())
     }
 
@@ -448,7 +476,7 @@ package extension ChatSessionEngine {
     }
 
     func steer(threadID: String, turnID _: String, inputs: [AgentInput]) async throws {
-        guard let session = sessions[threadID], let turn = session.turn, await session.connection.isOpen,
+        guard let session = sessions[threadID], let turn = session.turn, turn.run.origin != "introduction", await session.connection.isOpen,
               (try? live(threadID, session.connection))?.turn?.id == turn.id
         else {
             throw PiRuntimeError.rpcError(code: nil, message: "no active turn to steer")

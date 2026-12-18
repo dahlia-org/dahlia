@@ -49,7 +49,7 @@ package extension ChatSessionController {
 
     func nextPendingSteerInput() -> ChatManualSubmission? {
         // A steer would reach the session `/clear` is about to leave; the input waits to start the new one.
-        guard canDispatchPendingInputs, !turnControl.activeTurnIsCommand, !composer.startsFreshSession,
+        guard canDispatchPendingInputs, !turnControl.activeTurnDefersSteering, !composer.startsFreshSession,
               let index = turnControl.pendingManualInputs.firstIndex(where: {
                   $0.deliveryMode == .steer && !$0.startsFreshSession && canPromotePendingInput($0)
               }),
@@ -157,6 +157,7 @@ package extension ChatSessionController {
     }
 
     func applySuccessfulSteer(_ submission: ChatManualSubmission, context: ChatContext?, awaitsOutput: Bool) async {
+        turnControl.lastManualSubmission = submission
         if submission.clearsComposerOnDelivery { composer.clearComposer(ifMatching: submission.composerSnapshot) }
         timeline.messages.append(ChatMessage(
             role: .user,

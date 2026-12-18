@@ -119,12 +119,13 @@ extension SettingsCatalog {
         _ name: String,
         _ detail: String,
         _ kind: SettingsCatalogDomain.Kind,
+        location: String = "The agent's panel → Settings",
         title: @escaping @MainActor @Sendable () -> String,
         read: @escaping @Sendable (AgentSettings) -> JSONValue,
         write: @escaping @Sendable (inout AgentSettings, String) -> Void
     ) -> SettingsCatalogDomain {
         SettingsCatalogDomain(
-            id: id, scope: .agent, name: name, detail: detail, location: "The agent's panel → Settings", page: nil, kind: kind,
+            id: id, scope: .agent, name: name, detail: detail, location: location, page: nil, kind: kind,
             defaultValue: "", rule: nil, applies: nextAgentTurn, title: title,
             access: .agent(read: read, write: { settings, value in write(&settings, value.stringValue ?? "") })
         )

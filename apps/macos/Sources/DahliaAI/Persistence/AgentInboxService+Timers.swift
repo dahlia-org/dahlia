@@ -168,7 +168,7 @@ package extension AgentInboxService {
 
     private static func enqueue(_ timer: AgentTimerRecord, now: Date, in db: Database) throws -> String {
         let threadID = try thread(agentID: timer.agentID, now: now, in: db)
-        let id = try AgentDirectoryStore.queueAgentRun(threadID: threadID, prompt: timer.note, now: now, in: db).uuidString
+        let id = try AgentDirectoryStore.queueAgentRun(threadID: threadID, origin: "schedule", prompt: timer.note, now: now, in: db).uuidString
         let ref = try text(.object([
             "schedule_id": .string(timer.id), "name": .string(timer.name), "schedule": .string(timer.schedule),
             "run_id": .string(id), "thread_id": .string(threadID),

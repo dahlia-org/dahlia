@@ -48,7 +48,7 @@ package extension ChatSessionController {
         approval.respondingUserInputID = nil
         turnControl.isStopRequested = false
         turnControl.activeTurnSupportsImages = nil
-        turnControl.activeTurnIsCommand = false
+        turnControl.activeTurnDefersSteering = false
         turnControl.activeSubmissionID = nil
         turnControl.activeResponseID = nil
         turnControl.turnTask = nil

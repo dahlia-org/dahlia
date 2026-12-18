@@ -342,6 +342,7 @@ public extension L10n {
         String(format: String(localized: "bots.needsAttention", bundle: bundle), locale: .current, count)
     }
 
+    static var agentBotCreated: String { String(localized: "bots.created", bundle: bundle) }
     static func agentBotNotice(_ count: Int) -> String {
         String(format: String(localized: "bots.notice", bundle: bundle), locale: .current, count)
     }

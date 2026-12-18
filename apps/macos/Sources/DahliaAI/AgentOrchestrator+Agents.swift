@@ -19,6 +19,7 @@ package extension AgentOrchestrator {
         avatar: String,
         color: String,
         soul: String,
+        language: String? = nil,
         workerDeniedTools: [String] = [],
         sources: [AgentSourcePreset] = [],
         timers: [AgentTimerPreset] = [],
@@ -33,7 +34,7 @@ package extension AgentOrchestrator {
         // Inventory never substitutes for an exclusive claim, and a failed listing is not an empty directory.
         let folders = try FileManager.default.contentsOfDirectory(atPath: agentsURL.path)
         let taken = try await agentStore().directories().union(folders)
-        var settings = AgentSettings(workerDeniedTools: workerDeniedTools)
+        var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: workerDeniedTools)
         settings.workspaceScope = workspaceScope
         let agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
@@ -44,8 +45,9 @@ package extension AgentOrchestrator {
         try await initializeAgentHome(home, agent, soul)
         do {
             try views.install(in: URL(fileURLWithPath: CanonicalPath.realPath(home), isDirectory: true))
-            try await agentStore().insert(agent, sources: sources, timers: timers)
-            return agent
+            let created = try await agentStore().insert(agent, sources: sources, timers: timers)
+            if let chat { Task { await chat.scheduleRuns(accountID: AppAccount.key) } }
+            return created
         } catch {
             try? FileManager.default.removeItem(at: home)
             throw error

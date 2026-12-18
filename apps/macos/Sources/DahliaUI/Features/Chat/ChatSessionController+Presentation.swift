@@ -32,7 +32,8 @@ package extension ChatSessionController {
     }
 
     var hasRetryableSubmission: Bool {
-        hasApprovalMethodUpdateFailure || turnControl.lastSubmittedText != nil
+        hasApprovalMethodUpdateFailure || turnControl.failedSubmission != nil || turnControl.lastSubmittedText != nil
+            || !turnControl.pendingManualInputs.isEmpty
     }
 
     var isBoundToCurrentAccount: Bool {

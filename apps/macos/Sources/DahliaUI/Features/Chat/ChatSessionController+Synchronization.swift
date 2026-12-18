@@ -60,11 +60,7 @@ package extension ChatSessionController {
             try await ensureThreadLease(threadID)
             guard generation == timeline.historySynchronizationGeneration,
                   canFollowHistory else { return }
-            let (submissionID, responseID) = beginFollowingRun(handle)
-            turnControl.turnTask = Task { [weak self] in
-                guard let self else { return }
-                await followAttachedTurn(handle, responseID: responseID, submissionID: submissionID)
-            }
+            beginFollowingRun(handle)
         } catch {
             if generation == timeline.historySynchronizationGeneration, !turnControl.isReleased { errorMessage = error.localizedDescription }
         }
@@ -160,33 +156,19 @@ package extension ChatSessionController {
         finishGeneration(submissionID: submissionID)
     }
 
-    private func beginFollowingRun(_ handle: ChatTurnHandle) -> (UUID, String) {
+    internal func beginFollowingRun(_ handle: ChatTurnHandle) {
         if let snapshot = handle.snapshot { apply(snapshot, keepingSelection: true) }
-        turnControl.lostRunEvents = false
-        turnControl.isFollowingRun = true
-        let submissionID = UUID.v7()
-        let responseID = UUID.v7().uuidString
-        turnControl.activeSubmissionID = submissionID
-        turnControl.activeTurnHandleID = handle.id
-        turnControl.activeTurnIsCommand = handle.isCommand
-        turnControl.isGenerating = true
-        turnControl.isAwaitingTurnOutput = true
-        turnControl.isStopRequested = false
-        if let method = handle.approvalMethod { approval.selectedApprovalMethod = method
+        timeline.preparingUserMessage = nil
+        let (submissionID, responseID) = turnControl.beginFollowing(handle)
+        if let method = handle.approvalMethod {
+            approval.selectedApprovalMethod = method
             approval.syncedApprovalMethod = method
         }
         timeline.messages.append(ChatMessage(
-            id: responseID,
-            role: .assistant,
-            text: "",
-            isStreaming: true,
-            runID: turnControl.activeTurnHandleID,
-            timestamp: .now
+            id: responseID, role: .assistant, text: "", isStreaming: true, runID: handle.id, timestamp: .now
         ))
-        turnControl.activeResponseID = responseID
-        return (submissionID, responseID)
+        turnControl.turnTask = Task { [weak self] in
+            await self?.followAttachedTurn(handle, responseID: responseID, submissionID: submissionID)
+        }
     }
-
 }
-
-extension ChatSessionController {}

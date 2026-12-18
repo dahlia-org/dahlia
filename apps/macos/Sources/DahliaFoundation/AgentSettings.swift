@@ -8,7 +8,7 @@ package struct AgentSettings: Codable, Equatable, Sendable {
         package let workspaceFolder: String
         package let analyzesAccounts: Bool
 
-        package var pathComponents: [String] { ["Workspaces", workspaceFolder] + (analyzesAccounts ? ["Accounts"] : []) }
+        package var pathComponents: [String] { ["Workspaces", workspaceFolder] }
         package var path: String { pathComponents.joined(separator: "/") }
 
         private init() {

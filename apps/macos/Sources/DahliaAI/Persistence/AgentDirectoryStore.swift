@@ -25,7 +25,8 @@ package struct AgentDirectoryStore: Sendable {
         return agent
     }
 
-    package func insert(_ agent: AgentRecord, sources: [AgentSourcePreset] = [], timers: [AgentTimerPreset] = []) async throws {
+    @discardableResult
+    package func insert(_ agent: AgentRecord, sources: [AgentSourcePreset] = [], timers: [AgentTimerPreset] = []) async throws -> AgentRecord {
         try await database.write { db in
             if let scope = agent.settings.workspaceScope, let workspaceID = scope.workspaceID {
                 guard try WorkspaceRecord.fetchOne(db, key: workspaceID) != nil else {
@@ -48,6 +49,11 @@ package struct AgentDirectoryStore: Sendable {
                 try AgentInboxService.validateSource(source)
                 try source.insert(db)
             }
+            let threadID = try AgentInboxService.thread(agentID: agent.id, now: agent.createdAt, in: db)
+            _ = try Self.queueAgentRun(threadID: threadID, origin: "introduction", now: agent.createdAt, in: db)
+            var created = agent
+            created.threadID = threadID
+            return created
         }
     }
 
@@ -137,7 +143,7 @@ package struct AgentDirectoryStore: Sendable {
             guard try Bool.fetchOne(db, sql: """
             SELECT EXISTS(SELECT 1 FROM chat_runs WHERE threadID=? AND origin='bot' AND status IN ('queued','running','waitingForUser'))
             """, arguments: [threadID]) == false else { return false }
-            _ = try Self.queueAgentRun(threadID: threadID, prompt: nil, now: now, in: db)
+            _ = try Self.queueAgentRun(threadID: threadID, origin: "bot", now: now, in: db)
             return true
         }
     }
@@ -153,24 +159,26 @@ package struct AgentDirectoryStore: Sendable {
         }
     }
 
-    func hasQueuedSchedules() throws -> Bool {
+    func hasQueuedAgentPrompts() throws -> Bool {
         try database.read {
-            try Bool.fetchOne($0, sql: "SELECT EXISTS(SELECT 1 FROM chat_runs WHERE origin='schedule' AND status='queued')") == true
+            try Bool.fetchOne($0, sql: """
+            SELECT EXISTS(SELECT 1 FROM chat_runs WHERE origin IN ('schedule','introduction') AND status='queued')
+            """) == true
         }
     }
 
-    static func queueAgentRun(threadID: String, prompt: String?, now: Date, in db: Database) throws -> UUID {
+    static func queueAgentRun(threadID: String, origin: String, prompt: String = "", now: Date, in db: Database) throws -> UUID {
         guard let thread = try ChatThreadRecord.fetchOne(db, key: threadID),
               let agent = try AgentRecord.fetchOne(db, sql: "SELECT * FROM agents WHERE threadID=?", arguments: [threadID])
         else { throw PiRuntimeError.invalidProtocolResponse }
         let id = UUID.v7()
         let choice = agent.settings.unattendedChoice
         var run = ChatRunRecord(
-            id: id, threadID: threadID, rootRunID: id, status: "queued", input: prompt ?? "",
+            id: id, threadID: threadID, rootRunID: id, status: "queued", input: prompt,
             model: choice?.model ?? thread.model, effort: choice?.effort ?? thread.reasoningEffort ?? "medium",
             approvalMethod: ChatApprovalMethod.ask.rawValue, createdAt: now
         )
-        run.origin = prompt == nil ? "bot" : "schedule"
+        run.origin = origin
         run.profile = "bot"
         try run.insert(db)
         return id

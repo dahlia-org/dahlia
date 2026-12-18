@@ -41,7 +41,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `summary.imageModel` | Image analysis model | Settings → Recording & Transcription → Image Analysis | a model that reads images | — | yes | From the next summary or image analysis. |
 | `summary.imageFallbackModel` | Image analysis fallback model | Settings → Recording & Transcription → Image Analysis | "" (none), or a model that reads images other than `summary.imageModel` | (default) | yes | From the next summary or image analysis. |
 | `workspace.outputLanguage` | Summary output language | Settings → Workspace | ja, en, zh, ko, fr, de, es | ja | yes | From the next summary or image analysis. |
-| `agent.language` | Agent language | The agent's panel → Settings | "" (default), japanese, english, chinese, korean, french, german, spanish | (default) | yes | From the agent's next turn. |
+| `agent.language` | Agent language | New agent or the agent's panel → Settings | "" (default), japanese, english, chinese, korean, french, german, spanish | (default) | yes | From the agent's next turn. |
 | `agent.intakeModel` | Agent MCP intake model | The agent's panel → Settings | a model this Mac can use | (default) | yes | From the agent's next turn. |
 | `agent.intakeEffort` | Agent MCP intake reasoning effort | The agent's panel → Settings | an effort of the selected model | (default) | yes | From the agent's next turn. |
 | `agent.unattendedModel` | Agent unattended model | The agent's panel → Settings | a model this Mac can use | (default) | yes | From the agent's next turn. |

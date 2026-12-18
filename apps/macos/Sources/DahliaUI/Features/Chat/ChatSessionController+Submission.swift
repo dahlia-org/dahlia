@@ -142,10 +142,9 @@ package extension ChatSessionController {
     }
 
     func enqueueManualInput(_ submission: ChatManualSubmission) {
-        turnControl.lastSubmittedText = submission.text
-        turnControl.lastManualSubmission = submission
         var queued = submission
-        if submission.deliveryMode == .queue || submission.text.hasPrefix("/") || submission.startsFreshSession {
+        if turnControl.isFollowingRun, turnControl.activeTurnDefersSteering { queued.deliveryMode = .queue }
+        if queued.deliveryMode == .queue || submission.text.hasPrefix("/") || submission.startsFreshSession {
             composer.clearComposer(ifMatching: submission.composerSnapshot)
             queued.clearsComposerOnDelivery = false
         }

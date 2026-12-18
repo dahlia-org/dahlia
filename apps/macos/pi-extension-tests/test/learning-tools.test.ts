@@ -110,3 +110,18 @@ test("agent language changes the system prompt without adding a SOUL message", a
   assert.equal(await start(noLanguage, {}), undefined);
   assert.deepEqual(noLanguage.systemPromptOptions.sections, { skills: "Existing skills" });
 });
+
+test("bot tools stay blocked until a regular turn authorizes them", async () => {
+  const handlers = new Map();
+  let update: any = { textOnly: true };
+  const textOnly = registerContextUpdates({ on: (name: string, handler: any) => handlers.set(name, handler) }, async () => update);
+  const start = handlers.get("before_agent_start");
+  await start({}, {});
+  assert.equal(textOnly(), true);
+  update = { textOnly: false };
+  await start({}, {});
+  assert.equal(textOnly(), false);
+  update = null;
+  await start({}, {});
+  assert.equal(textOnly(), true);
+});

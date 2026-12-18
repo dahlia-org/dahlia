@@ -22,7 +22,12 @@ extension DahliaBotPanelView {
                         Text(L10n.mcpAllWorkspaces)
                     }
                 }
-                languagePicker.disabled(!model.areSettingsLoaded)
+                LabeledContent {
+                    AgentLanguagePicker(language: Binding(get: { model.language }, set: { model.setLanguage($0) })).fixedSize()
+                } label: {
+                    AgentLanguagePicker.label
+                }
+                .disabled(!model.areSettingsLoaded)
                 modelPicker(
                     L10n.agentBotUnattendedModel, help: L10n.agentBotUnattendedModelHelp, fallback: L10n.agentBotModelConversation,
                     selection: Binding(get: { model.unattendedModel }, set: { model.setUnattendedModel($0) }),
@@ -228,27 +233,6 @@ extension DahliaBotPanelView {
         }
     }
 
-    /// The agent's main language. A saved value outside the preset list stays selectable.
-    private var languagePicker: some View {
-        let names = SummaryLanguage.allCases.map { ($0.displayName, $0.englishName) }
-        return LabeledContent {
-            Picker(L10n.language, selection: Binding(get: { model.language }, set: { model.setLanguage($0) })) {
-                Text(L10n.auto).font(.dahliaBody).tag("")
-                if !model.language.isEmpty, !names.contains(where: { $0.1 == model.language }) {
-                    Text(model.language).font(.dahliaBody).tag(model.language)
-                }
-                ForEach(names, id: \.1) { Text($0.0).font(.dahliaBody).tag($0.1) }
-            }
-            .labelsHidden()
-            .fixedSize()
-        } label: {
-            HStack {
-                Text(L10n.language)
-                SettingsInfoButton(help: L10n.agentBotLanguageHelp)
-            }
-        }
-    }
-
     /// Only for a bot stopped with the switch earlier versions had: each event source now turns on and off by itself.
     var pausedSection: some View {
         Section {
@@ -304,6 +288,30 @@ struct AgentTimerPrompt: View {
             TextField(L10n.agentTimerPrompt, text: $prompt, axis: .vertical)
                 .labelsHidden().lineLimit(2 ... 6)
             if !Self.valid(prompt) { Text("\(prompt.count) / 500").foregroundStyle(.red) }
+        }
+    }
+}
+
+/// A saved value outside the preset list stays selectable.
+struct AgentLanguagePicker: View {
+    @Binding var language: String
+
+    var body: some View {
+        let names = SummaryLanguage.allCases.map { ($0.displayName, $0.englishName) }
+        return Picker(L10n.language, selection: $language) {
+            Text(L10n.auto).font(.dahliaBody).tag("")
+            if !language.isEmpty, !names.contains(where: { $0.1 == language }) {
+                Text(language).font(.dahliaBody).tag(language)
+            }
+            ForEach(names, id: \.1) { Text($0.0).font(.dahliaBody).tag($0.1) }
+        }
+        .labelsHidden()
+    }
+
+    static var label: some View {
+        HStack {
+            Text(L10n.language)
+            SettingsInfoButton(help: L10n.agentBotLanguageHelp)
         }
     }
 }

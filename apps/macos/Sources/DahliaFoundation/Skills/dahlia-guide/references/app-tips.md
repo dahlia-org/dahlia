@@ -370,8 +370,14 @@ Select a template on the left to see its description, event sources, worker tool
 Use template / テンプレートを使う opens a New agent card above the gallery. This card hides the Templates button
 and shows read-only badges for the template's event sources, schedule (if any), and worker tools. Use ×, Escape, or a click outside
 to return to the same selection. Closing the gallery restores any draft you opened it from.
-You can edit the name, avatar, and scheduled prompt. Creation copies the template’s SOUL.md and enables its schedule if present.
+Choose Language / 言語 in New agent to set the reply language before the agent speaks, with or without a template.
+You can edit the name and avatar and scroll through the read-only SOUL.md above the badges. Creation copies the template’s SOUL.md and enables its schedule if present.
 Edit SOUL.md in the agent’s settings after creation, or enter instructions when starting from a blank agent.
+A new agent starts the conversation with an example or a setup question based on SOUL.md. With no instructions,
+it asks what to do first. Auto language uses the app language for this message. Recording or pausing agents delays
+the greeting. Sending your own message first skips it. Messages sent during the greeting wait for the next turn.
+Answer the opening question directly in chat. The greeting cannot use tools. For an installation, agree on what and where first.
+Workers can run permitted commands under their approval rules. Complete sign-ins and user-only settings yourself.
 A blank agent shows no badges and starts with no sources or tool restrictions. After creation, use the agent's settings
 to change worker tools or edit, disable, or delete sources. Existing agents keep their settings.
 The Supervisor template manages workers' chat threads on the user's behalf. It starts work, follows progress,
@@ -402,19 +408,21 @@ stop if the existing folder cannot be matched to the selected Workspace.
 Use + next to Chat to add an agent view and the pencil to edit or remove its registration. Templates seed
 views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
 Use relative .html paths under views/ or the agent's working folder (requires Workspace scope) for static pages (inline CSS, no scripts).
+In views.json, set `workspaceRelative` to true for `workspace` entries. Older Account Analyst entries without this key resolve under Accounts/.
 For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
 Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
 Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
 
 Create one Account Analyst per Workspace. No customer name is required. The clock badge shows the weekly review
-on Mondays at 08:00 local time. Edit its prompt before creation or in Schedules. You can run it now, pause or delete it.
+on Mondays at 08:00 local time. Edit its prompt in Schedules after creation. You can run it now, pause or delete it.
 If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
 Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.
 Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search
 plugin is installed and enabled and their Web Search switch permits it. Keep private information out of queries.
 Open Dashboard next to Chat to compare accounts, then follow a company link. The page refreshes after edits.
-You can also open README.md or dashboard.html in the displayed Accounts folder. Each customer
+Workers start at the Workspace root. The Account Analyst worker can write only under `Accounts/` within the Workspace.
+When resuming an older analysis task, a request to update README.md still refers to `Accounts/README.md`. Each customer
 subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
 
@@ -509,7 +517,7 @@ approvals saves it without asking. Changes to SOUL.md the agent writes follow th
 not a schedule.
 Schedules / スケジュール in the agent's right-panel settings shows the next time and full prompt. Edit and save the prompt, turn one off, run it now,
 or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
-their result threads stay as read-only history. Templates with a schedule let you edit its prompt before creation.
+their result threads stay as read-only history.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
@@ -520,7 +528,7 @@ and the agent learns of a change at its next turn. Editing SOUL.md does not chan
 
 | | Chat and workers | Agent | Intake |
 | --- | --- | --- | --- |
-| Runs when | You send a message, or the agent hands it work | You send a message, or events arrive | Per MCP source, while the app is open |
+| Runs when | You send a message, or the agent hands it work | On creation, when you send a message, or when events arrive | Per MCP source, while the app is open |
 | Commands and files | Working folder, read, write, run commands (workers: unless denied in Worker tools) | Only its home, no commands | None |
 | Dahlia meeting data | Read and write (changes follow the approval mode; Canvas updates need no approval) | Read only, follows a meeting's live transcript, and draws the Meeting Canvas | None |
 | Connector MCP tools | Yes (writes follow the approval mode) | None | Its one source, read only |

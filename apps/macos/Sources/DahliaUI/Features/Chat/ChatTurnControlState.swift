@@ -41,7 +41,7 @@ package final class ChatTurnControlState {
 
     package var isFinalizingTurn = false
 
-    package var lastSubmittedText: String?
+    package var lastSubmittedText: String? { lastManualSubmission?.text }
 
     package var isCompacting = false
 
@@ -65,13 +65,13 @@ package final class ChatTurnControlState {
 
     @ObservationIgnored var preparingManualComposerSnapshot: ChatComposerSnapshot?
 
-    @ObservationIgnored var lastManualSubmission: ChatManualSubmission?
+    var lastManualSubmission: ChatManualSubmission?
 
     package var activeSteeringManualSubmission: ChatManualSubmission?
 
     @ObservationIgnored var activeTurnSupportsImages: Bool?
 
-    @ObservationIgnored var activeTurnIsCommand = false
+    @ObservationIgnored var activeTurnDefersSteering = false
 
     @ObservationIgnored var activeSubmissionID: UUID?
 
@@ -105,6 +105,32 @@ package final class ChatTurnControlState {
     }
 
     package init() {}
+
+    func beginFollowing(_ handle: ChatTurnHandle) -> (UUID, String) {
+        lastManualSubmission = nil
+        activeTurnDefersSteering = handle.defersSteering
+        if var input = preparingSubmission?.input {
+            // The automatic turn won admission. Retry the original input only after it finishes.
+            input.deliveryMode = .queue
+            input.clearsComposerOnDelivery = false
+            pendingManualInputs.insert(input, at: 0)
+            preparingSubmission = nil
+            preparingManualComposerSnapshot = nil
+            isPreparingTurn = false
+            activeTurnDefersSteering = true
+        }
+        let submissionID = UUID.v7()
+        let responseID = UUID.v7().uuidString
+        activeSubmissionID = submissionID
+        activeResponseID = responseID
+        activeTurnHandleID = handle.id
+        lostRunEvents = false
+        isFollowingRun = true
+        isGenerating = true
+        isAwaitingTurnOutput = true
+        isStopRequested = false
+        return (submissionID, responseID)
+    }
 
     package func publishStreamingOutput(
         itemID: String,

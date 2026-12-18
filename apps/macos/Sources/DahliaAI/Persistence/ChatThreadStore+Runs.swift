@@ -68,6 +68,11 @@ package extension ChatThreadStore {
         try enqueueRun(run) { db in
             // Deletion can win during Pi startup, before this manual run protects its Task.
             guard try AgentDirectoryStore.workerAgent(run.threadID, in: db)?.scopedWorker == worker else { throw CancellationError() }
+            if run.profile == "bot" {
+                try db.execute(sql: """
+                UPDATE chat_runs SET status='interrupted' WHERE threadID=? AND origin='introduction' AND status='queued'
+                """, arguments: [run.threadID])
+            }
             try Self.beginTurn(threadID: run.threadID, message: message, model: run.model, effort: run.effort, runID: run.id, in: db)
         }
     }
@@ -83,7 +88,7 @@ package extension ChatThreadStore {
 
     private func transitionQueuedRun(_ expected: ChatRunRecord, status: String, input: String? = nil) throws -> ChatRunRecord? {
         try dbQueue.write { db in
-            if status == "running", expected.origin == "schedule",
+            if status == "running", expected.origin == "schedule" || expected.origin == "introduction",
                try String.fetchOne(db, sql: "SELECT id FROM agents WHERE threadID=?", arguments: [expected.threadID]) == nil { return nil }
             let transitioned = try ChatRunRecord.fetchOne(db, sql: """
             UPDATE chat_runs SET status=?, input=?,
@@ -229,7 +234,7 @@ package extension ChatThreadStore {
             try db.execute(sql: """
             UPDATE chat_runs SET status = 'interrupted' WHERE status = 'queued'
                 AND threadID IN (SELECT id FROM chat_threads WHERE accountID = ?)
-                AND (? IS NULL OR threadID = ?) AND (?=0 OR origin <> 'schedule')
+                AND (? IS NULL OR threadID = ?) AND (?=0 OR origin NOT IN ('schedule','introduction'))
             """, arguments: [accountID, threadID, threadID, preservingSchedules])
         }
     }
