@@ -144,6 +144,34 @@ import Foundation
         }
 
         @Test
+        func alignedPanesKeepCaptionsInTheFrame() async throws {
+            let processor = AutomaticScreenshotFrameProcessor()
+            let slide = CGRect(x: 8, y: 50, width: 624, height: 260)
+            let divided = try makeImage(width: 640, height: 360, sharedContentRect: slide) { context in
+                context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+                context.fill(CGRect(x: 312, y: 70, width: 16, height: 220))
+            }
+            let shared = await processor.prepare(divided, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+            #expect(shared?.cropRect?.pixelRect(in: CGSize(width: 640, height: 360)) == slide)
+            for captions in [false, true] {
+                let image = try makeImage(width: 640, height: 360, sharedContentRect: nil) { context in
+                    context.setFillColor(CGColor(gray: 0.4, alpha: 1))
+                    context.fill(CGRect(x: 8, y: 50, width: 304, height: 260))
+                    context.setFillColor(CGColor(gray: 0.65, alpha: 1))
+                    context.fill(CGRect(x: 328, y: 50, width: 304, height: 260))
+                    if captions {
+                        context.setFillColor(CGColor(gray: 0.95, alpha: 1))
+                        context.fill(CGRect(x: 200, y: 12, width: 240, height: 20))
+                    }
+                }
+                let result = await processor.prepare(image, detectsChangesInSharedContentOnly: true, cropsToSharedContent: true)
+                let frame = try #require(result)
+                #expect(frame.cropRect == nil)
+                #expect(!frame.fingerprintsSharedContent)
+            }
+        }
+
+        @Test
         func participantGridDoesNotSelectATile() async throws {
             let image = try makeImage(width: 640, height: 360, sharedContentRect: nil, participantGrid: true)
             #expect(await ScreenshotSharedContentRegionDetector.analyze(image)?.candidate == nil)

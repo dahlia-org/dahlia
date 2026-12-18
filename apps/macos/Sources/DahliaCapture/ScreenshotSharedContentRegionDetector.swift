@@ -21,7 +21,7 @@ enum ScreenshotSharedContentRegionDetector {
                 width: (region.maxX * scaleX).rounded() - left,
                 height: (region.maxY * scaleY).rounded() - top
             )
-            return hasSlideContentOutside(rect, pixels: pixels, dock: dock)
+            return joinsParticipantPanes(rect, pixels: pixels) || hasSlideContentOutside(rect, pixels: pixels, dock: dock)
         }
     }
 
@@ -201,6 +201,29 @@ enum ScreenshotSharedContentRegionDetector {
         // A floating video tile can break a slide border and leave an inner chart as the strongest rectangle.
         let enclosing = slides.lazy.filter { $0.rect.insetBy(dx: 1, dy: 1).contains(region) }.max { $0.score < $1.score }
         return enclosing != nil && hasBlackMargins(region, pixels: pixels) ? region : (enclosing?.rect ?? region)
+    }
+
+    /// Two equal tiles can share an outline. A gutter continues the stage through both
+    /// horizontal edges, unlike a divider inside a slide.
+    private static func joinsParticipantPanes(_ rect: CGRect, pixels: UnsafePointer<UInt8>) -> Bool {
+        let top = Int(rect.minY)
+        let bottom = Int(rect.maxY)
+        let center = Int(rect.midX)
+        let offset = Int(rect.width) / 4
+        guard top > 0, bottom < height, offset > 1 else { return false }
+        let stage = Int(pixels[(top - 1) * width + center])
+        guard abs(Int(pixels[bottom * width + center]) - stage) < 6 else { return false }
+        var gutter = 0
+        var paired = 0
+        for y in top ..< bottom {
+            let line = pixels + y * width + center
+            guard abs(Int(line[0]) - stage) < 6, abs(Int(line[-1]) - stage) < 6,
+                  abs(Int(line[1]) - stage) < 6 else { continue }
+            gutter += 1
+            if abs(Int(line[-offset]) - stage) >= 12, abs(Int(line[offset]) - stage) >= 12 { paired += 1 }
+        }
+        let span = bottom - top
+        return gutter * 10 >= span * 9 && paired * 2 > span
     }
 
     /// Check each margin independently so a gray body cannot hide a white heading band.
