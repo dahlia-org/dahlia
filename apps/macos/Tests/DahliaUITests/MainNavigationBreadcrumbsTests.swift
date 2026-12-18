@@ -22,6 +22,26 @@ import SwiftUI
             #expect(coordinator.popover.contentViewController == nil)
         }
 
+        @Test(arguments: [false, true])
+        func primaryActivationOpensSelectorOrNavigates(navigates: Bool) {
+            let session = BreadcrumbHoverSession()
+            let parentID = UUID()
+            let id = UUID()
+            var navigated = false
+            let isPresented = session.activate(id: id, ancestors: [parentID], action: navigates ? {
+                #expect(session.dismissalGeneration == 1)
+                navigated = true
+            } : nil)
+            #expect(isPresented == !navigates)
+            #expect(navigated == navigates)
+            #expect(session.isHovered(id: id) == !navigates)
+            #expect(session.isHovered(id: parentID) == !navigates)
+            #expect(session.dismissalGeneration == (navigates ? 1 : 0))
+            session.update(id: id, ancestors: [parentID], isHovered: false)
+            #expect(!session.isHovered(id: id))
+            #expect(!session.isHovered(id: parentID))
+        }
+
         @Test
         func projectPathUsesParentsAndStopsAtMissingOrCyclicLinks() {
             let root = project(name: "Root")

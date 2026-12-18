@@ -51,7 +51,7 @@ struct AgentViewBreadcrumb: View {
             Text(views.contains { $0.id == draft.value.id } ? AgentViewText.edit : AgentViewText.add)
                 .font(.dahliaBody).foregroundStyle(.secondary).lineLimit(1)
         } else {
-            BreadcrumbSwitcher(title: title, systemImage: systemImage, action: {}) {
+            BreadcrumbSwitcher(title: title, systemImage: systemImage) {
                 row(L10n.chat, icon: "message", id: nil)
                 ForEach(views) { view in
                     HStack(spacing: 2) {

@@ -64,7 +64,7 @@ struct AgentViewTabs<Chat: View>: View {
                     Text(AgentViewText.workspaceHint)
                 } else {
                     Text(view.kind == .app ? AgentViewText.appHint : AgentViewText.htmlHint)
-                    Text(verbatim: "~/.dahlia/agents/\(agent.directory)/views/").textSelection(.enabled)
+                    Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).appending(path: "views").path).textSelection(.enabled)
                 }
                 TextField(
                     view.kind == .app ? AgentViewText.folder : AgentViewText.path,

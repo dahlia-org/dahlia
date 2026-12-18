@@ -7,7 +7,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
     package var hasExportFolder = false
     package var sectionTitle: String?
     package var arrowEdge: Edge = .bottom
-    package let action: () -> Void
+    package let action: (() -> Void)?
     @ViewBuilder let options: Options
 
     @Environment(\.breadcrumbAncestorIDs) private var ancestorIDs
@@ -19,9 +19,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
 
     package var body: some View {
         Button {
-            hoverSession.dismissAll()
-            isPresented = false
-            action()
+            activate(action)
         } label: {
             HStack(spacing: 6) {
                 icon
@@ -48,7 +46,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         .buttonStyle(.plain)
         .allowsWindowActivationEvents(true)
         .onKeyPress(.downArrow) {
-            isPresented = true
+            activate()
             return .handled
         }
         .onChange(of: hoverSession.dismissalGeneration) {
@@ -61,7 +59,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
             isTriggerHovered = $0
             updateHover()
         }
-        .accessibilityAction(named: Text(L10n.actions)) { isPresented = true }
+        .accessibilityAction(named: Text(L10n.actions)) { activate() }
         .background {
             BreadcrumbPopover(isPresented: $isPresented, arrowEdge: arrowEdge) {
                 ScrollView {
@@ -108,6 +106,11 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         }
     }
 
+    private func activate(_ action: (() -> Void)? = nil) {
+        isTriggerHovered = hoverSession.activate(id: hoverID, ancestors: ancestorIDs, action: action)
+        isPresented = isTriggerHovered
+    }
+
     private func updateHover() {
         hoverSession.update(id: hoverID, ancestors: ancestorIDs, isHovered: isTriggerHovered || isContentHovered)
     }
@@ -118,7 +121,7 @@ package struct BreadcrumbSwitcher<Icon: View, Options: View>: View {
         hasExportFolder: Bool = false,
         sectionTitle: String? = nil,
         arrowEdge: Edge = .bottom,
-        action: @escaping () -> Void,
+        action: (() -> Void)? = nil,
         @ViewBuilder options: () -> Options
     ) {
         self.title = title
@@ -138,7 +141,7 @@ package extension BreadcrumbSwitcher where Icon == Image {
         hasExportFolder: Bool = false,
         sectionTitle: String? = nil,
         arrowEdge: Edge = .bottom,
-        action: @escaping () -> Void,
+        action: (() -> Void)? = nil,
         @ViewBuilder options: () -> Options
     ) {
         self.init(

@@ -405,7 +405,7 @@ Afterwards those task threads use ordinary chat settings.
 Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers
 stop if the existing folder cannot be matched to the selected Workspace.
 
-Hover over Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
+Hover over or click Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
 Closing that window stops any local app launched in it.
 Choose Add view to register a page, or the pencil beside a view to edit or remove it. Registration does not create or delete files. Templates seed

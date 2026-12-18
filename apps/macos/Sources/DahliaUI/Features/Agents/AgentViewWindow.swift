@@ -65,7 +65,9 @@ final class AgentViewWindowState {
                 let view = views.first { $0.id == viewID }
                 if current != agent { agent = current }
                 if definition != view {
-                    revision = UUID()
+                    var previous = definition
+                    if let view { previous?.name = view.name }
+                    if previous != view { revision = UUID() }
                     definition = view
                 }
                 unavailable = view == nil

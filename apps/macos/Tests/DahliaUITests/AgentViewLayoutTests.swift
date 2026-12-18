@@ -71,6 +71,32 @@
         }
 
         @Test
+        func detachedAppRenamePreservesPreviewWhileContentChangesReplaceIt() async {
+            let agent = AgentRecord(id: "test", name: "Supervisor", directory: "test", avatar: "", color: "#abcdef", createdAt: .now, updatedAt: .now)
+            var view = AgentViewDefinition(name: "App", kind: .app, path: "dashboard", command: "npm run dev")
+            let state = AgentViewWindowState()
+            var attempt = 0
+            var initialRevision: UUID?
+            await state.observe(viewID: view.id) {
+                attempt += 1
+                if attempt == 2 { view.name = "Renamed" }
+                if attempt == 3 { view.command = "npm start" }
+                return (agent, [view])
+            } pause: {
+                switch attempt {
+                case 1: initialRevision = state.revision
+                case 2:
+                    #expect(state.definition?.name == "Renamed")
+                    #expect(state.revision == initialRevision)
+                default:
+                    #expect(state.revision != initialRevision)
+                    throw CancellationError()
+                }
+            }
+            #expect(attempt == 3)
+        }
+
+        @Test
         func detachedWindowRejectsAResultAfterCancellation() async {
             let agent = AgentRecord(id: "test", name: "Supervisor", directory: "test", avatar: "", color: "#abcdef", createdAt: .now, updatedAt: .now)
             let view = AgentViewDefinition(name: "Report")

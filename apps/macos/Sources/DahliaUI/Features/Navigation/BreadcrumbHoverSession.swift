@@ -16,6 +16,16 @@ package final class BreadcrumbHoverSession {
         }
     }
 
+    package func activate(id: UUID, ancestors: [UUID], action: (() -> Void)?) -> Bool {
+        if let action {
+            dismissAll()
+            action()
+            return false
+        }
+        update(id: id, ancestors: ancestors, isHovered: true)
+        return true
+    }
+
     package func dismissAll() {
         hoveredPaths.removeAll()
         dismissalGeneration += 1
