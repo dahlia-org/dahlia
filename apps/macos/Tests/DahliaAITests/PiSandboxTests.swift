@@ -215,6 +215,7 @@ import Foundation
             pi: URL = URL(fileURLWithPath: "/bin/sh"),
             fileAccess: PiFileAccessSettings = .init(),
             sharedSkills: URL? = nil,
+            workspaceScope: AgentSettings.WorkspaceScope? = nil,
             profile: PiExecutionProfile = .interactive,
             environment: [String: String] = [:],
             home: String = NSHomeDirectory()
@@ -237,6 +238,7 @@ import Foundation
                 agentURL: agent,
                 piExecutableURL: pi,
                 fileAccess: fileAccess,
+                workspaceScope: workspaceScope,
                 profile: profile,
                 environment: environment,
                 home: home
@@ -257,6 +259,48 @@ import Foundation
             try process.run()
             process.waitUntilExit()
             return process.terminationStatus
+        }
+
+        @Test func scopedWorkersStayInTheirFolderAndOnlyAnalystsReadTheSkill() throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "ScopedWorker-\(UUID())")
+            let agent = root.appending(path: "agent")
+            try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "work", analyzesAccounts: true))
+            try FileManager.default.createDirectory(at: root.appending(path: "workspaces"), withIntermediateDirectories: false)
+            let work = try PiWorkingDirectory.workerDirectory(root: root, scope: scope)
+            #expect(work.path == CanonicalPath.realPath(work))
+            #expect(try PiWorkingDirectory.workerDirectory(root: root, scope: scope) == work)
+            let folders = PiWorkingDirectory.workspaceFolders(root: root)
+            #expect(try #require(folders["work"]) == scope.workspaceID)
+            let foreign = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "work"))
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: foreign) }
+            try FileManager.default.createDirectory(at: root.appending(path: "Workspaces/unowned"), withIntermediateDirectories: true)
+            let unowned = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "unowned"))
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: unowned) }
+            let name = "\u{3099}東京"
+            let marked = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: name))
+            _ = try PiWorkingDirectory.workerDirectory(root: root, scope: marked)
+            #expect(try #require(PiWorkingDirectory.workspaceFolders(root: root)[name]) == marked.workspaceID)
+            let otherOwner = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: name, analyzesAccounts: true))
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: otherOwner) }
+            let shared = try PiWorkingDirectory.workerDirectory(root: root, scope: .all)
+            #expect(try PiWorkingDirectory.workerDirectory(root: root, scope: .all) == shared)
+            let marker = shared.appending(path: ".dahlia-workspace-id")
+            try UUID.v7().uuidString.write(to: marker, atomically: true, encoding: .utf8)
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: .all) }
+            try FileManager.default.removeItem(at: marker)
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: .all) }
+            let skills = try #require(PiBundle.appSkillsDirectoryURL(resources: .testApplication))
+            let read = "cat '\(skills.path)/account-analysis/SKILL.md'"
+            #expect(try run(read, cwd: shared, agent: agent) != 0)
+            #expect(try run(read, cwd: work, agent: agent, workspaceScope: scope) == 0)
+            #expect(try run("echo ok > README.md", cwd: work, agent: agent, workspaceScope: scope) == 0)
+            #expect(try run("echo no > '\(shared.path)/other.md'", cwd: work, agent: agent, workspaceScope: scope) != 0)
+            let link = root.appending(path: "Workspaces/other")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: shared)
+            let other = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "other"))
+            #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: other) }
         }
 
         /// An agent writes only its home, never the files that steer it, and cannot read another agent's; ordinary chat

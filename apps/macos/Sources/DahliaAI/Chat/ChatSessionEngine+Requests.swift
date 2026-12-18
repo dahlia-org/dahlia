@@ -183,10 +183,11 @@ package extension ChatSessionEngine {
         let wasSuperAgent = isSuperAgentThread(threadID)
         interactiveActivity.beginTurn()
         do {
+            let worker = try history().agents.workerAgent(threadID)?.scopedWorker
             if startsFreshSession { try await prepareFreshSession(threadID: threadID) }
             let handle = try await startTurn(
                 threadID: threadID, inputs: inputs, model: model, effort: effort,
-                approvalMethod: approvalMethod, wasSuperAgent: wasSuperAgent, startsFreshSession: startsFreshSession
+                approvalMethod: approvalMethod, wasSuperAgent: wasSuperAgent, worker: worker, startsFreshSession: startsFreshSession
             )
             freshSessions[threadID] = nil
             finishStartingTurn(threadID)
@@ -202,8 +203,11 @@ package extension ChatSessionEngine {
             }
             freshSessions[threadID] = nil
             finishStartingTurn(threadID)
-            // A process opened for a turn that never started must not outlive it.
-            await closeIfUnused(threadID)
+            if sessions[threadID]?.scopedWorker != nil, sessions[threadID]?.turn == nil {
+                await closeSession(threadID)
+            } else {
+                await closeIfUnused(threadID)
+            }
             throw failure
         }
     }
@@ -238,13 +242,14 @@ package extension ChatSessionEngine {
         interactiveActivity.update(isBusy: hasInteractiveWork())
     }
 
-    func startTurn(
+    private func startTurn(
         threadID: String,
         inputs: [AgentInput],
         model: String?,
         effort: String,
         approvalMethod: ChatApprovalMethod,
         wasSuperAgent: Bool,
+        worker: ScopedWorker?,
         startsFreshSession: Bool
     ) async throws -> ChatTurnHandle {
         try await runtime.requireConfigured()
@@ -271,7 +276,7 @@ package extension ChatSessionEngine {
             throw CancellationError()
         }
         try await validateUnattendedStart(threadID: threadID, account: AppAccount.key)
-        try live(threadID, connection)
+        guard try live(threadID, connection).scopedWorker == worker else { throw CancellationError() }
         let runID = UUID.v7()
         var userRun = ChatRunRecord(
             id: runID, threadID: threadID, rootRunID: runID, status: "running",
@@ -283,10 +288,8 @@ package extension ChatSessionEngine {
         approvalMethod = try preparedApprovalMethod(threadID: threadID, requested: approvalMethod)
         userRun.approvalMethod = approvalMethod.rawValue
         let preparedRun = scheduledRuns[threadID] ?? userRun
-        let (inputs, notice) = preparedRun.origin == "restart"
-            ? (inputs, .object(["type": .string("thread_notification"), "content": .string(L10n.chatContinuedAfterRestart)]))
-            : try botTurnInputs(preparedRun, inputs)
-        let compactInstructions = Self.compactInstructions(inputs)
+        let (inputs, notice) = try botTurnInputs(preparedRun, inputs)
+        let compactInstructions = preparedRun.origin == "schedule" ? nil : Self.compactInstructions(inputs)
         guard compactInstructions == nil || !inputs.contains(where: \.isImageRelated) else {
             throw AgentLearningText.failure(L10n.chatCompactDoesNotSupportImages)
         }
@@ -300,7 +303,7 @@ package extension ChatSessionEngine {
             scheduledRuns[threadID] = nil
         } else {
             run = try history().beginUserRun(
-                userRun,
+                userRun, worker: worker,
                 message: ChatHistoryCodec.user(inputs, startsFreshSession: startsFreshSession, piSessionID: freshSessions[threadID])
             )
         }

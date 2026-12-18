@@ -73,6 +73,91 @@
             #expect(owner.templateGallery == nil && owner.draft == original)
         }
 
+        @Test func workspaceChoiceReservesTheSharedFolderAndRejectsMissingTargets() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "__ALL__", createdAt: .now, lastOpenedAt: .now)
+            let other = WorkspaceRecord(id: .v7(), path: nil, name: workspace.name, createdAt: .now, lastOpenedAt: .now)
+            try FileManager.default.createDirectory(at: runtime.rootURL, withIntermediateDirectories: true)
+            let service = ChatSessionEngine(runtime: runtime.service, workingDirectory: PiWorkingDirectory(override: runtime.rootURL))
+            let model = AgentsModel(service: service, workspaces: { [workspace, other] })
+            model.newAgent()
+            var draft = try #require(model.draft)
+            #expect(model.workspaceScope(for: draft) == .all)
+            draft.workspaceID = workspace.id
+            #expect(model.workspaceScope(for: draft)?.path == "Workspaces/__all__-2")
+            let first = try #require(model.workspaceScope(for: draft))
+            _ = try PiWorkingDirectory.workerDirectory(root: runtime.rootURL, scope: first)
+            await model.loadWorkspaceFolders()
+            #expect(model.workspaceScope(for: draft) == first)
+            draft.workspaceID = other.id
+            #expect(model.workspaceScope(for: draft)?.workspaceFolder == "__all__-3")
+            draft.workspaceID = .v7()
+            #expect(model.workspaceScope(for: draft) == nil)
+            #expect(AgentDirectoryName.workspace(for: "Strasse", taken: ["straße", "Straße-2"]) == "strasse-3")
+            for name in [#"営業\東京"#, "a\\\u{3099}b", String(repeating: "👩‍💻", count: 80)] {
+                let folder = AgentDirectoryName.workspace(for: name, taken: [])
+                #expect(AgentSettings.WorkspaceScope(workspaceID: workspace.id, workspaceFolder: folder) != nil)
+            }
+        }
+
+        @Test(arguments: [true, false])
+        func accountAnalystUsesConfirmedMeetingsAndLocalFileTools(customizePrompt: Bool) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Customer Work", createdAt: .now, lastOpenedAt: .now)
+            let store = try await Task.detached {
+                let database = try AppDatabaseManager(path: ":memory:").dataStore
+                try await WorkspaceStore(database: database).insertWorkspaceAsync(workspace)
+                return ChatThreadStore(dbQueue: database)
+            }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store, agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            let owner = AgentsModel(service: service, workspaces: { [workspace] })
+            owner.browseTemplates()
+            owner.apply(.accountAnalyst)
+            owner.draft?.workspaceID = nil
+            #expect(await owner.save() == nil)
+            owner.draft?.workspaceID = workspace.id
+            #expect(owner.draft?.timerPrompt == AgentTemplate.accountAnalyst.timer?.note)
+            let preset = try #require(AgentTemplate.accountAnalyst.timer)
+            if customizePrompt { owner.draft?.timerPrompt = "Review the portfolio" }
+            let agent = try #require(await owner.save())
+            owner.browseTemplates()
+            owner.apply(.accountAnalyst)
+            #expect(await owner.save() == nil)
+            #expect(owner.error == L10n.agentAnalysisConflict)
+            #expect(try await service.agentRecords().count == 1)
+            let saved = try await service.agent(agent.id)
+            let dashboard = try #require(try await service.agentViews(agent.id).first)
+            #expect(dashboard.kind == .workspace && dashboard.path == "dashboard.html")
+            #expect(saved.settings.workspaceScope?.workspaceID == workspace.id)
+            #expect(saved.settings.workspaceScope?.path == "Workspaces/customer-work/Accounts")
+            let settings = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
+            let source = try #require(settings.sources.first)
+            #expect(settings.timers.count == 1)
+            let timer = try #require(settings.timers.first)
+            #expect(timer.note == (customizePrompt ? "Review the portfolio" : preset.note))
+            #expect(timer.enabled && timer.schedule == "every monday at 08:00")
+            #expect(settings.sources.count == 1 && source.enabled && source.kind == "meeting")
+            #expect(source.sourceOptions.meetingStarted == false && source.sourceOptions.meetingEnded == true)
+            #expect(source.sourceOptions.waitForTranscript == true)
+            #expect(agent.settings.workerDeniedTools == AgentWorkerTools.commands)
+            let soul = try await service.orchestrator.loadBotSoul(agent.id)
+            #expect(soul == AgentTemplate.accountAnalyst.soul)
+            #expect(AgentTemplate.accountAnalyst.soul.contains("account-analysis"))
+            let other = AgentViewDefinition(name: "Report", kind: .workspace, path: "Report.HTML")
+            try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
+            try await service.orchestrator.changeAgentSettings(agent.id) { $0.workspaceScope = nil }
+            try await service.saveAgentViews(agent.id, definitions: [dashboard], replacing: [dashboard, other])
+            await #expect(throws: AgentInboxService.Failure.self) {
+                try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
+            }
+            try await service.saveAgentViews(agent.id, definitions: [], replacing: [dashboard])
+            #expect(try await service.agentViews(agent.id).isEmpty)
+        }
+
         @Test func creationAppliesTheSelectedTemplateAndSettingsCanChangeIt() async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
@@ -89,6 +174,7 @@
             owner.apply(.meetingFollowUp)
             #expect(owner.draft?.template == .meetingFollowUp)
             owner.draft?.name = "Custom follow-up"
+            owner.draft?.soul = "Ignored blank-agent draft"
             #expect(try await service.agentRecords().isEmpty)
             let agent = try #require(await owner.save())
             #expect(owner.draft == nil && owner.templateGallery == nil)
@@ -98,6 +184,7 @@
             panel.open(agentID: agent.id, tab: .settings)
             await panel.refresh()
             let source = try #require(panel.sources.first)
+            #expect(panel.timers.isEmpty)
             #expect(panel.sources.count == 1 && source.enabled && source.kind == "meeting")
             #expect(source.name == "Meeting")
             #expect(source.agentID == agent.id && source.server.isEmpty && source.connectionID.isEmpty)
@@ -130,15 +217,16 @@
             owner.browseTemplates()
             owner.apply(.meetingPrep)
             let prep = try #require(await owner.save())
-            let calendar = try #require(try await service.orchestrator.loadAlwaysOnSettings(prep.id).0.first)
+            let calendar = try #require(try await service.orchestrator.loadAlwaysOnSettings(prep.id).sources.first)
             #expect(calendar.kind == "calendar" && calendar.leadHours == 24 && calendar.dailyAt == nil)
             owner.browseTemplates()
             owner.newAgent()
             #expect(owner.draft?.template == nil && owner.templateGallery == nil)
             owner.draft?.name = AgentTemplate.meetingFollowUp.name
             let manual = try #require(await owner.save())
+            #expect(manual.settings.workspaceScope?.path == "Workspaces/__all__")
             #expect(manual.settings.workerDeniedTools.isEmpty)
-            #expect(try await service.orchestrator.loadAlwaysOnSettings(manual.id).0.isEmpty)
+            #expect(try await service.orchestrator.loadAlwaysOnSettings(manual.id).sources.isEmpty)
         }
     }
 #endif

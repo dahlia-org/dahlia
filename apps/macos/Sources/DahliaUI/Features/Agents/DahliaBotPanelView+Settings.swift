@@ -11,6 +11,17 @@ extension DahliaBotPanelView {
         if let agent {
             Section {
                 AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id(agent.id)
+                LabeledContent(L10n.workspace) {
+                    if let scope = agent.settings.workspaceScope {
+                        VStack(alignment: .trailing) {
+                            Text(agents.workspaces.first { $0.id == scope.workspaceID }?
+                                .name ?? (scope.workspaceID == nil ? L10n.mcpAllWorkspaces : scope.workspaceFolder))
+                            Text(scope.path).font(.dahliaSecondary).textSelection(.enabled)
+                        }
+                    } else {
+                        Text(L10n.mcpAllWorkspaces)
+                    }
+                }
                 languagePicker.disabled(!model.areSettingsLoaded)
                 modelPicker(
                     L10n.agentBotUnattendedModel, help: L10n.agentBotUnattendedModelHelp, fallback: L10n.agentBotModelConversation,
@@ -85,7 +96,6 @@ extension DahliaBotPanelView {
         soulSection(deleting: agent)
     }
 
-    /// The repeating schedules the user asked the agent for in its conversation; made and changed there, not here.
     private var timersSection: some View {
         Section {
             if model.timers.isEmpty { Text(L10n.agentTimersEmpty).foregroundStyle(.secondary) }
@@ -107,12 +117,13 @@ extension DahliaBotPanelView {
     }
 
     private func timerRow(_ timer: AgentTimerRecord) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "repeat").frame(width: 24, height: 24).accessibilityHidden(true)
+                Image(systemName: "clock").frame(width: 24, height: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(timer.name).font(.dahliaHeadline)
-                    Text(timer.note).foregroundStyle(.secondary).lineLimit(2)
+                    if model.editingTimer?.id != timer.id { Text(timer.note).foregroundStyle(.secondary).textSelection(.enabled) }
                 }
                 Spacer(minLength: 8)
                 Toggle(timer.name, isOn: Binding(get: { timer.enabled }, set: { on in Task { await model.setEnabled(timer, enabled: on) } }))
@@ -124,8 +135,25 @@ extension DahliaBotPanelView {
                 } ?? L10n.agentTimerPaused]).joined(separator: " · "))
                     .font(.dahliaSecondary).foregroundStyle(.secondary)
                 Spacer()
+                Button(L10n.edit) { model.editingTimer = .init(timer) }.disabled(model.editingTimer != nil)
                 Button(L10n.agentTimerRun) { Task { await model.run(timer) } }
                 Button(L10n.delete, role: .destructive) { deletingTimer = timer }
+            }
+            .disabled(model.editingTimer?.id == timer.id)
+            if let draft = Binding($model.editingTimer), draft.wrappedValue.id == timer.id {
+                if !draft.wrappedValue.original.note.utf8.elementsEqual(timer.note.utf8) {
+                    Text(L10n.agentSettingsChanged).foregroundStyle(.orange)
+                    Text(timer.note).textSelection(.enabled)
+                }
+                AgentTimerPrompt(prompt: draft.note)
+                HStack {
+                    Button(L10n.cancel) { model.editingTimer = nil }
+                    Button(L10n.save) {
+                        let value = draft.wrappedValue
+                        Task { await model.savePrompt(value.original, prompt: value.note) }
+                    }
+                    .disabled(!AgentTimerPrompt.valid(draft.wrappedValue.note))
+                }
             }
         }
         .padding(.vertical, 4)
@@ -261,4 +289,21 @@ extension DahliaBotPanelView {
         }
     }
 
+}
+
+struct AgentTimerPrompt: View {
+    @Binding var prompt: String
+
+    static func valid(_ prompt: String) -> Bool {
+        (try? AgentInboxService.timerNote(prompt)) != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.agentTimerPrompt).font(.dahliaSecondary)
+            TextField(L10n.agentTimerPrompt, text: $prompt, axis: .vertical)
+                .labelsHidden().lineLimit(2 ... 6)
+            if !Self.valid(prompt) { Text("\(prompt.count) / 500").foregroundStyle(.red) }
+        }
+    }
 }

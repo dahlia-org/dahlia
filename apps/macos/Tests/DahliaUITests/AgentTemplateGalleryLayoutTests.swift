@@ -67,9 +67,9 @@
             try #require(await pollUntil { scrollViews(in: host).count == 2 && scrollViews(in: host) != initial })
             let panes = scrollViews(in: host)
             try press("\r", keyCode: 36)
-            try #require(await pollUntil { scrollViews(in: host).count == 3 })
-            #expect(model.draft?.template == .meetingFollowUp)
-            #expect(panes.allSatisfy { $0.isDescendant(of: host) })
+            try #require(await pollUntil { model.draft?.template == .meetingFollowUp })
+            host.layoutSubtreeIfNeeded()
+            #expect(scrollViews(in: host) == panes)
             if exit == "escape" {
                 try press("\u{1b}", keyCode: 53)
             } else {

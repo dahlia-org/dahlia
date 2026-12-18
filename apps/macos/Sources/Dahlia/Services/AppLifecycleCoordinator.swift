@@ -99,6 +99,7 @@ final class AppLifecycleCoordinator {
         calendarProviders.stop()
         macCalendar.stop()
         await calendarSources.stop()
+        await chat.viewProcesses.shutdown()
         await chat.stopRecordingActivityObservation()
         await runtime.shutdown()
         await imageBroker?.stopAndWait()

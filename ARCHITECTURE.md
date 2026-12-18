@@ -248,6 +248,19 @@ always-on エージェントの取り込みも同じ `Housekeeping` が毎分判
 カレンダーの時刻とミーティングの録音開始・終了の合図は、アプリが直接記録する。録音開始と終了時の保存は合図の書き込みを待たない。
 エージェントの正本は `agents` の行で、Source・イベント・タスク・Item は `agentID` でそのエージェントに属する。記録先は `agent_event_inbox` で、状態の遷移は `AgentInboxService` だけが行い、エージェントを指定して読み書きする。会話と振り分けは各エージェントの1本の現行のスレッドが `bot` プロファイルの Pi（`~/.dahlia/agents/<フォルダ名>` の home で動き、Dahlia の読み取りとスレッドの tool だけ）で行い、新しいイベントがあると件数だけの無人のターンがそのエージェントのスレッドの待ち行列に積まれる。仕事はエージェントが `thread_launch` で起動する通常のスレッドが行い、そのスレッドが `agent_tasks` のタスクになる。結果は既存のスレッド間の通知でそのエージェントに戻る（`ChatSessionEngine+DahliaBot`、作成・変更・削除は `AgentOrchestrator+Agents`）。取り込みは Source のエージェントの home で動く。録音中は通知のターンを開始せず、実行中の取り込みと通知のターンも閉じる。エージェントが依頼した run は録音中も動く。Server 同期・バックアップに含めない（[always-on](docs/spec/desktop/always-on-agent.md)）。
 
+## Desktop Agent Artifacts
+
+[プロダクト原則 T6](PRODUCT.md#t6-desktop-の業務固有の分析は-agent-テンプレートとスキルで提供する) に従い、Desktop の Agent が会議から作る分析を3層に分ける。
+
+| 層 | 管理主体と保存先 | 守る境界 |
+| --- | --- | --- |
+| 原資料 | Dahlia が Meeting、録音、確定文字起こし、スクリーンショットを SQLite と管理ファイルに保存する | 分析は権限内の原資料を参照する。分析の失敗や再実行で原資料を変更しない。 |
+| 知識・分析 | Agent とユーザーが根拠、仮説、訂正を Markdown 等のファイルに残す | 根拠は原資料にたどれるようにする。人の訂正は再生成できない入力として保護する。 |
+| 表現 | Agent が分析から HTML や JSON 等を生成し、対応する閲覧ツールが表示する | 表示形式を変えても分析データを移行せずに再生成できるようにする。 |
+
+Agent の設定、権限、イベント、タイマー、実行履歴は Dahlia が管理する。検索用の索引を本体に置く場合も、元のファイルから再構築できるようにする。
+新しい分析を追加するときは、[ファイルの保存規約](docs/spec/desktop/agent-artifacts.md)に沿って、誰が何を更新できるか、何を失うと復元できないかを定める。
+
 ## Workload Classes
 
 機能全体ではなく、処理の各段階を durability、latency、overload behavior によって分類する。

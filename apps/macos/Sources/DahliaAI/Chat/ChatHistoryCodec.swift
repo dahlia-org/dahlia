@@ -4,6 +4,10 @@ import Foundation
 
 /// The memory-compatible envelope stays independent of Pi's resume-file format.
 package enum ChatHistoryCodec {
+    static func notice(_ content: String) -> JSONValue {
+        .object(["type": .string("thread_notification"), "content": .string(content)])
+    }
+
     package static func encodeInputs(_ inputs: [AgentInput]) throws -> String { try ChatInputCodec.encodeInputs(inputs) }
     package static func decodeInputs(_ input: String) throws -> [AgentInput] { try ChatInputCodec.decodeInputs(input) }
     package static func message(

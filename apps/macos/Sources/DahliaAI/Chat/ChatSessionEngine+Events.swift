@@ -316,20 +316,8 @@ package extension ChatSessionEngine {
     /// Pi prompts are one text message; blocks are rejoined the way `ChatPromptCodec` decodes a single string.
     nonisolated static func textJoined(_ inputs: [AgentInput]) -> [AgentInput] { AgentInputCodec.textJoined(inputs) }
 
-    /// Reads every workspace on this Mac: they all belong to the app's one account.
     nonisolated static let mcpResourceToolNames = ["list_mcp_resources", "read_mcp_resource"]
     nonisolated static let mcpEventToolNames = ["list_mcp_events", "subscribe_mcp_events", "read_mcp_events", "unsubscribe_mcp_events"]
-
-    nonisolated static func mcpCommand(executableURL: URL) -> [String] {
-        let launch = switch DahliaApplicationSupport.profile() {
-        case .production: [executableURL.path]
-        case .development: ["/usr/bin/env", "\(DahliaApplicationSupport.profileEnvironmentKey)=development", executableURL.path]
-        }
-        return launch + [
-            "--write", "--app-internal",
-            "--telemetry-origin", "codexChat",
-        ]
-    }
 
     nonisolated static func wireDecision(_ decision: ChatApprovalDecision) -> String {
         switch decision {

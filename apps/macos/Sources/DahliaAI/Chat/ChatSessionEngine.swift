@@ -8,6 +8,7 @@ import os
 package actor ChatSessionEngine: ChatServicing {
     package nonisolated var providerDirectory: ProviderAccountDirectory { runtime.directory }
 
+    package nonisolated let viewProcesses = AgentViewProcesses()
     package var learningSkills: AgentSkillService?
     package nonisolated let learning: AgentLearningEngine
     package nonisolated let interactiveActivity = ChatActivitySource()
@@ -195,6 +196,8 @@ package actor ChatSessionEngine: ChatServicing {
         let providerGeneration: Int
         let connection: PiRPCConnection
         let fileAccess: PiFileAccessSettings
+        var scopedWorker: ScopedWorker?
+        var analysisSkill: URL?
         var approvalMethod: ChatApprovalMethod?
         var model: String?
         var effort: String?

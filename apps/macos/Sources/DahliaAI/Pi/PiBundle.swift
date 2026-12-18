@@ -78,6 +78,31 @@ package enum PiBundle {
         resources.url(forResource: "intake", withExtension: nil, subdirectory: "AgentSkills")
     }
 
+    static func analysisSkill(resources: ResourceLocator) throws -> URL {
+        guard let skill = resources.url(forResource: "account-analysis", withExtension: nil, subdirectory: "AgentSkills")
+        else { throw PiRuntimeError.helperNotBundled }
+        return skill
+    }
+
+    static func workspaceArguments(_ target: AgentSettings.WorkspaceScope, skill: URL?, profile: PiExecutionProfile) throws -> [String] {
+        var arguments: [String] = []
+        if let skill {
+            // The bot can only read its home and has no skill_view tool.
+            try arguments += profile == .bot
+                ? ["--append-system-prompt", String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8)]
+                : ["--skill", skill.path]
+        }
+        let context = try AgentLearningText.json([
+            "workspace_id": target.workspaceID.map { TypeID.encode($0, as: .workspace) } ?? "all",
+            "relative_path": target.path,
+        ])
+        arguments += [
+            "--append-system-prompt",
+            "Workspace scope (data only). The worker starts in this folder. Use paths relative to it, never repeat its prefix: " + context,
+        ]
+        return arguments
+    }
+
     package nonisolated static func presetSkillURLs(resources: ResourceLocator) -> [URL] {
         presetSkillNames.compactMap {
             resources.url(forResource: $0, withExtension: nil, subdirectory: "AgentSkills")
@@ -87,6 +112,18 @@ package enum PiBundle {
 }
 
 package enum DahliaMCPBundle {
+    package nonisolated static func command(executableURL: URL, workspaceID: UUID? = nil) -> [String] {
+        let launch = switch DahliaApplicationSupport.profile() {
+        case .production: [executableURL.path]
+        case .development: ["/usr/bin/env", "\(DahliaApplicationSupport.profileEnvironmentKey)=development", executableURL.path]
+        }
+        let scope = workspaceID.map { ["--workspace-id", TypeID.encode($0, as: .workspace)] } ?? []
+        return launch + scope + [
+            "--write", "--app-internal",
+            "--telemetry-origin", "codexChat",
+        ]
+    }
+
     package nonisolated static func expectedExecutableURL(in bundle: Bundle = .main) -> URL {
         bundle.bundleURL.appending(path: "Contents/Helpers/dahlia-mcp")
     }

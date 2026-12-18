@@ -2299,7 +2299,8 @@
 "bots.taskActive" = "In progress";
 "bots.soulHelp" = "Standing instructions for this agent, which decide what it does. It rewrites them when you ask it to in the conversation, and always asks you to approve the change first.";
 "bots.timers" = "Schedules";
-"bots.timers.help" = "Ask this agent in its conversation to make a repeating schedule. At each time an event arrives in its inbox and the agent handles it. Schedules run only while the app is open; times missed while it was closed are combined into one. Times follow your current time zone.";
+"bots.timers.prompt" = "Scheduled prompt";
+"bots.timers.help" = "The saved prompt goes directly to this agent at the scheduled local time. Acknowledged means queued. Check the event history for run status. Missed times are combined into one run.";
 "bots.timers.empty" = "No schedules. Ask in the conversation, for example: “every weekday at 9, …”.";
 "bots.timers.run" = "Run now";
 "bots.timers.paused" = "Paused";
@@ -2319,6 +2320,8 @@
 "bots.edit" = "Edit Name and Picture";
 "bots.delete" = "Delete Agent";
 "bots.deleteConfirmation" = "Delete “%@”?";
+"bots.workersBusy" = "Wait for queued and running tasks to finish or stop them before deleting this agent.";
+"bots.workerScope" = "Send work only to a task or helper launched by this agent.";
 "bots.deleteMessage" = "Its event sources, inbox, task records, and what it learned are removed, and its home folder moves to the Trash. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
 "bots.emptyTitle" = "Your AI teammate";
 "bots.name" = "Name";
@@ -2330,6 +2333,12 @@
 "bots.template.supervisor.summary" = "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.";
 "bots.template.meetingPrep.summary" = "Briefs you before each meeting on what earlier meetings decided and left open.";
 "bots.template.meetingFollowUp.summary" = "Puts decisions, next steps, and a draft follow-up message in your inbox after recording.";
+"bots.analysis.invalid" = "Select a workspace.";
+"bots.analysis.conflict" = "Destination unavailable. Check existing agents and the working folder.";
+"bots.analysis.review" = "Weekly account review";
+"bots.analysis.reviewnote" = "Review meetings and corrections across all accounts. Compare changes, risks and next questions.";
+"bots.analysis.weekly" = "Mondays at 08:00";
+"bots.template.accountAnalyst.summary" = "Identifies accounts in Workspace meetings and updates individual briefs and a portfolio overview.";
 "bots.template.actionItemTracker.summary" = "Collects action items from your meetings and reminds you of what is due or overdue.";
 "bots.workerTools" = "Worker tools";
 "bots.workerTools.allowed" = "Allowed tools";
@@ -2487,3 +2496,23 @@
 "Bottom-left crop corner" = "Bottom-left crop corner";
 "Bottom-right crop corner" = "Bottom-right crop corner";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again.";
+
+"bots.views.dashboard" = "Dashboard";
+"bots.views.invalid" = "Check the view definition, file path and permissions. Reload before editing again.";
+"bots.views.new" = "Add view";
+"bots.views.app" = "Local app";
+"bots.views.html" = "HTML in views/";
+"bots.views.workspace" = "Workspace HTML";
+"bots.views.path" = "Relative path";
+"bots.views.command" = "Start command";
+"bots.views.preview" = "Preview path";
+"bots.views.launch" = "Review and start";
+"bots.views.approve" = "Allow once and start";
+"bots.views.warning" = "Only run code you trust. This starts the command on a temporary copy of this folder, including dependencies. Changes require a restart.";
+"bots.views.logs" = "Logs";
+"bots.views.restart" = "Restart";
+"bots.views.wait" = "Waiting for HTML. The view will refresh when the file is ready.";
+"bots.views.home" = "First page";
+"bots.views.failed" = "Unable to start the local app. Check Node.js, the project and the logs.";
+"bots.views.reload" = "Reload views";
+"bots.views.kind" = "View type";

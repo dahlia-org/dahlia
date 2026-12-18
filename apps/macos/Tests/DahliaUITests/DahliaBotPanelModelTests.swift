@@ -31,6 +31,30 @@ import DahliaStorage
             #expect(panel.tab == .events) // Generic agent navigation does not force Settings.
         }
 
+        @Test func removingAScheduleOrChangingAgentsClearsItsEditorOutsideSettings() {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: runtime.service), runtime: runtime.service)
+            let timer = AgentTimerRecord(
+                id: "daily", agentID: "first", name: "Check", schedule: "30m", note: "Review", enabled: true,
+                lastFiredAt: .now, createdAt: .now, updatedAt: .now
+            )
+            panel.open(agentID: "first", tab: .inbox)
+            panel.timers = [timer]
+            panel.editingTimer = .init(timer)
+            panel.editingTimer?.note = "Draft"
+            var changed = timer
+            changed.note = "Approved"
+            panel.timers = [changed]
+            #expect(panel.editingTimer?.original.note == "Review")
+            #expect(panel.editingTimer?.note == "Draft")
+            panel.timers = []
+            #expect(panel.editingTimer == nil)
+            panel.timers = [timer]
+            panel.editingTimer = .init(timer)
+            panel.open(agentID: "second", tab: .inbox)
+            #expect(panel.editingTimer == nil)
+        }
+
         private func task(_ id: String) -> AgentTaskRecord {
             AgentTaskRecord(id: id, agentID: "agent", title: id, instructions: "", threadID: nil, status: "done", createdAt: .now, updatedAt: .now)
         }

@@ -5,7 +5,7 @@ import Foundation
 package extension AgentOrchestrator {
     /// Tells each agent whose events nobody decided on wait, unless its last notice left some undecided a moment ago.
     func startBotRuns(now: Date) throws {
-        var queued = false
+        var queued = try agentStore().hasQueuedSchedules()
         for agentID in try inboxService().agentsWithUndecidedEvents(now: now) where noticeCooldown.isDue(agentID, now: now) {
             queued = try queueBotNotice(agentID, now: now) || queued
         }

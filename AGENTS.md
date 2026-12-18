@@ -35,6 +35,7 @@ Use progressive disclosure: read the scoped `AGENTS.md` first, then open only th
 | Maintaining AGENTS.md or CLAUDE.md | [Agent instructions](docs/agent-instructions.md) |
 | Documentation navigation, ownership, or cleanup | [`Documentation index`](docs/README.md) |
 | Whether to build something, its product scope, or how AI and the user divide the work | [`PRODUCT.md`](PRODUCT.md), then the [`Tenets`](PRODUCT.md#tenets) that the change touches |
+| Designing Desktop analysis features or changing how Agent outputs are stored | Before adding a schema or dedicated UI, apply [T6](PRODUCT.md#t6-desktop-の業務固有の分析は-agent-テンプレートとスキルで提供する), identify the [data layer](ARCHITECTURE.md#desktop-agent-artifacts), and follow the [Agent file contract](docs/spec/desktop/agent-artifacts.md). |
 | Desktop internal architecture, module topology, ownership rules, or CI boundary checks | [`Desktop Architecture`](docs/architecture/desktop-architecture.md) |
 | Current cross-runtime ownership or workload boundaries | [`ARCHITECTURE.md`](ARCHITECTURE.md#runtime-data-flow) |
 | Audio capture, recording, live subtitles, or realtime/batch transcript data flow | [`Audio and Transcription Data Flow`](docs/architecture/audio-transcription-data-flow.md) |

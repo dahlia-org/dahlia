@@ -2299,7 +2299,8 @@
 "bots.taskActive" = "進行中";
 "bots.soulHelp" = "このエージェントへの常設の指示で、何をするかはここで決まります。会話で頼むと書き換えますが、書き換える前に必ず確認します。";
 "bots.timers" = "スケジュール";
-"bots.timers.help" = "繰り返しの予定は、このエージェントとの会話で頼むと作れます。時刻になると受信箱にイベントが届き、エージェントが対応します。アプリが開いている間だけ動き、閉じていた間の分は1回にまとめます。時刻は今いる場所の時刻で数えます。";
+"bots.timers.prompt" = "実行時のプロンプト";
+"bots.timers.help" = "保存したプロンプトを指定時刻にこのエージェントへ送ります。受信箱の認識済みは受付を示し、実行状況は履歴に表示します。時刻は現地時間で、休止中に過ぎた回は1回にまとめます。";
 "bots.timers.empty" = "スケジュールはありません。会話で「平日の9時に〜して」のように頼むと作れます。";
 "bots.timers.run" = "今すぐ実行";
 "bots.timers.paused" = "停止中";
@@ -2319,6 +2320,8 @@
 "bots.edit" = "名前とアイコンを編集";
 "bots.delete" = "エージェントを削除";
 "bots.deleteConfirmation" = "「%@」を削除しますか？";
+"bots.workersBusy" = "待機中・実行中のタスクが完了するか、停止してからエージェントを削除してください。";
+"bots.workerScope" = "このエージェントが起動したタスクか子スレッドにのみ依頼できます。";
 "bots.deleteMessage" = "イベントソース、受信箱、タスクの記録と、このエージェントが覚えたことが消え、home のフォルダはゴミ箱に移ります。今の会話は履歴に残り、読むだけになります。起動したタスクのスレッドは、通常のチャットとして残ります。";
 "bots.emptyTitle" = "AI のチームメイト";
 "bots.name" = "名前";
@@ -2330,6 +2333,12 @@
 "bots.template.supervisor.summary" = "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。";
 "bots.template.meetingPrep.summary" = "会議の前に、過去の会議で決まったことと未決のことをまとめて伝えます。";
 "bots.template.meetingFollowUp.summary" = "録音後に、決定事項と次のアクション、フォローアップの文案を受信箱に届けます。";
+"bots.analysis.invalid" = "対象のワークスペースを選んでください。";
+"bots.analysis.conflict" = "保存先を使用できません。既存のエージェントと作業フォルダを確認してください。";
+"bots.analysis.review" = "顧客の週次レビュー";
+"bots.analysis.reviewnote" = "全顧客の会議と訂正を見直し、案件の変化やリスク、次の質問を比較する。";
+"bots.analysis.weekly" = "毎週月曜 8:00";
+"bots.template.accountAnalyst.summary" = "ワークスペース内の顧客を会議から見つけ、顧客別の分析と全体の比較を更新します。";
 "bots.template.actionItemTracker.summary" = "会議の宿題を一覧にまとめ、期限が近いものや過ぎたものを知らせます。";
 "bots.workerTools" = "ワーカーのツール";
 "bots.workerTools.allowed" = "許可するツール";
@@ -2487,3 +2496,23 @@
 "Bottom-left crop corner" = "切り抜き範囲の左下";
 "Bottom-right crop corner" = "切り抜き範囲の右下";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "切り抜き範囲を保存できませんでした。画像が更新されたか、利用できなくなった可能性があります。開き直してお試しください。";
+
+"bots.views.dashboard" = "ダッシュボード";
+"bots.views.invalid" = "ビューの定義、ファイルの場所、権限を確認し、再読み込みしてください。";
+"bots.views.new" = "ビューを追加";
+"bots.views.app" = "ローカルアプリ";
+"bots.views.html" = "views/ 内の HTML";
+"bots.views.workspace" = "ワークスペースの HTML";
+"bots.views.path" = "相対パス";
+"bots.views.command" = "起動コマンド";
+"bots.views.preview" = "プレビューのパス";
+"bots.views.launch" = "確認して起動";
+"bots.views.approve" = "今回のみ許可して起動";
+"bots.views.warning" = "信頼できるコードのみ実行してください。依存ファイルを含むフォルダの一時コピーでコマンドを実行します。変更の反映には再起動が必要です。";
+"bots.views.logs" = "ログ";
+"bots.views.restart" = "再起動";
+"bots.views.wait" = "HTML ファイルを待っています。作成されると自動で表示します。";
+"bots.views.home" = "最初のページ";
+"bots.views.failed" = "ローカルアプリを起動できません。Node.js、プロジェクト、ログを確認してください。";
+"bots.views.reload" = "ビューを再読み込み";
+"bots.views.kind" = "ビューの種類";

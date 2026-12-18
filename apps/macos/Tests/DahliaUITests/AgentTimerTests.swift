@@ -26,7 +26,7 @@ import DahliaStorage
         private func date(_ text: String) throws -> Date { try #require(iso.date(from: text)) }
 
         private func events(_ inbox: AgentInboxService) throws -> [AgentEventRecord] {
-            try inbox.inbox().events.filter { $0.key?.hasPrefix("timer:") == true }
+            try inbox.recentEvents().filter { $0.key?.hasPrefix("timer:") == true }
         }
 
         @Test func aDueTimerAddsOneEventAndMissedTimesBecomeOne() throws {
@@ -201,7 +201,68 @@ import DahliaStorage
             #expect(try other.dbQueue.read { try AgentTimerRecord.fetchCount($0) } == 0)
         }
 
-        /// A schedule's note reaches the agent as the user's request, outside the fence other people's text gets; an
+        @Test func promptEditsCompareOnlyTheOriginalText() throws {
+            let inbox = try inbox()
+            let timer = try inbox.createTimer(name: "Review", schedule: "30m", note: "Original")
+            try inbox.setTimerEnabled(id: timer.id, enabled: false)
+            let updated = try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: "Approved", expectedNote: timer.note)
+            #expect(!updated.enabled)
+            #expect(throws: AgentInboxService.Failure.self) {
+                try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: "Stale", expectedNote: timer.note)
+            }
+            #expect(try inbox.timer(timer.id).note == "Approved")
+        }
+
+        @Test func acceptedPromptsSurviveRestartWithoutAnInboxNoticeOrReplay() throws {
+            let inbox = try inbox()
+            let store = ChatThreadStore(dbQueue: inbox.dbQueue)
+            let directory = AgentDirectoryStore(database: inbox.dbQueue)
+            let timer = try inbox.createTimer(name: "Mail", schedule: "30m", note: "Existing request", now: date("2026-03-02T00:00:00Z"))
+            let prompt = "  Review the account.\nKeep both lines.  "
+            let edited = try inbox.updateTimer(id: timer.id, name: nil, schedule: nil, note: prompt)
+            #expect(edited.lastFiredAt == timer.lastFiredAt)
+            let id = try inbox.runTimer(id: timer.id)
+            try inbox.removeTimer(id: timer.id)
+            let event = try #require(try events(inbox).first)
+            #expect(event.id == id && event.handledAt != nil && event.note == prompt)
+            #expect(try inbox.inbox().events.isEmpty)
+            #expect(try !inbox.hasUndecidedEvents())
+            #expect(try directory.scheduleStatuses([event])[id] == "queued")
+            try store.recoverInterruptedThreads()
+            let queue = try store.queuedRuns(accountID: AppAccount.key)
+            let run = try #require(queue.first)
+            #expect(queue.count == 1 && run.id.uuidString == id && run.input == prompt)
+            #expect(run.profile == "bot" && run.origin == "schedule" && run.approvalMethod == "ask")
+            #expect(try directory.currentThread(agentID: inbox.agentID) == run.threadID)
+            #expect(try store.claimQueuedRun(run) != nil)
+            #expect(try store.claimQueuedRun(run) == nil)
+            try store.recoverInterruptedThreads(continuing: true)
+            #expect(try store.queuedRuns(accountID: AppAccount.key).isEmpty)
+            #expect(try directory.scheduleStatuses([event])[id] == "interrupted")
+        }
+
+        @Test func failedReceiptRollsBackTheRunAndClock() throws {
+            let inbox = try inbox()
+            let timer = try inbox.createTimer(name: "Review", schedule: "30m", note: "Review", now: date("2026-03-02T00:00:00Z"))
+            let due = timer.createdAt.addingTimeInterval(1800)
+            try inbox.dbQueue.write { db in
+                try db.execute(sql: """
+                CREATE TRIGGER reject_receipt BEFORE INSERT ON agent_event_inbox
+                BEGIN SELECT RAISE(ABORT,'receipt rejected'); END
+                """)
+            }
+            #expect(throws: DatabaseError.self) { try inbox.fireTimers(now: due) }
+            #expect(throws: DatabaseError.self) { try inbox.runTimer(id: timer.id) }
+            #expect(try inbox.timer(timer.id) == timer)
+            #expect(try events(inbox).isEmpty)
+            #expect(try !AgentDirectoryStore(database: inbox.dbQueue).hasQueuedSchedules())
+            try inbox.dbQueue.write { try $0.execute(sql: "DROP TRIGGER reject_receipt") }
+            #expect(try inbox.fireTimers(now: due) == 1)
+            #expect(try inbox.fireTimers(now: due) == 0)
+            #expect(try events(inbox).count == 1)
+        }
+
+        /// Only older releases left undecided schedule events. Keep their trusted format; an
         /// intake event cannot pass as one by choosing the same key.
         @Test func aScheduleEventReadsAsTheUsersRequest() throws {
             let inbox = try inbox()

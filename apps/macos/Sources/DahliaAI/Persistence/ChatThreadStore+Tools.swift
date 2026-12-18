@@ -36,6 +36,7 @@ package extension ChatThreadStore {
         try dbQueue.write { db in
             try ChatThreadLaunchRecord(requesterID: requesterID, rootRunID: rootRunID, requestID: clientRequestID, threadID: threadID).insert(db)
             try handoff?.apply(threadID: threadID, in: db)
+            try Self.validateWorkerTarget(threadID, requesterID: requesterID, in: db)
         }
     }
 
@@ -65,6 +66,12 @@ package extension ChatThreadStore {
         var run = run
         run.origin = "thread"
         try dbQueue.write { db in
+            // The requester may have been deleted or consumed a result while the notification was being composed.
+            let pending = ChatRunRecord.filter(keys: deliveredRuns.map(\.id)).filter(sql: """
+            requestedByThreadID=? AND resultDeliveredAt IS NULL AND suppressAutomaticNotification=0
+                AND status IN ('completed','interrupted','failed','waitingForUser')
+            """, arguments: [run.threadID])
+            guard try pending.fetchCount(db) == deliveredRuns.count else { return }
             let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM chat_runs WHERE rootRunID = ?", arguments: [run.rootRunID]) ?? 0
             // Reaching the budget leaves the results available for a later explicit read; no automatic calls follow.
             if count < 12 {

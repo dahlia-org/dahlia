@@ -16,8 +16,10 @@ package extension AgentInboxService {
                 return ended ? options.meetingEnded == true : options.meetingStarted == true
             }
             guard !sources.isEmpty,
-                  let name = try String.fetchOne(db, sql: "SELECT name FROM meetings WHERE id=?", arguments: [session.meetingId])
+                  let row = try Row.fetchOne(db, sql: "SELECT name, workspace_id FROM meetings WHERE id=?", arguments: [session.meetingId])
             else { return }
+            let name: String = row["name"]
+            let workspaceID: UUID = row["workspace_id"]
             let meeting = TypeID.encode(session.meetingId, as: .meeting)
             let recording = TypeID.encode(session.id, as: .recording)
             let event = ended ? "meeting.ended" : "meeting.started"
@@ -37,6 +39,8 @@ package extension AgentInboxService {
             // Duplicate subscriptions for the same agent must not bypass its wait.
             let waiting = Set(sources.filter { $0.sourceOptions.waitForTranscript == true }.map(\.agentID))
             for source in sources {
+                if let target = try AgentRecord.fetchOne(db, key: source.agentID)?.settings.workspaceScope?.workspaceID,
+                   target != workspaceID { continue }
                 var signal = AgentEventRecord(
                     id: UUID.v7().uuidString, agentID: source.agentID, sourceID: source.id, key: "\(event):\(recording)",
                     topic: meeting, note: String(note.prefix(Self.noteLimit)), ref: ref, occurredAt: session.endedAt ?? session.startedAt,

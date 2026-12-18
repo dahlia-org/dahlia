@@ -11,9 +11,21 @@ package extension AgentOrchestrator {
         return (settings, accountProviders + settings.providers.filter { !accountIDs.contains($0.id) })
     }
 
-    func loadAlwaysOnSettings(_ agentID: String) throws -> ([AgentSourceRecord], [AgentEventRecord], [AgentTimerRecord], Bool) {
+    struct PanelSettings: Sendable {
+        package let sources: [AgentSourceRecord]
+        package let events: [AgentEventRecord]
+        package let timers: [AgentTimerRecord]
+        package let paused: Bool
+        package let scheduleStatuses: [String: String]
+    }
+
+    func loadAlwaysOnSettings(_ agentID: String) throws -> PanelSettings {
         let inbox = try inboxService(agentID)
-        return try (inbox.sources(), inbox.recentEvents(), inbox.timers(), inbox.isPaused())
+        let events = try inbox.recentEvents()
+        return try PanelSettings(
+            sources: inbox.sources(), events: events, timers: inbox.timers(), paused: inbox.isPaused(),
+            scheduleStatuses: agentStore().scheduleStatuses(events)
+        )
     }
 
     func updateAlwaysOnSettings(_ agentID: String, change: @Sendable (AgentInboxService) throws -> Void) throws {

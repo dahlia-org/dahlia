@@ -28,6 +28,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 - [匿名 telemetry](desktop/telemetry.md)
 - [トレーシング（OpenTelemetry）](desktop/tracing.md)
 
+- [Agent の分析ファイルと表示用の成果物](desktop/agent-artifacts.md)
 - [Always-on エージェント](desktop/always-on-agent.md)
 
 ## Server / Cloud

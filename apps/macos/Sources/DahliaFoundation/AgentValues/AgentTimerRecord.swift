@@ -1,6 +1,6 @@
 import Foundation
 
-/// A repeating schedule an agent keeps for the user: at each time it adds one event with `note` to the agent's inbox.
+/// A repeating schedule an agent keeps for the user: note is the prompt sent to its current thread.
 package struct AgentTimerRecord: Codable, Identifiable, Sendable, Equatable {
     package var id: String
     package var agentID: String
@@ -8,7 +8,7 @@ package struct AgentTimerRecord: Codable, Identifiable, Sendable, Equatable {
     package var schedule: String
     package var note: String
     package var enabled: Bool
-    /// When it last added an event, or was created, resumed, or rescheduled: no time before it is added later.
+    /// When it last queued a run, or was created, resumed, or rescheduled: no time before it is added later.
     package var lastFiredAt: Date
     /// The Gregorian local date (`yyyy-MM-dd`) of the weekday-and-time occurrence it last added, so moving time zones never adds
     /// the same day twice. Nil for intervals, and after a change that starts the schedule again.

@@ -293,6 +293,8 @@ Local／Server Account に共通で、Private Web、Local／Server MCP には追
 既定は `~/Dahlia`（development profile は `~/Dahlia-Development`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
 ホームフォルダ自身、それを含むフォルダ、`~/Library` とその中、`~/.dahlia` とその中、相対 path、Pi を探して起動するときの PATH の folder を含むフォルダ（`pi` を置き換えたり、`node` より先に見つかるコマンドを置いたりできる）は、チャットの起動時に拒否する。`~/Documents` は macOS がアクセス許可を求め、iCloud に同期されうるので使わない。フォルダはなければ作る。
 Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える（`pi-session-slim` が圧縮した session は復元後に書き換える）。設定の変更は次に起動する chat process から効く。
+[新規 Agent のワーカー](always-on-agent.md) はこのフォルダ配下の専用ディレクトリで動き、追加ファイル許可は引き継がない。Workspace を1つ指定した Agent とワーカーでは Dahlia MCP に `--workspace-id` を渡し、ファイルツールやコマンドから SQLite と画像ストアを直接読む許可も外す。共有の一時ディレクトリや OS の参照許可、通常チャットの作業フォルダは変えない。
+
 以前の `Application Support/<profile>/CodexChatWorkspace/<Workspace ID>` は使わず、削除もしない。
 
 Pi に渡す tool は `read`・`ls`・`write`・`edit`・`bash`・`mcp__dahlia__*` と、アカウントに登録した MCP server の tool（2026-11-11 ユーザー承認）。`grep`・`find` は渡さない。

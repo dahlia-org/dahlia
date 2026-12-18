@@ -261,24 +261,10 @@ package extension SettingsCatalog {
             let weights = settings.meetingSearchRankingPolicy.weights
             return .object(Dictionary(uniqueKeysWithValues: weights.map { ($0.key.rawValue, JSONValue.number($0.value)) }))
         },
-        SettingsCatalogDomain(
-            id: "agent.smartRouting", scope: .agent, name: "Smart model routing", detail: "Smart model routing.",
-            location: "The agent's panel → Settings",
-            page: nil, kind: .summary, defaultValue: nil, rule: .permission, applies: Self.nextAgentTurn,
-            title: { L10n.agentAdvancedSettings }, access: .agent(read: { .bool($0.smartRouting) }, write: nil)
-        ),
-        SettingsCatalogDomain(
-            id: "agent.workerApproval", scope: .agent, name: "Worker approval method", detail: "Worker approval method.",
-            location: "The agent's panel → Settings",
-            page: nil, kind: .summary, defaultValue: nil, rule: .permission, applies: Self.nextAgentTurn,
-            title: { L10n.agentAdvancedSettings }, access: .agent(read: { .string($0.workerApprovalMethod.rawValue) }, write: nil)
-        ),
-        SettingsCatalogDomain(
-            id: "agent.workerDeniedTools", scope: .agent, name: "Worker denied tools", detail: "Worker denied tools.",
-            location: "The agent's panel → Settings",
-            page: nil, kind: .summary, defaultValue: nil, rule: .permission, applies: Self.nextAgentTurn,
-            title: { L10n.agentAdvancedSettings }, access: .agent(read: { .array($0.workerDeniedTools.map(JSONValue.string)) }, write: nil)
-        ),
+        .agentWorkspaceScope,
+        .agentPermission("agent.smartRouting", "Smart model routing") { .bool($0.smartRouting) },
+        .agentPermission("agent.workerApproval", "Worker approval method") { .string($0.workerApprovalMethod.rawValue) },
+        .agentPermission("agent.workerDeniedTools", "Worker denied tools") { .array($0.workerDeniedTools.map(JSONValue.string)) },
         SettingsCatalogDomain(
             id: "providers.accounts", scope: .providerAccount, name: "Provider account defaults",
             detail: "Connected accounts, Databricks catalog/schema and Google Drive folder. Credentials are never returned.",

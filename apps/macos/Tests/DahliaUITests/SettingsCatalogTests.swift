@@ -209,6 +209,7 @@ import DahliaStorage
                 "agent.intakeEffort",
                 "agent.unattendedModel",
                 "agent.unattendedEffort",
+                "agent.workspaceScope",
                 "agent.smartRouting",
                 "agent.workerApproval",
                 "agent.workerDeniedTools",
@@ -315,6 +316,7 @@ import DahliaStorage
             #expect(rules["meetings.liveCanvas"] == .sideEffect)
             #expect(rules["meetings.transcriptionLanguage"] == .recording)
             #expect(rules["workspace.processingLocation"] == .dataFlow)
+            #expect(rules["agent.workspaceScope"] == .permission)
             #expect(rules["agents.webSearch"] == .permission)
         }
 

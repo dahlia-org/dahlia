@@ -105,12 +105,12 @@ caller の自己申告 ID で認可しない。新しい子は1段だけとす�
 transcript は録音中の会議の確定文とスクリーンショットをチャットへ渡す無人の run で、スレッドごとに同時に1件だけ積む（[録音中のキャンバスの更新](meeting-canvas.md#録音中のキャンバスの更新)）。
 `chat_items.runID` が所属を示し、旧 Item は由来不明とする。人の role や文面から由来を推定しない。
 無人の3本の枠には thread などの無人の実行を含め、対話は数えない。ふり返りは別に1本とする。
-繰り返しの予定はエージェントのタイマーが受信箱にイベントを積む形で持つ（[always-on エージェント](always-on-agent.md)）。
+繰り返しの予定はエージェントのタイマーから現在のスレッドに無人実行のプロンプトを直接送る（[always-on エージェント](always-on-agent.md)）。
 以前の定期実行（`origin` が schedule）が書いた結果 Thread は、`chat_threads.scheduleID` を印に閲覧専用の履歴として残す。
 
 ## 操作境界
 
-この Mac のすべての Thread を対象とし、Workspace をまたぐ一覧・参照・実行を許可する。Workspace 切替では実行を継続する。
+この Mac のすべての Thread を対象とし、Workspace をまたぐ一覧・参照・実行を許可する。Workspace 切替では実行を継続する。Workspace 設定のある Agent の Task は手動で再開しても、同じ Agent 配下の Task とその子以外には作業を渡せない。独立した Thread の作成も拒否する。
 
 Private Web の Server AI、Local MCP、Server MCP は対象外とする。
 

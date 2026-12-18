@@ -392,9 +392,10 @@ Help > Chat and agent differences / チャットとエージェントの違い s
 Templates / テンプレート in the New agent card or the empty Agents card opens Agent templates / エージェントのテンプレート.
 Select a template on the left to see its description, event sources, worker tools, and `SOUL.md` on the right.
 Use template / テンプレートを使う opens a New agent card above the gallery. This card hides the Templates button
-and shows read-only badges for the template's event sources (if any) and worker tools. Use ×, Escape, or a click outside
+and shows read-only badges for the template's event sources, schedule (if any), and worker tools. Use ×, Escape, or a click outside
 to return to the same selection. Closing the gallery restores any draft you opened it from.
-You can edit the name, avatar, and instructions. Creating the agent applies the template's sources and tool permissions.
+You can edit the name, avatar, and scheduled prompt. Creation copies the template’s SOUL.md and enables its schedule if present.
+Edit SOUL.md in the agent’s settings after creation, or enter instructions when starting from a blank agent.
 A blank agent shows no badges and starts with no sources or tool restrictions. After creation, use the agent's settings
 to change worker tools or edit, disable, or delete sources. Existing agents keep their settings.
 The Supervisor template manages workers' chat threads on the user's behalf. It starts work, follows progress,
@@ -410,11 +411,42 @@ If the summary cannot be tied to just that recording, it reads the transcript be
 in the event, even if another recording was added later.
 Meeting Follow-up passes the end event ID to `item_create` as `meeting_event_id`. Saving the report also closes
 all end signals for that recording in this agent's inbox. Retrying a handled event cannot create a second report.
+When creating an agent, choose a Workspace to limit Dahlia meeting events and MCP access. Its workers
+use Workspaces/<folder>/ under the configured chat working folder (default ~/Dahlia). All workspaces
+uses Workspaces/__all__/ and covers every Workspace. Workers of new agents do not inherit extra chat file grants.
+Check the selection in the agent settings. Create a new agent to change it. Older agents without this setting
+keep their original working folder. External connectors have separate permissions.
+Agents with a Workspace setting can send more work only to their own tasks or helpers. This also applies
+when you resume a task yourself. A resumed task cannot launch an independent chat. Finish or stop pending
+and active worker runs before deleting the agent. Deletion stops automatic result notifications to those tasks.
+Afterwards those task threads use ordinary chat settings.
+Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers
+stop if the existing folder cannot be matched to the selected Workspace.
+
+Use + next to Chat to add an agent view and the pencil to edit or remove its registration. Templates seed
+views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
+Use relative .html paths under views/ or the agent's working folder (requires Workspace scope) for static pages (inline CSS, no scripts).
+For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
+Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
+A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
+Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
+
+Create one Account Analyst per Workspace. No customer name is required. The clock badge shows the weekly review
+on Mondays at 08:00 local time. Edit its prompt before creation or in Schedules. You can run it now, pause or delete it.
+If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
+Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.
+Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search
+plugin is installed and enabled and their Web Search switch permits it. Keep private information out of queries.
+Open Dashboard next to Chat to compare accounts, then follow a company link. The page refreshes after edits.
+You can also open README.md or dashboard.html in the displayed Accounts folder. Each customer
+subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
+These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
+
 The Action Item Tracker template collects action items from meeting
 summaries into `action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
 user asks it to make directly in conversation (an inbox answer cannot create a schedule). Meetings still recording
 or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
-previously pending meetings per check, rotating the saved queue so older ones are revisited. All three meeting templates close
+previously pending meetings per check, rotating the saved queue so older ones are revisited. Meeting Prep, Meeting Follow-up and Action Item Tracker close
 their triggering event after successful local handling, including a check with nothing to report; failed work
 stays retryable. Tracker saves any undelivered report with its scan state and retries that report before a new
 scan, retaining its Item ID through event acknowledgement so advancing the checkpoint does not lose a notification.
@@ -482,23 +514,26 @@ or becomes ineligible. A missed daily signal is created at the next check that d
 only on its selected weekday, and a before-meeting signal only before the meeting starts.
 
 For something to happen again and again, ask the agent in its conversation (for example, "every weekday at 9, sum up
-my unread mail"). It makes a schedule: at each time Dahlia puts the schedule's note in the agent's inbox as an event,
-and the agent acts on it as your standing request, usually by handing it to a worker. Schedules repeat every 15
+my unread mail"). At each occurrence or Run now, the exact saved prompt goes directly to the agent's current thread
+as an unattended run. The agent follows SOUL.md and its settings to do the work itself, reuse a task or launch one.
+The event history records acceptance with the run ID and status. Acknowledgement does not mean completion.
+There is no pending event to read or close. Queued prompts survive restarts. Check interrupted runs before retrying.
+Schedules repeat every 15
 minutes or more, or at a time every day, every weekday, or on one weekday (`30m`, `every 2h`, `daily at 8:30`,
 `weekdays at 9am`, `every monday 9am`); for several weekdays the agent makes one schedule each, and weekends and monthly
 dates are not available;
 times follow your current time zone, and a day never runs twice after you change time zones. Changing the macOS
 display calendar does not shift schedules. They run only while the
-app is open and not recording; times missed in between become one event. Only your own messages can create, change,
+app is open and not recording; times missed in between become one run. Only your own messages can create, change,
 or resume a schedule. A conversational change follows the thread's approval method: Always ask shows its name,
 cadence, and request for you to approve, Ask with AI saves it when the AI review allows it,
 refuses it when the review does not (the agent tells you why, and you can switch to Always ask and submit a new
 request), and asks only when the review fails, and Skip all
 approvals saves it without asking. Changes to SOUL.md the agent writes follow the same method. The agent can pause or remove one on its own. A single follow-up is a reminder,
 not a schedule.
-Schedules / スケジュール in the agent's right-panel settings lists them with their next time; turn one off, run it now,
+Schedules / スケジュール in the agent's right-panel settings shows the next time and full prompt. Edit and save the prompt, turn one off, run it now,
 or delete it there. Workers and chats do not make schedules. Schedules made before agents had them were removed;
-their result threads stay as read-only history.
+their result threads stay as read-only history. Templates with a schedule let you edit its prompt before creation.
 New agents have Model smart routing / モデルのスマートルーティング on by default: the agent chooses a model and
 reasoning effort for each worker it launches. Turn it off under Workers / ワーカー in the agent's right-panel settings.
 Existing agents keep their saved choice; a change takes effect the next time the agent's Pi starts.
