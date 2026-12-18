@@ -2477,13 +2477,22 @@
 "Bottom-right crop corner" = "切り抜き範囲の右下";
 "Could not save the crop. The screenshot may have changed or become unavailable. Reopen it and try again." = "切り抜き範囲を保存できませんでした。画像が更新されたか、利用できなくなった可能性があります。開き直してお試しください。";
 
+"bots.views.details" = "エージェントの詳細";
+"bots.views.edit" = "ビューを編集";
+"bots.views.name" = "表示名";
+"bots.views.intro" = "チャットと切り替えて表示するページを登録します。保存してもファイルは作成されません。";
+"bots.views.htmlHint" = "次のフォルダを起点に、HTML ファイル名を入力します（例：reports/index.html）。JavaScript は実行されません。";
+"bots.views.workspaceHint" = "エージェントの作業先を起点に、HTML ファイルのパスを入力します（例：Accounts/dashboard.html）。";
+"bots.views.appHint" = "次のフォルダ内にある Node.js プロジェクトを指定します（例：dashboard）。プレビューには / から始まるページのパスを入力します。";
+"bots.views.folder" = "プロジェクトフォルダ";
+"bots.views.remove" = "登録を解除";
 "bots.views.dashboard" = "ダッシュボード";
 "bots.views.invalid" = "ビューの定義、ファイルの場所、権限を確認し、再読み込みしてください。";
 "bots.views.new" = "ビューを追加";
 "bots.views.app" = "ローカルアプリ";
-"bots.views.html" = "views/ 内の HTML";
+"bots.views.html" = "エージェントの HTML";
 "bots.views.workspace" = "ワークスペースの HTML";
-"bots.views.path" = "相対パス";
+"bots.views.path" = "HTML ファイル";
 "bots.views.command" = "起動コマンド";
 "bots.views.preview" = "プレビューのパス";
 "bots.views.launch" = "確認して起動";

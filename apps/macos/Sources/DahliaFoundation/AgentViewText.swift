@@ -1,6 +1,15 @@
 import Foundation
 
 package enum AgentViewText {
+    package static var details: String { String(localized: "bots.views.details", bundle: L10n.bundle) }
+    package static var edit: String { String(localized: "bots.views.edit", bundle: L10n.bundle) }
+    package static var name: String { String(localized: "bots.views.name", bundle: L10n.bundle) }
+    package static var intro: String { String(localized: "bots.views.intro", bundle: L10n.bundle) }
+    package static var htmlHint: String { String(localized: "bots.views.htmlHint", bundle: L10n.bundle) }
+    package static var workspaceHint: String { String(localized: "bots.views.workspaceHint", bundle: L10n.bundle) }
+    package static var appHint: String { String(localized: "bots.views.appHint", bundle: L10n.bundle) }
+    package static var folder: String { String(localized: "bots.views.folder", bundle: L10n.bundle) }
+    package static var remove: String { String(localized: "bots.views.remove", bundle: L10n.bundle) }
     package static var dashboard: String { String(localized: "bots.views.dashboard", bundle: L10n.bundle) }
     package static var invalid: String { String(localized: "bots.views.invalid", bundle: L10n.bundle) }
     package static var add: String { String(localized: "bots.views.new", bundle: L10n.bundle) }

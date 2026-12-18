@@ -20,6 +20,7 @@ package struct ChatHeader: View {
     package var onOpenAgent: (() -> Void)?
     /// Intake threads show their configured source name with an intake icon.
     package var intakeSourceName: String?
+    var agentViews: AgentViewBreadcrumb?
     @State private var isParentHovered = false
     @State private var breadcrumbHoverSession = BreadcrumbHoverSession()
 
@@ -76,7 +77,6 @@ package struct ChatHeader: View {
                 }
                 .font(.dahliaBody)
                 .foregroundStyle(DahliaDesign.primaryTextColor)
-                .environment(breadcrumbHoverSession)
             } else if showsTitle {
                 HStack(spacing: 8) {
                     Image(systemName: "message")
@@ -117,6 +117,16 @@ package struct ChatHeader: View {
                 }
             }
 
+            if let agentViews {
+                if showsTitle {
+                    Text("/")
+                        .foregroundStyle(DahliaDesign.secondaryTextColor)
+                        .accessibilityHidden(true)
+                }
+                agentViews
+                    .layoutPriority(-1)
+            }
+
             Spacer(minLength: 8)
 
             if showsNewChatButton, !showsHistory, hasConversation {
@@ -144,6 +154,7 @@ package struct ChatHeader: View {
                     .accessibilityHidden(true)
             }
         }
+        .environment(breadcrumbHoverSession)
     }
 
     private func agentLabel(_ agent: AgentRecord) -> some View {
