@@ -511,7 +511,7 @@
 "permissions.guide.completeInSettings" = "システム設定で許可してください";
 "permissions.guide.dragAudio" = "「システムオーディオ録音のみ」にドラッグ";
 "permissions.guide.dragScreen" = "「画面収録とシステムオーディオ録音」にドラッグ";
-"permissions.guide.alternative" = "一覧にある場合は Dahlia をオンにしてください。";
+"permissions.guide.alternative" = "Dahlia が一覧にあればオンにします。なければ一覧の下の「＋」から Dahlia を選んで追加できます。";
 "permissions.guide.enable" = "一覧で Dahlia をオンにしてください。";
 "permissions.guide.calendar" = "Dahlia にカレンダーへのフルアクセスを許可してください。";
 "permissions.systemAudio.title" = "システムオーディオ録音";

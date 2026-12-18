@@ -511,7 +511,7 @@
 "permissions.guide.completeInSettings" = "Complete in System Settings";
 "permissions.guide.dragAudio" = "Drag Dahlia to “System Audio Recording Only”";
 "permissions.guide.dragScreen" = "Drag Dahlia to “Screen & System Audio Recording”";
-"permissions.guide.alternative" = "If Dahlia is already listed, turn it on.";
+"permissions.guide.alternative" = "If Dahlia is listed, turn it on. Otherwise, click + below the list and select Dahlia to add it.";
 "permissions.guide.enable" = "Turn on Dahlia in the list.";
 "permissions.guide.calendar" = "Give Dahlia full access to calendars.";
 "permissions.systemAudio.title" = "System Audio Recording";
