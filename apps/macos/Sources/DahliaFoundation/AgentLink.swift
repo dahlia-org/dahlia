@@ -15,9 +15,9 @@ package struct AgentLink: Equatable, Sendable {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == "dahlia", parts.host?.lowercased() == "agents",
               parts.user == nil, parts.password == nil, parts.port == nil, parts.query == nil else { return nil }
-        let components = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
-            .compactMap(\.removingPercentEncoding)
-        guard components.count >= 2, components.allSatisfy(Self.validComponent) else { return nil }
+        let encoded = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        let components = encoded.compactMap(\.removingPercentEncoding)
+        guard components.count == encoded.count, components.count >= 2, components.allSatisfy(Self.validComponent) else { return nil }
         if components.count == 2, components[1] == "chat" {
             self.init(directory: components[0])
         } else if components.count >= 4, components[1] == "view" {

@@ -33,10 +33,12 @@ enum AgentConfiguration {
                     document["views"] = migrated
                 }
                 try change(&document)
-                let data = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-                guard data.count <= 262_144, try contents(file) == original,
+                let data: Data? = if original == nil || !NSDictionary(dictionary: document).isEqual(to: stored) {
+                    try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+                } else { nil }
+                guard (data?.count ?? 0) <= 262_144, try contents(file) == original,
                       try !importingLegacyViews || (contents(legacy) == previous) else { throw AgentViews.invalid }
-                if original == nil || !NSDictionary(dictionary: document).isEqual(to: stored) {
+                if let data {
                     try data.write(to: file, options: .atomic)
                 }
                 if let previous {

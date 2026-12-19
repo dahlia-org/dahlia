@@ -184,5 +184,19 @@ import Foundation
             #expect(try Data(contentsOf: legacy) == old)
             #expect(try Data(contentsOf: file) == original)
         }
+
+        @Test func compactConfigurationReadsDoNotEnforceThePrettyPrintedWriteLimit() throws {
+            let home = try home()
+            defer { try? FileManager.default.removeItem(at: home) }
+            let file = home.appending(path: "agent.json")
+            let document: [String: Any] = ["views": [], "custom": Array(repeating: 0, count: 60000)]
+            let original = try JSONSerialization.data(withJSONObject: document)
+            #expect(original.count < 262_144)
+            #expect(try JSONSerialization.data(withJSONObject: document, options: .prettyPrinted).count > 262_144)
+            try original.write(to: file)
+            #expect(try AgentViews.load(home).isEmpty)
+            #expect(throws: Error.self) { try AgentConfiguration.update(home) { $0["name"] = "Changed" } }
+            #expect(try Data(contentsOf: file) == original)
+        }
     }
 #endif
