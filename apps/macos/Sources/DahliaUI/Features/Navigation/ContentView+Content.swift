@@ -264,6 +264,9 @@ package extension ContentView {
     }
 
     func handleChatNavigation(_ destination: ChatNavigationCommand.Destination) {
+        let request = UUID()
+        agentNavigationID = request
+        let generation = mainWindowNavigation.navigationGeneration
         switch destination {
         case let .agent(agent, showsSettings):
             mainWindowNavigation.agentChatRevision += 1
@@ -273,12 +276,9 @@ package extension ContentView {
             windowOpener.openMainWindow()
             openBotThread(agent, tab: showsSettings ? .settings : nil)
         case let .agentLink(link):
-            let request = UUID()
-            agentNavigationID = request
-            let origin = mainWindowNavigation.currentLocation
             Task {
                 await agents.refresh()
-                guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.currentLocation == origin,
+                guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.navigationGeneration == generation,
                       let agent = agents.summaries.first(where: { $0.agent.directory == link.directory })?.agent else { return }
                 if let path = link.filePath {
                     openWindow(id: WindowID.agentView, value: AgentViewWindowID(agentID: agent.id, filePath: path))
@@ -288,7 +288,8 @@ package extension ContentView {
             }
         case let .thread(id):
             Task {
-                guard let thread = try? await pi.chat.loadThread(id: id) else { return }
+                guard let thread = try? await pi.chat.loadThread(id: id),
+                      !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.navigationGeneration == generation else { return }
                 mainWindowNavigation.dismissSettingsModal()
                 mainWindowNavigation.dismissSettings()
                 openFullScreenChatThread(ChatThreadSummary(id: thread.id, title: thread.title, updatedAt: .now))

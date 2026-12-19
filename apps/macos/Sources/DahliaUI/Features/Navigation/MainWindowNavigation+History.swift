@@ -12,9 +12,11 @@ package extension MainWindowNavigation {
         hasInitializedNavigationHistory = true
         cancelHistoryNavigation()
         guard currentLocation != location else {
+            if section != location.section { navigationGeneration += 1 }
             section = location.section
             return
         }
+        navigationGeneration += 1
         appendToHistory(&backHistory, location: currentLocation)
         currentLocation = location
         forwardHistory = []
@@ -39,7 +41,7 @@ package extension MainWindowNavigation {
         if currentLocation == .chat {
             currentLocation = location
             collapseRepeatedHistory()
-        } else {
+        } else if currentLocation != location {
             recordNavigation(to: location)
         }
     }

@@ -99,6 +99,7 @@ package final class MainWindowNavigation {
     private var canonicalProjectAppearancesByWorkspace: [String: [String: ProjectAppearance]] = [:]
     private var projectAppearancesByWorkspace: [String: [String: ProjectAppearance]]
     private var projectDetailDisplayModesByWorkspace: [String: ProjectDetailDisplayMode]
+    /// Changes with navigation intent, not when the visible draft gains its durable identity.
     var navigationGeneration = 0
     var backHistory: [MainWindowLocation] = []
     var forwardHistory: [MainWindowLocation] = []
@@ -148,10 +149,18 @@ package final class MainWindowNavigation {
     }
 
     package func showMeetings() {
+        if section != .meetings {
+            cancelHistoryNavigation()
+            navigationGeneration += 1
+        }
         section = .meetings
     }
 
     package func showProjects() {
+        if section != .projects {
+            cancelHistoryNavigation()
+            navigationGeneration += 1
+        }
         section = .projects
     }
 
