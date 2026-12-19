@@ -8,8 +8,8 @@ export const settingsToolSchemas = [
     description: "Find Dahlia's settings and read their current values. Returns each setting's ID, what it does, its "
       + "options, current and default value, whether you may change it (and why not), when a change applies, and where "
       + "it is in Settings. Secrets show only whether they are set. Call this before answering a question about a "
-      + "setting or changing one. An empty query lists every catalog setting. MCP configuration/availability, "
-      + "provider sign-in status, and Omnigent are outside this catalog.",
+      + "setting or changing one. An empty query lists every catalog setting. MCP configuration/availability and "
+      + "provider sign-in status are outside this catalog.",
     parameters: {
       type: "object",
       properties: {

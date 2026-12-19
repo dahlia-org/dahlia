@@ -295,7 +295,6 @@ import DahliaStorage
         @Test func connectionInspectionIsOutsideTheSettingsCatalog() {
             let ids = Set(catalog.entries.map(\.id))
             #expect(!ids.contains("agents.connectors"))
-            #expect(!ids.contains { $0.lowercased().contains("omnigent") })
         }
 
         @Test func everyReadOnlySettingSaysWhyAndHasNoWriter() {

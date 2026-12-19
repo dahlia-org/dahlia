@@ -233,7 +233,7 @@ package struct AppPresentation {
 
         sidebarViewModel.clearMeetingSelection()
         viewModel.details.clearCurrentMeeting()
-        mainWindowNavigation.changeWorkspace(to: workspace.id, revealedChatLocation: chatCoordinator.dockedLocation)
+        mainWindowNavigation.changeWorkspace(to: workspace.id)
         runtime.settings.currentWorkspace = workspace
         runtime.workspaceSettings.activate(workspace: workspace)
         chatCoordinator.activateWorkspace(workspace)

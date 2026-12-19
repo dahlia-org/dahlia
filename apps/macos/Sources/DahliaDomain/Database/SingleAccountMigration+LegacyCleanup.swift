@@ -27,7 +27,7 @@ package extension SingleAccountMigration {
             "chatCustomInstructions", "summaryCustomInstructionsEnabled", "agentGatewayModels", "userProfileFilePath",
             "autoReviewTriage", "autoReviewModel",
             "meetingSettings", "accountInferenceSettings", "accountInferenceSettings.databricks",
-            "enabledCalendarSources", "omnigentConnection", "googleCalendarSelectedCalendarIDs",
+            "enabledCalendarSources", "googleCalendarSelectedCalendarIDs",
             "agentMCPs", "agentMemoryEnabled", "agentAutoLearningEnabled", "agentSkillReviewEnabled", "agentMemoryReviewEnabled",
             "agentMemoryReviewInterval", "agentSkillReviewInterval", "agentReviewModel.memory", "agentReviewModel.skill",
             "agentReviewEffort.memory", "agentReviewEffort.skill", "agentSkillCuratorEnabled", "agentSkillCuratorIntervalHours",

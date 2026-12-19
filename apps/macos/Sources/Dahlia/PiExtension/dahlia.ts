@@ -14,7 +14,7 @@ import {
   registerDatabricksProviders,
 } from "./databricks-provider.ts";
 
-import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
+import { registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
@@ -252,7 +252,6 @@ export default async function (pi: any) {
 
   if (mode === "chat") {
     registerThreadTools(pi, bridge);
-    registerThreadTools(pi, bridge, omnigentTools);
     if ((env.DAHLIA_PI_PROFILE ?? "interactive") === "intake") registerEventTools(pi, bridge, env.DAHLIA_PI_INTAKE_SERVICE ?? "");
     registerBotTools(pi, bridge, env.DAHLIA_PI_PROFILE ?? "interactive");
     const { block, approve } = createApprovalHandler(pi, bridge);
@@ -447,13 +446,6 @@ export default async function (pi: any) {
       }
 
       if (threadTools.some((tool) => tool.name === name)) return;
-      // Starting a session runs work outside this Mac, so it is approved like an MCP tool that writes.
-      if (omnigentTools.some((tool) => tool.name === name)) {
-        return name === "omni_create_session"
-          ? approve(ctx, name, { kind: "mcpToolCall", server: "omnigent", tool: name,
-            arguments: { ...event.input, workspace: env.DAHLIA_PI_OMNIGENT_WORKSPACE } }, event.toolCallId)
-          : undefined;
-      }
 
       // Only interactive chat reaches here with these tools, and the bot with its event tools; the profiles above block
       // every other non-MCP name.

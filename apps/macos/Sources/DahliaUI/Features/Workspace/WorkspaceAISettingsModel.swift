@@ -27,20 +27,6 @@ package final class WorkspaceAISettingsModel {
     package private(set) var databricksConnections: [DatabricksConnection] = []
     package private(set) var pendingDatabricksSignOut: DatabricksConnection?
 
-    /// Bumped when Omnigent's connection changes, so views reading `omnigentConnectionID` update.
-    private var omnigentRevision = 0
-
-    /// The Databricks connection Omnigent is on for, while it is connected.
-    package var omnigentConnectionID: UUID? {
-        _ = omnigentRevision
-        return OmnigentService.connectionID(preferences: setupPreferences, connections: databricksConnections.map(\.id))
-    }
-
-    package func setOmnigentConnectionID(_ id: UUID?) {
-        OmnigentService.setConnectionID(id, preferences: setupPreferences)
-        omnigentRevision += 1
-    }
-
     package var generationSettings = WorkspaceGenerationSettings() {
         didSet { persistIfChanged(oldValue, generationSettings, persistsWorkspace: oldValue.outputLanguage != generationSettings.outputLanguage) }
     }

@@ -71,7 +71,7 @@ package struct SettingsCatalog {
         An unchanged value with matching `expected` is a precondition, not a new selection. Model companions are
         revalidated when the primary changes.
 
-        MCP configuration/availability, provider sign-in status, and Omnigent are outside this catalog. Use the tools
+        MCP configuration/availability and provider sign-in status are outside this catalog. Use the tools
         exposed to Pi to identify current capabilities; their presence does not prove sign-in success.
 
         | ID | Setting | Where | Values | Default | AI may change | Applies |

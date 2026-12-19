@@ -2,13 +2,11 @@ import DahliaAI
 import DahliaCalendar
 import DahliaDomain
 import DahliaFoundation
-import DahliaProviderAccounts
 import Foundation
 
 package extension ChatSessionEngine {
     init(
         runtime: PiRuntimeService,
-        databricksOAuth: DatabricksOAuthService = .browser(),
         historyStore: ChatThreadStore? = nil,
         workingDirectory: PiWorkingDirectory = PiWorkingDirectory(),
         agentLocator: PiAgentDirectoryLocator = PiAgentDirectoryLocator(),
@@ -23,7 +21,6 @@ package extension ChatSessionEngine {
         calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { AgentCalendarSnapshot() },
         calendarWriter: any AgentCalendarWriting = EventKitMacCalendarEventStore(),
         fileAccessSettings: (@Sendable () -> PiFileAccessSettings)? = nil,
-        omnigentConnection: (@Sendable () -> UUID?)? = nil,
         prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { await LiveCanvasTranscript.attachingScreenshots($0) },
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void = { home, agent, soul in
             try AgentHome.create(home, agent: agent, soul: soul)
@@ -36,17 +33,13 @@ package extension ChatSessionEngine {
                 resolveMCPExecutable: { try DahliaMCPBundle.executableURL() },
                 validateLearningContent: runtime.learning.validate, presetSkillNames: Set(PiBundle.presetSkillNames),
                 screenshotsDirectory: ScreenshotStorageLocation.directory,
-                reportError: { error, source in FeatureErrorReporter.capture(error, context: ["source": source]) },
-                executeOmnigent: { try await OmnigentService.tool($0, arguments: $1, connectionID: $2, oauth: databricksOAuth) }
+                reportError: { error, source in FeatureErrorReporter.capture(error, context: ["source": source]) }
             ),
             runtime: runtime, historyStore: historyStore,
             workingDirectory: workingDirectory, agentLocator: agentLocator, mcpExecutableURL: mcpExecutableURL,
             reviewModel: reviewModel, reviewTriageEnabled: reviewTriageEnabled, customInstructions: customInstructions,
             userProfile: userProfile, mcpSettings: mcpSettings, waitForIntakeTimeout: waitForIntakeTimeout,
             calendarSnapshot: calendarSnapshot, calendarWriter: calendarWriter, fileAccessSettings: fileAccessSettings,
-            omnigentConnection: omnigentConnection ?? {
-                OmnigentService.connectionID(preferences: runtime.preferences, connections: runtime.directory.databricksConnections().map(\.id))
-            },
             prepareTranscriptInputs: prepareTranscriptInputs, initializeAgentHome: initializeAgentHome
         )
     }

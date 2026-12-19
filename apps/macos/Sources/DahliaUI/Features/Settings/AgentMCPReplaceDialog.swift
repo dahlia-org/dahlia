@@ -7,8 +7,7 @@ package struct AgentMCPReplaceDialog: View {
     private enum Choice: Hashable { case replace, alias }
 
     package let message: String
-    /// The other name offered first; nil when only one may exist, as for Omnigent.
-    package let suggestedAlias: String?
+    package let suggestedAlias: String
     package let onReplace: () throws -> Void
     package let onAlias: (String) throws -> Void
     package let onClose: () -> Void
@@ -27,15 +26,13 @@ package struct AgentMCPReplaceDialog: View {
                 Text(message)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if suggestedAlias != nil {
-                    DahliaSegmentedPicker(title: L10n.mcpNameConflictChoice, selection: $choice, options: [.replace, .alias]) {
-                        $0 == .replace ? L10n.mcpNameConflictReplace : L10n.mcpNameConflictAlias
-                    }
-                    if choice == .alias {
-                        TextField(L10n.mcpDirectName, text: $alias, prompt: Text(suggestedAlias ?? ""))
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit(confirm)
-                    }
+                DahliaSegmentedPicker(title: L10n.mcpNameConflictChoice, selection: $choice, options: [.replace, .alias]) {
+                    $0 == .replace ? L10n.mcpNameConflictReplace : L10n.mcpNameConflictAlias
+                }
+                if choice == .alias {
+                    TextField(L10n.mcpDirectName, text: $alias, prompt: Text(suggestedAlias))
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(confirm)
                 }
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -56,7 +53,7 @@ package struct AgentMCPReplaceDialog: View {
             .dahliaModalSurface()
         }
         .transition(.identity)
-        .onAppear { alias = suggestedAlias ?? "" }
+        .onAppear { alias = suggestedAlias }
     }
 
     private func confirm() {

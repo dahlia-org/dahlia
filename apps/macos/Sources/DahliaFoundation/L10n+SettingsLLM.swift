@@ -209,10 +209,6 @@ public extension L10n {
         String(localized: "settings.agents.mcpNameConflictMessage \(name) \(place)", bundle: bundle)
     }
 
-    static func omnigentConflictMessage(_ place: String) -> String {
-        String(localized: "settings.agents.omnigent.conflictMessage \(place)", bundle: bundle)
-    }
-
     static func unityGatewayHost(_ host: String) -> String {
         String(localized: "settings.agents.unityGatewayHost \(host)", bundle: bundle)
     }

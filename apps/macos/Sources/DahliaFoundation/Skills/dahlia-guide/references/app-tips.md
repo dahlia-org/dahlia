@@ -281,7 +281,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Back / 戻る and Forward / 進む track the main area's locations, including chats opened from Tasks, notifications,
   and learning Settings. They do not track side-panel changes or change whether the panel is open. Full-screen Chat
   temporarily hides the panel; leaving it restores the previous open or closed state. Switching Workspaces keeps chat
-  history entries and removes the previous Workspace's Meeting, Project, and Omnigent locations.
+  history entries and removes the previous Workspace's Meeting and Project locations.
 - If Back or Forward returns to a chat open in a separate window, it moves that same chat back into the main area
   and closes the separate window, keeping its draft and any reply in progress. Selecting it from the sidebar still
   brings its existing window forward.
@@ -467,8 +467,8 @@ Switching agents saves pending patterns to the agent you were editing. Matching 
 connector, `mcp__slack__post_*` for some of its tools). The switches (Change files / ファイルの変更, Run commands /
 コマンドの実行, Web search / Web 検索, Dahlia meetings / Dahlia の会議, and each registered connector) only add or remove
 their patterns there. Connectors are named by server name, so rewrite a pattern after renaming one. Tools no pattern
-matches stay available. With any tool denied, workers also cannot launch or message other threads,
-or start Omnigent sessions. After creating the agent, open Settings in its right panel. Under Workers / ワーカー, choose
+matches stay available. With any tool denied, workers also cannot launch or message other threads. After creating the
+agent, open Settings in its right panel. Under Workers / ワーカー, choose
 Edit / 編集 beside the Worker tools / ワーカーのツール summary. Changes apply to workers that start afterwards.
 The agent's own tools are fixed and are not configured here.
 

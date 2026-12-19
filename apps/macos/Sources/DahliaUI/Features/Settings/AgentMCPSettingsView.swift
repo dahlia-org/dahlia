@@ -18,7 +18,6 @@ package struct AgentMCPSettingsView: View {
     @State private var listings: [String: Task<Void, Never>] = [:]
     /// Optional so the catalog renders outside the main window, as in tests.
     @Environment(MainWindowNavigation.self) private var navigation: MainWindowNavigation?
-    @Environment(WorkspaceAISettingsModel.self) private var aiSettings
 
     package var body: some View {
         ScrollView {
@@ -51,7 +50,7 @@ package struct AgentMCPSettingsView: View {
                                 .accessibilityHidden(true)
                             Text(L10n.unityGatewayHost(provider.host)).font(.dahliaHeadline)
                             Spacer()
-                            Text(L10n.agentEnabledCount(model.servers(of: provider).count + (isOmnigentOn(for: provider) ? 1 : 0)))
+                            Text(L10n.agentEnabledCount(model.servers(of: provider).count))
                                 .font(.dahliaSecondary)
                                 .foregroundStyle(.secondary)
                         }
@@ -144,15 +143,6 @@ package struct AgentMCPSettingsView: View {
             ForEach(filtered, id: \.self) { service in
                 serviceCard(service, of: provider)
             }
-            if let connectionID = omnigentConnection(of: provider), matchesQuery(L10n.omnigent, comment: L10n.omnigentEnabledHelp) {
-                AgentMCPServiceCard(
-                    name: L10n.omnigent, comment: L10n.omnigentEnabledHelp,
-                    icon: AgentMCPServiceLogo.image(for: L10n.omnigent, resources: resources), isEnabled: omnigentEnabled(connectionID)
-                ) {
-                    EmptyView()
-                }
-                .help(L10n.omnigentEnabledHelp)
-            }
             Button { onAdd(provider) } label: {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(L10n.mcpAddService, systemImage: "plus").font(.dahliaHeadline)
@@ -206,34 +196,6 @@ package struct AgentMCPSettingsView: View {
             }
         }
         .help(server.map { L10n.mcpServiceWithServerName(service, $0.name) } ?? service)
-    }
-
-    /// The Databricks connection behind a provider account, which Omnigent can be on for.
-    private func omnigentConnection(of provider: AgentMCPProvider) -> UUID? {
-        aiSettings.databricksConnections.first { URL(string: $0.host).map(AgentMCPProvider.id(for:)) == provider.id }?.id
-    }
-
-    private func isOmnigentOn(for provider: AgentMCPProvider) -> Bool {
-        omnigentConnection(of: provider).map { $0 == aiSettings.omnigentConnectionID } ?? false
-    }
-
-    /// Omnigent is on for one connection at most, so turning it on for another asks to replace, with no alias.
-    private func omnigentEnabled(_ connectionID: UUID) -> Binding<Bool> {
-        Binding {
-            aiSettings.omnigentConnectionID == connectionID
-        } set: { isOn in
-            guard isOn else { return aiSettings.setOmnigentConnectionID(nil) }
-            guard let current = aiSettings.omnigentConnectionID, current != connectionID, let navigation else {
-                return aiSettings.setOmnigentConnectionID(connectionID)
-            }
-            let host = aiSettings.databricksConnections.first { $0.id == current }.flatMap { URL(string: $0.host)?.host() } ?? ""
-            navigation.presentSettingsModal(.mcpReplacement(
-                message: L10n.omnigentConflictMessage(L10n.unityGatewayHost(host)),
-                suggestedAlias: nil,
-                onReplace: { aiSettings.setOmnigentConnectionID(connectionID) },
-                onAlias: { _ in }
-            ))
-        }
     }
 
     private var columns: [GridItem] {
