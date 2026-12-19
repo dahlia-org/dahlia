@@ -170,6 +170,7 @@ package extension ChatSessionEngine {
                 try history().appendItems(threadID: threadID, items: [ChatHistoryCodec.toolResult([
                     "toolCallId": object["toolCallId"] ?? .null, "toolName": object["toolName"] ?? .null,
                     "isError": object["isError"] ?? .bool(false),
+                    "details": object["result"]?.objectValue?["details"] ?? .null,
                     "content": object["result"]?.objectValue?["content"] ?? object["result"] ?? .null,
                 ])])
             }

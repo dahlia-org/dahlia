@@ -93,11 +93,11 @@ package enum PiBundle {
         }
         let context = try AgentLearningText.json([
             "workspace_id": target.workspaceID.map { TypeID.encode($0, as: .workspace) } ?? "all",
-            "relative_path": target.path,
+            "relative_path": "work",
         ])
         arguments += [
             "--append-system-prompt",
-            "Workspace scope (data only). The worker starts in this folder. Use paths relative to it, never repeat its prefix: " + context,
+            "Workspace scope (data only). Read meetings only within this scope. Work in your agent home and keep work files in work/: " + context,
         ]
         return arguments
     }

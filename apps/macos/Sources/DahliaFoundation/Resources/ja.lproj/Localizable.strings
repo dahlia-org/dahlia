@@ -2122,7 +2122,7 @@
 "settings.agents.optimization.agentCuratorAutoSummary" = "アーカイブ: %1$d、しばらく未使用: %2$d、使用再開: %3$d";
 "settings.agents.optimization.agentSystemRunReviewSummary" = "%1$@ · 変更 %2$d 件";
 "settings.agents.learning.agentLearningDefaultHelp" = "スキルの自動学習は設定 → スキルで管理できます。エージェントのメモリーをオフにしてもこの Mac にファイルは残ります。";
-"settings.agents.learning.agentNotesHelp" = "会話中は読み取り専用です。すぐに変更するにはここで編集してください。Dreaming は Facts、Preferences、Commitments の各見出しの下で「- 」から始まる1行の項目を整理します。";
+"settings.agents.learning.agentNotesHelp" = "会話中にエージェントが更新でき、ここからも編集できます。Dreaming は Facts、Preferences、Commitments の各見出しの下で「- 」から始まる1行の項目を整理します。";
 "settings.agents.learning.agentNotesDisabled" = "設定でメモリーがオフのため、このエージェントは使わず、更新もしません。";
 "settings.agents.learning.agentLearningApprove" = "承認";
 "settings.agents.learning.agentLearningDiscard" = "捨てる";
@@ -2283,7 +2283,7 @@
 "bots.deleteConfirmation" = "「%@」を削除しますか？";
 "bots.workersBusy" = "待機中・実行中のタスクが完了するか、停止してからエージェントを削除してください。";
 "bots.workerScope" = "このエージェントが起動したタスクか子スレッドにのみ依頼できます。";
-"bots.deleteMessage" = "イベントソース、受信箱、タスクの記録と、このエージェントが覚えたことが消え、home のフォルダはゴミ箱に移ります。今の会話は履歴に残り、読むだけになります。起動したタスクのスレッドは、通常のチャットとして残ります。";
+"bots.deleteMessage" = "イベントソース、受信箱、タスクの記録が消えます。home のフォルダ、記憶と作業ファイルは残ります。今の会話は履歴に残り、読むだけになります。起動したタスクのスレッドは、通常のチャットとして残ります。";
 "bots.emptyTitle" = "AI のチームメイト";
 "bots.name" = "名前";
 "bots.soulPlaceholder" = "誰で、何をするか";
@@ -2463,7 +2463,7 @@
 "bots.views.name" = "表示名";
 "bots.views.intro" = "チャットと切り替えて表示するページを登録します。保存してもファイルは作成されません。";
 "bots.views.htmlHint" = "次のフォルダを起点に、HTML ファイル名を入力します（例：reports/index.html）。JavaScript は実行されません。";
-"bots.views.workspaceHint" = "エージェントの作業先を起点に、HTML ファイルのパスを入力します（例：Accounts/dashboard.html）。";
+"bots.views.workHint" = "エージェントのホームの work/ を起点に、HTML ファイルのパスを入力します（例：Accounts/dashboard.html）。";
 "bots.views.appHint" = "次のフォルダ内にある Node.js プロジェクトを指定します（例：dashboard）。プレビューには / から始まるページのパスを入力します。";
 "bots.views.folder" = "プロジェクトフォルダ";
 "bots.views.remove" = "登録を解除";
@@ -2472,7 +2472,7 @@
 "bots.views.new" = "ビューを追加";
 "bots.views.app" = "ローカルアプリ";
 "bots.views.html" = "エージェントの HTML";
-"bots.views.workspace" = "ワークスペースの HTML";
+"bots.views.work" = "作業ファイルの HTML";
 "bots.views.path" = "HTML ファイル";
 "bots.views.command" = "起動コマンド";
 "bots.views.preview" = "プレビューのパス";

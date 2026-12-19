@@ -12,7 +12,6 @@
         func templateSavesAndItsSoulReachesTheAgentWhole(template: AgentTemplate) {
             #expect(AgentAvatar.isValid(avatar: template.avatar, color: template.color))
             #expect((1 ... 80).contains(template.name.count))
-            #expect(template.soul.count <= AgentHome.guidanceLimit)
             #expect(AgentTemplate.all.count { $0.id == template.id } == 1)
             #expect(!template.summary.isEmpty)
             // Templates use built-in groups that can be named without any registered connectors.
@@ -129,13 +128,13 @@
             #expect(try await service.agentRecords().count == 1)
             let saved = try await service.agent(agent.id)
             let dashboard = try #require(try await service.agentViews(agent.id).first)
-            #expect(dashboard.kind == .workspace && dashboard.path == "Accounts/dashboard.html")
+            #expect(dashboard.kind == .work && dashboard.path == "Accounts/dashboard.html")
             #expect(saved.settings.workspaceScope?.workspaceID == workspace.id)
             let scope = try #require(saved.settings.workspaceScope)
             #expect(scope.path == "Workspaces/customer-work")
-            let root = runtime.rootURL
+            let home = try await service.botHome(saved)
             try await Task.detached {
-                let folder = try PiWorkingDirectory.workerDirectory(root: root, scope: scope).appending(path: "Accounts")
+                let folder = home.appending(path: "work/Accounts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try Data("Portfolio".utf8).write(to: folder.appending(path: "dashboard.html"))
             }.value
@@ -153,14 +152,12 @@
             let soul = try await service.orchestrator.loadBotSoul(agent.id)
             #expect(soul == AgentTemplate.accountAnalyst.soul)
             #expect(AgentTemplate.accountAnalyst.soul.contains("account-analysis"))
-            let other = AgentViewDefinition(name: "Report", kind: .workspace, path: "Report.HTML")
+            let other = AgentViewDefinition(name: "Report", kind: .work, path: "Report.HTML")
             try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
             try await service.orchestrator.changeAgentSettings(agent.id) { $0.workspaceScope = nil }
             try await service.saveAgentViews(agent.id, definitions: [dashboard], replacing: [dashboard, other])
-            await #expect(throws: AgentInboxService.Failure.self) {
-                try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
-            }
-            try await service.saveAgentViews(agent.id, definitions: [], replacing: [dashboard])
+            try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
+            try await service.saveAgentViews(agent.id, definitions: [], replacing: [dashboard, other])
             #expect(try await service.agentViews(agent.id).isEmpty)
         }
 

@@ -2,6 +2,7 @@
 // Requests to Dahlia travel over the RPC extension-UI channel: `ctx.ui.input("dahlia:<method>", <JSON>)`.
 import { createBashTool, createEditTool, createLsTool, createReadTool, createWriteTool, DefaultPackageManager, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { anthropicMessagesApi, createProvider, googleGenerativeAIApi, openAIResponsesApi } from "@earendil-works/pi-ai";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -118,8 +119,8 @@ function accountSkillPaths(directory: string, root = true): string[] {
   }
 }
 
-const protectedAgentFiles = ["AGENTS.md", "agent.json", "SOUL.md", "MEMORY.md"];
-const protectedAgentFileMessage = "Direct edits are blocked. Use soul_write for SOUL.md. MEMORY.md is read-only in chat. Dahlia manages AGENTS.md and agent.json.";
+const protectedAgentFiles = ["agents.md", "agent.json"];
+const protectedAgentFileMessage = "Dahlia manages AGENTS.md and agent.json; edits to them are replaced.";
 
 export default async function (pi: any) {
   // A bridged provider's credential is Dahlia's token, resolved for each use: every model request, and every request
@@ -308,21 +309,47 @@ export default async function (pi: any) {
       child.stdin?.on("error", () => {});
       child.stdin?.end(input);
     });
+    const fileCall = new AsyncLocalStorage<{ privateMemory: boolean }>();
+    const privateFileCalls = new Set<string>();
+    const registerFileTool = (tool: any) => pi.registerTool({
+      ...tool,
+      execute: (...args: any[]) => {
+        const access = { privateMemory: false };
+        return fileCall.run(access, async () => {
+          try { return await tool.execute(...args); }
+          finally { if (access.privateMemory) privateFileCalls.add(args[0]); }
+        });
+      },
+    });
+    pi.on("tool_result", (event: any) => {
+      if (privateFileCalls.delete(event.toolCallId)) {
+        return { details: { ...event.details, dahliaPrivateMemory: true } };
+      }
+    });
     // File operations receive Pi's resolved paths, after @/tilde expansion. Runtime read exceptions are not model access.
     const checkFilePath = (path: string, writing = false) => {
       if (env.DAHLIA_PI_PROFILE !== "bot") return;
       let ancestor = resolve(path);
+      const missing: string[] = [];
       for (;;) {
         try { ancestor = realpathSync(ancestor); break; }
         catch (error: any) {
           if (error.code !== "ENOENT" || dirname(ancestor) === ancestor) throw error;
+          missing.unshift(basename(ancestor));
           ancestor = dirname(ancestor);
         }
       }
+      ancestor = resolve(ancestor, ...missing);
       const root = realpathSync(process.cwd());
       const suffix = relative(root, ancestor);
       if (suffix === ".." || suffix.startsWith("../") || isAbsolute(suffix)) throw new Error("Super Agent file tools only access its home.");
-      if (writing && dirname(ancestor) === root && protectedAgentFiles.includes(basename(ancestor))) {
+      const memoryPath = suffix.toLowerCase();
+      const privateMemory = memoryPath === "memory.md" || memoryPath === "memory" || memoryPath.startsWith("memory/");
+      if (privateMemory && fileCall.getStore()) fileCall.getStore()!.privateMemory = true;
+      if (!textOnly?.memoryEnabled() && privateMemory) {
+        throw new Error("Memory is disabled for this turn.");
+      }
+      if (writing && dirname(ancestor) === root && protectedAgentFiles.includes(basename(ancestor).toLowerCase())) {
         throw new Error(protectedAgentFileMessage);
       }
     };
@@ -365,10 +392,10 @@ export default async function (pi: any) {
     };
     const quoted = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
     if (sandbox.length > 0 || env.DAHLIA_PI_PROFILE === "bot") {
-      pi.registerTool(createReadTool(process.cwd(), { operations: files }));
-      pi.registerTool(createLsTool(process.cwd(), { operations: listing }));
-      pi.registerTool(createWriteTool(process.cwd(), { operations: files }));
-      pi.registerTool(createEditTool(process.cwd(), { operations: files }));
+      registerFileTool(createReadTool(process.cwd(), { operations: files }));
+      registerFileTool(createLsTool(process.cwd(), { operations: listing }));
+      registerFileTool(createWriteTool(process.cwd(), { operations: files }));
+      registerFileTool(createEditTool(process.cwd(), { operations: files }));
       pi.registerTool(createBashTool(process.cwd(), {
         spawnHook: ({ command, cwd, env }: any) => ({
           command: `exec ${inSandbox(["/bin/bash", "-c", command]).map(quoted).join(" ")}`,
@@ -379,7 +406,9 @@ export default async function (pi: any) {
     }
 
     pi.on("tool_call", async (event: any, ctx: any) => {
-      if (env.DAHLIA_PI_PROFILE === "bot" && textOnly?.()) return block("Wait for the user before starting work.");
+      if (env.DAHLIA_PI_PROFILE === "bot" && textOnly?.() && !["read", "ls"].includes(event.toolName)) {
+        return block("Read your guidance, then wait for the user before starting work.");
+      }
       const name = event.toolName;
       const deniedBy = deniedToolPattern(name, workerDeniedTools);
       if (deniedBy) return block(`This agent does not let its workers use this tool (${deniedBy}).`);
@@ -401,13 +430,13 @@ export default async function (pi: any) {
         if (botTools.bot.some((tool) => tool.name === name) || threadTools.some((tool) => tool.name === name)) return;
         // Its event tools fall through to the check below, which keeps them to Dahlia, its only server.
         if (!fileTool && !name.startsWith("mcp__dahlia__") && !mcpEventTools.includes(name)) return block("Super Agent only reads Dahlia's meetings and its home, and works through its own tools.");
-        // The files that steer the bot change only through Dahlia; Seatbelt refuses these writes too.
+        // App-maintained files stay protected; guidance and memory use ordinary file operations.
         const path = resolve(process.cwd(), String(event.input?.path ?? ""));
-        if (["write", "edit"].includes(name) && dirname(path) === process.cwd() && protectedAgentFiles.includes(basename(path))) {
+        if (["write", "edit"].includes(name) && dirname(path) === process.cwd() && protectedAgentFiles.includes(basename(path).toLowerCase())) {
           return block(protectedAgentFileMessage);
         }
       }
-      if (name === "memory") return block("Memory is read-only during chat.");
+      if (name === "memory") return block("Use ordinary file tools for MEMORY.md and memory/.");
       if (learningTools.includes(name)) return;
       const tool = pi.getAllTools().find((tool: any) => tool.name === name);
       // These run under Seatbelt through the tools registered above, never as Pi's own tool of the same name.

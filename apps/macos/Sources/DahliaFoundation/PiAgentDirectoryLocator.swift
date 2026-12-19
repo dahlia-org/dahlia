@@ -1,8 +1,9 @@
+import CryptoKit
 import Foundation
 
 /// The app's one account keeps Pi's files in `pi` (`~/.dahlia/pi` in a released build): credentials, `models.json`,
 /// chat sessions, and the skills every agent shares, whose path never moves; another runtime would keep its own folder
-/// beside it and link to these skills. Each agent's home is in `agents` beside it.
+/// beside it and link to these skills. Agent homes and work live separately in `~/Dahlia/agents`.
 /// `accounts/<account id>/pi` is only read as the migration source and removed with its Dahlia account. Pi never
 /// reads `~/.pi`.
 package struct PiAgentDirectoryLocator: Sendable {
@@ -30,9 +31,26 @@ package struct PiAgentDirectoryLocator: Sendable {
         accountsURL.appending(path: accountKey, directoryHint: .isDirectory).appending(path: "pi", directoryHint: .isDirectory)
     }
 
-    /// Where the agents' homes are (`~/.dahlia/agents` in a released build), beside Pi's directory and apart from its
-    /// credentials and settings.
+    package static var defaultWorkingDirectoryPath: String {
+        workingDirectoryPath(profile: DahliaApplicationSupport.profile(), developmentDirectory: DahliaApplicationSupport.embeddedDevelopmentDirectory)
+    }
+
+    package static func workingDirectoryPath(profile: DahliaRuntimeProfile, developmentDirectory: URL?) -> String {
+        guard profile == .development else { return "~/Dahlia" }
+        guard let developmentDirectory else { return "~/Dahlia-Development" }
+        let identity = developmentDirectory.standardizedFileURL.path
+        let id = SHA256.hash(data: Data(identity.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return "~/Dahlia-Development/worktrees/\(id)"
+    }
+
+    /// A test locator keeps both locations inside its disposable root.
     package var agentsURL: URL {
+        let work = applicationSupportURL.map { $0.appending(path: "Dahlia-Work", directoryHint: .isDirectory) }
+            ?? URL(fileURLWithPath: (Self.defaultWorkingDirectoryPath as NSString).expandingTildeInPath, isDirectory: true)
+        return work.appending(path: "agents", directoryHint: .isDirectory)
+    }
+
+    package var legacyAgentsURL: URL {
         piDirectoryURL.deletingLastPathComponent().appending(path: "agents", directoryHint: .isDirectory)
     }
 

@@ -115,7 +115,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `tracing.content` | Tracing content | Settings → Tracing | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
 | `tracing.destination` | Tracing destination | Settings → Tracing | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
 | `search.ranking` | Meeting search ranking | Settings → Search | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
-| `agent.workspaceScope` | Workspace and worker folder | The agent's panel → Settings | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
+| `agent.workspaceScope` | Workspace scope | The agent's panel → Settings | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agent.smartRouting` | Smart model routing | The agent's panel → Settings | see Settings | — | no: It controls what AI may do, or holds a secret. | From the agent's next turn. |
 | `agent.workerApproval` | Worker approval method | The agent's panel → Settings | see Settings | — | no: It controls what AI may do, or holds a secret. | From the agent's next turn. |
 | `agent.workerDeniedTools` | Worker denied tools | The agent's panel → Settings | see Settings | — | no: It controls what AI may do, or holds a secret. | From the agent's next turn. |

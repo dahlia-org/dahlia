@@ -134,7 +134,7 @@ Pi 本体は sandbox の外で動かす。Seatbelt は入れ子にできず、Pi
 | sandbox の外で実行されるもの: インストールされた Pi（実行ファイルの実体の folder。npm package なら `node` を含む prefix）、Dahlia の extension と skill、上の Pi の一時フォルダ | 書き込み不可（作業フォルダがこれを含んでいても） |
 | 現在のアカウントの `pi/skills` | ファイル道具には読み取り専用。変更は `skill_manage` からアプリのサービスを通す（[自己学習](pi-self-learning.md)）。Pi が再利用する skill の保存先。認証・設定・他アカウントへのリンク先は許可しない。保存先への symlink 作成・移動を拒否し、skill 探索でも symlink を除外する。保存先またはその配下が実効 PATH に含まれる設定は、全 Pi モードとパッケージ操作の起動前に拒否する |
 | Dahlia の preset skill、アカウントの Pi directory の `npm`・`git` 配下（インストール済みパッケージ）、画像の保存先（`FileStore`）、app の SQLite（`dahlia.sqlite` と `-wal`・`-shm`） | 読み取りだけ（画像と SQLite はデバッグ用） |
-| Dahlia の Application Support のそれ以外、agent directory、エージェントの home（録音、backup、`~/.dahlia/pi`、`~/.dahlia/agents`。development build からは production のものも） | 読み書き不可（作業フォルダがこれを含んでいても）。エージェントの Pi には、自分の home だけを作業フォルダとして開く |
+| Dahlia の Application Support のそれ以外、agent directory、エージェントの home（録音、backup、`~/.dahlia/pi`、`~/Dahlia/agents` と移行元の `~/.dahlia/agents`。development build からは production のものも） | 読み書き不可（作業フォルダがこれを含んでいても）。エージェントの Pi には、自分の home だけを作業フォルダとして開く |
 | システムと全ユーザー向けの tool（`/System`・`/usr`・`/bin`・`/sbin`・`/Library/Developer`・`/Applications`・`/opt`・`/private/etc` など、`pi.sb` に名前で列挙） | 読み取りだけ。ただし local service の data と設定（`/opt/homebrew`・`/usr/local` の `var` と `etc`）は不可 |
 | セキュリティ設定で追加したファイル・フォルダ | アカウントごと・この Mac のチャットだけに、読み取りのみ／読み書きを追加。ファイルはその実体だけ、フォルダは配下を含む。既存の保護対象への例外にはならない |
 | それ以外すべて（ホーム、`/Volumes`、利用者の一時フォルダと cache など） | 追加の許可がなければ読み書き不可（metadata は読める） |
@@ -290,10 +290,10 @@ Steer で受理したユーザーメッセージは吹き出し右上に Steer �
 Local／Server Account に共通で、Private Web、Local／Server MCP には追加しない。
 
 チャットは作業フォルダで動く（2026-11-11 ユーザー承認）。作業フォルダは「エージェント」>「実行環境」>「セキュリティ」で設定し（`piWorkingDirectory.local`）、
-既定は `~/Dahlia`（development profile は `~/Dahlia-Development`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
+既定は `~/Dahlia`（development profile は `~/Dahlia-Development`、linked worktree は組み込まれたデータディレクトリから決まる `~/Dahlia-Development/worktrees/<profile-id>`）。チャットが自由に書けるので、sandbox の外で実行されるもの（shell の設定、ホームの下に入れた tool と Pi、app の設定）を含むフォルダは指定できない:
 ホームフォルダ自身、それを含むフォルダ、`~/Library` とその中、`~/.dahlia` とその中、相対 path、Pi を探して起動するときの PATH の folder を含むフォルダ（`pi` を置き換えたり、`node` より先に見つかるコマンドを置いたりできる）は、チャットの起動時に拒否する。`~/Documents` は macOS がアクセス許可を求め、iCloud に同期されうるので使わない。フォルダはなければ作る。
 Pi は thread を session file の header の `cwd` で動かすので、Dahlia は thread を開き直す前に header の `cwd` を今の作業フォルダに書き換える（`pi-session-slim` が圧縮した session は復元後に書き換える）。設定の変更は次に起動する chat process から効く。
-[新規 Agent のワーカー](always-on-agent.md) はこのフォルダ配下の専用ディレクトリで動き、追加ファイル許可は引き継がない。Workspace を1つ指定した Agent とワーカーでは Dahlia MCP に `--workspace-id` を渡し、ファイルツールやコマンドから SQLite と画像ストアを直接読む許可も外す。共有の一時ディレクトリや OS の参照許可、通常チャットの作業フォルダは変えない。
+[Agent とワーカー](always-on-agent.md) は `~/Dahlia/agents/<フォルダ名>/`（development profile は `~/Dahlia-Development/agents/<フォルダ名>/`、linked worktree は `~/Dahlia-Development/worktrees/<profile-id>/agents/<フォルダ名>/`）で動き、追加ファイル許可は引き継がない。一般チャットの作業フォルダ設定はこの home の場所を変更しない。Workspace を1つ指定した Agent とワーカーでは Dahlia MCP に `--workspace-id` を渡し、ファイルツールやコマンドから SQLite と画像ストアを直接読む許可も外す。linked worktree の作業領域は、そのプロファイルからだけアクセスできる。通常の開発チャットの作業フォルダや追加許可が親ディレクトリを含んでも、他の worktree の領域や Agent home にはアクセスできない。共有の一時ディレクトリや OS の参照許可は変えない。
 
 以前の `Application Support/<profile>/CodexChatWorkspace/<Workspace ID>` は使わず、削除もしない。
 

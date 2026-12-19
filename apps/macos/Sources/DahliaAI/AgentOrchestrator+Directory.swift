@@ -78,14 +78,8 @@ package extension AgentOrchestrator {
 
     func botHome(_ agent: AgentRecord) throws -> URL {
         let home = agentLocator.agentHomeURL(agent.directory)
-        try AgentHome.ensure(home, agent: agent, instructions: AgentPrompts.botSystemPrompt(name: agent.name))
+        try AgentHome.ensure(home, agent: agent, legacyHome: agentLocator.legacyAgentsURL.appending(path: agent.directory))
         return home
     }
 
-    func botSoul(_ agent: AgentRecord) -> String {
-        do { return try AgentHome.soul(botHome(agent)) } catch {
-            runtime.reportAgentError(error, source: "agentHome")
-            return AgentHome.soul(agentLocator.agentHomeURL(agent.directory))
-        }
-    }
 }

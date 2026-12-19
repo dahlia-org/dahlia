@@ -83,13 +83,14 @@ package extension ChatSessionEngine {
         // Connection settings and tools share one launch snapshot. Existing processes keep their connections.
         let mcp = mcpSettings()
         let mcpServers = mcp.piServers
-        let scope = try launchScope(profile, threadID: threadID, workRoot: workingDirectory.url(defaults: preferences))
         let owner = try history().agents.agent(ofThread: threadID)
         let worker = try history().agents.workerAgent(threadID)
+        let root = try (owner ?? worker).map { try botHome($0) } ?? workingDirectory.url(defaults: preferences)
+        let scope = try launchScope(profile, threadID: threadID, workRoot: root)
         let target = (owner ?? worker)?.settings.workspaceScope
         let workerScope = worker?.settings.workspaceScope
-        let workURL = try workerScope.map { try PiWorkingDirectory.workerDirectory(root: scope.cwd, scope: $0) } ?? scope.cwd
-        let fileAccess = workerScope == nil ? scope.fileAccess ?? fileAccessSettings() : PiFileAccessSettings()
+        let workURL = scope.cwd
+        let fileAccess = owner != nil || worker != nil ? PiFileAccessSettings() : scope.fileAccess ?? fileAccessSettings()
         // Pi runs a thread in the folder its session file names, so an older thread moves to the folder set now.
         if let sessionFile {
             try PiChatSessionFiles.setWorkingDirectory(workURL, in: sessionFile)
@@ -153,16 +154,19 @@ package extension ChatSessionEngine {
         }
         // Profile context is private live input, never part of the durable learning snapshot above.
         let profilePrompt = await UserProfile.prompt(userProfile())
+        var environment = try Self.launchEnvironment(
+            workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
+            serverNames: serverNames, serverConfiguration: serverConfiguration,
+            webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
+        )
+        if owner != nil || worker != nil { environment["DAHLIA_PI_AGENT_HOME"] = workURL.path }
+        environment["DAHLIA_PI_AGENT_HOMES"] = agentLocator.agentsURL.path
         let connection = try await runtime.connect(
             .init(
                 mode: .chat,
                 cwd: workURL,
                 arguments: arguments,
-                environment: Self.launchEnvironment(
-                    workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
-                    serverNames: serverNames, serverConfiguration: serverConfiguration,
-                    webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
-                ),
+                environment: environment,
                 fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: profilePrompt
             ),
             chatBridge: { [weak self] method, payload in
@@ -313,7 +317,6 @@ package extension ChatSessionEngine {
     ) async {
         let instructions = Self.customInstructionsPrompt(customInstructions())
         if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
-        arguments += botArguments(profile, threadID: threadID)
         // Only the agent's own thread launches threads; a changed toggle reaches it when its Pi next starts.
         if profile == .bot, agent(currentThread: threadID)?.settings.smartRouting == true,
            let routing = await Self.smartRoutingPrompt(models: (try? runtime.models()) ?? [], directory: runtime.directory) {

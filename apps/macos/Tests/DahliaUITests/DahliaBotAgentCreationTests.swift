@@ -36,11 +36,11 @@ import DahliaUI
             let agent = try #require(await model.save())
             let thread = try #require(agent.threadID)
             #expect(agent.settings.language == language.nilIfBlank)
-            try #require(await pollUntil { (try? await self.firstRun(fixture, thread: thread).status) == "completed" })
+            try #require(await pollUntil { await (try? self.firstRun(fixture, thread: thread).status) == "completed" })
             let prompts = replies.all.compactMap { $0.objectValue?["systemPrompt"]?.stringValue }
             let system = try #require(prompts.first)
-            #expect(system.contains(#""workspaceRelative": true"#))
-            #expect(system.contains("the opening question in your tool-free greeting"))
+            #expect(AgentHome.agents(name: "Agent").contains("work/"))
+            #expect(system.contains("the opening question in your greeting"))
             let update = try #require(replies.all.compactMap(\.objectValue).compactMap(contextUpdate).first)
             #expect(update.objectValue?["textOnly"] == .bool(true))
             #expect(update.objectValue?["languageRule"] == .string(AgentPrompts.languageRule(language.nilIfBlank ?? L10n.languageCode)))
@@ -57,7 +57,7 @@ import DahliaUI
                 name: "Builder", avatar: AgentAvatar.mascot("H1"), color: AgentAvatar.defaultColor, soul: "Help set up the workspace."
             )
             let thread = try #require(agent.threadID)
-            try #require(await pollUntil { (try? await self.firstRun(fixture, thread: thread).status) == "completed" })
+            try #require(await pollUntil { await (try? self.firstRun(fixture, thread: thread).status) == "completed" })
             let introduction = try await firstRun(fixture, thread: thread)
             #expect(introduction.origin == "introduction" && introduction.approvalMethod == "ask")
             #expect(prompts(replies).count == 1)
@@ -116,7 +116,7 @@ import DahliaUI
                     threadID: thread, inputs: [.text("Hello")], model: nil, effort: opening.effort, approvalMethod: .ask
                 )
                 let interrupted = await pollUntil { (try? store.run(id: opening.id)?.status) == "interrupted" }
-                await transport.emit(TestPiTransport.response(id: try #require(command["id"])))
+                try await transport.emit(TestPiTransport.response(id: #require(command["id"])))
                 try #require(interrupted)
                 let handle = try await submitted
                 for try await _ in handle.events {}
@@ -244,10 +244,7 @@ import DahliaUI
                 run(thread), requesterID: requester, handoff: .open(agentID: fixture.agentID, title: "Review", instructions: "", eventIDs: [])
             )
             _ = try await fixture.service.connection(threadID: thread)
-            let marker = fixture.pi.rootURL.appending(path: "work/Workspaces/__all__/.dahlia-workspace-id")
-            try UUID().uuidString.write(to: marker, atomically: true, encoding: .utf8)
-            await #expect(throws: AgentInboxService.Failure.self) { _ = try await fixture.service.connection(threadID: thread) }
-            try "__all__".write(to: marker, atomically: true, encoding: .utf8)
+            #expect(fixture.pi.launches.all.last { $0.mode == .chat }?.cwd == fixture.home)
             let scoped = try await fixture.service.connection(threadID: thread)
             let worker = try #require(await fixture.service.sessions[thread]?.scopedWorker)
             #expect(worker.scope == .all && worker.agentID == fixture.agentID)
@@ -333,7 +330,7 @@ import DahliaUI
                 initializeAgentHome: { home, agent, soul in
                     // The inventory missed this entry, as with a concurrent creator.
                     try "FOREIGN".write(to: home, atomically: true, encoding: .utf8)
-                    try AgentHome.create(home, agent: agent, instructions: "rules", soul: soul)
+                    try AgentHome.create(home, agent: agent, soul: soul)
                 }
             )
             await #expect(throws: POSIXError.self) {
@@ -353,7 +350,7 @@ import DahliaUI
                 runtime: fixture.pi.service, historyStore: ChatThreadStore(dbQueue: db), agentLocator: locator,
                 initializeAgentHome: { home, agent, soul in
                     await gate.wait()
-                    try AgentHome.create(home, agent: agent, instructions: "rules", soul: soul)
+                    try AgentHome.create(home, agent: agent, soul: soul)
                 }
             )
             let creating = Task {

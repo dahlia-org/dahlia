@@ -79,7 +79,6 @@ extension ChatSessionEngine {
                 model: model
             )
             try history().confirmSteer(runID: run.id, finishID: run.recoverySteerFinishID)
-            recordSoulDelivery(threadID: run.threadID, runID: run.id, connection: connection, response: accepted)
             // Pi handled the text itself (for example a `/skill:` expansion error) and starts no run.
             if accepted.objectValue?["disposition"]?.stringValue == "handled", sessions[run.threadID]?.turn?.id == turn.id {
                 await connection.finishHandledPrompt(turnID: turn.wireID)

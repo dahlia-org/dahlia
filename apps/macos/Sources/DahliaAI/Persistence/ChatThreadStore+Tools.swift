@@ -148,7 +148,7 @@ package extension ChatThreadStore {
         let limit = min(max(arguments["limit"]?.intValue ?? 30, 1), 100)
         let maximumCharacters = min(max(arguments["max_characters"]?.intValue ?? 4000, 1), 8000)
         let predicate = arguments["view"]?.stringValue == "activity"
-            ? "NOT " + ChatItemRecord.legacyMemoryPredicate()
+            ? "NOT " + ChatItemRecord.privateMemoryPredicate()
             : "json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant')"
         let item = arguments["item_cursor"]?.stringValue.flatMap(Int64.init)
         let offset = item == nil ? 0 : max(arguments["text_offset"]?.intValue ?? 0, 0)

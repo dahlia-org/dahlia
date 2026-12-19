@@ -275,7 +275,7 @@ import DahliaStorage
                     }
                     #expect(launch.environment["DAHLIA_PI_MCP_COMMAND"]?.contains(TypeID.encode(workspace.id, as: .workspace)) == true)
                     #expect(launch.environment["DAHLIA_PI_WEB_ACCESS"] == (profile == .interactive && webEnabled ? entry.path : ""))
-                    if profile == .interactive { #expect(launch.cwd.path.hasSuffix("/Workspaces/work")) }
+                    if profile == .interactive { #expect(launch.cwd.lastPathComponent == agent.directory) }
                 }
                 #expect(await pollUntil {
                     answers(replies).contains { $0.objectValue?["content"]?.stringValue?.contains("# Account analysis") == true }
@@ -315,10 +315,11 @@ import DahliaStorage
                 #expect(launch.environment["DAHLIA_PI_MCP_SERVERS"] == #"["dahlia"]"#)
                 #expect(launch.environment["DAHLIA_PI_MCP_CONFIG"] == "{}")
                 #expect(launch.environment["DAHLIA_PI_WEB_ACCESS"]?.isEmpty == true)
-                #expect(launch.arguments.contains(AgentPrompts.botMemoryGuidance))
+                #expect(!launch.arguments.joined().contains("A 社を最優先にする"))
+                #expect(launch.environment["DAHLIA_PI_AGENT_HOME"] == fixture.home.path)
                 let system = try #require(launch.arguments.firstIndex(of: "--system-prompt").map { launch.arguments[$0 + 1] })
                 #expect(system == ChatSessionEngine.botSystemPrompt(name: "Super Agent"))
-                #expect(launch.arguments.contains(AgentPrompts.guidancePrompt("A 社を最優先にする")))
+                #expect(try String(contentsOf: fixture.home.appending(path: "AGENTS.md"), encoding: .utf8).contains("read SOUL.md"))
                 // The notice says only how many events wait; their text reaches Super Agent through inbox_read, fenced.
                 let botThread = try #require(try fixture.currentThread())
                 #expect(prompts(replies).first == AgentPrompts.botNoticeInput(1))
@@ -640,7 +641,7 @@ import DahliaStorage
                         #expect(result.objectValue?["error"]?.stringValue?.contains("Only the user's own message") == true)
                     }
                 }
-                #expect(AgentHome.soul(fixture.home) == "Be careful.")
+                #expect(AgentHome.soulFile(fixture.home) == "Be careful.")
                 #expect(try fixture.inbox.timers().isEmpty)
                 await fixture.service.closeSession(threadID)
             }
@@ -687,11 +688,11 @@ import DahliaStorage
                 #expect(sent == ["first", "second", "/learn keep my workflow\nwith its original arguments"])
                 let updates = replies.all.compactMap { $0.objectValue?["context"]?.stringValue }
                 try #require(updates.count == 3)
-                #expect(updates[0].contains("PrivateLaunchNote"))
+                #expect(updates[0].contains(#""memoryEnabled":true"#))
                 #expect(!fixture.pi.launches.all.flatMap(\.arguments).joined().contains("PrivateLaunchNote"))
                 #expect(!updates[1].contains("PrivateLaunchNote"))
-                #expect(updates[2].contains("User prefers short answers"))
-                #expect(updates[2].contains("PrivateLaunchNote"))
+                #expect(!updates[2].contains("User prefers short answers"))
+                #expect(updates[2].contains(#""memoryEnabled":true"#))
                 try await turn("after runtime reload")
                 let refreshed = replies.all.compactMap(\.objectValue).compactMap(contextUpdate)
                 let expected = try JSONDecoder().decode(JSONValue.self, from: Data(#require(updates.last).utf8))
@@ -747,7 +748,7 @@ import DahliaStorage
                 #expect(launched.status == "active" && launched.instructions == "明日の A 社との会議の資料を作って")
                 #expect(try inbox.task(threadID: earlier)?.status == "active")
                 #expect(await pollUntil { self.prompts(replies).contains { $0.contains("価格も入れて") } })
-                #expect(AgentHome.soul(fixture.home) == (decision == .accept ? "丁寧な口調で書く" : "A 社を最優先にする"))
+                #expect(AgentHome.soulFile(fixture.home) == (decision == .accept ? "丁寧な口調で書く" : "A 社を最優先にする"))
                 // Every run of Super Agent's thread is its own, so it never feeds learning.
                 #expect(try await db
                     .read { try String.fetchAll($0, sql: "SELECT profile FROM chat_runs WHERE threadID=?", arguments: [threadID]) } == ["bot"])
@@ -770,10 +771,8 @@ import DahliaStorage
                 let turns = prompts(replies).filter { $0 == "明日の A 社との会議の資料を作って" || $0.hasSuffix("ありがとう") }
                 #expect(turns.count == 2 && !turns[0].contains("SOUL.md was updated"))
                 #expect(turns[1] == "ありがとう")
-                #expect(replies.all.contains {
-                    let update = $0.objectValue?["context"]?.stringValue ?? ""
-                    return update.contains("SOUL.md was updated") && update.contains("箇条書きで答える")
-                })
+                #expect(AgentHome.soulFile(fixture.home) == "箇条書きで答える")
+                #expect(!replies.all.contains { ($0.objectValue?["context"]?.stringValue ?? "").contains("箇条書きで答える") })
                 #expect(fixture.pi.launches.all.count { $0.profile == .bot } == 1)
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
@@ -1048,7 +1047,7 @@ import DahliaStorage
                 let nextUpdate = try #require(updates.last)
                 #expect(firstUpdate["languageRule"]?.stringValue?.contains("Write to the user in english") == true)
                 #expect(nextUpdate["languageRule"]?.stringValue == AgentPrompts.languageRule(language))
-                #expect(nextUpdate["soul"]?.stringValue?.contains("SOUL.md was updated") == (decision == .accept ? true : nil))
+                #expect(nextUpdate["soul"] == nil)
                 #expect(fixture.pi.launches.all.count { $0.profile == .bot } == 1)
                 await fixture.service.releaseThreadLease(threadID: threadID, leaseID: lease)
             }
@@ -1422,6 +1421,21 @@ import DahliaStorage
                 #expect(text.contains("Key: 171.1") && text.contains(#""channel":"C1""#) && text.contains(#""ts":"171.1""#))
             }
 
+            @Test func aHomeMigrationConflictDoesNotBlockTimerHousekeeping() async throws {
+                let db = try AppDatabaseManager(path: ":memory:").dbQueue
+                let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
+                defer { cleanUp(fixture) }
+                _ = try await fixture.service.botHome(fixture.agent)
+                let locator = PiAgentDirectoryLocator(applicationSupportURL: fixture.pi.rootURL)
+                let legacy = locator.legacyAgentsURL.appending(path: fixture.agent.directory)
+                try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try AgentHome.create(legacy, agent: fixture.agent, soul: "Preserve")
+                _ = try fixture.inbox.createTimer(name: "Due", schedule: "30m", note: "Check", now: .now.addingTimeInterval(-3600))
+                await fixture.service.orchestrator.drainAlwaysOn()
+                #expect(try fixture.inbox.recentEvents().count == 1)
+                #expect(AgentHome.soulFile(legacy) == "Preserve")
+            }
+
             /// Each agent hears only of its own events, in its own thread, and a second agent runs in its own home under its
             /// own name; the prompt names no role.
             @Test func eachAgentIsToldOnlyOfItsOwnEvents() async throws {
@@ -1433,7 +1447,7 @@ import DahliaStorage
                     name: "Researcher", avatar: AgentAvatar.mascot("H1"), color: AgentAvatar.defaultColor, soul: "Read papers."
                 )
                 let thread = try #require(second.threadID)
-                #expect(await pollUntil { (try? await self.firstRun(fixture, thread: thread).status) == "completed" })
+                #expect(await pollUntil { await (try? self.firstRun(fixture, thread: thread).status) == "completed" })
                 let event = try recordMail(fixture, excerpt: "Only for Super Agent")
 
                 try await notify(fixture)
@@ -1453,7 +1467,7 @@ import DahliaStorage
                 let system = try #require(launch.arguments.firstIndex(of: "--system-prompt").map { launch.arguments[$0 + 1] })
                 #expect(system == ChatSessionEngine.botSystemPrompt(name: "Researcher"))
                 #expect(!system.contains("Super Agent") && !system.localizedCaseInsensitiveContains("secretary"))
-                #expect(launch.arguments.contains(AgentPrompts.guidancePrompt("Read papers.")))
+                #expect(!launch.arguments.joined().contains("Read papers."))
                 #expect(try answers(replies).last?.objectValue?["inbox"]?.stringValue.map { !$0.contains(event.id) } ?? true)
                 #expect(second.directory == "researcher")
             }
@@ -1500,7 +1514,7 @@ import DahliaStorage
                     workerApprovalMethod: .ask, workerDeniedTools: ["bash"]
                 ))
                 #expect(AgentHome.soulFile(fixture.home) == original)
-                #expect(await fixture.service.botSoul(agent) == original)
+                #expect(try await fixture.service.orchestrator.loadBotSoul(agent.id) == original)
                 let newGuidance = "---\nlanguage: english\n---\n\nKeep this as guidance."
                 try await fixture.service.orchestrator.saveBotSoul(fixture.agentID, newGuidance)
                 #expect(try await fixture.service.agent(fixture.agentID).settings == agent.settings)
@@ -1508,7 +1522,7 @@ import DahliaStorage
                 try await fixture.service.orchestrator.setAgentLanguage(fixture.agentID, "")
                 let cleared = try await fixture.service.agent(fixture.agentID)
                 #expect(cleared.settings.language == nil && cleared.settings.workerDeniedTools == ["bash"])
-                #expect(await fixture.service.botSoul(cleared) == newGuidance)
+                #expect(try await fixture.service.orchestrator.loadBotSoul(cleared.id) == newGuidance)
                 let raw = try await db.read { db in
                     try #require(try String.fetchOne(db, sql: "SELECT settingsJSON FROM agents WHERE id=?", arguments: [agent.id]))
                 }
@@ -1613,7 +1627,7 @@ import DahliaStorage
                     }
                 }
                 #expect(counts == [0, 0, 0, 0, 0])
-                #expect(!FileManager.default.fileExists(atPath: fixture.home.path))
+                #expect(FileManager.default.fileExists(atPath: fixture.home.path))
                 #expect(try await fixture.service.loadThread(id: botThread).isReadOnly)
                 #expect(try await fixture.service.listThreads(cursor: nil).threads.map(\.id).contains(botThread))
                 // Its launched work no longer reports to the retired thread, and keeps its run.

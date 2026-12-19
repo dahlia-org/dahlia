@@ -92,6 +92,8 @@ package enum PiSandbox {
         fileAccess: PiFileAccessSettings = .init(),
         workspaceScope: AgentSettings.WorkspaceScope? = nil,
         profile executionProfile: PiExecutionProfile = .interactive,
+        agentHomesURL: URL = PiAgentDirectoryLocator().agentsURL,
+        agentHomeURL: URL? = nil,
         searchPath: String = "",
         environment: [String: String] = ProcessInfo.processInfo.environment,
         home: String = NSHomeDirectory()
@@ -122,6 +124,7 @@ package enum PiSandbox {
                 .appending(path: "agents")),
         ]
         var arguments = parameters.flatMap { ["-D", "\($0)=\($1)"] }
+        arguments += homeParameters(agentHomesURL: agentHomesURL, home: home).flatMap { ["-D", "\($0)=\($1)"] }
         var rules: [String] = []
         for (index, grant) in fileAccess.grants.enumerated() {
             let grant = try PiFileAccessSettings.resolved(grant, searchPath: searchPath, home: home, cwd: cwd, environment: environment)
@@ -143,23 +146,22 @@ package enum PiSandbox {
             .replacingOccurrences(of: "; SHELL_STARTUP_PROTECTION", with: shellRules.joined(separator: "\n"))
         switch executionProfile {
         case .interactive:
-            if workspaceScope?.analyzesAccounts == true {
-                // Old tasks can replay paths relative to Accounts through file tools or Bash.
+            if agentHomeURL != nil {
                 profile += """
 
-                (deny file-write* (require-all (subpath (param "WORK"))
-                  (require-not (subpath (string-append (param "WORK") "/Accounts")))))
+                (allow file-read* file-write* (subpath (param "WORK")))
+                (deny file-read* file-write* (literal (string-append (param "WORK") "/MEMORY.md"))
+                  (subpath (string-append (param "WORK") "/memory")))
+                (deny file-write*\(AgentHome.protectedFiles.map { " (literal (string-append (param \"WORK\") \"/\($0)\"))" }.joined()))
 
                 """
             }
         case .bot:
-            // Writes stay in Super Agent's home (inside Dahlia's data in a development build). The files that steer it are
-            // never written with file tools, even there.
+            // Agent file tools stay in their own home, including guidance, memory and work files.
             profile += """
 
             (deny file-write*)
             (allow file-read* file-write* (subpath (param "WORK")))
-            (deny file-read-data (literal (string-append (param "WORK") "/MEMORY.md")))
             (allow file-write-data (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (regex #"^/dev/fd/"))
             (deny file-write*\(AgentHome.protectedFiles.map { " (literal (string-append (param \"WORK\") \"/\($0)\"))" }.joined()))
 
@@ -179,6 +181,20 @@ package enum PiSandbox {
             profile += "\n(deny file-read* (subpath (string-append (param \"SKILLS\") \"/account-analysis\")))\n"
         }
         return ["/usr/bin/sandbox-exec", "-p", profile] + arguments
+    }
+
+    private static func homeParameters(agentHomesURL: URL, home: String) -> KeyValuePairs<String, String> {
+        let worktrees = URL(fileURLWithPath: home).appending(path: "Dahlia-Development/worktrees")
+        let activeRoot = agentHomesURL.deletingLastPathComponent()
+        let activeWorktree = realPath(activeRoot.deletingLastPathComponent()) == realPath(worktrees)
+            ? realPath(activeRoot) : "/var/empty/no-worktree"
+        return [
+            "WORKTREES": realPath(worktrees),
+            "ACTIVE_WORKTREE": activeWorktree,
+            "DEVELOPMENT_HOMES": realPath(URL(fileURLWithPath: home).appending(path: "Dahlia-Development/agents")),
+            "HOMES": realPath(agentHomesURL),
+            "RELEASED_HOMES": realPath(URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Dahlia/agents")),
+        ]
     }
 
     /// What an installed Pi runs from: its folder, or for an npm package the prefix that holds it, its dependencies,

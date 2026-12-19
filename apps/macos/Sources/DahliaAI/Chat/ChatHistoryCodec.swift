@@ -166,6 +166,7 @@ package enum ChatHistoryCodec {
             "type": .string("tool_result"), "callID": message["toolCallId"] ?? .null,
             "name": message["toolName"] ?? .null,
             "status": .string(status),
+            "private": .bool(message["details"]?.objectValue?["dahliaPrivateMemory"]?.boolValue == true),
             "result": message["toolName"]?.stringValue == "memory" ? .null : bounded(message["content"] ?? .null),
         ])
     }

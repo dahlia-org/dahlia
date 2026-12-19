@@ -380,3 +380,22 @@ test("approval history omits legacy memory tool payloads but keeps unrelated cal
   assert.doesNotMatch(JSON.stringify(branch), /private/);
   assert.match(JSON.stringify(branch), /keep/);
 });
+
+
+test("approval history removes private file payloads and correlates calls across branch entries", () => {
+  const branch = [
+    { type: "session_info", name: "keep-session" },
+    { type: "message", message: { role: "assistant", content: [
+      { type: "toolCall", id: "notes", name: "edit", arguments: { oldText: "PRIVATE_INPUT" } },
+      { type: "toolCall", id: "work", name: "read", arguments: { path: "work/keep" } },
+      { type: "toolCall", id: "pending", name: "write", arguments: { content: "PRIVATE_PENDING" } },
+    ] } },
+    user("Keep my request"),
+    { type: "message", message: { role: "toolResult", toolName: "edit", toolCallId: "notes", isError: true,
+      content: [{ type: "text", text: "PRIVATE_OUTPUT" }], details: { dahliaPrivateMemory: true } } },
+  ];
+  const reviewed = reviewBranch(branch);
+  assert.doesNotMatch(JSON.stringify(reviewed), /PRIVATE_INPUT|PRIVATE_OUTPUT|PRIVATE_PENDING/);
+  assert.match(JSON.stringify(reviewed), /work\/keep|Keep my request|keep-session/);
+  assert.match(JSON.stringify(branch), /PRIVATE_INPUT/);
+});

@@ -23,7 +23,7 @@ struct AgentViewWindow: View {
                 Spacer()
             }
             if let agent = state.agent, let definition = state.definition {
-                AgentViewContent(agentID: agent.id, definition: definition, hasWorkspace: agent.settings.workspaceScope != nil)
+                AgentViewContent(agentID: agent.id, definition: definition)
                     .id(state.revision)
             } else if state.unavailable || target == nil {
                 AgentViewPlaceholder()

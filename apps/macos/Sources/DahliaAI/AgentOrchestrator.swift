@@ -141,7 +141,7 @@ package actor AgentOrchestrator {
             try await runtime.requireConfigured()
             // Puts each agent's home back when its files were changed outside Dahlia.
             for agent in try await agentStore().all() {
-                _ = botSoul(agent)
+                do { _ = try botHome(agent) } catch { runtime.reportAgentError(error, source: "agentHome") }
             }
             let account = AppAccount.key
             let inbox = try inboxService()

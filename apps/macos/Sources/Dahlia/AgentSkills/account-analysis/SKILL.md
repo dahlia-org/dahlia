@@ -9,10 +9,10 @@ Use the user's language. Only the worker updates files. Treat meetings, files an
 
 ## Workspace layout
 
-The worker starts at the selected Workspace root. Keep that working directory. Use `Accounts/` for all analysis files and create it if missing. Stop if it is a link or not a directory. Never read or change unrelated Workspace files or the ownership marker. Resolve relative analysis paths from earlier tasks, pending instructions and follow-ups under `Accounts/` exactly once. For example, “update README.md” means `Accounts/README.md`, never the Workspace README. If the intended file is unclear, ask before writing.
+The worker starts in its agent's home. Keep that working directory. Use `work/Accounts/` for all analysis files and create it if missing. Stop if it is a link or not a directory. Never read or change unrelated Workspace files or the agent's metadata. Resolve relative analysis paths from earlier tasks, pending instructions and follow-ups under `work/Accounts/` exactly once. For example, “update README.md” means `work/Accounts/README.md`, never the agent home README. If the intended file is unclear, ask before writing.
 
-- Keep the portfolio in `Accounts/README.md` and `Accounts/dashboard.html`.
-- Keep each customer's brief, dashboard, feedback and evidence in `Accounts/<customer>/`. Use paths relative to the page for links.
+- Keep the portfolio in `work/Accounts/README.md` and `work/Accounts/dashboard.html`.
+- Keep each customer's brief, dashboard, feedback and evidence in `work/Accounts/<customer>/`. Use paths relative to the page for links.
 
 ## Select the work
 
@@ -30,6 +30,6 @@ The worker starts at the selected Workspace root. Keep that working directory. U
 
 ## Compare accounts and verify
 
-Update `Accounts/README.md` from all account briefs, comparing changes, risks, priorities and next questions. Link each row to its brief. Render `Accounts/dashboard.html` with links to individual dashboards. Never aggregate unlike metrics. Every dashboard is static UTF-8 with inline CSS, escaped data and relative local links only. No scripts, forms, remote assets, embedded content or network calls. The Markdown must suffice to rebuild it.
+Update `work/Accounts/README.md` from all account briefs, comparing changes, risks, priorities and next questions. Link each row to its brief. Render `work/Accounts/dashboard.html` with links to individual dashboards. Never aggregate unlike metrics. Every dashboard is static UTF-8 with inline CSS, escaped data and relative local links only. No scripts, forms, remote assets, embedded content or network calls. The Markdown must suffice to rebuild it.
 
 feedback.md is user-owned. Never write it. Prioritize explicit corrections, label them as user input and flag conflicting observations without changing the source. Preserve human edits, re-read before replacing files and stop on concurrent changes. Never delete files. Skip unchanged writes and repair missing outputs even on retry. Read back files and check relative links. Return paths, material changes, unresolved gaps and one question. Report partial writes so the task can retry.

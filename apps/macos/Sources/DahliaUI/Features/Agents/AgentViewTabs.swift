@@ -7,7 +7,6 @@ struct AgentViewTabs<Chat: View>: View {
     let agent: AgentRecord
     let header: (AgentViewBreadcrumb?) -> ChatHeader
     private var id: String { agent.id }
-    private var hasWorkspace: Bool { agent.settings.workspaceScope != nil }
     @ViewBuilder let chat: () -> Chat
     @State private var views: [AgentViewDefinition] = []
     @State private var selection: UUID?
@@ -27,7 +26,7 @@ struct AgentViewTabs<Chat: View>: View {
             if let draft {
                 editor(draft).disabled(saving)
             } else if let selected {
-                AgentViewContent(agentID: id, definition: selected, hasWorkspace: hasWorkspace)
+                AgentViewContent(agentID: id, definition: selected)
                     .id(selected.id)
             } else { chat() }
         }
@@ -50,9 +49,7 @@ struct AgentViewTabs<Chat: View>: View {
                 TextField(AgentViewText.name, text: value.name, prompt: Text(AgentViewText.dashboard))
                 Picker(AgentViewText.kind, selection: $model.kind) {
                     Text(AgentViewText.html).font(.dahliaBody).tag(AgentViewDefinition.Kind.html)
-                    if hasWorkspace || view.kind == .workspace {
-                        Text(AgentViewText.workspace).font(.dahliaBody).tag(AgentViewDefinition.Kind.workspace).disabled(!hasWorkspace)
-                    }
+                    Text(AgentViewText.work).font(.dahliaBody).tag(AgentViewDefinition.Kind.work)
                     Text(AgentViewText.app).font(.dahliaBody).tag(AgentViewDefinition.Kind.app)
                 }
             } header: {
@@ -60,8 +57,8 @@ struct AgentViewTabs<Chat: View>: View {
                 Text(AgentViewText.intro).font(.dahliaBody)
             }
             Section {
-                if view.kind == .workspace {
-                    Text(AgentViewText.workspaceHint)
+                if view.kind == .work {
+                    Text(AgentViewText.workHint)
                 } else {
                     Text(view.kind == .app ? AgentViewText.appHint : AgentViewText.htmlHint)
                     Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).appending(path: "views").path).textSelection(.enabled)
@@ -91,7 +88,7 @@ struct AgentViewTabs<Chat: View>: View {
                 Spacer()
                 Button(L10n.cancel) { draft = nil }.keyboardShortcut(.cancelAction)
                 Button(L10n.save) { save(view, remove: false) }.buttonStyle(.dahlia(.primary))
-                    .disabled(!view.valid || (!hasWorkspace && view.kind == .workspace))
+                    .disabled(!view.valid)
             }
         }
         .formStyle(.grouped)
@@ -135,12 +132,9 @@ struct AgentViewTabs<Chat: View>: View {
 struct AgentViewContent: View {
     let agentID: String
     let definition: AgentViewDefinition
-    let hasWorkspace: Bool
 
     var body: some View {
-        if definition.kind == .workspace, !hasWorkspace {
-            AgentViewPlaceholder()
-        } else if definition.kind == .app {
+        if definition.kind == .app {
             AgentAppView(id: agentID, definition: definition)
         } else {
             AgentHTMLView(id: agentID, definition: definition)

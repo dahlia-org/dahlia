@@ -3,23 +3,19 @@ import DahliaFoundation
 import Foundation
 
 package struct AgentViewDefinition: Identifiable, Codable, Sendable, Equatable {
-    package enum Kind: String, Codable, CaseIterable, Sendable { case html, workspace, app }
+    package enum Kind: String, Codable, CaseIterable, Sendable { case html, work, app }
     package var id: UUID
     package var name: String
-    package var kind: Kind {
-        didSet { workspaceRelative = kind == .workspace ? true : nil }
-    }
+    package var kind: Kind
 
     package var path: String
     package var command: String?
     package var preview: String?
-    fileprivate var workspaceRelative: Bool?
 
     package init(name: String, kind: Kind = .html, path: String = "index.html", command: String? = nil, preview: String? = nil) {
         id = UUID()
         self.name = name
         self.kind = kind
-        workspaceRelative = kind == .workspace ? true : nil
         self.path = path
         self.command = command
         self.preview = preview
@@ -63,7 +59,7 @@ package struct AgentViews: Sendable, Equatable {
     /// Only a newly claimed, still unpublished home receives template files.
     func install(in home: URL) throws {
         let folder = home.appending(path: "views")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        if !files.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
         for (path, text) in files {
             guard Self.valid(path) else { throw Self.invalid }
             let file = folder.appending(path: path)
@@ -83,25 +79,20 @@ package struct AgentViews: Sendable, Equatable {
         return data
     }
 
-    static func load(_ home: URL, analyzesAccounts: Bool = false) throws -> [AgentViewDefinition] {
+    static func load(_ home: URL) throws -> [AgentViewDefinition] {
         let file = home.appending(path: "views.json")
         var info = stat()
         if lstat(file.path, &info) != 0, errno == ENOENT { return [] }
-        var definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: read(file, limit: 262_144))
-        // Older workspace views were relative to the worker, which started inside Accounts for analysts.
-        for index in definitions.indices where definitions[index].kind == .workspace && definitions[index].workspaceRelative == nil {
-            if analyzesAccounts { definitions[index].path = "Accounts/" + definitions[index].path }
-            definitions[index].workspaceRelative = true
-        }
+        let definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: read(file, limit: 262_144))
         try check(definitions)
         return definitions
     }
 
     static func save(
-        _ definitions: [AgentViewDefinition], home: URL, replacing original: [AgentViewDefinition], analyzesAccounts: Bool = false
+        _ definitions: [AgentViewDefinition], home: URL, replacing original: [AgentViewDefinition]
     ) throws {
         try check(definitions)
-        guard try load(home, analyzesAccounts: analyzesAccounts) == original else { throw invalid }
+        guard try load(home) == original else { throw invalid }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data = try encoder.encode(definitions)
@@ -112,7 +103,7 @@ package struct AgentViews: Sendable, Equatable {
 
 package extension ChatSessionEngine {
     private func viewHome(_ id: String) throws -> URL {
-        let home = try agentLocator.agentHomeURL(agent(id).directory)
+        let home = try botHome(agent(id))
         let parent = URL(fileURLWithPath: CanonicalPath.realPath(home.deletingLastPathComponent()), isDirectory: true)
         let url = parent.appending(path: home.lastPathComponent)
         guard try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else { throw AgentViews.invalid }
@@ -120,25 +111,16 @@ package extension ChatSessionEngine {
     }
 
     func agentViews(_ id: String) throws -> [AgentViewDefinition] {
-        try AgentViews.load(viewHome(id), analyzesAccounts: agent(id).settings.workspaceScope?.analyzesAccounts == true)
+        try AgentViews.load(viewHome(id))
     }
 
     func saveAgentViews(_ id: String, definitions: [AgentViewDefinition], replacing original: [AgentViewDefinition]) throws {
-        let scope = try agent(id).settings.workspaceScope
-        if definitions.contains(where: { $0.kind == .workspace && !original.contains($0) }),
-           scope == nil { throw AgentViews.invalid }
-        try AgentViews.save(definitions, home: viewHome(id), replacing: original, analyzesAccounts: scope?.analyzesAccounts == true)
+        try AgentViews.save(definitions, home: viewHome(id), replacing: original)
     }
 
     func viewHTML(_ id: String, view: AgentViewDefinition, path: String) throws -> Data {
         guard view.kind != .app, AgentViews.validHTML(path) else { throw AgentViews.invalid }
-        let root: URL
-        if view.kind == .workspace {
-            guard let scope = try agent(id).settings.workspaceScope else { throw AgentViews.invalid }
-            root = try PiWorkingDirectory.workerDirectory(root: workingDirectory.url(defaults: preferences), scope: scope)
-        } else {
-            root = try viewHome(id).appending(path: "views")
-        }
+        let root = try viewHome(id).appending(path: view.kind == .work ? "work" : "views")
         return try AgentViews.read(root.appending(path: path), limit: 4_194_304)
     }
 

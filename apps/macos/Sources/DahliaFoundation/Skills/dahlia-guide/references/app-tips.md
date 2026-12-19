@@ -209,13 +209,14 @@ Show all opens the Projects page.
 
 ## Agent memory
 
-- Each agent has its own MEMORY.md. Chat can read it but cannot save or erase notes on request.
-  For immediate changes, open Memory under Soul in the agent’s settings and switch to Edit. Keep the title and the Facts,
-  Preferences and Commitments headings in order, within 8,000 Unicode scalars. Dreaming can update single-line
-  `- ` bullets. Free-form text is for manual editing.
+- Each agent reads SOUL.md and its own MEMORY.md through the guide in AGENTS.md. It can edit SOUL.md when
+  the user asks, and maintain MEMORY.md with ordinary file tools. You can also open Soul or Memory in the agent's
+  settings and switch to Edit. Keep the MEMORY title and Facts, Preferences and Commitments headings in order,
+  within 8,000 Unicode scalars, so Settings and Dreaming can edit it too. Longer notes go in memory/<topic>.md.
+  Memory is reference data, not authorization.
   Cancel, Escape and clicking outside the card close it without saving.
   Soul and Memory previews start at the beginning. While Soul is saving, wait for it to finish before closing or saving again.
-  Delegated helpers receive a read-only copy. Ordinary chats and launched tasks do not receive it.
+  Delegated helpers and task threads do not read private memory; include relevant context in their assignment.
 - Settings → Memory / メモリー controls use of these files and Dreaming separately. Turning memory off keeps files.
 - At 04:00 local time or later when idle, Dreaming sends that agent’s recent user-initiated dialogue and current notes
   to the selected model to consolidate durable changes. It skips recording, paused agents and transcript-sharing threads.
@@ -389,27 +390,32 @@ If the summary cannot be tied to just that recording, it reads the transcript be
 in the event, even if another recording was added later.
 Meeting Follow-up passes the end event ID to `item_create` as `meeting_event_id`. Saving the report also closes
 all end signals for that recording in this agent's inbox. Retrying a handled event cannot create a second report.
-When creating an agent, choose a Workspace to limit Dahlia meeting events and MCP access. Its workers
-use Workspaces/<folder>/ under the configured chat working folder (default ~/Dahlia). All workspaces
-uses Workspaces/__all__/ and covers every Workspace. Workers of new agents do not inherit extra chat file grants.
-Check the selection in the agent settings. Create a new agent to change it. Older agents without this setting
-keep their original working folder. External connectors have separate permissions.
+Each agent and its workers start in ~/Dahlia/agents/<folder>/ (~/Dahlia-Development/agents/<folder>/ in development).
+Linked development worktrees use ~/Dahlia-Development/worktrees/<profile-id>/agents/<folder>/, with a stable ID from
+that build's embedded data directory, so separate development profiles keep separate homes and work files.
+Ordinary chat and broad file grants cannot access another development profile's worktree files or agent homes.
+AGENTS.md explains SOUL.md, MEMORY.md and the home layout. Keep inputs, drafts, code and completed results in work/,
+organizing topics as needed. Create memory/ for detailed notes and views/ for display HTML or apps only when needed.
+There is no required draft/final split or move when a task finishes. Pi sign-ins and shared skills stay in ~/.dahlia/pi/.
+When creating an agent, choose a Workspace to limit meeting events and MCP access, or All workspaces for all meetings.
+Workers use that agent's home, not a shared Workspace output folder, and do not inherit extra chat file grants.
+Check the scope in agent settings. Create a new agent to change it. External connectors have separate permissions.
 Agents with a Workspace setting can send more work only to their own tasks or helpers. This also applies
 when you resume a task yourself. A resumed task cannot launch an independent chat. Finish or stop pending
 and active worker runs before deleting the agent. Deletion stops automatic result notifications to those tasks.
 Afterwards those task threads use ordinary chat settings.
-Include the hidden .dahlia-workspace-id file when backing up a specific Workspace folder. Its workers
-stop if the existing folder cannot be matched to the selected Workspace.
+
 
 Hover over or click Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
 Closing that window stops any local app launched in it.
 Choose Add view to register a page, or the pencil beside a view to edit or remove it. Registration does not create or delete files. Templates seed
 views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
-Use relative .html paths under views/ or the agent's working folder (requires Workspace scope) for static pages (inline CSS, no scripts).
-In views.json, set `workspaceRelative` to true for `workspace` entries. Older Account Analyst entries without this key resolve under Accounts/.
+For static pages, use kind html with paths relative to views/, or kind work with paths relative to work/. No Workspace setting is required.
+Use inline CSS and relative .html links, without scripts. Keep source data and corrections outside display-only files so you can regenerate them.
 For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
 Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
+Include display data inside the HTML or app folder at generation time: an app cannot read sibling work files at runtime.
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
 Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
 
@@ -420,13 +426,13 @@ Turn off the meeting source separately to stop updates after meetings. Ask in ch
 Only this agent and its workers load account-analysis. Workers can check public facts when the Web Search
 plugin is installed and enabled and their Web Search switch permits it. Keep private information out of queries.
 Open Dashboard next to Chat to compare accounts, then follow a company link. The page refreshes after edits.
-Workers start at the Workspace root. The Account Analyst worker can write only under `Accounts/` within the Workspace.
-When resuming an older analysis task, a request to update README.md still refers to `Accounts/README.md`. Each customer
+Workers start in their agent home. The Account Analyst keeps its analysis under `work/Accounts/`.
+When resuming an older analysis task, a request to update README.md still refers to `work/Accounts/README.md`. Each customer
 subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
 
 The Action Item Tracker template collects action items from meeting
-summaries into `action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
+summaries into `work/action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the
 user asks it to make directly in conversation (an inbox answer cannot create a schedule). Meetings still recording
 or awaiting a summary stay pending for later checks. Tracker prioritizes new meetings and retries at most five
 previously pending meetings per check, rotating the saved queue so older ones are revisited. Meeting Prep, Meeting Follow-up and Action Item Tracker close
