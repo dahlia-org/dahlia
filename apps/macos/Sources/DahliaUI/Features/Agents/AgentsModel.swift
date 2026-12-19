@@ -30,6 +30,12 @@ package final class AgentsModel {
         let previousDraft: Draft?
     }
 
+    private struct ImportOrigin {
+        let draft: Draft?
+        let gallery: TemplateGallery?
+    }
+
+    private var importOrigin: ImportOrigin?
     package private(set) var summaries: [AgentOrchestrator.AgentSummary] = []
     /// Each agent's open Item count, kept current by `observeOpenItems` rather than the rows' periodic reload.
     package private(set) var openItems: [String: Int] = [:]
@@ -90,6 +96,7 @@ package final class AgentsModel {
     }
 
     package func newAgent() {
+        importOrigin = nil
         error = nil
         templateGallery = nil
         draft = Draft()
@@ -127,7 +134,7 @@ package final class AgentsModel {
         do {
             let package = try await service.readAgentPackage(url)
             let template = AgentTemplate(package: package)
-            templateGallery = nil
+            if draft?.imported != true { importOrigin = ImportOrigin(draft: draft, gallery: templateGallery) }
             draft = Draft(
                 name: template.name,
                 avatar: template.avatar,
@@ -172,7 +179,11 @@ package final class AgentsModel {
     func cancelEditor() {
         guard !isBusy else { return }
         error = nil
-        if draft != nil {
+        if draft?.imported == true {
+            draft = importOrigin?.draft
+            templateGallery = importOrigin?.gallery
+            importOrigin = nil
+        } else if draft != nil {
             draft = nil
         } else {
             draft = templateGallery?.previousDraft
@@ -181,6 +192,7 @@ package final class AgentsModel {
     }
 
     package func edit(_ agent: AgentRecord) {
+        importOrigin = nil
         error = nil
         templateGallery = nil
         draft = Draft(id: agent.id, name: agent.name, avatar: agent.avatar, color: agent.color)
@@ -210,6 +222,7 @@ package final class AgentsModel {
                 )
             }
             self.draft = nil
+            importOrigin = nil
             templateGallery = nil
             error = nil
             await refresh()

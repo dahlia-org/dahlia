@@ -119,7 +119,8 @@ package extension ChatSessionEngine {
         if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied),
            FileManager.default.fileExists(atPath: webAccessURL.path) {
             try AgentWebAccessSettings.writeDefault(agentURL: agentURL)
-            webAccess = try worker == nil || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
+            // Ordinary workers keep supplied-URL fetching even when search is off.
+            webAccess = try target?.workspaceID == nil || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
         }
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? runtime.resourceURL("dahlia-mcp.ts").path) ?? "builtin:mcp"

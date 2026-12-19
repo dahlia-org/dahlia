@@ -89,6 +89,23 @@
             var resurrected = old
             resurrected.enabled = true
             #expect(throws: (any Error).self) { try inbox.saveSource(resurrected) }
+            #expect(try await service.agent(agent.id).settings.definition?.sources.contains { $0.id == "incoming" } == true)
+            try AgentInboxService(dbQueue: database.dbQueue).deleteSource(id: latest.id)
+            let afterDeletion = try await service.agent(agent.id)
+            #expect(afterDeletion.settings.packageSourceIDs["incoming"] == nil)
+            #expect(afterDeletion.settings.definition?.sources.contains { $0.id == "incoming" } == false)
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: nil, expected: first)
+            let cleared = try await service.exportAgentPackage(agent.id)
+            #expect(cleared.definition.sources.count == 2)
+            #expect(!cleared.definition.sources.contains { $0.id == "incoming" })
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: second, expected: nil)
+            let rebound = try await service.exportAgentPackage(agent.id)
+            #expect(rebound.definition.sources.count == 2)
+            #expect(!rebound.definition.sources.contains { $0.id == "incoming" })
+            let archive = runtime.rootURL.appending(path: "after-deletion.tar.gz")
+            try await service.writeAgentPackage(rebound, to: archive)
+            #expect(try await service.readAgentPackage(archive).definition.sources == rebound.definition.sources)
+            #expect(throws: (any Error).self) { try inbox.saveSource(latest) }
         }
 
         @Test(arguments: ["calendar", "meeting"])

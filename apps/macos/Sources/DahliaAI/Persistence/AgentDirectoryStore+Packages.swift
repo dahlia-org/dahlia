@@ -5,6 +5,26 @@ import Foundation
 import GRDB
 
 extension AgentDirectoryStore {
+    func deleteSource(_ id: String) throws {
+        try database.write { db in
+            if let source = try AgentSourceRecord.fetchOne(db, key: id),
+               var agent = try AgentRecord.fetchOne(db, key: source.agentID) {
+                var settings = agent.settings
+                let keys = Set(settings.packageSourceIDs.compactMap { $0.value == id ? $0.key : nil })
+                if !keys.isEmpty {
+                    settings.definition?.sources.removeAll { keys.contains($0.id) }
+                    settings.packageSourceIDs = settings.packageSourceIDs.filter { !keys.contains($0.key) }
+                    if source.kind == "mcp", !settings.retiredPackageSourceIDs.contains(id) { settings.retiredPackageSourceIDs.append(id) }
+                    agent.settings = settings
+                    agent.updatedAt = .now
+                    try agent.update(db, columns: ["settingsJSON", "updatedAt"])
+                }
+            }
+            try db.execute(sql: "DELETE FROM chat_threads WHERE id=?", arguments: [id])
+            try db.execute(sql: "DELETE FROM agent_event_sources WHERE id=?", arguments: [id])
+        }
+    }
+
     func bindPackageConnector(_ id: String, key: String, connection: String?, server: String?, expected: String?) throws {
         try database.write { db in
             guard var agent = try AgentRecord.fetchOne(db, key: id), let definition = agent.settings.definition,

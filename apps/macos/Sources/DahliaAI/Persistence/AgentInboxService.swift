@@ -184,10 +184,7 @@ package struct AgentInboxService: Sendable {
 
     /// Deleting a Source removes the events it recorded and its intake thread.
     package func deleteSource(id: String) throws {
-        try dbQueue.write {
-            try $0.execute(sql: "DELETE FROM chat_threads WHERE id=?", arguments: [id])
-            try $0.execute(sql: "DELETE FROM agent_event_sources WHERE id=?", arguments: [id])
-        }
+        try AgentDirectoryStore(database: dbQueue).deleteSource(id)
     }
 
     package nonisolated static func intakeContext(threadID: String, in db: any ReadDatabase) -> ChatIntakeContext? {

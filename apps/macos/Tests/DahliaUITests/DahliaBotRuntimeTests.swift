@@ -229,7 +229,7 @@ import DahliaStorage
                     id: UUID.v7().uuidString, name: template.name, directory: "analyst", avatar: template.avatar,
                     color: template.color, createdAt: start, updatedAt: start
                 )
-                agent.settings.workspaceScope = .init(workspaceID: workspace.id, workspaceFolder: "work", analyzesAccounts: true)
+                agent.settings.workspaceScope = .init(workspaceID: workspace.id, workspaceFolder: "work", analyzesAccounts: !packaged)
                 agent.settings.workerDeniedTools = template.workerDeniedTools
                 if packaged { agent.settings.definition = template.package.definition }
                 let directory = AgentDirectoryStore(database: db)

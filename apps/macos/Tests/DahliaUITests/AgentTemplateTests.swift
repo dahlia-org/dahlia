@@ -72,6 +72,51 @@
             #expect(owner.templateGallery == nil && owner.draft == original)
         }
 
+        @Test(arguments: [false, true])
+        func cancellingImportRestoresThePreviousEditorAndGallery(fromGallery: Bool) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dataStore) }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            let owner = AgentsModel(service: service)
+            owner.newAgent()
+            owner.draft?.name = "My draft"
+            owner.draft?.soul = "Instructions I have not saved"
+            owner.draft?.language = "japanese"
+            let original = owner.draft
+            if fromGallery { owner.browseTemplates() }
+            let file = runtime.rootURL.appending(path: "import.tar.gz")
+            let package = AgentTemplate.meetingPrep.package
+            try await Task.detached {
+                try FileManager.default.createDirectory(at: runtime.rootURL, withIntermediateDirectories: true)
+                try package.write(to: file)
+            }.value
+            await owner.importPackage(file)
+            #expect(owner.draft?.imported == true)
+            owner.cancelEditor()
+            if fromGallery {
+                #expect(owner.templateGallery != nil && owner.draft == nil)
+                owner.cancelEditor()
+            }
+            #expect(owner.draft == original && owner.templateGallery == nil)
+            await owner.importPackage(runtime.rootURL.appending(path: "missing.tar.gz"))
+            #expect(owner.draft == original)
+            await owner.importPackage(file)
+            await owner.importPackage(file)
+            owner.draft?.name = ""
+            #expect(await owner.save() == nil)
+            owner.cancelEditor()
+            #expect(owner.draft == original)
+            #expect(try await service.agentRecords().isEmpty)
+            await owner.importPackage(file)
+            #expect(await owner.save() != nil)
+            owner.cancelEditor()
+            #expect(owner.draft == nil && owner.templateGallery == nil)
+        }
+
         @Test func workspaceChoiceReservesTheSharedFolderAndRejectsMissingTargets() async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
