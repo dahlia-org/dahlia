@@ -118,6 +118,19 @@ import Foundation
             #expect(try AgentConfiguration.load(home)["id"] as? String == "agent")
         }
 
+        @Test func legacyCleanupKeepsCanonicalViewMetadataAndFormatting() throws {
+            let home = try home()
+            defer { try? FileManager.default.removeItem(at: home) }
+            let file = home.appending(path: "agent.json")
+            let original = Data(#"{"views":[{"name":"Page","path":"views/index.html","custom":{"keep":true}}]}"#.utf8)
+            try original.write(to: file)
+            let legacy = home.appending(path: "views.json")
+            try Data(#"[{"id":"old","name":"Page","kind":"html","path":"index.html"}]"#.utf8).write(to: legacy)
+            #expect(try AgentViews.load(home).first?.path == "views/index.html")
+            #expect(try Data(contentsOf: file) == original)
+            #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        }
+
         @Test(arguments: ["invalid-json", "symlink", "conflict"])
         func invalidOrConflictingMigrationPreservesBothSources(mode: String) throws {
             let home = try home()

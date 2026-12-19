@@ -30,7 +30,7 @@ enum AgentConfiguration {
                 if let previous {
                     let migrated = try migrate(previous)
                     if let current = document["views"], try AgentViews.decode(current) != AgentViews.decode(migrated) { throw AgentViews.invalid }
-                    document["views"] = migrated
+                    document["views"] = document["views"] ?? migrated
                 }
                 try change(&document)
                 let data: Data? = if original == nil || !NSDictionary(dictionary: document).isEqual(to: stored) {
