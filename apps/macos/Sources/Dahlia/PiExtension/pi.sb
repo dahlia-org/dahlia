@@ -45,6 +45,11 @@
 ; ADDITIONAL_FILE_ACCESS
 (allow file-write-data (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (regex #"^/dev/fd/"))
 
+; A broad WORK or explicit grant must not expose other development profiles or move a protected root.
+(deny file-read* file-write*
+  (require-all (subpath (param "WORKTREES")) (require-not (subpath (param "ACTIVE_WORKTREE")))))
+(deny file-write-unlink (literal (param "ACTIVE_WORKTREE")))
+
 ; Dahlia's own data (every account's sign-ins and history, recordings, backups) is out of reach whatever folder the
 ; user chose to work in, except the account's writable skills and the read-only resources below.
 (deny file-read* file-write*
@@ -54,6 +59,7 @@
   (subpath (param "AGENT"))
   (subpath (param "AGENTS"))
   (subpath (param "RELEASED_AGENTS"))
+  (subpath (param "DEVELOPMENT_HOMES"))
   (subpath (param "HOMES"))
   (subpath (param "RELEASED_HOMES")))
 ; Only this account's own skills are writable; credentials, settings, and installed code remain protected.

@@ -393,6 +393,7 @@ all end signals for that recording in this agent's inbox. Retrying a handled eve
 Each agent and its workers start in ~/Dahlia/agents/<folder>/ (~/Dahlia-Development/agents/<folder>/ in development).
 Linked development worktrees use ~/Dahlia-Development/worktrees/<profile-id>/agents/<folder>/, with a stable ID from
 that build's embedded data directory, so separate development profiles keep separate homes and work files.
+Ordinary chat and broad file grants cannot access another development profile's worktree files or agent homes.
 AGENTS.md explains SOUL.md, MEMORY.md and the home layout. Keep inputs, drafts, code and completed results in work/,
 organizing topics as needed. Create memory/ for detailed notes and views/ for display HTML or apps only when needed.
 There is no required draft/final split or move when a task finishes. Pi sign-ins and shared skills stay in ~/.dahlia/pi/.

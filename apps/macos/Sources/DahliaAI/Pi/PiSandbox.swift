@@ -122,10 +122,9 @@ package enum PiSandbox {
             "AGENTS": realPath(agentURL.deletingLastPathComponent().appending(path: "agents")),
             "RELEASED_AGENTS": realPath(DahliaApplicationSupport.piDirectoryURL(profile: .production).deletingLastPathComponent()
                 .appending(path: "agents")),
-            "HOMES": realPath(agentHomesURL),
-            "RELEASED_HOMES": realPath(URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Dahlia/agents")),
         ]
         var arguments = parameters.flatMap { ["-D", "\($0)=\($1)"] }
+        arguments += homeParameters(agentHomesURL: agentHomesURL, home: home).flatMap { ["-D", "\($0)=\($1)"] }
         var rules: [String] = []
         for (index, grant) in fileAccess.grants.enumerated() {
             let grant = try PiFileAccessSettings.resolved(grant, searchPath: searchPath, home: home, cwd: cwd, environment: environment)
@@ -182,6 +181,20 @@ package enum PiSandbox {
             profile += "\n(deny file-read* (subpath (string-append (param \"SKILLS\") \"/account-analysis\")))\n"
         }
         return ["/usr/bin/sandbox-exec", "-p", profile] + arguments
+    }
+
+    private static func homeParameters(agentHomesURL: URL, home: String) -> KeyValuePairs<String, String> {
+        let worktrees = URL(fileURLWithPath: home).appending(path: "Dahlia-Development/worktrees")
+        let activeRoot = agentHomesURL.deletingLastPathComponent()
+        let activeWorktree = realPath(activeRoot.deletingLastPathComponent()) == realPath(worktrees)
+            ? realPath(activeRoot) : "/var/empty/no-worktree"
+        return [
+            "WORKTREES": realPath(worktrees),
+            "ACTIVE_WORKTREE": activeWorktree,
+            "DEVELOPMENT_HOMES": realPath(URL(fileURLWithPath: home).appending(path: "Dahlia-Development/agents")),
+            "HOMES": realPath(agentHomesURL),
+            "RELEASED_HOMES": realPath(URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Dahlia/agents")),
+        ]
     }
 
     /// What an installed Pi runs from: its folder, or for an npm package the prefix that holds it, its dependencies,

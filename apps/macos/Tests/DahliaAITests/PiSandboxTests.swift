@@ -218,6 +218,7 @@ import Foundation
             workspaceScope: AgentSettings.WorkspaceScope? = nil,
             profile: PiExecutionProfile = .interactive,
             agentHome: URL? = nil,
+            agentHomes: URL? = nil,
             environment: [String: String] = [:],
             home: String = NSHomeDirectory()
         ) throws -> Int32 {
@@ -230,7 +231,7 @@ import Foundation
                     applicationSupportURL: $0,
                     fileAccess: fileAccess,
                     profile: profile,
-                    agentHomesURL: agentHome?.deletingLastPathComponent() ?? PiAgentDirectoryLocator().agentsURL,
+                    agentHomesURL: agentHomes ?? agentHome?.deletingLastPathComponent() ?? PiAgentDirectoryLocator().agentsURL,
                     agentHomeURL: agentHome,
                     environment: environment,
                     home: home
@@ -243,7 +244,7 @@ import Foundation
                 fileAccess: fileAccess,
                 workspaceScope: workspaceScope,
                 profile: profile,
-                agentHomesURL: agentHome?.deletingLastPathComponent() ?? PiAgentDirectoryLocator().agentsURL,
+                agentHomesURL: agentHomes ?? agentHome?.deletingLastPathComponent() ?? PiAgentDirectoryLocator().agentsURL,
                 agentHomeURL: agentHome,
                 environment: environment,
                 home: home
@@ -544,6 +545,70 @@ import Foundation
             #expect(throws: PiRuntimeError.launchFailed(L10n.agentWorkingDirectoryNotAllowed)) {
                 try PiWorkingDirectory().url(defaults: PreferencesAccess(defaults: defaults))
             }
+        }
+
+        @Test
+        func developmentProfilesProtectHomesEvenUnderAncestorWorkAndExtraGrants() throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "ProfileSandbox-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let user = root.appending(path: "user"), pi = root.appending(path: "pi"), scratch = root.appending(path: "scratch")
+            let development = user.appending(path: "Dahlia-Development")
+            let first = development.appending(path: "worktrees/first"), second = development.appending(path: "worktrees/second")
+            let home = first.appending(path: "agents/one"), other = second.appending(path: "agents/one")
+            let regular = development.appending(path: "agents/one")
+            for folder in [home, other, regular, pi, scratch] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                for name in ["MEMORY.md", "SOUL.md", "AGENTS.md"] {
+                    try Data("PRIVATE".utf8).write(to: folder.appending(path: name))
+                }
+            }
+            let ordinary = first.appending(path: "draft.txt")
+            try Data("draft".utf8).write(to: ordinary)
+            let alias = development.appending(path: "alias")
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: other.appending(path: "MEMORY.md"))
+            for path in [home.appending(path: "MEMORY.md"), other.appending(path: "AGENTS.md"), alias, ordinary] {
+                #expect(try run("cat '\(path.path)'", cwd: development, agent: pi, home: user.path) != 0)
+                #expect(try run("echo changed > '\(path.path)'", cwd: development, agent: pi, home: user.path) != 0)
+            }
+            #expect(try run("mv '\(first.path)' '\(development.path)/escaped'", cwd: development, agent: pi, home: user.path) != 0)
+            let grant = PiFileAccessSettings(grants: [.init(path: development.path, isDirectory: true, access: .readWrite)])
+            #expect(try run("cat '\(other.path)/MEMORY.md'", cwd: scratch, agent: pi, fileAccess: grant, home: user.path) != 0)
+            #expect(try run("echo changed > draft.txt", cwd: first, agent: pi, agentHomes: home.deletingLastPathComponent(), home: user.path) == 0)
+            #expect(try run(
+                "cat '\(home.path)/MEMORY.md'",
+                cwd: first,
+                agent: pi,
+                agentHomes: home.deletingLastPathComponent(),
+                home: user.path
+            ) != 0)
+            #expect(try run(
+                "cat '\(other.path)/MEMORY.md'",
+                cwd: first,
+                agent: pi,
+                fileAccess: grant,
+                agentHomes: home.deletingLastPathComponent(),
+                home: user.path
+            ) != 0)
+            #expect(try run(
+                "mv '\(first.path)' '\(development.path)/escaped'",
+                cwd: first,
+                agent: pi,
+                fileAccess: grant,
+                agentHomes: home.deletingLastPathComponent(),
+                home: user.path
+            ) != 0)
+            #expect(try run(
+                "cat '\(regular.path)/MEMORY.md'",
+                cwd: first,
+                agent: pi,
+                fileAccess: grant,
+                agentHomes: home.deletingLastPathComponent(),
+                home: user.path
+            ) != 0)
+            #expect(try run("cat MEMORY.md", cwd: home, agent: pi, profile: .bot, agentHome: home, home: user.path) == 0)
+            #expect(try run("cat SOUL.md", cwd: home, agent: pi, agentHome: home, home: user.path) == 0)
+            #expect(try run("cat MEMORY.md", cwd: home, agent: pi, agentHome: home, home: user.path) != 0)
+            #expect(try run("echo changed > AGENTS.md", cwd: home, agent: pi, profile: .bot, agentHome: home, home: user.path) != 0)
         }
 
         @Test

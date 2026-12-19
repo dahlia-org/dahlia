@@ -67,6 +67,8 @@ def sandbox(root):
                   "APP_SUPPORT": root / "support", "RELEASED_APP_SUPPORT": root / "released", "RELEASED_AGENT": root / "released-agent", "PI": root / "pi",
                   "RESOURCES": EXTENSION.parent, "AGENTS": root / "agents", "RELEASED_AGENTS": root / "released-agents",
                   "HOMES": root / "homes", "RELEASED_HOMES": root / "released-homes",
+                  "WORKTREES": root / "worktrees", "ACTIVE_WORKTREE": root / "active-worktree",
+                  "DEVELOPMENT_HOMES": root / "development-homes",
                   "SKILLS": root / "skills", "SHARED_SKILLS": root / "shared-skills",
                   "FILE_STORE": root / "FileStore", "DATABASE": root / "dahlia.sqlite"}
     defines = [arg for key, value in parameters.items() for arg in ("-D", f"{key}={os.path.realpath(value)}")]
