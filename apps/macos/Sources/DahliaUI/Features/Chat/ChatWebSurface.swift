@@ -28,7 +28,7 @@ struct ChatWebSurface: NSViewRepresentable {
         case reference(UUID)
     }
 
-    /// A new conversation sends every row again and scrolls to its end.
+    /// A new conversation sends every row again.
     let contentID: AnyHashable
     let rows: [ChatWebRow]
     /// The pictures the rows show, by attachment ID.
@@ -36,6 +36,8 @@ struct ChatWebSurface: NSViewRepresentable {
     var baseSize: CGFloat = DahliaTypography.defaultBaseSize
     var maxWidth: CGFloat?
     var language: String?
+    /// File previews open at the first heading instead of following the latest message.
+    var scrollToTopOnReset = false
     var onAction: @MainActor (Action) -> Void = { _ in }
     /// The content of a popover the page asks for; nil shows nothing.
     var popover: @MainActor (Popover) -> AnyView? = { _ in nil }
@@ -167,6 +169,7 @@ struct ChatWebSurface: NSViewRepresentable {
             let update: [String: Any] = [
                 "seq": sequence,
                 "reset": reset,
+                "scrollToTop": reset && parent.scrollToTopOnReset,
                 "order": order,
                 "rows": changed.compactMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) },
                 "baseSize": settings.baseSize,

@@ -213,6 +213,8 @@ Show all opens the Projects page.
   For immediate changes, open Memory under Soul in the agent’s settings and switch to Edit. Keep the title and the Facts,
   Preferences and Commitments headings in order, within 8,000 Unicode scalars. Dreaming can update single-line
   `- ` bullets. Free-form text is for manual editing.
+  Cancel, Escape and clicking outside the card close it without saving.
+  Soul and Memory previews start at the beginning. While Soul is saving, wait for it to finish before closing or saving again.
   Delegated helpers receive a read-only copy. Ordinary chats and launched tasks do not receive it.
 - Settings → Memory / メモリー controls use of these files and Dreaming separately. Turning memory off keeps files.
 - At 04:00 local time or later when idle, Dreaming sends that agent’s recent user-initiated dialogue and current notes

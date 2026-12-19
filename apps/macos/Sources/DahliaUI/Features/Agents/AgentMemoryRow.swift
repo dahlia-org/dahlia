@@ -28,38 +28,42 @@ package struct AgentMemoryRow: View {
     }
 
     package var body: some View {
-        AgentFileRow(title: L10n.agentMemory, systemImage: "brain") { opened = saved }
-            .disabled(saved == nil || saving)
-            .task {
-                while !Task.isCancelled {
-                    await refresh()
-                    try? await Task.sleep(for: .seconds(30))
-                }
+        LabeledContent {
+            Button(L10n.agentFileRead, systemImage: "chevron.right") { opened = saved }
+        } label: {
+            Label(L10n.agentMemory, systemImage: "brain")
+        }
+        .disabled(saved == nil || saving)
+        .task {
+            while !Task.isCancelled {
+                await refresh()
+                try? await Task.sleep(for: .seconds(30))
             }
-            .dahliaModal {
-                if let opened {
-                    AgentMarkdownFileCard(
-                        title: "MEMORY.md", help: L10n.agentNotesHelp, isBusy: saving, error: failure, content: opened,
-                        onShowInFinder: showInFinder,
-                        onClose: {
+        }
+        .dahliaModal {
+            if let opened {
+                AgentMarkdownFileCard(
+                    title: "MEMORY.md", help: L10n.agentNotesHelp, isBusy: saving, error: failure, content: opened,
+                    onShowInFinder: showInFinder,
+                    onClose: {
+                        self.opened = nil
+                        failure = nil
+                        Task { await refresh() }
+                    }
+                ) { text in
+                    saving = true
+                    Task {
+                        defer { saving = false }
+                        do {
+                            try await service.saveAgentMemory(agentID, expected: opened, text: text, manual: true)
+                            saved = text
                             self.opened = nil
                             failure = nil
-                            Task { await refresh() }
-                        }
-                    ) { text in
-                        saving = true
-                        Task {
-                            defer { saving = false }
-                            do {
-                                try await service.saveAgentMemory(agentID, expected: opened, text: text, manual: true)
-                                saved = text
-                                self.opened = nil
-                                failure = nil
-                            } catch { failure = error.localizedDescription }
-                        }
+                        } catch { failure = error.localizedDescription }
                     }
                 }
             }
+        }
         if !enabled { Text(L10n.agentNotesDisabled).foregroundStyle(.secondary) }
         if let failure, opened == nil {
             Text(failure).foregroundStyle(.red).textSelection(.enabled)

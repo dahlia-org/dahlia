@@ -147,6 +147,27 @@ import DahliaStorage
 
         // MARK: Page
 
+        @Test(arguments: [false, true])
+        func resetsOpenFilesAtTheTopAndConversationsAtTheBottom(filePreview: Bool) async throws {
+            let harness = Harness(rendersAllRows: true)
+            defer { harness.stop() }
+            for name in ["Initial", "Reopened"] {
+                let markdown = "# \(name)\n\n" + String(repeating: "Paragraph.\n\n", count: 100)
+                harness.show([Self.assistant(markdown)], contentID: name, scrollToTopOnReset: filePreview)
+                #expect(await harness.waitFor("document.querySelector('.markdown h1')?.textContent === '\(name)'"))
+                let position = filePreview
+                    ? "s.scrollTop === 0"
+                    : "s.scrollHeight - s.scrollTop - s.clientHeight < 2"
+                let reachedPosition = await harness.waitFor("""
+                (() => { const s = document.scrollingElement; return s.scrollHeight > s.clientHeight && \(position); })()
+                """)
+                let viewport = try await harness.webView.evaluateJavaScript("""
+                (() => { const s = document.scrollingElement; return [s.scrollTop, s.scrollHeight, s.clientHeight]; })()
+                """)
+                #expect(reachedPosition, "\(name): \(String(describing: viewport))")
+            }
+        }
+
         @Test
         func streamingReplacesOnlyTheChangedBlockAndAStalledPageRecovers() async throws {
             let harness = Harness()
@@ -411,7 +432,7 @@ import DahliaStorage
             let webView: WKWebView
             let coordinator: ChatWebSurface.Coordinator
 
-            init(reordersToolKeys: Bool = false) {
+            init(reordersToolKeys: Bool = false, rendersAllRows: Bool = false) {
                 coordinator = ChatWebSurface(resourceLocator: .testApplication, contentID: "chat", rows: []).makeCoordinator()
                 // Frame-controlled tests must not trigger the visible-page watchdog.
                 coordinator.isDisplayed = { false }
@@ -423,6 +444,14 @@ import DahliaStorage
                 configuration.userContentController.addUserScript(WKUserScript(source: """
                 window.requestAnimationFrame = callback => { setTimeout(callback, 0); return 0; };
                 """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                if rendersAllRows {
+                    // Offscreen geometry checks need rendered rows, as in TranscriptWebSurfaceTests.
+                    configuration.userContentController.addUserScript(WKUserScript(source: """
+                    const style = document.createElement('style');
+                    style.textContent = '.row { content-visibility: visible; }';
+                    document.head.append(style);
+                    """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+                }
                 configuration.userContentController.addUserScript(WKUserScript(source: """
                 const originalApply = window.dahliaChat.apply;
                 window.dahliaChat.apply = update => { window.chatLastUpdate = update; originalApply(update); };
@@ -465,16 +494,19 @@ import DahliaStorage
 
             func show(
                 _ rows: [ChatWebRow],
+                contentID: String = "chat",
+                scrollToTopOnReset: Bool = false,
                 images: [UUID: ChatImageAttachment] = [:],
                 language: String = L10n.languageCode,
                 onAction: @escaping @MainActor (ChatWebSurface.Action) -> Void = { _ in }
             ) {
                 coordinator.parent = ChatWebSurface(
                     resourceLocator: .testApplication,
-                    contentID: "chat",
+                    contentID: contentID,
                     rows: rows,
                     images: images,
                     language: language,
+                    scrollToTopOnReset: scrollToTopOnReset,
                     onAction: onAction
                 )
                 coordinator.resources.images = images

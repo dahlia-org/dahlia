@@ -587,6 +587,69 @@ import DahliaStorage
             #expect(model.error == nil)
         }
 
+        @Test(arguments: [false, true])
+        func pendingSoulSaveBlocksReopeningAndRepeatedSubmission(fails: Bool) async throws {
+            let writer = PendingSoulSave()
+            let calls = OSAllocatedUnfairLock(initialState: 0)
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                saveSoulFile: { _, _ in
+                    let call = calls.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    if call == 1 { try await writer.save() }
+                }
+            )
+            model.agentID = "A"
+            model.soul = "Original"
+            model.soulDraft = "Edited"
+            let pending = Task { await model.saveSoul() }
+            try #require(await pollUntil { await writer.isPending })
+            #expect(model.isSavingSoul)
+            model.editSoul()
+            #expect(model.soulDraft == "Edited")
+            await model.saveSoul()
+            #expect(calls.withLock { $0 } == 1)
+            await writer.complete(fails: fails)
+            await pending.value
+            #expect(!model.isSavingSoul)
+            if fails {
+                #expect(model.soulDraft == "Edited")
+                #expect(model.error != nil)
+                await model.saveSoul()
+                #expect(calls.withLock { $0 } == 2)
+            }
+            #expect(model.soul == "Edited")
+            #expect(model.soulDraft == nil)
+        }
+
+        @Test func departingSoulSaveCannotUnlockAnotherAgentsSave() async throws {
+            let first = PendingSoulSave(), second = PendingSoulSave()
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                saveSoulFile: { id, _ in try await (id == "A" ? first : second).save() }
+            )
+            model.agentID = "A"
+            model.soulDraft = "First"
+            let firstSave = Task { await model.saveSoul() }
+            try #require(await pollUntil { await first.isPending })
+            model.agentID = "B"
+            model.soulDraft = "Second"
+            let secondSave = Task { await model.saveSoul() }
+            try #require(await pollUntil { await second.isPending })
+            await first.complete(fails: false)
+            await firstSave.value
+            #expect(model.isSavingSoul)
+            #expect(model.soulDraft == "Second")
+            await second.complete(fails: false)
+            await secondSave.value
+            #expect(!model.isSavingSoul)
+            #expect(model.soul == "Second")
+        }
+
         @Test func oldPageFailureCannotRollBackAnotherAgentsPageDepth() async throws {
             let first = task("first"), next = task("next")
             let loader = TaskPageLoader(following: [first, next])

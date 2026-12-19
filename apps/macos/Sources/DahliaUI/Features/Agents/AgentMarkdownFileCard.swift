@@ -12,7 +12,6 @@ package struct AgentMarkdownFileCard: View {
     let onShowInFinder: () -> Void
     package let onClose: () -> Void
     package let onSave: (String) -> Void
-    private let saved: String
     @State private var content: String
     @State private var editing: Bool
     @FocusState private var isFocused: Bool
@@ -65,7 +64,8 @@ package struct AgentMarkdownFileCard: View {
                             resourceLocator: resources,
                             contentID: title,
                             rows: [.assistant(.init(id: "file", markdown: content, reasoningTitle: "", tools: []))],
-                            baseSize: DahliaTypography.baseSize
+                            baseSize: DahliaTypography.baseSize,
+                            scrollToTopOnReset: true
                         )
                     }
                 }
@@ -75,13 +75,10 @@ package struct AgentMarkdownFileCard: View {
                 HStack {
                     Spacer()
                     if editing {
-                        Button(L10n.cancel) {
-                            content = saved
-                            editing = false
-                        }
-                        .buttonStyle(.dahlia())
-                        .keyboardShortcut(.cancelAction)
-                        .disabled(isBusy)
+                        Button(L10n.cancel, action: onClose)
+                            .buttonStyle(.dahlia())
+                            .keyboardShortcut(.cancelAction)
+                            .disabled(isBusy)
                         Button(L10n.save) { onSave(content) }
                             .buttonStyle(.dahlia(.primary))
                             .keyboardShortcut(.defaultAction)
@@ -118,33 +115,10 @@ package struct AgentMarkdownFileCard: View {
         self.help = help
         self.isBusy = isBusy
         self.error = error
-        saved = content
         _content = State(initialValue: content)
         _editing = State(initialValue: editing ?? (content.nilIfBlank == nil))
         self.onShowInFinder = onShowInFinder
         self.onClose = onClose
         self.onSave = onSave
-    }
-}
-
-/// One file of the agent in the settings list; the whole row opens its card.
-struct AgentFileRow: View {
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: systemImage)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.dahlia(.borderless))
-        // The padding sits inside the hover tint, so the text lines up with the rows above.
-        .padding(.horizontal, -10)
     }
 }

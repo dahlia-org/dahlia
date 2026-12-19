@@ -184,19 +184,23 @@ extension DahliaBotPanelView {
     @ViewBuilder
     private func soulSection(deleting agent: AgentRecord?) -> some View {
         Section {
-            AgentFileRow(title: L10n.agentBotSoul, systemImage: "face.smiling") { model.editSoul() }
-                .dahliaModal {
-                    if model.soulDraft != nil {
-                        AgentMarkdownFileCard(
-                            title: "SOUL.md", help: L10n.agentBotSoulHelp, isBusy: false, error: model.error, content: model.soul,
-                            onShowInFinder: { Task { await model.showSoulInFinder() } },
-                            onClose: { model.soulDraft = nil }
-                        ) { text in
-                            model.soulDraft = text
-                            Task { await model.saveSoul() }
-                        }
+            LabeledContent {
+                Button(L10n.agentFileRead, systemImage: "chevron.right") { model.editSoul() }
+            } label: {
+                Label(L10n.agentBotSoul, systemImage: "face.smiling")
+            }
+            .dahliaModal {
+                if model.soulDraft != nil {
+                    AgentMarkdownFileCard(
+                        title: "SOUL.md", help: L10n.agentBotSoulHelp, isBusy: model.isSavingSoul, error: model.error, content: model.soul,
+                        onShowInFinder: { Task { await model.showSoulInFinder() } },
+                        onClose: { model.soulDraft = nil }
+                    ) { text in
+                        model.soulDraft = text
+                        Task { await model.saveSoul() }
                     }
                 }
+            }
             if let agent {
                 AgentMemoryRow(agentID: agent.id, service: pi.chat).id(agent.id)
             }

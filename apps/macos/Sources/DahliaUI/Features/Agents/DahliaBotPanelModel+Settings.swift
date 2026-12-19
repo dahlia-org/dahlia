@@ -109,12 +109,15 @@ package extension DahliaBotPanelModel {
     }
 
     func editSoul() {
+        guard !isSavingSoul else { return }
         soulDraft = soul
     }
 
     func saveSoul() async {
-        guard let text = soulDraft, let agentID else { return }
+        guard !isSavingSoul, let text = soulDraft, let agentID else { return }
         let generation = agentGeneration
+        isSavingSoul = true
+        defer { if generation == agentGeneration { isSavingSoul = false } }
         do {
             try await saveSoulFile(agentID, text)
             guard generation == agentGeneration else { return }
