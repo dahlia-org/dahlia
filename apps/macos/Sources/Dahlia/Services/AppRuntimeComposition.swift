@@ -16,7 +16,7 @@ struct AppRuntimeComposition {
     init(providers: AppProviderComposition, preferences: PreferencesStore) {
         let runtime = PiRuntimeService(preferences: preferences.access, oauth: providers.oauth)
         let images = providers.images
-        let chat = ChatSessionEngine(runtime: runtime, databricksOAuth: providers.oauth, prepareTranscriptInputs: {
+        let chat = ChatSessionEngine(runtime: runtime, prepareTranscriptInputs: {
             await LiveCanvasTranscript.attachingScreenshots($0, contentProvider: images)
         })
         pi = PiApplicationServices(runtime: runtime, chat: chat)

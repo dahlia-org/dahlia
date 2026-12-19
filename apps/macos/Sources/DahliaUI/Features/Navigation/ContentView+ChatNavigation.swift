@@ -16,14 +16,9 @@ package extension ContentView {
         mainWindowNavigation.section == .chat
     }
 
-    /// The chat section shows Dahlia's own chat, not an Omnigent session; only then does the docked chat follow it.
-    var isShowingDahliaChat: Bool {
-        isShowingFullScreenChat && omnigentSessionID == nil
-    }
-
     /// The agent whose current thread the main area shows, so its panel takes the side frame.
     var shownAgent: AgentRecord? {
-        isShowingDahliaChat ? agents.agent(currentThread: chatCoordinator.dockedSession.backendThreadID) : nil
+        isShowingFullScreenChat ? agents.agent(currentThread: chatCoordinator.dockedSession.backendThreadID) : nil
     }
 
     func openBotThread(_ agent: AgentRecord, tab: DahliaBotPanelModel.Tab? = nil) {
@@ -51,23 +46,6 @@ package extension ContentView {
                 windowOpener.openMainWindow()
             }
         }
-    }
-
-    var omnigentSessionID: String? {
-        mainWindowNavigation.shownOmnigentSessionID(for: workspaceAISettings.omnigentConnectionID)
-    }
-
-    func openOmnigentSession(_ id: String) {
-        guard let connectionID = workspaceAISettings.omnigentConnectionID else { return }
-        mainWindowNavigation.recordNavigation(to: .omnigentSession(connectionID: connectionID, sessionID: id))
-        restoreOmnigentPresentation()
-    }
-
-    /// Like the full-screen chat, without moving the docked chat into the main area.
-    func restoreOmnigentPresentation() {
-        dismissChatConfiguration()
-        isSidebarVisible = true
-        sidebarViewModel.clearMeetingSelection()
     }
 
     /// Recording and calendar entry points switch to the meetings section without naming a location; the history records
@@ -105,14 +83,13 @@ package extension ContentView {
         }
     }
 
-    /// An Omnigent session in the main area stays there while the hidden docked chat changes.
     func recordVisibleChatSession() {
-        guard isShowingDahliaChat else { return }
+        guard isShowingFullScreenChat else { return }
         mainWindowNavigation.recordNavigation(to: currentChatLocation)
     }
 
     func bindVisibleChatThread() {
-        guard isShowingDahliaChat, let threadID = chatCoordinator.dockedSession.backendThreadID else { return }
+        guard isShowingFullScreenChat, let threadID = chatCoordinator.dockedSession.backendThreadID else { return }
         mainWindowNavigation.bindCurrentChatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: threadID)
     }
 
@@ -198,8 +175,7 @@ package extension ContentView {
 
     func syncChatContext() {
         if isShowingFullScreenChat {
-            // An Omnigent session leaves the docked chat and its context as they were.
-            if isShowingDahliaChat { chatCoordinator.enterFullScreen(workspaceID: sidebarViewModel.currentWorkspace?.id) }
+            chatCoordinator.enterFullScreen(workspaceID: sidebarViewModel.currentWorkspace?.id)
             return
         }
         if mainWindowNavigation.section == .projects {

@@ -221,9 +221,6 @@ package extension ContentView {
         switch location {
         case .upcomingSchedule, .unprocessedRecordings, .chat:
             return true
-        case .omnigentSession:
-            // A session of another account's workspace cannot be shown after the account changed.
-            return location.omnigentSessionID(for: workspaceAISettings.omnigentConnectionID) != nil
         case let .chatThread(accountID, threadID):
             return await chatCoordinator.canRestoreThread(id: threadID, accountID: accountID)
         case let .meeting(meetingID):
@@ -290,8 +287,6 @@ package extension ContentView {
                 let thread = ChatThreadSummary(id: threadID, title: "", updatedAt: .now)
                 _ = await chatCoordinator.openHistoryThread(thread, showDockedSidebar: false, reattachDetachedSession: true)
             }
-        case .omnigentSession:
-            restoreOmnigentPresentation()
         }
         syncChatContext()
     }

@@ -209,7 +209,6 @@ package actor ChatSessionEngine: ChatServicing {
         var reviewEnvironment: [String: String] = [:]
         var profile: PiExecutionProfile = .interactive
         var isAgentThread = false
-        var omnigentConnectionID: UUID?
         var mcpServers: Set<String> = []
         var mcpServersNeedingSignIn: [String] = []
     }
@@ -261,8 +260,6 @@ package actor ChatSessionEngine: ChatServicing {
     package var calendarSnapshot: @Sendable () async -> AgentCalendarSnapshot
     package let calendarWriter: any AgentCalendarWriting
     package let mcpSettings: @Sendable () -> AgentMCPSettings
-    /// The Databricks workspace whose Omnigent chat may call, or nil while the account has it off.
-    package let omnigentConnection: @Sendable () -> UUID?
     let fileAccessSettings: @Sendable () -> PiFileAccessSettings
     package var sessions: [String: Session] = [:]
     var opening: [String: Task<PiRPCConnection, any Error>] = [:]
@@ -323,7 +320,6 @@ package actor ChatSessionEngine: ChatServicing {
         calendarSnapshot: @escaping @Sendable () async -> AgentCalendarSnapshot = { AgentCalendarSnapshot() },
         calendarWriter: any AgentCalendarWriting,
         fileAccessSettings: (@Sendable () -> PiFileAccessSettings)? = nil,
-        omnigentConnection: @escaping @Sendable () -> UUID?,
         prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { $0 },
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void = { home, agent, soul in
             try AgentHome.create(home, agent: agent, instructions: ChatSessionEngine.botSystemPrompt(name: agent.name), soul: soul)
@@ -355,7 +351,6 @@ package actor ChatSessionEngine: ChatServicing {
         self.customInstructions = customInstructions ?? { AgentChatInstructions.load(defaults: runtime.preferences) }
         self.prepareTranscriptInputs = prepareTranscriptInputs
         self.userProfile = userProfile ?? { await UserProfile.load(locator: agentLocator, preferences: runtime.preferences) }
-        self.omnigentConnection = omnigentConnection
     }
 
 }
