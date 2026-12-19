@@ -391,6 +391,8 @@ in the event, even if another recording was added later.
 Meeting Follow-up passes the end event ID to `item_create` as `meeting_event_id`. Saving the report also closes
 all end signals for that recording in this agent's inbox. Retrying a handled event cannot create a second report.
 Each agent and its workers start in ~/Dahlia/agents/<folder>/ (~/Dahlia-Development/agents/<folder>/ in development).
+Linked development worktrees use ~/Dahlia-Development/worktrees/<profile-id>/agents/<folder>/, with a stable ID from
+that build's embedded data directory, so separate development profiles keep separate homes and work files.
 AGENTS.md explains SOUL.md, MEMORY.md and the home layout. Keep inputs, drafts, code and completed results in work/,
 organizing topics as needed. Create memory/ for detailed notes and views/ for display HTML or apps only when needed.
 There is no required draft/final split or move when a task finishes. Pi sign-ins and shared skills stay in ~/.dahlia/pi/.

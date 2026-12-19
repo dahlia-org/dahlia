@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// The app's one account keeps Pi's files in `pi` (`~/.dahlia/pi` in a released build): credentials, `models.json`,
@@ -31,7 +32,15 @@ package struct PiAgentDirectoryLocator: Sendable {
     }
 
     package static var defaultWorkingDirectoryPath: String {
-        DahliaApplicationSupport.profile() == .production ? "~/Dahlia" : "~/Dahlia-Development"
+        workingDirectoryPath(profile: DahliaApplicationSupport.profile(), developmentDirectory: DahliaApplicationSupport.embeddedDevelopmentDirectory)
+    }
+
+    package static func workingDirectoryPath(profile: DahliaRuntimeProfile, developmentDirectory: URL?) -> String {
+        guard profile == .development else { return "~/Dahlia" }
+        guard let developmentDirectory else { return "~/Dahlia-Development" }
+        let identity = developmentDirectory.standardizedFileURL.path
+        let id = SHA256.hash(data: Data(identity.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return "~/Dahlia-Development/worktrees/\(id)"
     }
 
     /// A test locator keeps both locations inside its disposable root.

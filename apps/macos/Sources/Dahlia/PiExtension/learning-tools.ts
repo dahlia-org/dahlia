@@ -34,16 +34,23 @@ export function registerContextUpdates(pi: any, bridge: any) {
   return Object.assign(() => textOnly, { memoryEnabled: () => memoryEnabled });
 }
 
-function withoutMemoryPayloads(messages: any[], stripPrivateFiles = false) {
-  const privateCalls = new Set(stripPrivateFiles ? messages
-    .filter((message) => message.role === "toolResult" && message.details?.dahliaPrivateMemory === true)
-    .map((message) => message.toolCallId) : []);
+export function withoutMemoryPayloads(messages: any[], stripPrivateFiles = true) {
+  const results = messages.filter((message) => message.role === "toolResult");
+  const completed = new Set(results.map((message) => message.toolCallId));
+  // Pending writes may already contain memory, before resolved file access supplies provenance.
+  const pendingWrites = messages.flatMap((message) => message.role === "assistant" && Array.isArray(message.content) ? message.content : [])
+    .filter((block) => block.type === "toolCall" && ["write", "edit"].includes(block.name) && !completed.has(block.id))
+    .map((block) => block.id);
+  const privateCalls = new Set(stripPrivateFiles ? [
+    ...results.filter((message) => message.details?.dahliaPrivateMemory === true).map((message) => message.toolCallId),
+    ...pendingWrites,
+  ] : []);
   const filtered = messages.map((message) => withoutMemoryPayload(message, privateCalls));
   return filtered.some((message, i) => message !== messages[i]) ? filtered : messages;
 }
 
 // Both a call and its validation error may contain the complete file.
-export function withoutMemoryPayload(message: any, privateCalls = new Set<string>()) {
+function withoutMemoryPayload(message: any, privateCalls = new Set<string>()) {
   if (message.role === "toolResult" && (message.toolName === "memory" || privateCalls.has(message.toolCallId))) {
     const text = message.isError ? "Memory update failed." : "Memory tool finished.";
     return { ...message, details: undefined, content: [{ type: "text", text }] };
