@@ -546,6 +546,24 @@ import DahliaStorage
             case anotherAgent, returnToOriginal, detachAndReturn
         }
 
+        @Test(arguments: ["", " \n"])
+        func soulCanBeCleared(text: String) async {
+            let saved = OSAllocatedUnfairLock(initialState: [String]())
+            let model = DahliaBotPanelModel(
+                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
+                runtime: TestPiRuntime { _ in TestPiTransport() }.service,
+                saveSoulFile: { id, text in saved.withLock { $0 = [id, text] } }
+            )
+            model.agentID = "A"
+            model.soul = "Existing instructions"
+            model.soulDraft = text
+            await model.saveSoul()
+            #expect(saved.withLock { $0 } == ["A", text])
+            #expect(model.soul == text)
+            #expect(model.soulDraft == nil)
+            #expect(model.error == nil)
+        }
+
         @Test(arguments: [false, true], SelectionChange.allCases)
         func soulSaveCannotPublishAfterSwitchingAgent(fails: Bool, change: SelectionChange) async throws {
             let writer = PendingSoulSave()

@@ -210,7 +210,7 @@ Show all opens the Projects page.
 ## Agent memory
 
 - Each agent has its own MEMORY.md. Chat can read it but cannot save or erase notes on request.
-  For immediate changes, edit MEMORY.md below SOUL.md in the agent’s settings. Keep the title and the Facts,
+  For immediate changes, open Memory under Soul in the agent’s settings and switch to Edit. Keep the title and the Facts,
   Preferences and Commitments headings in order, within 8,000 Unicode scalars. Dreaming can update single-line
   `- ` bullets. Free-form text is for manual editing.
   Delegated helpers receive a read-only copy. Ordinary chats and launched tasks do not receive it.
