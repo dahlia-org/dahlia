@@ -2325,7 +2325,7 @@
 "settings.agents.meeting.end" = "ミーティングの終了";
 "settings.agents.meeting.help" = "開始はこの Mac で録音が始まった時点、終了は録音の保存に成功した時点です。自動実行は録音後です。";
 "settings.agents.meeting.chooseEvent" = "開始と終了のどちらか一方または両方を選んでください。";
-"settings.agents.calendar.beforeHours" = "会議の%d時間前";
+"settings.agents.calendar.beforeHours" = "会議の%@時間前";
 "settings.agents.calendar.source" = "カレンダー";
 "settings.agents.calendar.daily" = "毎日の予定を知らせる";
 "settings.agents.calendar.dailyTime" = "知らせる時刻";
@@ -2508,3 +2508,9 @@
 "agents.package.connectionSelection" = "選択した接続";
 
 "agents.package.sourceInactive" = "接続が変更または解除されたため再開できません。";
+
+"agents.package.schedule.daily" = "毎日";
+"agents.package.schedule.weekdays" = "平日";
+"agents.package.schedule.every" = "毎 %@";
+"agents.package.schedule.at" = "%1$@ %2$@";
+"agents.package.schedule.weekly" = "毎週%@";

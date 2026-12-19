@@ -37,6 +37,7 @@ package struct AgentTemplateGalleryView: View {
                         }
                     }
                 }
+                .disabled(model.isBusy)
                 .frame(width: min(820, geometry.size.width - 48), height: min(540, geometry.size.height - 48))
                 .dahliaModalSurface()
             }
@@ -111,7 +112,7 @@ package struct AgentTemplateGalleryView: View {
                 if !template.timers.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.agentTimers).font(.dahliaSectionHeader).foregroundStyle(.secondary)
-                        Label(template.timers.map(\.schedule).joined(separator: ", "), systemImage: "clock")
+                        Label(template.scheduleSummary(locale: locale), systemImage: "clock")
                             .font(.dahliaSecondary.weight(.medium))
                             .dahliaChipSurface()
                     }

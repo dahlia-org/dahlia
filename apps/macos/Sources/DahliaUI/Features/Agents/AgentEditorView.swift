@@ -187,7 +187,7 @@ package struct AgentEditorView: View {
                 badge(L10n.agentAlwaysOnSources, systemImage: "bolt", value: template.sourceSummary)
             }
             if !template.timers.isEmpty {
-                badge(L10n.agentTimers, systemImage: "clock", value: template.timers.map(\.schedule).joined(separator: ", "))
+                badge(L10n.agentTimers, systemImage: "clock", value: template.scheduleSummary(locale: locale))
             }
             badge(
                 L10n.agentWorkerTools, systemImage: "wrench.and.screwdriver",

@@ -49,14 +49,20 @@ package final class AgentsModel {
     package private(set) var isBusy = false
     @ObservationIgnored private var identityModels: [String: AgentIdentityModel] = [:]
     private let service: ChatSessionEngine
+    private let readPackage: (URL) async throws -> AgentPackage
 
     private var existingFolders: [String: UUID?] = [:]
     private let workspaceList: () -> [WorkspaceRecord]
     var workspaces: [WorkspaceRecord] { workspaceList() }
 
-    package init(service: ChatSessionEngine, workspaces: @escaping () -> [WorkspaceRecord] = { [] }) {
+    package init(
+        service: ChatSessionEngine,
+        workspaces: @escaping () -> [WorkspaceRecord] = { [] },
+        readPackage: ((URL) async throws -> AgentPackage)? = nil
+    ) {
         workspaceList = workspaces
         self.service = service
+        self.readPackage = readPackage ?? { try await service.readAgentPackage($0) }
     }
 
     package func refresh() async {
@@ -96,6 +102,7 @@ package final class AgentsModel {
     }
 
     package func newAgent() {
+        guard !isBusy else { return }
         importOrigin = nil
         error = nil
         templateGallery = nil
@@ -110,7 +117,7 @@ package final class AgentsModel {
     }
 
     package func apply(_ template: AgentTemplate) {
-        guard templateGallery != nil, draft == nil else { return }
+        guard !isBusy, templateGallery != nil, draft == nil else { return }
         draft = Draft(
             name: template.name, avatar: template.avatar, color: template.color,
             language: templateGallery?.previousDraft?.language ?? "", template: template,
@@ -132,7 +139,7 @@ package final class AgentsModel {
         isBusy = true
         defer { isBusy = false }
         do {
-            let package = try await service.readAgentPackage(url)
+            let package = try await readPackage(url)
             let template = AgentTemplate(package: package)
             if draft?.imported != true { importOrigin = ImportOrigin(draft: draft, gallery: templateGallery) }
             draft = Draft(
@@ -192,6 +199,7 @@ package final class AgentsModel {
     }
 
     package func edit(_ agent: AgentRecord) {
+        guard !isBusy else { return }
         importOrigin = nil
         error = nil
         templateGallery = nil

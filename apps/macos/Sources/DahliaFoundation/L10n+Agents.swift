@@ -181,8 +181,11 @@ public extension L10n {
     static var agentMeetingEnd: String { String(localized: "settings.agents.meeting.end", bundle: bundle) }
     static var agentMeetingHelp: String { String(localized: "settings.agents.meeting.help", bundle: bundle) }
     static var agentMeetingChooseEvent: String { String(localized: "settings.agents.meeting.chooseEvent", bundle: bundle) }
-    static func agentCalendarBeforeHours(_ hours: Int) -> String {
-        String(format: String(localized: "settings.agents.calendar.beforeHours", bundle: bundle), hours)
+    static func agentCalendarBeforeHours(_ hours: Double) -> String {
+        String(
+            format: String(localized: "settings.agents.calendar.beforeHours", bundle: bundle),
+            hours.formatted(.number.locale(Locale(identifier: languageCode)))
+        )
     }
 
     static var agentCalendarSource: String { String(localized: "settings.agents.calendar.source", bundle: bundle) }

@@ -2325,7 +2325,7 @@
 "settings.agents.meeting.end" = "Meeting end";
 "settings.agents.meeting.help" = "Events mark the start of a recording on this Mac and its successful save at the end. Automatic runs wait until recording ends.";
 "settings.agents.meeting.chooseEvent" = "Select meeting start, meeting end, or both.";
-"settings.agents.calendar.beforeHours" = "%d hours before meetings";
+"settings.agents.calendar.beforeHours" = "%@ hours before meetings";
 "settings.agents.calendar.source" = "Calendar";
 "settings.agents.calendar.daily" = "Daily agenda";
 "settings.agents.calendar.dailyTime" = "Time to notify";
@@ -2508,3 +2508,9 @@
 "agents.package.connectionSelection" = "Selected connection";
 
 "agents.package.sourceInactive" = "Cannot resume after its connection was changed or cleared.";
+
+"agents.package.schedule.daily" = "Every day";
+"agents.package.schedule.weekdays" = "Weekdays";
+"agents.package.schedule.every" = "Every %@";
+"agents.package.schedule.at" = "%1$@ at %2$@";
+"agents.package.schedule.weekly" = "Every %@";

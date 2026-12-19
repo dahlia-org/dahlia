@@ -1,6 +1,20 @@
 import Foundation
 
 package extension L10n {
+    static var agentPackageScheduleDaily: String { String(localized: "agents.package.schedule.daily", bundle: bundle) }
+    static var agentPackageScheduleWeekdays: String { String(localized: "agents.package.schedule.weekdays", bundle: bundle) }
+    static func agentPackageScheduleEvery(_ value: String) -> String {
+        String(format: String(localized: "agents.package.schedule.every", bundle: bundle), value)
+    }
+
+    static func agentPackageScheduleWeekly(_ days: String) -> String {
+        String(format: String(localized: "agents.package.schedule.weekly", bundle: bundle), days)
+    }
+
+    static func agentPackageScheduleAt(_ days: String, _ time: String) -> String {
+        String(format: String(localized: "agents.package.schedule.at", bundle: bundle), days, time)
+    }
+
     static var agentPackageSourceInactive: String { String(localized: "agents.package.sourceInactive", bundle: bundle) }
     static var agentPackageConnectorDetails: String { String(localized: "agents.package.connectorDetails", bundle: bundle) }
     static var agentPackageConnectionSelection: String { String(localized: "agents.package.connectionSelection", bundle: bundle) }
