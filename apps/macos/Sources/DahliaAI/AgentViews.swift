@@ -74,8 +74,9 @@ package struct AgentViews: Sendable, Equatable {
         guard fd >= 0 else { throw invalid }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_size <= limit,
-              let data = try handle.read(upToCount: limit + 1), data.count <= limit else { throw invalid }
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_size <= limit else { throw invalid }
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count <= limit else { throw invalid }
         return data
     }
 

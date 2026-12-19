@@ -198,6 +198,7 @@ package actor ChatSessionEngine: ChatServicing {
         let fileAccess: PiFileAccessSettings
         var scopedWorker: ScopedWorker?
         var agentSkills: [URL] = []
+        var packageSetup: String?
         var approvalMethod: ChatApprovalMethod?
         var model: String?
         var effort: String?

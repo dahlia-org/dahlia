@@ -69,6 +69,7 @@
             let inbox = try await service.orchestrator.inboxService(agent.id)
             var edited = bound.sources[0]
             edited.instructions = "Keep my custom filter"
+            edited.allowedSenders = #"["allowed@example.com"]"#
             try inbox.saveSource(edited)
             await #expect(throws: (any Error).self) {
                 try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: second, expected: nil)
@@ -81,7 +82,20 @@
             let snapshot = try await service.exportAgentPackage(agent.id)
             let serialized = try String(decoding: JSONEncoder().encode(snapshot.definition), as: UTF8.self)
             #expect(!serialized.contains(first) && !serialized.contains(second))
-            #expect(snapshot.definition.sources.count == 2)
+            #expect(snapshot.definition.sources.count == 1)
+            #expect(snapshot.definition.connectors == package.definition.connectors)
+            #expect(rebound.sources.first { $0.connectionID == second }?.allowedSenders == edited.allowedSenders)
+            #expect(!serialized.contains("allowed@example.com"))
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: nil, expected: second)
+            let cleared = try await service.exportAgentPackage(agent.id)
+            #expect(cleared.definition.sources.count == 1)
+            #expect(cleared.definition.sources.first?.instructions == edited.instructions)
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: first, expected: nil)
+            let restored = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
+            let currentID = try #require(try await service.agent(agent.id).settings.packageSourceIDs["incoming"])
+            #expect(restored.sources.first { $0.id == currentID }?.allowedSenders == edited.allowedSenders)
+            #expect(try await service.exportAgentPackage(agent.id).definition.sources.count == 1)
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: second, expected: first)
             #expect(snapshot.definition.connectors.first { $0.id == "messages" } == package.definition.connectors.first)
             #expect(snapshot.definition.sources.first { $0.id == "incoming" }?.connector == "messages")
             let saved = try await service.agent(agent.id)
@@ -89,6 +103,45 @@
             let setup = try #require(try await service.packageConnectionContext(saved, settings: settings))
             let value = try JSONDecoder().decode(JSONValue.self, from: Data(setup.utf8))
             #expect(value.objectValue?["expected_connections"]?.arrayValue?.first?.objectValue?["registered_server"] == .string("second"))
+            var manual = edited
+            manual.id = UUID.v7().uuidString
+            manual.name = "Manual source"
+            try inbox.saveSource(manual)
+            let withManual = try await service.exportAgentPackage(agent.id)
+            #expect(withManual.definition.sources.count == 2)
+            #expect(withManual.definition.sources.contains { $0.name == manual.name })
+            #expect(withManual.definition.connectors.count == 2)
+        }
+
+        @Test func emptyDefinitionAndSupportingFilesRoundTripThroughDirectoryAndAgentExport() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue) }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            package.files["SOUL.md"] = Data()
+            package.files["views/empty.txt"] = Data()
+            let folder = runtime.rootURL.appending(path: "package")
+            try FileManager.default.createDirectory(at: folder.appending(path: "views"), withIntermediateDirectories: true)
+            try JSONEncoder().encode(package.definition).write(to: folder.appending(path: "dahlia-agent.json"))
+            for (path, data) in package.files {
+                try data.write(to: folder.appending(path: path))
+            }
+            let imported = try await service.readAgentPackage(folder)
+            #expect(imported == package)
+            let agent = try await service.orchestrator.createAgent(
+                name: "Blank", avatar: package.definition.avatar, color: package.definition.color,
+                soul: "", package: imported, activate: false
+            )
+            let exported = try await service.exportAgentPackage(agent.id)
+            #expect(exported.files["SOUL.md"] == Data())
+            #expect(exported.files["views/empty.txt"] == Data())
+            let archive = runtime.rootURL.appending(path: "empty.tar.gz")
+            try await service.writeAgentPackage(exported, to: archive)
+            #expect(try await service.readAgentPackage(archive) == exported)
         }
 
         @Test(arguments: [false, true])

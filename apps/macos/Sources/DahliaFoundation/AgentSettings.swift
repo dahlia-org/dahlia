@@ -32,6 +32,7 @@ package struct AgentSettings: Codable, Equatable, Sendable {
     package var packageOrigin: String?
     package var definition: AgentDefinition?
     package var packageViewFiles: [String] = []
+    package var retiredPackageSourceIDs: [String] = []
     package var packageSourceIDs: [String: String] = [:]
     package var connectorBindings: [String: String] = [:]
     package var workspaceScope: WorkspaceScope?
@@ -81,6 +82,7 @@ package extension AgentSettings {
             workspaceScope = scope
         }
         packageViewFiles = try values.decodeIfPresent([String].self, forKey: .packageViewFiles) ?? []
+        retiredPackageSourceIDs = try values.decodeIfPresent([String].self, forKey: .retiredPackageSourceIDs) ?? []
         packageSourceIDs = try values.decodeIfPresent([String: String].self, forKey: .packageSourceIDs) ?? [:]
         packageOrigin = try values.decodeIfPresent(String.self, forKey: .packageOrigin)
         definition = try values.decodeIfPresent(AgentDefinition.self, forKey: .definition)

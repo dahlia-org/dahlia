@@ -186,7 +186,7 @@ package extension ChatSessionEngine {
         )
         sessions[threadID] = try Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: fileAccess,
-            scopedWorker: worker?.scopedWorker, agentSkills: agentSkills,
+            scopedWorker: worker?.scopedWorker, agentSkills: agentSkills, packageSetup: setup,
             reviewArguments: reviewArguments, reviewEnvironment: [
                 "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json(serverNames),
@@ -369,7 +369,8 @@ package extension ChatSessionEngine {
         try session.scopedWorker == nil && history().agents.workerAgent(threadID)?.settings.workspaceScope == nil &&
             tracingCurrent && session.providerGeneration == providerGeneration &&
             (session.profile == .bot || session.fileAccess == fileAccessSettings()) &&
-            session.profile == launchProfile(threadID)
+            session.profile == launchProfile(threadID) &&
+            session.packageSetup == packageConnectionContext(threadID: threadID)
     }
 
     private func openThreadFromHistory(

@@ -32,7 +32,16 @@ package extension ChatSessionEngine {
             ])
         }
         let context: [String: JSONValue] = ["expected_connections": .array(connections)]
-        return try AgentLearningText.json(context)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try String(decoding: encoder.encode(context), as: UTF8.self)
+    }
+
+    internal func packageConnectionContext(threadID: String) throws -> String? {
+        let agents = try history().agents
+        return try (agents.agent(ofThread: threadID) ?? agents.workerAgent(threadID)).flatMap {
+            try packageConnectionContext($0, settings: mcpSettings())
+        }
     }
 
     func bundledAgentPackages() throws -> [AgentPackage] { try AgentPackage.bundled() }

@@ -20,10 +20,11 @@ extension AgentDirectoryStore {
                         arguments: [previous, id]
                     )
                 }
-                agent.settings.packageSourceIDs[entry.id] = nil
                 if let connection, let server {
                     var source = AgentPackage.sourceRecord(entry)
                     if let current {
+                        agent.settings.retiredPackageSourceIDs.append(current.id)
+                        source.allowedSenders = current.allowedSenders
                         source.name = current.name
                         source.instructions = current.instructions
                         source.intervalMinutes = current.intervalMinutes
