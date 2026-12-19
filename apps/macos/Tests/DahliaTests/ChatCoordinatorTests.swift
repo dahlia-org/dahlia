@@ -17,14 +17,14 @@ import GRDB
             let previous = coordinator.dockedSession
             previous.composer.draft = "unsent work"
             let live = coordinator.restoreLiveSession(threadID: "live-thread")
-            #expect(live.previous == previous.id)
-            #expect(live.session.backendThreadID == "live-thread")
-            #expect(coordinator.dockedSession === live.session)
-            live.session.composer.draft = "live question"
-            #expect(coordinator.showLiveSession(previous.id) == live.session.id)
+            #expect(coordinator.detachedSessionIDs.isEmpty)
+            #expect(live.backendThreadID == "live-thread")
+            #expect(coordinator.dockedSession === live)
+            live.composer.draft = "live question"
+            coordinator.showLiveSession(previous.id)
             #expect(coordinator.dockedSession === previous)
             #expect(previous.composer.draft == "unsent work")
-            #expect(coordinator.session(for: live.session.id)?.composer.draft == "live question")
+            #expect(coordinator.session(for: live.id)?.composer.draft == "live question")
         }
 
         @Test func committedShelfChangesRefreshHistoryWithoutRuntimeChanges() async throws {
@@ -407,7 +407,7 @@ import GRDB
             let previousID = coordinator.dockedSessionID
             coordinator.showsHistory = true
 
-            #expect(coordinator.sendInNewDockedChat("Export the summary") == nil)
+            coordinator.sendInNewDockedChat("Export the summary")
 
             #expect(coordinator.isDockedVisible)
             #expect(!coordinator.showsHistory)
@@ -593,9 +593,10 @@ import GRDB
             #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
 
             await service.resumeDelayedSteer()
-            await waitUntil {
-                await MainActor.run { coordinator.session(for: backgroundSession.id) == nil }
-            }
+            #expect(await pollUntil { !backgroundSession.hasPendingGenerationWork })
+            #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
+            #expect(backgroundSession.composer.draft == "Follow-up question")
+            #expect(coordinator.detachedSessionIDs.isEmpty)
             #expect(await service.steeredTextBlocks == [["Follow-up question"]])
             #expect(await service.sentTextBlocks == [["Original question"]])
         }
@@ -625,7 +626,7 @@ import GRDB
         }
 
         @Test
-        func failedPreThreadHiddenSessionIsRemovedWhenQueuedInputCannotResume() async {
+        func failedPreThreadHiddenSessionKeepsItsRecoverableInputs() async {
             let service = CoordinatorTestChatService(delaysAndFailsThreadStart: true)
             let settings = AppSettings()
             settings.currentWorkspace = Self.workspace(name: "Failed Background")
@@ -642,9 +643,11 @@ import GRDB
             #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
 
             await service.resumeThreadStart()
-            await waitUntil {
-                await MainActor.run { coordinator.session(for: backgroundSession.id) == nil }
-            }
+            #expect(await pollUntil { !backgroundSession.hasPendingGenerationWork })
+            #expect(coordinator.session(for: backgroundSession.id) === backgroundSession)
+            #expect(coordinator.unstartedSessions.contains { $0.id == backgroundSession.id })
+            #expect(backgroundSession.hasRetryableSubmission)
+            #expect(backgroundSession.turnControl.pendingManualInputs.first?.text == "Queued follow-up")
             #expect(backgroundSession.backendThreadID == nil)
             #expect(await service.sentTextBlocks.isEmpty)
         }
@@ -664,14 +667,13 @@ import GRDB
             #expect(!previous.composer.hasComposerContent)
             #expect(previous.backendThreadID == nil)
 
-            let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
+            coordinator.sendInNewDockedChat("Create Canvas")
             coordinator.dockedSession.stop()
             if cancelsOriginal { previous.stop() }
             await service.resumeThreadStart()
             try #require(await pollUntil { !previous.hasPendingGenerationWork })
 
-            #expect(preservedID == previous.id)
-            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(!coordinator.detachedSessionIDs.contains(previous.id))
             #expect(coordinator.session(for: previous.id) === previous)
             #expect(previous.composer.draft == "Unaccepted work")
             #expect(previous.composer.selectedMeetingReferenceIDs == [referenceID])
@@ -714,10 +716,10 @@ import GRDB
             navigation.resetNavigationHistory(to: location)
             navigation.recordNavigation(to: .chat)
 
-            #expect(coordinator.sendInNewDockedChat("Learning prompt", showDockedSidebar: false) == previous.id)
+            coordinator.sendInNewDockedChat("Learning prompt", showDockedSidebar: false)
             let learningSession = coordinator.dockedSession
             coordinator.dockedSession.stop()
-            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(!coordinator.detachedSessionIDs.contains(previous.id))
             await navigation.goBack(validatingWith: { destination in
                 guard case let .chatThread(accountID, threadID) = destination else { return false }
                 return await coordinator.canRestoreThread(id: threadID, accountID: accountID)
@@ -788,13 +790,11 @@ import GRDB
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
             panel.open(agentID: "a", tab: .events)
 
-            var displaced: [ChatSessionID] = []
             await panel.open(
                 agentID: "b",
                 thread: thread,
                 tab: settings ? .settings : nil,
                 using: coordinator,
-                onDisplacedSession: { displaced.append($0) },
                 isCurrent: { true }
             )
 
@@ -804,8 +804,8 @@ import GRDB
                 #expect(!coordinator.detachedSessionIDs.contains(detached))
                 coordinator.detachedWindowClosed(sessionID: detached)
                 #expect(!session.turnControl.isReleased && session.composer.draft == "Unsent work")
-                #expect(displaced == [main.id])
-                #expect(coordinator.detachedSessionIDs.contains(main.id))
+                #expect(coordinator.detachedSessionIDs.isEmpty)
+                #expect(!coordinator.detachedSessionIDs.contains(main.id))
                 #expect(coordinator.session(for: main.id) === main)
                 #expect(!main.turnControl.isReleased && main.composer.draft == "Main window draft")
                 _ = await coordinator.openHistoryThread(Self.threadSummary(id: "agent-a"), reattachDetachedSession: true)
@@ -815,12 +815,12 @@ import GRDB
                 #expect(coordinator.dockedSession === main)
                 #expect(panel.agentID == "a" && panel.tab == .events)
                 #expect(coordinator.detachedSessionIDs.contains(detached))
-                #expect(displaced.isEmpty && main.composer.draft == "Main window draft")
+                #expect(main.composer.draft == "Main window draft")
             }
         }
 
         @Test(arguments: ["detached", "new"], ["draft", "references", "image", "preparing", "queued", "running", "empty"])
-        func agentSettingsExposesDisplacedUnstartedChats(target: String, work: String) async throws {
+        func agentSettingsPreservesDisplacedChatsWithoutOpeningWindows(target: String, work: String) async throws {
             let service = CoordinatorTestChatService(blocksTurn: work == "running")
             let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
             let previous = coordinator.dockedSession
@@ -841,16 +841,10 @@ import GRDB
             defer { previous.composer.pendingImagePreparationCount = 0 }
             if work != "running" { #expect(previous.backendThreadID == nil) }
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
-            var exposed: [ChatSessionID] = []
-            await panel.open(agentID: "target", thread: thread, tab: .settings, using: coordinator, onDisplacedSession: { id in
-                // The host can immediately open a window, even before the target finishes loading.
-                #expect(coordinator.session(for: id) === previous)
-                #expect(coordinator.detachedSessionIDs.contains(id))
-                #expect(!previous.turnControl.isReleased)
-                exposed.append(id)
-            }, isCurrent: { true })
+            await panel.open(agentID: "target", thread: thread, tab: .settings, using: coordinator, isCurrent: { true })
             #expect(panel.agentID == "target" && panel.tab == .settings)
-            #expect(exposed == (work == "empty" ? [] : [previous.id]))
+            #expect(coordinator.detachedSessionIDs.isEmpty)
+            if work != "empty", work != "running" { #expect(coordinator.unstartedSessions.contains { $0.id == previous.id }) }
             #expect(previous.turnControl.isReleased == (work == "empty"))
             switch work {
             case "draft": #expect(previous.composer.draft == "Unsent question")
@@ -862,7 +856,7 @@ import GRDB
                 #expect(previous.hasPendingGenerationWork)
                 await service.completeBlockedTurn()
                 try #require(await pollUntil { !previous.hasPendingGenerationWork })
-                #expect(coordinator.session(for: previous.id) === previous)
+                #expect(coordinator.session(for: previous.id) == nil)
             default: break
             }
         }
@@ -874,17 +868,15 @@ import GRDB
             let current = coordinator.dockedSession
             current.composer.draft = "Keep here"
             let panel = DahliaBotPanelModel(service: ChatSessionEngine(runtime: PiRuntimeService()), runtime: PiRuntimeService())
-            var exposed: [ChatSessionID] = []
             await panel.open(
                 agentID: "current",
                 thread: thread,
                 tab: .settings,
                 using: coordinator,
-                onDisplacedSession: { exposed.append($0) },
                 isCurrent: { true }
             )
             #expect(coordinator.dockedSession === current && current.composer.draft == "Keep here")
-            #expect(exposed.isEmpty && coordinator.detachedSessionIDs.isEmpty)
+            #expect(coordinator.detachedSessionIDs.isEmpty)
         }
 
         @Test(arguments: ["navigation", "thread", "cancel"])
@@ -900,7 +892,6 @@ import GRDB
                     thread: Self.threadSummary(id: "agent-b"),
                     tab: .settings,
                     using: coordinator,
-                    onDisplacedSession: { _ in },
                     isCurrent: { current }
                 )
             }

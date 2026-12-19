@@ -870,7 +870,7 @@
 "help.howItWorks.agents.workThreadCaption" = "調べる・書く・作る";
 "help.howItWorks.agents.routingBody" = "エージェント自身のスレッドは、受信箱を読み、あなたと話し、仕事を振り分けることに専念します。調査や資料作りなどの実作業はタスクとして別のチャットスレッドで進み、終わると結果がエージェントに戻ります。タスクのスレッドは履歴から開いて、途中の様子も確認できます。";
 "help.howItWorks.agents.tasksBody" = "タスクは、エージェントが結果を確かめて終えるか、パネルで「完了にする」を押すと完了になります。必要がなくなったタスクは取り下げます。完了したタスクも、エージェントが同じスレッドで続きを頼むと再び進行中になります。";
-"help.howItWorks.agents.confirmationBody" = "エージェントがあなたの判断を必要とすると、質問・報告・提案をパネルの「受信箱」タブにある「ユーザーの確認待ち」に置きます。返事はイベントとして受信箱に戻り、エージェントが次の動きを決めます。";
+"help.howItWorks.agents.confirmationBody" = "エージェントからの質問・報告・提案は、左サイドバーのチャットタブ上部にある「受信箱」に届きます。全エージェントの通知をまとめて表示し、種別バッジの左に送信元のアイコンを表示し、ホバーで名前を確認できます。返事はそのエージェントにイベントとして届き、次の動きを決めます。";
 "help.howItWorks.agents.note" = "ミーティングの開始や終了をイベントソースに設定すると、録音後にエージェントが処理します。エージェントのデータは Mac の中にあり、同期やバックアップの対象外です。";
 "help.howItWorks.mcp.lead" = "Dahlia MCP は、この Mac の Dahlia に保存された会議を、Claude Code や Codex などの AI アプリから読めるようにする仕組みです。アプリに同梱された dahlia-mcp が、Mac の中で AI アプリと Dahlia のデータをつなぎます。";
 "help.howItWorks.mcp.clients" = "AI アプリ";
@@ -2514,3 +2514,8 @@
 "agents.package.schedule.every" = "毎 %@";
 "agents.package.schedule.at" = "%1$@ %2$@";
 "agents.package.schedule.weekly" = "毎週%@";
+
+"bots.inboxDescription" = "エージェントからの質問・提案・報告をまとめて確認できます。";
+"bots.inboxEmptyTitle" = "すべて確認済みです";
+
+"chat.unsentDraft" = "未送信";

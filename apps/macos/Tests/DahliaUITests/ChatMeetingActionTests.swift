@@ -58,7 +58,8 @@ import DahliaStorage
             try #require(await pollUntil { await service.isSendWaiting })
             #expect(previous.backendThreadID != nil)
             #expect(previous.timeline.messages.isEmpty)
-            #expect(coordinator.sendInNewDockedChat("Create Canvas") == previous.id)
+            coordinator.sendInNewDockedChat("Create Canvas")
+            #expect(coordinator.detachedSessionIDs.isEmpty)
             coordinator.dockedSession.stop()
 
             var finishedAttaching = false
@@ -85,7 +86,7 @@ import DahliaStorage
         }
 
         @Test(arguments: ["text", "image", "meeting", "thread", "preparingImage", "queued"])
-        func freshActionKeepsUnsentWorkInDetachedSession(content: String) async throws {
+        func freshActionKeepsUnsentWorkWithoutOpeningAWindow(content: String) async throws {
             let service = TestChatService(mode: .complete)
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = workspace("Draft")
@@ -105,10 +106,10 @@ import DahliaStorage
             }
             #expect(previous.backendThreadID == nil)
 
-            let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
+            coordinator.sendInNewDockedChat("Create Canvas")
 
-            #expect(preservedID == previous.id)
-            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(coordinator.detachedSessionIDs.isEmpty)
+            #expect(coordinator.unstartedSessions.contains { $0.id == previous.id })
             #expect(coordinator.session(for: previous.id) === previous)
             #expect(coordinator.dockedSessionID != previous.id)
             #expect(!previous.turnControl.isReleased)
@@ -118,9 +119,15 @@ import DahliaStorage
             if content == "image" { #expect(previous.composer.attachedImages == [image]) }
             try #require(await pollUntil { !coordinator.dockedSession.hasPendingGenerationWork })
 
-            // Closing a view intentionally keeps recoverable queued input alive until it is handled.
+            coordinator.showLiveSession(previous.id)
+            #expect(coordinator.dockedSession === previous)
+            previous.composer.draft = ""
+            previous.composer.attachedImages = []
+            previous.composer.selectedMeetingReferenceIDs = []
+            previous.composer.selectedThreadReferences = []
+            previous.composer.pendingImagePreparationCount = 0
             previous.turnControl.pendingManualInputs.removeAll()
-            coordinator.detachedWindowClosed(sessionID: previous.id)
+            coordinator.newDockedChat()
             #expect(coordinator.session(for: previous.id) == nil)
             #expect(previous.turnControl.isReleased)
         }
@@ -138,7 +145,7 @@ import DahliaStorage
             settings.currentWorkspace = origin
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let target = ChatMeetingTarget(workspaceID: origin.id, meetingID: meetingID, dbQueue: database.dataStore)
-            #expect(coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target) == nil)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
             let session = coordinator.dockedSession
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
             #expect(await service.sentTextBlocks.count == 1)
@@ -180,7 +187,7 @@ import DahliaStorage
                 workspaceID: state == "crossWorkspace" ? other.id : origin.id,
                 meetingID: meetingID, dbQueue: database.dataStore
             )
-            _ = coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
             let session = coordinator.dockedSession
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
             let otherMeetingID = UUID.v7()

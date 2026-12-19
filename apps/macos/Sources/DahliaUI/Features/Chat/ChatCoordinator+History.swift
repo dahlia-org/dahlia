@@ -18,8 +18,7 @@ package extension ChatCoordinator {
     func openHistoryThread(
         _ thread: ChatThreadSummary,
         showDockedSidebar: Bool = true,
-        reattachDetachedSession: Bool = false,
-        onDisplacedSession: (@MainActor (ChatSessionID) -> Void)? = nil
+        reattachDetachedSession: Bool = false
     ) async -> ChatSessionID {
         let accountID = dockedSession.accountID
         // Select synchronously before awaiting I/O so an older open cannot replace a newer selection.
@@ -27,10 +26,10 @@ package extension ChatCoordinator {
             $0.backendThreadID == thread.id && $0.accountID == accountID
         }) {
             if reattachDetachedSession, detachedSessionIDs.remove(existing.id) != nil {
-                reattachedSessionIDs.insert(existing.id)
+                preservedSessionIDs.insert(existing.id)
             }
             if !detachedSessionIDs.contains(existing.id) {
-                replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible, onDisplacedSession: onDisplacedSession)
+                replaceDockedSession(with: existing, isVisible: showDockedSidebar || isDockedVisible)
             }
             await existing.synchronizeThread()
             await markThreadSeen(in: existing)
@@ -41,7 +40,7 @@ package extension ChatCoordinator {
             backendThreadID: thread.id,
             title: thread.title
         )
-        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible, onDisplacedSession: onDisplacedSession)
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
         await restoreSession(session)
         return session.id
     }

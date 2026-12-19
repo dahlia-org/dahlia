@@ -87,7 +87,7 @@ package extension MainWindowNavigation {
 
     /// The conversations shown and in the history stay; the locations of the previous Workspace leave the history.
     func changeWorkspace(to _: UUID?) {
-        let location: MainWindowLocation = if section == .chat, currentLocation.isWorkspaceIndependent {
+        let location: MainWindowLocation = if section == .chat || section == .inbox, currentLocation.isWorkspaceIndependent {
             currentLocation
         } else if section == .projects {
             .projects

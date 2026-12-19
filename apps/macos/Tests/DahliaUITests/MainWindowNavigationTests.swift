@@ -89,6 +89,25 @@ import DahliaFoundation
         }
 
         @Test
+        func inboxSurvivesWorkspaceChangesAndRestoresThroughHistory() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.recordNavigation(to: .inbox)
+            #expect(navigation.section == .inbox)
+            #expect(navigation.currentLocation.isWorkspaceIndependent)
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.currentLocation == .inbox)
+            let thread = MainWindowLocation.chatThread(accountID: "local", threadID: "agent-thread")
+            navigation.recordNavigation(to: thread)
+            await navigateBack(navigation)
+            #expect(navigation.currentLocation == .inbox && navigation.section == .inbox)
+            await navigateForward(navigation)
+            #expect(navigation.currentLocation == thread)
+            navigation.showMeetings()
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.currentLocation == .upcomingSchedule)
+        }
+
+        @Test
         func meetingActivationFromChatRecordsTheMeetingAndPreservesChatInHistory() async {
             let navigation = MainWindowNavigation(openMainWindow: {})
             let meetingID = UUID.v7()

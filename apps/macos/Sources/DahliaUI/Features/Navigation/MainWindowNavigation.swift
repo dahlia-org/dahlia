@@ -13,13 +13,14 @@ package enum MainWindowLocation: Equatable {
     case project(UUID)
     /// The Workspace's landing page: recent meetings and projects, with links to their lists.
     case workspaceHome
+    case inbox
     case chat
     case chatThread(accountID: String, threadID: String)
 
-    /// Chat threads belong to the app account; the other locations belong to the open Workspace.
+    /// Chat threads and the unified inbox belong to the app account; other locations belong to the open Workspace.
     package var isWorkspaceIndependent: Bool {
         switch self {
-        case .chat, .chatThread: true
+        case .inbox, .chat, .chatThread: true
         default: false
         }
     }
@@ -30,6 +31,8 @@ package enum MainWindowLocation: Equatable {
             .meetings
         case .projects, .project, .workspaceHome:
             .projects
+        case .inbox:
+            .inbox
         case .chat, .chatThread:
             .chat
         }

@@ -11,7 +11,7 @@ extension DahliaBotPanelView {
         // As Orca's: the agent's picture and name head its settings, changed where they are shown.
         if let agent {
             Section {
-                AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id(agent.id)
+                AgentIdentityRow(agent: agent, identity: agents.identity(for: agent)).id("identity-\(agent.id)")
                 LabeledContent(L10n.workspace) {
                     if let scope = agent.settings.workspaceScope {
                         VStack(alignment: .trailing) {
@@ -22,7 +22,7 @@ extension DahliaBotPanelView {
                         Text(L10n.mcpAllWorkspaces)
                     }
                 }
-                AgentPackageExportButton(service: pi.chat, agent: agent).id(agent.id)
+                AgentPackageExportButton(service: pi.chat, agent: agent).id("export-\(agent.id)")
                 if let definition = agent.settings.definition {
                     LabeledContent(L10n.agentTemplates) {
                         Text(verbatim: definition.id + " · " + definition.version + " · " + (agent.settings.packageOrigin ?? ""))

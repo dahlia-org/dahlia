@@ -9,15 +9,15 @@ package extension AgentInboxService {
         databaseProjection(
             in: dbQueue,
             invalidation: ValueObservation.tracking(region: AgentRecord.all(), AgentItemRecord.all(), fetch: { _ in () }),
-            fetch: Self.openItemCounts(in:)
+            fetch: AgentInboxProjection.openItemCounts(in:)
         )
     }
 
-    func panelChanges(agentID: String, limit: Int) -> AsyncThrowingStream<PanelSnapshot, any Error> {
+    func itemChanges(limit: Int) -> AsyncThrowingStream<AgentInboxProjection.Snapshot, any Error> {
         databaseProjection(
             in: dbQueue,
-            invalidation: ValueObservation.tracking(region: AgentItemRecord.all(), AgentTaskRecord.all(), fetch: { _ in () }),
-            fetch: { try Self.panelSnapshot(agentID: agentID, limit: limit, in: $0) }
+            invalidation: ValueObservation.tracking(region: AgentRecord.all(), AgentItemRecord.all(), AgentTaskRecord.all(), fetch: { _ in () }),
+            fetch: { try AgentInboxProjection.inboxSnapshot(limit: limit, in: $0) }
         )
     }
 

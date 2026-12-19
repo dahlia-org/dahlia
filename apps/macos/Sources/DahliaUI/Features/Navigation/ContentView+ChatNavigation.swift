@@ -40,7 +40,7 @@ package extension ContentView {
             chatCoordinator.showsHistory = false
             if await botPanel.open(
                 agentID: agent.id, thread: ChatThreadSummary(id: id, title: agent.name, updatedAt: .now),
-                tab: tab, using: chatCoordinator, onDisplacedSession: openDetachedChat,
+                tab: tab, using: chatCoordinator,
                 isCurrent: { agentNavigationID == request && mainWindowNavigation.currentLocation == destination }
             ) {
                 windowOpener.openMainWindow()
@@ -116,6 +116,13 @@ package extension ContentView {
         chatCoordinator.showsHistory = false
         dismissChatConfiguration()
         chatCoordinator.newDockedChat(showDockedSidebar: false)
+    }
+
+    func openFullScreenChatSession(_ id: ChatSessionID) {
+        guard chatCoordinator.session(for: id) != nil else { return }
+        chatCoordinator.showLiveSession(id)
+        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        restoreFullScreenChatPresentation()
     }
 
     func openFullScreenChatThread(_ thread: ChatThreadSummary) {

@@ -23,6 +23,7 @@ package struct ContentView: View {
     @State var isShowingChatConfiguration = false
     /// An agent's side panel beside its thread; the user's choice holds while the window is open.
     @State var isBotPanelVisible = true
+    @State var inboxModel: AgentInboxModel
     @State var botPanel: DahliaBotPanelModel
     @State var agentNavigationID = UUID()
     @State var agents: AgentsModel
@@ -48,6 +49,7 @@ package struct ContentView: View {
         onSelectWorkspace: @escaping (WorkspaceRecord) -> Void = { _ in }
     ) {
         self.pi = pi
+        _inboxModel = State(initialValue: AgentInboxModel(service: pi.chat))
         _botPanel = State(initialValue: DahliaBotPanelModel(service: pi.chat, runtime: pi.runtime, onOpenThread: mainWindowNavigation.openThread))
         _agents = State(initialValue: AgentsModel(service: pi.chat, workspaces: { workspaceManagementModel.workspaces }))
         self.viewModel = viewModel

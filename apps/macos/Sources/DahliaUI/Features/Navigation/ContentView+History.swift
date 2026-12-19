@@ -219,7 +219,7 @@ package extension ContentView {
 
     func validateNavigation(_ location: MainWindowLocation) async -> Bool {
         switch location {
-        case .upcomingSchedule, .unprocessedRecordings, .chat:
+        case .upcomingSchedule, .unprocessedRecordings, .chat, .inbox:
             return true
         case let .chatThread(accountID, threadID):
             return await chatCoordinator.canRestoreThread(id: threadID, accountID: accountID)
@@ -274,6 +274,8 @@ package extension ContentView {
             )
         case .projects, .project, .workspaceHome:
             mainWindowNavigation.showProjects()
+        case .inbox:
+            dismissChatConfiguration()
         case .chat:
             restoreFullScreenChatPresentation()
             if chatCoordinator.dockedSession.backendThreadID != nil {

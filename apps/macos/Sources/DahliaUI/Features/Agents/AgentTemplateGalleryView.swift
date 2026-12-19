@@ -58,7 +58,7 @@ package struct AgentTemplateGalleryView: View {
             Spacer(minLength: 12)
             AgentPackageImportButton(model: model)
             Button { model.newAgent() } label: {
-                Label(L10n.agentTemplateBlank, systemImage: "plus")
+                Label(L10n.agentTemplateBlank, systemImage: "plus").padding(.vertical, 3)
             }
             .buttonStyle(.dahlia(.secondary))
             Button(L10n.close, systemImage: "xmark", action: model.cancelEditor)

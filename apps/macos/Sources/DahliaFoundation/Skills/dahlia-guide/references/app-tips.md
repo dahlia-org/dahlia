@@ -13,8 +13,9 @@ Each setting's ID, values, default, and whether AI chat may change it are in `se
 display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
 leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
 Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
-and active replies, and selects Settings in its right panel. If the displaced main chat has unfinished composer
-work, preparing attachments, queued input, or an active reply, Dahlia keeps it in another window. Reopening a chat
+and active replies, and selects Settings in its right panel. Switching agents or chats keeps the previous chat's
+unfinished composer work, preparing attachments, queued input, and active reply in the background without opening another window.
+While Dahlia stays open, a chat with no saved thread yet appears under Chat in the left sidebar with an Unsent draft / 未送信 badge; select it to resume its composer. Reopening a chat
 raises a window showing that chat, even if its original detached window has since switched to another thread or
 a new chat. Opening an already detached agent chat also refreshes it and marks its loaded items seen.
 In Runtime Environment → Pi & Chat → Environment variables, secret values stay in Keychain and are never shown again. If Keychain access fails, the settings show an error. A failed secret removal keeps its row; unlock Keychain and retry.
@@ -142,7 +143,7 @@ keeps the minutes. The tab is always there. Until an AI with Dahlia MCP write ac
 `update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
 chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
 creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
-If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it stays available in the background. No window opens automatically.
 An AI can look at what it drew with `get_meeting_canvas_image` (Dahlia MCP, read access is enough): an image of the
 whole board or a crop of a node or group in the same layout.
 An unreadable saved Canvas stays in place. To start over, the user must confirm Delete Canvas in the Meeting menu. This permanently removes the old board.
@@ -203,7 +204,7 @@ Show all opens the Projects page.
   chats, chats you close and reopen, and summaries started afterwards. The profile input itself is not added to memory
   or skill review jobs.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
-  Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
+  Export to Google Drive opens a new side-panel chat and keeps previous unsent chat work and active replies in the background.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
@@ -267,7 +268,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
-  previous unsent composer work, queued input, or active request accessible in a separate window.
+  previous unsent composer work, queued input, or active request accessible in the background without opening another window.
 - Conversations display at most 40 messages. Latest view follows the most recent 40, keeping a prompt beside its reply when a new reply crosses a page boundary. Earlier messages / 前のメッセージ and Later messages / 次のメッセージ browse fixed history pages, including partial pages, without gaps or overlap on a round trip. Later keeps its page fixed even at the end; only Latest messages / 最新のメッセージ returns to following the live conversation. Stored-history loads and the error banner's Retry share the same session update: navigating during a load preserves the selected messages and scrolling when it finishes. Tool results folded into earlier calls keep the surviving messages in view; a reader waiting on the oldest page sees the last 40 rows of the fetched batch together, or the entire batch when shorter. Later returns to the adjacent surviving history. Failed or empty loads do not reset the page. Context dividers carry across page boundaries. Paging preserves the full conversation.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
@@ -470,8 +471,17 @@ Only the Item ID saved with that report counts as delivery evidence; matching ti
 but its ID was not saved, retry can produce a duplicate notification. These templates send nothing and leave calendars unchanged. Tracker writes
 its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
-In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
-an active task, or a finished task when that thread is available.
+Inbox / 受信箱 at the top of the Chat sidebar collects pending questions, suggestions, and reports from all agents,
+newest first. Each notification shows its agent's avatar to the left of the Question, Suggestion, or Report badge.
+Hover over the avatar to see the agent's name; click it to open its conversation. The page title appears in the window header.
+Answer questions, accept or dismiss suggestions, and mark reports seen here. Send a free-text answer with Enter,
+use Shift+Enter for a newline, and confirm Japanese or other IME composition without sending. Blank answers are not sent. Opening the page alone does not clear
+notifications. Its sidebar badge counts all pending items. Load more to see older notifications. The page and its
+navigation history survive Workspace changes. Create a new chat with the plus button on the Chat history heading
+or the existing menu command or keyboard shortcut.
+
+Open thread / スレッドを開く opens a notification's associated worker thread in Inbox, or an active or finished task
+in the agent's right panel, when that thread is available. The right panel contains Tasks, Events, and Settings.
 
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 When the agent finishes the task, or you choose Mark Done / 完了にする in its side panel, the worker's thread moves to

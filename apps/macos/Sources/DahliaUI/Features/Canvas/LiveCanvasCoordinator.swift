@@ -16,7 +16,6 @@ package final class LiveCanvasCoordinator {
     @ObservationIgnored var interval: Duration = .seconds(1)
     @ObservationIgnored private var recording: Recording?
     @ObservationIgnored private var latestRecording: Recording?
-    @ObservationIgnored private let openChatWindow: @MainActor (ChatSessionID) -> Void
     @ObservationIgnored private let queueRun: @Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID
     @ObservationIgnored private let runStatus: @Sendable (UUID) async -> String?
     @ObservationIgnored private let withdrawRuns: @Sendable (LiveCanvasTranscript.Delivery) async -> Void
@@ -55,12 +54,10 @@ package final class LiveCanvasCoordinator {
 
     package init(
         service: ChatSessionEngine,
-        openChatWindow: @escaping @MainActor (ChatSessionID) -> Void = { _ in },
         queueRun: (@Sendable (String, String, LiveCanvasTranscript.Delivery) async throws -> UUID)? = nil,
         runStatus: (@Sendable (UUID) async -> String?)? = nil,
         withdrawRuns: (@Sendable (LiveCanvasTranscript.Delivery) async -> Void)? = nil
     ) {
-        self.openChatWindow = openChatWindow
         self.queueRun = queueRun ?? { try await service
             .queueTranscriptRun(threadID: $0, input: $1, delivery: $2)
         }
@@ -78,9 +75,7 @@ package final class LiveCanvasCoordinator {
         guard task == nil else { return }
         if let sessionID = liveSessions[meetingID], let session = chatCoordinator.session(for: sessionID) {
             trackThread(of: session, meetingID: meetingID)
-            if let previousID = chatCoordinator.showLiveSession(sessionID) {
-                openChatWindow(previousID)
-            }
+            chatCoordinator.showLiveSession(sessionID)
             if session.backendThreadID == nil, !session.hasPendingGenerationWork {
                 let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
                 session.submit(L10n.liveCanvasPrompt, meetingTarget: target)
@@ -90,16 +85,12 @@ package final class LiveCanvasCoordinator {
         }
         if let threadID = liveThreads[meetingID] {
             let restored = chatCoordinator.restoreLiveSession(threadID: threadID)
-            trackThread(of: restored.session, meetingID: meetingID)
-            if let previous = restored.previous { openChatWindow(previous) }
-            startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { restored.session.backendThreadID }
+            trackThread(of: restored, meetingID: meetingID)
+            startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { restored.backendThreadID }
             return
         }
         let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
-        // Preserve unfinished work in the same way as Create Canvas.
-        if let previousID = chatCoordinator.sendInNewDockedChat(L10n.liveCanvasPrompt, meetingTarget: target) {
-            openChatWindow(previousID)
-        }
+        chatCoordinator.sendInNewDockedChat(L10n.liveCanvasPrompt, meetingTarget: target)
         let session = chatCoordinator.dockedSession
         trackThread(of: session, meetingID: meetingID)
         startFollowing(meetingID: meetingID, dbQueue: dbQueue, fromStart: fromStart) { session.backendThreadID }

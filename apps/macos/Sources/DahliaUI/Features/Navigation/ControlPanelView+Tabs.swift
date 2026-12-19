@@ -86,9 +86,7 @@ extension ControlPanelView {
               let dbQueue = viewModel.details.documentDatabaseQueue,
               sidebarViewModel.canEditCurrentWorkspace else { return }
         let target = ChatMeetingTarget(workspaceID: workspaceID, meetingID: meetingID, dbQueue: dbQueue)
-        if let previousID = chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt, meetingTarget: target) {
-            openWindow(id: WindowID.chat, value: previousID)
-        }
+        chatCoordinator.sendInNewDockedChat(L10n.createCanvasPrompt, meetingTarget: target)
     }
 
     private func drawLive() {

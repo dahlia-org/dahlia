@@ -101,7 +101,7 @@ final class AppContainer {
         windowOpener: MainWindowOpener,
         startup: AppStartupModel
     ) -> RecordingPresentationScope {
-        let liveCanvas = LiveCanvasCoordinator(service: runtime.pi.chat, openChatWindow: { windowOpener.openChatWindow(sessionID: $0) })
+        let liveCanvas = LiveCanvasCoordinator(service: runtime.pi.chat)
         let settings = runtime.settings
         let viewModel = RecordingFeatureComposition.makeStore(
             resources: .application, settings: settings, liveCanvas: liveCanvas,
