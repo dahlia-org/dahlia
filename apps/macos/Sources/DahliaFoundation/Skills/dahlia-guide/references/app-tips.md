@@ -217,7 +217,8 @@ Show all opens the Projects page.
 - Settings → Memory / メモリー controls use of these files and Dreaming separately. Turning memory off keeps files.
 - At 04:00 local time or later when idle, Dreaming sends that agent’s recent user-initiated dialogue and current notes
   to the selected model to consolidate durable changes. It skips recording, paused agents and transcript-sharing threads.
-  It uses a separate tool-free session and leaves the live conversation intact. Use /clear for a fresh Pi session.
+  A turn that spans 04:00 is reviewed with the next day's conversation. Dreaming uses a separate tool-free session
+  and leaves the live conversation intact. Use /clear for a fresh Pi session.
   Editing notes does not erase prior conversations or summaries.
 
 ## Skill reviews

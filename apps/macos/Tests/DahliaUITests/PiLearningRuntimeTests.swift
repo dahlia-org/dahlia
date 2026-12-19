@@ -15,6 +15,31 @@ import DahliaStorage
             return ChatThreadStore(dbQueue: db)
         }
 
+        @Test func dreamingGroupsDialogueByTurnCompletionAcrossCutoff() async throws {
+            let store = try store()
+            let thread = UUID.v7().uuidString
+            let cutoff = Date(timeIntervalSince1970: 1_800_000_000)
+            let start = cutoff.addingTimeInterval(-60)
+            let end = cutoff.addingTimeInterval(60)
+            try store.createThread(ChatThreadRecord(id: thread, accountID: "synthetic", title: "test", createdAt: start, updatedAt: start))
+            let id = UUID.v7()
+            _ = try store.enqueueRun(ChatRunRecord(
+                id: id, threadID: thread, rootRunID: id, status: "completed", input: "", effort: "medium",
+                approvalMethod: "ask", createdAt: start, completedAt: end
+            ))
+            try store.appendItems(threadID: thread, items: [
+                .object(["type": .string("message"), "role": .string("user"), "content": .string("Is it done?")]),
+                .object(["type": .string("message"), "role": .string("assistant"), "content": .string("Confirmed")]),
+            ], runID: id)
+            try await store.dbQueue.write { db in
+                try db.execute(sql: "UPDATE chat_items SET createdAt = CASE WHEN seq = 0 THEN ? ELSE ? END WHERE threadID = ?",
+                               arguments: [start, end, thread])
+            }
+            #expect(try store.agents.dreamHistory(threadID: thread, since: .distantPast, before: cutoff).isEmpty)
+            let next = try store.agents.dreamHistory(threadID: thread, since: cutoff, before: .distantFuture)
+            #expect(next.contains("Is it done?") && next.contains("Confirmed"))
+        }
+
         @Test func dreamingKeepsUserRunProvenanceWithoutQueueingSharedMemory() async throws {
             let store = try store()
             let thread = UUID.v7().uuidString

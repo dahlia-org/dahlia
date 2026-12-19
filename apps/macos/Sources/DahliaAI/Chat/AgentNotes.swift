@@ -17,8 +17,9 @@ enum AgentNotes {
     """
 
     static func create(home: URL, legacy: [String]) throws {
-        let notes = legacy.map { "- " + $0 }.joined(separator: "\n")
+        let notes = legacy.map { "- " + $0.split(whereSeparator: \.isNewline).joined(separator: " ") }.joined(separator: "\n")
         let text = notes.isEmpty ? template : template.replacingOccurrences(of: "## Facts", with: "## Facts\n\n" + notes)
+        try validate(text)
         try Data(text.utf8).write(to: home.appending(path: "MEMORY.md"), options: .withoutOverwriting)
     }
 

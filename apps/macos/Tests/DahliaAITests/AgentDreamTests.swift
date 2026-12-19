@@ -61,9 +61,12 @@
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: home) }
             let file = home.appending(path: "MEMORY.md")
-            try AgentNotes.create(home: home, legacy: ["One", "Two"])
+            #expect(throws: (any Error).self) { try AgentNotes.create(home: home, legacy: [String(repeating: "x", count: 8000)]) }
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+            try AgentNotes.create(home: home, legacy: ["One\n## Extra\r\n- detail", "Two"])
             let initial = try AgentNotes.read(file)
-            #expect(initial.contains("- One\n- Two"))
+            try AgentNotes.validate(initial)
+            #expect(initial.contains("- One ## Extra - detail\n- Two"))
             let changed = initial + "\n- Open"
             try AgentNotes.save(changed, expected: initial, url: file)
             #expect(throws: (any Error).self) { try AgentNotes.create(home: home, legacy: []) }

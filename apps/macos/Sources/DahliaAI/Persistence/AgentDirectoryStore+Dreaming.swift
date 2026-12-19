@@ -20,7 +20,8 @@ extension AgentDirectoryStore {
             let rows = try Row.fetchCursor(db, sql: """
             SELECT i.createdAt, json_extract(i.data,'$.role') AS role, json_extract(i.data,'$.content') AS body
             FROM chat_items i JOIN chat_runs r ON r.id=i.runID AND r.threadID=i.threadID
-            WHERE i.threadID=? AND i.createdAt>=? AND i.createdAt<? AND r.origin='user'
+            WHERE i.threadID=? AND r.origin='user'
+              AND COALESCE(r.completedAt,r.createdAt)>=? AND COALESCE(r.completedAt,r.createdAt)<?
               AND json_extract(i.data,'$.type')='message' AND json_extract(i.data,'$.role') IN ('user','assistant')
             ORDER BY i.seq DESC LIMIT 200
             """, arguments: [threadID, since, before])
