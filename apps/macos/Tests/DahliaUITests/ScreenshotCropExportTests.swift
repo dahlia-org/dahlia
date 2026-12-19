@@ -184,12 +184,12 @@ import os
                 meetingID: fixture.firstMeetingID, dbQueue: database, document: document,
                 summaryFileName: "publication-race.md", isAlreadyPersisted: true
             )
-            let exporting = Task.detached(executorPreference: CropExportExecutor()) {
+            let exporting = Task(executorPreference: CropExportExecutor()) {
                 defer { checked.continuation.finish() }
                 return try await WorkspaceSummaryExportService.exportSummary(request)
             }
             let workspaceID = fixture.primaryWorkspaceID
-            try await Task.detached {
+            @concurrent func verifyContention() async throws {
                 defer { release.signal() }
                 var events = checked.stream.makeAsyncIterator()
                 try #require(await events.next() != nil)
@@ -201,7 +201,8 @@ import os
                 }
                 let duringExport = try #require(await base.read { try MeetingScreenshotRecord.fetchOne($0, key: current.id) })
                 #expect(duringExport.cropRect == current.cropRect)
-            }.value
+            }
+            try await verifyContention()
             let result = try #require(await exporting.value)
             let markdown = try String(contentsOf: result.fileURL, encoding: .utf8)
             #expect(markdown.contains(source.displayCacheKey(cropRect: current.cropRect)))
