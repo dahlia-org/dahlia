@@ -57,7 +57,7 @@ extension AgentOrchestrator {
                     throw AgentInboxService.Failure(message: "Only the user's own message can change SOUL.md.")
                 }
                 if reviewOnly { return .object(["success": .bool(true), "reviewInput": .object(args)]) }
-                return await writeSoul(
+                return try await writeSoul(
                     text("text"), threadID: threadID, agent: agent, reviewed: reviewed, authorization: authorization, approve: approve
                 )
             case "event_close":
@@ -162,8 +162,8 @@ extension AgentOrchestrator {
         reviewed: Bool,
         authorization: TurnAuthorization,
         approve: @escaping @Sendable (JSONValue, Bool) async -> ChatApprovalDecision
-    ) async -> JSONValue {
-        let home = agentLocator.agentHomeURL(agent.directory)
+    ) async throws -> JSONValue {
+        let home = try botHome(agent)
         let old = AgentHome.soulFile(home)
         let diff = (["--- SOUL.md", "+++ SOUL.md"] + old.split(separator: "\n", omittingEmptySubsequences: false).map { "-" + $0 }
             + text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }).joined(separator: "\n")

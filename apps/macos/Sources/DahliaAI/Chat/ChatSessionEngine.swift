@@ -20,8 +20,6 @@ package actor ChatSessionEngine: ChatServicing {
     )
     /// Each agent is one thread; see `ChatSessionEngine+DahliaBot`. A failed or incomplete notice waits before its agent, by
     /// ID, is told again.
-    /// The `SOUL.md` text each agent thread's process last received.
-    package var botSoulGiven: [String: String] = [:]
     /// Upstream measures Curator idleness from process start as well as from the latest chat activity.
     package let launchedAt = Date()
     var historyStore: ChatThreadStore?
@@ -240,8 +238,7 @@ package actor ChatSessionEngine: ChatServicing {
         /// A `/compact` turn, which ends with Pi's manual compaction instead of an agent run.
         var compacts = false
         var defersSteering = false
-        /// SOUL snapshot handed to Pi after command expansion; committed only when the prompt is accepted.
-        var soulDelivery: String?
+        // SOUL snapshot handed to Pi after command expansion; committed only when the prompt is accepted.
     }
 
     package let adapters: ChatSessionAdapters
@@ -326,7 +323,7 @@ package actor ChatSessionEngine: ChatServicing {
         omnigentConnection: @escaping @Sendable () -> UUID?,
         prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { $0 },
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void = { home, agent, soul in
-            try AgentHome.create(home, agent: agent, instructions: ChatSessionEngine.botSystemPrompt(name: agent.name), soul: soul)
+            try AgentHome.create(home, agent: agent, soul: soul)
         }
     ) {
         self.adapters = adapters

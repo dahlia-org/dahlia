@@ -21,7 +21,7 @@
         func breadcrumbShowsChatOrTheSelectedView() {
             let view = AgentViewDefinition(name: "Report")
             let app = AgentViewDefinition(name: "App", kind: .app)
-            let workspace = AgentViewDefinition(name: "Workspace", kind: .workspace)
+            let workspace = AgentViewDefinition(name: "Workspace", kind: .work)
             func breadcrumb(_ selection: UUID?) -> AgentViewBreadcrumb {
                 AgentViewBreadcrumb(
                     agentID: "test",

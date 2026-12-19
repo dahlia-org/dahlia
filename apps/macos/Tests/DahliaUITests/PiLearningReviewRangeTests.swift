@@ -94,6 +94,35 @@ import DahliaUI
             #expect(claimed.throughSeq == 2)
         }
 
+        @Test func privateFileResultsStayInOwnerHistoryButOutOfModelReads() async throws {
+            let fixture = try Fixture()
+            try fixture.say("keep this")
+            for tool in ["read", "edit", "write", "ls"] {
+                let call = try ChatHistoryCodec.assistantItems(["content": .array([.object([
+                    "type": .string("toolCall"), "name": .string(tool), "arguments": .string("private input"),
+                ])])]).last!
+                let result = try ChatHistoryCodec.toolResult([
+                    "toolName": .string(tool), "content": .string("private output"), "isError": .bool(tool == "edit"),
+                    "details": .object(["dahliaPrivateMemory": .bool(true)]),
+                ])
+                try fixture.store.appendItems(threadID: fixture.thread, items: [call, result], runID: fixture.run.id)
+            }
+            let activity = try fixture.store.readForTool(threadID: fixture.thread, arguments: ["view": .string("activity")])
+            #expect(!String(describing: activity).contains("private"))
+            for seq in [2, 4, 6, 8] {
+                let direct = try fixture.store.readForTool(threadID: fixture.thread, arguments: [
+                    "view": .string("activity"), "item_cursor": .string(String(seq)), "text_offset": .number(1),
+                ])
+                #expect(direct.objectValue?["items"]?.arrayValue?.isEmpty == true)
+            }
+            try await fixture.enqueue()
+            let job = try #require(try await fixture.open("skill"))
+            #expect(job.snapshot.contains("keep this") && !job.snapshot.contains("private"))
+            #expect(try await fixture.store.dbQueue.read {
+                try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM chat_items WHERE threadID=? AND data LIKE '%private output%'", arguments: [fixture.thread])
+            } == 4)
+        }
+
         @Test func onlySkillReviewsAreQueued() async throws {
             let fixture = try Fixture()
             try fixture.say("first", "second")

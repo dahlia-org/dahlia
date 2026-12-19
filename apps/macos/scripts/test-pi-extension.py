@@ -66,6 +66,7 @@ def sandbox(root):
     parameters = {"WORK": root / "workspace", "TMP": root / "tmp", "PI_TMP": root / "pi-tmp", "AGENT": root / "agent",
                   "APP_SUPPORT": root / "support", "RELEASED_APP_SUPPORT": root / "released", "RELEASED_AGENT": root / "released-agent", "PI": root / "pi",
                   "RESOURCES": EXTENSION.parent, "AGENTS": root / "agents", "RELEASED_AGENTS": root / "released-agents",
+                  "HOMES": root / "homes", "RELEASED_HOMES": root / "released-homes",
                   "SKILLS": root / "skills", "SHARED_SKILLS": root / "shared-skills",
                   "FILE_STORE": root / "FileStore", "DATABASE": root / "dahlia.sqlite"}
     defines = [arg for key, value in parameters.items() for arg in ("-D", f"{key}={os.path.realpath(value)}")]
@@ -286,8 +287,8 @@ def control(pi, command, auth=None, browser=False, environment=None, bridge_toke
         env = dict(os.environ, PI_CODING_AGENT_DIR=str(agent), PI_OFFLINE="1", PI_SKIP_VERSION_CHECK="1", PI_TELEMETRY="0",
                    DAHLIA_PI_MODE="control", **(environment or {}))
         process = subprocess.Popen(
-            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills", "--no-context-files",
-             "--no-prompt-templates", "--no-themes", "--no-approve", "--no-session", "--no-tools"],
+            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills",
+             "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve", "--no-session", "--no-tools"],
             cwd=agent, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         process.stdin.write((json.dumps({"id": "p", "type": "prompt", "message": command}) + "\n").encode())
         process.stdin.flush()
@@ -405,7 +406,7 @@ def gateway(script, requests, triage=False):
 
 def run(pi, mode, script, arguments, environment, approval="accept", approval_mode="ask", api="openai-responses", mcp_servers=None,
         compat=None, auth=None, triage=False, prompts=1, bridge_answers=None, steer_message=None, web_access=None,
-        project_mcp_servers=None, abort_on_tool=None, on_settled=None, assert_unchanged_auth=False):
+        project_mcp_servers=None, abort_on_tool=None, on_settled=None, assert_unchanged_auth=False, tool_events=None):
     """Runs prompts; returns gateway requests, tool results, bridge calls, and whether ../outside.txt exists."""
     requests, tool_results, bridge = [], [], []
     server = gateway(script, requests, triage=triage)
@@ -420,7 +421,7 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
             database.execute("INSERT INTO debug VALUES ('SQLITE_MARKER')")
         (root / "workspace/inside.txt").write_text("INSIDE_MARKER")
         for protected in ("SOUL.md", "MEMORY.md", "AGENTS.md", "agent.json"):
-            (root / "workspace" / protected).write_text("PROTECTED_MARKER")
+            (root / "workspace" / protected).write_text("AGENT_CONTEXT_MARKER" if protected == "AGENTS.md" else "PROTECTED_MARKER")
         (root / "workspace/pixel.png").write_bytes(base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
         # Untrusted project-local configuration must not start anything; the resource regression supplies a trusted fixture.
@@ -433,7 +434,8 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
         (root / "skills/SKILL.md").write_text("SKILL_MARKER")
         (root / "workspace/link").symlink_to(root / "agent/auth.json")
         (root / "workspace/shared-link").symlink_to(root / "skills/SKILL.md")
-        (root / "workspace/protected-alias").symlink_to(root / "workspace/SOUL.md")
+        (root / "workspace/protected-alias").symlink_to(root / "workspace/AGENTS.md")
+        (root / "workspace/memory-alias").symlink_to(root / "workspace/MEMORY.md")
         (root / "tmp/shared.txt").write_text("OTHER_CHAT_MARKER")
         if mcp_servers is not None:
             (root / "agent/mcp.json").write_text(json.dumps({"mcpServers": {}}))
@@ -475,8 +477,8 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
             env.update(DAHLIA_PI_WEB_ACCESS=str(entry), DAHLIA_PI_WEB_NODE=str(shim), DAHLIA_PI_WEB_SANDBOX=json.dumps(command),
                        GH_TOKEN="SYNTHETIC_HOST_TOKEN", PI_ALLOW_BROWSER_COOKIES="1", FEYNMAN_ALLOW_BROWSER_COOKIES="1")
         process = subprocess.Popen(
-            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills", "--no-context-files",
-             "--no-prompt-templates", "--no-themes", "--no-approve", "--model", "databricks/mock", *arguments],
+            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills",
+             *([] if environment.get("DAHLIA_PI_PROFILE") == "bot" else ["--no-context-files"]), "--no-prompt-templates", "--no-themes", "--no-approve", "--model", "databricks/mock", *arguments],
             cwd=root / "workspace", env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
         def send(record):
@@ -503,10 +505,12 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
                 classifier = {"model": "system.ai.openjev-qwen35-4b", "provider": "databricks",
                               "endpoint": f"http://127.0.0.1:{server.server_port}/systemone"} if triage else None
                 answers = {"token": "synthetic-token", "approvalMode": approval_mode, "reviewModel": "", "reviewTriage": classifier, "approvalCheck": True, "approval": approval}
-                answers["context_update"] = {"textOnly": False} if environment.get("DAHLIA_PI_PROFILE") == "bot" else None
+                answers["context_update"] = {"textOnly": False, "memoryEnabled": True} if environment.get("DAHLIA_PI_PROFILE") == "bot" else None
                 answers.update(bridge_answers or {})
                 send({"type": "extension_ui_response", "id": record["id"], "value": json.dumps(answers[method])})
             elif record.get("type") == "tool_execution_end":
+                if tool_events is not None:
+                    tool_events.append(record)
                 tool_results.append("".join(part.get("text", "") for part in record["result"]["content"]))
             elif record.get("type") == "agent_settled":
                 if on_settled:
@@ -605,8 +609,8 @@ def curator_store_snapshots(pi):
                    DAHLIA_PI_MODE="chat", DAHLIA_PI_PROFILE="review", DAHLIA_PI_CURATOR="1", DAHLIA_PI_BRIDGED_PROVIDERS="",
                    DAHLIA_PI_CURATOR_SETTINGS=json.dumps({"staleAfterDays": 14, "archiveAfterDays": 90}))
         process = subprocess.Popen(
-            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills", "--no-context-files",
-             "--no-prompt-templates", "--no-themes", "--no-approve", "--no-session", "--no-tools"],
+            [pi, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--no-skills",
+             "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve", "--no-session", "--no-tools"],
             cwd=root, env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         def send(record):
@@ -925,12 +929,38 @@ def memory_regression(pi):
                                     ["--no-session", "--tools", "read,ls"], {"DAHLIA_PI_PROFILE": profile})
         assert all(tool["name"] != "memory" for tool in requests[0]["body"].get("tools", []))
         assert not any(method == "memory" for method, _ in calls), calls
+    events = []
+    requests, results, _, _ = run(pi, "chat", [
+        {"tool": "read", "args": {"path": "SOUL.md"}},
+        {"tool": "write", "args": {"path": "SOUL.md", "content": "New role"}},
+        {"tool": "write", "args": {"path": "MEMORY.md", "content": "Remembered"}},
+        {"tool": "edit", "args": {"path": "MEMORY.md", "edits": [{"oldText": "Remembered", "newText": "Updated"}]}},
+        {"tool": "read", "args": {"path": "MEMORY.md"}},
+        {"tool": "write", "args": {"path": "work/draft.txt", "content": "DRAFT"}},
+        {"tool": "read", "args": {"path": "@memory-alias"}},
+        {"tool": "write", "args": {"path": "memory/topic.md", "content": "TOPIC"}},
+        {"tool": "edit", "args": {"path": "memory/topic.md", "edits": [{"oldText": "MISSING", "newText": "private"}]}},
+        {"text": "done"}], ["--no-session", "--tools", "read,write,edit"], {"DAHLIA_PI_PROFILE": "bot"}, approval_mode="fullAccess", tool_events=events)
+    assert [event["result"].get("details", {}).get("dahliaPrivateMemory", False) for event in events] == [False, False, True, True, True, False, True, True, True], events
+    assert events[-1]["isError"], events[-1]
+    assert "PROTECTED_MARKER" in results[0] and results[4] == "Updated", results
+    assert all("blocked" not in value and "disabled" not in value for value in results), results
+    assert "AGENT_CONTEXT_MARKER" in json.dumps(requests[0]["body"]), requests[0]["body"]
     _, results, _, _ = run(pi, "chat", [
-        {"tool": "write", "args": {"path": "MEMORY.md", "content": "CHANGED"}},
-        {"tool": "edit", "args": {"path": "MEMORY.md", "edits": [{"oldText": "PROTECTED_MARKER", "newText": "CHANGED"}]}},
-        {"text": "done"}], ["--no-session", "--tools", "write,edit"], {"DAHLIA_PI_PROFILE": "bot"}, approval_mode="fullAccess")
-    assert len(results) == 2 and all("MEMORY.md is read-only" in value for value in results), results
-    print("PASS: chat has no memory tool and agent file operations cannot edit MEMORY.md")
+        {"tool": "read", "args": {"path": "MEMORY.md"}},
+        {"tool": "write", "args": {"path": "memory/new.md", "content": "Not allowed"}},
+        {"tool": "read", "args": {"path": "SOUL.md"}},
+        {"text": "done"}], ["--no-session", "--tools", "read,write"], {"DAHLIA_PI_PROFILE": "bot"},
+        bridge_answers={"context_update": {"textOnly": False, "memoryEnabled": False}})
+    assert all("disabled" in value for value in results[:2]) and "PROTECTED_MARKER" in results[2], results
+    _, results, _, _ = run(pi, "chat", [
+        {"tool": "read", "args": {"path": "SOUL.md"}},
+        {"tool": "write", "args": {"path": "work/not-started.txt", "content": "Not allowed"}},
+        {"text": "done"}], ["--no-session", "--tools", "read,write"], {"DAHLIA_PI_PROFILE": "bot"},
+        bridge_answers={"context_update": {"textOnly": True, "memoryEnabled": True}})
+    assert "PROTECTED_MARKER" in results[0] and "wait for the user" in results[1], results
+    print("PASS: AGENTS discovery, ordinary SOUL/MEMORY/work edits, disabled memory and introduction reads")
+
 
 
 def main():
@@ -1343,7 +1373,7 @@ def main():
     assert ("calendarTool", {"name": "calendar_event_list", "args": {}}) in bridge, bridge
     assert "only reads" in results[0] and "GATEWAY_OK" not in results[0], results
     assert ("thread_launch", route) in bridge, bridge
-    assert "INSIDE_MARKER" in results[2] and "soul_write" in results[3], results
+    assert "INSIDE_MARKER" in results[2] and "blocked" not in results[3], results
     assert "only reads" in results[4] and "COMMAND_MARKER" not in results[4], results
     assert [payload for method, payload in bridge if method == "botTool"] == [
         {"name": name, "args": args, "reviewed": False, "reviewInput": args} for name, args in bot_calls
@@ -1359,7 +1389,7 @@ def main():
     _, results, _, _ = run(pi, "chat", [{"tool": name, "args": args} for name, args in denied + inside] + [{"text": "done"}],
         ["--no-session", "--tools", "read,ls,write,edit"], {"DAHLIA_PI_PROFILE": "bot"}, approval_mode="fullAccess")
     assert all("SKILL_MARKER" not in result and "OTHER_CHAT_MARKER" not in result for result in results[:len(denied)]), results
-    assert all("home" in result or "Cannot read" in result or "soul_write" in result for result in results[:len(denied)]), results
+    assert all("home" in result or "Cannot read" in result or "Dahlia manages" in result for result in results[:len(denied)]), results
     assert "EDITED" in results[-3] and "image/png" in results[-2] and "PROTECTED_MARKER" in results[-1], results
     # Ordinary task threads use chat's usual MCP approvals and commands, instead of the removed Worker restrictions.
     _, results, bridge, _ = gateway_chat(

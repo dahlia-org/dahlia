@@ -32,7 +32,10 @@ package extension AgentOrchestrator {
         let agentsURL = agentLocator.agentsURL
         try PiAgentDirectoryLocator.createPrivateDirectory(agentsURL)
         // Inventory never substitutes for an exclusive claim, and a failed listing is not an empty directory.
-        let folders = try FileManager.default.contentsOfDirectory(atPath: agentsURL.path)
+        var folders = try FileManager.default.contentsOfDirectory(atPath: agentsURL.path)
+        if FileManager.default.fileExists(atPath: agentLocator.legacyAgentsURL.path) {
+            folders += try FileManager.default.contentsOfDirectory(atPath: agentLocator.legacyAgentsURL.path)
+        }
         let taken = try await agentStore().directories().union(folders)
         var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: workerDeniedTools)
         settings.workspaceScope = workspaceScope
@@ -115,8 +118,7 @@ package extension AgentOrchestrator {
         }
         // Closes an intake reading one of its sources, which are gone.
         await drainAlwaysOn()
-        let home = agentLocator.agentHomeURL(agent.directory)
-        if FileManager.default.fileExists(atPath: home.path) { try FileManager.default.trashItem(at: home, resultingItemURL: nil) }
+        // The home now contains the user's work as well as the agent's guidance; deletion retains its files.
         await chat?.publishStates()
     }
 }

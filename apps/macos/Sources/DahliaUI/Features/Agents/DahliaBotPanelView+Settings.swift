@@ -16,11 +16,13 @@ extension DahliaBotPanelView {
                         VStack(alignment: .trailing) {
                             Text(agents.workspaces.first { $0.id == scope.workspaceID }?
                                 .name ?? (scope.workspaceID == nil ? L10n.mcpAllWorkspaces : scope.workspaceFolder))
-                            Text(scope.path).font(.dahliaSecondary).textSelection(.enabled)
                         }
                     } else {
                         Text(L10n.mcpAllWorkspaces)
                     }
+                }
+                LabeledContent(L10n.agentWorkingDirectory) {
+                    Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).path).textSelection(.enabled)
                 }
                 LabeledContent {
                     AgentLanguagePicker(language: Binding(get: { model.language }, set: { model.setLanguage($0) })).fixedSize()

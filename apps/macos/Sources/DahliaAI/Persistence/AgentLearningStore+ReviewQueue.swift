@@ -69,7 +69,11 @@ package extension AgentLearningStore {
         db: Database
     ) throws -> (conversation: String, throughSeq: Int64, isComplete: Bool)? {
         let rows = try Row.fetchCursor(db, sql: """
-        SELECT i.seq, r.origin, CASE WHEN \(ChatItemRecord.legacyMemoryPredicate(dataColumn: "i.data")) THEN NULL ELSE i.data END AS data
+        SELECT i.seq, r.origin, CASE
+            WHEN \(ChatItemRecord.privateMemoryPredicate(dataColumn: "i.data")) THEN NULL
+            WHEN json_extract(i.data, '$.type') = 'tool_call' AND json_extract(i.data, '$.name') IN ('read','ls','write','edit')
+                THEN json_remove(i.data, '$.arguments')
+            ELSE i.data END AS data
         FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID
         WHERE i.threadID=? AND i.seq>? AND (? IS NULL OR i.seq<=?) ORDER BY i.seq
         """, arguments: [threadID, position, through, through])

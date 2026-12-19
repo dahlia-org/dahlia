@@ -26,7 +26,7 @@ package extension ChatSessionEngine {
         omnigentConnection: (@Sendable () -> UUID?)? = nil,
         prepareTranscriptInputs: @escaping @Sendable ([AgentInput]) async -> [AgentInput] = { await LiveCanvasTranscript.attachingScreenshots($0) },
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void = { home, agent, soul in
-            try AgentHome.create(home, agent: agent, instructions: ChatSessionEngine.botSystemPrompt(name: agent.name), soul: soul)
+            try AgentHome.create(home, agent: agent, soul: soul)
         }
     ) {
         self.init(

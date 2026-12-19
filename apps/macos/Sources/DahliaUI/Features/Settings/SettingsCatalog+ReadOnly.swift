@@ -472,7 +472,8 @@ package extension SettingsCatalog {
             )
         ),
         SettingsCatalogDomain(
-            id: "agents.workingDirectory", scope: .app, name: "Chat working directory", detail: "Chat working directory.",
+            id: "agents.workingDirectory", scope: .app, name: "Chat working directory",
+            detail: "Ordinary chats only. Agents and their workers use their own home under ~/Dahlia/agents/.",
             location: "Settings → Runtime Environment", page: .agents, agentTab: .security, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.agentWorkingDirectory }, access: .main(
                 read: { .string(settings.preferences.access.string(for: PreferenceKey(PiWorkingDirectory.defaultsKey())) ?? "") },

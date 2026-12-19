@@ -2123,7 +2123,7 @@
 "settings.agents.optimization.agentCuratorAutoSummary" = "Archived: %1$d, unused for a while: %2$d, used again: %3$d";
 "settings.agents.optimization.agentSystemRunReviewSummary" = "%1$@ · %2$d changes";
 "settings.agents.learning.agentLearningDefaultHelp" = "Manage skill learning in Settings → Skills. Turning off agent memory keeps the files on this Mac.";
-"settings.agents.learning.agentNotesHelp" = "Memory is read-only during chat. Edit it here for immediate changes. Dreaming organizes single-line bullets starting with “- ” under Facts, Preferences and Commitments.";
+"settings.agents.learning.agentNotesHelp" = "The agent can update these notes during chat. You can also edit them here. Dreaming organizes single-line bullets starting with “- ” under Facts, Preferences and Commitments.";
 "settings.agents.learning.agentNotesDisabled" = "Memory is off in Settings, so this agent neither uses nor updates it.";
 "settings.agents.learning.agentLearningApprove" = "Approve";
 "settings.agents.learning.agentLearningDiscard" = "Discard";
@@ -2289,7 +2289,7 @@
 "bots.deleteConfirmation" = "Delete “%@”?";
 "bots.workersBusy" = "Wait for queued and running tasks to finish or stop them before deleting this agent.";
 "bots.workerScope" = "Send work only to a task or helper launched by this agent.";
-"bots.deleteMessage" = "Its event sources, inbox, task records, and what it learned are removed, and its home folder moves to the Trash. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
+"bots.deleteMessage" = "Its event sources, inbox and task records are removed. Its home folder, memory and work files are kept. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
 "bots.emptyTitle" = "Your AI teammate";
 "bots.name" = "Name";
 "bots.soulPlaceholder" = "Who it is and what it does";
@@ -2469,7 +2469,7 @@
 "bots.views.name" = "Display name";
 "bots.views.intro" = "Register a page you can switch to from chat. Saving does not create files.";
 "bots.views.htmlHint" = "Enter an HTML path relative to the folder below, such as reports/index.html. JavaScript is disabled.";
-"bots.views.workspaceHint" = "Enter an HTML path relative to the agent’s working folder, such as Accounts/dashboard.html.";
+"bots.views.workHint" = "Enter an HTML path relative to work/ in the agent’s home, such as Accounts/dashboard.html.";
 "bots.views.appHint" = "Enter a Node.js project folder under the directory below, such as dashboard. The preview path must start with /.";
 "bots.views.folder" = "Project folder";
 "bots.views.remove" = "Remove view";
@@ -2478,7 +2478,7 @@
 "bots.views.new" = "Add view";
 "bots.views.app" = "Local app";
 "bots.views.html" = "Agent HTML";
-"bots.views.workspace" = "Workspace HTML";
+"bots.views.work" = "Work HTML";
 "bots.views.path" = "HTML file";
 "bots.views.command" = "Start command";
 "bots.views.preview" = "Preview path";

@@ -92,6 +92,8 @@ package enum PiSandbox {
         fileAccess: PiFileAccessSettings = .init(),
         workspaceScope: AgentSettings.WorkspaceScope? = nil,
         profile executionProfile: PiExecutionProfile = .interactive,
+        agentHomesURL: URL = PiAgentDirectoryLocator().agentsURL,
+        agentHomeURL: URL? = nil,
         searchPath: String = "",
         environment: [String: String] = ProcessInfo.processInfo.environment,
         home: String = NSHomeDirectory()
@@ -120,6 +122,8 @@ package enum PiSandbox {
             "AGENTS": realPath(agentURL.deletingLastPathComponent().appending(path: "agents")),
             "RELEASED_AGENTS": realPath(DahliaApplicationSupport.piDirectoryURL(profile: .production).deletingLastPathComponent()
                 .appending(path: "agents")),
+            "HOMES": realPath(agentHomesURL),
+            "RELEASED_HOMES": realPath(URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Dahlia/agents")),
         ]
         var arguments = parameters.flatMap { ["-D", "\($0)=\($1)"] }
         var rules: [String] = []
@@ -143,23 +147,22 @@ package enum PiSandbox {
             .replacingOccurrences(of: "; SHELL_STARTUP_PROTECTION", with: shellRules.joined(separator: "\n"))
         switch executionProfile {
         case .interactive:
-            if workspaceScope?.analyzesAccounts == true {
-                // Old tasks can replay paths relative to Accounts through file tools or Bash.
+            if agentHomeURL != nil {
                 profile += """
 
-                (deny file-write* (require-all (subpath (param "WORK"))
-                  (require-not (subpath (string-append (param "WORK") "/Accounts")))))
+                (allow file-read* file-write* (subpath (param "WORK")))
+                (deny file-read* file-write* (literal (string-append (param "WORK") "/MEMORY.md"))
+                  (subpath (string-append (param "WORK") "/memory")))
+                (deny file-write*\(AgentHome.protectedFiles.map { " (literal (string-append (param \"WORK\") \"/\($0)\"))" }.joined()))
 
                 """
             }
         case .bot:
-            // Writes stay in Super Agent's home (inside Dahlia's data in a development build). The files that steer it are
-            // never written with file tools, even there.
+            // Agent file tools stay in their own home, including guidance, memory and work files.
             profile += """
 
             (deny file-write*)
             (allow file-read* file-write* (subpath (param "WORK")))
-            (deny file-read-data (literal (string-append (param "WORK") "/MEMORY.md")))
             (allow file-write-data (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (regex #"^/dev/fd/"))
             (deny file-write*\(AgentHome.protectedFiles.map { " (literal (string-append (param \"WORK\") \"/\($0)\"))" }.joined()))
 

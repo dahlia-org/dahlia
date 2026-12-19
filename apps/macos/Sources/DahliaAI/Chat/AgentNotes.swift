@@ -104,7 +104,7 @@ package extension ChatSessionEngine {
     }
 
     func agentMemoryURL(_ id: String) throws -> URL {
-        try agentLocator.agentHomeURL(agent(id).directory).appending(path: "MEMORY.md")
+        try botHome(agent(id)).appending(path: "MEMORY.md")
     }
 
     func saveAgentMemory(_ id: String, expected: String, text: String, manual: Bool = false) throws {

@@ -11,7 +11,7 @@ package struct PiWorkingDirectory: Sendable {
 
     /// Outside `~/Documents`, which macOS guards with a permission prompt and may sync to iCloud.
     package nonisolated static var defaultPath: String {
-        DahliaApplicationSupport.profile() == .production ? "~/Dahlia" : "~/Dahlia-Development"
+        PiAgentDirectoryLocator.defaultWorkingDirectoryPath
     }
 
     /// Chat writes this folder freely, so it must hold nothing that runs outside chat's sandbox: not the home folder

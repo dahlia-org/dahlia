@@ -1,5 +1,5 @@
-@testable import DahliaAI
 import DahliaStorage
+@testable import DahliaAI
 @testable import DahliaDomain
 #if canImport(Testing)
     import DahliaFoundation
@@ -47,19 +47,16 @@ import DahliaStorage
             #expect(try await fixture.service.loadAgentMemory(id) == AgentNotes.template)
         }
 
-        @Test func invalidExistingFileIsIsolatedUntilManualRepair() async throws {
+        @Test func invalidNotesRequireRepairForSettingsAndDreaming() async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
             defer { cleanUp(fixture) }
             let service = fixture.service
             let id = fixture.agentID
-            let thread = try await service.botThread(id)
             let url = fixture.home.appending(path: "MEMORY.md")
             _ = try await service.loadAgentMemory(id)
             for invalid in ["private document", AgentNotes.template + String(repeating: "x", count: 8000), AgentNotes.template + "\u{200B}"] {
                 try invalid.write(to: url, atomically: true, encoding: .utf8)
-                let args = await service.botArguments(.bot, threadID: thread)
-                #expect(!args.joined().contains(invalid))
                 await #expect(throws: (any Error).self) { try await service.loadAgentMemory(id) }
                 await #expect(throws: (any Error).self) { try await service.saveAgentMemory(id, expected: invalid, text: AgentNotes.template) }
                 #expect(try await service.agentMemoryForEditing(id).text == invalid)
@@ -69,7 +66,6 @@ import DahliaStorage
                 try data.write(to: url)
                 await #expect(throws: (any Error).self) { try await service.agentMemoryForEditing(id) }
                 #expect(try await service.agentMemoryURL(id).path == url.path)
-                _ = await service.botArguments(.bot, threadID: thread)
                 #expect(try Data(contentsOf: url) == data)
             }
         }

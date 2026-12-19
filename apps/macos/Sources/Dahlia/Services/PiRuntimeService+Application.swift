@@ -81,8 +81,8 @@ extension PiRuntimeService {
         let arguments = try [
             "--mode", "rpc",
             "--no-extensions", "-e", PiBundle.resourceURL("dahlia.ts", resources: resources).path,
-            "--no-skills", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve",
-        ] + options.arguments
+            "--no-skills", "--no-prompt-templates", "--no-themes", "--no-approve",
+        ] + (options.environment["DAHLIA_PI_AGENT_HOME"] == nil ? ["--no-context-files"] : []) + options.arguments
         let command = PiBundle.processCommand(executableURL, arguments, environment: environment)
         return try AgentProcessTransport(
             executableURL: command.executable,
@@ -142,6 +142,9 @@ extension PiRuntimeService {
                     resources: resources,
                     cwd: options.cwd, agentURL: agentURL, piExecutableURL: executableURL,
                     fileAccess: options.fileAccess, workspaceScope: options.workspaceScope, profile: options.profile,
+                    agentHomesURL: options.environment["DAHLIA_PI_AGENT_HOMES"].map { URL(fileURLWithPath: $0) }
+                        ?? PiAgentDirectoryLocator().agentsURL,
+                    agentHomeURL: options.environment["DAHLIA_PI_AGENT_HOME"].map { URL(fileURLWithPath: $0) },
                     searchPath: searchPath, environment: environment
                 )
             ), as: UTF8.self)
