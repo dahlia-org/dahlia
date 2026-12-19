@@ -4,9 +4,7 @@ import Foundation
 
 package extension ChatThreadStore {
     var agents: AgentDirectoryStore { AgentDirectoryStore(database: dbQueue) }
-    func memory(validateContent: @escaping @Sendable (String) throws -> Void) -> AgentMemoryService {
-        AgentMemoryService(database: dbQueue, validateContent: validateContent)
-    }
+    var memory: AgentMemoryService { AgentMemoryService(dbQueue: dbQueue) }
 
     func skills(presetSkillNames: Set<String>, validateContent: @escaping @Sendable (String) throws -> Void) -> AgentSkillService {
         AgentSkillService(database: dbQueue, presetSkillNames: presetSkillNames, validateContent: validateContent)

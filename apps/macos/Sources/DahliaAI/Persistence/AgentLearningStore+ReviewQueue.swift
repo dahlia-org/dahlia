@@ -9,17 +9,11 @@ package extension AgentLearningStore {
         package var conversation: String
         package var arguments: [String]
         package var environment: [String: String]
-        package var memoryPrompt: String?
 
-        package init(conversation: String, arguments: [String], environment: [String: String], memoryPrompt: String?) {
+        package init(conversation: String, arguments: [String], environment: [String: String]) {
             self.conversation = conversation
             self.arguments = arguments
             self.environment = environment
-            self.memoryPrompt = memoryPrompt
-        }
-
-        package func launchArguments(memoryEnabled: Bool) -> [String] {
-            arguments + (memoryEnabled ? memoryPrompt.map { ["--append-system-prompt", $0] } ?? [] : [])
         }
     }
 
@@ -40,59 +34,43 @@ package extension AgentLearningStore {
         guard let thread = try dbQueue.read({ try ChatThreadRecord.fetchOne($0, key: run.threadID) }), thread.accountID == account else {
             throw AgentLearningText.failure("thread not found")
         }
-        let memory = AgentLearningSettings.memoryReviewEnabled(account, defaults: preferences)
-            && thread.memoryTurns >= AgentLearningSettings.memoryInterval(account, defaults: preferences)
-        let skills = AgentLearningSettings.skillReviewEnabled(account, defaults: preferences)
-            && thread.skillIterations >= AgentLearningSettings.skillInterval(account, defaults: preferences)
-        guard memory || skills else { return false }
-        let kinds: [AgentLearningSettings.ReviewKind] = (memory ? [.memory] : []) + (skills ? [.skill] : [])
+        guard thread.skillIterations >= AgentLearningSettings.skillInterval(account, defaults: preferences) else { return false }
+        let kind = AgentLearningSettings.ReviewKind.skill
         return try dbQueue.write { db -> Bool in
-            var skipped = false
-            for kind in kinds {
-                // One review of a kind at a time: its position moves only when it completes, so a second would reread the range.
-                guard try !Self.hasOpenReview(threadID: run.threadID, kind: kind.rawValue, db: db) else { continue }
-                skipped = try Self.skipRepeatedlyFailedRange(threadID: run.threadID, kind: kind, db: db) || skipped
-                // Pi RPC has no supported clone/fork command that can annotate individual mixed-origin messages.
-                // Use the planned GRDB fallback; the transcript retains sequence and immutable run provenance.
-                guard let range = try Self.reviewConversation(
-                    threadID: run.threadID, after: Self.reviewedSequence(run.threadID, kind, db), userOnly: kind == .memory, db: db
-                )
-                else { continue }
-                let snapshot = ReviewSnapshot(
-                    conversation: range.conversation,
-                    arguments: launch.arguments,
-                    environment: launch.environment,
-                    memoryPrompt: launch.memoryPrompt
-                )
-                let effort = AgentLearningSettings.reviewEffort(account, kind: kind, defaults: self.preferences)
-                var review = try AgentReviewRecord(
-                    id: UUID.v7().uuidString, accountID: account, threadID: run.threadID, kind: kind.rawValue,
-                    snapshot: AgentLearningText.json(snapshot), effort: effort,
-                    status: "pending", createdAt: .now
-                )
-                review.throughSeq = range.throughSeq
-                // A range the limit cut short keeps its count, so the next user run queues the rest.
-                if try Self.queueReview(review, db: db), range.isComplete {
-                    try db.execute(sql: "UPDATE chat_threads SET \(kind.counterColumn)=0 WHERE id=?", arguments: [run.threadID])
-                }
+            guard try !Self.hasOpenReview(threadID: run.threadID, kind: kind.rawValue, db: db) else { return false }
+            let skipped = try Self.skipRepeatedlyFailedRange(threadID: run.threadID, kind: kind, db: db)
+            guard let range = try Self.reviewConversation(
+                threadID: run.threadID, after: Self.reviewedSequence(run.threadID, kind, db), db: db
+            ) else { return skipped }
+            let snapshot = ReviewSnapshot(
+                conversation: range.conversation, arguments: launch.arguments, environment: launch.environment
+            )
+            let effort = AgentLearningSettings.reviewEffort(account, kind: kind, defaults: self.preferences)
+            var review = try AgentReviewRecord(
+                id: UUID.v7().uuidString, accountID: account, threadID: run.threadID, kind: kind.rawValue,
+                snapshot: AgentLearningText.json(snapshot), effort: effort,
+                status: "pending", createdAt: .now
+            )
+            review.throughSeq = range.throughSeq
+            // A range the limit cut short keeps its count, so the next user run queues the rest.
+            if try Self.queueReview(review, db: db), range.isComplete {
+                try db.execute(sql: "UPDATE chat_threads SET \(kind.counterColumn)=0 WHERE id=?", arguments: [run.threadID])
             }
             return skipped
         }
     }
 
-    /// The items after `position`, oldest first, up to the character limit; nil when there are none. With `userOnly`, as
-    /// for memory, the items of runs the user did not start (a task's, a notice's) are passed over: what every chat is
-    /// given never comes from them.
+    /// Exclude memory payloads before truncating or serializing legacy tool activity.
     static func reviewConversation(
         threadID: String,
         after position: Int64,
         through: Int64? = nil,
         limit: Int = reviewSnapshotCharacterLimit,
-        userOnly: Bool = false,
         db: Database
     ) throws -> (conversation: String, throughSeq: Int64, isComplete: Bool)? {
         let rows = try Row.fetchCursor(db, sql: """
-        SELECT i.seq,i.data,r.origin FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID
+        SELECT i.seq, r.origin, CASE WHEN \(ChatItemRecord.legacyMemoryPredicate(dataColumn: "i.data")) THEN NULL ELSE i.data END AS data
+        FROM chat_items i LEFT JOIN chat_runs r ON r.id=i.runID
         WHERE i.threadID=? AND i.seq>? AND (? IS NULL OR i.seq<=?) ORDER BY i.seq
         """, arguments: [threadID, position, through, through])
         var items: [String] = []
@@ -102,11 +80,10 @@ package extension AgentLearningStore {
         while let row = try rows.next() {
             let origin: String? = row["origin"]
             let seq: Int64 = row["seq"]
-            if userOnly, origin != "user" {
+            guard var data: String = row["data"] else {
                 throughSeq = seq
                 continue
             }
-            var data: String = row["data"]
             let fits = used + data.count <= limit
             guard fits || items.isEmpty else {
                 isComplete = false
@@ -168,9 +145,7 @@ package extension AgentLearningStore {
 
     /// The kind a queued review still has after the account's switches, or nil when nothing of it remains.
     static func effectiveReviewKind(_ kind: String, account: String, preferences: PreferencesAccess = PreferencesAccess()) -> String? {
-        let memory = kind != "skill" && AgentLearningSettings.memoryReviewEnabled(account, defaults: preferences)
-        let skills = kind != "memory" && AgentLearningSettings.skillReviewEnabled(account, defaults: preferences)
-        return memory && skills ? "combined" : memory ? "memory" : skills ? "skill" : nil
+        kind != "memory" && AgentLearningSettings.skillReviewEnabled(account, defaults: preferences) ? "skill" : nil
     }
 
 }

@@ -4,6 +4,13 @@ import GRDB
 
 extension ChatItemRecord: FetchableRecord, PersistableRecord {
     package static let databaseTableName = "chat_items"
+    package static func legacyMemoryPredicate(dataColumn: String = "data") -> String {
+        """
+        (json_extract(\(dataColumn), '$.type') IN ('tool_call', 'tool_result')
+            AND json_extract(\(dataColumn), '$.name') IS 'memory')
+        """
+    }
+
     package static func conversationPredicate() -> String {
         """
         (\(messagePredicate()) OR (json_extract(data, '$.type') IN ('tool_call', 'tool_result')

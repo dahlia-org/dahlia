@@ -7,8 +7,7 @@ package enum AgentLearningRuntimePolicy {
         guard options.profile == .review else { return true }
         let account = AppAccount.key
         if options.environment["DAHLIA_PI_CURATOR"] == "1" { return SkillCuratorSettings.enabled(account, defaults: defaults) }
-        return AgentLearningSettings.reviewEnabled(account, defaults: defaults)
-            && (options.environment["DAHLIA_PI_MEMORY_ENABLED"] != "1" || AgentLearningSettings.memoryReviewEnabled(account, defaults: defaults))
+        return AgentLearningSettings.skillReviewEnabled(account, defaults: defaults)
     }
 
     /// Pick once from this account's catalog, then persist it. A later chat-model change cannot affect the selection.

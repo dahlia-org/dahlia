@@ -117,7 +117,7 @@ extension AgentLearningEngine {
             .init(
                 mode: .chat, cwd: agentLocator.agentURL(),
                 arguments: ["--no-session", "--system-prompt", ChatPrompts.systemPrompt, "--tools", "skills_list,skill_view,skill_manage"],
-                environment: ["DAHLIA_PI_MEMORY_ENABLED": "0", "DAHLIA_PI_CURATOR": "1", "DAHLIA_PI_CURATOR_SETTINGS": settings],
+                environment: ["DAHLIA_PI_CURATOR": "1", "DAHLIA_PI_CURATOR_SETTINGS": settings],
                 profile: .review
             )
         ) { [weak self] method, payload in

@@ -89,7 +89,7 @@ import Foundation
             #expect(!launch.arguments.contains { $0.contains("島内") })
             let reviewArguments = try #require(await fixture.chat.sessions[thread.id]?.reviewArguments)
             #expect(!reviewArguments.contains { $0.contains("# About the user") || $0.contains("島内") || $0.contains("dahlia-prompts-") })
-            let snapshot = AgentLearningEngine.ReviewSnapshot(conversation: "Hello", arguments: reviewArguments, environment: [:], memoryPrompt: nil)
+            let snapshot = AgentLearningEngine.ReviewSnapshot(conversation: "Hello", arguments: reviewArguments, environment: [:])
             let encoded = try String(decoding: JSONEncoder().encode(snapshot), as: UTF8.self)
             #expect(!encoded.contains("# About the user") && !encoded.contains("島内") && !encoded.contains("dahlia-prompts-"))
             #expect(await fixture.chatTransport.command("prompt")["message"]?.stringValue == "Hello")

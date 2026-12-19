@@ -1048,7 +1048,7 @@ import Synchronization
             #expect(launch.arguments.contains("--session-id"))
             #expect(launch.arguments
                 .contains(
-                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
+                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,thread_list,thread_search,thread_read,"
                         + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,"
                         + "settings_search,settings_set,settings_open,\(calendarTools)mcp__dahlia__*,list_mcp_resources,read_mcp_resource,"
                         + "list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"
@@ -1552,7 +1552,7 @@ import Synchronization
             let withGmail = try #require(pi.launches.all.last { $0.mode == .chat })
             #expect(withGmail.arguments
                 .contains(
-                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,memory,thread_list,thread_search,thread_read,"
+                    "read,ls,write,edit,bash,skills_list,skill_view,skill_manage,skill_optimize,thread_list,thread_search,thread_read,"
                         + "thread_launch,delegate_task,task_status,task_cancel,thread_send,thread_wait,thread_interrupt,thread_update,"
                         + "settings_search,settings_set,settings_open,\(calendarTools)mcp__dahlia__*,mcp__gmail__*,mcp__notion__*,"
                         + "list_mcp_resources,read_mcp_resource,list_mcp_events,subscribe_mcp_events,read_mcp_events,unsubscribe_mcp_events"

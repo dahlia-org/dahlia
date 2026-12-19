@@ -207,29 +207,22 @@ Show all opens the Projects page.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
-## Memory
+## Agent memory
 
-- Settings → Memory / メモリー holds what every chat and agent uses: who the user is and shared notes. Each agent also
-  keeps its own memory, what it learned in its role, under Memory / メモリー in its right-panel settings, below SOUL.md.
-  Other chats do not use an agent's memory automatically. Both pages list, add, edit, delete, and undo changes.
-- Identical entries saved by older versions stay intact. Edit or delete the selected entry from the list to correct
-  them; other entries remain usable. An undo that would recreate a duplicate is refused.
-- Tell any chat or agent "覚えておいて" (remember this). An agent decides where it belongs and says where it applies; say
-  "ほかのチャットでも" (for every chat), "このエージェントだけにして" (only for this agent), or "今のは忘れて" (forget that)
-  to correct it. A correction made in either page reaches open conversations from their next message, including after
-  the same Pi session is reloaded.
-- Only the user's own messages change the shared memory. Runs the user did not start (an agent's event notices, the
-  tasks it launches, the helpers it delegates to) never do, and the memory review reads only the user's runs. An agent
-  changes its own memory without asking, and the user can undo it from its history.
-- Turning off Use memory / メモリーを使う stops every chat and agent from using or updating memory; saved entries stay.
-  Automatic memory corrections are supplied only to model requests, so resuming the same conversation with memory off
-  does not replay them from its history. Updates to SOUL.md remain part of the conversation independently.
-  Deleting an agent deletes its memory, not the shared memory.
+- Each agent has its own MEMORY.md. Chat can read it but cannot save or erase notes on request.
+  For immediate changes, edit MEMORY.md below SOUL.md in the agent’s settings. Keep the title and the Facts,
+  Preferences and Commitments headings in order, within 8,000 Unicode scalars. Dreaming can update single-line
+  `- ` bullets. Free-form text is for manual editing.
+  Delegated helpers receive a read-only copy. Ordinary chats and launched tasks do not receive it.
+- Settings → Memory / メモリー controls use of these files and Dreaming separately. Turning memory off keeps files.
+- At 04:00 local time or later when idle, Dreaming sends that agent’s recent user-initiated dialogue and current notes
+  to the selected model to consolidate durable changes. It skips recording, paused agents and transcript-sharing threads.
+  It uses a separate tool-free session and leaves the live conversation intact. Use /clear for a fresh Pi session.
+  Editing notes does not erase prior conversations or summaries.
 
-## Memory and skill reviews
+## Skill reviews
 
-- Memory and skill reviews track their progress separately for the app account. Each snapshot reads the conversation
-  after that kind's last completed review, oldest first, up to 100,000 characters; an oversized item is truncated.
+- Each snapshot reads the conversation after its last completed review, oldest first, up to 100,000 characters.
 - If a snapshot leaves more items, the next user run can queue the continuation. A pending or running review of the
   same kind defers another review. Recording pauses background reviews; interrupted or cancelled ranges are read
   again by a later review.
@@ -535,7 +528,7 @@ and the agent learns of a change at its next turn. Editing SOUL.md does not chan
 | MCP resources | Registered servers | None | None |
 | Web search | When Web Access is installed | None | None |
 | Skills | Use, create, edit | None | Only the intake procedure |
-| Memory | Shared memory: read; write in your own messages (when on) | Its own memory: read and write. Shared memory: read; write in your own messages | None |
+| Memory | None | Its own MEMORY.md only | None |
 | Thread tools | Chat: launch, delegate, manage. Workers: read only during handed-off work | Launch, delegate, manage (as tasks) | None |
 | Writes to other services | Follow the approval mode | Never | Never |
 

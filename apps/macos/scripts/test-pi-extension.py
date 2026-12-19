@@ -419,7 +419,7 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
             database.execute("CREATE TABLE debug (value TEXT)")
             database.execute("INSERT INTO debug VALUES ('SQLITE_MARKER')")
         (root / "workspace/inside.txt").write_text("INSIDE_MARKER")
-        for protected in ("SOUL.md", "AGENTS.md", "agent.json"):
+        for protected in ("SOUL.md", "MEMORY.md", "AGENTS.md", "agent.json"):
             (root / "workspace" / protected).write_text("PROTECTED_MARKER")
         (root / "workspace/pixel.png").write_bytes(base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
@@ -503,7 +503,7 @@ def run(pi, mode, script, arguments, environment, approval="accept", approval_mo
                 classifier = {"model": "system.ai.openjev-qwen35-4b", "provider": "databricks",
                               "endpoint": f"http://127.0.0.1:{server.server_port}/systemone"} if triage else None
                 answers = {"token": "synthetic-token", "approvalMode": approval_mode, "reviewModel": "", "reviewTriage": classifier, "approvalCheck": True, "approval": approval}
-                answers["context_update"] = None
+                answers["context_update"] = {"textOnly": False} if environment.get("DAHLIA_PI_PROFILE") == "bot" else None
                 answers.update(bridge_answers or {})
                 send({"type": "extension_ui_response", "id": record["id"], "value": json.dumps(answers[method])})
             elif record.get("type") == "tool_execution_end":
@@ -919,6 +919,20 @@ for line in sys.stdin:
         print(f"PASS: agent event subscriptions cancel on {'Stop' if stopped else 'turn completion'} with the session open; next turn resubscribes")
 
 
+def memory_regression(pi):
+    for profile in ("interactive", "bot"):
+        requests, _, calls, _ = run(pi, "chat", [{"tool": "memory", "args": {}}, {"text": "done"}],
+                                    ["--no-session", "--tools", "read,ls"], {"DAHLIA_PI_PROFILE": profile})
+        assert all(tool["name"] != "memory" for tool in requests[0]["body"].get("tools", []))
+        assert not any(method == "memory" for method, _ in calls), calls
+    _, results, _, _ = run(pi, "chat", [
+        {"tool": "write", "args": {"path": "MEMORY.md", "content": "CHANGED"}},
+        {"tool": "edit", "args": {"path": "MEMORY.md", "edits": [{"oldText": "PROTECTED_MARKER", "newText": "CHANGED"}]}},
+        {"text": "done"}], ["--no-session", "--tools", "write,edit"], {"DAHLIA_PI_PROFILE": "bot"}, approval_mode="fullAccess")
+    assert len(results) == 2 and all("MEMORY.md is read-only" in value for value in results), results
+    print("PASS: chat has no memory tool and agent file operations cannot edit MEMORY.md")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pi", default="pi")
@@ -1005,7 +1019,7 @@ def main():
         def chat(*steps, **options):
             profile = options.pop("profile", "interactive")
             names = options.pop("tool_names", CHAT_ARGUMENTS[-1])
-            isolated = dict(environment, DAHLIA_PI_PROFILE=profile, DAHLIA_PI_MEMORY_ENABLED="1")
+            isolated = dict(environment, DAHLIA_PI_PROFILE=profile)
             web_access = options.pop("web_access", None)
             return run(pi, "chat", [*steps, {"text": "done"}], [*CHAT_ARGUMENTS[:-2], "--tools", names], isolated,
                        web_access=web_access, **options)
@@ -1016,15 +1030,14 @@ def main():
                                               profile=profile, approval_mode="fullAccess")
             assert "FORBIDDEN" not in results[0] and ("unavailable" in results[0] or "can only read" in results[0]), results
             assert not any(method == "approval" for method, _ in bridge_calls), bridge_calls
-        _, results, bridge_calls, _ = chat({"tool": "memory", "args": {"target": "user", "operations": [{"action": "add", "content": "User prefers Japanese"}]}},
-                                          tool_names="memory", bridge_answers={"memory": {"success": True}})
-        assert any(method == "memory" for method, _ in bridge_calls), (results, bridge_calls)
+        memory_regression(pi)
 
         # Budget exhaustion must abort Pi; throwing from a hook alone is logged and ignored by Pi.
-        memory_call = {"tool": "memory", "args": {"target": "user", "operations": [{"action": "add", "content": "Synthetic fact"}]}}
-        requests, _, _, _ = chat(*([memory_call] * 18), profile="review", tool_names="memory", bridge_answers={"memory": {"success": True}})
+        skill_call = {"tool": "skills_list", "args": {}}
+        review = {"profile": "review", "tool_names": "skills_list", "bridge_answers": {"skills_list": {"success": True}}}
+        requests, _, _, _ = chat(*([skill_call] * 18), **review)
         assert len(requests) == 16, len(requests)
-        requests, _, _, _ = chat(dict(memory_call, input_tokens=75000), profile="review", tool_names="memory", bridge_answers={"memory": {"success": True}})
+        requests, _, _, _ = chat(dict(skill_call, input_tokens=75000), **review)
         assert len(requests) == 1, len(requests)
 
         requests, results, _, _ = chat({"tool": "read", "args": {"path": "inside.txt"}})

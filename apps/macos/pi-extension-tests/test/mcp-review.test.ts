@@ -368,3 +368,15 @@ test("denial recovery only suggests direct action for tools with a manual path",
   assert.doesNotMatch(reviewDenial(denied, "schedule"), /do it themselves/);
   assert.match(reviewDenial(denied, "schedule"), /Always ask.*ask again/);
 });
+
+test("approval history omits legacy memory tool payloads but keeps unrelated calls", () => {
+  const branch = reviewBranch([
+    { type: "message", message: { role: "assistant", content: [
+      { type: "toolCall", name: "memory", arguments: { text: "private" } },
+      { type: "toolCall", name: "read", arguments: { path: "keep" } },
+    ] } },
+    { type: "message", message: { role: "toolResult", toolName: "memory", content: "private", details: "private" } },
+  ]);
+  assert.doesNotMatch(JSON.stringify(branch), /private/);
+  assert.match(JSON.stringify(branch), /keep/);
+});

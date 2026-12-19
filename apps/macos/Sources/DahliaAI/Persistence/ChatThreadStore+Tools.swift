@@ -147,14 +147,16 @@ package extension ChatThreadStore {
     func readForTool(threadID: String, arguments: [String: JSONValue]) throws -> JSONValue {
         let limit = min(max(arguments["limit"]?.intValue ?? 30, 1), 100)
         let maximumCharacters = min(max(arguments["max_characters"]?.intValue ?? 4000, 1), 8000)
-        let activity = arguments["view"]?.stringValue == "activity"
+        let predicate = arguments["view"]?.stringValue == "activity"
+            ? "NOT " + ChatItemRecord.legacyMemoryPredicate()
+            : "json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant')"
         let item = arguments["item_cursor"]?.stringValue.flatMap(Int64.init)
         let offset = item == nil ? 0 : max(arguments["text_offset"]?.intValue ?? 0, 0)
         let after = item.map { $0 - 1 } ?? arguments["cursor"]?.stringValue.flatMap(Int64.init) ?? -1
         return try dbQueue.read { db in
             let rows = try ChatItemRecord.fetchAll(db, sql: """
             SELECT * FROM chat_items WHERE threadID = ? AND seq > ? AND (? IS NULL OR seq = ?)
-                \(activity ? "" : "AND json_extract(data, '$.type') = 'message' AND json_extract(data, '$.role') IN ('user', 'assistant')")
+                AND \(predicate)
             ORDER BY seq LIMIT ?
             """, arguments: [threadID, after, item, item, limit + 1])
             var complete = item == nil

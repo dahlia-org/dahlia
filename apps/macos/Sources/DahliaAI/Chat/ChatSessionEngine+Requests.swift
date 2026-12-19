@@ -410,9 +410,6 @@ package extension ChatSessionEngine {
                     model: model, effort: run.effort, runID: run.id
                 )
             }
-            if run.origin == "user" {
-                try learningCount(thread: run.threadID, column: "memoryTurns")
-            }
         }
     }
 

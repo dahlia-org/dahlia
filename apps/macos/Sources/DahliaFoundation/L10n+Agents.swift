@@ -46,9 +46,6 @@ public extension L10n {
     static var agentReviewModelSelect: String { String(localized: "settings.agents.optimization.agentReviewModelSelect", bundle: bundle) }
     static var agentReviewModelHelp: String { String(localized: "settings.agents.optimization.agentReviewModelHelp", bundle: bundle) }
     static var agentReviewEffort: String { String(localized: "settings.agents.optimization.agentReviewEffort", bundle: bundle) }
-    static func agentMemoryReviewEvery(_ count: Int) -> String {
-        String(format: String(localized: "settings.agents.optimization.agentMemoryReviewEvery", bundle: bundle), locale: .current, count)
-    }
 
     static func agentSkillReviewEvery(_ count: Int) -> String {
         String(format: String(localized: "settings.agents.optimization.agentSkillReviewEvery", bundle: bundle), locale: .current, count)

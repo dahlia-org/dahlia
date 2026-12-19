@@ -7,44 +7,30 @@ import Observation
 @MainActor
 @Observable
 package final class AgentLearningSettingsModel {
-    package var memories: [AgentMemoryRecord] = []
     package var changes: [AgentLearningChangeRecord] = []
     package var changePreviews: [UUID: (before: String?, after: String?)] = [:]
     package var error: String?
     package var isBusy = false
-    /// The agent whose own notes this shows, in its panel; nil for Settings, the memory every chat shares.
-    package let agentID: String?
-
     private let service: ChatSessionEngine
 
-    package init(agentID: String? = nil, service: ChatSessionEngine) {
+    package init(service: ChatSessionEngine) {
         self.service = service
-        self.agentID = agentID
-    }
-
-    /// The tool target an entry of this model is changed through.
-    package func store(_ target: String) -> String {
-        agentID == nil ? target : "agent"
     }
 
     package func refresh() async {
         do {
             let memory = try await self.service.memoryService()
             let key = AppAccount.key
-            let agentID = agentID
-            let loaded = try await Self.readMemory(memory, account: key, agentID: agentID)
-            memories = loaded.0
-            changes = loaded.1
-            changePreviews = loaded.2
+            let loaded = try await Self.readChanges(memory, account: key)
+            changes = loaded.0
+            changePreviews = loaded.1
         } catch { self.error = error.localizedDescription }
     }
 
     package nonisolated static func preview(_ value: String, kind: String) -> String {
         let text: String
         var truncated = false
-        if kind == "memory", let entry = try? JSONDecoder().decode(AgentMemoryRecord.self, from: Data(value.utf8)) {
-            text = entry.content
-        } else if kind == "skill", let snapshot = try? JSONDecoder().decode(AgentSkillSnapshot.self, from: Data(value.utf8)) {
+        if kind == "skill", let snapshot = try? JSONDecoder().decode(AgentSkillSnapshot.self, from: Data(value.utf8)) {
             let files = snapshot.files.mapValues { data in
                 String(data: data, encoding: .utf8) ?? "(\(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)))"
             }
@@ -63,34 +49,6 @@ package final class AgentLearningSettingsModel {
         return truncated || text.count > 12000 ? String(text.prefix(12000)) + "\n…\n" + L10n.agentLearningPreviewLimit : text
     }
 
-    package func saveMemory(target: String, content: String, replacing entry: AgentMemoryRecord?) async {
-        await perform {
-            let operation: JSONValue = entry
-                .map { .object(["action": .string("patch"), "old_text": .string($0.content), "content": .string(content)]) } ?? .object([
-                    "action": .string("add"),
-                    "content": .string(content),
-                ])
-            let service = try await self.service.memoryService()
-            let key = AppAccount.key
-            let agentID = agentID
-            let store = store(target)
-            let result = try await Self.applyMemory(service, account: key, agentID: agentID, store: store, operation: operation, entry: entry)
-            if result
-                .objectValue?["success"] ==
-                .bool(false) { throw AgentLearningText.failure(result.objectValue?["error"]?.stringValue ?? "Memory update failed.") }
-        }
-    }
-
-    package func remove(_ entries: [AgentMemoryRecord]) async {
-        await perform {
-            let service = try await self.service.memoryService()
-            let key = AppAccount.key
-            let agentID = agentID
-            let stores = ["user", "memory"].map { (target: $0, store: store($0)) }
-            try await Self.removeMemories(service, account: key, agentID: agentID, stores: stores, entries: entries)
-        }
-    }
-
     package func resolve(_ change: AgentLearningChangeRecord, action: String) async {
         await perform {
             if change.kind == "skill" {
@@ -101,10 +59,6 @@ package final class AgentLearningSettingsModel {
                 } else {
                     try await service.resolveProposal(id: change.id, account: AppAccount.key, root: root, approve: action == "approve")
                 }
-            } else {
-                let service = try await self.service.memoryService()
-                let account = AppAccount.key
-                try await Self.resolveMemory(service, changeID: change.id, account: account, action: action)
             }
         }
     }
@@ -121,74 +75,15 @@ package final class AgentLearningSettingsModel {
     }
 
     @concurrent
-    private nonisolated static func readMemory(_ memory: AgentMemoryService, account key: String, agentID: String?) async throws
-        -> ([AgentMemoryRecord], [AgentLearningChangeRecord], [UUID: (before: String?, after: String?)]) {
-        let changes = try memory.changes(account: key, agent: agentID)
+    private nonisolated static func readChanges(_ memory: AgentMemoryService, account key: String) async throws
+        -> ([AgentLearningChangeRecord], [UUID: (before: String?, after: String?)]) {
+        let changes = try memory.changes(account: key)
         let previews = Dictionary(uniqueKeysWithValues: changes.map { change in
             (change.id, (
                 before: change.before.map { Self.preview($0, kind: change.kind) },
                 after: change.after.map { Self.preview($0, kind: change.kind) }
             ))
         })
-        return try (memory.entries(account: key, agent: agentID), changes, previews)
-
+        return (changes, previews)
     }
-
-    @concurrent
-    private nonisolated static func applyMemory(
-        _ service: AgentMemoryService,
-        account key: String,
-        agentID: String?,
-        store: String,
-        operation: JSONValue,
-        entry: AgentMemoryRecord?
-    ) async throws -> JSONValue {
-        try service.execute(
-            .object(["target": .string(store), "operations": .array([operation])]),
-            account: key,
-            thread: nil,
-            createdBy: "user",
-            agent: agentID,
-            selected: entry.map { [$0] } ?? []
-        )
-
-    }
-
-    @concurrent
-    private nonisolated static func removeMemories(
-        _ service: AgentMemoryService,
-        account key: String,
-        agentID: String?,
-        stores: [(target: String, store: String)],
-        entries: [AgentMemoryRecord]
-    ) async throws {
-        for (target, store) in stores {
-            let selected = entries.filter { $0.target == target }
-            let operations = selected.map { JSONValue.object([
-                "action": .string("remove"),
-                "old_text": .string($0.content),
-            ])
-            }
-            guard !operations.isEmpty else { continue }
-            let result = try service.execute(
-                .object(["target": .string(store), "operations": .array(operations)]),
-                account: key,
-                thread: nil,
-                createdBy: "user",
-                agent: agentID,
-                selected: selected
-            )
-            if result
-                .objectValue?["success"] ==
-                .bool(false) { throw AgentLearningText.failure(result.objectValue?["error"]?.stringValue ?? "Memory update failed.") }
-        }
-
-    }
-
-    @concurrent
-    private nonisolated static func resolveMemory(_ service: AgentMemoryService, changeID: UUID, account: String, action: String) async throws {
-        try service.resolve(id: changeID, account: account, action: action)
-
-    }
-
 }

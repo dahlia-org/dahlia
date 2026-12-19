@@ -912,8 +912,8 @@
 "help.howItWorks.modes.map.body" = "Intake only reads new items and turns them into events, and the agent reads them and routes the work; neither writes to other services. Workers do the actual work with the same core capabilities as chat. Chat uses its chosen approval mode. The agent's Workers setting limits how permissive a task can be; a stricter mode chosen in the task thread still applies. While handling handed-off work, a worker can only read threads; it cannot create children or manage other threads. A subagent that a chat creates with delegate_task has the same thread-tool limits, and its approval mode cannot be more permissive than its parent's. An agent's schedule only puts an event in its inbox at each time; it touches neither other services nor Dahlia's data.";
 "help.howItWorks.modes.matrix.title" = "What each can use";
 "help.howItWorks.modes.row.chat" = "Chat and workers";
-"help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed; memory must be on. Writes follow the approval mode. Workers only read threads";
-"help.howItWorks.modes.row.agentCaption" = "Reads meetings and calendar events; can draw a meeting’s Canvas. Keeps its own memory, and changes the shared memory only from your messages. Files only in its home, no commands. Hands work to workers as tasks";
+"help.howItWorks.modes.row.chatCaption" = "Shared work tools. Web search needs Web Access installed. Writes follow the approval mode. Workers only read threads.";
+"help.howItWorks.modes.row.agentCaption" = "Reads meetings and calendar events, updates Canvas and keeps its own MEMORY.md. Files stay in its home. Delegates tasks to workers.";
 "help.howItWorks.modes.row.intakeCaption" = "Runs per source while the app is open. Reads its one source and uses only the intake procedure";
 "help.howItWorks.modes.column.agent" = "Agent";
 "help.howItWorks.modes.column.intake" = "Intake";
@@ -929,7 +929,7 @@
 "help.howItWorks.modes.access.partial" = "In part";
 "help.howItWorks.modes.access.none" = "No";
 "help.howItWorks.modes.other.title" = "Other AI work";
-"help.howItWorks.modes.other.body" = "Summaries and image analysis use only the material they are given, such as the transcript, notes, and screenshots, with no tools, MCPs, or skills. The review after a conversation only tidies memory and skills.";
+"help.howItWorks.modes.other.body" = "Summaries and image analysis use only the supplied material. Skill reviews run after conversations. Dreaming organizes each agent’s memory at 4 AM.";
 "help.howItWorks.modes.note" = "An agent's SOUL.md decides what it does. While you record, automatic agent runs and intake do not start. Tasks an agent hands off still run. You can still send messages in chat or to an agent.";
 "help.howItWorks.mcp.setupTitle" = "How to connect";
 "help.howItWorks.mcp.setupBody" = "Choose your AI app under Dahlia MCP in Settings to see the command or configuration to register. Copy it into the AI app.";
@@ -2033,7 +2033,7 @@
 
 // Pi learning and scheduled tasks
 "settings.agents.learning.agentMemory" = "Memory";
-"settings.agents.learning.agentMemoryEnabled" = "Use memory";
+"settings.agents.learning.agentMemoryEnabled" = "Use agent memory";
 "settings.skills.skillsTabReadOnly" = "Bundled & packages";
 "settings.skills.agentSkillHistory" = "Change history";
 "settings.skills.agentSkillArchived" = "Archived";
@@ -2041,7 +2041,7 @@
 "settings.skills.skillsTabManage" = "My skills";
 "settings.skills.skillsTabCuration" = "Auto optimization";
 "settings.skills.settingsSkillsIntro" = "Skills of the open account and how they are organized and optimized. Saved on this Mac for each account.";
-"settings.memory.settingsMemoryIntro" = "Memory of the open account's AI and its review after conversations. Saved on this Mac for each account.";
+"settings.memory.settingsMemoryIntro" = "Each agent keeps its own MEMORY.md. Edit it in the agent’s settings below SOUL.md.";
 "settings.profile" = "Profile";
 "settings.profile.intro" = "Your profile for AI. It is passed as written to AI chat, agents, and summaries generated on this Mac.";
 "settings.profile.source" = "Location";
@@ -2072,7 +2072,6 @@
 "settings.agents.optimization.agentReviewModelSelect" = "Select a model";
 "settings.agents.optimization.agentReviewModelHelp" = "A dedicated model and reasoning level for this review. Memory and skill reviews keep separate settings, independent of chat. An available account model is selected and saved initially; you can change it here.";
 "settings.agents.optimization.agentReviewEffort" = "Review reasoning level";
-"settings.agents.optimization.agentMemoryReviewEvery" = "Every %d user messages";
 "settings.agents.optimization.agentSkillReviewEvery" = "Every %d tool-calling responses";
 "settings.agents.optimization.agentOptimizerPrompt" = "Optimize the skill “%@” with skill_optimize. When it finishes, tell me the scores and whether a proposal is waiting for approval.";
 "settings.agents.optimization.agentOptimizerProposed" = "An improved version of %@ is ready. Approve it in the skill's history in Settings → Skills.";
@@ -2091,8 +2090,8 @@
 "settings.agents.optimization.agentCuratorConsolidate" = "Merge overlapping skills with AI";
 "settings.agents.optimization.agentCuratorConsolidateHelp" = "Each pass, AI reads the skills and merges overlapping ones into broader skills. One pass calls the model up to 100 times, which costs usage. You can undo the changes from the change history in My skills.";
 "settings.agents.optimization.agentSkillReviewEnabled" = "Update skills from conversations";
-"settings.agents.optimization.agentMemoryReviewEnabled" = "Organize memory automatically";
-"settings.agents.optimization.agentMemoryReviewHelp" = "Each time a conversation gathers the number of user messages set in Review interval, it reviews that conversation and saves facts about you and your environment to memory. It does not run at fixed times, waits while recording, and does not run while memory is off.";
+"settings.agents.optimization.agentMemoryReviewEnabled" = "Dreaming at 4 AM";
+"settings.agents.optimization.agentMemoryReviewHelp" = "Once daily at 4 AM local time or later when idle, send recent dialogue and MEMORY.md to the selected model to update each agent’s notes. Recording and paused agents take priority.";
 "settings.agents.optimization.agentArchivedSkills" = "Archived skills";
 "settings.agents.optimization.agentSkillRestore" = "Restore";
 "settings.agents.optimization.agentSystemRunsMore" = "Show more";
@@ -2123,28 +2122,16 @@
 "settings.agents.optimization.agentCuratorDays" = "%d days";
 "settings.agents.optimization.agentCuratorAutoSummary" = "Archived: %1$d, unused for a while: %2$d, used again: %3$d";
 "settings.agents.optimization.agentSystemRunReviewSummary" = "%1$@ · %2$d changes";
-"settings.agents.learning.agentLearningDefaultHelp" = "Automatic learning is on by default. Turn skill learning off in Settings → Skills → Auto optimization, and memory review off on this page. Review or undo changes in the My skills tab of Skills and on this page. Memory stays on this Mac, separately for each account.";
-"settings.agents.learning.agentMemoryUser" = "User profile";
-"settings.agents.learning.agentMemoryEnvironment" = "Environment facts";
-"settings.agents.learning.agentMemoryUserExample" = "Example: I prefer concise answers in Japanese, starting with the conclusion.";
-"settings.agents.learning.agentMemoryEnvironmentExample" = "Example: My development environment is macOS. I use pnpm for package management.";
-"settings.agents.learning.agentNotes" = "This agent's memory";
-"settings.agents.learning.agentNotesExample" = "Example: Keep weekly reports to three bullet points.";
-"settings.agents.learning.agentNotesEmpty" = "Nothing yet. What this agent learns while it works appears here.";
-"settings.agents.learning.agentNotesHelp" = "What this agent learned while it works. Other chats don't use it automatically. What you've shared about yourself is in Memory in Settings.";
-"settings.agents.learning.agentNotesOpenSharedMemory" = "Open Memory in Settings";
+"settings.agents.learning.agentLearningDefaultHelp" = "Manage skill learning in Settings → Skills. Turning off agent memory keeps the files on this Mac.";
+"settings.agents.learning.agentNotesHelp" = "Memory is read-only during chat. Edit it here for immediate changes. Dreaming organizes single-line bullets starting with “- ” under Facts, Preferences and Commitments.";
 "settings.agents.learning.agentNotesDisabled" = "Memory is off in Settings, so this agent neither uses nor updates it.";
-"settings.agents.learning.agentMemoryAgentNotesNote" = "What each agent learned while it works is in that agent's settings.";
-"settings.agents.learning.agentMemoryByUser" = "You";
-"settings.agents.learning.agentMemoryByAgent" = "Agent";
-"settings.agents.learning.agentMemoryClear" = "Delete all memory entries";
 "settings.agents.learning.agentLearningApprove" = "Approve";
 "settings.agents.learning.agentLearningDiscard" = "Discard";
 "settings.agents.learning.agentLearningUndo" = "Undo change";
 "settings.agents.learning.agentLearningPending" = "Pending approval";
 "settings.agents.learning.agentLearningApplied" = "Applied";
 "settings.agents.learning.agentLearningClosed" = "Closed";
-"settings.agents.learning.agentLearningUpdated" = "Automatic learning updated memory or skills. Review the changes in Settings → Memory and Settings → Skills.";
+"settings.agents.learning.agentLearningUpdated" = "Automatic learning updated skills. Review them in Settings → Skills.";
 "settings.agents.learning.agentScheduleReadOnly" = "This thread contains scheduled results and is read-only. Start a new chat and reference this thread to discuss a result.";
 "settings.agents.learning.agentSkillLock" = "Lock skill";
 
@@ -2496,3 +2483,5 @@
 "bots.views.failed" = "Unable to start the local app. Check Node.js, the project and the logs.";
 "bots.views.reload" = "Reload views";
 "bots.views.kind" = "View type";
+"bots.notes.invalid" = "Keep # MEMORY.md and the three headings in order. Limit the file to 8,000 characters.";
+"bots.notes.conflict" = "MEMORY.md changed. Copy your edits, cancel and reopen before saving.";

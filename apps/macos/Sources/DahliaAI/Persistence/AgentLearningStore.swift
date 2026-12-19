@@ -67,21 +67,19 @@ package struct AgentLearningStore: Sendable {
         }
     }
 
-    /// Rebuild memory input at the claim boundary, including snapshots queued before user-origin filtering existed.
-    /// The durable item range supplies provenance; text inside an old snapshot is never trusted to supply it.
     package func claimReview(_ candidate: AgentReviewRecord, kind: String) throws -> AgentReviewRecord? {
         try dbQueue.write { db in
             guard var job = try AgentReviewRecord.fetchOne(db, key: candidate.id), job.status == "pending" else { return nil }
-            if kind == "memory" {
-                var snapshot = try JSONDecoder().decode(Self.ReviewSnapshot.self, from: Data(job.snapshot.utf8))
-                let range = try Self.reviewConversation(
-                    threadID: job.threadID, after: Self.reviewedSequence(job.threadID, .memory, db),
-                    through: job.throughSeq, userOnly: true, db: db
-                )
-                snapshot.conversation = range?.conversation ?? ""
-                job.snapshot = try AgentLearningText.json(snapshot)
-                job.throughSeq = range?.throughSeq ?? job.throughSeq
-            }
+            guard kind == "skill" else { return nil }
+            // Older pending jobs can contain the entire shared memory even when memory is off.
+            var snapshot = try JSONDecoder().decode(Self.ReviewSnapshot.self, from: Data(job.snapshot.utf8))
+            let range = try Self.reviewConversation(
+                threadID: job.threadID, after: Self.reviewedSequence(job.threadID, .skill, db),
+                through: job.throughSeq, db: db
+            )
+            snapshot.conversation = range?.conversation ?? ""
+            job.snapshot = try AgentLearningText.json(snapshot)
+            job.throughSeq = range?.throughSeq ?? job.throughSeq
             job.kind = kind
             job.status = "running"
             try job.update(db)

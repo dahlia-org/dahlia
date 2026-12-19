@@ -22,13 +22,12 @@ package actor ChatSessionEngine: ChatServicing {
     /// ID, is told again.
     /// The `SOUL.md` text each agent thread's process last received.
     package var botSoulGiven: [String: String] = [:]
-    /// Immutable launch-time memory. Each turn supplies any current difference without relying on Pi extension state,
-    /// which Pi can recreate when reloading the same session inside this process.
-    package var memoryAtLaunch: [String: String] = [:]
     /// Upstream measures Curator idleness from process start as well as from the latest chat activity.
     package let launchedAt = Date()
     var historyStore: ChatThreadStore?
 
+    var dreamTask: Task<Void, Never>?
+    var nextDreamCheck = Date.distantPast
     var recordingActivityTask: Task<Void, Never>?
 
     package func observeRecordingActivity() {
@@ -49,6 +48,7 @@ package actor ChatSessionEngine: ChatServicing {
 
     func recordingActivityChanged(_ activity: RecordingActivity) async {
         if activity.isActive {
+            dreamTask?.cancel()
             await orchestrator.recordingActivityChanged()
             await closeBotRuns(stop: true)
         }
@@ -60,6 +60,8 @@ package actor ChatSessionEngine: ChatServicing {
         task?.cancel()
         recordingActivityTask = nil
         await task?.value
+        dreamTask?.cancel()
+        await dreamTask?.value
         await orchestrator.stop()
         await learning.stop()
     }
@@ -85,7 +87,7 @@ package actor ChatSessionEngine: ChatServicing {
         learningSkills = skills
         await learning.configure(
             store: store.learning(preferences: preferences),
-            memory: store.memory(validateContent: adapters.validateLearningContent), skills: skills,
+            skills: skills,
             didFinishReview: { [weak self] thread, account, id in
                 await self?.learningReviewFinished(thread: thread, account: account, id: id)
             }
@@ -204,11 +206,9 @@ package actor ChatSessionEngine: ChatServicing {
         var turn: Turn?
         /// The MCP servers chat may call, and those Pi reported as needing sign-in during this process.
         var reviewArguments: [String] = []
-        var reviewMemoryPrompt: String?
         var reviewEnvironment: [String: String] = [:]
         var profile: PiExecutionProfile = .interactive
         var isAgentThread = false
-        var memoryEnabled = true
         var omnigentConnectionID: UUID?
         var mcpServers: Set<String> = []
         var mcpServersNeedingSignIn: [String] = []
@@ -338,7 +338,7 @@ package actor ChatSessionEngine: ChatServicing {
         learning = AgentLearningEngine(
             runtime: adapters.learning, agentLocator: agentLocator,
             store: historyStore.map { $0.learning(preferences: runtime.preferences) },
-            memory: historyStore.map { $0.memory(validateContent: adapters.validateLearningContent) }, skills: skills,
+            skills: skills,
             activity: interactiveActivity
         )
         self.workingDirectory = workingDirectory

@@ -281,7 +281,7 @@ package actor AgentOrchestrator {
                 ] + Self.intakeModelArguments(agent.settings.intakeChoice),
                 // The only server intake may call; the extension blocks the rest and every tool that is not read-only.
                 environment: [
-                    "DAHLIA_PI_MEMORY_ENABLED": "0", "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json([source.server]),
+                    "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json([source.server]),
                     "DAHLIA_PI_INTAKE_SERVICE": source.service,
                     "DAHLIA_PI_MCP_CONFIG": AgentLearningText.json(servers.filter { $0.key == source.server }),
                 ],

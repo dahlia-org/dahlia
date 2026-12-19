@@ -4,7 +4,7 @@ import Foundation
 
 package extension ChatSessionEngine {
     static let learningToolMethods = [
-        "context_update", "memory", "skills_list", "skill_view", "skill_manage", "optimizerInput",
+        "context_update", "skills_list", "skill_view", "skill_manage", "optimizerInput",
     ]
 
     func enqueueLearningReview(_ run: ChatRunRecord, account: String) {
@@ -25,7 +25,7 @@ package extension ChatSessionEngine {
     }
 
     func memoryService() throws -> AgentMemoryService {
-        try history().memory(validateContent: adapters.validateLearningContent)
+        try history().memory
     }
 
     func skillService() throws -> AgentSkillService {
@@ -47,16 +47,15 @@ package extension ChatSessionEngine {
         let account = AppAccount.key
         if method == "context_update" { return turnContextUpdate(threadID: threadID, processID: processID) }
         guard session.profile.allows(method) else { throw AgentLearningText.failure("Tool unavailable for this execution profile.") }
-        let agentID = session.profile == .bot ? agent(currentThread: threadID)?.id : nil
         return try await learning.tool(
-            method, payload: payload, profile: session.profile, run: turn.run,
-            authorization: turn.authorization, agentID: agentID, account: account, analysisSkill: session.analysisSkill
+            method, payload: payload, run: turn.run,
+            authorization: turn.authorization, account: account, analysisSkill: session.analysisSkill
         )
     }
 
     func learningCount(thread: String, column: String) throws {
-        // Dahlia Bot's threads read mail and other external text, so they never feed memory or skill reviews.
-        guard ["memoryTurns", "skillIterations"].contains(column), !isBotThread(thread) else { return }
+        // Agent threads can contain external mail, so they never feed skill reviews.
+        guard column == "skillIterations", !isBotThread(thread) else { return }
         try history().countLearningIteration(thread: thread, column: column)
     }
 
@@ -65,14 +64,25 @@ package extension ChatSessionEngine {
         let session = sessions[run.threadID]
         let snapshot = AgentLearningEngine.ReviewSnapshot(
             conversation: "", arguments: session?.reviewArguments ?? [],
-            environment: session?.reviewEnvironment ?? [:], memoryPrompt: session?.reviewMemoryPrompt
+            environment: session?.reviewEnvironment ?? [:]
         )
         try await learning.enqueueReview(run, account: account, launch: snapshot)
+    }
+
+    internal func scheduleDreaming(now: Date = .now) {
+        guard dreamTask == nil, now >= nextDreamCheck, historyStore != nil, AgentDream.isReady(self),
+              let cutoff = AgentDream.cutoff(now: now, calendar: .current) else { return }
+        nextDreamCheck = now.addingTimeInterval(300)
+        dreamTask = Task {
+            defer { dreamTask = nil }
+            do { try await AgentDream.run(chat: self, cutoff: cutoff) } catch { adapters.reportError(error, "agentDreamSchedule") }
+        }
     }
 
     func drainLearningWork() async {
         await scheduleRuns(accountID: AppAccount.key)
         await deliverResults(accountID: AppAccount.key)
         await learning.drainLearningWork()
+        scheduleDreaming()
     }
 }

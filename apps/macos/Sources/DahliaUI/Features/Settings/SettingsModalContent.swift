@@ -7,8 +7,6 @@ package struct SettingsModalContent: View {
 
     package var body: some View {
         switch destination {
-        case let .memory(model, target, content, onSave):
-            AgentMemoryEditor(model: model, target: target, content: content, onClose: onClose, onSave: onSave)
         case let .skillDetail(skill):
             AgentSkillDetailView(skill: skill, onClose: onClose)
         case let .skillEditor(name, onSaved):

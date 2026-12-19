@@ -1,7 +1,10 @@
+import { withoutMemoryPayload } from "./learning-tools.ts";
+
 // Ambient context and other agents' requests cannot confer direct user authorization for MCP mutations.
 export function reviewBranch(branch: any[]): any[] {
   return branch.flatMap((entry) => {
-    if (entry.type !== "message" || entry.message.role !== "user") return [entry];
+    if (entry.type !== "message") return [entry];
+    if (entry.message.role !== "user") return [{ ...entry, message: withoutMemoryPayload(entry.message) }];
     const content = entry.message.content;
     let text = typeof content === "string" ? content : content.filter((part: any) => part.type === "text").map((part: any) => part.text).join("\n");
     const ambient: string[] = [];

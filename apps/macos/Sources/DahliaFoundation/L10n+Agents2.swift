@@ -1,6 +1,8 @@
 import Foundation
 
 public extension L10n {
+    static var agentNotesInvalid: String { String(localized: "bots.notes.invalid", bundle: bundle) }
+    static var agentNotesConflict: String { String(localized: "bots.notes.conflict", bundle: bundle) }
     static var agentBotSoulHelp: String { String(localized: "bots.soulHelp", bundle: bundle) }
     static var agentAnalysisInvalid: String { String(localized: "bots.analysis.invalid", bundle: bundle) }
     static var agentAnalysisConflict: String { String(localized: "bots.analysis.conflict", bundle: bundle) }
@@ -39,20 +41,8 @@ public extension L10n {
     }
 
     static var agentLearningDefaultHelp: String { String(localized: "settings.agents.learning.agentLearningDefaultHelp", bundle: bundle) }
-    static var agentMemoryUser: String { String(localized: "settings.agents.learning.agentMemoryUser", bundle: bundle) }
-    static var agentMemoryEnvironment: String { String(localized: "settings.agents.learning.agentMemoryEnvironment", bundle: bundle) }
-    static var agentMemoryUserExample: String { String(localized: "settings.agents.learning.agentMemoryUserExample", bundle: bundle) }
-    static var agentMemoryEnvironmentExample: String { String(localized: "settings.agents.learning.agentMemoryEnvironmentExample", bundle: bundle) }
-    static var agentNotes: String { String(localized: "settings.agents.learning.agentNotes", bundle: bundle) }
-    static var agentNotesExample: String { String(localized: "settings.agents.learning.agentNotesExample", bundle: bundle) }
-    static var agentNotesEmpty: String { String(localized: "settings.agents.learning.agentNotesEmpty", bundle: bundle) }
     static var agentNotesHelp: String { String(localized: "settings.agents.learning.agentNotesHelp", bundle: bundle) }
-    static var agentNotesOpenSharedMemory: String { String(localized: "settings.agents.learning.agentNotesOpenSharedMemory", bundle: bundle) }
     static var agentNotesDisabled: String { String(localized: "settings.agents.learning.agentNotesDisabled", bundle: bundle) }
-    static var agentMemoryAgentNotesNote: String { String(localized: "settings.agents.learning.agentMemoryAgentNotesNote", bundle: bundle) }
-    static var agentMemoryByUser: String { String(localized: "settings.agents.learning.agentMemoryByUser", bundle: bundle) }
-    static var agentMemoryByAgent: String { String(localized: "settings.agents.learning.agentMemoryByAgent", bundle: bundle) }
-    static var agentMemoryClear: String { String(localized: "settings.agents.learning.agentMemoryClear", bundle: bundle) }
     static var agentLearningApprove: String { String(localized: "settings.agents.learning.agentLearningApprove", bundle: bundle) }
     static var agentLearningDiscard: String { String(localized: "settings.agents.learning.agentLearningDiscard", bundle: bundle) }
     static var agentLearningUndo: String { String(localized: "settings.agents.learning.agentLearningUndo", bundle: bundle) }

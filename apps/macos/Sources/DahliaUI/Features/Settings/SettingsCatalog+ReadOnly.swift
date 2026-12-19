@@ -119,8 +119,8 @@ package extension SettingsCatalog {
         ) { .string(UserProfile.url(defaults: settings.preferences.access).path) },
         Self.readMain(
             "agents.memoryEffort",
-            "Memory review reasoning effort",
-            "Memory review reasoning effort.",
+            "Dreaming reasoning effort",
+            "Dreaming reasoning effort.",
             "Settings → Memory",
             .memory,
             .summary,
@@ -519,7 +519,7 @@ package extension SettingsCatalog {
             )
         ),
         SettingsCatalogDomain(
-            id: "agents.memoryReview", scope: .app, name: "Memory review after conversations", detail: "Memory review after conversations.",
+            id: "agents.memoryReview", scope: .app, name: "Agent Dreaming at 04:00", detail: "Agent Dreaming at 04:00.",
             location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
             rule: .dataFlow, applies: Self.now, title: { L10n.agentMemoryReviewEnabled }, access: .main(
                 read: { .bool(AgentLearningSettings.memoryReviewEnabled(AppAccount.key, defaults: settings.preferences.access)) },
@@ -527,15 +527,7 @@ package extension SettingsCatalog {
             )
         ),
         SettingsCatalogDomain(
-            id: "agents.memoryInterval", scope: .app, name: "Memory review interval", detail: "Memory review interval.",
-            location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
-            rule: .dataFlow, applies: Self.now, title: { L10n.agentMemory }, access: .main(
-                read: { .number(Double(AgentLearningSettings.memoryInterval(AppAccount.key, defaults: settings.preferences.access))) },
-                write: nil
-            )
-        ),
-        SettingsCatalogDomain(
-            id: "agents.memoryModel", scope: .app, name: "Memory review model", detail: "Memory review model.",
+            id: "agents.memoryModel", scope: .app, name: "Dreaming model", detail: "Dreaming model.",
             location: "Settings → Memory", page: .memory, kind: .summary, defaultValue: nil,
             rule: .permission, applies: Self.now, title: { L10n.model }, access: .main(
                 read: { .string(AgentLearningSettings.reviewModel(AppAccount.key, kind: .memory, defaults: settings.preferences.access)) },

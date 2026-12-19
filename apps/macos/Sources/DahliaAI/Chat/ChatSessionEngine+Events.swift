@@ -155,9 +155,6 @@ package extension ChatSessionEngine {
             let steer = turn.pendingSteers.removeFirst()
             try history().confirmSteer(runID: turn.id, finishID: steer.finishID)
             try history().appendItems(threadID: threadID, items: [steer.item], runID: turn.id)
-            if turn.run.origin == "user" {
-                try learningCount(thread: threadID, column: "memoryTurns")
-            }
         }
     }
 

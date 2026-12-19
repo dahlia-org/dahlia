@@ -36,7 +36,7 @@ import DahliaUI
             }
 
             /// Makes the next user run due for the given kinds, then queues it.
-            func enqueue(memory: Bool = true, skill: Bool = false) async throws {
+            func enqueue(memory: Bool = false, skill: Bool = true) async throws {
                 try await store.dbQueue.write { db in
                     try db.execute(
                         sql: "UPDATE chat_threads SET memoryTurns=?, skillIterations=? WHERE id=?",
@@ -67,24 +67,43 @@ import DahliaUI
             }
         }
 
-        @Test func memoryAndSkillKeepTheirOwnPositions() async throws {
+        @Test func modelReadsExcludeLegacyMemoryFromActivityAndSkillReviews() async throws {
+            let fixture = try Fixture()
+            try fixture.say("keep this")
+            try fixture.store.appendItems(threadID: fixture.thread, items: ["tool_call", "tool_result"].map {
+                .object(["type": .string($0), "name": .string("memory"), "arguments": .string("private"), "result": .string("private")])
+            }, runID: fixture.run.id)
+            let activity = try fixture.store.readForTool(threadID: fixture.thread, arguments: ["view": .string("activity")])
+            #expect(activity.objectValue?["items"]?.arrayValue?.count == 1)
+            let direct = try fixture.store.readForTool(threadID: fixture.thread, arguments: [
+                "view": .string("activity"), "item_cursor": .string("2"), "text_offset": .number(1),
+            ])
+            #expect(direct.objectValue?["items"]?.arrayValue?.isEmpty == true)
+            try await fixture.enqueue()
+            let job = try #require(try await fixture.open("skill"))
+            #expect(!job.snapshot.contains("private") && job.throughSeq == 2)
+            try fixture.say("later")
+            try await fixture.store.dbQueue.write { db in
+                try db.execute(sql: """
+                UPDATE agent_reviews SET snapshot=json_set(snapshot,'$.conversation','private','$.memoryPrompt','private') WHERE id=?
+                """, arguments: [job.id])
+            }
+            let claimed = try #require(try await fixture.chat.learning.claimReview(job, kind: "skill"))
+            #expect(claimed.snapshot.contains("keep this"))
+            #expect(!claimed.snapshot.contains("private") && !claimed.snapshot.contains("later"))
+            #expect(claimed.throughSeq == 2)
+        }
+
+        @Test func onlySkillReviewsAreQueued() async throws {
             let fixture = try Fixture()
             try fixture.say("first", "second")
-            try await fixture.enqueue(memory: true)
-            let memory = try #require(try await fixture.open("memory"))
+            try await fixture.enqueue(memory: true, skill: false)
+            #expect(try await fixture.open("memory") == nil)
             #expect(try await fixture.open("skill") == nil)
-            #expect(memory.snapshot.contains("first") && memory.snapshot.contains("second") && memory.throughSeq == 1)
-            try await fixture.chat.learning.finishReview(memory, status: "completed")
-            #expect(try await fixture.position(.memory) == 1)
-            #expect(try await fixture.position(.skill) == -1)
-
-            try fixture.say("third")
             try await fixture.enqueue(memory: true, skill: true)
-            let nextMemory = try #require(try await fixture.open("memory"))
+            #expect(try await fixture.open("memory") == nil)
             let skill = try #require(try await fixture.open("skill"))
-            #expect(!nextMemory.snapshot.contains("first") && nextMemory.snapshot.contains("third"))
-            // The skill review has not read anything yet, so it starts from the beginning.
-            #expect(skill.snapshot.contains("first") && skill.snapshot.contains("third") && skill.throughSeq == 2)
+            #expect(skill.snapshot.contains("first") && skill.snapshot.contains("second") && skill.throughSeq == 1)
         }
 
         @Test(arguments: ["interrupted", "cancelled", "failed"])
@@ -92,13 +111,13 @@ import DahliaUI
             let fixture = try Fixture()
             try fixture.say("first")
             try await fixture.enqueue()
-            let review = try #require(try await fixture.open("memory"))
+            let review = try #require(try await fixture.open("skill"))
             try await fixture.chat.learning.finishReview(review, status: status)
-            #expect(try await fixture.position(.memory) == -1)
+            #expect(try await fixture.position(.skill) == -1)
 
             try fixture.say("second")
             try await fixture.enqueue()
-            let next = try #require(try await fixture.open("memory"))
+            let next = try #require(try await fixture.open("skill"))
             #expect(next.id != review.id && next.snapshot.contains("first") && next.snapshot.contains("second"))
         }
 
@@ -107,14 +126,14 @@ import DahliaUI
             let fixture = try Fixture()
             try fixture.say("first")
             try await fixture.enqueue()
-            let review = try #require(try await fixture.open("memory"))
+            let review = try #require(try await fixture.open("skill"))
             try await fixture.store.dbQueue
                 .write { try $0.execute(sql: "UPDATE agent_reviews SET status=? WHERE id=?", arguments: [status, review.id]) }
             try fixture.say("second")
             try await fixture.enqueue()
             #expect(try await fixture.store.dbQueue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM agent_reviews") } == 1)
             // The count stays due, so the run after this review finishes queues the rest.
-            #expect(try await fixture.counter(.memory) == 10)
+            #expect(try await fixture.counter(.skill) == 10)
         }
 
         @Test func modelErrorFailsAndAbortInterrupts() {
@@ -131,18 +150,18 @@ import DahliaUI
             try fixture.say("poison")
             for attempt in 1 ... AgentLearningStore.reviewFailureLimit {
                 try await fixture.enqueue()
-                let review = try #require(try await fixture.open("memory"), "attempt \(attempt)")
+                let review = try #require(try await fixture.open("skill"), "attempt \(attempt)")
                 #expect(review.snapshot.contains("poison"))
                 try await fixture.chat.learning.finishReview(review, status: "failed")
             }
             try fixture.say("later-item")
             try await fixture.enqueue()
-            let next = try #require(try await fixture.open("memory"))
+            let next = try #require(try await fixture.open("skill"))
             #expect(!next.snapshot.contains("poison") && next.snapshot.contains("later-item"))
-            #expect(try await fixture.position(.memory) == 0)
+            #expect(try await fixture.position(.skill) == 0)
         }
 
-        @Test(arguments: AgentLearningSettings.ReviewKind.allCases)
+        @Test(arguments: [AgentLearningSettings.ReviewKind.skill])
         func growingFailedRangesSkipOnlyItemsWithThreeAttempts(kind: AgentLearningSettings.ReviewKind) async throws {
             let fixture = try Fixture()
             for attempt in 0 ..< AgentLearningStore.reviewFailureLimit {
@@ -171,14 +190,14 @@ import DahliaUI
             let half = String(repeating: "a", count: AgentLearningStore.reviewSnapshotCharacterLimit * 6 / 10)
             try fixture.say(half + "ITEM_ONE", half + "ITEM_TWO")
             try await fixture.enqueue()
-            let review = try #require(try await fixture.open("memory"))
+            let review = try #require(try await fixture.open("skill"))
             #expect(review.snapshot.contains("ITEM_ONE") && !review.snapshot.contains("ITEM_TWO") && review.throughSeq == 0)
-            #expect(try await fixture.counter(.memory) == 10)
+            #expect(try await fixture.counter(.skill) == 10)
             try await fixture.chat.learning.finishReview(review, status: "completed")
             try await fixture.chat.enqueueReview(fixture.run, account: fixture.account)
-            let rest = try #require(try await fixture.open("memory"))
+            let rest = try #require(try await fixture.open("skill"))
             #expect(rest.snapshot.contains("ITEM_TWO") && rest.throughSeq == 1)
-            #expect(try await fixture.counter(.memory) == 0)
+            #expect(try await fixture.counter(.skill) == 0)
         }
 
         @Test func itemLongerThanTheLimitIsCut() throws {

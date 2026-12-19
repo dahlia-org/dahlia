@@ -13,12 +13,6 @@ import DahliaStorage
             try AppDatabaseManager(path: ":memory:").dbQueue
         }
 
-        private func request(_ ops: [[String: JSONValue]], target: String = "user") -> JSONValue {
-            .object(["target": .string(target), "operations": .array(ops.map(JSONValue.object))])
-        }
-
-        private func add(_ content: String) -> [String: JSONValue] { ["action": .string("add"), "content": .string(content)] }
-
         @Test func reviewHistoryFiltersBeforePaginationAndPreservesLegacyRuns() throws {
             let db = try database()
             try db.write { db in
@@ -83,105 +77,6 @@ import DahliaStorage
             }
         }
 
-        @Test func memoryBatchIsAtomicAndFinalBudgetOnly() throws {
-            let service = try AgentMemoryService(dbQueue: database())
-            let full = String(repeating: "a", count: 1375)
-            #expect(try service.execute(request([add(full)]), account: "a", thread: nil).objectValue?["success"] == .bool(true))
-            let failed = try service.execute(
-                request([add("extra"), ["action": .string("remove"), "old_text": .string("absent")]]),
-                account: "a",
-                thread: nil
-            )
-            #expect(failed.objectValue?["success"] == .bool(false))
-            #expect(try service.entries(account: "a").map(\.content) == [full])
-            #expect(try service.execute(request([add("new"), ["action": .string("remove"), "old_text": .string(full)]]), account: "a", thread: nil)
-                .objectValue?["success"] == .bool(true))
-            #expect(try service.entries(account: "a").map(\.content) == ["new"])
-            #expect(try service.entries(account: "b").isEmpty)
-        }
-
-        @Test func unattendedPatchPinsEveryOwnerAndRejectsStaleApproval() throws {
-            let service = try AgentMemoryService(dbQueue: database())
-            _ = try service.execute(request([add("User prefers Japanese")]), account: "a", thread: nil, createdBy: "user")
-            let patch: [String: JSONValue] = ["action": .string("patch"), "old_text": .string("Japanese"), "content": .string("English")]
-            _ = try service.execute(request([patch]), account: "a", thread: nil, review: "review")
-            let pending = try #require(try service.changes(account: "a").first { $0.status == "pending" })
-            #expect(try service.entries(account: "a").first?.content == "User prefers Japanese")
-            _ = try service.execute(
-                request([["action": .string("patch"), "old_text": .string("Japanese"), "content": .string("French")]]),
-                account: "a",
-                thread: nil
-            )
-            #expect(throws: (any Error).self) {
-                try service.resolve(id: pending.id, account: "a", action: "approve")
-            }
-            #expect(try service.entries(account: "a").first?.content == "User prefers French")
-        }
-
-        @Test func approvalUndoAndAmbiguousMatching() throws {
-            let service = try AgentMemoryService(dbQueue: database())
-            _ = try service.execute(request([add("Fact alpha"), add("Fact beta")]), account: "a", thread: nil)
-            #expect(try service.execute(request([["action": .string("remove"), "old_text": .string("Fact")]]), account: "a", thread: nil)
-                .objectValue?["success"] == .bool(false))
-            _ = try service.execute(
-                request([["action": .string("patch"), "old_text": .string("alpha"), "content": .string("gamma")]]),
-                account: "a",
-                thread: nil,
-                review: "r"
-            )
-            let change = try #require(try service.changes(account: "a").first { $0.status == "pending" })
-            try service.resolve(id: change.id, account: "a", action: "approve")
-            #expect(try service.entries(account: "a").contains { $0.content == "Fact gamma" })
-            try service.resolve(id: change.id, account: "a", action: "undo")
-            #expect(try service.entries(account: "a").contains { $0.content == "Fact alpha" })
-        }
-
-        @Test func wholeEntryMemoryMatchWinsAndAmbiguousPatchIsRejected() throws {
-            let service = try AgentMemoryService(dbQueue: database())
-            _ = try service.execute(
-                request([add("test"), add("Longer tests pass"), add("User prefers ‘concise’ answers — always"), add("1000")]),
-                account: "a",
-                thread: nil
-            )
-            let removed = try service.execute(request([["action": .string("remove"), "old_text": .string("test")]]), account: "a", thread: nil)
-            #expect(removed.objectValue?["success"] == .bool(true))
-            let tolerant = try service.execute(
-                request([["action": .string("remove"), "old_text": .string("User prefers 'concise' answers - always")]]),
-                account: "a",
-                thread: nil
-            )
-            #expect(tolerant.objectValue?["success"] == .bool(true))
-            let ambiguous = try service.execute(
-                request([["action": .string("patch"), "old_text": .string("00"), "content": .string("1")]]),
-                account: "a",
-                thread: nil
-            )
-            #expect(ambiguous.objectValue?["success"] == .bool(false))
-            #expect(try service.entries(account: "a").map(\.content) == ["Longer tests pass", "1000"])
-        }
-
-        @Test func failedProposalPersistenceLeavesMemoryIntact() throws {
-            let db = try database()
-            let service = AgentMemoryService(dbQueue: db)
-            _ = try service.execute(request([add("User prefers Japanese")]), account: "a", thread: nil)
-            try db.write { db in
-                try db.execute(sql: """
-                CREATE TRIGGER fail_learning_ledger BEFORE INSERT ON agent_learning_changes BEGIN
-                    SELECT RAISE(ABORT, 'synthetic ledger failure');
-                END;
-                """)
-            }
-            let result = try service.execute(
-                request([["action": .string("remove"), "old_text": .string("User prefers Japanese")]]),
-                account: "a",
-                thread: nil,
-                review: "r"
-            )
-            #expect(result.objectValue?["success"] == .bool(false))
-            #expect(try service.entries(account: "a").map(\.content) == ["User prefers Japanese"])
-            #expect(try service.changes(account: "a").allSatisfy { $0.reviewID != "r" })
-        }
-
         @Test func skillChangePreviewIsBoundedAndKeepsItsSavedSource() throws {
             let files = ["SKILL.md": String(repeating: "a", count: 50000), "references/last.md": "More content"].mapValues { Data($0.utf8) }
             let saved = try AgentLearningText.json(AgentSkillSnapshot(files: files, modes: [:]))
@@ -196,18 +91,14 @@ import DahliaStorage
             #expect(!binaryPreview.contains(asset.base64EncodedString()))
         }
 
-        @Test func pendingChangesSurviveRecentHistoryLimitAndRemainResolvable() throws {
+        @Test func pendingSkillChangesSurviveRecentHistoryLimit() throws {
             let db = try database()
             let service = AgentMemoryService(dbQueue: db)
-            _ = try service.execute(request([add("Original preference")]), account: "a", thread: nil)
-            _ = try service.execute(
-                request([["action": .string("patch"), "old_text": .string("Original"), "content": .string("Updated")]]),
-                account: "a",
-                thread: nil,
-                review: "r"
+            let pending = AgentLearningChangeRecord(
+                id: .v7(), accountID: "a", kind: "skill", target: "sample", status: "pending", source: "review", createdAt: .now
             )
-            let pending = try #require(try service.changes(account: "a").first { $0.status == "pending" })
             try db.write { db in
+                try pending.insert(db)
                 for index in 0 ..< 105 {
                     try AgentLearningChangeRecord(
                         id: .v7(),
@@ -233,9 +124,6 @@ import DahliaStorage
             #expect(changes.count == 101)
             #expect(changes.contains { $0.id == pending.id })
             #expect(changes.allSatisfy { $0.accountID == "a" })
-            try service.resolve(id: pending.id, account: "a", action: "approve")
-            #expect(try service.entries(account: "a").first?.content == "Updated preference")
-            #expect(try service.changes(account: "a").count == 100)
         }
 
         @Test func originalPromptsAndThreatPatternsLoad() throws {
