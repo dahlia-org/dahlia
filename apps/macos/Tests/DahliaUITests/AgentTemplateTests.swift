@@ -54,6 +54,85 @@
 
     @MainActor
     struct AgentTemplateSourceTests {
+        @Test(arguments: ["blank", "template", "edit"])
+        func pendingImportExcludesCompetingPresentation(action: String) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            var finishRead: CheckedContinuation<Void, Never>?
+            let owner = AgentsModel(service: ChatSessionEngine(runtime: runtime.service), readPackage: { _ in
+                await withCheckedContinuation { finishRead = $0 }
+                return AgentTemplate.meetingPrep.package
+            })
+            owner.newAgent()
+            owner.draft?.name = "Original"
+            let original = owner.draft
+            owner.browseTemplates()
+            let importing = Task { await owner.importPackage(runtime.rootURL) }
+            try #require(await pollUntil { finishRead != nil })
+            #expect(owner.isBusy)
+            switch action {
+            case "blank": owner.newAgent()
+            case "template": owner.apply(.meetingFollowUp)
+            default:
+                owner.edit(AgentRecord(
+                    id: "other", name: "Other", directory: "other", avatar: "👋", color: AgentAvatar.defaultColor,
+                    createdAt: .now, updatedAt: .now
+                ))
+            }
+            #expect(owner.draft == nil && owner.templateGallery != nil)
+            owner.cancelEditor()
+            owner.browseTemplates()
+            #expect(owner.draft == nil && owner.templateGallery != nil)
+            finishRead?.resume()
+            await importing.value
+            #expect(!owner.isBusy && owner.draft?.imported == true)
+            owner.cancelEditor()
+            #expect(owner.draft == nil && owner.templateGallery != nil)
+            owner.cancelEditor()
+            #expect(owner.draft == original)
+            owner.newAgent()
+            #expect(owner.draft?.name.isEmpty == true)
+        }
+
+        @Test func previewSummariesDescribeSourceTriggers() {
+            #expect(AgentTemplate.meetingPrep.sourceSummary.contains(L10n.agentCalendarBeforeHours(24)))
+            #expect(AgentTemplate.meetingFollowUp.sourceSummary.contains(L10n.agentMeetingEnd))
+            #expect(!AgentTemplate.meetingFollowUp.sourceSummary.contains(L10n.agentMeetingStart))
+        }
+
+        @Test(arguments: ["ja_JP", "en_US"])
+        func previewsDescribeCustomConditionsAndParsedSchedules(localeID: String) {
+            let locale = Locale(identifier: localeID)
+            let weekly = AgentTemplate.accountAnalyst.scheduleSummary(locale: locale)
+            #expect(weekly.contains(locale.calendar.weekdaySymbols[1]))
+            #expect(!weekly.contains("every monday at 08:00"))
+            var package = AgentTemplate.meetingPrep.package
+            package.definition.sources[0].leadHours = 1.5
+            package.definition.sources[0].dailyAt = "09:30"
+            package.definition.sources[0].options.weeklyAt = "10:45"
+            package.definition.sources[0].options.weekday = 3
+            let originalSchedule = AgentTemplate.accountAnalyst.package.definition.schedules[0]
+            let rules = ["30m", "daily at 09:30", "weekdays at 10:45", "every sunday at 23:15"]
+            package.definition.schedules = rules.enumerated().map { index, rule in
+                var schedule = originalSchedule
+                schedule.id = "schedule-\(index)"
+                schedule.schedule = rule
+                return schedule
+            }
+            let template = AgentTemplate(package: package)
+            let source = template.sourceSummary
+            #expect(source.contains(L10n.agentCalendarBeforeHours(1.5)))
+            #expect(source.contains("09:30") && source.contains("10:45"))
+            let summaries = template.scheduleSummary(locale: locale).components(separatedBy: "\n")
+            #expect(summaries.count == rules.count)
+            #expect(summaries.allSatisfy { !$0.isEmpty })
+            #expect(summaries[0].contains("30"))
+            #expect(summaries[1].contains(L10n.agentPackageScheduleDaily))
+            #expect(summaries[2].contains(L10n.agentPackageScheduleWeekdays))
+            #expect(summaries[3].contains(locale.calendar.weekdaySymbols[0]))
+            #expect(package.definition.schedules.map(\.schedule) == rules)
+        }
+
         @Test func dismissingTemplateCreationReturnsToTheGalleryThenTheOriginalDraft() {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
@@ -70,6 +149,51 @@
             #expect(owner.templateGallery != nil && owner.draft == nil && owner.error == nil)
             owner.cancelEditor()
             #expect(owner.templateGallery == nil && owner.draft == original)
+        }
+
+        @Test(arguments: [false, true])
+        func cancellingImportRestoresThePreviousEditorAndGallery(fromGallery: Bool) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dataStore) }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            let owner = AgentsModel(service: service)
+            owner.newAgent()
+            owner.draft?.name = "My draft"
+            owner.draft?.soul = "Instructions I have not saved"
+            owner.draft?.language = "japanese"
+            let original = owner.draft
+            if fromGallery { owner.browseTemplates() }
+            let file = runtime.rootURL.appending(path: "import.tar.gz")
+            let package = AgentTemplate.meetingPrep.package
+            try await Task.detached {
+                try FileManager.default.createDirectory(at: runtime.rootURL, withIntermediateDirectories: true)
+                try package.write(to: file)
+            }.value
+            await owner.importPackage(file)
+            #expect(owner.draft?.imported == true)
+            owner.cancelEditor()
+            if fromGallery {
+                #expect(owner.templateGallery != nil && owner.draft == nil)
+                owner.cancelEditor()
+            }
+            #expect(owner.draft == original && owner.templateGallery == nil)
+            await owner.importPackage(runtime.rootURL.appending(path: "missing.tar.gz"))
+            #expect(owner.draft == original)
+            await owner.importPackage(file)
+            await owner.importPackage(file)
+            owner.draft?.name = ""
+            #expect(await owner.save() == nil)
+            owner.cancelEditor()
+            #expect(owner.draft == original)
+            #expect(try await service.agentRecords().isEmpty)
+            await owner.importPackage(file)
+            #expect(await owner.save() != nil)
+            owner.cancelEditor()
+            #expect(owner.draft == nil && owner.templateGallery == nil)
         }
 
         @Test func workspaceChoiceReservesTheSharedFolderAndRejectsMissingTargets() async throws {
@@ -123,9 +247,9 @@
             let agent = try #require(await owner.save())
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
-            #expect(await owner.save() == nil)
-            #expect(owner.error == L10n.agentAnalysisConflict)
-            #expect(try await service.agentRecords().count == 1)
+            let second = try #require(await owner.save())
+            #expect(second.id != agent.id && second.directory != agent.directory)
+            #expect(try await service.agentRecords().count == 2)
             let saved = try await service.agent(agent.id)
             let dashboard = try #require(try await service.agentViews(agent.id).first)
             #expect(dashboard.kind == .work && dashboard.path == "Accounts/dashboard.html")

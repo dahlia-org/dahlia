@@ -97,21 +97,31 @@ package struct AgentInboxService: Sendable {
             try AgentSourceRecord.fetchAll(
                 db,
                 sql: "SELECT * FROM agent_event_sources WHERE enabled=1 AND kind='mcp' ORDER BY COALESCE(lastIntakeAt, createdAt), id"
-            )
+            ).filter { try !Self.packageSourceInactive($0, in: db) }
         }.filter { ($0.lastIntakeAt ?? .distantPast).addingTimeInterval(Double($0.intervalMinutes) * 60) <= now }
     }
 
     package func sources() throws -> [AgentSourceRecord] {
-        try dbQueue.read {
+        try dbQueue.read { db in
             try AgentSourceRecord.fetchAll(
-                $0,
+                db,
                 sql: "SELECT * FROM agent_event_sources WHERE agentID=? ORDER BY createdAt, id", arguments: [agentID]
-            )
+            ).map { try Self.effectiveSource($0, in: db) }
         }
     }
 
     package func source(_ id: String) throws -> AgentSourceRecord? {
-        try dbQueue.read { try AgentSourceRecord.fetchOne($0, key: id) }
+        try dbQueue.read { db in
+            try AgentSourceRecord.fetchOne(db, key: id).map { try Self.effectiveSource($0, in: db) }
+        }
+    }
+
+    static func effectiveSource(_ source: AgentSourceRecord, in db: Database) throws -> AgentSourceRecord {
+        try AgentRecord.fetchOne(db, key: source.agentID)?.settings.effectivePackageSource(source) ?? source
+    }
+
+    static func packageSourceInactive(_ source: AgentSourceRecord, in db: Database) throws -> Bool {
+        try AgentRecord.fetchOne(db, key: source.agentID)?.settings.isPackageSourceInactive(source) ?? false
     }
 
     package func hasCalendarSource() throws -> Bool {
@@ -143,6 +153,9 @@ package struct AgentInboxService: Sendable {
         try Self.validateSource(source)
         try dbQueue.write { db in
             var source = source
+            if source.enabled, try Self.packageSourceInactive(source, in: db) {
+                throw Failure(message: L10n.agentPackageSourceInactive)
+            }
             let previous = try AgentSourceRecord.fetchOne(db, key: source.id)
             if let previous {
                 guard previous.agentID == source.agentID, previous.kind == source.kind, previous.server == source.server,
@@ -171,10 +184,7 @@ package struct AgentInboxService: Sendable {
 
     /// Deleting a Source removes the events it recorded and its intake thread.
     package func deleteSource(id: String) throws {
-        try dbQueue.write {
-            try $0.execute(sql: "DELETE FROM chat_threads WHERE id=?", arguments: [id])
-            try $0.execute(sql: "DELETE FROM agent_event_sources WHERE id=?", arguments: [id])
-        }
+        try AgentDirectoryStore(database: dbQueue).deleteSource(id)
     }
 
     package nonisolated static func intakeContext(threadID: String, in db: any ReadDatabase) -> ChatIntakeContext? {

@@ -54,18 +54,22 @@ package enum BackupArchive {
         }
         let manifest = BackupArchiveManifest(metadata: metadata, entries: entries)
         try JSONEncoder().encode(manifest).write(to: directory.appending(path: "manifest.json"), options: .atomic)
-        let archive = try BackupTarArchive(url: destination, writing: true)
-        for path in ["manifest.json"] + paths {
-            let url = directory.appending(path: path)
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            try archive.writeHeader(path: path, size: Int64(size))
-            let input = try FileHandle(forReadingFrom: url)
-            defer { try? input.close() }
-            while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
-                try archive.writeBlob(chunk)
+        do {
+            let archive = try TarGzipArchive(url: destination, writing: true)
+            for path in ["manifest.json"] + paths {
+                let url = directory.appending(path: path)
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                try archive.writeHeader(path: path, size: Int64(size))
+                let input = try FileHandle(forReadingFrom: url)
+                defer { try? input.close() }
+                while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
+                    try archive.writeBlob(chunk)
+                }
             }
+            try archive.close()
+        } catch is TarGzipArchive.Failure {
+            throw BackupServiceError.invalidBackup
         }
-        try archive.close()
         let handle = try FileHandle(forWritingTo: destination)
         defer { try? handle.close() }
         try handle.synchronize()
@@ -98,9 +102,9 @@ package enum BackupArchive {
         return try body(directory, manifest)
     }
 
-    private static func readEntries(from stream: BackupTarArchive, manifest: BackupArchiveManifest, into directory: URL?) throws {
+    private static func readEntries(from stream: TarGzipArchive, manifest: BackupArchiveManifest, into directory: URL?) throws {
         var remaining = Dictionary(uniqueKeysWithValues: manifest.entries.map { ($0.path, $0) })
-        while let header = try stream.readHeader() {
+        while let header = try stream.readFileHeader() {
             let (path, size) = header
             guard let entry = remaining.removeValue(forKey: path), size == entry.size else { throw BackupServiceError.invalidBackup }
             var handle: FileHandle?
@@ -128,8 +132,8 @@ package enum BackupArchive {
         guard remaining.isEmpty else { throw BackupServiceError.invalidBackup }
     }
 
-    private static func readManifest(from stream: BackupTarArchive) throws -> BackupArchiveManifest {
-        guard let header = try stream.readHeader() else { throw BackupServiceError.invalidBackup }
+    private static func readManifest(from stream: TarGzipArchive) throws -> BackupArchiveManifest {
+        guard let header = try stream.readFileHeader() else { throw BackupServiceError.invalidBackup }
         let (path, size) = header
         guard path == "manifest.json", size > 0, size <= manifestLimit else { throw BackupServiceError.invalidBackup }
         let data = try stream.readBlob(count: Int(size))
@@ -149,8 +153,12 @@ package enum BackupArchive {
         return manifest
     }
 
-    private static func withReader<T>(_ url: URL, _ body: (BackupTarArchive) throws -> T) throws -> T {
+    private static func withReader<T>(_ url: URL, _ body: (TarGzipArchive) throws -> T) throws -> T {
         guard try isTarGzip(url) else { throw BackupServiceError.invalidBackup }
-        return try body(BackupTarArchive(url: url))
+        do {
+            return try body(TarGzipArchive(url: url))
+        } catch is TarGzipArchive.Failure {
+            throw BackupServiceError.invalidBackup
+        }
     }
 }

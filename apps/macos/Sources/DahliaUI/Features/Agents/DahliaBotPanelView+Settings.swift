@@ -7,6 +7,7 @@ extension DahliaBotPanelView {
     @ViewBuilder
     var settings: some View {
         let agent = agents.summaries.first { $0.id == model.agentID }?.agent
+        let sourceSettings = agent?.settings
         // As Orca's: the agent's picture and name head its settings, changed where they are shown.
         if let agent {
             Section {
@@ -20,6 +21,32 @@ extension DahliaBotPanelView {
                     } else {
                         Text(L10n.mcpAllWorkspaces)
                     }
+                }
+                AgentPackageExportButton(service: pi.chat, agent: agent).id(agent.id)
+                if let definition = agent.settings.definition {
+                    LabeledContent(L10n.agentTemplates) {
+                        Text(verbatim: definition.id + " · " + definition.version + " · " + (agent.settings.packageOrigin ?? ""))
+                            .textSelection(.enabled)
+                    }
+                    AgentPackageConnectionsView(
+                        connectors: definition.connectors,
+                        connections: Dictionary(
+                            model.connections.map { ($0.value, model.choiceName($0.key)) },
+                            uniquingKeysWith: { first, _ in first }
+                        ),
+                        bindings: agent.settings.connectorBindings,
+                        choose: { key, connection in
+                            Task {
+                                do {
+                                    try await pi.chat.orchestrator.bindPackageConnector(
+                                        agent.id, key: key, connection: connection, expected: agent.settings.connectorBindings[key]
+                                    )
+                                    await agents.refresh()
+                                    await model.refresh()
+                                } catch { model.error = error.localizedDescription }
+                            }
+                        }
+                    )
                 }
                 LabeledContent(L10n.agentWorkingDirectory) {
                     Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).path).textSelection(.enabled)
@@ -40,7 +67,7 @@ extension DahliaBotPanelView {
         }
         // One group, with a row per source.
         Section {
-            ForEach(model.sources) { source in sourceCard(source) }
+            ForEach(model.sources) { source in sourceCard(source, inactive: sourceSettings?.isPackageSourceInactive(source) ?? false) }
             if model.servers.isEmpty { Text(L10n.agentAlwaysOnNoServers).foregroundStyle(.secondary) }
             if let error = model.error, model.draft == nil { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             modelPicker(

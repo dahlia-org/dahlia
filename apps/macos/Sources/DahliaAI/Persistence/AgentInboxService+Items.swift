@@ -154,7 +154,8 @@ package extension AgentInboxService {
     internal static func currentSource(_ id: String, revision: Int, in db: Database) throws -> AgentSourceRecord {
         guard let source = try AgentSourceRecord.fetchOne(db, key: id)
         else { throw Failure(message: "Source not found.") }
-        guard source.kind == "mcp", source.enabled, source.revision == revision else { throw Failure(message: "Source configuration changed.") }
+        guard source.kind == "mcp", source.enabled, source.revision == revision,
+              try !packageSourceInactive(source, in: db) else { throw Failure(message: "Source configuration changed.") }
         return source
     }
 

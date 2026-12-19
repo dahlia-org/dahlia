@@ -6,7 +6,7 @@ package struct AgentTemplateGalleryView: View {
     let model: AgentsModel
 
     @Environment(\.locale) private var locale
-    @State private var selectedID = AgentTemplate.all.first?.id
+    @State private var selectedID: String?
 
     package var body: some View {
         GeometryReader { geometry in
@@ -16,25 +16,35 @@ package struct AgentTemplateGalleryView: View {
                 VStack(spacing: 0) {
                     header
                     Divider()
+                    if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                     HStack(spacing: 0) {
                         ScrollView {
                             VStack(spacing: 2) {
-                                ForEach(AgentTemplate.all) { row($0) }
+                                ForEach(model.templates) { row($0) }
                             }
                             .padding(12)
                         }
                         .frame(width: 340)
                         Divider()
-                        if let template = AgentTemplate.all.first(where: { $0.id == selectedID }) {
+                        if let template = model.templates.first(where: { $0.id == (selectedID ?? model.templates.first?.id) }) {
                             // Rebind the Return shortcut when the selection changes.
                             detail(template).id(template.id)
+                        } else {
+                            ScrollView {
+                                if model.error == nil { ProgressView() }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
                 }
+                .disabled(model.isBusy)
                 .frame(width: min(820, geometry.size.width - 48), height: min(540, geometry.size.height - 48))
                 .dahliaModalSurface()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .task {
+            await model.loadTemplates()
         }
         .transition(.identity)
     }
@@ -46,6 +56,7 @@ package struct AgentTemplateGalleryView: View {
                 .bold()
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
+            AgentPackageImportButton(model: model)
             Button { model.newAgent() } label: {
                 Label(L10n.agentTemplateBlank, systemImage: "plus")
             }
@@ -62,7 +73,7 @@ package struct AgentTemplateGalleryView: View {
     }
 
     private func row(_ template: AgentTemplate) -> some View {
-        let isSelected = template.id == selectedID
+        let isSelected = template.id == (selectedID ?? model.templates.first?.id)
         return Button { selectedID = template.id } label: {
             HStack(spacing: 12) {
                 AgentAvatarView(avatar: template.avatar, color: template.color, size: 40)
@@ -98,10 +109,10 @@ package struct AgentTemplateGalleryView: View {
                 }
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.defaultAction)
-                if template.timer != nil {
+                if !template.timers.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.agentTimers).font(.dahliaSectionHeader).foregroundStyle(.secondary)
-                        Label(L10n.agentAnalysisWeekly, systemImage: "clock")
+                        Label(template.scheduleSummary(locale: locale), systemImage: "clock")
                             .font(.dahliaSecondary.weight(.medium))
                             .dahliaChipSurface()
                     }
@@ -112,6 +123,7 @@ package struct AgentTemplateGalleryView: View {
                         Text(template.sourceSummary)
                     }
                 }
+                AgentPackageConnectionsView(connectors: template.package.definition.connectors, connections: [:], bindings: [:])
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.agentWorkerTools).font(.dahliaSectionHeader).foregroundStyle(.secondary)
                     Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: [], locale: locale))

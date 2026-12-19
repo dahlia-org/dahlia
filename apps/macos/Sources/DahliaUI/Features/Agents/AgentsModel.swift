@@ -22,12 +22,20 @@ package final class AgentsModel {
         /// The preview and creation use the same source and worker settings.
         fileprivate(set) var template: AgentTemplate?
         var workspaceID: UUID?
+        var imported = false
+        var connectorBindings: [String: String] = [:]
     }
 
     struct TemplateGallery {
         let previousDraft: Draft?
     }
 
+    private struct ImportOrigin {
+        let draft: Draft?
+        let gallery: TemplateGallery?
+    }
+
+    private var importOrigin: ImportOrigin?
     package private(set) var summaries: [AgentOrchestrator.AgentSummary] = []
     /// Each agent's open Item count, kept current by `observeOpenItems` rather than the rows' periodic reload.
     package private(set) var openItems: [String: Int] = [:]
@@ -36,17 +44,25 @@ package final class AgentsModel {
     private(set) var templateGallery: TemplateGallery?
     package var pendingDeletion: AgentRecord?
     package var error: String?
+    var templates: [AgentTemplate] = []
+    var packageConnections: [String: String] = [:]
     package private(set) var isBusy = false
     @ObservationIgnored private var identityModels: [String: AgentIdentityModel] = [:]
     private let service: ChatSessionEngine
+    private let readPackage: (URL) async throws -> AgentPackage
 
     private var existingFolders: [String: UUID?] = [:]
     private let workspaceList: () -> [WorkspaceRecord]
     var workspaces: [WorkspaceRecord] { workspaceList() }
 
-    package init(service: ChatSessionEngine, workspaces: @escaping () -> [WorkspaceRecord] = { [] }) {
+    package init(
+        service: ChatSessionEngine,
+        workspaces: @escaping () -> [WorkspaceRecord] = { [] },
+        readPackage: ((URL) async throws -> AgentPackage)? = nil
+    ) {
         workspaceList = workspaces
         self.service = service
+        self.readPackage = readPackage ?? { try await service.readAgentPackage($0) }
     }
 
     package func refresh() async {
@@ -86,6 +102,8 @@ package final class AgentsModel {
     }
 
     package func newAgent() {
+        guard !isBusy else { return }
+        importOrigin = nil
         error = nil
         templateGallery = nil
         draft = Draft()
@@ -99,15 +117,48 @@ package final class AgentsModel {
     }
 
     package func apply(_ template: AgentTemplate) {
-        guard templateGallery != nil, draft == nil else { return }
+        guard !isBusy, templateGallery != nil, draft == nil else { return }
         draft = Draft(
             name: template.name, avatar: template.avatar, color: template.color,
             language: templateGallery?.previousDraft?.language ?? "", template: template,
-            workspaceID: template == .accountAnalyst && workspaces.count == 1 ? workspaces.first?.id : nil
+            workspaceID: template.requiresWorkspace && workspaces.count == 1 ? workspaces.first?.id : nil
         )
     }
 
+    func loadTemplates() async {
+        guard templates.isEmpty else { return }
+        do {
+            templates = try await service.bundledAgentPackages().map { AgentTemplate(package: $0) }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func importPackage(_ url: URL) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let package = try await readPackage(url)
+            let template = AgentTemplate(package: package)
+            if draft?.imported != true { importOrigin = ImportOrigin(draft: draft, gallery: templateGallery) }
+            draft = Draft(
+                name: template.name,
+                avatar: template.avatar,
+                color: template.color,
+                template: template,
+                workspaceID: template.requiresWorkspace && workspaces.count == 1 ? workspaces.first?.id : nil,
+                imported: true
+            )
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
     func loadWorkspaceFolders() async {
+        let connectors = await service.orchestrator.loadBotConnectors().settings
+        packageConnections = Dictionary(uniqueKeysWithValues: connectors.servers.compactMap { server in
+            connectors.connectionID(for: server.name).map { ($0, server.name) }
+        })
         let folders = await service.workspaceFolders()
         guard !Task.isCancelled else { return }
         existingFolders = folders
@@ -119,7 +170,7 @@ package final class AgentsModel {
     }
 
     func workspaceScope(for draft: Draft) -> AgentSettings.WorkspaceScope? {
-        if draft.workspaceID == nil, draft.template != .accountAnalyst { return .all }
+        if draft.workspaceID == nil, draft.template?.requiresWorkspace != true { return .all }
         guard let workspace = workspaces.first(where: { $0.id == draft.workspaceID }) else { return nil }
         let scopes = summaries.compactMap(\.agent.settings.workspaceScope)
         let folder = scopes.first { $0.workspaceID == workspace.id }?.workspaceFolder
@@ -128,14 +179,18 @@ package final class AgentsModel {
                 for: workspace.name,
                 taken: Set(scopes.map(\.workspaceFolder) + [AgentSettings.WorkspaceScope.all.workspaceFolder]).union(existingFolders.keys)
             )
-        return .init(workspaceID: workspace.id, workspaceFolder: folder, analyzesAccounts: draft.template == .accountAnalyst)
+        return .init(workspaceID: workspace.id, workspaceFolder: folder, analyzesAccounts: false)
     }
 
     /// Close just the front card. The gallery keeps the draft it was opened from.
     func cancelEditor() {
         guard !isBusy else { return }
         error = nil
-        if draft != nil {
+        if draft?.imported == true {
+            draft = importOrigin?.draft
+            templateGallery = importOrigin?.gallery
+            importOrigin = nil
+        } else if draft != nil {
             draft = nil
         } else {
             draft = templateGallery?.previousDraft
@@ -144,6 +199,8 @@ package final class AgentsModel {
     }
 
     package func edit(_ agent: AgentRecord) {
+        guard !isBusy else { return }
+        importOrigin = nil
         error = nil
         templateGallery = nil
         draft = Draft(id: agent.id, name: agent.name, avatar: agent.avatar, color: agent.color)
@@ -167,11 +224,13 @@ package final class AgentsModel {
                 created = try await service.orchestrator.createAgent(
                     name: draft.name, avatar: draft.avatar, color: draft.color, soul: draft.template?.soul ?? draft.soul,
                     language: draft.language, workerDeniedTools: draft.template?.workerDeniedTools ?? [],
-                    sources: draft.template?.sources ?? [], timers: draft.template?.timer.map { [$0] } ?? [],
-                    views: draft.template?.views ?? .init(), workspaceScope: scope
+                    sources: draft.template?.sources ?? [], timers: draft.template?.timers ?? [],
+                    workspaceScope: scope, package: draft.template?.package,
+                    connectorBindings: draft.connectorBindings, packageOrigin: draft.imported ? "imported" : "bundled", activate: !draft.imported
                 )
             }
             self.draft = nil
+            importOrigin = nil
             templateGallery = nil
             error = nil
             await refresh()

@@ -109,6 +109,7 @@ package struct AgentEditorView: View {
                 Spacer()
                 // The app's own button styles, in its accent, a little taller here as a dialog's main actions.
                 if isNew, draft.wrappedValue.template == nil {
+                    AgentPackageImportButton(model: model)
                     Button(action: model.browseTemplates) {
                         Label(L10n.agentTemplates, systemImage: "square.grid.2x2").padding(.vertical, 3)
                     }
@@ -122,7 +123,7 @@ package struct AgentEditorView: View {
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.isBusy || (isNew && !foldersLoaded) || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || (draft.wrappedValue.template == .accountAnalyst && model.workspaceScope(for: draft.wrappedValue) == nil))
+                    || (draft.wrappedValue.template?.requiresWorkspace == true && model.workspaceScope(for: draft.wrappedValue) == nil))
             }
         }
         .padding(24)
@@ -146,8 +147,17 @@ package struct AgentEditorView: View {
             .background(DahliaDesign.contentHighlightColor, in: .rect(cornerRadius: 8))
             .accessibilityLabel(L10n.agentBotSoul)
             templateBadges(template)
+            if draft.wrappedValue.imported {
+                Text(L10n.agentPackageImportHint).font(.dahliaSecondary).foregroundStyle(.secondary)
+                AgentPackageContents(package: template.package)
+            }
+            AgentPackageConnectionsView(
+                connectors: template.package.definition.connectors, connections: model.packageConnections,
+                bindings: draft.wrappedValue.connectorBindings,
+                choose: { key, value in model.draft?.connectorBindings[key] = value }
+            )
         }
-        let requiresWorkspace = draft.wrappedValue.template == .accountAnalyst
+        let requiresWorkspace = draft.wrappedValue.template?.requiresWorkspace == true
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
             GridRow {
                 AgentLanguagePicker.label
@@ -176,8 +186,8 @@ package struct AgentEditorView: View {
             if !template.sources.isEmpty {
                 badge(L10n.agentAlwaysOnSources, systemImage: "bolt", value: template.sourceSummary)
             }
-            if template.timer != nil {
-                badge(L10n.agentTimers, systemImage: "clock", value: L10n.agentAnalysisWeekly)
+            if !template.timers.isEmpty {
+                badge(L10n.agentTimers, systemImage: "clock", value: template.scheduleSummary(locale: locale))
             }
             badge(
                 L10n.agentWorkerTools, systemImage: "wrench.and.screwdriver",

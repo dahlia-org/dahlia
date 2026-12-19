@@ -301,8 +301,10 @@ import Foundation
             #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: .all) }
             try FileManager.default.removeItem(at: marker)
             #expect(throws: (any Error).self) { try PiWorkingDirectory.workerDirectory(root: root, scope: .all) }
-            let skills = try #require(PiBundle.appSkillsDirectoryURL(resources: .testApplication))
-            let read = "cat '\(skills.path)/account-analysis/SKILL.md'"
+            let dedicated = work.appending(path: "skills/account-analysis")
+            try FileManager.default.createDirectory(at: dedicated, withIntermediateDirectories: true)
+            try Data("Private skill".utf8).write(to: dedicated.appending(path: "SKILL.md"))
+            let read = "cat '\(dedicated.path)/SKILL.md'"
             #expect(try run(read, cwd: shared, agent: agent) != 0)
             #expect(try run(read, cwd: work, agent: agent, workspaceScope: scope) == 0)
             #expect(try run("echo ok > README.md", cwd: work, agent: agent, workspaceScope: ordinary) == 0)
@@ -633,8 +635,8 @@ import Foundation
             }
             let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "scope", analyzesAccounts: true))
             let skill = try PiBundle.analysisSkill(resources: .testApplication)
-            let arguments = try PiBundle.workspaceArguments(scope, skill: skill, profile: .interactive).joined(separator: "\n")
-            #expect(arguments.contains("work/Accounts/README.md"))
+            let arguments = try PiBundle.workspaceArguments(scope, skills: [skill], profile: .interactive).joined(separator: "\n")
+            #expect(try PiBundle.skillInstructions([skill])?.contains("work/Accounts/README.md") == true)
             #expect(arguments.contains("agent home"))
         }
 

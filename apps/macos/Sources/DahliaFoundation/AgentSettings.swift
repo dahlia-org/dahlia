@@ -29,6 +29,12 @@ package struct AgentSettings: Codable, Equatable, Sendable {
         }
     }
 
+    package var packageOrigin: String?
+    package var definition: AgentDefinition?
+    package var packageViewFiles: [String] = []
+    package var retiredPackageSourceIDs: [String] = []
+    package var packageSourceIDs: [String: String] = [:]
+    package var connectorBindings: [String: String] = [:]
     package var workspaceScope: WorkspaceScope?
     package var language: String?
     package var intakeModel: String?
@@ -38,6 +44,20 @@ package struct AgentSettings: Codable, Equatable, Sendable {
     package var smartRouting = true
     package var workerApprovalMethod = ChatApprovalMethod.autoReview
     package var workerDeniedTools: [String] = []
+
+    package func isPackageSourceInactive(_ source: AgentSourceRecord) -> Bool {
+        guard source.kind == "mcp" else { return false }
+        if retiredPackageSourceIDs.contains(source.id) { return true }
+        guard let key = packageSourceIDs.first(where: { $0.value == source.id })?.key,
+              let connector = definition?.sources.first(where: { $0.id == key })?.connector else { return false }
+        return connectorBindings[connector] != source.connectionID
+    }
+
+    package func effectivePackageSource(_ source: AgentSourceRecord) -> AgentSourceRecord {
+        var source = source
+        if isPackageSourceInactive(source) { source.enabled = false }
+        return source
+    }
 
     package var intakeChoice: (model: String, effort: String?)? { intakeModel?.nilIfBlank.map { ($0, intakeEffort?.nilIfBlank) } }
     package var unattendedChoice: (model: String, effort: String?)? { unattendedModel?.nilIfBlank.map { ($0, unattendedEffort?.nilIfBlank) } }
@@ -75,6 +95,12 @@ package extension AgentSettings {
             }
             workspaceScope = scope
         }
+        packageViewFiles = try values.decodeIfPresent([String].self, forKey: .packageViewFiles) ?? []
+        retiredPackageSourceIDs = try values.decodeIfPresent([String].self, forKey: .retiredPackageSourceIDs) ?? []
+        packageSourceIDs = try values.decodeIfPresent([String: String].self, forKey: .packageSourceIDs) ?? [:]
+        packageOrigin = try values.decodeIfPresent(String.self, forKey: .packageOrigin)
+        definition = try values.decodeIfPresent(AgentDefinition.self, forKey: .definition)
+        connectorBindings = try values.decodeIfPresent([String: String].self, forKey: .connectorBindings) ?? [:]
         language = try values.decodeIfPresent(String.self, forKey: .language)
         intakeModel = try values.decodeIfPresent(String.self, forKey: .intakeModel)
         intakeEffort = try values.decodeIfPresent(String.self, forKey: .intakeEffort)

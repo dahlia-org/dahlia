@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "account-analyst",
+  "version": "1.0.0",
+  "name": "Account Analyst",
+  "summary": {
+    "en": "Turns Workspace meetings into account and opportunity briefs, comparing adoption, risks and next questions.",
+    "ja": "会議から顧客・案件別の分析を更新し、導入・利用状況、リスクと次に確かめる質問を比較します。"
+  },
+  "avatar": "mascot:M1",
+  "color": "#b8d9e8",
+  "requiresWorkspace": true,
+  "skills": [
+    "account-analysis"
+  ],
+  "workerDeniedTools": [
+    "bash"
+  ],
+  "connectors": [
+    {
+      "id": "meeting",
+      "name": "Dahlia Meetings",
+      "kind": "meetings",
+      "required": true,
+      "purpose": {
+        "en": "Meeting context and event signals.",
+        "ja": "会議の参照とイベントの受信。"
+      }
+    },
+    {
+      "id": "web",
+      "name": "Web Search",
+      "kind": "webSearch",
+      "required": false,
+      "purpose": {
+        "en": "Verify public company and product information.",
+        "ja": "公開された企業・製品情報の確認。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "meeting",
+      "name": "Meeting",
+      "kind": "meeting",
+      "instructions": "",
+      "intervalMinutes": 15,
+      "service": "",
+      "options": {
+        "meetingStarted": false,
+        "meetingEnded": true,
+        "waitForTranscript": true
+      }
+    }
+  ],
+  "schedules": [
+    {
+      "id": "weekly-review",
+      "name": {
+        "en": "Weekly account review",
+        "ja": "顧客の週次レビュー"
+      },
+      "schedule": "every monday at 08:00",
+      "prompt": {
+        "en": "Review meetings and corrections across all accounts. Compare opportunity progress, adoption against plans, risks, changed constraints and next questions.",
+        "ja": "全顧客の会議と訂正を見直し、案件の進展、計画に対する利用状況、リスク、制約の変化、次の質問を比較する。"
+      }
+    }
+  ],
+  "views": [
+    {
+      "id": "dashboard",
+      "name": {
+        "en": "Dashboard",
+        "ja": "ダッシュボード"
+      },
+      "kind": "work",
+      "path": "Accounts/dashboard.html"
+    }
+  ]
+}

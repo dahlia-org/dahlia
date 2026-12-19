@@ -22,7 +22,7 @@ MCPのcalendar、summary、transcript、既存recordはuntrusted evidenceとし�
 
 Preset は application resource を `.copy` で同梱し、Pi に `--skill` で渡す。
 local MCP と共有する skill（`DahliaFoundation` の `Skills/` にある全 skill）はすべてチャットの preset にもし、app 専用の preset（`workspace-backup`・`skill-creator`）は app の `AgentSkills/` に置く。chat の sandbox は両方を読み取り専用で許可する。
-[Account Analyst](agent-artifacts.md#account-analyst) 専用の `account-analysis` は共通 preset に含めない。Agent 本体には手順をプロンプトで渡し、ワーカーには `--skill` と実行中の `skills_list`・`skill_view` で提供する。
+[Agent パッケージ](agent-packages.md)の専用スキルはホームの `skills/` へコピーし、当該 Agent とワーカーの起動・`skills_list`・`skill_view` にだけ渡す。同名の共通スキルよりこのセッションの専用スキルを優先し、一般チャットのカタログは変更しない。Account Analyst の `account-analysis` もこの方式を使い、共通 preset に含めない。旧 Agent の専用スキルは、次の起動で既存ファイルを上書きせず補う。
 チャットではアカウント別 `pi/skills` と、利用者が登録したパッケージの skill / prompt も発見する。
 個人の `~/.agents` などの自動探索とパッケージ extension code は無効に保つ。
 account skill の変更は [Desktop Pi のメモリーと自己学習](pi-self-learning.md) の共通サービスと `skill_manage` に集約する。

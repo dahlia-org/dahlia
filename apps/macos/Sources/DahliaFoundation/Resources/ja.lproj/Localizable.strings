@@ -2297,9 +2297,9 @@
 "bots.analysis.invalid" = "対象のワークスペースを選んでください。";
 "bots.analysis.conflict" = "保存先を使用できません。既存のエージェントと作業フォルダを確認してください。";
 "bots.analysis.review" = "顧客の週次レビュー";
-"bots.analysis.reviewnote" = "全顧客の会議と訂正を見直し、案件の変化やリスク、次の質問を比較する。";
+"bots.analysis.reviewnote" = "全顧客の会議と訂正を見直し、案件の進展、計画に対する利用状況、リスク、制約の変化、次の質問を比較する。";
 "bots.analysis.weekly" = "毎週月曜 8:00";
-"bots.template.accountAnalyst.summary" = "ワークスペース内の顧客を会議から見つけ、顧客別の分析と全体の比較を更新します。";
+"bots.template.accountAnalyst.summary" = "会議から顧客・案件別の分析を更新し、導入・利用状況、リスクと次に確かめる質問を比較します。";
 "bots.template.actionItemTracker.summary" = "会議の宿題を一覧にまとめ、期限が近いものや過ぎたものを知らせます。";
 "bots.workerTools" = "ワーカーのツール";
 "bots.workerTools.allowed" = "許可するツール";
@@ -2325,7 +2325,7 @@
 "settings.agents.meeting.end" = "ミーティングの終了";
 "settings.agents.meeting.help" = "開始はこの Mac で録音が始まった時点、終了は録音の保存に成功した時点です。自動実行は録音後です。";
 "settings.agents.meeting.chooseEvent" = "開始と終了のどちらか一方または両方を選んでください。";
-"settings.agents.calendar.beforeHours" = "会議の%d時間前";
+"settings.agents.calendar.beforeHours" = "会議の%@時間前";
 "settings.agents.calendar.source" = "カレンダー";
 "settings.agents.calendar.daily" = "毎日の予定を知らせる";
 "settings.agents.calendar.dailyTime" = "知らせる時刻";
@@ -2488,3 +2488,29 @@
 "bots.views.kind" = "ビューの種類";
 "bots.notes.invalid" = "先頭の # MEMORY.md と3つの見出しを順番どおりに残し、8,000字以内で保存してください。";
 "bots.notes.conflict" = "MEMORY.md が更新されました。編集内容をコピーし、キャンセルして開き直してください。";
+
+"agents.package.import" = "エージェントを取り込む";
+"agents.package.export" = "定義を書き出す";
+"agents.package.invalid" = "エージェントのパッケージが不正か、未対応の形式です。";
+"agents.package.connections" = "想定する接続";
+"agents.package.required" = "必須";
+"agents.package.optional" = "任意";
+"agents.package.unbound" = "未設定";
+"agents.package.builtin" = "Dahlia の設定を使用";
+"agents.package.connectionHint" = "既存の接続を選択します。認証とツールの権限は利用時に確認されます。イベントソースは停止状態で作成されます。";
+"agents.package.webHint" = "Web 検索プラグインの導入と設定での許可が必要です。";
+"agents.package.contents" = "パッケージの内容";
+"agents.package.importHint" = "スケジュールとイベントソースは停止状態で作成します。指示とファイルの内容を確認してください。";
+"agents.package.exportHint" = "作業結果・メモリー・認証情報・履歴は含みません。指示・条件・スキル・View に非公開情報が含まれていないか、各ファイルを確認してから共有してください。";
+"agents.package.binary" = "バイナリ形式の素材です。共有前にこのファイルを確認してください。";
+
+"agents.package.connectorDetails" = "クリックして用途と設定方法を確認します。";
+"agents.package.connectionSelection" = "選択した接続";
+
+"agents.package.sourceInactive" = "接続が変更または解除されたため再開できません。";
+
+"agents.package.schedule.daily" = "毎日";
+"agents.package.schedule.weekdays" = "平日";
+"agents.package.schedule.every" = "毎 %@";
+"agents.package.schedule.at" = "%1$@ %2$@";
+"agents.package.schedule.weekly" = "毎週%@";
