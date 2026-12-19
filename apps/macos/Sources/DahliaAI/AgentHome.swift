@@ -93,7 +93,8 @@ package enum AgentHome {
         }
         try PiAgentDirectoryLocator.createPrivateDirectory(home)
         try write(agents(name: agent.name), to: home.appending(path: "AGENTS.md"))
-        try AgentConfiguration.update(home, importingLegacyViews: false) { document in
+        // Identity comes from the DB; preserve broken editable configuration without disabling chat.
+        try? AgentConfiguration.update(home, importingLegacyViews: false) { document in
             document["id"] = agent.id
             document["name"] = agent.name
             document["avatar"] = agent.avatar

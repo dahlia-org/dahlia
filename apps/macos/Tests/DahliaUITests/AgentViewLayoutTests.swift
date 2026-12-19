@@ -22,13 +22,29 @@
             let agent = AgentRecord(id: "test", name: "Renamed", directory: "analyst", avatar: "", color: "", createdAt: .now, updatedAt: .now)
             let app = AgentViewDefinition(name: "App", path: "views/daily", command: "npm run dev")
             let state = AgentViewWindowState()
-            await state.observe(viewPath: nil, filePath: path, load: { (agent, [app]) }, pause: { throw CancellationError() })
+            await state.observe(viewPath: nil, filePath: path, load: { agent }, loadViews: { [app] }, pause: { throw CancellationError() })
             #expect(state.definition?.isApp == false)
             #expect(state.definition?.path == path)
             #expect(state.definition?.command == nil)
             #expect(!state.unavailable)
             let encoded = try? JSONEncoder().encode(AgentViewWindowID(agentID: agent.id, filePath: path))
             #expect(encoded.flatMap { try? JSONDecoder().decode(AgentViewWindowID.self, from: $0) }?.filePath == path)
+        }
+
+        @Test
+        func directFilesIgnoreRegistryFailuresAndRejectInvalidPaths() async {
+            let agent = AgentRecord(id: "test", name: "Agent", directory: "test", avatar: "", color: "", createdAt: .now, updatedAt: .now)
+            for path in ["work/evidence.md", "views/index.html", "work/../private.md"] {
+                let state = AgentViewWindowState()
+                var reads = 0
+                await state.observe(viewPath: nil, filePath: path, load: { agent }, loadViews: {
+                    reads += 1
+                    throw CancellationError()
+                }, pause: { throw CancellationError() })
+                #expect(reads == 0)
+                #expect(state.unavailable == !AgentLink.validFilePath(path))
+                #expect(state.definition?.path == (AgentLink.validFilePath(path) ? path : nil))
+            }
         }
 
         @Test
@@ -62,12 +78,12 @@
             let state = AgentViewWindowState()
             var attempt = 0
             var pauses = 0
-            await state.observe(viewPath: view.id) {
+            await state.observe(viewPath: view.id, load: { agent }) {
                 attempt += 1
                 switch attempt {
                 case 2: throw CancellationError()
-                case 4: return (agent, [])
-                default: return (agent, [view])
+                case 4: return []
+                default: return [view]
                 }
             } pause: {
                 pauses += 1
@@ -91,11 +107,11 @@
             let state = AgentViewWindowState()
             var attempt = 0
             var initialRevision: UUID?
-            await state.observe(viewPath: view.id) {
+            await state.observe(viewPath: view.id, load: { agent }) {
                 attempt += 1
                 if attempt == 2 { view.name = "Renamed" }
                 if attempt == 3 { view.command = "npm start" }
-                return (agent, [view])
+                return [view]
             } pause: {
                 switch attempt {
                 case 1: initialRevision = state.revision
@@ -118,7 +134,9 @@
             let task = Task {
                 await state.observe(viewPath: view.id) {
                     withUnsafeCurrentTask { $0?.cancel() }
-                    return (agent, [view])
+                    return agent
+                } loadViews: {
+                    [view]
                 } pause: {
                     Issue.record("Cancelled observation must not wait or retry")
                 }

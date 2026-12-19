@@ -77,6 +77,33 @@ import Foundation
             #expect(try AgentViews.load(home) == views)
         }
 
+        @Test(arguments: ["invalid-json", "nonobject", "oversize", "symlink"])
+        func damagedEditableConfigurationDoesNotBlockChatHomeAndRecoversAfterRepair(mode: String) throws {
+            let home = try home()
+            defer { try? FileManager.default.removeItem(at: home) }
+            let file = home.appending(path: "agent.json")
+            let original = Data((mode == "nonobject" ? "[]" : mode == "oversize" ? String(repeating: "x", count: 262_145) : "{").utf8)
+            let external = home.appending(path: "external.json")
+            if mode == "symlink" {
+                try original.write(to: external)
+                try FileManager.default.createSymbolicLink(at: file, withDestinationURL: external)
+            } else {
+                try original.write(to: file)
+            }
+            let agent = AgentRecord(id: "agent", name: "Available", directory: "agent", avatar: "", color: "", createdAt: .now, updatedAt: .now)
+            try AgentHome.ensure(home, agent: agent)
+            #expect(try Data(contentsOf: file) == original)
+            #expect(throws: Error.self) { try AgentViews.load(home) }
+            #expect(FileManager.default.fileExists(atPath: home.appending(path: "AGENTS.md").path))
+            #expect(FileManager.default.fileExists(atPath: home.appending(path: "SOUL.md").path))
+            if mode == "symlink" { try FileManager.default.removeItem(at: file) }
+            try Data(#"{"custom":"Keep"}"#.utf8).write(to: file)
+            try AgentHome.ensure(home, agent: agent)
+            #expect(try AgentConfiguration.load(home)["name"] as? String == agent.name)
+            #expect(try AgentConfiguration.load(home)["custom"] as? String == "Keep")
+            if mode == "symlink" { #expect(try Data(contentsOf: external) == original) }
+        }
+
         @Test func interruptedMigrationFinishesWithoutDuplicatingViews() throws {
             let home = try home()
             defer { try? FileManager.default.removeItem(at: home) }

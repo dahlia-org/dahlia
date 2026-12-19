@@ -38,9 +38,9 @@ struct AgentViewWindow: View {
         .task(id: target) {
             guard let target else { return }
             await state.observe(viewPath: target.viewPath, filePath: target.filePath) {
-                let agent = try await pi.chat.agent(target.agentID)
-                let views = try await pi.chat.agentViews(target.agentID)
-                return (agent, views)
+                try await pi.chat.agent(target.agentID)
+            } loadViews: {
+                try await pi.chat.agentViews(target.agentID)
             }
         }
     }
@@ -57,7 +57,8 @@ final class AgentViewWindowState {
     func observe(
         viewPath: String?,
         filePath: String? = nil,
-        load: () async throws -> (AgentRecord, [AgentViewDefinition]),
+        load: () async throws -> AgentRecord,
+        loadViews: () async throws -> [AgentViewDefinition],
         pause: () async throws -> Void = { try await Task.sleep(for: .seconds(3)) }
     ) async {
         let linkedView = filePath.flatMap { path -> AgentViewDefinition? in
@@ -69,9 +70,10 @@ final class AgentViewWindowState {
         }
         while !Task.isCancelled {
             do {
-                let (current, views) = try await load()
+                let current = try await load()
                 guard !Task.isCancelled else { return }
-                let view = linkedView ?? views.first { $0.path == viewPath }
+                let view = if filePath != nil { linkedView } else { try await loadViews().first { $0.path == viewPath } }
+                guard !Task.isCancelled else { return }
                 if current != agent { agent = current }
                 if definition != view {
                     var previous = definition
