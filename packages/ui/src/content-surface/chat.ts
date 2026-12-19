@@ -48,6 +48,7 @@ export type ChatStrings = { copy: string; copied: string; stop: string; expand: 
 export type ChatUpdate = {
   seq: number;
   reset?: boolean;
+  scrollToTop?: boolean;
   /** Every row ID in display order. Rows missing here are removed. */
   order: string[];
   /** Only new or changed rows. */
@@ -563,7 +564,7 @@ export function install(root: HTMLElement): void {
   };
 
   const apply = (update: ChatUpdate) => {
-    const keepsBottom = update.reset || following;
+    const keepsBottom = !update.scrollToTop && (update.reset || following);
     // Earlier messages arrive above the reading position; keep the row being read where it is.
     const anchor = keepsBottom ? undefined : visibleAnchor();
     strings = update.strings;
@@ -591,7 +592,10 @@ export function install(root: HTMLElement): void {
     const kept = new Set(update.order);
     for (const id of rows.keys()) if (!kept.has(id)) rows.delete(id);
     reconcile(container, nodes, update.order);
-    if (keepsBottom) {
+    if (update.scrollToTop) {
+      scroller.scrollTop = 0;
+      following = false;
+    } else if (keepsBottom) {
       scrollToBottom();
       following = true;
     } else if (anchor?.element.isConnected) {

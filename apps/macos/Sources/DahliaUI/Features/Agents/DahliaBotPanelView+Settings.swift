@@ -182,22 +182,35 @@ extension DahliaBotPanelView {
         if restoreFocus { isWorkerToolsEditFocused = true }
     }
 
-    /// `SOUL.md`, then what the agent learned; the last footer holds deleting the agent, outside a group as Orca's.
+    /// `SOUL.md` and what the agent learned, one row each; the footer holds deleting the agent, outside a group as Orca's.
     @ViewBuilder
     private func soulSection(deleting agent: AgentRecord?) -> some View {
         Section {
-            soulContent
-        } header: {
-            HStack {
-                Text(L10n.agentBotSoul).font(.dahliaSectionHeader)
-                SettingsInfoButton(help: L10n.agentBotSoulHelp)
+            LabeledContent {
+                Button(L10n.agentFileRead, systemImage: "chevron.right") { model.editSoul() }
+            } label: {
+                Label(L10n.agentBotSoul, systemImage: "face.smiling")
             }
+            .dahliaModal {
+                if model.soulDraft != nil {
+                    AgentMarkdownFileCard(
+                        title: "SOUL.md", help: L10n.agentBotSoulHelp, isBusy: model.isSavingSoul, error: model.error, content: model.soul,
+                        onShowInFinder: { Task { await model.showSoulInFinder() } },
+                        onClose: { model.soulDraft = nil }
+                    ) { text in
+                        model.soulDraft = text
+                        Task { await model.saveSoul() }
+                    }
+                }
+            }
+            if let agent {
+                AgentMemoryRow(agentID: agent.id, service: pi.chat).id(agent.id)
+            }
+        } header: {
+            Text(L10n.agentSoulAndMemory).font(.dahliaSectionHeader)
         }
         if let agent {
-            AgentMemorySection(agentID: agent.id, service: pi.chat) {
-                DeleteAgentButton { agents.pendingDeletion = agent }
-            }
-            .id(agent.id)
+            DeleteAgentButton { agents.pendingDeletion = agent }
         }
     }
 
@@ -242,35 +255,6 @@ extension DahliaBotPanelView {
                 Text(L10n.agentBotPaused)
                 Spacer()
                 Button(L10n.agentBotResume) { Task { await model.setEnabled(true) } }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var soulContent: some View {
-        if let draft = model.soulDraft {
-            TextField(
-                L10n.agentBotSoul,
-                text: Binding(get: { draft }, set: { model.soulDraft = $0 }),
-                prompt: Text(L10n.agentBotGuidancePlaceholder),
-                axis: .vertical
-            )
-            .labelsHidden()
-            .multilineTextAlignment(.leading)
-            .lineLimit(6 ... 20)
-            HStack {
-                Spacer()
-                Button(L10n.cancel) { model.soulDraft = nil }
-                Button(L10n.save) { Task { await model.saveSoul() } }.buttonStyle(.dahlia(.primary)).keyboardShortcut(.defaultAction)
-            }
-        } else {
-            Text(model.soul.nilIfBlank ?? L10n.agentBotSoulEmpty)
-                .foregroundStyle(model.soul.nilIfBlank == nil ? .secondary : .primary)
-                .textSelection(.enabled)
-            HStack {
-                Spacer()
-                Button(L10n.agentBotShowInFinder) { Task { await model.showSoulInFinder() } }
-                Button(L10n.edit) { model.editSoul() }
             }
         }
     }

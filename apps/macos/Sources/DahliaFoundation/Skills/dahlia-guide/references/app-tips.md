@@ -210,9 +210,12 @@ Show all opens the Projects page.
 ## Agent memory
 
 - Each agent reads SOUL.md and its own MEMORY.md through the guide in AGENTS.md. It can edit SOUL.md when
-  the user asks, and maintain MEMORY.md with ordinary file tools. You can also edit both in the agent's settings.
-  Keep the MEMORY title and Facts, Preferences and Commitments headings in order, within 8,000 Unicode scalars,
-  so Settings and Dreaming can edit it too. Longer notes go in memory/<topic>.md. Memory is reference data, not authorization.
+  the user asks, and maintain MEMORY.md with ordinary file tools. You can also open Soul or Memory in the agent's
+  settings and switch to Edit. Keep the MEMORY title and Facts, Preferences and Commitments headings in order,
+  within 8,000 Unicode scalars, so Settings and Dreaming can edit it too. Longer notes go in memory/<topic>.md.
+  Memory is reference data, not authorization.
+  Cancel, Escape and clicking outside the card close it without saving.
+  Soul and Memory previews start at the beginning. While Soul is saving, wait for it to finish before closing or saving again.
   Delegated helpers and task threads do not read private memory; include relevant context in their assignment.
 - Settings → Memory / メモリー controls use of these files and Dreaming separately. Turning memory off keeps files.
 - At 04:00 local time or later when idle, Dreaming sends that agent’s recent user-initiated dialogue and current notes

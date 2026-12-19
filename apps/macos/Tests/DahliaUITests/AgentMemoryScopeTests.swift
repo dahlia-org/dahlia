@@ -68,6 +68,8 @@ import DahliaStorage
                 #expect(try await service.agentMemoryURL(id).path == url.path)
                 #expect(try Data(contentsOf: url) == data)
             }
+            try AgentNotes.template.write(to: url, atomically: true, encoding: .utf8)
+            #expect(try await service.agentMemoryForEditing(id).text == AgentNotes.template)
         }
 
         @Test func oversizedLatestMessageStillProducesValidDreamHistory() async throws {

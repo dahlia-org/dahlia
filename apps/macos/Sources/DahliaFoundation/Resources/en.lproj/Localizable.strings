@@ -2277,6 +2277,8 @@
 "bots.timers.deleteConfirmation" = "Delete the schedule “%@”?";
 "bots.languageHelp" = "The agent uses your selection from its first message. Auto uses the app language for the first message and follows the conversation afterward. A specific language stays in effect unless you ask to switch. Changes apply on the next turn.";
 "bots.soulEmpty" = "Nothing written yet.";
+"bots.soulAndMemory" = "Soul and memory";
+"bots.file.read" = "Read";
 "bots.showInFinder" = "Show in Finder";
 "bots.settings" = "Settings";
 "bots.paused" = "All agents are stopped.";

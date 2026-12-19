@@ -7,14 +7,15 @@
     @testable import DahliaDomain
 
     @MainActor
-    struct AgentMemoryEditorTests {
+    struct AgentMarkdownFileCardTests {
         @Test(
             arguments: [CGSize(width: 800, height: 1600), CGSize(width: 800, height: 600), CGSize(width: 420, height: 500)],
             ["", String(repeating: "長いメモリーの内容\n", count: 100)]
         )
         func editorKeepsABoundedViewportAndRoomForActions(size: CGSize, content: String) throws {
-            let host = NSHostingView(rootView: AgentMemoryEditor(
-                isBusy: false, error: nil, content: content, onClose: {}, onSave: { _ in }
+            let host = NSHostingView(rootView: AgentMarkdownFileCard(
+                title: "MEMORY.md", help: "", isBusy: false, error: nil, content: content, editing: true,
+                onShowInFinder: {}, onClose: {}, onSave: { _ in }
             ))
             host.frame = NSRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()
@@ -26,7 +27,7 @@
             let viewport = try #require(editor.enclosingScrollView?.contentView)
             let frame = host.convert(viewport.bounds, from: viewport)
             #expect(frame.height >= 100)
-            #expect(frame.height <= 220)
+            #expect(frame.height <= 380)
             #expect(frame.width >= 200)
             #expect(host.bounds.insetBy(dx: 24, dy: 60).contains(frame))
             #expect(editor.string == content)

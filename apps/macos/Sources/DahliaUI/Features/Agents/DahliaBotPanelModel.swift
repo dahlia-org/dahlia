@@ -163,6 +163,7 @@ package final class DahliaBotPanelModel {
 
     /// The text being edited, while the user edits `SOUL.md`.
     package var soulDraft: String?
+    package internal(set) var isSavingSoul = false
     package var error: String?
     package var isBusy = false
 
@@ -248,6 +249,7 @@ package final class DahliaBotPanelModel {
         settingsRevision += 1
         taskGeneration += 1
         isBusy = false
+        isSavingSoul = false
         isLoadingFinishedTasks = false
         finishedTaskLimit = Self.taskPage
         itemLimit = Self.inboxPage

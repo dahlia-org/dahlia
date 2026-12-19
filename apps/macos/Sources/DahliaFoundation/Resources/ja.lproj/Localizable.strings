@@ -2277,6 +2277,8 @@
 "bots.timers.deleteConfirmation" = "スケジュール「%@」を削除しますか？";
 "bots.languageHelp" = "初回のメッセージから、選んだ言語で返答します。「自動」では初回はアプリの表示言語を使い、その後は会話の言語に合わせます。言語を指定した場合は、明示的に切り替えを頼むまでその言語を使います。変更は次のターンから反映されます。";
 "bots.soulEmpty" = "まだ何も書かれていません。";
+"bots.soulAndMemory" = "人格とメモリー";
+"bots.file.read" = "表示";
 "bots.showInFinder" = "Finder で表示";
 "bots.settings" = "設定";
 "bots.paused" = "エージェントはすべて止まっています。";
