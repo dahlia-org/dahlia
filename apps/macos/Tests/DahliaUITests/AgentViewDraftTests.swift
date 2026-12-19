@@ -1,8 +1,8 @@
 #if canImport(Testing)
     import DahliaAI
-    @testable import DahliaUI
     import SwiftUI
     import Testing
+    @testable import DahliaUI
 
     @MainActor
     struct AgentViewDraftTests {
@@ -17,18 +17,24 @@
             #expect(name.wrappedValue == "Unsaved")
             #expect(saved.name == "Report")
             #expect(AgentViewDraft().value.name.isEmpty)
+            #expect(AgentViewDraft().originalPath == nil)
+            #expect(draft.originalPath == saved.path)
+            draft.value.path = "work/replacement.html"
+            #expect(draft.originalPath == saved.path && draft.value.id == "work/replacement.html")
         }
 
         @Test
-        func projectFolderAndHTMLPathStaySeparate() {
+        func commandSelectsAppWithoutChangingTheHomeRelativePath() {
             let draft = AgentViewDraft()
-            draft.kind = .app
-            #expect(draft.value.path.isEmpty)
-            draft.value.path = "dashboard"
-            draft.kind = .html
-            #expect(draft.value.path == "index.html")
-            draft.kind = .app
-            #expect(draft.value.path == "dashboard")
+            draft.value.name = "Page"
+            draft.value.path = "views/dashboard"
+            #expect(!draft.value.isApp)
+            draft.value.command = "npm run dev"
+            #expect(draft.value.isApp && draft.value.valid)
+            #expect(draft.value.path == "views/dashboard")
+            draft.value.command = nil
+            draft.value.path = "work/Accounts/dashboard.html"
+            #expect(!draft.value.isApp && draft.value.valid)
         }
     }
 #endif

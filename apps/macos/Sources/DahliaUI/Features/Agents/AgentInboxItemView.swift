@@ -33,6 +33,9 @@ package struct AgentInboxItemView: View {
                     .buttonStyle(.dahlia(item.kind == "report" ? .secondary : .destructive))
                     .font(.dahliaSecondary)
             }
+            if let error = model.actionErrors[item.id] {
+                Text(error).foregroundStyle(.red).textSelection(.enabled)
+            }
             Text(item.title).font(.dahliaHeadline).fixedSize(horizontal: false, vertical: true)
             if !item.body.isEmpty { Text(item.body).textSelection(.enabled) }
             if item.kind == "question" {

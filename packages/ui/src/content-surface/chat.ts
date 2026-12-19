@@ -49,6 +49,7 @@ export type ChatUpdate = {
   seq: number;
   reset?: boolean;
   scrollToTop?: boolean;
+  linkBaseURL?: string;
   /** Every row ID in display order. Rows missing here are removed. */
   order: string[];
   /** Only new or changed rows. */
@@ -153,6 +154,7 @@ export function install(root: HTMLElement): void {
   let strings: ChatStrings = { copy: "Copy", copied: "Copied", stop: "Stop", expand: "Expand", collapse: "Collapse", workingFor: "%@",
     attachedImage: "Attached image", imageUnavailable: "Image unavailable" };
   let locale = "en";
+  let linkBaseURL: string | undefined;
   let following = true;
 
   const isOpen = (key: string, byDefault = false) => byDefault !== flipped.has(key);
@@ -170,7 +172,7 @@ export function install(root: HTMLElement): void {
   };
 
   const markdownBody = (target: HTMLElement, markdown: string) => {
-    const blocks = markdownBlocks(markdown);
+    const blocks = markdownBlocks(markdown, linkBaseURL);
     applyBlocks({
       children: target.children,
       append: (html) => {
@@ -569,6 +571,7 @@ export function install(root: HTMLElement): void {
     const anchor = keepsBottom ? undefined : visibleAnchor();
     strings = update.strings;
     locale = update.locale;
+    linkBaseURL = update.linkBaseURL;
     document.documentElement.lang = update.language;
     if (update.reset) {
       root.replaceChildren();

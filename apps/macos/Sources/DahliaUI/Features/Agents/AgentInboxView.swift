@@ -33,6 +33,7 @@ package struct AgentInboxView: View {
                 }
             } else if model.items.isEmpty {
                 ContentUnavailableView(L10n.agentInboxEmptyTitle, systemImage: "tray", description: Text(L10n.agentBotInboxEmpty))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 16) {
@@ -59,7 +60,7 @@ package struct AgentInboxView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .top) {
             MainDetailHeader(reservesChatControl: false, leadingInset: headerLeadingInset) {
-                Text(L10n.agentBotInboxTab).font(.dahliaBody).accessibilityAddTraits(.isHeader)
+                Label(L10n.agentBotInboxTab, systemImage: "tray").font(.dahliaBody).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
             }
         }

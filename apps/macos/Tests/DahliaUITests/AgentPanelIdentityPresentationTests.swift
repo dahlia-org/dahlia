@@ -20,7 +20,14 @@ import DahliaStorage
                 defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
                 let (queue, agent) = try await Task.detached {
                     let queue = try AppDatabaseManager(path: ":memory:").dbQueue
-                    let agent = try queue.write { try AgentRecord.insertForTest(name: "Research Assistant", in: $0) }
+                    let definition = try #require(try AgentPackage.bundled().first { $0.definition.id == "account-analyst" }).definition
+                    let agent = try queue.write { db in
+                        var agent = try AgentRecord.insertForTest(name: "Research Assistant", in: db)
+                        agent.settings.definition = definition
+                        agent.settings.packageOrigin = "bundled"
+                        try agent.update(db)
+                        return agent
+                    }
                     return (queue, agent)
                 }.value
                 let service = ChatSessionEngine(

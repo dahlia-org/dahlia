@@ -3,28 +3,25 @@ import DahliaFoundation
 import Foundation
 
 package struct AgentViewDefinition: Identifiable, Codable, Sendable, Equatable {
-    package enum Kind: String, Codable, CaseIterable, Sendable { case html, work, app }
-    package var id: UUID
+    package var id: String { path }
     package var name: String
-    package var kind: Kind
-
     package var path: String
     package var command: String?
     package var preview: String?
 
-    package init(name: String, kind: Kind = .html, path: String = "index.html", command: String? = nil, preview: String? = nil) {
-        id = UUID()
+    package init(name: String, path: String = "views/index.html", command: String? = nil, preview: String? = nil) {
         self.name = name
-        self.kind = kind
         self.path = path
         self.command = command
         self.preview = preview
     }
 
+    package var isApp: Bool { command?.nilIfBlank != nil }
+
     package var valid: Bool {
         guard name.nilIfBlank != nil, name.count <= 80 else { return false }
-        if kind != .app { return AgentViews.validHTML(path) }
-        guard AgentViews.valid(path), let command, command.nilIfBlank != nil, command.utf8.count <= 2048,
+        if !isApp { return AgentLink.validFilePath(path) }
+        guard path.hasPrefix("views/"), AgentViews.valid(path), let command, command.utf8.count <= 2048,
               !command.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return false }
         let route = preview ?? "/"
         return route.hasPrefix("/") && !route.hasPrefix("//") && !route.contains("\\") && !route.contains("#")
@@ -42,10 +39,6 @@ package struct AgentViews: Sendable, Equatable {
 
     static var invalid: AgentInboxService.Failure { .init(message: AgentViewText.invalid) }
 
-    package static func validHTML(_ path: String) -> Bool {
-        valid(path) && path.lowercased().hasSuffix(".html")
-    }
-
     static func valid(_ path: String) -> Bool {
         !path.contains("\\") && !path.contains(":") && path.utf8.count < 1024 &&
             path.components(separatedBy: "/").allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") }
@@ -58,11 +51,9 @@ package struct AgentViews: Sendable, Equatable {
 
     /// Only a newly claimed, still unpublished home receives template files.
     func install(in home: URL) throws {
-        let folder = home.appending(path: "views")
-        if !files.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
         for (path, text) in files {
             guard Self.valid(path) else { throw Self.invalid }
-            let file = folder.appending(path: path)
+            let file = home.appending(path: path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file, options: .withoutOverwriting)
         }
@@ -81,10 +72,12 @@ package struct AgentViews: Sendable, Equatable {
     }
 
     static func load(_ home: URL) throws -> [AgentViewDefinition] {
-        let file = home.appending(path: "views.json")
-        var info = stat()
-        if lstat(file.path, &info) != 0, errno == ENOENT { return [] }
-        let definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: read(file, limit: 262_144))
+        try decode(AgentConfiguration.load(home)["views"])
+    }
+
+    static func decode(_ value: Any?) throws -> [AgentViewDefinition] {
+        guard let value else { return [] }
+        let definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: JSONSerialization.data(withJSONObject: value))
         try check(definitions)
         return definitions
     }
@@ -93,13 +86,12 @@ package struct AgentViews: Sendable, Equatable {
         _ definitions: [AgentViewDefinition], home: URL, replacing original: [AgentViewDefinition]
     ) throws {
         try check(definitions)
-        guard try load(home) == original else { throw invalid }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(definitions)
-        guard data.count <= 262_144 else { throw invalid }
-        try data.write(to: home.appending(path: "views.json"), options: .atomic)
+        try AgentConfiguration.update(home) { document in
+            guard try decode(document["views"]) == original else { throw invalid }
+            document["views"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(definitions))
+        }
     }
+
 }
 
 package extension ChatSessionEngine {
@@ -120,14 +112,14 @@ package extension ChatSessionEngine {
     }
 
     func viewHTML(_ id: String, view: AgentViewDefinition, path: String) throws -> Data {
-        guard view.kind != .app, AgentViews.validHTML(path) else { throw AgentViews.invalid }
-        let root = try viewHome(id).appending(path: view.kind == .work ? "work" : "views")
-        return try AgentViews.read(root.appending(path: path), limit: 4_194_304)
+        guard !view.isApp, AgentLink.validFilePath(path),
+              path.components(separatedBy: "/").first == view.path.components(separatedBy: "/").first else { throw AgentViews.invalid }
+        return try AgentViews.read(viewHome(id).appending(path: path), limit: 4_194_304)
     }
 
     func viewProject(_ id: String, view: AgentViewDefinition) throws -> URL {
-        guard view.kind == .app, view.valid, try agentViews(id).contains(view) else { throw AgentViews.invalid }
-        let project = try viewHome(id).appending(path: "views").appending(path: view.path)
+        guard view.isApp, view.valid, try agentViews(id).contains(view) else { throw AgentViews.invalid }
+        let project = try viewHome(id).appending(path: view.path)
         return try PiWorkingDirectory.existingDirectory(project)
     }
 }

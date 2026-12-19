@@ -36,7 +36,7 @@ package struct AgentTemplate: Identifiable, Sendable, Equatable {
                 }
                 detail = notices.joined(separator: " · ")
             case "meeting":
-                detail = DahliaBotPanelModel.meetingSummary(start: source.options.meetingStarted == true, end: source.options.meetingEnded == true)
+                return DahliaBotPanelModel.meetingSummary(start: source.options.meetingStarted == true, end: source.options.meetingEnded == true)
             default: detail = ""
             }
             return [source.name, detail].filter { !$0.isEmpty }.joined(separator: " · ")

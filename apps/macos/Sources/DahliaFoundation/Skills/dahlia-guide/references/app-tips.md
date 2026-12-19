@@ -411,10 +411,11 @@ Hover over or click Chat or the current view name after the agent name in the to
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
 Closing that window stops any local app launched in it.
 Choose Add view to register a page, or the pencil beside a view to edit or remove it. Registration does not create or delete files. Templates seed
-views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
-For static pages, use kind html with paths relative to views/, or kind work with paths relative to work/. No Workspace setting is required.
-Use inline CSS and relative .html links, without scripts. Keep source data and corrections outside display-only files so you can regenerate them.
-For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
+views only at creation. Ask the agent to edit the views array in agent.json and the files in its home, or edit them yourself. Preserve the id, name, avatar and color fields maintained by Dahlia. Existing views.json files migrate with their names, paths and app settings preserved.
+Every view has name and a unique home-relative path such as views/index.html or work/Accounts/dashboard.html. There are no id or kind fields. The path identifies the view: name edits preserve its open window, while path changes replace the registration. No Workspace setting is required.
+Use inline CSS and relative .html, .md or .markdown links, without scripts. Markdown evidence uses the chat renderer; relative links resolve from that document. Web and mail links open in the default application.
+Link to an agent using `dahlia://agents/{home-folder}/chat`. Open a static file using `dahlia://agents/{home-folder}/view/work/Accounts/dashboard.html` or `/view/views/index.html`: the part after `/view/` is relative to its home and must start with `work/` or `views/`. Use the fixed folder name, not the editable display name. File links do not launch local apps. Keep source data and corrections outside display-only files so you can regenerate them.
+For a local app, specify a home-relative project path such as views/dashboard, add a command such as npm run dev and a preview path such as /. Static HTML and Markdown leave command empty.
 Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
 Include display data inside the HTML or app folder at generation time: an app cannot read sibling work files at runtime.
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
@@ -440,19 +441,18 @@ suggested follow-ups remain unsent drafts. No vendor-specific system or sales st
 does not infer people relationships or invent health scores or win probabilities.
 Template changes apply to newly created agents; existing agents keep their SOUL.md and saved schedule prompts.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
+The Account Analyst template declares optional Slack and Email connections for relevant read-only research; Dahlia Meetings is built in. Use already enabled registered connectors; the expectation badges require no per-agent assignment. Missing services do not prevent meeting-based analysis. Existing agents retain their imported definition and copied skills.
 
 Use Import agent in the template gallery or new-agent editor to open a `.tar.gz` archive or a directory
 with `dahlia-agent.json`, `SOUL.md`, and its declared skills and view files. Review Package contents before creating
 it. Imported event sources and schedules start paused; enable them in the agent settings when ready. Missing MCP
 connections leave their event sources pending. Expected connections shows clickable amber badges in template details,
 the creation screen and agent settings. Each badge names the service and whether it is required or optional.
-Click it to read its purpose, setup instructions and selected MCP connection. Select a registered MCP connection
-in the picker below the badges; registration does not prove authentication or tool permission.
-Binding or changing a connection creates paused sources and stops the prior ones without deleting their history. Local source edits and sender allowlists survive changes and clearing/rebinding. Superseded rows stay local and are omitted from exported definitions. Superseded and unbound sources show why they cannot resume, with their toggle disabled; their history, condition editing and explicit deletion remain available. Rebinding creates a new paused source. An open chat finishes its current response and uses the changed or cleared mapping on its next turn.
-MCP bindings affect only MCP sources; calendar and meeting sources remain independent. Calendar and Web Search use the app's existing settings; a package does not configure or authorize them.
+Click a badge to read its purpose and setup instructions. There are no per-agent connection pickers below the badges. Enable connectors in Settings; configure automatic intake in Event Sources. Registration does not prove authentication or tool permission.
+Previously saved connection mappings, source conditions, sender allowlists and history are retained. Unbound imported MCP source definitions stay pending without creating source rows; add automatic intake through Event Sources using a registered connection. Superseded and unbound source rows show why they cannot resume, with their toggle disabled; their history, condition editing and explicit deletion remain available. Superseded rows are omitted from exported definitions. Calendar and meeting sources remain independent of MCP mappings. Calendar and Web Search use the app's existing settings; a package does not configure or authorize them.
 Export preserves the current contents of imported view assets, including unregistered auxiliary pages. Unregistering a view keeps those assets; deleting an auxiliary file omits it. Newly added unregistered files are not scanned.
-While a package is being read, creation navigation is disabled. Gallery and creation previews describe source triggers and schedules in the display language. Cancelling an import preview restores the previous editor draft or template gallery. Explicitly deleting a package source also removes its local definition, so rebinding and export do not recreate it. Ordinary workers retain supplied-URL fetching when search is off; Workspace-scoped workers honor the search switch.
-In an agent's settings, choose Export definition and review every file before saving. Confirm Replace in the save dialog to atomically replace an existing package; cancelling keeps the earlier file. The tar.gz archive contains `dahlia-agent.json` and the same files as the directory format. An archive
+While a package is being read, creation navigation is disabled. Gallery and creation previews describe source triggers and schedules in the display language. Cancelling an import preview restores the previous editor draft or template gallery. Explicitly deleting a package source also removes its local definition, so export does not recreate it. Ordinary workers retain supplied-URL fetching when search is off; Workspace-scoped workers honor the search switch.
+In an agent's settings, choose the export icon at the right of its name (Export definition on hover) and review every file before saving. Confirm Replace in the save dialog to atomically replace an existing package; cancelling keeps the earlier file. The tar.gz archive contains `dahlia-agent.json` and the same files as the directory format. An archive
 with one enclosing folder is also accepted; Finder metadata is ignored. It excludes work, memory, credentials, connection IDs, sender
 allowlists and execution history. Source instructions and channel/domain filters may still identify private
 information, as may SOUL.md, skills and view assets. Binary assets need separate review. Work views carry their

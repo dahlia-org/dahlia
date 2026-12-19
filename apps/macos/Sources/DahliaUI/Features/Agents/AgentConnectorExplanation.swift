@@ -3,7 +3,6 @@ import SwiftUI
 
 struct AgentConnectorExplanation: View {
     let connector: AgentDefinition.Connector
-    var connectionStatus: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,9 +14,6 @@ struct AgentConnectorExplanation: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(connector.purpose.localized)
-                    if let connectionStatus {
-                        LabeledContent(L10n.agentPackageConnectionSelection, value: connectionStatus)
-                    }
                     Text(setupHint).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

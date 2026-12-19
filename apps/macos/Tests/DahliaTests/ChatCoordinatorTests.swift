@@ -700,7 +700,7 @@ import GRDB
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = Self.workspace(name: "Learning origin")
             let coordinator = ChatCoordinator(service: service, settings: settings)
-            #expect(coordinator.dockedLocation == .chat)
+            #expect(coordinator.dockedLocation == .chatDraft(accountID: coordinator.dockedSession.accountID, sessionID: coordinator.dockedSessionID))
             let thread = Self.threadSummary(id: "learning-origin")
             _ = await coordinator.openHistoryThread(thread, showDockedSidebar: false)
             let previous = coordinator.dockedSession
@@ -1073,6 +1073,51 @@ import GRDB
 
             await service.completeBlockedTurn()
             await waitUntil { await MainActor.run { coordinator.activity(for: "new-thread") == nil } }
+        }
+
+        @Test(arguments: [false, true])
+        func backgroundThreadBindingSurvivesReleaseInBothHistoryDirections(forward: Bool) async throws {
+            let service = CoordinatorTestChatService(blocksTurn: true, delaysThreadStart: true, listsStartedThread: true)
+            let settings = TestChatFixtures.appSettings()
+            settings.currentWorkspace = Self.workspace(name: "Background binding")
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let coordinator = ChatCoordinator(service: service, settings: settings) { account, session, thread in
+                navigation.bindChatThread(accountID: account, threadID: thread, sessionID: session)
+            }
+            let session = coordinator.dockedSession
+            var canvasThread: String?
+            session.setBackendThreadDidBindHandler(for: .liveCanvas) { canvasThread = $0 }
+            navigation.resetNavigationHistory(to: .projects)
+            navigation.recordNavigation(to: coordinator.dockedLocation)
+            session.composer.draft = "Background question"
+            session.sendDraft()
+            try #require(await pollUntil { await service.isThreadStartWaiting })
+            if forward {
+                await navigation.goBack(validatingWith: { _ in true }, restoringWith: { _ in })
+            } else {
+                navigation.recordNavigation(to: .projects)
+            }
+            coordinator.newDockedChat(showDockedSidebar: false)
+            await service.resumeThreadStart()
+            let durable = MainWindowLocation.chatThread(accountID: session.accountID, threadID: "new-thread")
+            try #require(await pollUntil {
+                canvasThread == "new-thread" && (forward ? navigation.forwardHistory : navigation.backHistory).contains(durable)
+            })
+            #expect(navigation.currentLocation == .projects && navigation.section == .projects)
+            await service.completeBlockedTurn()
+            try #require(await pollUntil { coordinator.session(for: session.id) == nil })
+            let validate: (MainWindowLocation) async -> Bool = { destination in
+                guard case let .chatThread(account, thread) = destination else { return false }
+                return await coordinator.canRestoreThread(id: thread, accountID: account)
+            }
+            if forward {
+                await navigation.goForward(validatingWith: validate, restoringWith: { _ in })
+            } else {
+                await navigation.goBack(validatingWith: validate, restoringWith: { _ in })
+            }
+            #expect(navigation.currentLocation == durable)
+            _ = await coordinator.openHistoryThread(Self.threadSummary(id: "new-thread"), showDockedSidebar: false)
+            #expect(coordinator.dockedSession.backendThreadID == "new-thread")
         }
 
         @Test

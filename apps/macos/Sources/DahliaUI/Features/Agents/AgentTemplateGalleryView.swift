@@ -123,7 +123,7 @@ package struct AgentTemplateGalleryView: View {
                         Text(template.sourceSummary)
                     }
                 }
-                AgentPackageConnectionsView(connectors: template.package.definition.connectors, connections: [:], bindings: [:])
+                AgentPackageConnectionsView(connectors: template.package.definition.connectors)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.agentWorkerTools).font(.dahliaSectionHeader).foregroundStyle(.secondary)
                     Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: [], locale: locale))

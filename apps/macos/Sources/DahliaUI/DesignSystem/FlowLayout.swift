@@ -4,6 +4,7 @@ import SwiftUI
 package struct FlowLayout: Layout {
     package var spacing: CGFloat = 6
     package var rowSpacing: CGFloat?
+    package var alignment: HorizontalAlignment = .leading
 
     private var effectiveRowSpacing: CGFloat { rowSpacing ?? spacing }
 
@@ -35,10 +36,22 @@ package struct FlowLayout: Layout {
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         var maxX: CGFloat = 0
+        var rowStart = 0
+
+        func alignRow() {
+            guard alignment != .leading, maxWidth.isFinite else { return }
+            let remaining = max(0, maxWidth - (x - spacing))
+            let offset = alignment == .trailing ? remaining : remaining / 2
+            for index in rowStart ..< positions.count {
+                positions[index].x += offset
+            }
+        }
 
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
             if x + size.width > maxWidth, x > 0 {
+                alignRow()
+                rowStart = positions.count
                 x = 0
                 y += rowHeight + effectiveRowSpacing
                 rowHeight = 0
@@ -49,6 +62,7 @@ package struct FlowLayout: Layout {
             maxX = max(maxX, x - spacing)
         }
 
+        alignRow()
         return LayoutResult(positions: positions, maxX: maxX, height: y + rowHeight)
     }
 

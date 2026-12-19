@@ -221,6 +221,9 @@ package extension ContentView {
         switch location {
         case .upcomingSchedule, .unprocessedRecordings, .chat, .inbox:
             return true
+        case let .chatDraft(accountID, sessionID):
+            return chatCoordinator.session(for: sessionID)?.accountID == accountID
+                && chatCoordinator.dockedSession.accountID == accountID
         case let .chatThread(accountID, threadID):
             return await chatCoordinator.canRestoreThread(id: threadID, accountID: accountID)
         case let .meeting(meetingID):
@@ -281,6 +284,10 @@ package extension ContentView {
             if chatCoordinator.dockedSession.backendThreadID != nil {
                 chatCoordinator.newDockedChat(showDockedSidebar: false)
             }
+        case let .chatDraft(accountID, sessionID):
+            guard chatCoordinator.session(for: sessionID)?.accountID == accountID else { return }
+            chatCoordinator.showLiveSession(sessionID, showDockedSidebar: false)
+            restoreFullScreenChatPresentation()
         case let .chatThread(accountID, threadID):
             restoreFullScreenChatPresentation()
             Task {

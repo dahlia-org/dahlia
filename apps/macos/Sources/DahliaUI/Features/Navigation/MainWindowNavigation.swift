@@ -15,12 +15,13 @@ package enum MainWindowLocation: Equatable {
     case workspaceHome
     case inbox
     case chat
+    case chatDraft(accountID: String, sessionID: ChatSessionID)
     case chatThread(accountID: String, threadID: String)
 
     /// Chat threads and the unified inbox belong to the app account; other locations belong to the open Workspace.
     package var isWorkspaceIndependent: Bool {
         switch self {
-        case .inbox, .chat, .chatThread: true
+        case .inbox, .chat, .chatDraft, .chatThread: true
         default: false
         }
     }
@@ -33,7 +34,7 @@ package enum MainWindowLocation: Equatable {
             .projects
         case .inbox:
             .inbox
-        case .chat, .chatThread:
+        case .chat, .chatDraft, .chatThread:
             .chat
         }
     }
@@ -52,6 +53,7 @@ package final class MainWindowNavigation {
     private static let projectAppearancesDefaultsKey = "projectAppearances"
     private static let projectDetailDisplayModesDefaultsKey = "projectDetailDisplayModes"
 
+    package var agentChatRevision = 0
     package private(set) var pendingChatCommands: [ChatNavigationCommand] = []
 
     package func enqueueChatCommand(_ destination: ChatNavigationCommand.Destination) {

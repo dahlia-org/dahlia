@@ -99,7 +99,7 @@ package final class LiveCanvasCoordinator {
     private func trackThread(of session: ChatSessionController, meetingID: UUID) {
         let sessionID = session.id
         liveSessions[meetingID] = sessionID
-        session.setBackendThreadDidBindHandler { [weak self] threadID in
+        session.setBackendThreadDidBindHandler(for: .liveCanvas) { [weak self] threadID in
             guard let self, liveSessions[meetingID] == sessionID else { return }
             liveThreads[meetingID] = threadID
         }

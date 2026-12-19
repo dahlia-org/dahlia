@@ -107,7 +107,7 @@ import DahliaStorage
             }
             let guide = try String(contentsOf: home.appending(path: "AGENTS.md"), encoding: .utf8)
             #expect(guide.contains("read SOUL.md") && guide.contains("read MEMORY.md"))
-            #expect(guide.contains("work/") && guide.contains("views.json") && guide.contains("memory/<topic>.md"))
+            #expect(guide.contains("work/") && guide.contains("agent.json") && guide.contains("memory/<topic>.md"))
             #expect(!guide.contains("Keep my role."))
         }
 

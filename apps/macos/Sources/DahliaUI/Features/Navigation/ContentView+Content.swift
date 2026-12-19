@@ -266,11 +266,26 @@ package extension ContentView {
     func handleChatNavigation(_ destination: ChatNavigationCommand.Destination) {
         switch destination {
         case let .agent(agent, showsSettings):
+            mainWindowNavigation.agentChatRevision += 1
             mainWindowNavigation.dismissSettingsModal()
             mainWindowNavigation.dismissSettings()
             isBotPanelVisible = true
             windowOpener.openMainWindow()
             openBotThread(agent, tab: showsSettings ? .settings : nil)
+        case let .agentLink(link):
+            let request = UUID()
+            agentNavigationID = request
+            let origin = mainWindowNavigation.currentLocation
+            Task {
+                await agents.refresh()
+                guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.currentLocation == origin,
+                      let agent = agents.summaries.first(where: { $0.agent.directory == link.directory })?.agent else { return }
+                if let path = link.filePath {
+                    openWindow(id: WindowID.agentView, value: AgentViewWindowID(agentID: agent.id, filePath: path))
+                } else {
+                    handleChatNavigation(.agent(agent, showsSettings: false))
+                }
+            }
         case let .thread(id):
             Task {
                 guard let thread = try? await pi.chat.loadThread(id: id) else { return }
@@ -281,9 +296,9 @@ package extension ContentView {
         case let .newChat(prompt):
             mainWindowNavigation.dismissSettingsModal()
             mainWindowNavigation.dismissSettings()
-            mainWindowNavigation.recordNavigation(to: .chat)
             restoreFullScreenChatPresentation()
             chatCoordinator.sendInNewDockedChat(prompt, showDockedSidebar: false)
+            mainWindowNavigation.recordNavigation(to: currentChatLocation)
         }
     }
 }

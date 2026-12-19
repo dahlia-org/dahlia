@@ -33,6 +33,24 @@ import DahliaFoundation
             }
         }
 
+        @Test func bindingDraftRewritesBackAndForwardEntriesAndSurvivesWorkspaceSwitch() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let id = ChatSessionID()
+            let draft = MainWindowLocation.chatDraft(accountID: "local", sessionID: id)
+            let thread = MainWindowLocation.chatThread(accountID: "local", threadID: "started")
+            navigation.recordNavigation(to: draft)
+            navigation.recordNavigation(to: .projects)
+            navigation.recordNavigation(to: draft)
+            navigation.bindCurrentChatThread(accountID: "local", threadID: "started", sessionID: id)
+            #expect(navigation.currentLocation == thread)
+            #expect(!navigation.backHistory.contains(draft))
+            await navigation.goBack(validatingWith: { _ in true }, restoringWith: { _ in })
+            #expect(navigation.forwardHistory == [thread])
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.backHistory == [thread])
+            #expect(navigation.forwardHistory == [thread])
+        }
+
         @Test
         func switchesBetweenMeetingAndProjectSections() {
             let navigation = MainWindowNavigation(openMainWindow: {})

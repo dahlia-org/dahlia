@@ -91,6 +91,33 @@ import DahliaStorage
             #expect(model.error == nil)
         }
 
+        @Test(arguments: [false, true])
+        func reloadKeepsFailedActionVisibleUntilOriginalActionSucceeds(dismiss: Bool) async throws {
+            let (queue, question, report) = try await Task.detached {
+                let queue = try AppDatabaseManager(path: ":memory:").dbQueue
+                let agent = try queue.write { try AgentRecord.insertForTest(in: $0) }
+                let inbox = AgentInboxService(dbQueue: queue, agentID: agent.id)
+                return try (queue, inbox.createItem(kind: "question", title: "Question"), inbox.createItem(kind: "report", title: "Report"))
+            }.value
+            let service = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service)
+            let model = AgentInboxModel(service: service)
+            model.answers[question.id] = "Keep this"
+            if dismiss { await model.dismiss(question) } else { await model.answer(question, with: "Keep this") }
+            let failure = try #require(model.actionErrors[question.id])
+            model.retry()
+            let observation = Task { await model.observe(in: AgentInboxService(dbQueue: queue)) }
+            defer { observation.cancel() }
+            try #require(await pollUntil { model.hasLoaded })
+            #expect(model.error == nil && model.actionErrors[question.id] == failure)
+            #expect(model.answers[question.id] == "Keep this")
+            await service.orchestrator.configureHistory(AgentDirectoryStore(database: queue))
+            await model.dismiss(report)
+            #expect(model.actionErrors[question.id] == failure)
+            if dismiss { await model.dismiss(question) } else { await model.answer(question, with: "Keep this") }
+            #expect(model.actionErrors[question.id] == nil && model.answers[question.id] == nil)
+            #expect(await pollUntil { model.items.isEmpty })
+        }
+
         @Test func failedReplyKeepsTheDraftAndCancelledObservationDoesNotPublish() async throws {
             let (queue, question) = try await Task.detached {
                 let queue = try AppDatabaseManager(path: ":memory:").dbQueue
@@ -101,7 +128,7 @@ import DahliaStorage
             let model = AgentInboxModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
             model.answers[question.id] = "Keep this"
             await model.answer(question, with: "Keep this")
-            #expect(model.error != nil && !model.isBusy)
+            #expect(model.actionErrors[question.id] != nil && !model.isBusy)
             #expect(model.answers[question.id] == "Keep this")
             let observation = Task {
                 withUnsafeCurrentTask { $0?.cancel() }

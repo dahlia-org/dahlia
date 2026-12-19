@@ -11,6 +11,20 @@ import DahliaStorage
     @MainActor
     struct ChatWebSurfaceTests {
 
+        @Test func markdownEvidenceUsesAgentRelativeLinksInTheNativeSurface() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let link = try #require(AgentLink(directory: "analyst", filePath: "work/Accounts/Aster/README.md"))
+            harness.coordinator.parent = ChatWebSurface(
+                resourceLocator: .testApplication, contentID: "evidence", rows: [Self.assistant("# Evidence\n\n[Meeting](evidence/meeting.md)")],
+                linkBaseURL: link.url, scrollToTopOnReset: true
+            )
+            harness.coordinator.contentDidChange()
+            #expect(await harness.waitFor("document.querySelector('h1')?.textContent === 'Evidence'"))
+            #expect(await harness
+                .waitFor("document.querySelector('a')?.href === 'dahlia://agents/analyst/view/work/Accounts/Aster/evidence/meeting.md'"))
+        }
+
         // MARK: Rows
 
         @Test

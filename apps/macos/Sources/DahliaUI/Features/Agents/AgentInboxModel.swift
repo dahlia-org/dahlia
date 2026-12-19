@@ -16,6 +16,7 @@ package final class AgentInboxModel {
     package private(set) var hasLoaded = false
     package private(set) var isBusy = false
     package private(set) var error: String?
+    package private(set) var actionErrors: [String: String] = [:]
     package var answers: [String: String] = [:]
     private let service: ChatSessionEngine
 
@@ -68,7 +69,7 @@ package final class AgentInboxModel {
                 }
             }
             answers[item.id] = nil
-            error = nil
-        } catch { self.error = error.localizedDescription }
+            actionErrors[item.id] = nil
+        } catch { actionErrors[item.id] = error.localizedDescription }
     }
 }

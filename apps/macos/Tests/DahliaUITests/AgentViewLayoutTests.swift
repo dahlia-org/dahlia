@@ -11,18 +11,32 @@
         @Test
         func windowIdentityFollowsRegistrationAcrossRenamesAndSeparatesAgents() {
             var view = AgentViewDefinition(name: "Report")
-            let target = AgentViewWindowID(agentID: "first", viewID: view.id)
+            let target = AgentViewWindowID(agentID: "first", viewPath: view.id)
             view.name = "Renamed"
-            #expect(target == AgentViewWindowID(agentID: "first", viewID: view.id))
-            #expect(target != AgentViewWindowID(agentID: "other", viewID: view.id))
+            #expect(target == AgentViewWindowID(agentID: "first", viewPath: view.id))
+            #expect(target != AgentViewWindowID(agentID: "other", viewPath: view.id))
+        }
+
+        @Test(arguments: ["work/Accounts/evidence/meeting.md", "views/daily/index.html"])
+        func fileLinksStayStaticAndDoNotDependOnRegisteredApps(path: String) async {
+            let agent = AgentRecord(id: "test", name: "Renamed", directory: "analyst", avatar: "", color: "", createdAt: .now, updatedAt: .now)
+            let app = AgentViewDefinition(name: "App", path: "views/daily", command: "npm run dev")
+            let state = AgentViewWindowState()
+            await state.observe(viewPath: nil, filePath: path, load: { (agent, [app]) }, pause: { throw CancellationError() })
+            #expect(state.definition?.isApp == false)
+            #expect(state.definition?.path == path)
+            #expect(state.definition?.command == nil)
+            #expect(!state.unavailable)
+            let encoded = try? JSONEncoder().encode(AgentViewWindowID(agentID: agent.id, filePath: path))
+            #expect(encoded.flatMap { try? JSONDecoder().decode(AgentViewWindowID.self, from: $0) }?.filePath == path)
         }
 
         @Test
         func breadcrumbShowsChatOrTheSelectedView() {
             let view = AgentViewDefinition(name: "Report")
-            let app = AgentViewDefinition(name: "App", kind: .app)
-            let workspace = AgentViewDefinition(name: "Workspace", kind: .work)
-            func breadcrumb(_ selection: UUID?) -> AgentViewBreadcrumb {
+            let app = AgentViewDefinition(name: "App", path: "views/app", command: "npm run dev")
+            let workspace = AgentViewDefinition(name: "Workspace", path: "work/index.html")
+            func breadcrumb(_ selection: String?) -> AgentViewBreadcrumb {
                 AgentViewBreadcrumb(
                     agentID: "test",
                     views: [view, app, workspace],
@@ -37,8 +51,8 @@
             #expect(breadcrumb(view.id).systemImage == "globe")
             #expect(breadcrumb(workspace.id).systemImage == "globe")
             #expect(breadcrumb(app.id).systemImage == "macwindow")
-            #expect(breadcrumb(UUID()).title == L10n.chat)
-            #expect(breadcrumb(UUID()).systemImage == "message")
+            #expect(breadcrumb("missing/path.html").title == L10n.chat)
+            #expect(breadcrumb("missing/path.html").systemImage == "message")
         }
 
         @Test
@@ -48,7 +62,7 @@
             let state = AgentViewWindowState()
             var attempt = 0
             var pauses = 0
-            await state.observe(viewID: view.id) {
+            await state.observe(viewPath: view.id) {
                 attempt += 1
                 switch attempt {
                 case 2: throw CancellationError()
@@ -73,11 +87,11 @@
         @Test
         func detachedAppRenamePreservesPreviewWhileContentChangesReplaceIt() async {
             let agent = AgentRecord(id: "test", name: "Supervisor", directory: "test", avatar: "", color: "#abcdef", createdAt: .now, updatedAt: .now)
-            var view = AgentViewDefinition(name: "App", kind: .app, path: "dashboard", command: "npm run dev")
+            var view = AgentViewDefinition(name: "App", path: "views/dashboard", command: "npm run dev")
             let state = AgentViewWindowState()
             var attempt = 0
             var initialRevision: UUID?
-            await state.observe(viewID: view.id) {
+            await state.observe(viewPath: view.id) {
                 attempt += 1
                 if attempt == 2 { view.name = "Renamed" }
                 if attempt == 3 { view.command = "npm start" }
@@ -102,7 +116,7 @@
             let view = AgentViewDefinition(name: "Report")
             let state = AgentViewWindowState()
             let task = Task {
-                await state.observe(viewID: view.id) {
+                await state.observe(viewPath: view.id) {
                     withUnsafeCurrentTask { $0?.cancel() }
                     return (agent, [view])
                 } pause: {

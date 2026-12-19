@@ -626,6 +626,7 @@ import Foundation
             }
             #expect(try run("mkdir -p work/Accounts && echo report > work/Accounts/README.md", cwd: home, agent: pi, agentHome: home) == 0)
             #expect(try run("cat SOUL.md", cwd: home, agent: pi, agentHome: home) == 0)
+            #expect(try run("echo '{\"views\":[]}' > agent.json", cwd: home, agent: pi, agentHome: home) == 0)
             for path in ["MEMORY.md", "memory/topic.md", "../two/private"] {
                 #expect(try run("cat '\(path)'", cwd: home, agent: pi, agentHome: home) != 0)
                 #expect(try run("echo changed > '\(path)'", cwd: home, agent: pi, agentHome: home) != 0)

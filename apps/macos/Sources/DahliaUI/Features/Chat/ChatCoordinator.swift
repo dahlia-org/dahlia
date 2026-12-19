@@ -35,6 +35,7 @@ package final class ChatCoordinator {
     package var showsHistory = false
 
     @ObservationIgnored let service: any ChatServicing
+    @ObservationIgnored private let onThreadBound: @MainActor (String, ChatSessionID, String) -> Void
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let contextProvider: ChatContextProvider
     @ObservationIgnored var historyGeneration = 0
@@ -44,10 +45,12 @@ package final class ChatCoordinator {
 
     package init(
         service: any ChatServicing,
-        settings: AppSettings = AppSettings()
+        settings: AppSettings = AppSettings(),
+        onThreadBound: @escaping @MainActor (String, ChatSessionID, String) -> Void = { _, _, _ in }
     ) {
         self.service = service
         self.settings = settings
+        self.onThreadBound = onThreadBound
         contextWorkspaceID = settings.currentWorkspace?.id
         let contextProvider = ChatContextProvider()
         self.contextProvider = contextProvider
@@ -105,7 +108,7 @@ package final class ChatCoordinator {
         if let threadID = dockedSession.backendThreadID {
             return .chatThread(accountID: dockedSession.accountID, threadID: threadID)
         }
-        return .chat
+        return .chatDraft(accountID: dockedSession.accountID, sessionID: dockedSessionID)
     }
 
     package func relatedThreads(parentID: String) async throws -> [ChatThreadSummary] {
@@ -198,14 +201,14 @@ package final class ChatCoordinator {
         return session
     }
 
-    package func showLiveSession(_ id: ChatSessionID) {
+    package func showLiveSession(_ id: ChatSessionID, showDockedSidebar: Bool = true) {
         guard let session = sessions[id] else { return }
         guard id != dockedSessionID else {
-            showDocked()
+            if showDockedSidebar { showDocked() }
             return
         }
         if detachedSessionIDs.remove(id) != nil { preservedSessionIDs.insert(id) }
-        replaceDockedSession(with: session, isVisible: true)
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
     }
 
     package func sendInNewDockedChat(
@@ -325,7 +328,10 @@ package final class ChatCoordinator {
     }
 
     private func configureSessionHandlers(for session: ChatSessionController) {
-
+        session.setBackendThreadDidBindHandler(for: .navigation) { [weak self, weak session] threadID in
+            guard let self, let session else { return }
+            onThreadBound(session.accountID, session.id, threadID)
+        }
         session.setThreadDidStartHandler { [weak self, weak session] in
             guard let self, let session, session.id != self.dockedSessionID else { return }
             Task { await self.refreshHistory() }

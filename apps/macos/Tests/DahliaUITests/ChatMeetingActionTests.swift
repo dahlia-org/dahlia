@@ -133,6 +133,46 @@ import DahliaStorage
         }
 
         @Test(arguments: [false, true])
+        func fullScreenDraftHistoryRestoresEachComposerAndPanelPreference(panelVisible: Bool) async {
+            let coordinator = ChatCoordinator(service: TestChatService(mode: .complete), settings: TestChatFixtures.appSettings())
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let first = coordinator.dockedSession
+            first.composer.draft = "First draft"
+            let firstLocation = coordinator.dockedLocation
+            navigation.recordNavigation(to: firstLocation)
+            coordinator.newDockedChat(showDockedSidebar: false)
+            let second = coordinator.dockedSession
+            second.composer.draft = "Second draft"
+            let secondLocation = coordinator.dockedLocation
+            navigation.recordNavigation(to: secondLocation)
+            #expect(firstLocation != secondLocation)
+            await coordinator.openHistoryThread(ChatThreadSummary(id: "saved", title: "Saved", updatedAt: .now), showDockedSidebar: false)
+            navigation.recordNavigation(to: coordinator.dockedLocation)
+            coordinator.isDockedVisible = panelVisible
+            let restore: (MainWindowLocation) -> Void = { location in
+                if case let .chatDraft(_, id) = location { coordinator.showLiveSession(id, showDockedSidebar: false) }
+            }
+            let validate: (MainWindowLocation) async -> Bool = { location in
+                if case let .chatDraft(account, id) = location { return coordinator.session(for: id)?.accountID == account }
+                return true
+            }
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === second && coordinator.dockedSession.composer.draft == "Second draft")
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === first && coordinator.dockedSession.composer.draft == "First draft")
+            await navigation.goForward(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === second)
+            coordinator.showLiveSession(second.id, showDockedSidebar: false)
+            #expect(coordinator.isDockedVisible == panelVisible)
+            second.composer.draft = ""
+            coordinator.newDockedChat(showDockedSidebar: false)
+            #expect(coordinator.session(for: second.id) == nil)
+            navigation.recordNavigation(to: .projects)
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === first)
+        }
+
+        @Test(arguments: [false, true])
         func targetedRetryKeepsOriginalMeetingAfterSelectionChanges(failsDuringOutput: Bool) async throws {
             let database = try AppDatabaseManager(path: ":memory:")
             let origin = workspace("Origin")

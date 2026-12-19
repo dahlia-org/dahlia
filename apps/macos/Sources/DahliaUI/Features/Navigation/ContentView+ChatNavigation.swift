@@ -85,12 +85,18 @@ package extension ContentView {
 
     func recordVisibleChatSession() {
         guard isShowingFullScreenChat else { return }
-        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        if chatCoordinator.dockedSession.backendThreadID != nil {
+            bindVisibleChatThread()
+        } else {
+            mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        }
     }
 
     func bindVisibleChatThread() {
         guard isShowingFullScreenChat, let threadID = chatCoordinator.dockedSession.backendThreadID else { return }
-        mainWindowNavigation.bindCurrentChatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: threadID)
+        mainWindowNavigation.bindCurrentChatThread(
+            accountID: chatCoordinator.dockedSession.accountID, threadID: threadID, sessionID: chatCoordinator.dockedSessionID
+        )
     }
 
     var currentChatLocation: MainWindowLocation {
@@ -111,16 +117,14 @@ package extension ContentView {
     }
 
     func startNewFullScreenChat() {
-        mainWindowNavigation.recordNavigation(to: .chat)
-        restoreFullScreenChatPresentation()
-        chatCoordinator.showsHistory = false
-        dismissChatConfiguration()
         chatCoordinator.newDockedChat(showDockedSidebar: false)
+        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        restoreFullScreenChatPresentation()
     }
 
     func openFullScreenChatSession(_ id: ChatSessionID) {
         guard chatCoordinator.session(for: id) != nil else { return }
-        chatCoordinator.showLiveSession(id)
+        chatCoordinator.showLiveSession(id, showDockedSidebar: false)
         mainWindowNavigation.recordNavigation(to: currentChatLocation)
         restoreFullScreenChatPresentation()
     }
