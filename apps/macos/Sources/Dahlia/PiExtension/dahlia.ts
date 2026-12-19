@@ -119,8 +119,8 @@ function accountSkillPaths(directory: string, root = true): string[] {
   }
 }
 
-const protectedAgentFiles = ["agents.md", "agent.json"];
-const protectedAgentFileMessage = "Dahlia manages AGENTS.md and agent.json; edits to them are replaced.";
+const protectedAgentFiles = ["agents.md"];
+const protectedAgentFileMessage = "Dahlia manages AGENTS.md; edits to it are replaced.";
 
 export default async function (pi: any) {
   // A bridged provider's credential is Dahlia's token, resolved for each use: every model request, and every request

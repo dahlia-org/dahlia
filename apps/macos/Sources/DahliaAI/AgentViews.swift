@@ -77,6 +77,7 @@ package struct AgentViews: Sendable, Equatable {
 
     static func decode(_ value: Any?) throws -> [AgentViewDefinition] {
         guard let value else { return [] }
+        guard let value = value as? [[String: Any]] else { throw invalid }
         let definitions = try JSONDecoder().decode([AgentViewDefinition].self, from: JSONSerialization.data(withJSONObject: value))
         try check(definitions)
         return definitions

@@ -167,5 +167,22 @@ import Foundation
             #expect(document["name"] as? String == "Keep")
             #expect((document["custom"] as? [String: String])?["note"] == "keep")
         }
+
+        @Test(arguments: ["null", #""invalid""#, "1", "true", "{}", "[1]", "[{},false]"])
+        func malformedViewValuesThrowAndPreserveTheConfiguration(value: String) throws {
+            let home = try home()
+            defer { try? FileManager.default.removeItem(at: home) }
+            let file = home.appending(path: "agent.json")
+            let original = Data("{\"views\":\(value)}".utf8)
+            try original.write(to: file)
+            #expect(throws: Error.self) { try AgentViews.load(home) }
+            #expect(throws: Error.self) { try AgentViews.save([], home: home, replacing: []) }
+            let legacy = home.appending(path: "views.json")
+            let old = Data(#"[{"name":"Page","kind":"html","path":"index.html"}]"#.utf8)
+            try old.write(to: legacy)
+            #expect(throws: Error.self) { try AgentViews.load(home) }
+            #expect(try Data(contentsOf: legacy) == old)
+            #expect(try Data(contentsOf: file) == original)
+        }
     }
 #endif
