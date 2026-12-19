@@ -7,6 +7,7 @@ extension DahliaBotPanelView {
     @ViewBuilder
     var settings: some View {
         let agent = agents.summaries.first { $0.id == model.agentID }?.agent
+        let sourceSettings = agent?.settings
         // As Orca's: the agent's picture and name head its settings, changed where they are shown.
         if let agent {
             Section {
@@ -66,7 +67,7 @@ extension DahliaBotPanelView {
         }
         // One group, with a row per source.
         Section {
-            ForEach(model.sources) { source in sourceCard(source) }
+            ForEach(model.sources) { source in sourceCard(source, inactive: sourceSettings?.isPackageSourceInactive(source) ?? false) }
             if model.servers.isEmpty { Text(L10n.agentAlwaysOnNoServers).foregroundStyle(.secondary) }
             if let error = model.error, model.draft == nil { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             modelPicker(

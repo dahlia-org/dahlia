@@ -200,7 +200,7 @@ package struct DahliaBotPanelView: View {
         .background(tint.opacity(0.12), in: .capsule)
     }
 
-    func sourceCard(_ source: AgentSourceRecord) -> some View {
+    func sourceCard(_ source: AgentSourceRecord, inactive: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 sourceIcon(source)
@@ -211,6 +211,7 @@ package struct DahliaBotPanelView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.name).font(.dahliaHeadline)
                     Text(DahliaBotPanelModel.summary(source)).foregroundStyle(.secondary).lineLimit(2)
+                    if inactive { Text(L10n.agentPackageSourceInactive).font(.dahliaSecondary).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 10) {
@@ -219,8 +220,11 @@ package struct DahliaBotPanelView: View {
                             Task { await model.openIntakeThread(source) }
                         }
                     }
-                    Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { on in Task { await model.setEnabled(source, enabled: on) } }))
-                        .labelsHidden()
+                    Toggle(
+                        source.name,
+                        isOn: Binding(get: { source.enabled && !inactive }, set: { on in Task { await model.setEnabled(source, enabled: on) } })
+                    )
+                    .labelsHidden().disabled(inactive)
                 }
             }
             HStack(alignment: .firstTextBaseline) {

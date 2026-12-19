@@ -45,6 +45,13 @@ package struct AgentSettings: Codable, Equatable, Sendable {
     package var workerApprovalMethod = ChatApprovalMethod.autoReview
     package var workerDeniedTools: [String] = []
 
+    package func isPackageSourceInactive(_ source: AgentSourceRecord) -> Bool {
+        if retiredPackageSourceIDs.contains(source.id) { return true }
+        guard let key = packageSourceIDs.first(where: { $0.value == source.id })?.key,
+              let connector = definition?.sources.first(where: { $0.id == key })?.connector else { return false }
+        return connectorBindings[connector] != source.connectionID
+    }
+
     package var intakeChoice: (model: String, effort: String?)? { intakeModel?.nilIfBlank.map { ($0, intakeEffort?.nilIfBlank) } }
     package var unattendedChoice: (model: String, effort: String?)? { unattendedModel?.nilIfBlank.map { ($0, unattendedEffort?.nilIfBlank) } }
     package init(

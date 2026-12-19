@@ -97,7 +97,7 @@ package struct AgentInboxService: Sendable {
             try AgentSourceRecord.fetchAll(
                 db,
                 sql: "SELECT * FROM agent_event_sources WHERE enabled=1 AND kind='mcp' ORDER BY COALESCE(lastIntakeAt, createdAt), id"
-            )
+            ).filter { try !Self.packageSourceInactive($0, in: db) }
         }.filter { ($0.lastIntakeAt ?? .distantPast).addingTimeInterval(Double($0.intervalMinutes) * 60) <= now }
     }
 
@@ -111,7 +111,15 @@ package struct AgentInboxService: Sendable {
     }
 
     package func source(_ id: String) throws -> AgentSourceRecord? {
-        try dbQueue.read { try AgentSourceRecord.fetchOne($0, key: id) }
+        try dbQueue.read { db in
+            guard var source = try AgentSourceRecord.fetchOne(db, key: id) else { return nil }
+            if try Self.packageSourceInactive(source, in: db) { source.enabled = false }
+            return source
+        }
+    }
+
+    static func packageSourceInactive(_ source: AgentSourceRecord, in db: Database) throws -> Bool {
+        try AgentRecord.fetchOne(db, key: source.agentID)?.settings.isPackageSourceInactive(source) ?? false
     }
 
     package func hasCalendarSource() throws -> Bool {
@@ -143,6 +151,9 @@ package struct AgentInboxService: Sendable {
         try Self.validateSource(source)
         try dbQueue.write { db in
             var source = source
+            if source.enabled, try Self.packageSourceInactive(source, in: db) {
+                throw Failure(message: L10n.agentPackageSourceInactive)
+            }
             let previous = try AgentSourceRecord.fetchOne(db, key: source.id)
             if let previous {
                 guard previous.agentID == source.agentID, previous.kind == source.kind, previous.server == source.server,

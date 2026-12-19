@@ -2506,3 +2506,5 @@
 
 "agents.package.connectorDetails" = "Click to see the purpose and setup instructions.";
 "agents.package.connectionSelection" = "Selected connection";
+
+"agents.package.sourceInactive" = "Cannot resume after its connection was changed or cleared.";

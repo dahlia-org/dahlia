@@ -1,6 +1,7 @@
 import Foundation
 
 package extension L10n {
+    static var agentPackageSourceInactive: String { String(localized: "agents.package.sourceInactive", bundle: bundle) }
     static var agentPackageConnectorDetails: String { String(localized: "agents.package.connectorDetails", bundle: bundle) }
     static var agentPackageConnectionSelection: String { String(localized: "agents.package.connectionSelection", bundle: bundle) }
     static var agentPackageBinary: String { String(localized: "agents.package.binary", bundle: bundle) }

@@ -2506,3 +2506,5 @@
 
 "agents.package.connectorDetails" = "クリックして用途と設定方法を確認します。";
 "agents.package.connectionSelection" = "選択した接続";
+
+"agents.package.sourceInactive" = "接続が変更または解除されたため再開できません。";
