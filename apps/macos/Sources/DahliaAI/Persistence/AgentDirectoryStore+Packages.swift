@@ -10,7 +10,7 @@ extension AgentDirectoryStore {
             guard var agent = try AgentRecord.fetchOne(db, key: id), let definition = agent.settings.definition,
                   definition.connectors.contains(where: { $0.id == key && $0.kind == .mcp }),
                   agent.settings.connectorBindings[key] == expected else { throw AgentPackage.invalid }
-            for entry in definition.sources where entry.connector == key {
+            for entry in definition.sources where entry.kind == "mcp" && entry.connector == key {
                 var current: AgentSourceRecord?
                 if let previous = agent.settings.packageSourceIDs[entry.id] {
                     current = try AgentSourceRecord.fetchOne(db, key: previous)

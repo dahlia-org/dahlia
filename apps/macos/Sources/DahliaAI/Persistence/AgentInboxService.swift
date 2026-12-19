@@ -102,20 +102,22 @@ package struct AgentInboxService: Sendable {
     }
 
     package func sources() throws -> [AgentSourceRecord] {
-        try dbQueue.read {
+        try dbQueue.read { db in
             try AgentSourceRecord.fetchAll(
-                $0,
+                db,
                 sql: "SELECT * FROM agent_event_sources WHERE agentID=? ORDER BY createdAt, id", arguments: [agentID]
-            )
+            ).map { try Self.effectiveSource($0, in: db) }
         }
     }
 
     package func source(_ id: String) throws -> AgentSourceRecord? {
         try dbQueue.read { db in
-            guard var source = try AgentSourceRecord.fetchOne(db, key: id) else { return nil }
-            if try Self.packageSourceInactive(source, in: db) { source.enabled = false }
-            return source
+            try AgentSourceRecord.fetchOne(db, key: id).map { try Self.effectiveSource($0, in: db) }
         }
+    }
+
+    static func effectiveSource(_ source: AgentSourceRecord, in db: Database) throws -> AgentSourceRecord {
+        try AgentRecord.fetchOne(db, key: source.agentID)?.settings.effectivePackageSource(source) ?? source
     }
 
     static func packageSourceInactive(_ source: AgentSourceRecord, in db: Database) throws -> Bool {

@@ -45,7 +45,15 @@
                 try await database.dbQueue.write { db in
                     try db.execute(sql: "UPDATE agent_event_sources SET enabled=1 WHERE id=?", arguments: [original.id])
                 }
-                let inconsistent = try #require(try inbox.sources().first { $0.id == original.id })
+                var editable = try #require(try inbox.sources().first { $0.id == original.id })
+                #expect(!editable.enabled)
+                editable.instructions = "Edited while inactive"
+                do { try inbox.saveSource(editable) } catch { Issue.record("Inactive condition edit failed: \(error)") }
+                try await database.dbQueue.write { db in
+                    try db.execute(sql: "UPDATE agent_event_sources SET enabled=1 WHERE id=?", arguments: [original.id])
+                }
+                let persisted = try await database.dbQueue.read { db in try AgentSourceRecord.fetchOne(db, key: original.id) }
+                let inconsistent = try #require(persisted)
                 #expect(try !inbox.dueSources().contains { $0.id == original.id })
                 #expect(try inbox.source(original.id)?.enabled == false)
                 await #expect(throws: CancellationError.self) { try await service.orchestrator.validateBotActivity(source: inconsistent) }
@@ -81,6 +89,50 @@
             var resurrected = old
             resurrected.enabled = true
             #expect(throws: (any Error).self) { try inbox.saveSource(resurrected) }
+        }
+
+        @Test(arguments: ["calendar", "meeting"])
+        func nativeSourcesRejectNewMCPReferencesAndIgnoreLegacyBindingMetadata(kind: String) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let database = try await Task.detached { try AppDatabaseManager(path: ":memory:") }.value
+            let settings = AgentMCPSettings(servers: [
+                AgentMCPServer(id: .v7(), name: "mail", providerID: nil, service: "mail", direct: .init(command: "not-executed")),
+            ])
+            let connection = try #require(settings.connectionID(for: "mail"))
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: ChatThreadStore(dbQueue: database.dbQueue),
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL), mcpSettings: { settings }
+            )
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            var options = AgentSourceOptions()
+            options.meetingEnded = true
+            package.definition.sources = [.init(
+                id: "native", name: "Native", kind: kind, connector: "mail", instructions: "Native signals", intervalMinutes: 15,
+                dailyAt: kind == "calendar" ? "08:00" : nil, options: options
+            )]
+            #expect(throws: (any Error).self) { try package.validate() }
+            package.definition.sources[0].connector = nil
+            let agent = try await service.orchestrator.createAgent(
+                name: "Native", avatar: package.definition.avatar, color: package.definition.color,
+                soul: package.soul, package: package, activate: true
+            )
+            let inbox = AgentInboxService(dbQueue: database.dbQueue, agentID: agent.id)
+            let source = try #require(try inbox.sources().first)
+            try await service.orchestrator.changeAgentSettings(agent.id) { settings in
+                settings.definition?.sources[0].connector = "mail"
+                settings.retiredPackageSourceIDs = [source.id]
+            }
+            #expect(try inbox.source(source.id)?.enabled == true)
+            do { try inbox.saveSource(source) } catch { Issue.record("Native condition edit failed: \(error)") }
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: connection, expected: nil)
+            #expect(try inbox.sources().count == 1)
+            #expect(try inbox.source(source.id)?.enabled == true)
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: nil, expected: connection)
+            let exported = try await service.exportAgentPackage(agent.id)
+            #expect(exported.definition.sources.count == 1)
+            #expect(exported.definition.sources.first?.kind == kind)
+            #expect(exported.definition.sources.first?.connector == nil)
         }
     }
 #endif

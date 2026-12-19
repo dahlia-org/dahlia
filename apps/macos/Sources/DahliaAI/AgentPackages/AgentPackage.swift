@@ -47,12 +47,15 @@ package struct AgentPackage: Equatable, Sendable {
 
     private func validateAutomation() throws {
         for source in definition.sources {
-            guard ["meeting", "calendar", "mcp"].contains(source.kind),
-                  source.connector.map({ id in definition.connectors.contains { $0.id == id && $0.kind == .mcp } }) ?? (source.kind != "mcp")
-            else { throw Self.invalid }
+            guard ["meeting", "calendar", "mcp"].contains(source.kind) else { throw Self.invalid }
             var record = Self.sourceRecord(source)
-            if source.kind == "mcp" { record.server = "pending"
+            if source.kind == "mcp" {
+                guard let connector = source.connector,
+                      definition.connectors.contains(where: { $0.id == connector && $0.kind == .mcp }) else { throw Self.invalid }
+                record.server = "pending"
                 record.connectionID = "pending"
+            } else {
+                guard source.connector == nil else { throw Self.invalid }
             }
             try AgentInboxService.validateSource(record)
         }

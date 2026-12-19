@@ -23,7 +23,7 @@ package extension ChatSessionEngine {
         let originalSources = definition.sources
         definition.sources = []
         let retired = Set(settings.retiredPackageSourceIDs)
-        for source in sources where !retired.contains(source.id) {
+        for source in sources where source.kind != "mcp" || !retired.contains(source.id) {
             let original = originalSources.first { settings.packageSourceIDs[$0.id] == source.id }
             let key = original?.id ?? "source-" + UUID().uuidString.lowercased()
             let connector = source.kind == "mcp" ? original?.connector ?? key : nil

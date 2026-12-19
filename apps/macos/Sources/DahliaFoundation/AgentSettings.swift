@@ -46,10 +46,17 @@ package struct AgentSettings: Codable, Equatable, Sendable {
     package var workerDeniedTools: [String] = []
 
     package func isPackageSourceInactive(_ source: AgentSourceRecord) -> Bool {
+        guard source.kind == "mcp" else { return false }
         if retiredPackageSourceIDs.contains(source.id) { return true }
         guard let key = packageSourceIDs.first(where: { $0.value == source.id })?.key,
               let connector = definition?.sources.first(where: { $0.id == key })?.connector else { return false }
         return connectorBindings[connector] != source.connectionID
+    }
+
+    package func effectivePackageSource(_ source: AgentSourceRecord) -> AgentSourceRecord {
+        var source = source
+        if isPackageSourceInactive(source) { source.enabled = false }
+        return source
     }
 
     package var intakeChoice: (model: String, effort: String?)? { intakeModel?.nilIfBlank.map { ($0, intakeEffort?.nilIfBlank) } }
