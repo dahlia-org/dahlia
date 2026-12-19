@@ -3,7 +3,6 @@ import DahliaFoundation
 import SwiftUI
 
 package struct MeetingListSidebarView: View {
-    @Environment(WorkspaceAISettingsModel.self) private var workspaceAISettings
     @Bindable var viewModel: RecordingStore
     package var updateController: any AppUpdating
     package var sidebarViewModel: SidebarViewModel
@@ -17,8 +16,6 @@ package struct MeetingListSidebarView: View {
     package let onOpenChatThread: (ChatThreadSummary) -> Void
     package let agents: AgentsModel
     package let onOpenBot: (AgentRecord) -> Void
-    package let omnigentSessionID: String?
-    package let onOpenOmnigentSession: (String) -> Void
     package let onShowUnprocessedRecordings: () -> Void
     package let onCreateProject: () -> Void
     package let onOpenProject: (UUID, ProjectNavigationIntent) -> Void
@@ -77,15 +74,6 @@ package struct MeetingListSidebarView: View {
                         onNewChat: onNewChat,
                         onOpenThread: onOpenChatThread
                     )
-                    let aiSettings = workspaceAISettings
-                    if let connectionID = aiSettings.omnigentConnectionID {
-                        MainSidebarOmnigentSection(
-                            connectionID: connectionID,
-                            selectedSessionID: omnigentSessionID,
-                            onOpen: onOpenOmnigentSession
-                        )
-                        .id(connectionID)
-                    }
                     if isSettledExpanded { settledSection }
                 }
                 .listStyle(.sidebar)

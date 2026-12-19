@@ -30,7 +30,7 @@ package enum AgentWorkerTools {
 
     /// Thread tools that reach threads outside the worker, whose own tools would not be limited. A limited worker does not
     /// get them.
-    package static let escapeTools = ["thread_launch", "thread_send", "thread_interrupt", "thread_update", "omni_create_session"]
+    package static let escapeTools = ["thread_launch", "thread_send", "thread_interrupt", "thread_update"]
 
     /// The servers a worker could reach now, as the settings list them; web search has its own switch.
     package static func listedServers(_ settings: AgentMCPSettings) -> [AgentMCPServer] {

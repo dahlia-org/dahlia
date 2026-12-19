@@ -109,12 +109,7 @@ package extension ChatSessionEngine {
         let serverConfiguration = try AgentLearningText.json(mcpServers.filter { serverNames.contains($0.key) })
         // `--no-extensions` also drops Pi's MCP extension; explicitly enable it and the tools chat may call.
         let isChild = try !isCommandDiscovery && history().thread(id: threadID, accountID: AppAccount.key).parentThreadID != nil
-        let omnigentConnectionID = omnigentConnection()
-        let omnigentWorkspace = omnigentConnectionID.flatMap { id in
-            runtime.directory.databricksConnections().first { $0.id == id }?.workspaceURL.absoluteString
-        }
         let threadTools = PiExecutionProfile.readThreadTools + (isChild ? [] : PiExecutionProfile.manageThreadTools)
-            + (omnigentConnectionID == nil ? [] : Self.readOmnigentTools + (isChild ? [] : ["omni_create_session"]))
         let learningTools = profile == .bot ? [] : ["skills_list", "skill_view"] +
             (profile == .interactive ? ["skill_manage", "skill_optimize"] : [])
         let agentURL = try agentLocator.agentURL()
@@ -166,7 +161,6 @@ package extension ChatSessionEngine {
                 environment: Self.launchEnvironment(
                     workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
                     serverNames: serverNames, serverConfiguration: serverConfiguration,
-                    omnigentWorkspace: omnigentWorkspace ?? omnigentConnectionID?.uuidString ?? "",
                     webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
                 ),
                 fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: profilePrompt
@@ -184,9 +178,7 @@ package extension ChatSessionEngine {
                 "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json(serverNames),
             ],
             profile: profile, isAgentThread: profile == .bot && !isChild && isSuperAgentThread(threadID),
-            omnigentConnectionID: omnigentConnectionID,
-            // `omnigent` names the approvals of `omni_create_session`, `calendar` those of the calendar's writes.
-            mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []) + Self.calendarApprovalServers(tools))
+            mcpServers: Set(serverNames + Self.calendarApprovalServers(tools))
         )
         Task { await self.pump(threadID: threadID, processID: processID, connection: connection) }
         if let name = pendingNames.removeValue(forKey: threadID) {
@@ -277,9 +269,6 @@ package extension ChatSessionEngine {
             if Self.threadToolMethods.contains(method) {
                 return try await threadTool(method, payload: payload, threadID: threadID, processID: processID)
             }
-            if method.hasPrefix("omni_") {
-                return try await omnigentTool(method, payload: payload, threadID: threadID, processID: processID)
-            }
         } catch is CancellationError {
             throw CancellationError()
         } catch { return .object(["error": .string(error.localizedDescription)]) }
@@ -343,7 +332,6 @@ package extension ChatSessionEngine {
         dahliaMCPCommand: String,
         serverNames: [String],
         serverConfiguration: String,
-        omnigentWorkspace: String,
         webAccessPath: String,
         mcpExtension: String,
         skillRank: [String]
@@ -355,7 +343,6 @@ package extension ChatSessionEngine {
             // The only MCP servers whose tools chat may call; the extension blocks every other server.
             "DAHLIA_PI_MCP_SERVERS": String(decoding: JSONEncoder().encode(serverNames), as: UTF8.self),
             "DAHLIA_PI_MCP_CONFIG": serverConfiguration,
-            "DAHLIA_PI_OMNIGENT_WORKSPACE": omnigentWorkspace,
             // Dahlia starts this standalone MCP worker under its dedicated Seatbelt profile.
             "DAHLIA_PI_WEB_ACCESS": webAccessPath,
             "DAHLIA_PI_MCP_EXTENSION": mcpExtension,
@@ -369,8 +356,7 @@ package extension ChatSessionEngine {
         try session.scopedWorker == nil && history().agents.workerAgent(threadID)?.settings.workspaceScope == nil &&
             tracingCurrent && session.providerGeneration == providerGeneration &&
             (session.profile == .bot || session.fileAccess == fileAccessSettings()) &&
-            session.profile == launchProfile(threadID) &&
-            session.omnigentConnectionID == omnigentConnection()
+            session.profile == launchProfile(threadID)
     }
 
     private func openThreadFromHistory(

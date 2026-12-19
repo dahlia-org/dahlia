@@ -15,10 +15,8 @@ package enum MainWindowLocation: Equatable {
     case workspaceHome
     case chat
     case chatThread(accountID: String, threadID: String)
-    /// A Databricks workspace's Omnigent session, shown read-only in the chat section.
-    case omnigentSession(connectionID: UUID, sessionID: String)
 
-    /// Chat threads belong to the app account; the other locations, Omnigent sessions included, belong to the open Workspace.
+    /// Chat threads belong to the app account; the other locations belong to the open Workspace.
     package var isWorkspaceIndependent: Bool {
         switch self {
         case .chat, .chatThread: true
@@ -32,15 +30,9 @@ package enum MainWindowLocation: Equatable {
             .meetings
         case .projects, .project, .workspaceHome:
             .projects
-        case .chat, .chatThread, .omnigentSession:
+        case .chat, .chatThread:
             .chat
         }
-    }
-
-    /// The Omnigent session to show, only while its Databricks connection is the open account's.
-    package func omnigentSessionID(for connectionID: UUID?) -> String? {
-        guard case let .omnigentSession(sessionConnectionID, sessionID) = self, sessionConnectionID == connectionID else { return nil }
-        return sessionID
     }
 }
 
@@ -152,12 +144,6 @@ package final class MainWindowNavigation {
 
     package func showMeetings() {
         section = .meetings
-    }
-
-    /// The Omnigent session the main area shows: the current location, while the chat section presents it and its
-    /// Databricks connection is the open account's. `showMeetings()` changes the section without leaving the location.
-    package func shownOmnigentSessionID(for connectionID: UUID?) -> String? {
-        section == .chat ? currentLocation.omnigentSessionID(for: connectionID) : nil
     }
 
     package func showProjects() {

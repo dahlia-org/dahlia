@@ -26,7 +26,7 @@ Answer questions about Dahlia's behavior and usage from the references, not from
 5. For a setting, call `settings_search` first when you have it: it gives the current value, the label the user sees,
    and whether you may change it. Without it (as an external AI), read `references/settings.md`; the tool's answer
    wins when they differ. Change a setting with `settings_set` only when the user asks, and tell them when it applies.
-   MCP configuration/availability, provider sign-in status, and Omnigent are outside this catalog. Use the tools
+   MCP configuration/availability and provider sign-in status are outside this catalog. Use the tools
    exposed to this Pi process to identify current capabilities; do not infer sign-in success from saved names.
    For MCP configuration or sign-in, guide the user to Settings > Connectors or Providers.
    For one you may not change, say why and open its page with `settings_open`. To undo a change, set the earlier

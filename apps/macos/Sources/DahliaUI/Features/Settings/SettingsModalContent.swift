@@ -19,8 +19,6 @@ package struct SettingsModalContent: View {
             AgentMCPDirectServerView(model: model, server: server, onClose: onClose)
         case let .mcpRegistration(model, provider, onConflict):
             AgentMCPRegistrationView(model: model, provider: provider, onClose: onClose, onConflict: onConflict)
-        case let .mcpReplacement(message, alias, replace, addAlias):
-            AgentMCPReplaceDialog(message: message, suggestedAlias: alias, onReplace: replace, onAlias: addAlias, onClose: onClose)
         case let .mcpServiceReplacement(service, existing, model, enable):
             AgentMCPReplaceDialog(service: service, existing: existing, model: model, enable: enable, onClose: onClose)
         case let .packageInstall(model):

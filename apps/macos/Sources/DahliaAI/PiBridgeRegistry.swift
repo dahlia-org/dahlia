@@ -12,8 +12,6 @@ package enum PiBridgeMethod: String, CaseIterable, Sendable {
     case threadList = "thread_list", threadSearch = "thread_search", threadRead = "thread_read"
     case threadLaunch = "thread_launch", delegateTask = "delegate_task", taskStatus = "task_status", taskCancel = "task_cancel"
     case threadSend = "thread_send", threadWait = "thread_wait", threadInterrupt = "thread_interrupt", threadUpdate = "thread_update"
-    case omniListAgents = "omni_list_agents", omniListSessions = "omni_list_sessions"
-    case omniCreateSession = "omni_create_session", omniGetSession = "omni_get_session"
     case eventRecord, intakeSeen, intakeReadFailed, botTool, calendarTool
     case settingsSearch = "settings_search", settingsPrepare = "settings_prepare"
     case settingsCommit = "settings_commit", settingsOpen = "settings_open"
@@ -29,8 +27,7 @@ package enum PiBridgeMethod: String, CaseIterable, Sendable {
         case .contextUpdate, .approval, .approvalMode, .approvalCheck, .reviewModel, .reviewTriage: .conversation
         case .skillsList, .skillView, .skillManage, .optimizerInput, .optimizerResult, .skillUsage, .skillStore, .curatorReport: .learning
         case .threadList, .threadSearch, .threadRead, .threadLaunch, .delegateTask, .taskStatus, .taskCancel,
-             .threadSend, .threadWait, .threadInterrupt, .threadUpdate,
-             .omniListAgents, .omniListSessions, .omniCreateSession, .omniGetSession: .orchestration
+             .threadSend, .threadWait, .threadInterrupt, .threadUpdate: .orchestration
         case .eventRecord, .intakeSeen, .intakeReadFailed, .botTool: .agents
         case .calendarTool: .calendar
         case .settingsSearch, .settingsPrepare, .settingsCommit, .settingsOpen: .settings

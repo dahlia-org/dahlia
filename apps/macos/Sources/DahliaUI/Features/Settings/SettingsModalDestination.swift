@@ -18,7 +18,6 @@ package enum SettingsModalDestination {
     )
     case mcpDirect(model: AgentMCPSettingsModel, server: AgentMCPServer?)
     case mcpRegistration(model: AgentMCPSettingsModel, provider: AgentMCPProvider, onConflict: (String, AgentMCPServer) -> Void)
-    case mcpReplacement(message: String, suggestedAlias: String?, onReplace: () throws -> Void, onAlias: (String) throws -> Void)
     case mcpServiceReplacement(
         service: String,
         existing: AgentMCPServer,

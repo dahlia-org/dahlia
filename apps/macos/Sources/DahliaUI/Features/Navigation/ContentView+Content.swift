@@ -36,13 +36,11 @@ package extension ContentView {
                             chatCoordinator: chatCoordinator,
                             isShowingUpcomingSchedule: isShowingUpcomingSchedule,
                             onShowUpcomingSchedule: returnToCalendarSchedule,
-                            isShowingChat: isShowingDahliaChat,
+                            isShowingChat: isShowingFullScreenChat,
                             onNewChat: startNewFullScreenChat,
                             onOpenChatThread: openFullScreenChatThread,
                             agents: agents,
                             onOpenBot: { openBotThread($0) },
-                            omnigentSessionID: omnigentSessionID,
-                            onOpenOmnigentSession: openOmnigentSession,
                             onShowUnprocessedRecordings: showUnprocessedRecordings,
                             onCreateProject: presentProjectCreation,
                             onOpenProject: handleMeetingSidebarProjectAction
@@ -68,15 +66,6 @@ package extension ContentView {
                                 onEditProject: presentProjectEditor,
                                 onRequestProjectDeletion: { projectPendingDeletion = $0 }
                             )
-                        } else if let omnigentSessionID,
-                                  let connectionID = workspaceAISettings.omnigentConnectionID {
-                            OmnigentSessionView(
-                                connectionID: connectionID,
-                                sessionID: omnigentSessionID,
-                                oauth: workspaceAISettings.databricksService,
-                                headerLeadingInset: isSidebarVisible ? 0 : mainWindowNavigation.sidebarWidth
-                            )
-                            .id("\(connectionID)/\(omnigentSessionID)")
                         } else if isShowingFullScreenChat {
                             ChatSidebarView(
                                 coordinator: chatCoordinator,

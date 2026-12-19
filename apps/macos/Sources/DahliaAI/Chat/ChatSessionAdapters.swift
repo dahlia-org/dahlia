@@ -10,7 +10,6 @@ package struct ChatSessionAdapters: Sendable {
     package let validateLearningContent: @Sendable (String) throws -> Void
     package let screenshotsDirectory: URL
     package let presetSkillNames: Set<String>
-    package let executeOmnigent: @Sendable (String, [String: JSONValue], UUID) async throws -> JSONValue
     package let reportError: @Sendable (any Error, String) -> Void
 
     package init(
@@ -21,10 +20,8 @@ package struct ChatSessionAdapters: Sendable {
         validateLearningContent: @escaping @Sendable (String) throws -> Void,
         presetSkillNames: Set<String>,
         screenshotsDirectory: URL,
-        reportError: @escaping @Sendable (any Error, String) -> Void,
-        executeOmnigent: @escaping @Sendable (String, [String: JSONValue], UUID) async throws -> JSONValue
+        reportError: @escaping @Sendable (any Error, String) -> Void
     ) {
-        self.executeOmnigent = executeOmnigent
         self.learning = learning
         self.orchestration = orchestration
         self.continuesAfterRestart = continuesAfterRestart

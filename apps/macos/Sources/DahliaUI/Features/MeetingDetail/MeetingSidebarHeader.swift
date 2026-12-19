@@ -5,8 +5,6 @@ package struct MeetingSidebarHeader: View {
     package let title: String
     package let isExpanded: Bool
     package let onToggleExpansion: () -> Void
-    /// A brand mark before the title, such as Omnigent's.
-    package var icon: Image?
     /// Shows a hover-revealed button that adds an item to the section, such as a project or a chat.
     package var addButtonTitle: String?
     package var addButtonSystemImage = "plus"
@@ -86,13 +84,6 @@ package struct MeetingSidebarHeader: View {
         HStack {
             Button(action: onToggleExpansion) {
                 HStack(spacing: 5) {
-                    if let icon {
-                        icon
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: DahliaTypography.size(offset: -2), height: DahliaTypography.size(offset: -2))
-                            .accessibilityHidden(true)
-                    }
                     Text(title)
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                         .font(.dahliaSecondary)
@@ -127,7 +118,6 @@ package struct MeetingSidebarHeader: View {
         title: String,
         isExpanded: Bool,
         onToggleExpansion: @escaping () -> Void,
-        icon: Image? = nil,
         addButtonTitle: String? = nil,
         addButtonSystemImage: String = "plus",
         canAdd: Bool = true,
@@ -138,7 +128,6 @@ package struct MeetingSidebarHeader: View {
         self.title = title
         self.isExpanded = isExpanded
         self.onToggleExpansion = onToggleExpansion
-        self.icon = icon
         self.addButtonTitle = addButtonTitle
         self.addButtonSystemImage = addButtonSystemImage
         self.canAdd = canAdd
