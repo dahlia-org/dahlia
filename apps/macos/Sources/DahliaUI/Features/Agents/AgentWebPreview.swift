@@ -1,15 +1,22 @@
 import DahliaAI
+import DahliaFoundation
 import SwiftUI
 import WebKit
 
 struct AgentWebPreview: NSViewRepresentable {
-    enum Content: Equatable { case html(Data, String), app(URL) }
+    enum Content: Equatable { case html(Data, URL), app(URL) }
     let content: Content
+    @Environment(MainWindowOpener.self) private var windowOpener
     var navigate: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> WKWebView {
-        makeView(context.coordinator)
+        context.coordinator.openURL = { [windowOpener] url in
+            if !windowOpener.handle(url), ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        return makeView(context.coordinator)
     }
 
     func makeView(_ owner: Coordinator) -> WKWebView {
@@ -31,9 +38,8 @@ struct AgentWebPreview: NSViewRepresentable {
         guard owner.content != content else { return }
         owner.content = content
         switch content {
-        case let .html(data, path):
+        case let .html(data, base):
             let policy = #"<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">"#
-            let base = URL(string: "dahlia-view://local/")?.appending(path: path)
             view.loadHTMLString(policy + String(decoding: data, as: UTF8.self), baseURL: base)
         case let .app(url):
             guard let port = url.port else { return }
@@ -57,16 +63,23 @@ struct AgentWebPreview: NSViewRepresentable {
         let host = DahliaWebSurfaceHost(messageName: "unused")
         var content: Content?
         var navigate: ((String) -> Void)?
+        var openURL: (URL) -> Void = { _ in }
 
         func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            guard let url = action.request.url, action.targetFrame?.isMainFrame == true, !action.shouldPerformDownload else { return .cancel }
+            guard let url = action.request.url, action.targetFrame?.isMainFrame != false, !action.shouldPerformDownload else { return .cancel }
             switch content {
-            case .html:
-                if action.navigationType == .linkActivated, url.scheme == "dahlia-view", url.host == "local" {
-                    let path = String(url.path(percentEncoded: false).unicodeScalars.dropFirst())
-                    if AgentViews.validHTML(path) { navigate?(path) }
+            case let .html(_, base):
+                if action.navigationType == .linkActivated {
+                    if let source = AgentLink(base), let destination = AgentLink(url), let path = destination.path(inSameRootAs: source) {
+                        if source.filePath == destination.filePath, url.fragment != nil { return .allow }
+                        navigate?(path)
+                    } else if AgentLink(url) != nil || MeetingCanvasLink.meetingID(from: url) != nil
+                        || ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                        openURL(url)
+                    }
+                    return .cancel
                 }
-                return action.navigationType == .other && (url.scheme == "dahlia-view" || url.absoluteString == "about:blank") ? .allow : .cancel
+                return action.navigationType == .other && (url == base || url.absoluteString == "about:blank") ? .allow : .cancel
             case let .app(origin):
                 return url.scheme == "http" && url.host == "127.0.0.1" && url.port == origin.port &&
                     url.user == nil && url.password == nil ? .allow : .cancel

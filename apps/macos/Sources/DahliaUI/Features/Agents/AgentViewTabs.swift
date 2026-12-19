@@ -4,12 +4,13 @@ import SwiftUI
 
 struct AgentViewTabs<Chat: View>: View {
     @Environment(PiApplicationServices.self) private var pi
+    @Environment(MainWindowNavigation.self) private var navigation
     let agent: AgentRecord
     let header: (AgentViewBreadcrumb?) -> ChatHeader
     private var id: String { agent.id }
     @ViewBuilder let chat: () -> Chat
     @State private var views: [AgentViewDefinition] = []
-    @State private var selection: UUID?
+    @State private var selection: String?
     @State private var draft: AgentViewDraft?
     @State private var error = false
     @State private var saving = false
@@ -26,11 +27,14 @@ struct AgentViewTabs<Chat: View>: View {
             if let draft {
                 editor(draft).disabled(saving)
             } else if let selected {
-                AgentViewContent(agentID: id, definition: selected)
+                AgentViewContent(agent: agent, definition: selected)
                     .id(selected.id)
             } else { chat() }
         }
         .font(.dahliaBody)
+        .onChange(of: navigation.agentChatRevision) { selection = nil
+            draft = nil
+        }
         .task {
             while !Task.isCancelled {
                 if draft == nil { await reload() }
@@ -43,37 +47,23 @@ struct AgentViewTabs<Chat: View>: View {
         @Bindable var model = model
         let value = $model.value
         let view = value.wrappedValue
-        let existing = views.contains { $0.id == view.id }
+        let existing = model.originalPath != nil
         return Form {
             Section {
                 TextField(AgentViewText.name, text: value.name, prompt: Text(AgentViewText.dashboard))
-                Picker(AgentViewText.kind, selection: $model.kind) {
-                    Text(AgentViewText.html).font(.dahliaBody).tag(AgentViewDefinition.Kind.html)
-                    Text(AgentViewText.work).font(.dahliaBody).tag(AgentViewDefinition.Kind.work)
-                    Text(AgentViewText.app).font(.dahliaBody).tag(AgentViewDefinition.Kind.app)
-                }
             } header: {
                 Text(existing ? AgentViewText.edit : AgentViewText.add).font(.dahliaHeadline)
                 Text(AgentViewText.intro).font(.dahliaBody)
             }
             Section {
-                if view.kind == .work {
-                    Text(AgentViewText.workHint)
-                } else {
-                    Text(view.kind == .app ? AgentViewText.appHint : AgentViewText.htmlHint)
-                    Text(verbatim: pi.chat.agentLocator.agentHomeURL(agent.directory).appending(path: "views").path).textSelection(.enabled)
-                }
+                Text(AgentViewText.htmlHint)
+                TextField(AgentViewText.path, text: value.path, prompt: Text(verbatim: "work/Accounts/dashboard.html"))
                 TextField(
-                    view.kind == .app ? AgentViewText.folder : AgentViewText.path,
-                    text: value.path,
-                    prompt: Text(verbatim: view.kind == .app ? "dashboard" : "index.html")
+                    AgentViewText.command,
+                    text: Binding(get: { value.wrappedValue.command ?? "" }, set: { value.wrappedValue.command = $0.nilIfBlank }),
+                    prompt: Text(verbatim: "npm run dev")
                 )
-                if view.kind == .app {
-                    TextField(
-                        AgentViewText.command,
-                        text: Binding(get: { value.wrappedValue.command ?? "" }, set: { value.wrappedValue.command = $0 }),
-                        prompt: Text(verbatim: "npm run dev")
-                    )
+                if view.isApp {
                     TextField(
                         AgentViewText.preview,
                         text: Binding(get: { value.wrappedValue.preview ?? "/" }, set: { value.wrappedValue.preview = $0 })
@@ -83,12 +73,12 @@ struct AgentViewTabs<Chat: View>: View {
             }
             HStack {
                 if existing {
-                    Button(AgentViewText.remove, role: .destructive) { save(view, remove: true) }
+                    Button(AgentViewText.remove, role: .destructive) { save(model, remove: true) }
                 }
                 Spacer()
                 Button(L10n.cancel) { draft = nil }.keyboardShortcut(.cancelAction)
-                Button(L10n.save) { save(view, remove: false) }.buttonStyle(.dahlia(.primary))
-                    .disabled(!view.valid)
+                Button(L10n.save) { save(model, remove: false) }.buttonStyle(.dahlia(.primary))
+                    .disabled(!view.valid || views.contains { $0.path == view.path && $0.path != model.originalPath })
             }
         }
         .formStyle(.grouped)
@@ -110,9 +100,10 @@ struct AgentViewTabs<Chat: View>: View {
         }
     }
 
-    private func save(_ view: AgentViewDefinition, remove: Bool) {
+    private func save(_ model: AgentViewDraft, remove: Bool) {
+        let view = model.value
         var updated = views
-        if let index = updated.firstIndex(where: { $0.id == view.id }) {
+        if let index = updated.firstIndex(where: { $0.path == model.originalPath }) {
             if remove { updated.remove(at: index) } else { updated[index] = view }
         } else { updated.append(view) }
         saving = true
@@ -130,22 +121,23 @@ struct AgentViewTabs<Chat: View>: View {
 }
 
 struct AgentViewContent: View {
-    let agentID: String
+    let agent: AgentRecord
     let definition: AgentViewDefinition
 
     var body: some View {
-        if definition.kind == .app {
-            AgentAppView(id: agentID, definition: definition)
+        if definition.isApp {
+            AgentAppView(id: agent.id, definition: definition)
         } else {
-            AgentHTMLView(id: agentID, definition: definition)
+            AgentHTMLView(agent: agent, definition: definition)
         }
     }
 }
 
 private struct AgentHTMLView: View {
     @Environment(PiApplicationServices.self) private var pi
-    let id: String
+    let agent: AgentRecord
     let definition: AgentViewDefinition
+    @Environment(\.resourceLocator) private var resources
     @State private var page: String?
     @State private var html: Data?
 
@@ -153,8 +145,21 @@ private struct AgentHTMLView: View {
         let path = page ?? definition.path
         VStack {
             if page != nil { Button(AgentViewText.home, systemImage: "arrow.uturn.left") { page = nil } }
-            if let html {
-                AgentWebPreview(content: .html(html, path)) { page = $0 }
+            if let html, let link = AgentLink(directory: agent.directory, filePath: path) {
+                if path.lowercased().hasSuffix(".html") {
+                    AgentWebPreview(content: .html(html, link.url)) { page = $0 }
+                } else {
+                    ChatWebSurface(
+                        resourceLocator: resources, contentID: path,
+                        rows: [.assistant(.init(id: "file", markdown: String(decoding: html, as: UTF8.self), reasoningTitle: "", tools: []))],
+                        linkBaseURL: link.url, scrollToTopOnReset: true,
+                        onOpenLink: { url in
+                            guard let path = AgentLink(url)?.path(inSameRootAs: link) else { return false }
+                            page = path
+                            return true
+                        }
+                    )
+                }
             } else {
                 AgentViewPlaceholder(path: path)
             }
@@ -162,7 +167,7 @@ private struct AgentHTMLView: View {
         .task(id: path) {
             html = nil
             while !Task.isCancelled {
-                let data = try? await pi.chat.viewHTML(id, view: definition, path: path)
+                let data = try? await pi.chat.viewHTML(agent.id, view: definition, path: path)
                 guard !Task.isCancelled else { return }
                 if data != html { html = data }
                 try? await Task.sleep(for: .seconds(2))

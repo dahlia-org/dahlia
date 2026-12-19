@@ -200,7 +200,7 @@
                 #expect(state.sources.count == 1 && state.sources.allSatisfy { !$0.enabled && $0.cursor == nil })
                 let home = try await service.botHome(agent)
                 let originalViews = try await service.agentViews(agent.id)
-                let app = AgentViewDefinition(name: "Preview", kind: .app, path: "preview", command: "node server.js")
+                let app = AgentViewDefinition(name: "Preview", path: "views/preview", command: "node server.js")
                 try await service.saveAgentViews(agent.id, definitions: originalViews + [app], replacing: originalViews)
                 try await Task.detached {
                     let view = home.appending(path: "views/preview")
@@ -217,7 +217,7 @@
                 let exported = try await service.exportAgentPackage(agent.id)
                 #expect(exported.files["SOUL.md"] == package.files["SOUL.md"])
                 #expect(exported.files["skills/account-analysis/references/assessment.md"] != nil)
-                #expect(exported.definition.views.first?.path == "Accounts/dashboard.html")
+                #expect(exported.definition.views.first?.path == "work/Accounts/dashboard.html")
                 #expect(!exported.files.values.contains { String(decoding: $0, as: UTF8.self).contains("CUSTOMER SECRET") })
                 #expect(!exported.files.keys.contains { $0.hasPrefix("work/") || $0.hasPrefix("memory/") || $0 == "MEMORY.md" })
                 #expect(exported.definition.schedules.count == 1)
@@ -234,7 +234,7 @@
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
             )
             var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
-            package.definition.views = [.init(id: "report", name: .init(en: "Report"), kind: "html", path: "index.html")]
+            package.definition.views = [.init(name: .init(en: "Report"), path: "views/index.html")]
             package.files["views/index.html"] = Data("<a href=\"detail.html\">Detail</a>".utf8)
             let detail = Data("<h1>Detail</h1>".utf8)
             package.files["views/detail.html"] = detail
@@ -252,7 +252,7 @@
             try FileManager.default.removeItem(at: home.appending(path: "views/removed.html"))
             try Data("PRIVATE HTML".utf8).write(to: home.appending(path: "views/private.html"))
             let sourceView = try #require(try await service.agentViews(agent.id).first)
-            #expect(try await service.viewHTML(agent.id, view: sourceView, path: "detail.html") == detail)
+            #expect(try await service.viewHTML(agent.id, view: sourceView, path: "views/detail.html") == detail)
             let snapshot = try await service.exportAgentPackage(agent.id)
             #expect(snapshot.files["views/detail.html"] == detail)
             #expect(snapshot.files["views/assets/icon.bin"] == updatedIcon)
@@ -266,7 +266,7 @@
                 soul: imported.soul, package: imported, activate: false
             )
             let copiedView = try #require(try await service.agentViews(copy.id).first)
-            #expect(try await service.viewHTML(copy.id, view: copiedView, path: "detail.html") == detail)
+            #expect(try await service.viewHTML(copy.id, view: copiedView, path: "views/detail.html") == detail)
             try FileManager.default.removeItem(at: home.appending(path: "views/assets/icon.bin"))
             try FileManager.default.createSymbolicLink(atPath: home.appending(path: "views/assets/icon.bin").path, withDestinationPath: "missing")
             await #expect(throws: (any Error).self) { try await service.exportAgentPackage(agent.id) }

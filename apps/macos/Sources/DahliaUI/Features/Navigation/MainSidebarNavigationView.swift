@@ -10,7 +10,9 @@ package struct MainSidebarNavigationView: View {
     package let onStartQuickRecording: () -> Void
     package let canCreateProject: Bool
     package let onCreateProject: () -> Void
-    package let onNewChat: () -> Void
+    package let onOpenInbox: () -> Void
+    package let inboxCount: Int
+    package let isShowingInbox: Bool
 
     package var body: some View {
         VStack(spacing: 2) {
@@ -43,11 +45,13 @@ package struct MainSidebarNavigationView: View {
                 .help(L10n.newProject)
 
             case .chat:
-                Button(action: onNewChat) {
-                    MainSidebarNavigationLabel(title: L10n.newChat, systemImage: "plus.message")
+                Button(action: onOpenInbox) {
+                    MainSidebarNavigationLabel(
+                        title: L10n.agentBotInboxTab, systemImage: "tray", badgeCount: inboxCount, isSelected: isShowingInbox
+                    )
                 }
                 .buttonStyle(.plain)
-                .help(L10n.newChat)
+                .help(L10n.agentBotInboxTab)
             }
         }
         .padding(.horizontal, 10)
@@ -63,7 +67,9 @@ package struct MainSidebarNavigationView: View {
         onStartQuickRecording: @escaping () -> Void,
         canCreateProject: Bool,
         onCreateProject: @escaping () -> Void,
-        onNewChat: @escaping () -> Void
+        onOpenInbox: @escaping () -> Void,
+        inboxCount: Int,
+        isShowingInbox: Bool
     ) {
         self.selectedTab = selectedTab
         self.onSelectTab = onSelectTab
@@ -73,6 +79,8 @@ package struct MainSidebarNavigationView: View {
         self.onStartQuickRecording = onStartQuickRecording
         self.canCreateProject = canCreateProject
         self.onCreateProject = onCreateProject
-        self.onNewChat = onNewChat
+        self.onOpenInbox = onOpenInbox
+        self.inboxCount = inboxCount
+        self.isShowingInbox = isShowingInbox
     }
 }

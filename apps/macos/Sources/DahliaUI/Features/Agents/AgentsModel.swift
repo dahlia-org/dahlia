@@ -23,7 +23,6 @@ package final class AgentsModel {
         fileprivate(set) var template: AgentTemplate?
         var workspaceID: UUID?
         var imported = false
-        var connectorBindings: [String: String] = [:]
     }
 
     struct TemplateGallery {
@@ -45,7 +44,6 @@ package final class AgentsModel {
     package var pendingDeletion: AgentRecord?
     package var error: String?
     var templates: [AgentTemplate] = []
-    var packageConnections: [String: String] = [:]
     package private(set) var isBusy = false
     @ObservationIgnored private var identityModels: [String: AgentIdentityModel] = [:]
     private let service: ChatSessionEngine
@@ -155,10 +153,6 @@ package final class AgentsModel {
     }
 
     func loadWorkspaceFolders() async {
-        let connectors = await service.orchestrator.loadBotConnectors().settings
-        packageConnections = Dictionary(uniqueKeysWithValues: connectors.servers.compactMap { server in
-            connectors.connectionID(for: server.name).map { ($0, server.name) }
-        })
         let folders = await service.workspaceFolders()
         guard !Task.isCancelled else { return }
         existingFolders = folders
@@ -226,7 +220,7 @@ package final class AgentsModel {
                     language: draft.language, workerDeniedTools: draft.template?.workerDeniedTools ?? [],
                     sources: draft.template?.sources ?? [], timers: draft.template?.timers ?? [],
                     workspaceScope: scope, package: draft.template?.package,
-                    connectorBindings: draft.connectorBindings, packageOrigin: draft.imported ? "imported" : "bundled", activate: !draft.imported
+                    packageOrigin: draft.imported ? "imported" : "bundled", activate: !draft.imported
                 )
             }
             self.draft = nil

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct AgentPackageImportButton: View {
     let model: AgentsModel
     var body: some View {
-        Button(L10n.agentPackageImport, systemImage: "square.and.arrow.down") {
+        Button {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true
             panel.canChooseFiles = true
@@ -16,7 +16,10 @@ struct AgentPackageImportButton: View {
                 guard result == .OK, let url = panel.url else { return }
                 Task { await model.importPackage(url) }
             }
+        } label: {
+            Label(L10n.agentPackageImport, systemImage: "square.and.arrow.down").padding(.vertical, 3)
         }
+        .buttonStyle(.dahlia(.secondary))
         .disabled(model.isBusy)
     }
 }

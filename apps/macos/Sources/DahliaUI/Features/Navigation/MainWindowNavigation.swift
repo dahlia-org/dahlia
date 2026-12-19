@@ -13,13 +13,15 @@ package enum MainWindowLocation: Equatable {
     case project(UUID)
     /// The Workspace's landing page: recent meetings and projects, with links to their lists.
     case workspaceHome
+    case inbox
     case chat
+    case chatDraft(accountID: String, sessionID: ChatSessionID)
     case chatThread(accountID: String, threadID: String)
 
-    /// Chat threads belong to the app account; the other locations belong to the open Workspace.
+    /// Chat threads and the unified inbox belong to the app account; other locations belong to the open Workspace.
     package var isWorkspaceIndependent: Bool {
         switch self {
-        case .chat, .chatThread: true
+        case .inbox, .chat, .chatDraft, .chatThread: true
         default: false
         }
     }
@@ -30,7 +32,9 @@ package enum MainWindowLocation: Equatable {
             .meetings
         case .projects, .project, .workspaceHome:
             .projects
-        case .chat, .chatThread:
+        case .inbox:
+            .inbox
+        case .chat, .chatDraft, .chatThread:
             .chat
         }
     }
@@ -49,6 +53,7 @@ package final class MainWindowNavigation {
     private static let projectAppearancesDefaultsKey = "projectAppearances"
     private static let projectDetailDisplayModesDefaultsKey = "projectDetailDisplayModes"
 
+    package var agentChatRevision = 0
     package private(set) var pendingChatCommands: [ChatNavigationCommand] = []
 
     package func enqueueChatCommand(_ destination: ChatNavigationCommand.Destination) {
@@ -94,6 +99,7 @@ package final class MainWindowNavigation {
     private var canonicalProjectAppearancesByWorkspace: [String: [String: ProjectAppearance]] = [:]
     private var projectAppearancesByWorkspace: [String: [String: ProjectAppearance]]
     private var projectDetailDisplayModesByWorkspace: [String: ProjectDetailDisplayMode]
+    /// Changes with navigation intent, not when the visible draft gains its durable identity.
     var navigationGeneration = 0
     var backHistory: [MainWindowLocation] = []
     var forwardHistory: [MainWindowLocation] = []
@@ -143,10 +149,18 @@ package final class MainWindowNavigation {
     }
 
     package func showMeetings() {
+        if section != .meetings {
+            cancelHistoryNavigation()
+            navigationGeneration += 1
+        }
         section = .meetings
     }
 
     package func showProjects() {
+        if section != .projects {
+            cancelHistoryNavigation()
+            navigationGeneration += 1
+        }
         section = .projects
     }
 

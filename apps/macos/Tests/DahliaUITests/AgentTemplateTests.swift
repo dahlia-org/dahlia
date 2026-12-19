@@ -95,6 +95,7 @@
         }
 
         @Test func previewSummariesDescribeSourceTriggers() {
+            #expect(AgentTemplate.accountAnalyst.sourceSummary == L10n.agentMeetingEnd)
             #expect(AgentTemplate.meetingPrep.sourceSummary.contains(L10n.agentCalendarBeforeHours(24)))
             #expect(AgentTemplate.meetingFollowUp.sourceSummary.contains(L10n.agentMeetingEnd))
             #expect(!AgentTemplate.meetingFollowUp.sourceSummary.contains(L10n.agentMeetingStart))
@@ -224,6 +225,13 @@
             }
         }
 
+        @Test func accountAnalystDeclaresOptionalSlackAndEmailAndKeepsMeetingsBuiltIn() {
+            let connectors = AgentTemplate.accountAnalyst.package.definition.connectors
+            #expect(!connectors.contains { $0.kind == .meetings })
+            #expect(connectors.filter { ["slack", "email"].contains($0.id) }.count == 2)
+            #expect(connectors.filter { ["slack", "email"].contains($0.id) }.allSatisfy { $0.kind == .mcp && !$0.required })
+        }
+
         @Test func accountAnalystUsesConfirmedMeetingsAndLocalFileTools() async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
@@ -252,7 +260,7 @@
             #expect(try await service.agentRecords().count == 2)
             let saved = try await service.agent(agent.id)
             let dashboard = try #require(try await service.agentViews(agent.id).first)
-            #expect(dashboard.kind == .work && dashboard.path == "Accounts/dashboard.html")
+            #expect(!dashboard.isApp && dashboard.path == "work/Accounts/dashboard.html")
             #expect(saved.settings.workspaceScope?.workspaceID == workspace.id)
             let scope = try #require(saved.settings.workspaceScope)
             #expect(scope.path == "Workspaces/customer-work")
@@ -276,7 +284,7 @@
             let soul = try await service.orchestrator.loadBotSoul(agent.id)
             #expect(soul == AgentTemplate.accountAnalyst.soul)
             #expect(AgentTemplate.accountAnalyst.soul.contains("account-analysis"))
-            let other = AgentViewDefinition(name: "Report", kind: .work, path: "Report.HTML")
+            let other = AgentViewDefinition(name: "Report", path: "work/Report.HTML")
             try await service.saveAgentViews(agent.id, definitions: [dashboard, other], replacing: [dashboard])
             try await service.orchestrator.changeAgentSettings(agent.id) { $0.workspaceScope = nil }
             try await service.saveAgentViews(agent.id, definitions: [dashboard], replacing: [dashboard, other])

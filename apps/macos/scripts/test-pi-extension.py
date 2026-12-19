@@ -1366,13 +1366,22 @@ def main():
     denied = [("read", {"path": path}) for path in
               ("../skills/SKILL.md", "@../skills/SKILL.md", "../tmp/shared.txt", "shared-link")]
     denied += [("ls", {"path": "../tmp"}), ("write", {"path": "protected-alias", "content": "CHANGED"})]
-    inside = [("write", {"path": "notes/new.txt", "content": "WRITTEN"}),
+    inside = [("write", {"path": "agent.json", "content": '{"views":[{"name":"Before","path":"views/index.html"}]}'}),
+              ("edit", {"path": "agent.json", "edits": [{"oldText": "Before", "newText": "VIEW_EDITED_MARKER"}]}),
+              ("read", {"path": "agent.json"}),
+              ("write", {"path": "AGENTS.md", "content": "CHANGED"}),
+              ("edit", {"path": "AGENTS.md", "edits": [{"oldText": "AGENT_CONTEXT_MARKER", "newText": "CHANGED"}]}),
+              ("read", {"path": "AGENTS.md"}),
+              ("write", {"path": "notes/new.txt", "content": "WRITTEN"}),
               ("edit", {"path": "notes/new.txt", "edits": [{"oldText": "WRITTEN", "newText": "EDITED"}]}),
               ("read", {"path": "notes/new.txt"}), ("read", {"path": "pixel.png"}), ("read", {"path": "SOUL.md"})]
     _, results, _, _ = run(pi, "chat", [{"tool": name, "args": args} for name, args in denied + inside] + [{"text": "done"}],
         ["--no-session", "--tools", "read,ls,write,edit"], {"DAHLIA_PI_PROFILE": "bot"}, approval_mode="fullAccess")
     assert all("SKILL_MARKER" not in result and "OTHER_CHAT_MARKER" not in result for result in results[:len(denied)]), results
     assert all("home" in result or "Cannot read" in result or "Dahlia manages" in result for result in results[:len(denied)]), results
+    assert "VIEW_EDITED_MARKER" in results[len(denied) + 2], results
+    assert all("Dahlia manages AGENTS.md" in result for result in results[len(denied) + 3:len(denied) + 5]), results
+    assert "AGENT_CONTEXT_MARKER" in results[len(denied) + 5] and "CHANGED" not in results[len(denied) + 5], results
     assert "EDITED" in results[-3] and "image/png" in results[-2] and "PROTECTED_MARKER" in results[-1], results
     # Ordinary task threads use chat's usual MCP approvals and commands, instead of the removed Worker restrictions.
     _, results, bridge, _ = gateway_chat(

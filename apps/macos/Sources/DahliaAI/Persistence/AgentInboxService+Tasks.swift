@@ -129,16 +129,4 @@ package extension AgentInboxService {
         return thread.id
     }
 
-    // MARK: - Items
-
-    /// What the side panel shows of one agent's inbox, read in one snapshot so the panel can observe it.
-    struct PanelSnapshot: Equatable, Sendable {
-        package var items: [AgentItemRecord]
-        /// Each Task's Thread, by Task, for the Items that belong to one.
-        package var taskThreads: [String: String]
-        package init(items: [AgentItemRecord], taskThreads: [String: String]) { self.items = items
-            self.taskThreads = taskThreads
-        }
-    }
-
 }

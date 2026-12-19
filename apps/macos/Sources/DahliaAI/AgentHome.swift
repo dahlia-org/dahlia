@@ -2,11 +2,11 @@ import DahliaDomain
 import DahliaFoundation
 import Foundation
 
-/// An agent's home folder, as Orca keeps a bot's. Dahlia owns `AGENTS.md` and `agent.json`, copies of the agent's row,
-/// and rewrites them when they differ; `SOUL.md` is the user's standing guidance, which Dahlia only creates.
+/// An agent's home folder, as Orca keeps a bot's. Dahlia owns `AGENTS.md` and the identity fields in `agent.json`;
+/// its views remain editable. `SOUL.md` is the user's standing guidance, which Dahlia only creates.
 package enum AgentHome {
     /// App-maintained files; the agent edits its own guidance and memory with ordinary file tools.
-    package nonisolated static let protectedFiles = ["AGENTS.md", "agent.json"]
+    package nonisolated static let protectedFiles = ["AGENTS.md"]
     package nonisolated static func agents(name: String) -> String {
         """
         # \(name)
@@ -36,17 +36,19 @@ package enum AgentHome {
           Items.
         - Create folders only when needed. Preserve user edits and record sources for claims based on meetings or
           research.
-        - Dahlia writes this file and agent.json; edits to them are replaced.
+        - Dahlia writes this file and the id, name, avatar and color fields in agent.json; leave those fields intact.
 
         ## Views
 
-        - views.json registers the views shown in Dahlia; views/ holds their HTML or app projects. Create or change a
-          view when the user asks, and preserve other entries and IDs.
-        - Each views.json entry has id (UUID), name, kind (html, work or app), and a relative path. html paths start
-          at views/; work paths start at work/. Keep no more than 32 entries.
-        - Static HTML uses inline CSS and relative .html links; scripts, forms and external resources are unavailable.
-          An app lives in its own views/<name>/ folder, includes command (such as node server.js) and preview (such as
-          /), and runs only after the user approves each launch. Never store credentials in it.
+        - The views array in agent.json registers the views shown in Dahlia; views/ holds their HTML or app projects. Create or change a
+          view when the user asks, and preserve other entries.
+        - Each entry has name and a unique home-relative path such as work/Accounts/dashboard.html or views/index.html.
+          Keep no more than 32 entries. Preserve other fields in agent.json when editing views.
+        - Static HTML and Markdown support relative .html, .md and .markdown links. HTML uses inline CSS without scripts,
+          forms or external resources. An app points to views/<name>/ and adds command (such as node server.js) and
+          preview (such as /). It runs only after the user approves each launch. Never store credentials in it.
+        - Link from chat using dahlia://agents/<home-folder>/chat or /view/<home-relative-file-path> after the folder.
+          Use the actual folder name, not the display name.
         - Keep durable inputs and user corrections in work/. Generate views from them; include display data in the
           HTML or app folder instead of assuming a view can read the rest of your home at runtime.
         - Unregistering a view leaves its files. Do not treat views as the only copy of evidence or user corrections.
@@ -79,8 +81,8 @@ package enum AgentHome {
             guard try !exists(home),
                   try legacyHome.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false,
                   let metadata = try JSONSerialization
-                  .jsonObject(with: Data(contentsOf: legacyHome.appending(path: "agent.json"))) as? [String: String],
-                  metadata["id"] == agent.id else { throw CocoaError(.fileWriteFileExists) }
+                  .jsonObject(with: Data(contentsOf: legacyHome.appending(path: "agent.json"))) as? [String: Any],
+                  metadata["id"] as? String == agent.id else { throw CocoaError(.fileWriteFileExists) }
             try PiAgentDirectoryLocator.createPrivateDirectory(home.deletingLastPathComponent())
             try FileManager.default.moveItem(at: legacyHome, to: home)
         }
@@ -91,10 +93,13 @@ package enum AgentHome {
         }
         try PiAgentDirectoryLocator.createPrivateDirectory(home)
         try write(agents(name: agent.name), to: home.appending(path: "AGENTS.md"))
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let json = try encoder.encode(["id": agent.id, "name": agent.name, "avatar": agent.avatar, "color": agent.color])
-        try write(String(decoding: json, as: UTF8.self) + "\n", to: home.appending(path: "agent.json"))
+        // Identity comes from the DB; preserve broken editable configuration without disabling chat.
+        try? AgentConfiguration.update(home, importingLegacyViews: false) { document in
+            document["id"] = agent.id
+            document["name"] = agent.name
+            document["avatar"] = agent.avatar
+            document["color"] = agent.color
+        }
         let soulURL = home.appending(path: "SOUL.md")
         if !FileManager.default.fileExists(atPath: soulURL.path) { try "".write(to: soulURL, atomically: true, encoding: .utf8) }
     }

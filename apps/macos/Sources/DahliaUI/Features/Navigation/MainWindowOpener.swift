@@ -9,6 +9,7 @@ import SwiftUI
 package final class MainWindowOpener {
 
     private var openWindowAction: OpenWindowAction?
+    package var onOpenAgentLink: ((AgentLink) -> Void)?
     private var pendingCanvasMeetings: [UUID] = []
 
     package init() {}
@@ -23,6 +24,11 @@ package final class MainWindowOpener {
 
     @discardableResult
     package func handle(_ url: URL) -> Bool {
+        if let link = AgentLink(url), let onOpenAgentLink {
+            onOpenAgentLink(link)
+            openMainWindow()
+            return true
+        }
         guard let meetingID = MeetingCanvasLink.meetingID(from: url) else { return false }
         if let openWindowAction {
             openWindowAction(id: WindowID.canvas, value: meetingID)
@@ -59,10 +65,6 @@ package final class MainWindowOpener {
         } else {
             mainWindow()?.orderFront(nil)
         }
-    }
-
-    package func openChatWindow(sessionID: ChatSessionID) {
-        openWindowAction?(id: WindowID.chat, value: sessionID)
     }
 
     package func focusExistingMainWindow() {

@@ -5,6 +5,7 @@ import Foundation
 package struct ChatNavigationCommand: Identifiable {
     package enum Destination: Equatable {
         case agent(AgentRecord, showsSettings: Bool)
+        case agentLink(AgentLink)
         case thread(String)
         case newChat(String)
     }

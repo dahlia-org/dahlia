@@ -38,7 +38,7 @@ import DahliaStorage
                 id: "daily", agentID: "first", name: "Check", schedule: "30m", note: "Review", enabled: true,
                 lastFiredAt: .now, createdAt: .now, updatedAt: .now
             )
-            panel.open(agentID: "first", tab: .inbox)
+            panel.open(agentID: "first", tab: .tasks)
             panel.timers = [timer]
             panel.editingTimer = .init(timer)
             panel.editingTimer?.note = "Draft"
@@ -51,7 +51,7 @@ import DahliaStorage
             #expect(panel.editingTimer == nil)
             panel.timers = [timer]
             panel.editingTimer = .init(timer)
-            panel.open(agentID: "second", tab: .inbox)
+            panel.open(agentID: "second", tab: .tasks)
             #expect(panel.editingTimer == nil)
         }
 
@@ -126,7 +126,8 @@ import DahliaStorage
             )
             model.agentID = inbox.agentID
             let agents = AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
-            let observing = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
+            let notifications = AgentInboxModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
+            let observing = Task { await notifications.observe(in: AgentInboxService(dbQueue: queue)) }
             let observingCounts = Task { await agents.observeOpenItems(in: AgentInboxService(dbQueue: queue)) }
             defer {
                 observing.cancel()
@@ -138,16 +139,16 @@ import DahliaStorage
                 try #require(await pollUntil { reads.withLock { $0.contains(where: \.panel) } })
                 releaseWriter.signal()
                 try await registrationWrite.value
-                #expect(await pollUntil { model.items.map(\.id) == [registrationItem.id] })
+                #expect(await pollUntil { notifications.items.map(\.id) == [registrationItem.id] })
                 #expect(await pollUntil { agents.openItems[inbox.agentID] == 1 })
                 _ = try await Task.detached { try inbox.dismiss(itemID: registrationItem.id, revision: registrationItem.revision) }.value
-                #expect(await pollUntil { model.items.isEmpty && agents.openItems[inbox.agentID] == 0 })
+                #expect(await pollUntil { notifications.items.isEmpty && agents.openItems[inbox.agentID] == 0 })
             }
             let observingTasks = Task { await model.observeTasks(in: AgentInboxService(dbQueue: queue)) }
             defer { observingTasks.cancel() }
 
             let item = try await Task.detached { try inbox.createItem(kind: "report", title: "Saved") }.value
-            #expect(await pollUntil { model.items.map(\.id) == [item.id] })
+            #expect(await pollUntil { notifications.items.map(\.id) == [item.id] })
             #expect(await pollUntil { agents.openItems[inbox.agentID] == 1 })
             let task = try await Task.detached {
                 let thread = UUID.v7().uuidString
@@ -160,14 +161,14 @@ import DahliaStorage
             let linkedItem = try await Task.detached {
                 try inbox.createItem(kind: "report", title: "Task result", threadID: task.threadID)
             }.value
-            #expect(await pollUntil { model.taskThreads[task.id] == task.threadID })
+            #expect(await pollUntil { notifications.taskThreads[task.id] == task.threadID })
             try await Task.detached {
                 try queue.write { try $0.execute(sql: "UPDATE agent_tasks SET threadID=NULL WHERE id=?", arguments: [task.id]) }
             }.value
-            #expect(await pollUntil { model.taskThreads[task.id] == nil })
+            #expect(await pollUntil { notifications.taskThreads[task.id] == nil })
             _ = try await Task.detached { try inbox.dismiss(itemID: item.id, revision: item.revision) }.value
             _ = try await Task.detached { try inbox.dismiss(itemID: linkedItem.id, revision: linkedItem.revision) }.value
-            #expect(await pollUntil { model.items.isEmpty })
+            #expect(await pollUntil { notifications.items.isEmpty })
             #expect(await pollUntil { agents.openItems[inbox.agentID] == 0 })
             let projectionReads = reads.withLock { $0 }
             #expect(!projectionReads.isEmpty)
@@ -188,21 +189,22 @@ import DahliaStorage
                 loadTasks: { _, limit in try await loader.load(limit: limit) }
             )
             model.agentID = inbox.agentID
-            let observing = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
+            let notifications = AgentInboxModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
+            let observing = Task { await notifications.observe(in: AgentInboxService(dbQueue: queue)) }
             let observingTasks = Task { await model.observeTasks(in: AgentInboxService(dbQueue: queue)) }
             defer { observing.cancel()
                 observingTasks.cancel()
             }
             try #require(await pollUntil { await loader.requestCount == 1 })
             let item = try await Task.detached { try inbox.createItem(kind: "question", title: "Answer now") }.value
-            #expect(await pollUntil { model.items.map(\.id) == [item.id] })
+            #expect(await pollUntil { notifications.items.map(\.id) == [item.id] })
             observingTasks.cancel()
             model.agentID = change == .detachAndReturn ? nil : "another-agent"
             if change != .anotherAgent { model.agentID = inbox.agentID }
             await loader.releaseFirst([task("old")])
             await observingTasks.value
             #expect(model.activeTasks.isEmpty && model.finishedTasks.isEmpty)
-            #expect(model.items.isEmpty)
+            #expect(notifications.items.map(\.id) == [item.id])
         }
 
         @Test func cancelledTaskObservationDiscardsPendingPageWithoutSelectionChange() async throws {
@@ -215,36 +217,6 @@ import DahliaStorage
             await loader.releaseFirst([task("cancelled")])
             await observing.value
             #expect(model.finishedTasks.isEmpty)
-        }
-
-        @Test func inboxPagesStayBoundedAndResetOnSelectionChange() async throws {
-            let count = DahliaBotPanelModel.inboxPage + 1
-            let (queue, inbox) = try await Task.detached {
-                let queue = try AppDatabaseManager(path: ":memory:").dbQueue
-                let agent = try queue.write { try AgentRecord.insertForTest(in: $0) }
-                let inbox = AgentInboxService(dbQueue: queue, agentID: agent.id)
-                for index in 0 ..< count {
-                    try inbox.createItem(kind: "report", title: "Item \(index)")
-                }
-                return (queue, inbox)
-            }.value
-            let model = DahliaBotPanelModel(
-                service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service),
-                runtime: TestPiRuntime { _ in TestPiTransport() }.service
-            )
-            model.agentID = inbox.agentID
-            let first = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
-            try #require(await pollUntil { model.items.count == DahliaBotPanelModel.inboxPage && model.hasMoreItems })
-            let initialID = model.inboxObservationID
-            model.loadMoreItems()
-            #expect(model.inboxObservationID != initialID)
-            first.cancel()
-            await first.value
-            let next = Task { await model.observeInbox(in: AgentInboxService(dbQueue: queue)) }
-            defer { next.cancel() }
-            #expect(await pollUntil { model.items.count == DahliaBotPanelModel.inboxPage + 1 && !model.hasMoreItems })
-            model.agentID = nil
-            #expect(model.itemLimit == DahliaBotPanelModel.inboxPage && !model.hasMoreItems && model.items.isEmpty)
         }
 
         @Test func connectorSnapshotLoadsOffMainActorAndKeepsAccountProviderOrder() async throws {

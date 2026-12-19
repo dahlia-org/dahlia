@@ -11,6 +11,7 @@ package struct MainSidebarChatHistorySection: View {
     @Binding var selection: MainSidebarChatSelection
     package let onNewChat: () -> Void
     package let onOpenThread: (ChatThreadSummary) -> Void
+    package let onOpenSession: (ChatSessionID) -> Void
 
     @State private var isExpanded = true
 
@@ -21,7 +22,7 @@ package struct MainSidebarChatHistorySection: View {
             onToggleExpansion: { isExpanded.toggle() },
             addButtonTitle: L10n.newChat,
             onAdd: onNewChat,
-            count: coordinator.activeCount
+            count: coordinator.activeCount + coordinator.unstartedSessions.count
         )
         .listRowSeparator(.hidden)
         // Keyed on the docked session: an account change replaces it and clears history without a refresh while docked chat is hidden.
@@ -42,6 +43,18 @@ package struct MainSidebarChatHistorySection: View {
         }
 
         if isExpanded {
+            ForEach(coordinator.unstartedSessions) { session in
+                Button { onOpenSession(session.id) } label: {
+                    MainSidebarNavigationLabel(
+                        title: session.composer.draft.nilIfBlank.map { String($0.prefix(80)) } ?? L10n.newChat,
+                        systemImage: "square.and.pencil", badgeText: L10n.chatUnsentDraft
+                    )
+                    .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(.vertical, 1.5)
+                .listRowSeparator(.hidden)
+            }
             MainSidebarChatThreadRows(
                 coordinator: coordinator,
                 threads: ChatThreadSummary.sidebarThreads(coordinator.history),
@@ -77,7 +90,8 @@ package struct MainSidebarChatHistorySection: View {
                     .foregroundStyle(DahliaDesign.sidebarSecondaryTextColor)
                 Button(L10n.retry) { Task { await coordinator.refreshHistory() } }
             }
-        } else if ChatThreadSummary.sidebarThreads(coordinator.history).isEmpty, coordinator.historyCursor == nil {
+        } else if coordinator.unstartedSessions.isEmpty, ChatThreadSummary.sidebarThreads(coordinator.history).isEmpty,
+                  coordinator.historyCursor == nil {
             Text(L10n.noRecentChats)
                 .foregroundStyle(DahliaDesign.sidebarSecondaryTextColor)
         } else if coordinator.historyCursor != nil {

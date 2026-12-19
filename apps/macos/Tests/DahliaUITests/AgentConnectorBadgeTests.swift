@@ -51,7 +51,7 @@ import DahliaFoundation
                     purpose: .init(en: String(repeating: "Read customer opportunities. ", count: 200))
                 )
                 let image = try #require(ImageRenderer(content: AgentConnectorExplanation(
-                    connector: connector, connectionStatus: "Sales team"
+                    connector: connector
                 )).nsImage)
                 #expect(image.size.width == 340)
                 #expect(image.size.height < 300)

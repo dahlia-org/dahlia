@@ -5,6 +5,17 @@ import { learningTools } from "../../Sources/Dahlia/PiExtension/learning-tools.t
 import { settingsToolSchemas } from "../../Sources/Dahlia/PiExtension/settings-tools.ts";
 import { threadTools } from "../../Sources/Dahlia/PiExtension/thread-tools.ts";
 
+test("Pi file tools and the native sandbox protect the same agent home files", () => {
+  const native = readFileSync(new URL("../../Sources/DahliaAI/AgentHome.swift", import.meta.url), "utf8");
+  const extension = readFileSync(new URL("../../Sources/Dahlia/PiExtension/dahlia.ts", import.meta.url), "utf8");
+  const files = (source: string, pattern: RegExp) => {
+    const match = source.match(pattern);
+    assert.ok(match, "agent file ownership list must exist");
+    return (JSON.parse(match[1]) as string[]).map((name) => name.toLowerCase()).sort();
+  };
+  assert.deepEqual(files(extension, /const protectedAgentFiles = (\[[^\]]*\])/), files(native, /protectedFiles = (\[[^\]]*\])/));
+});
+
 test("Pi's native bridge methods match the Swift registry in both directions", () => {
   const registry = readFileSync(new URL("../../Sources/DahliaAI/PiBridgeRegistry.swift", import.meta.url), "utf8")
     .split("package enum Domain:")[0];

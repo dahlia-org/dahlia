@@ -5,18 +5,18 @@ import DahliaFoundation
 import Foundation
 import Observation
 
-/// An agent's side panel and its event source editor: the Items that need the user, its Tasks, the Sources intake
+/// An agent's side panel and its event source editor: its Tasks, the Sources intake
 /// reads, `SOUL.md`, and the events intake recorded, all of the agent shown in `agentID`. The database and the home
 /// folder are read off MainActor through `ChatSessionEngine`.
 @MainActor
 @Observable
 package final class DahliaBotPanelModel {
     package enum Tab: CaseIterable {
-        case inbox, events, settings
+        case tasks, events, settings
 
         package var title: String {
             switch self {
-            case .inbox: L10n.agentBotInboxTab
+            case .tasks: L10n.agentBotTasks
             case .events: L10n.agentAlwaysOnEvents
             case .settings: L10n.agentBotSettings
             }
@@ -24,14 +24,14 @@ package final class DahliaBotPanelModel {
 
         package var systemImage: String {
             switch self {
-            case .inbox: "tray"
+            case .tasks: "checklist"
             case .events: "clock"
             case .settings: "gearshape"
             }
         }
     }
 
-    package var tab = Tab.inbox
+    package var tab = Tab.tasks
 
     /// Set the target before its tab, so resetting the previous agent cannot consume the destination.
     package func open(agentID: String, tab: Tab?) {
@@ -46,11 +46,10 @@ package final class DahliaBotPanelModel {
         thread: ChatThreadSummary,
         tab: Tab?,
         using coordinator: ChatCoordinator,
-        onDisplacedSession: @escaping @MainActor (ChatSessionID) -> Void,
         isCurrent: @MainActor () -> Bool
     ) async -> Bool {
         _ = await coordinator.openHistoryThread(
-            thread, showDockedSidebar: false, reattachDetachedSession: tab != nil, onDisplacedSession: onDisplacedSession
+            thread, showDockedSidebar: false, reattachDetachedSession: tab != nil
         )
         guard !Task.isCancelled, isCurrent(), coordinator.dockedSession.backendThreadID == thread.id else { return false }
         open(agentID: agentID, tab: tab)
@@ -88,22 +87,6 @@ package final class DahliaBotPanelModel {
 
     package static let intervals = [5, 15, 30, 60]
     package static let taskPage = 30
-    package static let inboxPage = 30
-
-    package struct InboxObservationID: Hashable {
-        package var agentID: String?
-        package var limit: Int
-
-        package init(agentID: String? = nil, limit: Int) {
-            self.agentID = agentID
-            self.limit = limit
-        }
-    }
-
-    package var inboxObservationID: InboxObservationID { InboxObservationID(agentID: agentID, limit: itemLimit) }
-    package private(set) var itemLimit = inboxPage
-    package private(set) var hasMoreItems = false
-
     package var sources: [AgentSourceRecord] = []
     var scheduleStatuses: [String: String] = [:]
     package var events: [AgentEventRecord] = []
@@ -133,11 +116,6 @@ package final class DahliaBotPanelModel {
     package var providers: [String: String] = [:]
     package var paused = false
     package var draft: Draft?
-    package var items: [AgentItemRecord] = []
-    /// Each Task's Thread, by Task, for the Items that belong to one.
-    package var taskThreads: [String: String] = [:]
-    /// Typed answers to questions, by Item.
-    package var answers: [String: String] = [:]
     package var activeTasks: [AgentTaskRecord] = []
     package var finishedTasks: [AgentTaskRecord] = []
     package var hasMoreFinishedTasks = false
@@ -252,9 +230,7 @@ package final class DahliaBotPanelModel {
         isSavingSoul = false
         isLoadingFinishedTasks = false
         finishedTaskLimit = Self.taskPage
-        itemLimit = Self.inboxPage
-        hasMoreItems = false
-        (sources, events, timers, items, taskThreads, answers) = ([], [], [], [], [:], [:])
+        (sources, events, timers) = ([], [], [])
         (activeTasks, finishedTasks, hasMoreFinishedTasks) = ([], [], false)
         (soul, language, soulDraft, draft, error) = ("", "", nil, nil, nil)
         (intakeModel, intakeEffort, unattendedModel, unattendedEffort) = ("", "", "", "")
@@ -300,21 +276,9 @@ package final class DahliaBotPanelModel {
         hasMoreFinishedTasks = tasks.finished.count == limit
     }
 
-    /// Answers the revision on screen; when the Item changed meanwhile, nothing is applied and the list reloads.
-    package func answer(_ item: AgentItemRecord, with text: String) async {
-        let generation = agentGeneration
-        await perform { inbox in _ = try inbox.answer(itemID: item.id, revision: item.revision, answer: text) }
-        guard generation == agentGeneration else { return }
-        answers[item.id] = nil
-    }
-
     /// The user ends a Task; its thread moves to Settled, at once or when its running work ends.
     package func finish(_ task: AgentTaskRecord) async {
         await perform { inbox in try inbox.finishTask(taskID: task.id, status: "done") }
-    }
-
-    package func dismiss(_ item: AgentItemRecord) async {
-        await perform { inbox in _ = try inbox.dismiss(itemID: item.id, revision: item.revision) }
     }
 
     package func refresh() async {
@@ -346,30 +310,6 @@ package final class DahliaBotPanelModel {
             guard generation == agentGeneration else { return }
             self.error = error.localizedDescription
         }
-    }
-
-    /// The Items come only from here, so a slower periodic read can never put back an Item already answered. GRDB
-    /// fetches off MainActor after each commit to the inbox or the Tasks; runs until cancelled or another agent is shown.
-    package func observeInbox(in inbox: AgentInboxService) async {
-        guard let agentID else { return }
-        let generation = agentGeneration
-        let limit = itemLimit
-        do {
-            for try await snapshot in inbox.panelChanges(agentID: agentID, limit: limit + 1) {
-                guard generation == agentGeneration, limit == itemLimit, !Task.isCancelled else { return }
-                let visibleItems = Array(snapshot.items.prefix(limit))
-                if items != visibleItems { items = visibleItems }
-                if taskThreads != snapshot.taskThreads { taskThreads = snapshot.taskThreads }
-                hasMoreItems = snapshot.items.count > limit
-            }
-        } catch {
-            guard generation == agentGeneration, !Task.isCancelled else { return }
-            self.error = error.localizedDescription
-        }
-    }
-
-    package func loadMoreItems() {
-        itemLimit += Self.inboxPage
     }
 
     /// Task invalidations coalesce while pages load without holding up the independent Item stream.

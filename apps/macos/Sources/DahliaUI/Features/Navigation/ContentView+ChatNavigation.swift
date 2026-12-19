@@ -24,24 +24,25 @@ package extension ContentView {
     func openBotThread(_ agent: AgentRecord, tab: DahliaBotPanelModel.Tab? = nil) {
         let request = UUID()
         agentNavigationID = request
-        let origin = mainWindowNavigation.currentLocation
+        let generation = mainWindowNavigation.navigationGeneration
         Task {
             guard let id = try? await pi.chat.botThread(agent.id) else { return }
             // Its thread may be new, and the panel follows the thread the main area shows.
             await agents.refresh()
-            guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.currentLocation == origin else { return }
+            guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.navigationGeneration == generation else { return }
             if tab == nil, chatCoordinator.detachedSessionID(showingThread: id) != nil {
                 openFullScreenChatThread(ChatThreadSummary(id: id, title: agent.name, updatedAt: .now))
                 return
             }
             let destination = MainWindowLocation.chatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: id)
             mainWindowNavigation.recordNavigation(to: destination)
+            let destinationGeneration = mainWindowNavigation.navigationGeneration
             restoreFullScreenChatPresentation()
             chatCoordinator.showsHistory = false
             if await botPanel.open(
                 agentID: agent.id, thread: ChatThreadSummary(id: id, title: agent.name, updatedAt: .now),
-                tab: tab, using: chatCoordinator, onDisplacedSession: openDetachedChat,
-                isCurrent: { agentNavigationID == request && mainWindowNavigation.currentLocation == destination }
+                tab: tab, using: chatCoordinator,
+                isCurrent: { agentNavigationID == request && mainWindowNavigation.navigationGeneration == destinationGeneration }
             ) {
                 windowOpener.openMainWindow()
             }
@@ -85,12 +86,18 @@ package extension ContentView {
 
     func recordVisibleChatSession() {
         guard isShowingFullScreenChat else { return }
-        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        if chatCoordinator.dockedSession.backendThreadID != nil {
+            bindVisibleChatThread()
+        } else {
+            mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        }
     }
 
     func bindVisibleChatThread() {
         guard isShowingFullScreenChat, let threadID = chatCoordinator.dockedSession.backendThreadID else { return }
-        mainWindowNavigation.bindCurrentChatThread(accountID: chatCoordinator.dockedSession.accountID, threadID: threadID)
+        mainWindowNavigation.bindCurrentChatThread(
+            accountID: chatCoordinator.dockedSession.accountID, threadID: threadID, sessionID: chatCoordinator.dockedSessionID
+        )
     }
 
     var currentChatLocation: MainWindowLocation {
@@ -111,11 +118,16 @@ package extension ContentView {
     }
 
     func startNewFullScreenChat() {
-        mainWindowNavigation.recordNavigation(to: .chat)
-        restoreFullScreenChatPresentation()
-        chatCoordinator.showsHistory = false
-        dismissChatConfiguration()
         chatCoordinator.newDockedChat(showDockedSidebar: false)
+        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        restoreFullScreenChatPresentation()
+    }
+
+    func openFullScreenChatSession(_ id: ChatSessionID) {
+        guard chatCoordinator.session(for: id) != nil else { return }
+        chatCoordinator.showLiveSession(id, showDockedSidebar: false)
+        mainWindowNavigation.recordNavigation(to: currentChatLocation)
+        restoreFullScreenChatPresentation()
     }
 
     func openFullScreenChatThread(_ thread: ChatThreadSummary) {

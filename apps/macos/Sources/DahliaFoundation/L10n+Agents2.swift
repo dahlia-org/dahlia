@@ -33,6 +33,8 @@ public extension L10n {
     static var agentSoulAndMemory: String { String(localized: "bots.soulAndMemory", bundle: bundle) }
     static var agentFileRead: String { String(localized: "bots.file.read", bundle: bundle) }
     static var agentBotShowInFinder: String { String(localized: "bots.showInFinder", bundle: bundle) }
+    static var agentInboxDescription: String { String(localized: "bots.inboxDescription", bundle: bundle) }
+    static var agentInboxEmptyTitle: String { String(localized: "bots.inboxEmptyTitle", bundle: bundle) }
     static var agentBotInboxTab: String { String(localized: "bots.inboxTab", bundle: bundle) }
     static var agentBotSettings: String { String(localized: "bots.settings", bundle: bundle) }
     static var agentBotPaused: String { String(localized: "bots.paused", bundle: bundle) }

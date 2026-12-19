@@ -58,7 +58,7 @@ package struct AgentTemplateGalleryView: View {
             Spacer(minLength: 12)
             AgentPackageImportButton(model: model)
             Button { model.newAgent() } label: {
-                Label(L10n.agentTemplateBlank, systemImage: "plus")
+                Label(L10n.agentTemplateBlank, systemImage: "plus").padding(.vertical, 3)
             }
             .buttonStyle(.dahlia(.secondary))
             Button(L10n.close, systemImage: "xmark", action: model.cancelEditor)
@@ -123,7 +123,7 @@ package struct AgentTemplateGalleryView: View {
                         Text(template.sourceSummary)
                     }
                 }
-                AgentPackageConnectionsView(connectors: template.package.definition.connectors, connections: [:], bindings: [:])
+                AgentPackageConnectionsView(connectors: template.package.definition.connectors)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.agentWorkerTools).font(.dahliaSectionHeader).foregroundStyle(.secondary)
                     Text(AgentWorkerToolsList.summary(template.workerDeniedTools, servers: [], locale: locale))

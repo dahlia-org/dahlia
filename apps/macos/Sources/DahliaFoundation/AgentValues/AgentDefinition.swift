@@ -78,19 +78,40 @@ package struct AgentDefinition: Codable, Equatable, Sendable, Identifiable {
     }
 
     package struct View: Codable, Equatable, Sendable, Identifiable {
-        package var id: String
+        package var id: String { path }
         package var name: Text
-        package var kind: String
         package var path: String
         package var command: String?
         package var preview: String?
-        package init(id: String, name: Text, kind: String, path: String, command: String? = nil, preview: String? = nil) {
-            self.id = id
+        package init(name: Text, path: String, command: String? = nil, preview: String? = nil) {
             self.name = name
-            self.kind = kind
             self.path = path
             self.command = command
             self.preview = preview
+        }
+
+        private enum CodingKeys: String, CodingKey { case name, path, command, preview }
+        private enum LegacyKeys: String, CodingKey { case kind }
+
+        package init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            name = try values.decode(Text.self, forKey: .name)
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(String.self, forKey: .kind)
+            let rawPath = try values.decode(String.self, forKey: .path)
+            switch legacy {
+            case nil: path = rawPath
+            case "work": path = "work/" + rawPath
+            case "html", "app": path = "views/" + rawPath
+            default: throw DecodingError.dataCorruptedError(forKey: .path, in: values, debugDescription: "Unknown legacy view kind")
+            }
+            command = try values.decodeIfPresent(String.self, forKey: .command)
+            preview = try values.decodeIfPresent(String.self, forKey: .preview)
+            if let legacy, legacy != "app" { command = nil
+                preview = nil
+            }
+            if legacy == "app", command?.nilIfBlank == nil {
+                throw DecodingError.dataCorruptedError(forKey: .command, in: values, debugDescription: "An app requires a command")
+            }
         }
     }
 

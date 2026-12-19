@@ -58,7 +58,8 @@ import DahliaStorage
             try #require(await pollUntil { await service.isSendWaiting })
             #expect(previous.backendThreadID != nil)
             #expect(previous.timeline.messages.isEmpty)
-            #expect(coordinator.sendInNewDockedChat("Create Canvas") == previous.id)
+            coordinator.sendInNewDockedChat("Create Canvas")
+            #expect(coordinator.detachedSessionIDs.isEmpty)
             coordinator.dockedSession.stop()
 
             var finishedAttaching = false
@@ -85,7 +86,7 @@ import DahliaStorage
         }
 
         @Test(arguments: ["text", "image", "meeting", "thread", "preparingImage", "queued"])
-        func freshActionKeepsUnsentWorkInDetachedSession(content: String) async throws {
+        func freshActionKeepsUnsentWorkWithoutOpeningAWindow(content: String) async throws {
             let service = TestChatService(mode: .complete)
             let settings = TestChatFixtures.appSettings()
             settings.currentWorkspace = workspace("Draft")
@@ -105,10 +106,10 @@ import DahliaStorage
             }
             #expect(previous.backendThreadID == nil)
 
-            let preservedID = coordinator.sendInNewDockedChat("Create Canvas")
+            coordinator.sendInNewDockedChat("Create Canvas")
 
-            #expect(preservedID == previous.id)
-            #expect(coordinator.detachedSessionIDs.contains(previous.id))
+            #expect(coordinator.detachedSessionIDs.isEmpty)
+            #expect(coordinator.unstartedSessions.contains { $0.id == previous.id })
             #expect(coordinator.session(for: previous.id) === previous)
             #expect(coordinator.dockedSessionID != previous.id)
             #expect(!previous.turnControl.isReleased)
@@ -118,11 +119,57 @@ import DahliaStorage
             if content == "image" { #expect(previous.composer.attachedImages == [image]) }
             try #require(await pollUntil { !coordinator.dockedSession.hasPendingGenerationWork })
 
-            // Closing a view intentionally keeps recoverable queued input alive until it is handled.
+            coordinator.showLiveSession(previous.id)
+            #expect(coordinator.dockedSession === previous)
+            previous.composer.draft = ""
+            previous.composer.attachedImages = []
+            previous.composer.selectedMeetingReferenceIDs = []
+            previous.composer.selectedThreadReferences = []
+            previous.composer.pendingImagePreparationCount = 0
             previous.turnControl.pendingManualInputs.removeAll()
-            coordinator.detachedWindowClosed(sessionID: previous.id)
+            coordinator.newDockedChat()
             #expect(coordinator.session(for: previous.id) == nil)
             #expect(previous.turnControl.isReleased)
+        }
+
+        @Test(arguments: [false, true])
+        func fullScreenDraftHistoryRestoresEachComposerAndPanelPreference(panelVisible: Bool) async {
+            let coordinator = ChatCoordinator(service: TestChatService(mode: .complete), settings: TestChatFixtures.appSettings())
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let first = coordinator.dockedSession
+            first.composer.draft = "First draft"
+            let firstLocation = coordinator.dockedLocation
+            navigation.recordNavigation(to: firstLocation)
+            coordinator.newDockedChat(showDockedSidebar: false)
+            let second = coordinator.dockedSession
+            second.composer.draft = "Second draft"
+            let secondLocation = coordinator.dockedLocation
+            navigation.recordNavigation(to: secondLocation)
+            #expect(firstLocation != secondLocation)
+            await coordinator.openHistoryThread(ChatThreadSummary(id: "saved", title: "Saved", updatedAt: .now), showDockedSidebar: false)
+            navigation.recordNavigation(to: coordinator.dockedLocation)
+            coordinator.isDockedVisible = panelVisible
+            let restore: (MainWindowLocation) -> Void = { location in
+                if case let .chatDraft(_, id) = location { coordinator.showLiveSession(id, showDockedSidebar: false) }
+            }
+            let validate: (MainWindowLocation) async -> Bool = { location in
+                if case let .chatDraft(account, id) = location { return coordinator.session(for: id)?.accountID == account }
+                return true
+            }
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === second && coordinator.dockedSession.composer.draft == "Second draft")
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === first && coordinator.dockedSession.composer.draft == "First draft")
+            await navigation.goForward(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === second)
+            coordinator.showLiveSession(second.id, showDockedSidebar: false)
+            #expect(coordinator.isDockedVisible == panelVisible)
+            second.composer.draft = ""
+            coordinator.newDockedChat(showDockedSidebar: false)
+            #expect(coordinator.session(for: second.id) == nil)
+            navigation.recordNavigation(to: .projects)
+            await navigation.goBack(validatingWith: validate, restoringWith: restore)
+            #expect(coordinator.dockedSession === first)
         }
 
         @Test(arguments: [false, true])
@@ -138,7 +185,7 @@ import DahliaStorage
             settings.currentWorkspace = origin
             let coordinator = ChatCoordinator(service: service, settings: settings)
             let target = ChatMeetingTarget(workspaceID: origin.id, meetingID: meetingID, dbQueue: database.dataStore)
-            #expect(coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target) == nil)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
             let session = coordinator.dockedSession
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
             #expect(await service.sentTextBlocks.count == 1)
@@ -180,7 +227,7 @@ import DahliaStorage
                 workspaceID: state == "crossWorkspace" ? other.id : origin.id,
                 meetingID: meetingID, dbQueue: database.dataStore
             )
-            _ = coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
+            coordinator.sendInNewDockedChat("Create Canvas", meetingTarget: target)
             let session = coordinator.dockedSession
             try #require(await pollUntil { !session.hasPendingGenerationWork && session.errorMessage != nil })
             let otherMeetingID = UUID.v7()

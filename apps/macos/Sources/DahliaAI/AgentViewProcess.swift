@@ -50,7 +50,7 @@ package actor AgentViewProcess {
 
     fileprivate func start(project: URL, definition: AgentViewDefinition) async throws -> URL {
         try Task.checkCancellation()
-        guard !closed, relay == nil, definition.kind == .app, definition.valid, let command = definition.command,
+        guard !closed, relay == nil, definition.isApp, definition.valid, let command = definition.command,
               let node = CommandLineToolLocator.executableURL(named: "node"),
               let project = try? PiWorkingDirectory.existingDirectory(project) else { throw AgentViews.invalid }
         let work = directory.appending(path: "project")

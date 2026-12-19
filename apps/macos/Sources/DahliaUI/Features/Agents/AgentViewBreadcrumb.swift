@@ -7,31 +7,19 @@ import SwiftUI
 @Observable
 final class AgentViewDraft {
     var value: AgentViewDefinition
+    let originalPath: String?
 
-    private var alternatePath: String
-
-    var kind: AgentViewDefinition.Kind {
-        get { value.kind }
-        set {
-            if (value.kind == .app) != (newValue == .app) {
-                let previous = value.path
-                value.path = alternatePath
-                alternatePath = previous
-            }
-            value.kind = newValue
-        }
+    init(_ value: AgentViewDefinition? = nil) {
+        self.value = value ?? .init(name: "")
+        originalPath = value?.path
     }
 
-    init(_ value: AgentViewDefinition = .init(name: "")) {
-        self.value = value
-        alternatePath = value.kind == .app ? "index.html" : ""
-    }
 }
 
 struct AgentViewBreadcrumb: View {
     let agentID: String
     let views: [AgentViewDefinition]
-    @Binding var selection: UUID?
+    @Binding var selection: String?
     @Binding var draft: AgentViewDraft?
     let reload: () -> Void
     @Environment(\.openWindow) private var openWindow
@@ -43,12 +31,12 @@ struct AgentViewBreadcrumb: View {
 
     private func icon(for view: AgentViewDefinition?) -> String {
         guard let view else { return "message" }
-        return view.kind == .app ? "macwindow" : "globe"
+        return view.isApp ? "macwindow" : "globe"
     }
 
     var body: some View {
         if let draft {
-            Text(views.contains { $0.id == draft.value.id } ? AgentViewText.edit : AgentViewText.add)
+            Text(draft.originalPath != nil ? AgentViewText.edit : AgentViewText.add)
                 .font(.dahliaBody).foregroundStyle(.secondary).lineLimit(1)
         } else {
             BreadcrumbSwitcher(title: title, systemImage: systemImage) {
@@ -58,7 +46,7 @@ struct AgentViewBreadcrumb: View {
                         row(view.name, icon: icon(for: view), id: view.id)
                         Button(L10n.openCanvasWindow, systemImage: "arrow.up.forward.app") {
                             hoverSession.dismissAll()
-                            openWindow(id: WindowID.agentView, value: AgentViewWindowID(agentID: agentID, viewID: view.id))
+                            openWindow(id: WindowID.agentView, value: AgentViewWindowID(agentID: agentID, viewPath: view.path))
                         }
                         .labelStyle(.iconOnly).help(L10n.openCanvasWindow)
                         .accessibilityLabel("\(L10n.openCanvasWindow) \(view.name)")
@@ -84,7 +72,7 @@ struct AgentViewBreadcrumb: View {
         }
     }
 
-    private func row(_ title: String, icon: String, id: UUID?) -> some View {
+    private func row(_ title: String, icon: String, id: String?) -> some View {
         MainSidebarAccountMenuRow(title: title, image: Image(systemName: icon), selectionState: selection == id, showsHelp: false) {
             hoverSession.dismissAll()
             selection = id

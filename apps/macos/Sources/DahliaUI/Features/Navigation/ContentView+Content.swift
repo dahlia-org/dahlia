@@ -13,6 +13,7 @@ package extension ContentView {
                 : MainSidebarLayout.minimumDetailWidth,
             // The same frame holds the docked chat beside other content, and Dahlia Bot's panel beside its thread.
             isVisible: !isShowingSettings
+                && mainWindowNavigation.section != .inbox
                 && ((shownAgent != nil) ? isBotPanelVisible : chatCoordinator.isDockedVisible && !isShowingFullScreenChat),
             animatesVisibilityChanges: !isShowingFullScreenChat || (shownAgent != nil),
             onWidthChange: mainWindowNavigation.updateChatSidebarWidth
@@ -39,6 +40,7 @@ package extension ContentView {
                             isShowingChat: isShowingFullScreenChat,
                             onNewChat: startNewFullScreenChat,
                             onOpenChatThread: openFullScreenChatThread,
+                            onOpenChatSession: openFullScreenChatSession,
                             agents: agents,
                             onOpenBot: { openBotThread($0) },
                             onShowUnprocessedRecordings: showUnprocessedRecordings,
@@ -53,7 +55,12 @@ package extension ContentView {
                     }
                 } detail: {
                     MainWindowPaneContent(isShowingSettings: isShowingSettings) {
-                        if mainWindowNavigation.section == .projects {
+                        if mainWindowNavigation.section == .inbox {
+                            AgentInboxView(
+                                model: inboxModel, inbox: appDatabase?.agentInbox, onOpenAgent: { openBotThread($0) },
+                                headerLeadingInset: isSidebarVisible ? 0 : MainWorkspaceHeader.controlsWidth
+                            )
+                        } else if mainWindowNavigation.section == .projects {
                             ProjectManagementView(
                                 sidebarViewModel: sidebarViewModel,
                                 captionViewModel: viewModel,
@@ -101,7 +108,7 @@ package extension ContentView {
                         }
                     }
                     .overlay(alignment: .top) {
-                        if !isShowingSettings, !isShowingFullScreenChat {
+                        if !isShowingSettings, !isShowingFullScreenChat, mainWindowNavigation.section != .inbox {
                             mainDetailHeader
                         }
                     }
@@ -168,7 +175,7 @@ package extension ContentView {
         .disabled(searchModel.isPresented && !isShowingSettings)
         .overlay(alignment: .topTrailing) {
             // One fixed place for the side panel toggle: the docked chat, or the shown agent's panel.
-            if !isShowingSettings, shownAgent != nil || !isShowingFullScreenChat {
+            if !isShowingSettings, mainWindowNavigation.section != .inbox, shownAgent != nil || !isShowingFullScreenChat {
                 let isShowingAgent = shownAgent != nil
                 let isShown = isShowingAgent ? isBotPanelVisible : chatCoordinator.isDockedVisible
                 DahliaWindowHeader(allowsWindowDragging: false, backgroundColor: .clear) {
@@ -186,7 +193,7 @@ package extension ContentView {
         }
         .overlay(alignment: .bottomTrailing) {
             // The side panel's composer sits at the window's bottom-trailing corner; the full-screen chat anchors its own panel.
-            if chatCoordinator.isDockedVisible, !isShowingFullScreenChat {
+            if chatCoordinator.isDockedVisible, !isShowingFullScreenChat, mainWindowNavigation.section != .inbox {
                 ChatConfigurationOverlay(
                     session: chatCoordinator.dockedSession,
                     isPresented: $isShowingChatConfiguration
@@ -257,16 +264,32 @@ package extension ContentView {
     }
 
     func handleChatNavigation(_ destination: ChatNavigationCommand.Destination) {
+        let request = UUID()
+        agentNavigationID = request
+        let generation = mainWindowNavigation.navigationGeneration
         switch destination {
         case let .agent(agent, showsSettings):
+            mainWindowNavigation.agentChatRevision += 1
             mainWindowNavigation.dismissSettingsModal()
             mainWindowNavigation.dismissSettings()
             isBotPanelVisible = true
             windowOpener.openMainWindow()
             openBotThread(agent, tab: showsSettings ? .settings : nil)
+        case let .agentLink(link):
+            Task {
+                await agents.refresh()
+                guard !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.navigationGeneration == generation,
+                      let agent = agents.summaries.first(where: { $0.agent.directory == link.directory })?.agent else { return }
+                if let path = link.filePath {
+                    openWindow(id: WindowID.agentView, value: AgentViewWindowID(agentID: agent.id, filePath: path))
+                } else {
+                    handleChatNavigation(.agent(agent, showsSettings: false))
+                }
+            }
         case let .thread(id):
             Task {
-                guard let thread = try? await pi.chat.loadThread(id: id) else { return }
+                guard let thread = try? await pi.chat.loadThread(id: id),
+                      !Task.isCancelled, agentNavigationID == request, mainWindowNavigation.navigationGeneration == generation else { return }
                 mainWindowNavigation.dismissSettingsModal()
                 mainWindowNavigation.dismissSettings()
                 openFullScreenChatThread(ChatThreadSummary(id: thread.id, title: thread.title, updatedAt: .now))
@@ -274,11 +297,9 @@ package extension ContentView {
         case let .newChat(prompt):
             mainWindowNavigation.dismissSettingsModal()
             mainWindowNavigation.dismissSettings()
-            mainWindowNavigation.recordNavigation(to: .chat)
             restoreFullScreenChatPresentation()
-            if let previousID = chatCoordinator.sendInNewDockedChat(prompt, showDockedSidebar: false) {
-                windowOpener.openChatWindow(sessionID: previousID)
-            }
+            chatCoordinator.sendInNewDockedChat(prompt, showDockedSidebar: false)
+            mainWindowNavigation.recordNavigation(to: currentChatLocation)
         }
     }
 }
