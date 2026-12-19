@@ -89,7 +89,15 @@ package struct AgentViews: Sendable, Equatable {
         try check(definitions)
         try AgentConfiguration.update(home) { document in
             guard try decode(document["views"]) == original else { throw invalid }
-            document["views"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(definitions))
+            let stored = document["views"] as? [[String: Any]] ?? []
+            document["views"] = definitions.map { definition in
+                var fields = stored.first { $0["path"] as? String == definition.path } ?? [:]
+                fields["name"] = definition.name
+                fields["path"] = definition.path
+                fields["command"] = definition.command
+                fields["preview"] = definition.preview
+                return fields
+            }
         }
     }
 

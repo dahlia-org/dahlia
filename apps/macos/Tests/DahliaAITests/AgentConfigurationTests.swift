@@ -39,6 +39,62 @@ import Foundation
             #expect(try AgentViews.load(home) == updated)
         }
 
+        @Test func viewEditsPreserveMetadataByPathAndRemoveClearedAppFields() throws {
+            let home = try home()
+            defer { try? FileManager.default.removeItem(at: home) }
+            let file = home.appending(path: "agent.json")
+            let json = #"""
+            {"customRoot":true,"views":[
+              {"name":"First","path":"views/first.html","command":"npm run dev","preview":"/report","custom":{"source":"first"}},
+              {"name":"Second","path":"work/second.md","custom":[1,true,null]}
+            ]}
+            """#
+            try Data(json.utf8).write(to: file)
+            let original = try AgentViews.load(home)
+            try AgentViews.save(original, home: home, replacing: original)
+            #expect(try Data(contentsOf: file) == Data(json.utf8))
+            var renamed = original[0]
+            renamed.name = "Renamed"
+            renamed.command = nil
+            renamed.preview = nil
+            let added = AgentViewDefinition(name: "Added", path: "views/added.html")
+            // An external metadata edit after the UI loaded must survive its later save.
+            try AgentConfiguration.update(home) { document in
+                var views = try #require(document["views"] as? [[String: Any]])
+                views[1]["newMetadata"] = "Latest"
+                document["views"] = views
+            }
+            let edited = [original[1], renamed, added]
+            try AgentViews.save(edited, home: home, replacing: original)
+            #expect(try AgentViews.load(home) == edited)
+            let document = try AgentConfiguration.load(home)
+            #expect(document["customRoot"] as? Bool == true)
+            let saved = try #require(document["views"] as? [[String: Any]])
+            #expect(saved.count == 3)
+            let originalJSON = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+            let originalViews = try #require(originalJSON["views"] as? [[String: Any]])
+            #expect(NSArray(array: try #require(saved[0]["custom"] as? [Any])).isEqual(to: try #require(originalViews[1]["custom"] as? [Any])))
+            #expect(saved[0]["newMetadata"] as? String == "Latest")
+            #expect(saved[1]["custom"] as? [String: String] == ["source": "first"])
+            #expect(saved[1]["command"] == nil && saved[1]["preview"] == nil)
+            #expect(saved[2]["custom"] == nil)
+
+            let snapshot = try Data(contentsOf: file)
+            #expect(throws: Error.self) { try AgentViews.save(original, home: home, replacing: original) }
+            #expect(try Data(contentsOf: file) == snapshot)
+            try AgentViews.save([renamed, added], home: home, replacing: edited)
+            let remaining = try #require(AgentConfiguration.load(home)["views"] as? [[String: Any]])
+            #expect(remaining.count == 2)
+            #expect(remaining[0]["custom"] as? [String: String] == ["source": "first"])
+            #expect(remaining.allSatisfy { $0["newMetadata"] == nil })
+
+            var moved = renamed
+            moved.path = "views/moved.html"
+            try AgentViews.save([moved, added], home: home, replacing: [renamed, added])
+            let movedViews = try #require(AgentConfiguration.load(home)["views"] as? [[String: Any]])
+            #expect(movedViews[0]["custom"] == nil)
+        }
+
         @Test(arguments: ["html", "work", "app"])
         func migrationPreservesEachOldMeaning(kind: String) throws {
             let home = try home()
