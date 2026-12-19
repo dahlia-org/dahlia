@@ -61,7 +61,7 @@ import Synchronization
                 try? FileManager.default.removeItem(at: second.rootURL)
             }
             #expect(AgentLearningStore.effectiveReviewKind("combined", account: AppAccount.key, preferences: firstReader) == nil)
-            #expect(AgentLearningStore.effectiveReviewKind("combined", account: AppAccount.key, preferences: secondReader) == "combined")
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: AppAccount.key, preferences: secondReader) == "skill")
             await #expect(throws: CancellationError.self) {
                 try await first.service.connect(.init(mode: .chat, cwd: first.rootURL, profile: .review))
             }

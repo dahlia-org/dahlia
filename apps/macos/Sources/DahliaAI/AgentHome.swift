@@ -6,7 +6,7 @@ import Foundation
 /// and rewrites them when they differ; `SOUL.md` is the user's standing guidance, which Dahlia only creates.
 package enum AgentHome {
     /// The files only Dahlia writes, and `SOUL.md`, which changes only through the user or a `soul_write` they approve.
-    package nonisolated static let protectedFiles = ["AGENTS.md", "agent.json", "SOUL.md"]
+    package nonisolated static let protectedFiles = ["AGENTS.md", "agent.json", "SOUL.md", "MEMORY.md"]
     /// How much of `SOUL.md` an agent is given.
     package nonisolated static let guidanceLimit = 8000
 
@@ -36,6 +36,7 @@ package enum AgentHome {
         do {
             try ensure(home, agent: agent, instructions: instructions)
             try saveSoul(soul, home: home)
+            try AgentNotes.create(home: home, legacy: [])
         } catch {
             try? FileManager.default.removeItem(at: home)
             throw error

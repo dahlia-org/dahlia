@@ -4,12 +4,6 @@
     import DahliaFoundation
     import Foundation
 
-    extension AgentMemoryService {
-        init(dbQueue: any WriteDatabase) {
-            self.init(database: dbQueue, validateContent: HermesLearning(resources: .testApplication).validate)
-        }
-    }
-
     extension AgentSkillService {
         init(dbQueue: any WriteDatabase) {
             self.init(
@@ -27,7 +21,6 @@
     }
 
     extension ChatThreadStore {
-        var memory: AgentMemoryService { memory(validateContent: HermesLearning(resources: .testApplication).validate) }
         var skills: AgentSkillService { skills(
             presetSkillNames: Set(PiBundle.presetSkillNames),
             validateContent: HermesLearning(resources: .testApplication).validate

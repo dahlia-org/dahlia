@@ -13,9 +13,8 @@
             ["", String(repeating: "長いメモリーの内容\n", count: 100)]
         )
         func editorKeepsABoundedViewportAndRoomForActions(size: CGSize, content: String) throws {
-            let model = AgentLearningSettingsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
             let host = NSHostingView(rootView: AgentMemoryEditor(
-                model: model, target: "user", content: content, onClose: {}, onSave: { _ in }
+                isBusy: false, error: nil, content: content, onClose: {}, onSave: { _ in }
             ))
             host.frame = NSRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()

@@ -912,8 +912,8 @@
 "help.howItWorks.modes.map.body" = "取り込みは新着を読んでイベントにするだけ、エージェントはそれを読んで振り分けるだけで、どちらも外部サービスには書き込みません。実際の作業は、ワーカーが通常のチャットと共通の機能で行います。チャットはそこで選んだ承認方式に従います。ワーカーはエージェントの「ワーカー」で許可した範囲内で動き、作業先のスレッドでさらに厳しい承認方式を選んだ場合はそちらに従います。ワーカーは依頼された作業中、スレッドを読むだけで、さらに子を起動したりほかのスレッドを操作したりできません。チャットが delegate_task で作るサブエージェントも、この制約に従い、承認方式は親より緩くできません。エージェントのスケジュールは、時刻になると受信箱にイベントを入れるだけで、外部サービスにも Dahlia のデータにも触れません。";
 "help.howItWorks.modes.matrix.title" = "使える機能";
 "help.howItWorks.modes.row.chat" = "チャット・ワーカー";
-"help.howItWorks.modes.row.chatCaption" = "作業機能は共通。Web 検索は Web アクセス導入時、メモリーはオンのとき。書き込みは承認方式に従う。ワーカーのスレッド操作は読み取りのみ";
-"help.howItWorks.modes.row.agentCaption" = "会議データ・予定は読み取りのみ（会議のキャンバスだけは描ける）。メモリーは自分の分を書き、全体はあなたの発言でだけ変える。ファイルは自分の home だけで、コマンドなし。仕事はタスクとしてワーカーに任せる";
+"help.howItWorks.modes.row.chatCaption" = "Web 検索には Web Access が必要です。書き込みは承認方式に従い、ワーカーはスレッドの読み取りだけができます。";
+"help.howItWorks.modes.row.agentCaption" = "会議と予定を読み、Canvas を更新し、自分の MEMORY.md に記憶を残します。ファイル操作は自分のホーム内に限り、仕事をワーカーに任せます。";
 "help.howItWorks.modes.row.intakeCaption" = "アプリを開いている間、ソースごとに動く。そのソースの1つを読み取り、取り込みの手順だけ使う";
 "help.howItWorks.modes.column.agent" = "エージェント";
 "help.howItWorks.modes.column.intake" = "取り込み";
@@ -929,7 +929,7 @@
 "help.howItWorks.modes.access.partial" = "一部だけ";
 "help.howItWorks.modes.access.none" = "なし";
 "help.howItWorks.modes.other.title" = "そのほかの AI 処理";
-"help.howItWorks.modes.other.body" = "要約と画像解析は、会議の文字起こし・ノート・スクリーンショットなど渡された材料だけで作り、ツール・MCP・スキルを使いません。会話のあとのふり返りは、メモリーとスキルの整理だけを行います。";
+"help.howItWorks.modes.other.body" = "要約と画像解析は渡された材料だけを使います。会話のあとはスキルをふり返り、毎朝4時には Dreaming でエージェントごとの記憶を整理します。";
 "help.howItWorks.modes.note" = "エージェントが何をするかは、その SOUL.md が決めます。録音中は、エージェントの自動実行と取り込みは開始しません。エージェントが任せたタスクは録音中も動きます。通常のチャットやエージェントへのメッセージ送信は利用できます。";
 "help.howItWorks.mcp.setupTitle" = "接続のしかた";
 "help.howItWorks.mcp.setupBody" = "設定の Dahlia MCP で接続する AI アプリを選ぶと、登録用のコマンドや設定がそのまま表示されます。コピーして AI アプリ側に貼り付けてください。";
@@ -2033,7 +2033,7 @@
 
 // Pi learning and scheduled tasks
 "settings.agents.learning.agentMemory" = "メモリー";
-"settings.agents.learning.agentMemoryEnabled" = "メモリーを使う";
+"settings.agents.learning.agentMemoryEnabled" = "エージェントのメモリーを使う";
 "settings.skills.skillsTabReadOnly" = "同梱・パッケージ";
 "settings.skills.agentSkillHistory" = "変更履歴";
 "settings.skills.agentSkillArchived" = "アーカイブ済み";
@@ -2041,7 +2041,7 @@
 "settings.skills.skillsTabManage" = "マイスキル";
 "settings.skills.skillsTabCuration" = "自動最適化";
 "settings.skills.settingsSkillsIntro" = "開いているアカウントのスキルと、その自動整理・最適化の設定です。アカウントごとに、このMacに保存します。";
-"settings.memory.settingsMemoryIntro" = "開いているアカウントの AI のメモリーと、会話のあとのふり返りの設定です。アカウントごとに、このMacに保存します。";
+"settings.memory.settingsMemoryIntro" = "エージェントごとに MEMORY.md を保存します。各エージェントの設定で SOUL.md の下から編集できます。";
 "settings.profile" = "プロフィール";
 "settings.profile.intro" = "AI に伝えるあなたのプロフィールです。AI チャット、エージェント、この Mac での要約生成に、書いたまま渡します。";
 "settings.profile.source" = "保存先";
@@ -2072,7 +2072,6 @@
 "settings.agents.optimization.agentReviewModelSelect" = "モデルを選択";
 "settings.agents.optimization.agentReviewModelHelp" = "このふり返り専用のモデルと推論の強さです。メモリーとスキルで別々に保存され、チャットのモデルを変えても変わりません。初回は、このアカウントで利用可能なモデルを選んで保存します。必要に応じて変更してください。";
 "settings.agents.optimization.agentReviewEffort" = "ふり返りの推論の強さ";
-"settings.agents.optimization.agentMemoryReviewEvery" = "利用者の発言 %d 回ごと";
 "settings.agents.optimization.agentSkillReviewEvery" = "道具を使った応答 %d 回ごと";
 "settings.agents.optimization.agentOptimizerPrompt" = "スキル「%@」を skill_optimize で最適化してください。終わったら、点数と、承認待ちの案ができたかを教えてください。";
 "settings.agents.optimization.agentOptimizerProposed" = "%@ の改善案ができました。設定 → スキルの変更履歴で承認できます。";
@@ -2091,8 +2090,8 @@
 "settings.agents.optimization.agentCuratorConsolidate" = "似たスキルを AI で 1 つにまとめる";
 "settings.agents.optimization.agentCuratorConsolidateHelp" = "整理のたびに、AI がスキルを読み、重なるものを大きなスキルにまとめます。1 回に最大 100 回モデルを呼び出すため、利用料がかかります。変更はマイスキルタブの変更履歴から取り消せます。";
 "settings.agents.optimization.agentSkillReviewEnabled" = "会話からスキルを更新する";
-"settings.agents.optimization.agentMemoryReviewEnabled" = "記憶の自動整理";
-"settings.agents.optimization.agentMemoryReviewHelp" = "会話の中で利用者の発言が「ふり返りの間隔」の回数たまるたびに、その会話をふり返り、利用者のプロフィールと環境の事実をメモリーに反映します。決まった時刻には動きません。録音中は待ち、メモリーを使う設定がオフの間は動きません。";
+"settings.agents.optimization.agentMemoryReviewEnabled" = "毎朝4時に整理する（Dreaming）";
+"settings.agents.optimization.agentMemoryReviewHelp" = "毎日午前4時以降の空き時間に、各エージェントの最近の対話と MEMORY.md を選択したモデルに送り、記憶を整理します。録音中とエージェントの停止中は待ちます。";
 "settings.agents.optimization.agentArchivedSkills" = "アーカイブしたスキル";
 "settings.agents.optimization.agentSkillRestore" = "戻す";
 "settings.agents.optimization.agentSystemRunsMore" = "さらに表示";
@@ -2123,28 +2122,16 @@
 "settings.agents.optimization.agentCuratorDays" = "%d 日";
 "settings.agents.optimization.agentCuratorAutoSummary" = "アーカイブ: %1$d、しばらく未使用: %2$d、使用再開: %3$d";
 "settings.agents.optimization.agentSystemRunReviewSummary" = "%1$@ · 変更 %2$d 件";
-"settings.agents.learning.agentLearningDefaultHelp" = "自動学習の初期値は入です。スキルの自動学習は設定 → スキル → 自動最適化で、メモリーのふり返りはこの画面で止められます。変更の確認・取り消しは、スキルのマイスキルタブとこの画面でできます。メモリーはアカウント別に、この Mac だけに保存されます。";
-"settings.agents.learning.agentMemoryUser" = "利用者のプロフィール";
-"settings.agents.learning.agentMemoryEnvironment" = "環境の事実";
-"settings.agents.learning.agentMemoryUserExample" = "例：回答は日本語で、結論から簡潔に伝えてほしい。";
-"settings.agents.learning.agentMemoryEnvironmentExample" = "例：開発環境は macOS。パッケージ管理には pnpm を使う。";
-"settings.agents.learning.agentNotes" = "このエージェントのメモリー";
-"settings.agents.learning.agentNotesExample" = "例：週報は箇条書き3点までにまとめる。";
-"settings.agents.learning.agentNotesEmpty" = "まだありません。このエージェントが仕事の中で覚えたことが、ここに並びます。";
-"settings.agents.learning.agentNotesHelp" = "このエージェントが仕事の中で覚えたことです。ほかのチャットでは自動で使いません。あなた自身についての情報は、設定のメモリーにあります。";
-"settings.agents.learning.agentNotesOpenSharedMemory" = "設定のメモリーを開く";
+"settings.agents.learning.agentLearningDefaultHelp" = "スキルの自動学習は設定 → スキルで管理できます。エージェントのメモリーをオフにしてもこの Mac にファイルは残ります。";
+"settings.agents.learning.agentNotesHelp" = "会話中は読み取り専用です。すぐに変更するにはここで編集してください。Dreaming は Facts、Preferences、Commitments の各見出しの下で「- 」から始まる1行の項目を整理します。";
 "settings.agents.learning.agentNotesDisabled" = "設定でメモリーがオフのため、このエージェントは使わず、更新もしません。";
-"settings.agents.learning.agentMemoryAgentNotesNote" = "エージェントが仕事の中で覚えたことは、それぞれのエージェントの設定にあります。";
-"settings.agents.learning.agentMemoryByUser" = "利用者";
-"settings.agents.learning.agentMemoryByAgent" = "エージェント";
-"settings.agents.learning.agentMemoryClear" = "メモリーを全削除";
 "settings.agents.learning.agentLearningApprove" = "承認";
 "settings.agents.learning.agentLearningDiscard" = "捨てる";
 "settings.agents.learning.agentLearningUndo" = "変更を取り消す";
 "settings.agents.learning.agentLearningPending" = "承認待ち";
 "settings.agents.learning.agentLearningApplied" = "反映済み";
 "settings.agents.learning.agentLearningClosed" = "取り消し・破棄済み";
-"settings.agents.learning.agentLearningUpdated" = "自動学習でメモリーまたはスキルの変更がありました。設定 → メモリーと設定 → スキルで確認できます。";
+"settings.agents.learning.agentLearningUpdated" = "自動学習でスキルが更新されました。設定 → スキルで確認できます。";
 "settings.agents.learning.agentScheduleReadOnly" = "定期実行の結果を表示する閲覧専用スレッドです。結果について話すときは、新しいチャットでこのスレッドを参照してください。";
 "settings.agents.learning.agentSkillLock" = "スキルをロック";
 
@@ -2505,3 +2492,5 @@
 "bots.views.failed" = "ローカルアプリを起動できません。Node.js、プロジェクト、ログを確認してください。";
 "bots.views.reload" = "ビューを再読み込み";
 "bots.views.kind" = "ビューの種類";
+"bots.notes.invalid" = "先頭の # MEMORY.md と3つの見出しを順番どおりに残し、8,000字以内で保存してください。";
+"bots.notes.conflict" = "MEMORY.md が更新されました。編集内容をコピーし、キャンセルして開き直してください。";

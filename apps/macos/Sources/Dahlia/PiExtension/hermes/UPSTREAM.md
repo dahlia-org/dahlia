@@ -18,27 +18,20 @@ and `cron/scheduler_prompt.py` (`_SELF_CONTEXT_INTRO`). These strings are unchan
 | combined | 8687 | 3582eec1d1736d8501ba99122ad257595328a56fcff477db9d74e8d7163b9c7a |
 
 `tools.json` evaluates MEMORY_SCHEMA from tools/memory_tool.py.
-The memory schema and description are unchanged in the file. At registration (`learning-tools.ts`), Dahlia replaces
-"Memory is injected into every future turn" with "Saved memory reaches every conversation from its next message",
-since an open conversation is told about changes on its next turn, and an agent's thread gets Dahlia's own schema
-(`agentMemorySchema`: the `agent` target and the `move` action). Dahlia appends `AgentMemoryService.grounding` (who the
-user is comes only from the user's own messages) after `memory_guidance` and the memory review prompt; the strings in
-`prompts.json` stay unchanged.
+The vendored memory prompts and schema are reference material. Dahlia registers no memory tool.
+Nightly Dreaming uses Dahlia's own consolidation instructions and no tools.
 
 The app checks memory and skill content against the package's `threat-patterns.json` with Foundation ICU instead of
 Python re, and applies NFKC and invisible-character detection in Swift. No Python is executed by the app.
 
-Dahlia adapters: Swift/GRDB rows replace the two memory files, usage/state live in
-account-local tables, and background patch/remove operations become pinned approval
-proposals. All account skill writes go through one actor; raw file tools cannot write
+Dahlia adapters: All account skill writes go through one actor; raw file tools cannot write
 skills. Bundled/package skills require an account copy under a distinct name.
 Reviews use a separate Pi process and a complete GRDB snapshot annotated with saved
 run provenance; Pi RPC has no supported mixed-origin clone API. Parent prompt/tool
-arguments are preserved, but runtime dispatch allows only memory/skill tools.
+arguments are preserved, but runtime dispatch allows only skill tools.
 Dahlia does not port Hermes's cron jobs: an agent keeps repeating timers that send prompts to its current thread.
 
-The review suffix preserves upstream's "You can only call memory and skill management
-tools…" wording ("skill" when memory is unavailable). The 16-response and aggregate
+The 16-response and aggregate
 input budgets are enforced both by native supervision and by the package's role budget, which calls Pi's `ctx.abort()`
 before another provider request; hook exceptions alone do not stop Pi.
 Dahlia hands the package its own implementations: the skill tools run in `AgentSkillService` through the bridge, usage
@@ -75,10 +68,9 @@ fork has a 100-response ceiling and a 30-minute timeout instead of `max_iteratio
 The package ports both (see its `UPSTREAM.md`). Dahlia's adapters: `skill_optimize` optimizes unlocked account skills
 only, mines this account's other conversations (user requests and the replies after them, excluding the threads earlier scheduled runs wrote,
 with the context Dahlia attaches to a message removed), and stages a better-scoring result as a pending skill change that
-the user approves in Settings → Skills. `/learn` names `Dahlia` as the author and lists Dahlia's tools, including
-`memory`; the skill is saved with Dahlia's `skill_manage`.
+the user approves in Settings → Skills. `/learn` names `Dahlia` as the author and lists Dahlia's chat tools; the skill is saved with Dahlia's `skill_manage`.
 
-Background-review model adaptation: Dahlia stores independent account-local model and reasoning settings for memory and
+Background-review model adaptation: Dahlia stores independent account-local model and reasoning settings for Dreaming and
 skill reviews instead of inheriting the conversation or sharing Hermes's auxiliary slot. It selects and saves an available
 own-provider model initially (Haiku, then Luna, then another available model), with medium reasoning. Existing explicit
-shared settings seed both; previously queued combined reviews are split without discarding their conversation snapshot.
+shared settings seed both; previously queued combined reviews only run the skill pass.

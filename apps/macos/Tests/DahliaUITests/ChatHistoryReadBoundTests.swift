@@ -156,7 +156,7 @@ import DahliaUI
                 let account = "review-bound-\(UUID())"
                 let thread = UUID.v7().uuidString
                 let run = try await Self.insertThread(database.dbQueue, id: thread, account: account, messages: messages)
-                try await database.dbQueue.write { try $0.execute(sql: "UPDATE chat_threads SET memoryTurns=10 WHERE id=?", arguments: [thread]) }
+                try await database.dbQueue.write { try $0.execute(sql: "UPDATE chat_threads SET skillIterations=10 WHERE id=?", arguments: [thread]) }
                 let store = ChatThreadStore(dbQueue: database.dbQueue)
                 let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, historyStore: store)
                 let record = try #require(try store.run(id: run))
@@ -175,11 +175,11 @@ import DahliaUI
                 let thread = UUID.v7().uuidString
                 let run = try await Self.insertThread(database.dbQueue, id: thread, account: account, messages: 4)
                 try await database.dbQueue.write { db in
-                    try db.execute(sql: "UPDATE chat_threads SET memoryReviewedSeq=1, memoryTurns=10 WHERE id=?", arguments: [thread])
+                    try db.execute(sql: "UPDATE chat_threads SET skillReviewedSeq=1, skillIterations=10 WHERE id=?", arguments: [thread])
                     try db.execute(sql: """
                     WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i < ? - 1)
                     INSERT INTO agent_reviews(id, accountID, threadID, kind, snapshot, effort, status, createdAt, throughSeq)
-                    SELECT hex(randomblob(16)), ?, ?, 'memory', '', 'medium', 'failed', ?, i % 2 FROM n
+                    SELECT hex(randomblob(16)), ?, ?, 'skill', '', 'medium', 'failed', ?, i % 2 FROM n
                     """, arguments: [failures, account, thread, Date.now])
                 }
                 let store = ChatThreadStore(dbQueue: database.dbQueue)

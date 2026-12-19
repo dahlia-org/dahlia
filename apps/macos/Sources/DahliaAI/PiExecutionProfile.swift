@@ -38,11 +38,10 @@ package enum PiExecutionProfile: String, Sendable {
 
     package func allows(_ tool: String, readOnly: Bool = false) -> Bool {
         switch self {
-        case .interactive: true
-        case .review: ["memory", "skills_list", "skill_view", "skill_manage"].contains(tool)
+        case .interactive: tool != "memory"
+        case .review: ["skills_list", "skill_view", "skill_manage"].contains(tool)
         case .intake: tool == "event_record" || (tool.hasPrefix("mcp__") && !tool.hasPrefix("mcp__dahlia__") && readOnly)
-        // `memory` reaches only its own notes outside the user's turns; `PiExecutionProfile.learningTool` decides per run.
-        case .bot: Self.botTools.contains(tool) || fileTools.contains(tool) || tool == "memory"
+        case .bot: Self.botTools.contains(tool) || fileTools.contains(tool)
             || (Self.calendarReadTools + Self.calendarWriteTools).contains(tool)
             || (Self.readThreadTools + Self.manageThreadTools)
             .contains(tool) || (tool.hasPrefix("mcp__dahlia__") && readOnly)

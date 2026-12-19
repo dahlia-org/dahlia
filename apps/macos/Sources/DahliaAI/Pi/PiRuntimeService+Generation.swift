@@ -11,7 +11,8 @@ package extension PiRuntimeService {
     /// Returns one JSON object that matches `request.outputSchema`. Refusals, Markdown, truncated, and empty
     /// replies fail instead of reaching a Markdown fallback.
     func generate(
-        _ request: AgentRequest
+        _ request: AgentRequest,
+        beforeSend: @escaping @Sendable () async throws -> Void = {}
     ) async throws -> String {
         let model: AIModel
         do {
@@ -47,6 +48,8 @@ package extension PiRuntimeService {
         let prompt = Self.prompt(inputs)
         let result = await Result {
             try await PiRPCConnection.withTimeout(Self.summaryTimeout) {
+                try await beforeSend()
+                try Task.checkCancellation()
                 _ = try await connection.request("prompt", prompt)
                 return try await Self.finalAssistantText(connection.events)
             }

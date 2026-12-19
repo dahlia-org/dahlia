@@ -30,19 +30,11 @@ package enum AgentLearningSettings {
     package static func reviewEnabled(
         _ account: String,
         defaults: PreferencesAccess
-    ) -> Bool { skillReviewEnabled(account, defaults: defaults) || memoryReviewEnabled(
-        account,
-        defaults: defaults
-    ) }
+    ) -> Bool { skillReviewEnabled(account, defaults: defaults) }
 
-    /// Upstream `memory.nudge_interval` (user turns) and `skills.creation_nudge_interval` (tool-calling responses), default 10.
+    /// Upstream `skills.creation_nudge_interval` (tool-calling responses), default 10.
     package static let reviewIntervalChoices = [5, 10, 20, 50]
-    package static func memoryIntervalKey(_ account: String) -> String { "agentMemoryReviewInterval.\(account)" }
     package static func skillIntervalKey(_ account: String) -> String { "agentSkillReviewInterval.\(account)" }
-    package static func memoryInterval(
-        _ account: String,
-        defaults: PreferencesAccess
-    ) -> Int { interval(memoryIntervalKey(account), defaults: defaults) }
     package static func skillInterval(_ account: String, defaults: PreferencesAccess) -> Int { interval(skillIntervalKey(account), defaults: defaults)
     }
 

@@ -1,33 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerLearningTools, registerContextUpdates } from "../../Sources/Dahlia/PiExtension/learning-tools.ts";
+import { learningTools, registerContextUpdates } from "../../Sources/Dahlia/PiExtension/learning-tools.ts";
 
-test("an agent gets its own memory schema and other chats keep Hermes's, told when memory reaches them", () => {
-  const previous = process.env.DAHLIA_PI_PROFILE;
-  const memoryFor = (profile: string | undefined) => {
-    if (profile === undefined) delete process.env.DAHLIA_PI_PROFILE;
-    else process.env.DAHLIA_PI_PROFILE = profile;
-    const registered: any[] = [];
-    registerLearningTools({ registerTool: (entry: any) => registered.push(entry), getAllTools: () => [] }, async () => ({}));
-    return registered.find((entry) => entry.name === "memory");
-  };
-  try {
-    const chat = memoryFor(undefined);
-    assert.deepEqual(chat.parameters.properties.target.enum, ["memory", "user"]);
-    assert.deepEqual(chat.parameters.properties.operations.items.properties.action.enum, ["add", "patch", "remove"]);
-    assert.match(chat.description, /reaches every conversation from its next message/);
-    assert.doesNotMatch(chat.description, /injected into every future turn/);
-
-    const agent = memoryFor("bot");
-    assert.deepEqual(agent.parameters.properties.target.enum, ["agent", "user", "memory"]);
-    assert.deepEqual(agent.parameters.properties.operations.items.properties.action.enum, ["add", "patch", "remove", "move"]);
-    assert.deepEqual(agent.parameters.properties.operations.items.properties.to.enum, ["agent", "user", "memory"]);
-    assert.match(agent.description, /whole current text/);
-    assert.doesNotMatch(agent.description, /skill_manage/);
-  } finally {
-    if (previous === undefined) delete process.env.DAHLIA_PI_PROFILE;
-    else process.env.DAHLIA_PI_PROFILE = previous;
-  }
+test("learning tools expose only skill operations", () => {
+  assert.deepEqual(learningTools, ["skills_list", "skill_view", "skill_manage", "skill_optimize"]);
 });
 
 test("context updates follow command expansion and never transform raw command arguments", async () => {
@@ -37,7 +13,7 @@ test("context updates follow command expansion and never transform raw command a
     calls.push(method);
     return { memory: "[Dahlia: saved memory changed]\nshort answers" };
   });
-  assert.deepEqual([...handlers.keys()], ["before_agent_start", "context"]);
+  assert.deepEqual([...handlers.keys()], ["before_agent_start", "context", "session_before_compact"]);
   for (const prompt of ["expanded /learn request\nwith notes", "expanded skill content", "expanded template content"]) {
     const event = { prompt };
     assert.equal(await handlers.get("before_agent_start")(event, {}), undefined);
@@ -80,7 +56,7 @@ test("memory corrections are request-scoped and absent after disable and same-hi
   update = null;
   assert.equal(await reloaded.get("before_agent_start")({}, {}), undefined);
   assert.equal(reloaded.get("context")({ messages: history }), undefined);
-  const disabled = processWithCurrentSettings(); // Settings restarts Pi with memory disabled, resuming this same history.
+  const disabled = processWithCurrentSettings(); // A new process can also resume the same history with memory off.
   assert.equal(await disabled.get("before_agent_start")({}, {}), undefined);
   const resumed = disabled.get("context")({ messages: JSON.parse(persisted) })?.messages ?? JSON.parse(persisted);
   assert.doesNotMatch(JSON.stringify(resumed), /DISTINCTIVE_SETTINGS_FACT/);
@@ -124,4 +100,24 @@ test("bot tools stay blocked until a regular turn authorizes them", async () => 
   update = null;
   await start({}, {});
   assert.equal(textOnly(), true);
+});
+
+test("resuming with memory off strips file snapshots while preserving other calls", async () => {
+  const handlers = new Map<string, any>();
+  registerContextUpdates({ on: (name: string, handler: any) => handlers.set(name, handler) }, async () => ({}));
+  await handlers.get("before_agent_start")({}, {});
+  const memory = { type: "toolCall", id: "a", name: "memory", arguments: { expected: "old", text: "new" } };
+  const read = { type: "toolCall", id: "b", name: "read", arguments: { path: "file" } };
+  const failure = { role: "toolResult", toolName: "memory", isError: true, content: "Received arguments: private" };
+  const legacy = { ...failure, isError: false, content: "private entries", details: "private" };
+  const history = [{ role: "assistant", content: [memory, read] }, failure, legacy];
+  const preparation = { messagesToSummarize: history, turnPrefixMessages: history };
+  handlers.get("session_before_compact")({ preparation });
+  assert.doesNotMatch(JSON.stringify(preparation), /private|expected/);
+  assert.equal(failure.content, "Received arguments: private");
+  const result = handlers.get("context")({ messages: history });
+  assert.deepEqual(result.messages[0].content, [{ ...memory, arguments: {} }, read]);
+  assert.deepEqual(preparation.messagesToSummarize, result.messages);
+  assert.deepEqual(preparation.turnPrefixMessages, result.messages);
+  assert.equal(memory.arguments.text, "new");
 });

@@ -6,25 +6,14 @@ extension AgentLearningEngine {
     package func tool(
         _ method: String,
         payload: JSONValue,
-        profile: PiExecutionProfile,
         run: AgentLearningStore.Turn,
         authorization: TurnAuthorization,
-        agentID: String?,
         account: String,
         analysisSkill: URL? = nil
     ) async throws -> JSONValue {
         try authorization.requireActive()
         guard !isStopped, runtime.isConfigured else { throw CancellationError() }
         switch method {
-        case "memory":
-            guard AgentLearningSettings.memoryEnabled(account, defaults: preferences)
-            else { throw AgentLearningText.failure("Memory is disabled.") }
-            if profile == .bot, agentID == nil { throw AgentLearningText.failure("Only the agent's own thread saves memory.") }
-            if run.origin == "user" { try learningReset(thread: run.threadID, column: "memoryTurns", authorization: authorization) }
-            return try memoryService().execute(
-                payload, account: account, thread: run.threadID, agent: agentID, shared: run.origin == "user",
-                authorize: { _ in try authorization.requireActive() }
-            )
         case "skills_list", "skill_view", "skill_manage":
             let service = try skillService()
             try await service.setCatalog(runtime.skills(), account: account)

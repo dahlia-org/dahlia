@@ -35,14 +35,14 @@ package enum HelpModesMatrix {
                 caption: L10n.howItWorksModesRowChatCaption,
                 systemImage: "bubble.left.and.text.bubble.right",
                 tint: .teal,
-                access: [.full, .full, .full, .full, .full, .full, .partial, .full]
+                access: [.full, .full, .full, .full, .full, .none, .partial, .full]
             ),
             Row(
                 title: L10n.howItWorksModesColumnAgent,
                 caption: L10n.howItWorksModesRowAgentCaption,
                 systemImage: "person.crop.circle.badge.checkmark",
                 tint: .purple,
-                access: [.partial, .partial, .none, .none, .none, .partial, .full, .none]
+                access: [.partial, .partial, .none, .none, .none, .full, .full, .none]
             ),
             Row(
                 title: L10n.howItWorksModesColumnIntake,

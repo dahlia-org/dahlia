@@ -7,7 +7,7 @@ package enum PiBridgeMethod: String, CaseIterable, Sendable {
     case sessionSlimReady
     case contextUpdate = "context_update"
     case approval, approvalMode, approvalCheck, reviewModel, reviewTriage
-    case memory, skillsList = "skills_list", skillView = "skill_view", skillManage = "skill_manage"
+    case skillsList = "skills_list", skillView = "skill_view", skillManage = "skill_manage"
     case optimizerInput, optimizerResult, skillUsage, skillStore, curatorReport
     case threadList = "thread_list", threadSearch = "thread_search", threadRead = "thread_read"
     case threadLaunch = "thread_launch", delegateTask = "delegate_task", taskStatus = "task_status", taskCancel = "task_cancel"
@@ -27,7 +27,7 @@ package enum PiBridgeMethod: String, CaseIterable, Sendable {
         case .token: .authentication
         case .otelContext, .sessionSlimReady: .session
         case .contextUpdate, .approval, .approvalMode, .approvalCheck, .reviewModel, .reviewTriage: .conversation
-        case .memory, .skillsList, .skillView, .skillManage, .optimizerInput, .optimizerResult, .skillUsage, .skillStore, .curatorReport: .learning
+        case .skillsList, .skillView, .skillManage, .optimizerInput, .optimizerResult, .skillUsage, .skillStore, .curatorReport: .learning
         case .threadList, .threadSearch, .threadRead, .threadLaunch, .delegateTask, .taskStatus, .taskCancel,
              .threadSend, .threadWait, .threadInterrupt, .threadUpdate,
              .omniListAgents, .omniListSessions, .omniCreateSession, .omniGetSession: .orchestration

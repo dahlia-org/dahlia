@@ -191,7 +191,7 @@ package enum SettingsCategory: String, CaseIterable, Identifiable {
         case .profile:
             [L10n.userProfileSource, L10n.userProfileFile]
         case .memory:
-            [L10n.agentMemoryEnabled, L10n.agentMemoryUser, L10n.agentMemoryEnvironment, L10n.agentMemoryReviewEnabled, L10n.agentMemoryClear]
+            [L10n.agentMemoryEnabled, L10n.agentMemoryReviewEnabled, "MEMORY.md", "Dreaming"]
         case .workspace:
             [L10n.workspace, L10n.generatedContentLanguage, L10n.summaryOutputLanguage]
         case .macInference:

@@ -370,7 +370,7 @@ package struct SettingsCatalog {
                 "Settings → Backups", .backups, .summary, .dataFlow, title: { L10n.backups }
             ) { .string(settings.preferences.value(for: "backupStorageAccount", default: "local")) },
             Self.readMain(
-                "agents.memory", "Memory", "Whether chats save and use memory.", "Settings → Memory", .memory, .toggle, .dataFlow,
+                "agents.memory", "Memory", "Whether agents use their own MEMORY.md files.", "Settings → Memory", .memory, .toggle, .dataFlow,
                 title: { L10n.agentMemory }
             ) { .bool(AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: settings.preferences.access)) },
             SettingsCatalogDomain(

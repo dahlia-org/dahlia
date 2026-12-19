@@ -146,7 +146,7 @@ import DahliaStorage
             ]),
             (.workspace, ["workspace.outputLanguage"]),
             (.backups, ["backups.destination"]),
-            (.memory, ["agents.memory", "agents.memoryReview", "agents.memoryInterval", "agents.memoryModel", "agents.memoryEffort"]),
+            (.memory, ["agents.memory", "agents.memoryReview", "agents.memoryModel", "agents.memoryEffort"]),
             (
                 .agents,
                 [

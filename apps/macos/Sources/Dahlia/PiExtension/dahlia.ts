@@ -15,7 +15,7 @@ import {
 
 import { omnigentTools, registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
-import { registerLearningTools, registerContextUpdates, learningTools } from "./learning-tools.ts";
+import { registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
 import { createApprovalHandler } from "./approval-bridge.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
@@ -117,6 +117,9 @@ function accountSkillPaths(directory: string, root = true): string[] {
     throw error;
   }
 }
+
+const protectedAgentFiles = ["AGENTS.md", "agent.json", "SOUL.md", "MEMORY.md"];
+const protectedAgentFileMessage = "Direct edits are blocked. Use soul_write for SOUL.md. MEMORY.md is read-only in chat. Dahlia manages AGENTS.md and agent.json.";
 
 export default async function (pi: any) {
   // A bridged provider's credential is Dahlia's token, resolved for each use: every model request, and every request
@@ -224,7 +227,7 @@ export default async function (pi: any) {
     },
     learn: mode !== "chat" ? false : {
       agent: "Dahlia",
-      tools: ["bash", "read", "ls", "write", "edit", "memory", "skill_view", "skill_manage"],
+      tools: ["bash", "read", "ls", "write", "edit", "skill_view", "skill_manage"],
     },
   });
 
@@ -252,7 +255,6 @@ export default async function (pi: any) {
     if ((env.DAHLIA_PI_PROFILE ?? "interactive") === "intake") registerEventTools(pi, bridge, env.DAHLIA_PI_INTAKE_SERVICE ?? "");
     registerBotTools(pi, bridge, env.DAHLIA_PI_PROFILE ?? "interactive");
     const { block, approve } = createApprovalHandler(pi, bridge);
-    registerLearningTools(pi, bridge);
     registerSettingsTools(pi, bridge, approve);
     registerCalendarTools(pi, bridge, approve);
     const textOnly = ["review", "intake"].includes(env.DAHLIA_PI_PROFILE ?? "interactive")
@@ -321,8 +323,8 @@ export default async function (pi: any) {
       const root = realpathSync(process.cwd());
       const suffix = relative(root, ancestor);
       if (suffix === ".." || suffix.startsWith("../") || isAbsolute(suffix)) throw new Error("Super Agent file tools only access its home.");
-      if (writing && dirname(ancestor) === root && ["AGENTS.md", "agent.json", "SOUL.md"].includes(basename(ancestor))) {
-        throw new Error("AGENTS.md and agent.json belong to Dahlia, and SOUL.md changes only through soul_write.");
+      if (writing && dirname(ancestor) === root && protectedAgentFiles.includes(basename(ancestor))) {
+        throw new Error(protectedAgentFileMessage);
       }
     };
     const fileOperation = (path: string, args: string[], input?: string, writing = false) => {
@@ -383,7 +385,7 @@ export default async function (pi: any) {
       const deniedBy = deniedToolPattern(name, workerDeniedTools);
       if (deniedBy) return block(`This agent does not let its workers use this tool (${deniedBy}).`);
       const profile = env.DAHLIA_PI_PROFILE ?? "interactive";
-      if (profile === "review" && !["memory", "skills_list", "skill_view", "skill_manage"].includes(name)) {
+      if (profile === "review" && !["skills_list", "skill_view", "skill_manage"].includes(name)) {
         return block("This tool is unavailable during background review.");
       }
       if (profile === "intake") {
@@ -398,17 +400,15 @@ export default async function (pi: any) {
       // Dahlia Bot reads Dahlia's meetings and its home, and acts only through its own tools.
       if (profile === "bot") {
         if (botTools.bot.some((tool) => tool.name === name) || threadTools.some((tool) => tool.name === name)) return;
-        // Its own thread keeps memory; Dahlia decides per run which stores it may change.
-        if (name === "memory") return env.DAHLIA_PI_MEMORY_ENABLED === "1" ? undefined : block("Memory is disabled.");
         // Its event tools fall through to the check below, which keeps them to Dahlia, its only server.
         if (!fileTool && !name.startsWith("mcp__dahlia__") && !mcpEventTools.includes(name)) return block("Super Agent only reads Dahlia's meetings and its home, and works through its own tools.");
         // The files that steer the bot change only through Dahlia; Seatbelt refuses these writes too.
         const path = resolve(process.cwd(), String(event.input?.path ?? ""));
-        if (["write", "edit"].includes(name) && dirname(path) === process.cwd() && ["AGENTS.md", "agent.json", "SOUL.md"].includes(basename(path))) {
-          return block("AGENTS.md and agent.json belong to Dahlia, and SOUL.md changes only through soul_write.");
+        if (["write", "edit"].includes(name) && dirname(path) === process.cwd() && protectedAgentFiles.includes(basename(path))) {
+          return block(protectedAgentFileMessage);
         }
       }
-      if (name === "memory" && env.DAHLIA_PI_MEMORY_ENABLED !== "1") return block("Memory is disabled.");
+      if (name === "memory") return block("Memory is read-only during chat.");
       if (learningTools.includes(name)) return;
       const tool = pi.getAllTools().find((tool: any) => tool.name === name);
       // These run under Seatbelt through the tools registered above, never as Pi's own tool of the same name.

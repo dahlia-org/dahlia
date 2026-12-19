@@ -115,12 +115,8 @@ package extension ChatSessionEngine {
         }
         let threadTools = PiExecutionProfile.readThreadTools + (isChild ? [] : PiExecutionProfile.manageThreadTools)
             + (omnigentConnectionID == nil ? [] : Self.readOmnigentTools + (isChild ? [] : ["omni_create_session"]))
-        let memorySetting = AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: self.preferences)
-        let memoryEnabled = profile != .bot && memorySetting
-        // An agent saves from its own thread, mostly to its own notes (`learningTool` decides per run); its helpers only read.
-        let agentMemory = profile == .bot && !isChild && memorySetting
-        let learningTools = profile == .bot ? (agentMemory ? ["memory"] : []) : ["skills_list", "skill_view"] +
-            (profile == .interactive ? ["skill_manage", "skill_optimize"] + (memoryEnabled ? ["memory"] : []) : [])
+        let learningTools = profile == .bot ? [] : ["skills_list", "skill_view"] +
+            (profile == .interactive ? ["skill_manage", "skill_optimize"] : [])
         let agentURL = try agentLocator.agentURL()
         // Pi reads a missing web search setting as on, Dahlia as off.
         let webAccessURL = AgentWebAccessSettings.entryURL(agentURL: agentURL)
@@ -150,12 +146,10 @@ package extension ChatSessionEngine {
                 ? (isChild ? AgentPrompts.botTaskSystemPrompt(name: agentName) : Self.botSystemPrompt(name: agentName))
                 : ChatPrompts.systemPrompt + dataPaths,
         ]
-        try await appendLaunchInstructions(&arguments, profile: profile, threadID: threadID, memorySetting: memorySetting, isChild: isChild)
+        await appendLaunchInstructions(&arguments, profile: profile, threadID: threadID)
         let reviewArguments = Array(arguments.dropFirst(sessionArguments.count))
         let skill = try target?.analyzesAccounts == true ? PiBundle.analysisSkill(resources: runtime.resources) : nil
         if let target { arguments += try PiBundle.workspaceArguments(target, skill: skill, profile: profile) }
-        let memoryPrompt = try launchMemoryPrompt(threadID: threadID, profile: profile, memoryEnabled: memoryEnabled)
-        if let memoryPrompt { arguments += ["--append-system-prompt", memoryPrompt] }
         // The index is an optimization: without the ranking it keeps Pi's order.
         let skillRank: [String]
         do { skillRank = try await skillService().indexRank(account: AppAccount.key) } catch {
@@ -170,7 +164,7 @@ package extension ChatSessionEngine {
                 cwd: workURL,
                 arguments: arguments,
                 environment: Self.launchEnvironment(
-                    memoryEnabled: memoryEnabled || agentMemory, workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
+                    workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
                     serverNames: serverNames, serverConfiguration: serverConfiguration,
                     omnigentWorkspace: omnigentWorkspace ?? omnigentConnectionID?.uuidString ?? "",
                     webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
@@ -185,11 +179,11 @@ package extension ChatSessionEngine {
         sessions[threadID] = try Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: fileAccess,
             scopedWorker: worker?.scopedWorker, analysisSkill: skill,
-            reviewArguments: reviewArguments, reviewMemoryPrompt: memoryPrompt, reviewEnvironment: [
+            reviewArguments: reviewArguments, reviewEnvironment: [
                 "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json(serverNames),
             ],
-            profile: profile, isAgentThread: profile == .bot && !isChild && isSuperAgentThread(threadID), memoryEnabled: memorySetting,
+            profile: profile, isAgentThread: profile == .bot && !isChild && isSuperAgentThread(threadID),
             omnigentConnectionID: omnigentConnectionID,
             // `omnigent` names the approvals of `omni_create_session`, `calendar` those of the calendar's writes.
             mcpServers: Set(serverNames + (tools.contains("omni_create_session") ? ["omnigent"] : []) + Self.calendarApprovalServers(tools))
@@ -239,7 +233,7 @@ package extension ChatSessionEngine {
         }
         sessions[threadID] = Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: PiFileAccessSettings(),
-            effort: effort, profile: .intake, memoryEnabled: false
+            effort: effort, profile: .intake
         )
         Task { await self.pump(threadID: threadID, processID: processID, connection: connection) }
         return connection
@@ -326,11 +320,11 @@ package extension ChatSessionEngine {
     }
 
     private func appendLaunchInstructions(
-        _ arguments: inout [String], profile: PiExecutionProfile, threadID: String, memorySetting: Bool, isChild: Bool
-    ) async throws {
+        _ arguments: inout [String], profile: PiExecutionProfile, threadID: String
+    ) async {
         let instructions = Self.customInstructionsPrompt(customInstructions())
         if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
-        arguments += try botArguments(profile, threadID: threadID, memoryEnabled: memorySetting, isChild: isChild)
+        arguments += botArguments(profile, threadID: threadID)
         // Only the agent's own thread launches threads; a changed toggle reaches it when its Pi next starts.
         if profile == .bot, agent(currentThread: threadID)?.settings.smartRouting == true,
            let routing = await Self.smartRoutingPrompt(models: (try? runtime.models()) ?? [], directory: runtime.directory) {
@@ -344,17 +338,7 @@ package extension ChatSessionEngine {
         }
     }
 
-    private func launchMemoryPrompt(threadID: String, profile: PiExecutionProfile, memoryEnabled: Bool) throws -> String? {
-        let memorySnapshot = try memoryEnabled ? memoryService().snapshot(account: AppAccount.key) : nil
-        // An agent's thread gets its memory in `botArguments`.
-        if profile != .bot { memoryAtLaunch[threadID] = memorySnapshot }
-        return memorySnapshot.map {
-            (adapters.learning.learningPrompts()["memory_guidance"] ?? "") + " " + AgentMemoryService.grounding + "\n\n" + $0
-        }
-    }
-
     private static func launchEnvironment(
-        memoryEnabled: Bool,
         workerDenied: [String],
         dahliaMCPCommand: String,
         serverNames: [String],
@@ -365,7 +349,6 @@ package extension ChatSessionEngine {
         skillRank: [String]
     ) throws -> [String: String] {
         try [
-            "DAHLIA_PI_MEMORY_ENABLED": memoryEnabled ? "1" : "0",
             // Patterns narrower than a whole tool or server, which `--tools` cannot drop; the extension blocks them.
             "DAHLIA_PI_WORKER_DENIED_TOOLS": AgentLearningText.json(workerDenied),
             "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
@@ -387,7 +370,6 @@ package extension ChatSessionEngine {
             tracingCurrent && session.providerGeneration == providerGeneration &&
             (session.profile == .bot || session.fileAccess == fileAccessSettings()) &&
             session.profile == launchProfile(threadID) &&
-            session.memoryEnabled == AgentLearningSettings.memoryEnabled(AppAccount.key, defaults: preferences) &&
             session.omnigentConnectionID == omnigentConnection()
     }
 

@@ -414,7 +414,7 @@ import DahliaStorage
                 AgentLearningSettings.memoryReviewKey(account), AgentLearningSettings.memoryKey(account),
             ]
             defer { keys.forEach(defaults.removeObject(forKey:)) }
-            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == "combined")
+            #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == "skill")
             defaults.set(false, forKey: AgentLearningSettings.legacyReviewKey(account))
             #expect(AgentLearningStore.effectiveReviewKind("combined", account: account) == nil)
             defaults.set(true, forKey: AgentLearningSettings.skillReviewKey(account))

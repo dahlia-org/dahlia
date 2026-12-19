@@ -159,6 +159,7 @@ package enum PiSandbox {
 
             (deny file-write*)
             (allow file-read* file-write* (subpath (param "WORK")))
+            (deny file-read-data (literal (string-append (param "WORK") "/MEMORY.md")))
             (allow file-write-data (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (regex #"^/dev/fd/"))
             (deny file-write*\(AgentHome.protectedFiles.map { " (literal (string-append (param \"WORK\") \"/\($0)\"))" }.joined()))
 

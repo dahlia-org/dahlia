@@ -11,7 +11,6 @@ package actor AgentLearningEngine {
     package nonisolated let interactiveActivity: ChatActivitySource
     package let launchedAt = Date()
     private var persistence: AgentLearningStore?
-    private var memory: AgentMemoryService?
     package var learningSkills: AgentSkillService?
     package var reviewTask: Task<Void, Never>?
     package var activeReview: (id: String, account: String, connection: PiRPCConnection, kind: String)?
@@ -26,7 +25,6 @@ package actor AgentLearningEngine {
         runtime: any AgentLearningRuntime,
         agentLocator: PiAgentDirectoryLocator,
         store: AgentLearningStore?,
-        memory: AgentMemoryService?,
         skills: AgentSkillService?,
         activity: ChatActivitySource
     ) {
@@ -34,19 +32,16 @@ package actor AgentLearningEngine {
         preferences = runtime.preferences
         self.agentLocator = agentLocator
         persistence = store
-        self.memory = memory
         learningSkills = skills
         interactiveActivity = activity
     }
 
     package func configure(
         store: AgentLearningStore,
-        memory: AgentMemoryService,
         skills: AgentSkillService,
         didFinishReview: @escaping @Sendable (String, String, UUID) async -> Void
     ) {
         persistence = store
-        self.memory = memory
         learningSkills = skills
         isStopped = false
         self.didFinishReview = didFinishReview
@@ -59,11 +54,6 @@ package actor AgentLearningEngine {
 
     package func systemRuns(account: String, limits: [String: Int]) async throws -> [String: [AgentLearningStore.SystemRun]] {
         try await learningStore().systemRuns(account: account, limits: limits)
-    }
-
-    package func memoryService() throws -> AgentMemoryService {
-        guard let memory else { throw PiRuntimeError.invalidProtocolResponse }
-        return memory
     }
 
     package func skillService() throws -> AgentSkillService {
@@ -148,30 +138,19 @@ package actor AgentLearningEngine {
                 try await finishReview(job, status: "cancelled")
                 return
             }
-            if kind == "combined" {
-                try splitCombinedReview(job)
-                return
-            }
             guard let job = try claimReview(job, kind: kind) else { return }
             let snapshot = try JSONDecoder().decode(Self.ReviewSnapshot.self, from: Data(job.snapshot.utf8))
-            if kind == "memory", snapshot.conversation.isEmpty {
-                try await finishReview(job, status: "completed")
-                return
-            }
-            let reviewKind: AgentLearningSettings.ReviewKind = kind == "memory" ? .memory : .skill
+            let reviewKind = AgentLearningSettings.ReviewKind.skill
             let models = try await runtime.models(forceRefresh: false)
             guard let model = runtime.prepareReviewModel(account: job.accountID, kind: reviewKind, models: models)
             else { throw PiRuntimeError.requestedModelUnavailable("") }
             let effort = AgentLearningSettings.reviewEffort(job.accountID, kind: reviewKind, defaults: self.preferences)
-            let memoryEnabled = kind != "skill"
             let work = try agentLocator.agentURL()
-            var environment = snapshot.environment
-            environment["DAHLIA_PI_MEMORY_ENABLED"] = kind == "skill" || !memoryEnabled ? "0" : "1"
-            let args = snapshot.arguments
-                .isEmpty ? ["--system-prompt", ChatPrompts.systemPrompt, "--tools", "memory,skills_list,skill_view,skill_manage"] : snapshot
-                .launchArguments(memoryEnabled: memoryEnabled)
+            let args = snapshot.arguments.isEmpty
+                ? ["--system-prompt", ChatPrompts.systemPrompt, "--tools", "skills_list,skill_view,skill_manage"]
+                : snapshot.arguments
             let connection = try await runtime.connect(
-                .init(mode: .chat, cwd: work, arguments: ["--no-session"] + args, environment: environment, profile: .review)
+                .init(mode: .chat, cwd: work, arguments: ["--no-session"] + args, environment: snapshot.environment, profile: .review)
             ) { [weak self] method, payload in
                 guard let self else { throw CancellationError() }
                 return try await self.reviewTool(method, payload: payload, job: job)
@@ -186,8 +165,7 @@ package actor AgentLearningEngine {
                 let window = state.objectValue?["model"]?.objectValue?["contextWindow"]?.intValue
                 let tokenBudget = window.map { min(600_000.0, Double($0) * 0.75) } ?? 120_000
                 let prompt = (runtime.learningPrompts()[kind + "_review_prompt"] ?? "")
-                    + (kind == "skill" ? "" : "\n\n" + AgentMemoryService.grounding) +
-                    "\n\nYou can only call " + (kind == "skill" ? "skill " : "memory and skill ") +
+                    + "\n\nYou can only call skill " +
                     "management tools. Other tools will be denied at runtime — do not attempt them.\n\n<conversation_snapshot>\n" +
                     snapshot.conversation + "\n</conversation_snapshot>"
                 guard activeReview?.id == job.id,
@@ -222,20 +200,7 @@ package actor AgentLearningEngine {
     private func reviewTool(_ method: String, payload: JSONValue, job: AgentLearningStore.Review) async throws -> JSONValue {
         guard let active = activeReview, active.id == job.id, !runtime.recordingActivity.current.isActive,
               runtime.isConfigured, PiExecutionProfile.review.allows(method) else { throw CancellationError() }
-        if method == "memory" {
-            guard active.kind != "skill",
-                  AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: self.preferences)
-            else { throw AgentLearningText.failure("Memory is unavailable for this review.") }
-            return try memoryService().execute(
-                payload,
-                account: job.accountID,
-                thread: job.threadID,
-                review: job.id,
-                authorize: Self.reviewAuthorization(job, runtime: runtime, requiresMemory: true)
-            )
-        }
-        guard active.kind != "memory",
-              AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: self.preferences)
+        guard AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: self.preferences)
         else { throw AgentLearningText.failure("Skills are unavailable for this review.") }
         let service = try skillService()
         try await service.setCatalog(runtime.skills(), account: job.accountID)
@@ -252,15 +217,12 @@ package actor AgentLearningEngine {
 
     package nonisolated static func reviewAuthorization(
         _ job: AgentLearningStore.Review,
-        runtime: any AgentLearningRuntime,
-        requiresMemory: Bool = false
+        runtime: any AgentLearningRuntime
     ) -> AgentLearningStore.CommitAuthorization {
         AgentLearningStore.reviewAuthorization(id: job.id) {
             try Task.checkCancellation()
             guard runtime.isConfigured, !runtime.recordingActivity.current.isActive,
-                  requiresMemory
-                  ? AgentLearningSettings.memoryReviewEnabled(job.accountID, defaults: runtime.preferences)
-                  : AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: runtime.preferences)
+                  AgentLearningSettings.skillReviewEnabled(job.accountID, defaults: runtime.preferences)
             else { throw CancellationError() }
         }
     }

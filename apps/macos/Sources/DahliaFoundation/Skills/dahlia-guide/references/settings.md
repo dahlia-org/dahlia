@@ -87,9 +87,8 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `agents.managedPi` | Use Dahlia managed Pi | Settings → Runtime Environment | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `agents.deliveryMode` | Chat follow up behavior | Settings → Runtime Environment | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `agents.continueAfterRestart` | Continue chat after restart | Settings → Runtime Environment | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
-| `agents.memoryReview` | Memory review after conversations | Settings → Memory | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
-| `agents.memoryInterval` | Memory review interval | Settings → Memory | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
-| `agents.memoryModel` | Memory review model | Settings → Memory | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
+| `agents.memoryReview` | Agent Dreaming at 04:00 | Settings → Memory | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
+| `agents.memoryModel` | Dreaming model | Settings → Memory | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.skillReview` | Skill review after conversations | Settings → Skills | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
 | `agents.skillInterval` | Skill review interval | Settings → Skills | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
 | `agents.approvalMethod` | Current chat approval method | Chat → Approval method | ask, autoReview, fullAccess | — | no: It controls what AI may do, or holds a secret. | Now. |
@@ -102,7 +101,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | `agents.modelVisibility` | Model visibility overrides | Settings → Models | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.registry` | Pi npm registry | Settings → Runtime Environment | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |
 | `agents.profilePath` | User profile file | Settings → Profile | see Settings | — | no: It changes where data goes, what is kept, or what is billed. | Now. |
-| `agents.memoryEffort` | Memory review reasoning effort | Settings → Memory | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
+| `agents.memoryEffort` | Dreaming reasoning effort | Settings → Memory | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.skillModel` | Skill review model | Settings → Skills | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.skillEffort` | Skill review reasoning effort | Settings → Skills | see Settings | — | no: It controls what AI may do, or holds a secret. | Now. |
 | `agents.curator` | Skill curator | Settings → Skills | see Settings | — | no: Changing it starts other work (files, sync, or network), so the user changes it in Settings. | Now. |

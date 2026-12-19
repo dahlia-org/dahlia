@@ -52,12 +52,13 @@ package enum ChatHistoryCodec {
                 case "inaccessible": .inaccessible
                 default: data["type"]?.stringValue == "tool_result" ? .succeeded : .running
                 }
+                let arguments = data["name"]?.stringValue == "memory" ? nil : data["arguments"]
                 let activity = ChatToolActivity(
                     name: String((data["name"]?.stringValue ?? "tool").prefix(128)), status: status,
                     callID: data["callID"]?.stringValue,
-                    detail: ChatToolActivity.displayDetail(data["arguments"]),
-                    input: ChatToolActivity.displayInput(data["arguments"]),
-                    output: ChatToolActivity.displayOutput(data["result"])
+                    detail: ChatToolActivity.displayDetail(arguments),
+                    input: ChatToolActivity.displayInput(arguments),
+                    output: data["name"]?.stringValue == "memory" ? nil : ChatToolActivity.displayOutput(data["result"])
                 )
                 if let index = messages.indices.last, messages[index].role == .assistant, messages[index].runID == item.runID {
                     messages[index].recordToolActivity(activity)
@@ -149,7 +150,7 @@ package enum ChatHistoryCodec {
         for block in message["content"]?.arrayValue?.compactMap(\.objectValue) ?? [] where block["type"]?.stringValue == "toolCall" {
             try items.append(.object([
                 "type": .string("tool_call"), "callID": block["id"] ?? .null,
-                "name": block["name"] ?? .null, "arguments": bounded(block["arguments"] ?? .null),
+                "name": block["name"] ?? .null, "arguments": block["name"]?.stringValue == "memory" ? .null : bounded(block["arguments"] ?? .null),
             ]))
         }
         return items
@@ -165,7 +166,7 @@ package enum ChatHistoryCodec {
             "type": .string("tool_result"), "callID": message["toolCallId"] ?? .null,
             "name": message["toolName"] ?? .null,
             "status": .string(status),
-            "result": bounded(message["content"] ?? .null),
+            "result": message["toolName"]?.stringValue == "memory" ? .null : bounded(message["content"] ?? .null),
         ])
     }
 }

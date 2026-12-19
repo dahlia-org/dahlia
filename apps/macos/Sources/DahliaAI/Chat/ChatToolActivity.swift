@@ -124,9 +124,9 @@ package struct ChatToolActivity: Equatable, Sendable {
         return Self(
             name: String(name.prefix(128)), status: status,
             callID: event["toolCallId"]?.stringValue,
-            detail: Self.displayDetail(event["args"]),
-            input: Self.displayInput(event["args"]),
-            output: Self.displayOutput(event["result"]?.objectValue?["content"] ?? event["result"])
+            detail: Self.displayDetail(name == "memory" ? nil : event["args"]),
+            input: Self.displayInput(name == "memory" ? nil : event["args"]),
+            output: name == "memory" ? nil : Self.displayOutput(event["result"]?.objectValue?["content"] ?? event["result"])
         )
     }
 

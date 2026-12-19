@@ -7,7 +7,6 @@ import Foundation
 /// Window navigation retains the destination and its inputs; the host constructs the view.
 @MainActor
 package enum SettingsModalDestination {
-    case memory(model: AgentLearningSettingsModel, target: String, content: String, onSave: (String) -> Void)
     case skillDetail(ChatSlashCommand)
     case skillEditor(name: String, onSaved: () -> Void)
     case catalogSchema(connection: DatabricksConnection, oauth: DatabricksOAuthService, repository: ProviderAccountSettingsStore?)
