@@ -9,7 +9,7 @@ extension AgentLearningEngine {
         run: AgentLearningStore.Turn,
         authorization: TurnAuthorization,
         account: String,
-        analysisSkill: URL? = nil
+        agentSkills: [URL] = []
     ) async throws -> JSONValue {
         try authorization.requireActive()
         guard !isStopped, runtime.isConfigured else { throw CancellationError() }
@@ -22,7 +22,7 @@ extension AgentLearningEngine {
                 try learningReset(thread: run.threadID, column: "skillIterations", authorization: authorization)
             }
             return try await service.execute(
-                method, payload: payload, account: account, root: skillsRoot(), thread: run.threadID, analysisSkill: analysisSkill,
+                method, payload: payload, account: account, root: skillsRoot(), thread: run.threadID, agentSkills: agentSkills,
                 authorize: { _ in try authorization.requireActive() }
             )
         case "optimizerInput":

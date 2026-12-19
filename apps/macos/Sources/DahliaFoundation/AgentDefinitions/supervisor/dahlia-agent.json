@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "supervisor",
+  "version": "1.0.0",
+  "name": "Supervisor",
+  "summary": {
+    "en": "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.",
+    "ja": "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。"
+  },
+  "avatar": "mascot:E1",
+  "color": "#b3dbf4",
+  "requiresWorkspace": false,
+  "skills": [],
+  "workerDeniedTools": [],
+  "connectors": [
+    {
+      "id": "mail",
+      "name": "Email",
+      "kind": "mcp",
+      "required": false,
+      "purpose": {
+        "en": "Find requests and follow-ups in mail.",
+        "ja": "メールの依頼とフォローアップの確認。"
+      }
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "kind": "mcp",
+      "required": false,
+      "purpose": {
+        "en": "Find requests and follow-ups in Slack.",
+        "ja": "Slack の依頼とフォローアップの確認。"
+      }
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "kind": "calendar",
+      "required": false,
+      "purpose": {
+        "en": "Check meeting context and upcoming events.",
+        "ja": "会議の背景と今後の予定の確認。"
+      }
+    }
+  ],
+  "sources": [],
+  "schedules": [],
+  "views": []
+}

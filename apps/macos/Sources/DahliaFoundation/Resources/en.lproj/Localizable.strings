@@ -2297,9 +2297,9 @@
 "bots.analysis.invalid" = "Select a workspace.";
 "bots.analysis.conflict" = "Destination unavailable. Check existing agents and the working folder.";
 "bots.analysis.review" = "Weekly account review";
-"bots.analysis.reviewnote" = "Review meetings and corrections across all accounts. Compare changes, risks and next questions.";
+"bots.analysis.reviewnote" = "Review meetings and corrections across all accounts. Compare opportunity progress, adoption against plans, risks, changed constraints and next questions.";
 "bots.analysis.weekly" = "Mondays at 08:00";
-"bots.template.accountAnalyst.summary" = "Identifies accounts in Workspace meetings and updates individual briefs and a portfolio overview.";
+"bots.template.accountAnalyst.summary" = "Turns Workspace meetings into account and opportunity briefs, comparing adoption, risks and next questions.";
 "bots.template.actionItemTracker.summary" = "Collects action items from your meetings and reminds you of what is due or overdue.";
 "bots.workerTools" = "Worker tools";
 "bots.workerTools.allowed" = "Allowed tools";
@@ -2488,3 +2488,21 @@
 "bots.views.kind" = "View type";
 "bots.notes.invalid" = "Keep # MEMORY.md and the three headings in order. Limit the file to 8,000 characters.";
 "bots.notes.conflict" = "MEMORY.md changed. Copy your edits, cancel and reopen before saving.";
+
+"agents.package.import" = "Import agent";
+"agents.package.export" = "Export definition";
+"agents.package.invalid" = "The agent package is invalid or uses an unsupported format.";
+"agents.package.connections" = "Expected connections";
+"agents.package.required" = "Required";
+"agents.package.optional" = "Optional";
+"agents.package.unbound" = "Not configured";
+"agents.package.builtin" = "Uses Dahlia settings";
+"agents.package.connectionHint" = "Select an existing connection. Authentication and tool permissions are checked when used. Event sources are created paused.";
+"agents.package.webHint" = "Requires the Web Search plugin and permission in Settings.";
+"agents.package.contents" = "Package contents";
+"agents.package.importHint" = "Schedules and event sources will be paused. Review the instructions and files before creating this agent.";
+"agents.package.exportHint" = "Work, memory, credentials and history are excluded. Instructions, filters, skills and views may contain private information. Review every file before sharing.";
+"agents.package.binary" = "Binary asset. Review this file before sharing.";
+
+"agents.package.connectorDetails" = "Click to see the purpose and setup instructions.";
+"agents.package.connectionSelection" = "Selected connection";

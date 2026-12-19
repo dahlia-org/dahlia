@@ -78,18 +78,28 @@ package enum PiBundle {
         resources.url(forResource: "intake", withExtension: nil, subdirectory: "AgentSkills")
     }
 
-    static func analysisSkill(resources: ResourceLocator) throws -> URL {
-        guard let skill = resources.url(forResource: "account-analysis", withExtension: nil, subdirectory: "AgentSkills")
+    static func analysisSkill(resources _: ResourceLocator) throws -> URL {
+        guard let skill = Bundle.dahliaFoundation.url(
+            forResource: "account-analysis",
+            withExtension: nil,
+            subdirectory: "AgentDefinitions/account-analyst/skills"
+        )
         else { throw PiRuntimeError.helperNotBundled }
         return skill
     }
 
-    static func workspaceArguments(_ target: AgentSettings.WorkspaceScope, skill: URL?, profile: PiExecutionProfile) throws -> [String] {
+    /// Read with the same no-link boundary as skill_view, then deliver via Pi's private prompt files.
+    static func skillInstructions(_ skills: [URL]) throws -> String? {
+        guard !skills.isEmpty else { return nil }
+        return try skills.map { skill in
+            try String(decoding: AgentViews.read(skill.appending(path: "SKILL.md"), limit: 4_194_304), as: UTF8.self)
+        }.joined(separator: "\n\n")
+    }
+
+    static func workspaceArguments(_ target: AgentSettings.WorkspaceScope, skills: [URL], profile: PiExecutionProfile) throws -> [String] {
         var arguments: [String] = []
-        if let skill {
-            // A resumed worker can act on old relative paths before it calls skill_view.
-            try arguments += ["--append-system-prompt", String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8)]
-            if profile != .bot { arguments += ["--skill", skill.path] }
+        for skill in skills where profile != .bot {
+            arguments += ["--skill", skill.path]
         }
         let context = try AgentLearningText.json([
             "workspace_id": target.workspaceID.map { TypeID.encode($0, as: .workspace) } ?? "all",

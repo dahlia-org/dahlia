@@ -218,8 +218,8 @@ import DahliaStorage
                 try fixture.db.read { try AgentTaskRecord.fetchAll($0, sql: "SELECT * FROM agent_tasks ORDER BY createdAt, id") }
             }
 
-            @Test(arguments: [true, false])
-            func analystScheduleHandsItsWorkspaceAndSkillToTheWorker(webEnabled: Bool) async throws {
+            @Test(arguments: [true, false], [true, false])
+            func analystScheduleHandsItsWorkspaceAndSkillToTheWorker(webEnabled: Bool, packaged: Bool) async throws {
                 let db = try AppDatabaseManager(path: ":memory:").dbQueue
                 let start = try #require(ISO8601DateFormatter().date(from: "2026-03-01T23:59:00Z"))
                 let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Work", createdAt: start, lastOpenedAt: start)
@@ -231,6 +231,7 @@ import DahliaStorage
                 )
                 agent.settings.workspaceScope = .init(workspaceID: workspace.id, workspaceFolder: "work", analyzesAccounts: true)
                 agent.settings.workerDeniedTools = template.workerDeniedTools
+                if packaged { agent.settings.definition = template.package.definition }
                 let directory = AgentDirectoryStore(database: db)
                 let preset = try #require(template.timer)
                 try await directory.insert(agent, sources: template.sources, timers: [preset])
@@ -261,6 +262,7 @@ import DahliaStorage
                 try Data().write(to: entry)
                 try AgentWebAccessSettings.save(.init(webSearchEnabled: webEnabled), agentURL: agentURL)
                 try AgentHome.saveSoul(template.soul, home: fixture.home)
+                if packaged { try template.package.install(in: fixture.home) }
                 await fixture.service.orchestrator.drainAlwaysOn(now: due)
                 #expect(await pollUntil { prompts(replies).dropFirst().first == preset.note })
                 #expect(prompts(replies).first?.contains("You were just created") == true)
@@ -268,8 +270,9 @@ import DahliaStorage
                 #expect(await pollUntil { fixture.pi.launches.all.contains { $0.profile == .interactive && $0.mode == .chat } })
                 for profile in [PiExecutionProfile.bot, .interactive] {
                     let launch = try #require(fixture.pi.launches.all.first { $0.profile == profile && $0.mode == .chat })
+                    #expect(!launch.arguments.contains { $0.contains("# Account analysis") })
                     if profile == .bot {
-                        #expect(launch.arguments.contains { $0.contains("# Account analysis") })
+                        #expect(launch.arguments.contains { fixture.pi.launches.promptText(for: $0).contains("# Account analysis") })
                     } else {
                         #expect(launch.arguments.contains { $0.hasSuffix("/account-analysis") })
                     }

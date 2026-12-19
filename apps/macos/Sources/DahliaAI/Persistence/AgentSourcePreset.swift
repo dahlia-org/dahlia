@@ -3,6 +3,7 @@ import Foundation
 
 /// Built-in sources need no connector credentials. Each new agent gets independent source rows.
 package enum AgentSourcePreset: Equatable, Sendable {
+    case configured(AgentSourceRecord)
     case beforeMeetings(hours: Int)
     case meetings(start: Bool, end: Bool, waitForTranscript: Bool = false)
 
@@ -16,6 +17,11 @@ package enum AgentSourcePreset: Equatable, Sendable {
             intervalMinutes: 15, allowedSenders: "[]", enabled: true, createdAt: agent.createdAt, updatedAt: agent.createdAt
         )
         switch self {
+        case var .configured(configured):
+            configured.agentID = agent.id
+            configured.createdAt = agent.createdAt
+            configured.updatedAt = agent.createdAt
+            return configured
         case let .beforeMeetings(hours):
             source.kind = "calendar"
             source.name = Self.calendarName

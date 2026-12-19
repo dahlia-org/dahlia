@@ -49,7 +49,7 @@ package extension ChatSessionEngine {
         guard session.profile.allows(method) else { throw AgentLearningText.failure("Tool unavailable for this execution profile.") }
         return try await learning.tool(
             method, payload: payload, run: turn.run,
-            authorization: turn.authorization, account: account, analysisSkill: session.analysisSkill
+            authorization: turn.authorization, account: account, agentSkills: session.agentSkills
         )
     }
 

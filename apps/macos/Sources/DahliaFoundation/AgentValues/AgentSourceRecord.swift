@@ -1,7 +1,7 @@
 import Foundation
 
 /// An agent's MCP connector, calendar schedule, or Dahlia meeting signals.
-package struct AgentSourceRecord: Codable, Identifiable, Sendable {
+package struct AgentSourceRecord: Codable, Identifiable, Sendable, Equatable {
     package var id: String
     package var agentID: String
     package var name: String

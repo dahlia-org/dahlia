@@ -25,8 +25,13 @@ package extension AgentOrchestrator {
         timers: [AgentTimerPreset] = [],
         views: AgentViews = .init(),
         workspaceScope: AgentSettings.WorkspaceScope = .all,
+        package: AgentPackage? = nil,
+        connectorBindings: [String: String] = [:],
+        packageOrigin: String = "bundled",
+        activate: Bool = true,
         now: Date = .now
     ) async throws -> AgentRecord {
+        try package?.validate()
         let name = try Self.agentName(name)
         guard runtime.isValidAgentAvatar(avatar: avatar, color: color) else { throw PiRuntimeError.invalidProtocolResponse }
         let agentsURL = agentLocator.agentsURL
@@ -37,18 +42,40 @@ package extension AgentOrchestrator {
             folders += try FileManager.default.contentsOfDirectory(atPath: agentLocator.legacyAgentsURL.path)
         }
         let taken = try await agentStore().directories().union(folders)
-        var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: workerDeniedTools)
+        var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: package?.definition.workerDeniedTools ?? workerDeniedTools)
         settings.workspaceScope = workspaceScope
+        settings.packageViewFiles = package?.files.keys.filter { $0.hasPrefix("views/") }.sorted() ?? []
+        settings.definition = package?.definition
+        settings.packageOrigin = package == nil ? nil : packageOrigin
+        settings.connectorBindings = connectorBindings
+        if package?.definition.requiresWorkspace == true, workspaceScope.workspaceID == nil { throw AgentPackage.invalid }
+        let packageSources = try package.map { try configuredSources($0.definition, bindings: connectorBindings, enabled: activate) }
+        let selectedSources = packageSources ?? sources
+        if let package, let packageSources {
+            let entries = package.definition.sources.filter { $0.kind != "mcp" || connectorBindings[$0.connector ?? ""] != nil }
+            for (entry, preset) in zip(entries, packageSources) {
+                if case let .configured(source) = preset { settings.packageSourceIDs[entry.id] = source.id }
+            }
+        }
+        let selectedTimers = package?.definition.schedules.map { entry in
+            var timer = AgentTimerPreset(name: entry.name.localized, schedule: entry.schedule, note: entry.prompt.localized)
+            timer.enabled = activate
+            return timer
+        } ?? timers
         let agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
             avatar: avatar, color: color, settings: settings, createdAt: now, updatedAt: now
         )
         let home = agentsURL.appending(path: agent.directory, directoryHint: .isDirectory)
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
-        try await initializeAgentHome(home, agent, soul)
+        try await initializeAgentHome(home, agent, package?.soul ?? soul)
         do {
-            try views.install(in: URL(fileURLWithPath: CanonicalPath.realPath(home), isDirectory: true))
-            let created = try await agentStore().insert(agent, sources: sources, timers: timers)
+            if let package {
+                try package.install(in: home)
+            } else {
+                try views.install(in: URL(fileURLWithPath: CanonicalPath.realPath(home), isDirectory: true))
+            }
+            let created = try await agentStore().insert(agent, sources: selectedSources, timers: selectedTimers)
             if let chat { Task { await chat.scheduleRuns(accountID: AppAccount.key) } }
             return created
         } catch {

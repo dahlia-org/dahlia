@@ -197,7 +197,7 @@ package actor ChatSessionEngine: ChatServicing {
         let connection: PiRPCConnection
         let fileAccess: PiFileAccessSettings
         var scopedWorker: ScopedWorker?
-        var analysisSkill: URL?
+        var agentSkills: [URL] = []
         var approvalMethod: ChatApprovalMethod?
         var model: String?
         var effort: String?

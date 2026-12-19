@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "action-item-tracker",
+  "version": "1.0.0",
+  "name": "Action Item Tracker",
+  "summary": {
+    "en": "Collects action items from your meetings and reminds you of what is due or overdue.",
+    "ja": "会議の宿題を一覧にまとめ、期限が近いものや過ぎたものを知らせます。"
+  },
+  "avatar": "mascot:K2",
+  "color": "#f6e3a1",
+  "requiresWorkspace": false,
+  "skills": [],
+  "workerDeniedTools": [
+    "write",
+    "edit",
+    "bash"
+  ],
+  "connectors": [],
+  "sources": [],
+  "schedules": [],
+  "views": []
+}

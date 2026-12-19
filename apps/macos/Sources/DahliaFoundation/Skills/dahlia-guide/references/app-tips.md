@@ -419,7 +419,7 @@ Include display data inside the HTML or app folder at generation time: an app ca
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
 Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
 
-Create one Account Analyst per Workspace. No customer name is required. The clock badge shows the weekly review
+Select a Workspace when creating an Account Analyst. You can create several for the same Workspace; each has its own home and analysis files. No customer name is required. The clock badge shows the weekly review
 on Mondays at 08:00 local time. Edit its prompt in Schedules after creation. You can run it now, pause or delete it.
 If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
 Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.
@@ -429,7 +429,33 @@ Open Dashboard next to Chat to compare accounts, then follow a company link. The
 Workers start in their agent home. The Account Analyst keeps its analysis under `work/Accounts/`.
 When resuming an older analysis task, a request to update README.md still refers to `work/Accounts/README.md`. Each customer
 subfolder holds its own brief, dashboard and evidence. Put corrections in its feedback.md and request a review.
+Briefs separate opportunities and cover outcomes, funding, decision criteria, decision and purchasing processes,
+pain, customer sponsorship and alternatives. Adoption, support and renewal meetings count too. Reviews highlight
+dated evidence, conflicting claims, missing answers and the next conversation that could change a decision.
+When meetings or user material in the analysis folder supply usage or spend, the analyst compares compatible
+periods and scopes against stated plans, keeping actuals, estimates, commitments and forecasts separate. It does
+not connect to billing systems. Public sources can help recheck limitations previously communicated to a customer;
+suggested follow-ups remain unsent drafts. No vendor-specific system or sales stage is required, and the analyst
+does not infer people relationships or invent health scores or win probabilities.
+Template changes apply to newly created agents; existing agents keep their SOUL.md and saved schedule prompts.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
+
+Use Import agent in the template gallery or new-agent editor to open a `.tar.gz` archive or a directory
+with `dahlia-agent.json`, `SOUL.md`, and its declared skills and view files. Review Package contents before creating
+it. Imported event sources and schedules start paused; enable them in the agent settings when ready. Missing MCP
+connections leave their event sources pending. Expected connections shows clickable amber badges in template details,
+the creation screen and agent settings. Each badge names the service and whether it is required or optional.
+Click it to read its purpose, setup instructions and selected MCP connection. Select a registered MCP connection
+in the picker below the badges; registration does not prove authentication or tool permission.
+Binding or changing a connection creates paused sources and stops the prior ones without deleting their history.
+Calendar and Web Search use the app's existing settings; a package does not configure or authorize them.
+Export preserves the current contents of imported view assets, including unregistered auxiliary pages. Unregistering a view keeps those assets; deleting an auxiliary file omits it. Newly added unregistered files are not scanned.
+In an agent's settings, choose Export definition and review every file before saving. Confirm Replace in the save dialog to atomically replace an existing package; cancelling keeps the earlier file. The tar.gz archive contains `dahlia-agent.json` and the same files as the directory format. An archive
+with one enclosing folder is also accepted; Finder metadata is ignored. It excludes work, memory, credentials, connection IDs, sender
+allowlists and execution history. Source instructions and channel/domain filters may still identify private
+information, as may SOUL.md, skills and view assets. Binary assets need separate review. Work views carry their
+registration only, and their data must be generated again. Imported files never install dependencies or run commands.
+Package versions are copied at creation; later catalog changes do not overwrite your agent.
 
 The Action Item Tracker template collects action items from meeting
 summaries into `work/action-items.md` in its home and puts what is due or overdue in the inbox; it runs on a schedule the

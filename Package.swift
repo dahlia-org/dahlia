@@ -33,7 +33,7 @@ let package = Package(
             name: "DahliaFoundation",
             dependencies: [.product(name: "libwebp", package: "libwebp-Xcode")],
             path: "apps/macos/Sources/DahliaFoundation",
-            resources: [.process("Resources"), .copy("Skills")]
+            resources: [.process("Resources"), .copy("Skills"), .copy("AgentDefinitions")]
         ),
         .target(
             name: "DahliaStorage",

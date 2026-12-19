@@ -9,10 +9,11 @@
     @MainActor
     struct AgentTemplateGalleryLayoutTests {
         @Test(arguments: [CGSize(width: 720, height: 520), CGSize(width: 1120, height: 740)])
-        func templatePanesStayInsideTheWindow(size: CGSize) {
-            let host = NSHostingView(rootView: AgentTemplateGalleryView(
-                model: AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
-            ))
+        func templatePanesStayInsideTheWindow(size: CGSize) async throws {
+            let model = AgentsModel(service: ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service))
+            await model.loadTemplates()
+            try #require(!model.templates.isEmpty)
+            let host = NSHostingView(rootView: AgentTemplateGalleryView(model: model))
             host.frame = NSRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()
 
@@ -35,6 +36,8 @@
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
             let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Default", createdAt: .now, lastOpenedAt: .now)
             let model = AgentsModel(service: ChatSessionEngine(runtime: runtime.service), workspaces: { [workspace] })
+            await model.loadTemplates()
+            try #require(!model.templates.isEmpty)
             model.browseTemplates()
             let host = NSHostingView(rootView: Color.clear.agentEditor(model: model) { _ in }.dahliaModalHost())
             host.frame = CGRect(x: 0, y: 0, width: 960, height: 680)

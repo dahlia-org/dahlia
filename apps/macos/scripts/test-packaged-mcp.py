@@ -19,6 +19,16 @@ def main():
     root = Path(__file__).resolve().parents[3]
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     source = app / "Contents"
+    definitions = source / "Resources/Dahlia_DahliaFoundation.bundle/AgentDefinitions"
+    catalog = json.loads((definitions / "catalog.json").read_text())
+    assert "account-analyst" in catalog and len(catalog) == len(set(catalog)), catalog
+    for entry in catalog:
+        folder = definitions / entry
+        manifest = json.loads((folder / "dahlia-agent.json").read_text())
+        assert manifest["id"] == entry and manifest["schemaVersion"] == 1, manifest
+        assert (folder / "SOUL.md").is_file(), folder
+        for skill_name in manifest["skills"]:
+            assert (folder / "skills" / skill_name / "SKILL.md").is_file(), skill_name
     with tempfile.TemporaryDirectory(prefix="dahlia-packaged-mcp-") as temporary:
         directory = Path(temporary)
         profile = directory / "Profile"
@@ -65,9 +75,10 @@ def main():
         assert not workspaces.get("isError", False), workspaces
         assert workspaces["structuredContent"]["workspaces"], workspaces
         assert any(resource["uri"] == uri for resource in replies[3]["result"]["resources"])
+        assert not any("/account-analysis/" in resource["uri"] for resource in replies[3]["result"]["resources"])
         assert replies[4]["result"]["contents"][0]["text"] == marker
         assert hashlib.sha256(database.read_bytes()).digest() == digest, "read-only helper modified the fixture"
-    print("Packaged MCP: signature, initialize, Workspace read, relocated skill list/read, and unchanged fixture passed")
+    print("Packaged MCP: signature, Agent definitions, scoped skills, Workspace read, relocated resources, and unchanged fixture passed")
 
 
 if __name__ == "__main__":

@@ -34,8 +34,7 @@ package struct AgentDirectoryStore: Sendable {
                 }
                 for other in try AgentRecord.fetchAll(db).compactMap(\.settings.workspaceScope) {
                     let sameFolder = AgentDirectoryName.workspaceKey(scope.workspaceFolder) == AgentDirectoryName.workspaceKey(other.workspaceFolder)
-                    guard sameFolder == (scope.workspaceID == other.workspaceID),
-                          !(sameFolder && scope.analyzesAccounts && other.analyzesAccounts) else {
+                    guard sameFolder == (scope.workspaceID == other.workspaceID) else {
                         throw AgentInboxService.Failure(message: L10n.agentAnalysisConflict)
                     }
                 }

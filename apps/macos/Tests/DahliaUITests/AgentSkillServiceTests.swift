@@ -26,14 +26,74 @@ import DahliaStorage
             defer { try? FileManager.default.removeItem(at: root) }
             let skill = try PiBundle.analysisSkill(resources: .testApplication)
             let listed = try await service.execute(
-                "skills_list", payload: .object([:]), account: "a", root: root, thread: nil, analysisSkill: skill
+                "skills_list", payload: .object([:]), account: "a", root: root, thread: nil, agentSkills: [skill]
             )
             #expect(listed.objectValue?["count"] == .number(1))
+            let referencePath = "references/assessment.md"
+            let reference = try await service.execute(
+                "skill_view", payload: .object(["name": .string("account-analysis"), "file_path": .string(referencePath)]),
+                account: "a", root: root, thread: nil, agentSkills: [skill]
+            )
+            let expected = try String(contentsOf: skill.appending(path: referencePath), encoding: .utf8)
+            #expect(!expected.isEmpty)
+            #expect(reference.objectValue?["content"] == .string(expected))
+            #expect(reference.objectValue?["linked_files"]?.objectValue?["references"]?.arrayValue?.contains(.string(referencePath)) == true)
             await #expect(throws: (any Error).self) {
                 try await service.execute(
                     "skill_view", payload: .object(["name": .string("account-analysis")]), account: "a", root: root, thread: nil
                 )
             }
+            await #expect(throws: (any Error).self) {
+                try await service.execute(
+                    "skill_view", payload: .object(["name": .string("account-analysis"), "file_path": .string(referencePath)]),
+                    account: "a", root: root, thread: nil
+                )
+            }
+        }
+
+        @Test(arguments: ["create", "patch", "write_file", "remove_file", "delete"])
+        func privateSkillNamesCannotRedirectMutationsToSharedAccountFiles(action: String) async throws {
+            let (service, _, root) = try setup()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let accountRoot = root.appending(path: "account")
+            let privateSkill = root.appending(path: "agent/sample")
+            try FileManager.default.createDirectory(at: accountRoot, withIntermediateDirectories: false)
+            try FileManager.default.createDirectory(at: privateSkill, withIntermediateDirectories: true)
+            _ = try await service.execute("skill_manage", payload: operations([create(content)]), account: "a", root: accountRoot, thread: nil)
+            let accountFile = accountRoot.appending(path: "sample/SKILL.md")
+            let accountNote = accountRoot.appending(path: "sample/notes.md")
+            try Data("Shared note".utf8).write(to: accountNote)
+            let privateContent = content + "\nPrivate agent instructions."
+            let privateFile = privateSkill.appending(path: "SKILL.md")
+            try Data(privateContent.utf8).write(to: privateFile)
+            let viewed = try await service.execute(
+                "skill_view", payload: .object(["name": .string("sample")]),
+                account: "a", root: accountRoot, thread: nil, agentSkills: [privateSkill]
+            )
+            #expect(viewed.objectValue?["content"] == .string(privateContent))
+            var errorMessage: String?
+            do {
+                _ = try await service.execute("skill_manage", payload: operations([[
+                    "action": .string(action), "name": .string("sample"), "content": .string(content + "\nChanged"),
+                    "file_path": .string(action == "write_file" || action == "remove_file" ? "notes.md" : "SKILL.md"),
+                    "file_content": .string("Changed note"),
+                ]]), account: "a", root: accountRoot, thread: nil, agentSkills: [privateSkill])
+            } catch { errorMessage = error.localizedDescription }
+            #expect(errorMessage == "Bundled and package skills are read-only. Create an account skill under a different name.")
+            #expect(try String(contentsOf: accountFile, encoding: .utf8) == content)
+            #expect(try String(contentsOf: accountNote, encoding: .utf8) == "Shared note")
+            #expect(try String(contentsOf: privateFile, encoding: .utf8) == privateContent)
+
+            // Settings deliberately targets the account copy, independently of the calling session's winner.
+            let updated = content + "\nEdited in Settings."
+            _ = try await service.manageAccountSkills(payload: operations([[
+                "action": .string("patch"), "name": .string("sample"), "content": .string(updated),
+            ]]), account: "a", root: accountRoot)
+            let unscoped = try await service.execute(
+                "skill_view", payload: .object(["name": .string("sample")]), account: "a", root: accountRoot, thread: nil
+            )
+            #expect(unscoped.objectValue?["content"] == .string(updated))
+            #expect(try String(contentsOf: privateFile, encoding: .utf8) == privateContent)
         }
 
         @Test(arguments: ["bundled", "package"])

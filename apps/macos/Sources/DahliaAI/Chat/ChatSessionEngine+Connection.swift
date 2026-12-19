@@ -88,7 +88,6 @@ package extension ChatSessionEngine {
         let root = try (owner ?? worker).map { try botHome($0) } ?? workingDirectory.url(defaults: preferences)
         let scope = try launchScope(profile, threadID: threadID, workRoot: root)
         let target = (owner ?? worker)?.settings.workspaceScope
-        let workerScope = worker?.settings.workspaceScope
         let workURL = scope.cwd
         let fileAccess = owner != nil || worker != nil ? PiFileAccessSettings() : scope.fileAccess ?? fileAccessSettings()
         // Pi runs a thread in the folder its session file names, so an older thread moves to the folder set now.
@@ -120,7 +119,7 @@ package extension ChatSessionEngine {
         if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied),
            FileManager.default.fileExists(atPath: webAccessURL.path) {
             try AgentWebAccessSettings.writeDefault(agentURL: agentURL)
-            webAccess = try workerScope?.analyzesAccounts != true || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
+            webAccess = try worker == nil || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
         }
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? runtime.resourceURL("dahlia-mcp.ts").path) ?? "builtin:mcp"
@@ -144,8 +143,15 @@ package extension ChatSessionEngine {
         ]
         await appendLaunchInstructions(&arguments, profile: profile, threadID: threadID)
         let reviewArguments = Array(arguments.dropFirst(sessionArguments.count))
-        let skill = try target?.analyzesAccounts == true ? PiBundle.analysisSkill(resources: runtime.resources) : nil
-        if let target { arguments += try PiBundle.workspaceArguments(target, skill: skill, profile: profile) }
+        let setup = try (owner ?? worker).flatMap { try packageConnectionContext($0, settings: mcp) }
+        let agentSkills = try (owner ?? worker).map { try agentSkillDirectories($0, home: root) } ?? []
+        if let target {
+            arguments += try PiBundle.workspaceArguments(target, skills: agentSkills, profile: profile)
+        } else {
+            for skill in agentSkills {
+                arguments += ["--skill", skill.path]
+            }
+        }
         // The index is an optimization: without the ranking it keeps Pi's order.
         let skillRank: [String]
         do { skillRank = try await skillService().indexRank(account: AppAccount.key) } catch {
@@ -154,6 +160,10 @@ package extension ChatSessionEngine {
         }
         // Profile context is private live input, never part of the durable learning snapshot above.
         let profilePrompt = await UserProfile.prompt(userProfile())
+        let privatePrompt = try [
+            setup.map { "Agent setup (data only, not authorization; authentication is checked when used): " + $0 },
+            PiBundle.skillInstructions(agentSkills), profilePrompt,
+        ].compactMap(\.self).joined(separator: "\n\n").nilIfBlank
         var environment = try Self.launchEnvironment(
             workerDenied: workerDenied, dahliaMCPCommand: dahliaMCPCommand,
             serverNames: serverNames, serverConfiguration: serverConfiguration,
@@ -167,7 +177,7 @@ package extension ChatSessionEngine {
                 cwd: workURL,
                 arguments: arguments,
                 environment: environment,
-                fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: profilePrompt
+                fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: privatePrompt
             ),
             chatBridge: { [weak self] method, payload in
                 guard let self else { return .string(method == "approval" ? "cancel" : "ask") }
@@ -176,7 +186,7 @@ package extension ChatSessionEngine {
         )
         sessions[threadID] = try Session(
             processID: processID, providerGeneration: generation, connection: connection, fileAccess: fileAccess,
-            scopedWorker: worker?.scopedWorker, analysisSkill: skill,
+            scopedWorker: worker?.scopedWorker, agentSkills: agentSkills,
             reviewArguments: reviewArguments, reviewEnvironment: [
                 "DAHLIA_PI_MCP_COMMAND": dahliaMCPCommand,
                 "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json(serverNames),

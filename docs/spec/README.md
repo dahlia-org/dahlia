@@ -29,6 +29,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 
 - [Agent の分析ファイルと表示用の成果物](desktop/agent-artifacts.md)
 - [Always-on エージェント](desktop/always-on-agent.md)
+- [Agent パッケージ](desktop/agent-packages.md)
 
 ## Server / Cloud
 

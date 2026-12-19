@@ -177,9 +177,6 @@ package enum PiSandbox {
 
             """
         }
-        if workspaceScope?.analyzesAccounts != true {
-            profile += "\n(deny file-read* (subpath (string-append (param \"SKILLS\") \"/account-analysis\")))\n"
-        }
         return ["/usr/bin/sandbox-exec", "-p", profile] + arguments
     }
 

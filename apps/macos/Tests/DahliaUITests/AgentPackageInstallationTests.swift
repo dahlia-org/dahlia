@@ -1,0 +1,222 @@
+#if canImport(Testing)
+    import DahliaFoundation
+    import Foundation
+    import Testing
+    @testable import DahliaAI
+    @testable import DahliaDomain
+    @testable import DahliaUI
+
+    @MainActor
+    struct AgentPackageInstallationTests {
+        @Test func connectionBindingCreatesPausedSourcesAndKeepsPreviousRows() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue) }.value
+            let servers = ["first", "second"].map {
+                AgentMCPServer(
+                    id: .v7(),
+                    name: $0,
+                    providerID: nil,
+                    service: $0,
+                    direct: .init(command: "not-executed")
+                )
+            }
+            let settings = AgentMCPSettings(servers: servers)
+            let first = try #require(settings.connectionID(for: "first"))
+            let second = try #require(settings.connectionID(for: "second"))
+            let service = ChatSessionEngine(
+                runtime: runtime.service,
+                historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL),
+                mcpSettings: { settings }
+            )
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            package.definition.connectors = [.init(
+                id: "messages",
+                name: "Messages",
+                kind: .mcp,
+                required: false,
+                purpose: .init(en: "Read requests")
+            )]
+            package.definition.sources = [.init(
+                id: "incoming",
+                name: "Incoming",
+                kind: "mcp",
+                connector: "messages",
+                instructions: "Read requests",
+                intervalMinutes: 15,
+                options: .init()
+            )]
+            let agent = try await service.orchestrator.createAgent(
+                name: package.definition.name,
+                avatar: package.definition.avatar,
+                color: package.definition.color,
+                soul: package.soul,
+                package: package,
+                activate: false
+            )
+            #expect(try await service.orchestrator.loadAlwaysOnSettings(agent.id).sources.isEmpty)
+            let pending = try await service.exportAgentPackage(agent.id)
+            #expect(pending.definition.connectors == package.definition.connectors)
+            #expect(pending.definition.sources == package.definition.sources)
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: first, expected: nil)
+            let bound = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
+            #expect(bound.sources.count == 1 && bound.sources[0].connectionID == first && !bound.sources[0].enabled)
+            let boundSnapshot = try await service.exportAgentPackage(agent.id)
+            #expect(boundSnapshot.definition.connectors == package.definition.connectors)
+            #expect(boundSnapshot.definition.sources.first?.id == "incoming")
+            #expect(boundSnapshot.definition.sources.first?.connector == "messages")
+            let inbox = try await service.orchestrator.inboxService(agent.id)
+            var edited = bound.sources[0]
+            edited.instructions = "Keep my custom filter"
+            try inbox.saveSource(edited)
+            await #expect(throws: (any Error).self) {
+                try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: second, expected: nil)
+            }
+            try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: second, expected: first)
+            let rebound = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
+            #expect(rebound.sources.count == 2 && rebound.sources.allSatisfy { !$0.enabled })
+            #expect(rebound.sources.contains { $0.id == bound.sources[0].id && $0.connectionID == first })
+            #expect(rebound.sources.first { $0.connectionID == second }?.instructions == "Keep my custom filter")
+            let snapshot = try await service.exportAgentPackage(agent.id)
+            let serialized = try String(decoding: JSONEncoder().encode(snapshot.definition), as: UTF8.self)
+            #expect(!serialized.contains(first) && !serialized.contains(second))
+            #expect(snapshot.definition.sources.count == 2)
+            #expect(snapshot.definition.connectors.first { $0.id == "messages" } == package.definition.connectors.first)
+            #expect(snapshot.definition.sources.first { $0.id == "incoming" }?.connector == "messages")
+            let saved = try await service.agent(agent.id)
+            #expect(saved.settings.workerApprovalMethod == agent.settings.workerApprovalMethod)
+            let setup = try #require(try await service.packageConnectionContext(saved, settings: settings))
+            let value = try JSONDecoder().decode(JSONValue.self, from: Data(setup.utf8))
+            #expect(value.objectValue?["expected_connections"]?.arrayValue?.first?.objectValue?["registered_server"] == .string("second"))
+        }
+
+        @Test(arguments: [false, true])
+        func exportKeepsConnectorRequirementsWithoutRowsAndForSharedUnboundRoles(withSuggestions: Bool) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue) }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL), mcpSettings: { .init() }
+            )
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            if withSuggestions {
+                package.definition.sources = ["first", "second"].map {
+                    .init(id: $0, name: $0, kind: "mcp", connector: "mail", instructions: "Read requests", intervalMinutes: 15, options: .init())
+                }
+            }
+            let agent = try await service.orchestrator.createAgent(
+                name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
+                soul: package.soul, package: package, activate: false
+            )
+            let snapshot = try await service.exportAgentPackage(agent.id)
+            #expect(snapshot.definition.connectors == package.definition.connectors)
+            #expect(snapshot.definition.sources == package.definition.sources)
+            let file = runtime.rootURL.appending(path: "shared.tar.gz")
+            try await service.writeAgentPackage(snapshot, to: file)
+            #expect(try await service.readAgentPackage(file) == snapshot)
+        }
+
+        @Test func importedAccountsHaveIndependentHomesAndPausedJobsAndExportOnlyDefinitions() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let workspace = WorkspaceRecord(id: .v7(), path: nil, name: "Work", createdAt: .now, lastOpenedAt: .now)
+            let store = try await Task.detached {
+                let db = try AppDatabaseManager(path: ":memory:").dataStore
+                try await WorkspaceStore(database: db).insertWorkspaceAsync(workspace)
+                return ChatThreadStore(dbQueue: db)
+            }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service,
+                historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            let package = try #require(try AgentPackage.bundled().first { $0.definition.id == "account-analyst" })
+            let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: workspace.id, workspaceFolder: "work"))
+            var created: [AgentRecord] = []
+            for _ in 0 ..< 2 {
+                let agent = try await service.orchestrator.createAgent(
+                    name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
+                    soul: package.soul, workerDeniedTools: package.definition.workerDeniedTools,
+                    workspaceScope: scope, package: package, activate: false
+                )
+                created.append(agent)
+                let state = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
+                #expect(state.timers.count == 1 && state.timers.allSatisfy { !$0.enabled })
+                #expect(state.sources.count == 1 && state.sources.allSatisfy { !$0.enabled && $0.cursor == nil })
+                let home = try await service.botHome(agent)
+                let originalViews = try await service.agentViews(agent.id)
+                let app = AgentViewDefinition(name: "Preview", kind: .app, path: "preview", command: "node server.js")
+                try await service.saveAgentViews(agent.id, definitions: originalViews + [app], replacing: originalViews)
+                try await Task.detached {
+                    let view = home.appending(path: "views/preview")
+                    try FileManager.default.createDirectory(at: view.appending(path: "node_modules"), withIntermediateDirectories: true)
+                    try Data("server".utf8).write(to: view.appending(path: "server.js"))
+                    try Data("SECRET ENV".utf8).write(to: view.appending(path: ".env"))
+                    try Data("DEPENDENCY".utf8).write(to: view.appending(path: "node_modules/dependency.js"))
+                    try Data("UNREGISTERED PRIVATE".utf8).write(to: home.appending(path: "views/private.txt"))
+                    let work = home.appending(path: "work/Accounts")
+                    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+                    try Data("CUSTOMER SECRET".utf8).write(to: work.appending(path: "README.md"))
+                    try Data("PRIVATE MEMORY".utf8).write(to: home.appending(path: "MEMORY.md"))
+                }.value
+                let exported = try await service.exportAgentPackage(agent.id)
+                #expect(exported.files["SOUL.md"] == package.files["SOUL.md"])
+                #expect(exported.files["skills/account-analysis/references/assessment.md"] != nil)
+                #expect(exported.definition.views.first?.path == "Accounts/dashboard.html")
+                #expect(!exported.files.values.contains { String(decoding: $0, as: UTF8.self).contains("CUSTOMER SECRET") })
+                #expect(!exported.files.keys.contains { $0.hasPrefix("work/") || $0.hasPrefix("memory/") || $0 == "MEMORY.md" })
+                #expect(exported.definition.schedules.count == 1)
+            }
+            #expect(created[0].directory != created[1].directory)
+        }
+
+        @Test func importedHTMLViewAssetsSurviveExportWithoutSweepingPrivateFiles() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue) }.value
+            let service = ChatSessionEngine(
+                runtime: runtime.service, historyStore: store,
+                agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            )
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            package.definition.views = [.init(id: "report", name: .init(en: "Report"), kind: "html", path: "index.html")]
+            package.files["views/index.html"] = Data("<a href=\"detail.html\">Detail</a>".utf8)
+            let detail = Data("<h1>Detail</h1>".utf8)
+            package.files["views/detail.html"] = detail
+            package.files["views/assets/icon.bin"] = Data([0, 255, 128])
+            package.files["views/removed.html"] = Data("Removed".utf8)
+            let agent = try await service.orchestrator.createAgent(
+                name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
+                soul: package.soul, package: package, activate: false
+            )
+            let home = try await service.botHome(agent)
+            let persisted = try await service.agent(agent.id)
+            #expect(persisted.settings.packageViewFiles == package.files.keys.filter { $0.hasPrefix("views/") }.sorted())
+            let updatedIcon = Data([1, 2, 3])
+            try updatedIcon.write(to: home.appending(path: "views/assets/icon.bin"))
+            try FileManager.default.removeItem(at: home.appending(path: "views/removed.html"))
+            try Data("PRIVATE HTML".utf8).write(to: home.appending(path: "views/private.html"))
+            let sourceView = try #require(try await service.agentViews(agent.id).first)
+            #expect(try await service.viewHTML(agent.id, view: sourceView, path: "detail.html") == detail)
+            let snapshot = try await service.exportAgentPackage(agent.id)
+            #expect(snapshot.files["views/detail.html"] == detail)
+            #expect(snapshot.files["views/assets/icon.bin"] == updatedIcon)
+            #expect(snapshot.files["views/removed.html"] == nil)
+            #expect(snapshot.files["views/private.html"] == nil)
+            let file = runtime.rootURL.appending(path: "html.tar.gz")
+            try await service.writeAgentPackage(snapshot, to: file)
+            let imported = try await service.readAgentPackage(file)
+            let copy = try await service.orchestrator.createAgent(
+                name: "Copy", avatar: imported.definition.avatar, color: imported.definition.color,
+                soul: imported.soul, package: imported, activate: false
+            )
+            let copiedView = try #require(try await service.agentViews(copy.id).first)
+            #expect(try await service.viewHTML(copy.id, view: copiedView, path: "detail.html") == detail)
+            try FileManager.default.removeItem(at: home.appending(path: "views/assets/icon.bin"))
+            try FileManager.default.createSymbolicLink(atPath: home.appending(path: "views/assets/icon.bin").path, withDestinationPath: "missing")
+            await #expect(throws: (any Error).self) { try await service.exportAgentPackage(agent.id) }
+        }
+    }
+#endif
