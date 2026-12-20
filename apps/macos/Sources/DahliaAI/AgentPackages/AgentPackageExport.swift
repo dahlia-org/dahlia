@@ -15,7 +15,6 @@ package extension ChatSessionEngine {
         definition.name = agent.name
         definition.avatar = agent.avatar
         definition.color = agent.color
-        definition.requiresWorkspace = settings.workspaceScope?.workspaceID != nil
         definition.workerDeniedTools = settings.workerDeniedTools
         definition.skills = skills.map(\.lastPathComponent)
         let sources = try history().agents.inbox(id).sources()

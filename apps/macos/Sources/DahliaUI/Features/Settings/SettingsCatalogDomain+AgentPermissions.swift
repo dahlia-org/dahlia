@@ -6,7 +6,7 @@ extension SettingsCatalogDomain {
     static var agentWorkspaceScope: Self {
         Self(
             id: "agent.workspaceScope", scope: .agent, name: "Workspace scope",
-            detail: "Fixed at creation. Workers use the agent home; ordinary work files go in work/.",
+            detail: "Optional scope passed to the internal Dahlia MCP at launch; all Workspaces when unset. Fixed at creation.",
             location: "The agent's panel → Settings", page: nil, kind: .summary, defaultValue: nil,
             rule: .permission, applies: SettingsCatalog.now, title: { L10n.workspace }, access: .agent(read: { settings in
                 .object([

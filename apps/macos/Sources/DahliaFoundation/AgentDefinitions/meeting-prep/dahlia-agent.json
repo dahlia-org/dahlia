@@ -9,7 +9,6 @@
   },
   "avatar": "mascot:M1",
   "color": "#c5dfb5",
-  "requiresWorkspace": false,
   "skills": [],
   "workerDeniedTools": [
     "write",

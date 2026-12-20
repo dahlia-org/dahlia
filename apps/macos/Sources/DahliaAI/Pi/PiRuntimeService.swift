@@ -23,7 +23,6 @@ package actor PiRuntimeService {
         package var arguments: [String] = []
         package var environment: [String: String] = [:]
         package var fileAccess = PiFileAccessSettings()
-        package var workspaceScope: AgentSettings.WorkspaceScope?
         package var profile: PiExecutionProfile = .interactive
         package var privateSystemPrompt: String?
         package var privateAppendedSystemPrompt: String?
@@ -34,7 +33,6 @@ package actor PiRuntimeService {
             arguments: [String] = [],
             environment: [String: String] = [:],
             fileAccess: PiFileAccessSettings = PiFileAccessSettings(),
-            workspaceScope: AgentSettings.WorkspaceScope? = nil,
             profile: PiExecutionProfile = .interactive,
             privateSystemPrompt: String? = nil,
             privateAppendedSystemPrompt: String? = nil
@@ -44,7 +42,6 @@ package actor PiRuntimeService {
             self.arguments = arguments
             self.environment = environment
             self.fileAccess = fileAccess
-            self.workspaceScope = workspaceScope
             self.profile = profile
             self.privateSystemPrompt = privateSystemPrompt
             self.privateAppendedSystemPrompt = privateAppendedSystemPrompt

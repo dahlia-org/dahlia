@@ -215,7 +215,6 @@ import Foundation
             pi: URL = URL(fileURLWithPath: "/bin/sh"),
             fileAccess: PiFileAccessSettings = .init(),
             sharedSkills: URL? = nil,
-            workspaceScope: AgentSettings.WorkspaceScope? = nil,
             profile: PiExecutionProfile = .interactive,
             agentHome: URL? = nil,
             agentHomes: URL? = nil,
@@ -242,7 +241,6 @@ import Foundation
                 agentURL: agent,
                 piExecutableURL: pi,
                 fileAccess: fileAccess,
-                workspaceScope: workspaceScope,
                 profile: profile,
                 agentHomesURL: agentHomes ?? agentHome?.deletingLastPathComponent() ?? PiAgentDirectoryLocator().agentsURL,
                 agentHomeURL: agentHome,
@@ -306,15 +304,15 @@ import Foundation
             try Data("Private skill".utf8).write(to: dedicated.appending(path: "SKILL.md"))
             let read = "cat '\(dedicated.path)/SKILL.md'"
             #expect(try run(read, cwd: shared, agent: agent) != 0)
-            #expect(try run(read, cwd: work, agent: agent, workspaceScope: scope) == 0)
-            #expect(try run("echo ok > README.md", cwd: work, agent: agent, workspaceScope: ordinary) == 0)
-            #expect(try run("mkdir Accounts && echo ok > Accounts/README.md", cwd: work, agent: agent, workspaceScope: scope) == 0)
+            #expect(try run(read, cwd: work, agent: agent) == 0)
+            #expect(try run("echo ok > README.md", cwd: work, agent: agent) == 0)
+            #expect(try run("mkdir Accounts && echo ok > Accounts/README.md", cwd: work, agent: agent) == 0)
             try FileManager.default.createSymbolicLink(
                 at: work.appending(path: "Accounts/link"),
                 withDestinationURL: work.appending(path: "README.md")
             )
-            #expect(try run("echo local > Accounts/link", cwd: work, agent: agent, workspaceScope: scope) == 0)
-            #expect(try run("echo no > '\(shared.path)/other.md'", cwd: work, agent: agent, workspaceScope: scope) != 0)
+            #expect(try run("echo local > Accounts/link", cwd: work, agent: agent) == 0)
+            #expect(try run("echo no > '\(shared.path)/other.md'", cwd: work, agent: agent) != 0)
             let link = root.appending(path: "Workspaces/other")
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: shared)
             let other = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "other"))
@@ -634,11 +632,8 @@ import Foundation
             for path in AgentHome.protectedFiles {
                 #expect(try run("echo changed > '\(path)'", cwd: home, agent: pi, agentHome: home) != 0)
             }
-            let scope = try #require(AgentSettings.WorkspaceScope(workspaceID: .v7(), workspaceFolder: "scope", analyzesAccounts: true))
             let skill = try PiBundle.analysisSkill(resources: .testApplication)
-            let arguments = try PiBundle.workspaceArguments(scope, skills: [skill], profile: .interactive).joined(separator: "\n")
             #expect(try PiBundle.skillInstructions([skill])?.contains("work/Accounts/README.md") == true)
-            #expect(arguments.contains("agent home"))
         }
 
         @Test

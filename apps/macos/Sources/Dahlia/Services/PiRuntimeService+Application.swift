@@ -144,7 +144,7 @@ extension PiRuntimeService {
                 PiSandbox.command(
                     resources: resources,
                     cwd: options.cwd, agentURL: agentURL, piExecutableURL: executableURL,
-                    fileAccess: options.fileAccess, workspaceScope: options.workspaceScope, profile: options.profile,
+                    fileAccess: options.fileAccess, profile: options.profile,
                     agentHomesURL: options.environment["DAHLIA_PI_AGENT_HOMES"].map { URL(fileURLWithPath: $0) }
                         ?? PiAgentDirectoryLocator().agentsURL,
                     agentHomeURL: options.environment["DAHLIA_PI_AGENT_HOME"].map { URL(fileURLWithPath: $0) },

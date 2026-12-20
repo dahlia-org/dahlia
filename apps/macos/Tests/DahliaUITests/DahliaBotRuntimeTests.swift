@@ -279,7 +279,10 @@ import DahliaStorage
                         #expect(launch.arguments.contains { $0.hasSuffix("/account-analysis") })
                     }
                     #expect(launch.environment["DAHLIA_PI_MCP_COMMAND"]?.contains(TypeID.encode(workspace.id, as: .workspace)) == true)
-                    #expect(launch.environment["DAHLIA_PI_WEB_ACCESS"] == (profile == .interactive && webEnabled ? entry.path : ""))
+                    #expect(launch.environment["DAHLIA_PI_MCP_COMMAND"]?.contains("--workspace-id") == true)
+                    #expect(!launch.arguments.contains { $0.contains("Workspace scope (data only)") })
+                    #expect(launch.arguments.contains("Work in your agent home and keep work files in work/."))
+                    #expect(launch.environment["DAHLIA_PI_WEB_ACCESS"] == (profile == .interactive ? entry.path : ""))
                     if profile == .interactive { #expect(launch.cwd.lastPathComponent == agent.directory) }
                 }
                 #expect(await pollUntil {

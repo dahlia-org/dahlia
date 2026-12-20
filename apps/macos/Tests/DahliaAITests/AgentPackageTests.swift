@@ -21,6 +21,15 @@
             }
         }
 
+        @Test func legacyWorkspaceRequirementIsIgnoredAndNotExported() throws {
+            let package = try #require(try AgentPackage.bundled().first { $0.definition.id == "account-analyst" })
+            var manifest = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(package.definition)) as? [String: Any])
+            #expect(manifest["requiresWorkspace"] == nil)
+            manifest["requiresWorkspace"] = true
+            let decoded = try JSONDecoder().decode(AgentDefinition.self, from: JSONSerialization.data(withJSONObject: manifest))
+            #expect(decoded == package.definition)
+        }
+
         @Test func invalidAndPrivatePackagePathsAreRejected() throws {
             let original = try #require(try AgentPackage.bundled().first { $0.definition.id == "account-analyst" })
             for path in [

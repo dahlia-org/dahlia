@@ -1,6 +1,6 @@
 ---
 name: account-analysis
-description: Maintain evidence-backed account and opportunity briefs, usage assessments and next questions across one Dahlia Workspace. Use for Account Analyst meeting updates, weekly portfolio reviews and focused requests.
+description: Maintain evidence-backed account and opportunity briefs, usage assessments and next questions across the Dahlia Workspaces available through MCP. Use for Account Analyst meeting updates, weekly portfolio reviews and focused requests.
 ---
 
 # Account analysis
@@ -18,7 +18,7 @@ The worker starts in its agent's home. Keep that working directory. Use `work/Ac
 
 ## Select the work
 
-- For a meeting, verify its Workspace ID and confirmed text with get_meetings and get_meeting_transcript, following cursors. For supplied test records use their confirmed segments directly. Discard other Workspaces before analysis. Never mention their names, IDs, content or exclusions in any file or response. Skip unrelated meetings. Identify every customer with direct evidence of an opportunity or an existing customer relationship, including adoption, support and renewal discussions. A passing mention of a vendor or competitor is insufficient. If attribution or text is incomplete, leave the affected files alone and ask for clarification.
+- For a meeting, verify its Workspace ID and confirmed text with get_meetings and get_meeting_transcript, following cursors. For supplied test records use their confirmed segments directly. Skip unrelated meetings. Identify every customer with direct evidence of an opportunity or an existing customer relationship, including adoption, support and renewal discussions. A passing mention of a vendor or competitor is insufficient. If attribution or text is incomplete, leave the affected files alone and ask for clarification.
 - For a weekly review, enumerate all existing account folders and review their evidence and corrections. Discover new accounts from recent confirmed meetings using query_meetings. If coverage is partial, name the gap and continue in batches. Do not infer decline from missing evidence.
 - For a focused request, update only the named accounts or meetings. Preserve other accounts in the overview. A Project move never changes where evidence belongs.
 

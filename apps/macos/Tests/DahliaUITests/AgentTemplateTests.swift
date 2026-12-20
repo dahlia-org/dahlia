@@ -248,8 +248,8 @@
             let owner = AgentsModel(service: service, workspaces: { [workspace] })
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
-            owner.draft?.workspaceID = nil
-            #expect(await owner.save() == nil)
+            #expect(owner.draft?.workspaceID == nil)
+            #expect(owner.workspaceScope(for: try #require(owner.draft)) == .all)
             owner.draft?.workspaceID = workspace.id
             let preset = try #require(AgentTemplate.accountAnalyst.timer)
             let agent = try #require(await owner.save())
@@ -257,6 +257,7 @@
             owner.apply(.accountAnalyst)
             let second = try #require(await owner.save())
             #expect(second.id != agent.id && second.directory != agent.directory)
+            #expect(second.settings.workspaceScope == .all)
             #expect(try await service.agentRecords().count == 2)
             let saved = try await service.agent(agent.id)
             let dashboard = try #require(try await service.agentViews(agent.id).first)

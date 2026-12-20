@@ -12,7 +12,6 @@ package struct AgentTemplate: Identifiable, Sendable, Equatable {
     package var soul: String { package.soul }
     package var summary: String { package.definition.summary.localized }
     package var workerDeniedTools: [String] { package.definition.workerDeniedTools }
-    package var requiresWorkspace: Bool { package.definition.requiresWorkspace }
     package var sources: [AgentSourcePreset] { package.definition.sources.map { entry in
         var source = AgentPackage.sourceRecord(entry)
         source.enabled = true

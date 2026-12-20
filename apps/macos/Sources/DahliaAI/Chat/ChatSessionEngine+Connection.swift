@@ -100,7 +100,7 @@ package extension ChatSessionEngine {
         let mcpCommand = try DahliaMCPBundle.command(
             executableURL: mcpExecutableURL ?? adapters.resolveMCPExecutable(), workspaceID: target?.workspaceID
         )
-        let dataPaths = try target?.workspaceID == nil ? dataAccessPrompt(fileAccess) : "\nRead meeting data through Dahlia MCP only."
+        let dataPaths = try dataAccessPrompt(fileAccess)
         // Native MCP starts configured servers before tool hooks. Keep the shared file empty and register only
         // this process's immutable snapshot through the extension, so simultaneous launches cannot broaden it.
         try PiProviderConfiguration.writeMCPServers([:], agentURL: agentLocator.agentURL())
@@ -122,8 +122,8 @@ package extension ChatSessionEngine {
         if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied),
            FileManager.default.fileExists(atPath: webAccessURL.path) {
             try AgentWebAccessSettings.writeDefault(agentURL: agentURL)
-            // Ordinary workers keep supplied-URL fetching even when search is off.
-            webAccess = try target?.workspaceID == nil || AgentWebAccessSettings.load(agentURL: agentURL).webSearchEnabled
+            // Workers keep supplied-URL fetching even when search is off.
+            webAccess = true
         }
         // pi-mcp-elicitation always replaces Pi's MCP extension; Dahlia's extension knows MCP tools by it.
         let mcpExtension = (try? runtime.resourceURL("dahlia-mcp.ts").path) ?? "builtin:mcp"
@@ -149,12 +149,11 @@ package extension ChatSessionEngine {
         let reviewArguments = Array(arguments.dropFirst(sessionArguments.count))
         let setup = try (owner ?? worker).flatMap { try packageConnectionContext($0, settings: mcp) }
         let agentSkills = try (owner ?? worker).map { try agentSkillDirectories($0, home: root) } ?? []
-        if let target {
-            arguments += try PiBundle.workspaceArguments(target, skills: agentSkills, profile: profile)
-        } else {
-            for skill in agentSkills {
-                arguments += ["--skill", skill.path]
-            }
+        if owner != nil || worker != nil {
+            arguments += ["--append-system-prompt", "Work in your agent home and keep work files in work/."]
+        }
+        for skill in agentSkills where profile != .bot {
+            arguments += ["--skill", skill.path]
         }
         // The index is an optimization: without the ranking it keeps Pi's order.
         let skillRank: [String]
@@ -181,7 +180,7 @@ package extension ChatSessionEngine {
                 cwd: workURL,
                 arguments: arguments,
                 environment: environment,
-                fileAccess: fileAccess, workspaceScope: target, profile: profile, privateAppendedSystemPrompt: privatePrompt
+                fileAccess: fileAccess, profile: profile, privateAppendedSystemPrompt: privatePrompt
             ),
             chatBridge: { [weak self] method, payload in
                 guard let self else { return .string(method == "approval" ? "cancel" : "ask") }
