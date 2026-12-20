@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "module": "Preserve", "moduleResolution": "Bundler",
+    "strict": true, "skipLibCheck": true, "types": ["bun", "vite/client"], "lib": ["ESNext", "DOM"],
+    "allowImportingTsExtensions": true, "noEmit": true, "jsx": "react-jsx",
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "radix-ui": ["./node_modules/radix-ui"],
+      "clsx": ["./node_modules/clsx"],
+      "tailwind-merge": ["./node_modules/tailwind-merge"],
+      "class-variance-authority": ["./node_modules/class-variance-authority"]
+    }
+  },
+  "include": ["src", "test", "*.ts"]
+}
