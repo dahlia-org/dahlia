@@ -64,10 +64,11 @@ package extension ChatThreadStore {
     }
 
     /// Manual acceptance commits the run, opening, and conversation choices together before Pi can receive input.
-    internal func beginUserRun(_ run: ChatRunRecord, worker: ScopedWorker? = nil, message: JSONValue) throws -> ChatRunRecord {
+    internal func beginUserRun(_ run: ChatRunRecord, worker: AgentRecord? = nil, message: JSONValue) throws -> ChatRunRecord {
         try enqueueRun(run) { db in
             // Deletion can win during Pi startup, before this manual run protects its Task.
-            guard try AgentDirectoryStore.workerAgent(run.threadID, in: db)?.scopedWorker == worker else { throw CancellationError() }
+            let current = try AgentDirectoryStore.workerAgent(run.threadID, in: db)
+            guard current?.id == worker?.id, current?.scopedWorker == worker?.scopedWorker else { throw CancellationError() }
             if run.profile == "bot" {
                 try db.execute(sql: """
                 UPDATE chat_runs SET status='interrupted' WHERE threadID=? AND origin='introduction' AND status='queued'

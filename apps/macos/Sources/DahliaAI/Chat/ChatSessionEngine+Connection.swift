@@ -9,6 +9,9 @@ package extension ChatSessionEngine {
         await runtime.observeProviderChanges { [weak self] in await self?.providerAccountsDidChange() }
         try await runtime.requireConfigured()
         let record = try history().thread(id: threadID, accountID: AppAccount.key)
+        if !deletingAgentHomes.isEmpty,
+           let agent = try history().agents.agent(ofThread: threadID) ?? history().agents.workerAgent(threadID),
+           deletingAgentHomes.contains(agent.id) { throw CancellationError() }
         if let session = sessions[threadID] {
             if await session.connection.isOpen {
                 guard sessions[threadID]?.connection === session.connection else { return try await connection(threadID: threadID) }

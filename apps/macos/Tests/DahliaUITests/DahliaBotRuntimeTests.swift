@@ -68,6 +68,7 @@ import DahliaStorage
                 // Launched threads keep working, so their results do not start more notices while a test looks at one.
                 holdsLaunched: Bool = true,
                 botTransport: TestPiTransport? = nil,
+                workerTransport: TestPiTransport? = nil,
                 modelTransport: TestPiTransport? = nil,
                 preferences: PreferencesAccess = PreferencesAccess(),
                 onSummaryLaunch: @escaping @Sendable () -> Void = {},
@@ -86,6 +87,7 @@ import DahliaStorage
                     }
                     if options.mode == .control, let modelTransport { return modelTransport }
                     if options.profile == .bot, let botTransport { return botTransport }
+                    if options.mode == .chat, options.profile == .interactive, let workerTransport { return workerTransport }
                     let script = calls[options.profile] ?? []
                     let pendingPrompt = Mutex<JSONValue?>(nil)
                     let systemPrompt = options.arguments.firstIndex(of: "--system-prompt").map { options.arguments[$0 + 1] }

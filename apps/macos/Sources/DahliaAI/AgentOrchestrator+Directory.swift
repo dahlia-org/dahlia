@@ -77,6 +77,7 @@ package extension AgentOrchestrator {
     }
 
     func botHome(_ agent: AgentRecord) throws -> URL {
+        guard !deletingAgents.contains(agent.id) else { throw CancellationError() }
         let home = agentLocator.agentHomeURL(agent.directory)
         try AgentHome.ensure(home, agent: agent, legacyHome: agentLocator.legacyAgentsURL.appending(path: agent.directory))
         return home

@@ -179,6 +179,7 @@ package extension ChatSessionEngine {
     ) async throws -> ChatTurnHandle {
         let interval = ApplicationDiagnostics.performance.beginInterval("ChatTurnPreparation")
         defer { ApplicationDiagnostics.performance.endInterval("ChatTurnPreparation", interval) }
+        let worker = try history().agents.workerAgent(threadID)
         let wasSuperAgent = isSuperAgentThread(threadID)
         let followsAutomaticTurn: Bool
         switch startingTurns[threadID] {
@@ -206,7 +207,6 @@ package extension ChatSessionEngine {
                     throw ChatAutomaticTurnInProgress(handle: handle)
                 }
             }
-            let worker = try history().agents.workerAgent(threadID)?.scopedWorker
             if startsFreshSession { try await prepareFreshSession(threadID: threadID) }
             let handle = try await startTurn(
                 threadID: threadID, inputs: inputs, model: model, effort: effort,
@@ -226,7 +226,7 @@ package extension ChatSessionEngine {
             }
             freshSessions[threadID] = nil
             finishStartingTurn(threadID)
-            if sessions[threadID]?.scopedWorker != nil, sessions[threadID]?.turn == nil {
+            if worker != nil || sessions[threadID]?.scopedWorker != nil, sessions[threadID]?.turn == nil {
                 await closeSession(threadID)
             } else {
                 await closeIfUnused(threadID)
@@ -277,7 +277,7 @@ package extension ChatSessionEngine {
         effort: String,
         approvalMethod: ChatApprovalMethod,
         wasSuperAgent: Bool,
-        worker: ScopedWorker?,
+        worker: AgentRecord?,
         startsFreshSession: Bool
     ) async throws -> ChatTurnHandle {
         try await runtime.requireConfigured()
@@ -304,7 +304,7 @@ package extension ChatSessionEngine {
             throw CancellationError()
         }
         try await validateUnattendedStart(threadID: threadID, account: AppAccount.key)
-        guard try live(threadID, connection).scopedWorker == worker else { throw CancellationError() }
+        guard try live(threadID, connection).scopedWorker == worker?.scopedWorker else { throw CancellationError() }
         let runID = UUID.v7()
         var userRun = ChatRunRecord(
             id: runID, threadID: threadID, rootRunID: runID, status: "running",

@@ -406,6 +406,17 @@ when you resume a task yourself. A resumed task cannot launch an independent cha
 and active worker runs before deleting the agent. Deletion stops automatic result notifications to those tasks.
 Afterwards those task threads use ordinary chat settings.
 
+Delete Agent / エージェントを削除… in the sidebar menu or agent settings opens the same confirmation.
+Also move the home folder to the Trash / ホームフォルダもゴミ箱に移す is unchecked each time. Leave it unchecked
+to keep the agent's soul, memory and work files; recreating an agent then uses a different folder, with a numeric
+suffix when needed. Check it to move the entire home to the macOS Trash, making the folder name available again.
+Finish or stop worker runs before moving their home. If the move fails, the agent stays and the dialog shows an error.
+Ownership is checked before stopping any process. Moving a valid home stops its running turns; if the move or database
+deletion fails, queued prompts are retained, but interrupted running work must be restarted explicitly.
+If database deletion fails after the move, Dahlia restores the home; a failed restore reports its location in the Trash.
+Conversation history stays in either case. Files exported outside the home are unaffected. Restore files through Finder;
+restoring the home does not restore the deleted agent or its event sources and task records.
+
 
 Hover over or click Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
@@ -440,7 +451,10 @@ not connect to billing systems. Public sources can help recheck limitations prev
 suggested follow-ups remain unsent drafts. No vendor-specific system or sales stage is required, and the analyst
 does not infer people relationships or invent health scores or win probabilities.
 Template changes apply to newly created agents; existing agents keep their SOUL.md and saved schedule prompts.
-These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
+These files are independent of Projects. Meeting deletion and agent deletion with the Trash option unchecked keep them.
+Checking the option moves analysis, evidence and corrections inside the home to the macOS Trash with the entire home;
+files outside the home are unaffected. Use Finder to restore trashed files; this does not restore deleted agent records.
+Manage access, backups and removal for the files separately from the database.
 The Account Analyst template declares optional Slack and Email connections for relevant read-only research; Dahlia Meetings is built in. Use already enabled registered connectors; the expectation badges require no per-agent assignment. Missing services do not prevent meeting-based analysis. Existing agents retain their imported definition and copied skills.
 
 Use Import agent in the template gallery or new-agent editor to open a `.tar.gz` archive or a directory

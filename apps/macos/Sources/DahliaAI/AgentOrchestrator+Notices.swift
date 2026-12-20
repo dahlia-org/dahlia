@@ -15,7 +15,8 @@ package extension AgentOrchestrator {
     /// Queues one notice turn in the agent's thread unless one is already queued or running. It waits behind the user's
     /// own turn there, as every queued run of a thread does.
     func queueBotNotice(_ agentID: String, now: Date) throws -> Bool {
-        try agentStore().queueNotice(agentID, now: now)
+        guard !deletingAgents.contains(agentID) else { return false }
+        return try agentStore().queueNotice(agentID, now: now)
     }
 
 }

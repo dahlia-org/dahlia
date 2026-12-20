@@ -118,6 +118,7 @@ package extension ChatSessionEngine {
 
     /// The agent's home, made what Dahlia expects before its Pi starts in it.
     func botHome(_ agent: AgentRecord) throws -> URL {
+        guard !deletingAgentHomes.contains(agent.id) else { throw CancellationError() }
         let home = agentLocator.agentHomeURL(agent.directory)
         try AgentHome.ensure(home, agent: agent, legacyHome: agentLocator.legacyAgentsURL.appending(path: agent.directory))
         return home
@@ -186,7 +187,28 @@ package extension ChatSessionEngine {
     /// Stops what runs in a thread that is no longer an agent's current one.
     func retireBotThread(_ threadID: String) async {
         await interruptActiveTurn(threadID: threadID, turnID: nil, stoppingRequest: false)
+        await stopAgentHomeProcess(threadID)
+    }
+
+    private func stopAgentHomeProcess(_ threadID: String) async {
+        let pending = opening[threadID]
+        pending?.cancel()
+        _ = try? await pending?.value
         await closeSession(threadID)
+    }
+
+    func setAgentHomeDeleting(_ agentID: String, deleting: Bool) async {
+        guard deleting else {
+            deletingAgentHomes.remove(agentID)
+            return
+        }
+        deletingAgentHomes.insert(agentID)
+        let threads = Set(sessions.keys).union(opening.keys).filter { thread in
+            agent(ofThread: thread)?.id == agentID || (try? history().agents.workerAgent(thread))?.id == agentID
+        }
+        for thread in threads {
+            await stopAgentHomeProcess(thread)
+        }
     }
 
     func isBotThread(_ threadID: String) -> Bool {

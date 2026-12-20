@@ -133,19 +133,45 @@ package extension AgentOrchestrator {
         try agentStore().updateSettings(id, update)
     }
 
-    /// Deletes the agent with its sources (and their intake threads), events, Tasks, and Items, and moves its home to the Trash. Its conversation
+    /// Deletes the agent with its sources, events, Tasks, and Items, optionally moving its home to the Trash. Its conversation
     /// stays in the history, read-only; the threads it launched stay as ordinary chats and keep running.
-    func deleteAgent(_ id: String) async throws {
+    func deleteAgent(_ id: String, trashHome: Bool = false) async throws {
         let agent = try agent(id)
-        try await agentStore().delete(id, agent: agent)
+        guard deletingAgents.insert(id).inserted else { throw CancellationError() }
+        defer { deletingAgents.remove(id) }
+        let store = try agentStore()
+        try store.validateDeletion(agent, deletingHome: trashHome)
+        var moved: (home: URL, trash: URL)?
+        if trashHome {
+            _ = try AgentHome.deletionURL(agent: agent, locator: agentLocator)
+            await chat?.setAgentHomeDeleting(id, deleting: true)
+            if let intake = activeIntake, intake.source.agentID == id { await expireIntake(intake.threadID) }
+        }
+        do {
+            try store.validateDeletion(agent, deletingHome: trashHome)
+            if trashHome, let home = try AgentHome.deletionURL(agent: agent, locator: agentLocator) {
+                moved = try (home, trashAgentHome(home))
+            }
+            try await store.delete(id, agent: agent, deletingHome: trashHome)
+        } catch {
+            var failure = error
+            if let moved {
+                do {
+                    try FileManager.default.moveItem(at: moved.trash, to: moved.home)
+                } catch {
+                    failure = AgentInboxService.Failure(message: "\(L10n.agentHomeRestoreFailed)\n\(moved.trash.path)")
+                }
+            }
+            if trashHome { await chat?.setAgentHomeDeleting(id, deleting: false) }
+            throw failure
+        }
+        if trashHome { await chat?.setAgentHomeDeleting(id, deleting: false) }
         noticeCooldown.remove(id)
         if let threadID = agent.threadID {
-            try agentStore().interruptQueuedRuns(threadID: threadID)
             await chat?.retireBotThread(threadID)
         }
         // Closes an intake reading one of its sources, which are gone.
         await drainAlwaysOn()
-        // The home now contains the user's work as well as the agent's guidance; deletion retains its files.
         await chat?.publishStates()
     }
 }

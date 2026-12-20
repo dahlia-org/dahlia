@@ -80,29 +80,41 @@ package struct AgentDirectoryStore: Sendable {
         }
     }
 
-    package func delete(_ id: String, agent: AgentRecord) async throws {
+    private static let workers = """
+    WITH RECURSIVE workers(id) AS (
+        SELECT threadID FROM agent_tasks WHERE agentID=?1
+        UNION SELECT id FROM chat_threads WHERE ?2 AND parentThreadID IN (SELECT threadID FROM agents WHERE id=?1)
+        UNION SELECT t.id FROM chat_threads t JOIN workers w ON t.parentThreadID=w.id
+    )
+    """
+
+    func validateDeletion(_ agent: AgentRecord, deletingHome: Bool) throws {
+        try database.read { try Self.requireIdleWorkers(agent, deletingHome: deletingHome, in: $0) }
+    }
+
+    private static func requireIdleWorkers(_ agent: AgentRecord, deletingHome: Bool, in db: Database) throws {
+        guard deletingHome || agent.settings.workspaceScope != nil else { return }
+        if try Bool.fetchOne(db, sql: workers + """
+        SELECT EXISTS(SELECT 1 FROM chat_runs JOIN workers ON chat_runs.threadID=workers.id
+            WHERE status IN ('queued','running','waitingForUser'))
+        """, arguments: [agent.id, deletingHome]) == true {
+            throw AgentInboxService.Failure(message: L10n.agentWorkersBusy)
+        }
+    }
+
+    package func delete(_ id: String, agent: AgentRecord, deletingHome: Bool = false) async throws {
         try await database.write { db in
+            try Self.requireIdleWorkers(agent, deletingHome: deletingHome, in: db)
             // Task rows carry the worker's scope. Never detach queued or running work into a regular chat.
             if agent.settings.workspaceScope != nil {
-                let workers = """
-                WITH RECURSIVE workers(id) AS (
-                    SELECT threadID FROM agent_tasks WHERE agentID=?
-                    UNION SELECT t.id FROM chat_threads t JOIN workers w ON t.parentThreadID=w.id
-                )
-                """
-                if try Bool.fetchOne(db, sql: workers + """
-                SELECT EXISTS(SELECT 1 FROM chat_runs JOIN workers ON chat_runs.threadID=workers.id
-                    WHERE status IN ('queued','running','waitingForUser'))
-                """, arguments: [id]) == true {
-                    throw AgentInboxService.Failure(message: L10n.agentWorkersBusy)
-                }
                 // A result must not wake a former Task as an ordinary chat after its owner disappears.
                 try db.execute(
-                    sql: workers + " UPDATE chat_runs SET suppressAutomaticNotification=1 WHERE requestedByThreadID IN workers",
-                    arguments: [id]
+                    sql: Self.workers + " UPDATE chat_runs SET suppressAutomaticNotification=1 WHERE requestedByThreadID IN workers",
+                    arguments: [id, false]
                 )
             }
             if let threadID = agent.threadID {
+                try db.execute(sql: "UPDATE chat_runs SET status='interrupted' WHERE threadID=? AND status='queued'", arguments: [threadID])
                 // Keep requester ancestry for recording and approval rules; only result delivery stops.
                 try db.execute(
                     sql: "UPDATE chat_runs SET suppressAutomaticNotification=1 WHERE requestedByThreadID=?",
@@ -207,15 +219,6 @@ package struct AgentDirectoryStore: Sendable {
 
     package func run(id: UUID) throws -> ChatRunRecord? {
         try database.read { try ChatRunRecord.fetchOne($0, key: id) }
-    }
-
-    package func interruptQueuedRuns(threadID: String) throws {
-        try database.write { db in
-            try db.execute(sql: """
-            UPDATE chat_runs SET status = 'interrupted' WHERE status = 'queued'
-                AND threadID IN (SELECT id FROM chat_threads WHERE accountID = ?) AND threadID = ?
-            """, arguments: [AppAccount.key, threadID])
-        }
     }
 
 }

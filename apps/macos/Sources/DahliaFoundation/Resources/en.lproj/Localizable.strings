@@ -2283,7 +2283,10 @@
 "bots.deleteConfirmation" = "Delete “%@”?";
 "bots.workersBusy" = "Wait for queued and running tasks to finish or stop them before deleting this agent.";
 "bots.workerScope" = "Send work only to a task or helper launched by this agent.";
-"bots.deleteMessage" = "Its event sources, inbox and task records are removed. Its home folder, memory and work files are kept. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
+"bots.deleteMessage" = "Its event sources, inbox and task records are removed. The current conversation stays in the history, read-only. Threads it launched stay as ordinary chats.";
+"bots.trashHome" = "Also move the home folder to the Trash";
+"bots.trashHomeHelp" = "This includes its soul, memory and work files. Leave unchecked to keep the home folder and its files. Conversation history is kept in either case.";
+"bots.homeRestoreFailed" = "The agent could not be deleted and its home folder could not be restored. Its files remain at this location in the Trash.";
 "bots.emptyTitle" = "Your AI teammate";
 "bots.name" = "Name";
 "bots.soulPlaceholder" = "Who it is and what it does";

@@ -11,6 +11,8 @@ package actor AgentOrchestrator {
     package let mcpSettings: @Sendable () -> AgentMCPSettings
     private var persistence: AgentDirectoryStore?
     package let initializeAgentHome: @Sendable (URL, AgentRecord, String) async throws -> Void
+    let trashAgentHome: @Sendable (URL) throws -> URL
+    var deletingAgents: Set<String> = []
     package let waitForIntakeTimeout: @Sendable () async throws -> Void
     package var intakeTask: Task<Void, Never>?
     package var activeIntake: ActiveIntake?
@@ -25,7 +27,8 @@ package actor AgentOrchestrator {
         agentLocator: PiAgentDirectoryLocator,
         mcpSettings: @escaping @Sendable () -> AgentMCPSettings,
         initializeAgentHome: @escaping @Sendable (URL, AgentRecord, String) async throws -> Void,
-        waitForIntakeTimeout: @escaping @Sendable () async throws -> Void
+        waitForIntakeTimeout: @escaping @Sendable () async throws -> Void,
+        trashAgentHome: @escaping @Sendable (URL) throws -> URL = AgentHome.moveToTrash
     ) {
         self.initializeAgentHome = initializeAgentHome
         self.chat = chat
@@ -34,6 +37,7 @@ package actor AgentOrchestrator {
         self.agentLocator = agentLocator
         self.mcpSettings = mcpSettings
         self.waitForIntakeTimeout = waitForIntakeTimeout
+        self.trashAgentHome = trashAgentHome
     }
 
     package func configureHistory(_ store: AgentDirectoryStore) {
@@ -56,7 +60,7 @@ package actor AgentOrchestrator {
         guard !isStopped, runtime.isConfigured, !runtime.recordingActivity.current.isActive,
               try !inbox.isPaused() else { throw CancellationError() }
         if let source {
-            guard !source.connectionID.isEmpty,
+            guard !deletingAgents.contains(source.agentID), !source.connectionID.isEmpty,
                   mcpSettings().connectionID(for: source.server) == source.connectionID,
                   try inbox.source(source.id).map({ $0.enabled && $0.revision == source.revision }) == true
             else { throw CancellationError() }
@@ -140,7 +144,7 @@ package actor AgentOrchestrator {
         do {
             try await runtime.requireConfigured()
             // Puts each agent's home back when its files were changed outside Dahlia.
-            for agent in try await agentStore().all() {
+            for agent in try await agentStore().all() where !deletingAgents.contains(agent.id) {
                 do { _ = try botHome(agent) } catch { runtime.reportAgentError(error, source: "agentHome") }
             }
             let account = AppAccount.key
