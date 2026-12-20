@@ -1,15 +1,13 @@
 {
   "name": "dahlia-workspace",
   "private": true,
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "scripts": {
-    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
-    "check": "TURBO_TELEMETRY_DISABLED=1 turbo run check --concurrency=1"
-  },
-  "devDependencies": {
-    "turbo": "^2.11.4"
+    "setup": "bun install --cwd packages/ui --frozen-lockfile && bun install --cwd packages/pi-otel-exporter --frozen-lockfile && bun install --cwd packages/pi-session-slim --frozen-lockfile && bun install --cwd apps/desktop --frozen-lockfile",
+    "build": "bun run --cwd packages/ui documents:build && bun run --cwd packages/pi-otel-exporter build && bun run --cwd packages/pi-session-slim build",
+    "check": "bun run --cwd packages/ui check && bun run --cwd packages/pi-otel-exporter check && bun run --cwd packages/pi-session-slim check && bun run --cwd apps/macos/pi-extension-tests check && bun run --cwd apps/desktop check"
   }
 }

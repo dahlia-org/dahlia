@@ -17,7 +17,7 @@
     "./screens/*": "./src/screens/*.tsx"
   },
   "scripts": {
-    "check": "pnpm run documents:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "bun run documents:check && bun run lint && bun run typecheck && bun run test",
     "documents:build": "node scripts/document-assets.mjs",
     "documents:check": "node scripts/document-assets.mjs --check",
     "lint": "eslint .",

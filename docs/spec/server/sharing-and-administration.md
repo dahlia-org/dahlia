@@ -1,5 +1,7 @@
 # Workspace 共有と管理者
 
+> 廃止済みの Dahlia Server の記録。
+
 対象: Server / Private Web。2026-09-12 の [Organization所有・共同編集](../shared/organization-personal-workspaces.md) に従う。Personal Organization、本人用 Workspace、登録時の作成方針は [Org配下の本人用Workspace](../shared/organization-personal-workspaces.md) に従う。
 
 ## 共有境界

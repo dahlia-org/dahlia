@@ -1,4 +1,4 @@
-/// Generated from the Server validation contract. Run pnpm openapi:generate.
+/// Retained limits from the retired Server validation contract.
 package enum SyncValidationLimits {
     package static let fileOCRText = 32768
     package static let fileCaption = 1024

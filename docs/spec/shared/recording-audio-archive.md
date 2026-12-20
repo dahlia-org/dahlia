@@ -67,4 +67,4 @@ CAF の削除開始は `purgeRequestedAt` で判定する。削除時の整合�
 - 未確定: Server 再文字起こしの入力規則（完全な M4A 集合だけを入力とする）が、[アカウント別 Desktop 推論](account-scoped-desktop-inference.md) の置換後も有効か。
 - 未検証: 正解音声による認識品質評価（Apple Speech と Whisper の比較）は未実施。CAF 削除の実行条件からは外している。
 - 未検証: GUI での実機操作と、配置先での長時間アップロードは未確認。
-- 未検証: PostgreSQL 系のサーバーテスト（2026-09-07 の検証時に接続先未設定で未実行）。使い捨ての PostgreSQL を `TEST_DATABASE_URL` / `TEST_MIGRATION_DATABASE_URL` に設定して `apps/server` で `pnpm check` を再実行する必要がある。
+- 未検証: PostgreSQL 系のサーバーテスト（2026-09-07 の検証時に接続先未設定で未実行）。

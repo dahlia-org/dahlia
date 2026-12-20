@@ -1,5 +1,7 @@
 # Server の Remote MCP
 
+> 廃止済みの Dahlia Server の記録。
+
 採択: 2026-08-29〜09-01。
 
 ## Transport

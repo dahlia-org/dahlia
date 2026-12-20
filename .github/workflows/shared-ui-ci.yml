@@ -1,0 +1,46 @@
+name: Shared UI CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/shared-ui-ci.yml"
+      - "apps/macos/Sources/Dahlia/Resources/Documents/**"
+      - "apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"
+      - "apps/macos/Sources/DahliaFoundation/Resources/canvas-check.global.js"
+      - "packages/ui/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/shared-ui-ci.yml"
+      - "apps/macos/Sources/Dahlia/Resources/Documents/**"
+      - "apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"
+      - "apps/macos/Sources/DahliaFoundation/Resources/canvas-check.global.js"
+      - "packages/ui/**"
+
+concurrency:
+  group: shared-ui-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Shared UI and macOS assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+        env:
+          VITEST_MAX_WORKERS: 4

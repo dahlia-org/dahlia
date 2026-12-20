@@ -1,6 +1,6 @@
 # Server の canonical sync
 
-対象: Server・Private Web。Desktop（macOS アプリ）は同期しない（2026-11-23 にユーザーが承認して削除した。Desktop の同期は未リリースだった）。採択: 2026-09-02〜09-03。送信の優先度と Server のロック分割は 2026-09-30、更新単位のロックは 2026-10-02 にユーザーが承認した。API の詳細は [Server README](../../../apps/server/README.md)、ローカルの保存保証は [Architecture](../../../ARCHITECTURE.md) を参照する。
+対象: Server・Private Web。Desktop（macOS アプリ）は同期しない（2026-11-23 にユーザーが承認して削除した。Desktop の同期は未リリースだった）。採択: 2026-09-02〜09-03。送信の優先度と Server のロック分割は 2026-09-30、更新単位のロックは 2026-10-02 にユーザーが承認した。ローカルの保存保証は [Architecture](../../../ARCHITECTURE.md) を参照する。
 
 ## 正本とアカウント境界
 

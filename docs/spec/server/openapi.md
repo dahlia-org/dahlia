@@ -1,5 +1,7 @@
 # Server API 契約と生成クライアント
 
+> 廃止済みの Dahlia Server の記録。
+
 対象: Server・Desktop・Private Web。採択: 2026-09-09。
 
 リリース前の一括更新として、Dahlia 所有の HTTP API を `/api/v1` に揃え、旧パス・旧 DTO の互換層を置かない。Transaction は原子的な書き込み、冪等性、revision 競合、resolve の本文一致を担う。通常 CRUD は追加しない。録音・ローカル永続化・同期キュー・既存 migration の責務と保存形式は変えない。
@@ -14,7 +16,7 @@ File は JSON 予約、octet-stream の PUT、Transaction による公開の順�
 
 文字起こし chunk の staging は共有書き込み処理内で親 Meeting の所属と所有権を再確認する。同期取得後の親削除は、欠落した親を含む `409 revision_conflict` とする。Desktop は明示的な再適用で復旧する。
 
-`pnpm openapi:generate` は DB・認証情報なしで OpenAPI 3.1、Web の型と呼び出し関数、監査台帳を再生成する。同じ JSON を `/openapi.json` と npm package の `./openapi.json` で公開する。Web は openapi-typescript/openapi-fetch を使う。Desktop は Server API を使わない。
+`openapi:generate` は DB・認証情報なしで OpenAPI 3.1、Web の型と呼び出し関数、監査台帳を再生成する。同じ JSON を `/openapi.json` と npm package の `./openapi.json` で公開する。Web は openapi-typescript/openapi-fetch を使う。Desktop は Server API を使わない。
 
 生成物の nullable / date 再エンコードで hash や明示 null を変えないため、既存同期層では生成型による検証後も元の JSON bytes を保持する。
 

@@ -47,7 +47,7 @@ probabilities without text validated by the calling extension, become the JSON a
 `gen_ai.evaluation.explanation`.
 
 ```sh
-pnpm install        # this package is its own pnpm workspace
-pnpm build          # writes apps/macos/Sources/Dahlia/PiExtension/pi-otel-exporter
-pnpm check          # verifies that output is current and runs the tests (one loads the bundle in the `pi` on PATH)
+bun install --frozen-lockfile
+bun run build          # writes apps/macos/Sources/Dahlia/PiExtension/pi-otel-exporter
+bun run check          # verifies that output is current and runs the tests (one loads the bundle in the `pi` on PATH)
 ```

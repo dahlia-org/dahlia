@@ -39,54 +39,34 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      # No dependencies: Node runs the TypeScript sources and tests directly.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      # Use the same Node test runner as the bundled Pi packages.
       - name: Run tests
         working-directory: apps/macos/pi-extension-tests
         shell: bash
-        run: node --run test 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+        run: bun run check 2>&1 | tee "$RUNNER_TEMP/test-output.log"
       - name: Verify tests executed
         run: grep -Eq "^ℹ pass [1-9][0-9]*$" "$RUNNER_TEMP/test-output.log"
 
-  pi-otel-exporter:
-    name: pi-otel-exporter
+  pi-packages:
+    strategy:
+      matrix:
+        package: [pi-otel-exporter, pi-session-slim]
+    name: ${{ matrix.package }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: packages/pi-otel-exporter
+        working-directory: packages/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: package.json
-          run_install: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: packages/pi-otel-exporter/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      # Fails when the bundle committed to the app's PiExtension resources is stale, then runs the tests.
-      - run: pnpm check
-
-  pi-session-slim:
-    name: pi-session-slim
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: packages/pi-session-slim
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          package_json_file: package.json
-          run_install: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: packages/pi-session-slim/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      # Fails when the bundle committed to the app's PiExtension resources is stale, then runs upstream's tests.
-      - run: pnpm check
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun run check

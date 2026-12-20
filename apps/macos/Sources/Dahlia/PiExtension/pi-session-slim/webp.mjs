@@ -13,14 +13,14 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js
+// node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js
 var webp_enc_simd_exports = {};
 __export(webp_enc_simd_exports, {
   default: () => webp_enc_simd_default
 });
 var Module2, webp_enc_simd_default;
 var init_webp_enc_simd = __esm({
-  "node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js"() {
+  "node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js"() {
     Module2 = (() => {
       var _scriptDir = import.meta.url;
       return (function(Module4 = {}) {
@@ -1482,14 +1482,14 @@ var init_webp_enc_simd = __esm({
   }
 });
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/codec/enc/webp_enc.js
+// node_modules/@jsquash/webp/codec/enc/webp_enc.js
 var webp_enc_exports = {};
 __export(webp_enc_exports, {
   default: () => webp_enc_default
 });
 var Module3, webp_enc_default;
 var init_webp_enc = __esm({
-  "node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/codec/enc/webp_enc.js"() {
+  "node_modules/@jsquash/webp/codec/enc/webp_enc.js"() {
     Module3 = (() => {
       var _scriptDir = import.meta.url;
       return (function(Module4 = {}) {
@@ -2953,7 +2953,7 @@ var init_webp_enc = __esm({
 import { readFileSync } from "node:fs";
 import { isMainThread, parentPort } from "node:worker_threads";
 
-// node_modules/.pnpm/@jsquash+png@3.1.1/node_modules/@jsquash/png/codec/pkg/squoosh_png.js
+// node_modules/@jsquash/png/codec/pkg/squoosh_png.js
 var wasm;
 var heap = new Array(128).fill(void 0);
 heap.push(void 0, null, true, false);
@@ -3162,7 +3162,7 @@ if (isRunningInCloudFlareWorkers || isRunningInNode) {
   }
 }
 
-// node_modules/.pnpm/@jsquash+png@3.1.1/node_modules/@jsquash/png/decode.js
+// node_modules/@jsquash/png/decode.js
 var pngModule;
 async function init(moduleOrPath) {
   if (!pngModule) {
@@ -3186,7 +3186,7 @@ async function decode2(data, options = {}) {
 }
 var decode_default = decode2;
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/codec/dec/webp_dec.js
+// node_modules/@jsquash/webp/codec/dec/webp_dec.js
 var Module = (() => {
   var _scriptDir = import.meta.url;
   return (function(Module4 = {}) {
@@ -4545,7 +4545,7 @@ var Module = (() => {
 })();
 var webp_dec_default = Module;
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/utils.js
+// node_modules/@jsquash/webp/utils.js
 function initEmscriptenModule(moduleFactory, wasmModule, moduleOptionOverrides = {}) {
   let instantiateWasm;
   if (wasmModule) {
@@ -4563,7 +4563,7 @@ function initEmscriptenModule(moduleFactory, wasmModule, moduleOptionOverrides =
   });
 }
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/decode.js
+// node_modules/@jsquash/webp/decode.js
 var emscriptenModule;
 async function init2(module, moduleOptionOverrides) {
   let actualModule = module;
@@ -4584,7 +4584,7 @@ async function decode3(buffer) {
   return result;
 }
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/meta.js
+// node_modules/@jsquash/webp/meta.js
 var defaultOptions = {
   quality: 75,
   target_size: 0,
@@ -4615,10 +4615,10 @@ var defaultOptions = {
   use_sharp_yuv: 0
 };
 
-// node_modules/.pnpm/wasm-feature-detect@1.10.1/node_modules/wasm-feature-detect/dist/esm/index.js
+// node_modules/wasm-feature-detect/dist/esm/index.js
 var simd = async () => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
 
-// node_modules/.pnpm/@jsquash+webp@1.5.0/node_modules/@jsquash/webp/encode.js
+// node_modules/@jsquash/webp/encode.js
 var emscriptenModule2;
 async function init3(module, moduleOptionOverrides) {
   let actualModule = module;

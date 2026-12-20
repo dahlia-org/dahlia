@@ -18,7 +18,7 @@ tenet は個別の機能仕様ではなく、仕様を決めるときの判断�
 ## Positioning
 
 Dahlia は、会議の音声を取りこぼさずに記録し、その記録から必要な文脈を AI に組み立てさせる、
-個人の録音を中核とする macOS ネイティブアプリである。Server AccountではOrganizationのWorkspaceを複数人で利用できる。
+個人の録音を中核とする macOS ネイティブアプリである。
 
 - 主な利用者: 顧客との会議を継続的に持ち、発言と経緯を自分の判断材料にしたい個人
 - 中心となる仕事: 録る → 失わずに残す → 後から根拠付きで辿れる形にする → 整理・要約・分析は AI に任せる
@@ -40,7 +40,7 @@ GA は Swift 製の macOS アプリ（`apps/macos`）だけである。ほかは
 | 対象 | 段階 |
 | --- | --- |
 | macOS アプリ（`apps/macos`） | GA |
-| Dahlia Server と Private Web（`apps/server`、`packages/ui`） | アルファ |
+| Dahlia Server と Private Web | 廃止 |
 
 ## Tenets
 
@@ -104,8 +104,7 @@ GA は Swift 製の macOS アプリ（`apps/macos`）だけである。ほかは
 - 負荷に応じて集約、破棄、再生成してよいのは、再生成可能な UI projection だけである。音声フレーム、確定文字起こし、
   確定翻訳、録音 range は、UI の都合で破棄しない
   ([Failure and Overload Policy](ARCHITECTURE.md#failure-and-overload-policy))。
-- 録音音声は検証済みの immutable segment として保存する。Local Workspace は CAF を設定期間だけ保持し、Server Workspace は
-  アップロード用 M4A を確定するまで CAF を保全する ([確定手順](docs/spec/desktop/recording-storage.md#確定手順))。
+- 録音音声は検証済みの immutable segment として保存する。CAF を設定期間だけ保持する ([確定手順](docs/spec/desktop/recording-storage.md#確定手順))。
   データベースは schema generation 付きで backup と restore ができる ([Import と復元](docs/spec/desktop/database-backup.md#import-と復元))。
 - 新機能は録音クリティカルパスに同期依存を追加しない。
 
@@ -167,25 +166,18 @@ Dahlia の scope 外であり、妨げない。
 
 **設計上の判断**:
 
-- 既定の文字起こしはリアルタイムもバッチも Apple Speech の `SpeechTranscriber` が on-device で行う。Desktopで開始した再文字起こしもMacで行う。Webから明示的に開始した保存済み録音の処理だけは、[承認済みの仕様](docs/spec/shared/account-scoped-desktop-inference.md)に従いServerで処理する。WhisperKit はMacのバッチ自動言語判定で言語を選ぶためだけに使い、文字起こし自体は行わない。
+- 既定の文字起こしはリアルタイムもバッチも Apple Speech の `SpeechTranscriber` が on-device で行う。Desktopで開始した再文字起こしもMacで行う。WhisperKit はMacのバッチ自動言語判定で言語を選ぶためだけに使い、文字起こし自体は行わない。
 - Desktop の会議データと端末固有ファイルはローカルの SQLite と file system だけで完結する。Desktop は Dahlia Server と
   同期しない。データの同期はプロバイダーアカウントのストレージやデータベースを使う方式を検討しており、方式は未定である
   （2026-11-24 ユーザー承認）。新規バッチ録音は [音声保管契約](docs/spec/shared/recording-audio-archive.md) に従う。
-- Server と Web では、Server Workspace／Project は Server canonical record である
-  ([正本とアカウント境界](docs/spec/shared/sync.md#正本とアカウント境界))。Server WorkspaceはOrganizationが所有し、明示したuser / organization / teamのadmin・editor・viewer権限で共同利用する。Organization所属だけでは内容へのアクセスを与えない。信頼済みHeaderと確認済みGoogleメールはドメインごとの参加方式（招待のみ・承認制・自動参加）に従う。初回登録では一致するすべての自動参加組織へmemberとして参加し、既存ユーザーは本人操作で参加・申請する。共有メールドメインは対象外。Organizationの作成・削除はServer管理者に限定し、クラウド向けの明示設定時のみサインアップで通常Organizationを自動作成する。各Organizationへの参加時には本人用Workspaceを作成する
-  ([共有境界](docs/spec/server/sharing-and-administration.md#共有境界))。
-- Server の任意 Hybrid 検索は同期済み summary、OCR、AI caption と検索時の query 原文を設定済み embedding
-  provider へ送信できる。Dahlia Memory の保存メモリー本文と保存チャットの本文も、その検索のために同じ provider へ送信できる
-  ([検索のための送信範囲](docs/spec/server/dahlia-memory.md#検索のための送信範囲2026-11-03ユーザー承認済み))。Dahlia は query 原文を保存・ログ出力しない。
-  vector は再生成可能な projection とし、未設定、再構築中、障害時も全文検索へ縮退してローカルの中核機能を妨げない
-  ([Hybrid 検索](docs/spec/server/search.md#hybrid-検索))。
+- Dahlia Server と Private Web は廃止済み（2026-12-21 ユーザー承認）。
 - 外部依存は付加機能に閉じ込め、未設定または失敗時も中核が動作する degradation を設計に含める。
 - 認証やアカウント設定を中核機能の前提にしない。
 
 **許容する例外**: 疎結合な付加機能は外部依存を持ってよい。Google Calendar と EventKit の読み取り、内蔵 Pi による
 Apple カレンダーの予定の作成・変更・削除（2026-12-01 ユーザー承認）、Dahlia AI
 （内蔵 Pi と MCP）による Google Drive への書き出し、内蔵 Pi による要約生成、Sparkle の更新確認、Sentry の障害報告、TelemetryDeck の匿名利用計測、
-バッチ自動言語判定の初回モデル取得、Server と Web での明示的な権限による共同編集、Webから明示的に開始した保存済み録音のServer処理がこれにあたる。内蔵 Pi がプロバイダーアカウント（Databricks の Gateway）を使う場合も
+バッチ自動言語判定の初回モデル取得がこれにあたる。内蔵 Pi がプロバイダーアカウント（Databricks の Gateway）を使う場合も
 同じ境界に置き、いずれも中核の前提条件にしない（2026-11-24 ユーザー承認）。
 
 **誤読しやすい点**: 「スタンドアローン」は「オフライン専用」ではない。外部機能を持つこと自体は否定せず、
