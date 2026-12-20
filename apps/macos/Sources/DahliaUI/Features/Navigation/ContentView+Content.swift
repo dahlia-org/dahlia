@@ -230,16 +230,7 @@ package extension ContentView {
                 if botPanel.draft != nil { DahliaBotSourceEditor(model: botPanel) }
             }
             .agentEditor(model: agents) { openBotThread($0) }
-            .confirmationDialog(
-                L10n.agentDeleteConfirmation(agents.pendingDeletion?.name ?? ""),
-                isPresented: Binding(get: { agents.pendingDeletion != nil }, set: { if !$0 { agents.pendingDeletion = nil } }),
-                // The dialog clears `pendingDeletion` as it closes, before the button's task runs; the agent comes from here.
-                presenting: agents.pendingDeletion
-            ) { agent in
-                Button(L10n.delete, role: .destructive) { Task { await agents.delete(agent) } }
-            } message: { _ in
-                Text(L10n.agentDeleteMessage)
-            }
+            .agentDeletionConfirmation(model: agents)
             .screenshotOverlayPresentation(
                 presentation: $expandedScreenshot,
                 store: viewModel.screenshotCapture,

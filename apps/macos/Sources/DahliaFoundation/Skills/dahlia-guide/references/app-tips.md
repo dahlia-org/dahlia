@@ -406,6 +406,15 @@ when you resume a task yourself. A resumed task cannot launch an independent cha
 and active worker runs before deleting the agent. Deletion stops automatic result notifications to those tasks.
 Afterwards those task threads use ordinary chat settings.
 
+Delete Agent / エージェントを削除… in the sidebar menu or agent settings opens the same confirmation.
+Also move the home folder to the Trash / ホームフォルダもゴミ箱に移す is unchecked each time. Leave it unchecked
+to keep the agent's soul, memory and work files; recreating an agent then uses a different folder, with a numeric
+suffix when needed. Check it to move the entire home to the macOS Trash, making the folder name available again.
+Finish or stop worker runs before moving their home. If the move fails, the agent stays and the dialog shows an error.
+If database deletion fails after the move, Dahlia restores the home; a failed restore reports its location in the Trash.
+Conversation history stays in either case. Files exported outside the home are unaffected. Restore files through Finder;
+restoring the home does not restore the deleted agent or its event sources and task records.
+
 
 Hover over or click Chat or the current view name after the agent name in the top-left breadcrumb to switch between Chat and registered views.
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.

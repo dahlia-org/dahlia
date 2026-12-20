@@ -305,6 +305,9 @@ public extension L10n {
     }
 
     static var agentDeleteMessage: String { String(localized: "bots.deleteMessage", bundle: bundle) }
+    static var agentTrashHome: String { String(localized: "bots.trashHome", bundle: bundle) }
+    static var agentTrashHomeHelp: String { String(localized: "bots.trashHomeHelp", bundle: bundle) }
+    static var agentHomeRestoreFailed: String { String(localized: "bots.homeRestoreFailed", bundle: bundle) }
     static var agentEmptyTitle: String { String(localized: "bots.emptyTitle", bundle: bundle) }
     static var agentName: String { String(localized: "bots.name", bundle: bundle) }
     static var agentSoulPlaceholder: String { String(localized: "bots.soulPlaceholder", bundle: bundle) }

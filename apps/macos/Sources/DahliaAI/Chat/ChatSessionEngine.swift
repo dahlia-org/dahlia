@@ -246,6 +246,7 @@ package actor ChatSessionEngine: ChatServicing {
     package let runtime: PiRuntimeService
     let workingDirectory: PiWorkingDirectory
     package let agentLocator: PiAgentDirectoryLocator
+    var deletingAgentHomes: Set<String> = []
     package let initializeAgentHome: @Sendable (URL, AgentRecord, String) async throws -> Void
     package let mcpExecutableURL: URL?
     let reviewModel: @Sendable () -> String

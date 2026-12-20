@@ -24,6 +24,7 @@ package protocol AgentChatRuntime: AnyObject, Sendable {
     func publishStates() async
     func scheduleRuns(accountID: String) async
     func retireBotThread(_ threadID: String) async
+    func setAgentHomeDeleting(_ agentID: String, deleting: Bool) async
     func performIntake(
         _ run: ChatRunRecord,
         inputs: [AgentInput],

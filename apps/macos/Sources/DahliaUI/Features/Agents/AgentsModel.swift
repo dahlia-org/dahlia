@@ -251,14 +251,14 @@ package final class AgentsModel {
         return (persisted ?? agent, updateError)
     }
 
-    package func delete(_ agent: AgentRecord) async {
+    package func delete(_ agent: AgentRecord, trashHome: Bool = false) async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        pendingDeletion = nil
+        error = nil
         do {
-            try await service.orchestrator.deleteAgent(agent.id)
-            error = nil
+            try await service.orchestrator.deleteAgent(agent.id, trashHome: trashHome)
+            pendingDeletion = nil
         } catch { self.error = error.localizedDescription }
         await refresh()
     }
