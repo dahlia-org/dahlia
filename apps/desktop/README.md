@@ -1,6 +1,6 @@
 # Dahlia Bun（macOS 試作版）
 
-macOS 26 以降、Swift 6.2 以降のツールチェーン、Bun を使います。リポジトリのルートから実行します。
+macOS 26 以降、Swift 6.2 以降のツールチェーン、Bun、Node.js を使います。pnpm のインストールは不要です。リポジトリのルートから実行します。
 
 ```sh
 cd apps/desktop
@@ -51,6 +51,8 @@ main → storage → contract
 - SwiftPM の `MeetingAudio` は AVAudioEngine、Core Audio Process Tap、Apple Speech を扱います。画像の取得は独立した macOS の `screencapture` プロセスで行います。
 
 ## 検証
+
+Electrobun CI は、試作版と共通 UI の変更時に Linux（Bun 1.4.5、Node.js 24）で依存を固定してインストールし、`bun run check` と `bun run vite build` を実行します。Swift とアプリ全体の検証は macOS で行います。
 
 - `bun run check` はアプリの型検査、依存方向の検査、代替入力を使う Bun テストを実行します。外部 SDK 内部の型診断は除外しています。
 - `swift test` で合成音声の保存と開始時刻を確認します。

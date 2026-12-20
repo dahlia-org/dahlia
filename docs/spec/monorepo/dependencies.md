@@ -4,11 +4,13 @@
 
 ## 決定
 
-TypeScript は root の pnpm workspace（`apps/server`、`apps/macos/pi-extension-tests`、`packages/ui`）で管理する。pnpm version、lockfile、依存の build allowlist と override は root の `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml` が所有する。root の `build` と `check` は Turborepo（`turbo.json`）で各 package の同名 script を実行する。`build` は `dist/**` を cache し、依存先 package のソース変更でも cache を無効にするため transit task に依存させる。`check` は検証結果を再生しないよう cache しない。既存 script の環境変数を変えないよう `envMode: loose` とし、外部送信を避けるため root script で Turborepo の telemetry を無効にする。各 package は自身の依存を宣言し、版の追加・更新はユーザー承認を要する。macOS は SwiftPM を維持し、`apps/site` は workspace に含めない。
+TypeScript は原則として root の pnpm workspace（`apps/server`、`apps/macos/pi-extension-tests`、`packages/ui`）で管理する。pnpm version、lockfile、依存の build allowlist と override は root の `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml` が所有する。root の `build` と `check` は Turborepo（`turbo.json`）で各 package の同名 script を実行する。`build` は `dist/**` を cache し、依存先 package のソース変更でも cache を無効にするため transit task に依存させる。`check` は検証結果を再生しないよう cache しない。既存 script の環境変数を変えないよう `envMode: loose` とし、外部送信を避けるため root script で Turborepo の telemetry を無効にする。各 package は自身の依存を宣言し、版の追加・更新はユーザー承認を要する。macOS は SwiftPM を維持し、`apps/site` は workspace に含めない。
+
+Electrobun 試作版（`apps/desktop`）は例外として Bun 単独で開発・検証する。依存と lockfile は同ディレクトリの `package.json` と `bun.lock` で管理する。試作版または共通 UI（`packages/ui`）の変更時は、専用の Electrobun CI が Linux で `bun install --frozen-lockfile`、`bun run check`、`bun run vite build` を実行する。録音ヘルパーとアプリのビルドは [macOS での検証手順](../../../apps/desktop/README.md) に従う。
 
 `@dahlia-ai/ui`（`packages/ui`、非公開）は browser で実行するコードの正本とする。汎用 UI 部品（`components`）、レイアウト（`layout`）、スタイルと utility（`styles.css`、`lib`）、Dahlia 固有の画面（`screens`）、起動とルーティング（`App.tsx`、`app`）、OpenAPI 生成クライアントと live-data・SSE・transaction 処理（`api`）、Documents の runtime 非依存コアとエディタ（`documents`）、Server と共用する browser-safe な wire model（`model`: TypeID、Object URL、Appearance、生成設定、Gateway の model 一覧など）を同じ package 内で分ける。必要性が生じるまで package を追加分割しない。
 
-依存方向は Server → UI の一方向とする。UI は Server・Desktop の実行部分、DB、秘密情報、Node 専用モジュールを import しない。Server は UI を `workspace:*` の devDependency として SPA、`./client` library、runtime と型宣言へ同梱し、公開 package に UI への依存を残さない。`@dahlia-ai/server/client` は UI の明示した公開 export を互換のまま再 export する。
+Server と Electrobun 試作版から共通 UI への依存は一方向とする。UI は Server・Desktop の実行部分、DB、秘密情報、Node 専用モジュールを import しない。Server は UI を `workspace:*` の devDependency として SPA、`./client` library、runtime と型宣言へ同梱し、公開 package に UI への依存を残さない。`@dahlia-ai/server/client` は UI の明示した公開 export を互換のまま再 export する。
 
 ## 契約と生成物
 

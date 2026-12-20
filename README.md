@@ -207,7 +207,8 @@ remediation plan, and UI responsiveness policy. The current contract of each the
 See [Calendar event persistence schema](docs/calendar-event-schema.md) for the UID/RECURRENCE-ID key, source mapping,
 and Meeting cardinality contract.
 
-TypeScript packages share the root pnpm workspace (`apps/server`, `apps/macos/pi-extension-tests`, `packages/ui`); run `pnpm install` once from the
+The [Electrobun prototype](apps/desktop/README.md) uses Bun and its own CI checks.
+The following packages share the root pnpm workspace (`apps/server`, `apps/macos/pi-extension-tests`, `packages/ui`); run `pnpm install` once from the
 repository root. Run `cd apps/server && pnpm dev` for Dahlia Server, `cd apps/site && pnpm dev` for the public site,
 and `pnpm check` from the root for Server, shared UI, and Pi extension validation. Dahlia Server
 uses `apps/server/.env.local` and defaults to `DAHLIA_DATABASE_TYPE=sqlite` with

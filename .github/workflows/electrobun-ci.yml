@@ -1,0 +1,41 @@
+name: Electrobun CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/electrobun-ci.yml"
+      - "apps/desktop/**"
+      - "packages/ui/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/electrobun-ci.yml"
+      - "apps/desktop/**"
+      - "packages/ui/**"
+
+concurrency:
+  group: electrobun-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Electrobun TypeScript and WebView
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run vite build
