@@ -126,7 +126,7 @@ import DahliaStorage
         @Test @MainActor
         func failedHomeDeletionKeepsConfirmationOpen() async throws {
             let db = try await Task.detached { try AppDatabaseManager(path: ":memory:").dbQueue }.value
-            let fixture = try await Task.detached { try fixture(db: db, provider: AppAccount.key, calls: [:]) }.value
+            let fixture = try await Task.detached { try self.fixture(db: db, provider: AppAccount.key, calls: [:]) }.value
             defer { cleanUp(fixture) }
             let agent = fixture.agent
             let thread = try await fixture.service.botThread(agent.id)
