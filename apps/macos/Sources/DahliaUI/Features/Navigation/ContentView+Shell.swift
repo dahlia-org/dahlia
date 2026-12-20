@@ -19,9 +19,6 @@ package extension ContentView {
             .task(id: appDatabase.map(ObjectIdentifier.init)) {
                 if let threads = appDatabase?.chatThreads { await chatCoordinator.observeSettledThreads(in: threads) }
             }
-            .task(id: botPanel.inboxObservationID) {
-                if let inbox = appDatabase?.agentInbox { await botPanel.observeInbox(in: inbox) }
-            }
             .task(id: botPanel.agentID) {
                 if let inbox = appDatabase?.agentInbox { await botPanel.observeTasks(in: inbox) }
             }
@@ -116,7 +113,7 @@ package extension ContentView {
                 case .meetings:
                     recordShownMeetingsLocation()
                     syncChatContext()
-                case .chat:
+                case .chat, .inbox:
                     break
                 }
             }

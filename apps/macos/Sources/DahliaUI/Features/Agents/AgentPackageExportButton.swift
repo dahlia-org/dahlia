@@ -12,18 +12,22 @@ struct AgentPackageExportButton: View {
     @State private var isBusy = false
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Button(L10n.agentPackageExport, systemImage: "square.and.arrow.up") {
-                isBusy = true
-                Task {
-                    defer { isBusy = false }
-                    do { snapshot = try await service.exportAgentPackage(agent.id)
-                        error = nil
-                    } catch { self.error = error.localizedDescription }
-                }
+        Button(L10n.agentPackageExport, systemImage: "square.and.arrow.up") {
+            isBusy = true
+            Task {
+                defer { isBusy = false }
+                do { snapshot = try await service.exportAgentPackage(agent.id)
+                    error = nil
+                } catch { self.error = error.localizedDescription }
             }
-            .disabled(isBusy)
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.dahlia(.borderless))
+        .dahliaHoverHelp(label: L10n.agentPackageExport)
+        .accessibilityLabel(L10n.agentPackageExport)
+        .disabled(isBusy)
+        .popover(isPresented: Binding(get: { error != nil && snapshot == nil }, set: { if !$0 { error = nil } })) {
+            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled).padding().frame(maxWidth: 320) }
         }
         .dahliaModal {
             if let snapshot {

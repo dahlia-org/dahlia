@@ -7,6 +7,117 @@ import DahliaFoundation
     @MainActor
     struct MainWindowNavigationTests {
         @Test
+        func pendingNavigationSurvivesChatDraftBinding() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let sessionID = ChatSessionID()
+            navigation.resetNavigationHistory(to: .chatDraft(accountID: "local", sessionID: sessionID))
+            let generation = navigation.navigationGeneration
+            let gate = NavigationValidationGate()
+            let lookup = Task {
+                await gate.wait()
+                return navigation.navigationGeneration == generation
+            }
+
+            navigation.bindChatThread(accountID: "local", threadID: "saved", sessionID: sessionID)
+            navigation.bindCurrentChatThread(accountID: "local", threadID: "saved", sessionID: sessionID)
+            await gate.release()
+
+            #expect(await lookup.value)
+            #expect(navigation.currentLocation == .chatThread(accountID: "local", threadID: "saved"))
+            #expect(!navigation.canGoBack)
+        }
+
+        @Test
+        func chatBindingDoesNotCancelAnAcceptedHistoryNavigation() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let sessionID = ChatSessionID()
+            navigation.resetNavigationHistory(to: .inbox)
+            navigation.recordNavigation(to: .chatDraft(accountID: "local", sessionID: sessionID))
+
+            await navigation.goBack(validatingWith: { _ in
+                navigation.bindCurrentChatThread(accountID: "local", threadID: "saved", sessionID: sessionID)
+                #expect(navigation.isNavigatingHistory)
+                return true
+            }, restoringWith: { _ in })
+
+            #expect(navigation.currentLocation == .inbox)
+            #expect(!navigation.isNavigatingHistory)
+        }
+
+        @Test
+        func draftEditsAndMaterializationPreserveNavigationIntent() {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            var draft = DraftMeeting(id: .v7(), title: "Planning")
+            navigation.resetNavigationHistory(to: .meetingDraft(draft, noteText: ""))
+            let generation = navigation.navigationGeneration
+
+            draft.title = "Updated planning"
+            navigation.updateDraftNavigation(draft, noteText: "Notes")
+            navigation.replaceDraftNavigation(draftID: draft.id, with: .v7())
+
+            #expect(navigation.navigationGeneration == generation)
+            navigation.resetNavigationHistory(to: .chat)
+            let chatGeneration = navigation.navigationGeneration
+            navigation.bindCurrentChatThread(accountID: "local", threadID: "saved")
+            navigation.bindCurrentChatThread(accountID: "local", threadID: "saved")
+            #expect(navigation.navigationGeneration == chatGeneration)
+        }
+
+        @Test(arguments: [MainWindowLocation.inbox, .projects, .meeting(.v7()), .chatThread(accountID: "local", threadID: "other")])
+        func returningToOriginDoesNotRevivePendingNavigation(_ destination: MainWindowLocation) async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let origin = MainWindowLocation.chatThread(accountID: "local", threadID: "origin")
+            navigation.resetNavigationHistory(to: origin)
+            let generation = navigation.navigationGeneration
+            let gate = NavigationValidationGate()
+            let lookup = Task {
+                await gate.wait()
+                return navigation.navigationGeneration == generation
+            }
+
+            navigation.recordNavigation(to: destination)
+            navigation.recordNavigation(to: origin)
+            await gate.release()
+
+            #expect(!(await lookup.value))
+            #expect(navigation.currentLocation == origin)
+        }
+
+        @Test
+        func sectionChangesInvalidatePendingNavigationBeforeHistoryCatchesUp() {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.resetNavigationHistory(to: .chat)
+            let generation = navigation.navigationGeneration
+            navigation.showMeetings()
+            #expect(navigation.navigationGeneration != generation)
+            let meetingsGeneration = navigation.navigationGeneration
+            navigation.showProjects()
+            #expect(navigation.navigationGeneration != meetingsGeneration)
+            let projectsGeneration = navigation.navigationGeneration
+            navigation.showProjects()
+            #expect(navigation.navigationGeneration == projectsGeneration)
+            navigation.recordNavigation(to: .chat)
+            #expect(navigation.navigationGeneration != projectsGeneration)
+        }
+
+        @Test
+        func historyTraversalInvalidatesPendingNavigationButSameLocationObservationDoesNot() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.recordNavigation(to: .inbox)
+            let generation = navigation.navigationGeneration
+            navigation.recordNavigation(to: .inbox)
+            #expect(navigation.navigationGeneration == generation)
+            await navigateBack(navigation)
+            #expect(navigation.navigationGeneration != generation)
+            let backGeneration = navigation.navigationGeneration
+            await navigateForward(navigation)
+            #expect(navigation.navigationGeneration != backGeneration)
+            let forwardGeneration = navigation.navigationGeneration
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.navigationGeneration != forwardGeneration)
+        }
+
+        @Test
         func developmentLaunchOpensTheSavedSettingsCategoryOnlyWhenRequested() throws {
             let suiteName = "MainWindowNavigationTests-\(UUID.v7())"
             let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -31,6 +142,24 @@ import DahliaFoundation
                 #endif
                 #expect(navigation.settingsCategory == .calendar)
             }
+        }
+
+        @Test func bindingDraftRewritesBackAndForwardEntriesAndSurvivesWorkspaceSwitch() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            let id = ChatSessionID()
+            let draft = MainWindowLocation.chatDraft(accountID: "local", sessionID: id)
+            let thread = MainWindowLocation.chatThread(accountID: "local", threadID: "started")
+            navigation.recordNavigation(to: draft)
+            navigation.recordNavigation(to: .projects)
+            navigation.recordNavigation(to: draft)
+            navigation.bindCurrentChatThread(accountID: "local", threadID: "started", sessionID: id)
+            #expect(navigation.currentLocation == thread)
+            #expect(!navigation.backHistory.contains(draft))
+            await navigation.goBack(validatingWith: { _ in true }, restoringWith: { _ in })
+            #expect(navigation.forwardHistory == [thread])
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.backHistory == [thread])
+            #expect(navigation.forwardHistory == [thread])
         }
 
         @Test
@@ -86,6 +215,25 @@ import DahliaFoundation
             await navigateForward(navigation)
             #expect(navigation.currentLocation == .projects)
             #expect(navigation.section == .projects)
+        }
+
+        @Test
+        func inboxSurvivesWorkspaceChangesAndRestoresThroughHistory() async {
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            navigation.recordNavigation(to: .inbox)
+            #expect(navigation.section == .inbox)
+            #expect(navigation.currentLocation.isWorkspaceIndependent)
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.currentLocation == .inbox)
+            let thread = MainWindowLocation.chatThread(accountID: "local", threadID: "agent-thread")
+            navigation.recordNavigation(to: thread)
+            await navigateBack(navigation)
+            #expect(navigation.currentLocation == .inbox && navigation.section == .inbox)
+            await navigateForward(navigation)
+            #expect(navigation.currentLocation == thread)
+            navigation.showMeetings()
+            navigation.changeWorkspace(to: .v7())
+            #expect(navigation.currentLocation == .upcomingSchedule)
         }
 
         @Test

@@ -36,8 +36,10 @@ struct ChatWebSurface: NSViewRepresentable {
     var baseSize: CGFloat = DahliaTypography.defaultBaseSize
     var maxWidth: CGFloat?
     var language: String?
+    var linkBaseURL: URL?
     /// File previews open at the first heading instead of following the latest message.
     var scrollToTopOnReset = false
+    var onOpenLink: ((URL) -> Bool)?
     var onAction: @MainActor (Action) -> Void = { _ in }
     /// The content of a popover the page asks for; nil shows nothing.
     var popover: @MainActor (Popover) -> AnyView? = { _ in nil }
@@ -45,7 +47,9 @@ struct ChatWebSurface: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     func makeNSView(context: Context) -> WKWebView {
-        context.coordinator.openURL = { [windowOpener] url in
+        let owner = context.coordinator
+        owner.openURL = { [weak owner, windowOpener] url in
+            if owner?.parent.onOpenLink?(url) == true { return }
             if !windowOpener.handle(url) { NSWorkspace.shared.open(url) }
         }
         let configuration = context.coordinator.host.configuration(handler: context.coordinator)
@@ -83,7 +87,7 @@ struct ChatWebSurface: NSViewRepresentable {
         guard let url else { return .cancel }
         if isMainFrame, url.isFileURL, !isLinkClick { return .allow }
         guard isLinkClick else { return .cancel }
-        if MeetingCanvasLink.meetingID(from: url) != nil { return .open(url) }
+        if AgentLink(url) != nil || MeetingCanvasLink.meetingID(from: url) != nil { return .open(url) }
         return ["http", "https", "mailto"].contains(url.scheme?.lowercased()) ? .open(url) : .cancel
     }
 
@@ -118,6 +122,7 @@ struct ChatWebSurface: NSViewRepresentable {
             let maxWidth: CGFloat?
             let language: String
             let locale: String
+            let linkBaseURL: URL?
         }
 
         init(parent: ChatWebSurface) {
@@ -146,7 +151,7 @@ struct ChatWebSurface: NSViewRepresentable {
         private func send() {
             guard isReady, inFlight == nil, let view else { return }
             let parent = parent
-            let reset = needsReset || sentContentID != parent.contentID
+            let reset = needsReset || sentContentID != parent.contentID || sentSettings?.linkBaseURL != parent.linkBaseURL
             if reset {
                 sentRows.removeAll()
                 sentOrder.removeAll()
@@ -157,7 +162,8 @@ struct ChatWebSurface: NSViewRepresentable {
                 baseSize: parent.baseSize,
                 maxWidth: parent.maxWidth,
                 language: parent.language ?? L10n.languageCode,
-                locale: Locale.current.identifier(.bcp47)
+                locale: Locale.current.identifier(.bcp47),
+                linkBaseURL: parent.linkBaseURL
             )
             guard reset || !changed.isEmpty || order != sentOrder || settings != sentSettings else {
                 changedAt = nil
@@ -176,6 +182,7 @@ struct ChatWebSurface: NSViewRepresentable {
                 "maxWidth": settings.maxWidth.map { $0.isFinite ? "\($0)px" : "none" } ?? "none",
                 "locale": settings.locale,
                 "language": settings.language,
+                "linkBaseURL": settings.linkBaseURL?.absoluteString ?? "",
                 "strings": [
                     "copy": L10n.copyChatMessage,
                     "copied": L10n.copied,

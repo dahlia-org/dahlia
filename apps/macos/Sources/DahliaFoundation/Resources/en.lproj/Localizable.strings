@@ -870,7 +870,7 @@
 "help.howItWorks.agents.workThreadCaption" = "Research, write, build";
 "help.howItWorks.agents.routingBody" = "The agent's own thread only reads the inbox, talks with you, and routes work. Real work such as research or writing runs as a task in a separate chat thread, and its result returns to the agent when it ends. You can open a task's thread from history to see its progress.";
 "help.howItWorks.agents.tasksBody" = "A task is done when the agent checks the result and finishes it, or when you press Mark Done in the panel. A task that is no longer needed is dismissed. A finished task becomes active again if the agent continues it in the same thread.";
-"help.howItWorks.agents.confirmationBody" = "When the agent needs your decision, it leaves a question, report, or suggestion under Waiting for You on the panel's Inbox tab. Your reply returns to the inbox as an event, and the agent decides what to do next.";
+"help.howItWorks.agents.confirmationBody" = "When an agent needs your attention, it sends a question, report, or suggestion to Inbox at the top of the Chat sidebar. The page collects notifications from all agents and shows each sender’s avatar beside its notification badge. Hover over the avatar to see the name. Your response returns to that agent as an event so it can decide what to do next.";
 "help.howItWorks.agents.note" = "If you turn on meeting start or end events, the agent processes them after recording. Agent data stays on your Mac and is not synced or backed up.";
 "help.howItWorks.mcp.lead" = "Dahlia MCP lets AI apps such as Claude Code and Codex read the meetings saved in Dahlia on this Mac. The bundled dahlia-mcp runs on your Mac and connects those apps to Dahlia's data.";
 "help.howItWorks.mcp.clients" = "AI apps";
@@ -2462,30 +2462,23 @@
 "bots.views.edit" = "Edit view";
 "bots.views.name" = "Display name";
 "bots.views.intro" = "Register a page you can switch to from chat. Saving does not create files.";
-"bots.views.htmlHint" = "Enter an HTML path relative to the folder below, such as reports/index.html. JavaScript is disabled.";
-"bots.views.workHint" = "Enter an HTML path relative to work/ in the agent’s home, such as Accounts/dashboard.html.";
-"bots.views.appHint" = "Enter a Node.js project folder under the directory below, such as dashboard. The preview path must start with /.";
-"bots.views.folder" = "Project folder";
+"bots.views.htmlHint" = "Enter a path from the agent’s home, such as work/Accounts/dashboard.html or views/index.html. HTML and Markdown need no command. For an app, use a views/ project folder and enter its start command.";
 "bots.views.remove" = "Remove view";
 "bots.views.dashboard" = "Dashboard";
 "bots.views.invalid" = "Check the view definition, file path and permissions. Reload before editing again.";
 "bots.views.new" = "Add view";
-"bots.views.app" = "Local app";
-"bots.views.html" = "Agent HTML";
-"bots.views.work" = "Work HTML";
-"bots.views.path" = "HTML file";
-"bots.views.command" = "Start command";
+"bots.views.path" = "File or project path";
+"bots.views.command" = "Start command (local apps only)";
 "bots.views.preview" = "Preview path";
 "bots.views.launch" = "Review and start";
 "bots.views.approve" = "Allow once and start";
 "bots.views.warning" = "Only run code you trust. This starts the command on a temporary copy of this folder, including dependencies. Changes require a restart.";
 "bots.views.logs" = "Logs";
 "bots.views.restart" = "Restart";
-"bots.views.wait" = "Waiting for HTML. The view will refresh when the file is ready.";
+"bots.views.wait" = "Waiting for the file. The view will refresh when it is ready.";
 "bots.views.home" = "First page";
 "bots.views.failed" = "Unable to start the local app. Check Node.js, the project and the logs.";
 "bots.views.reload" = "Reload views";
-"bots.views.kind" = "View type";
 "bots.notes.invalid" = "Keep # MEMORY.md and the three headings in order. Limit the file to 8,000 characters.";
 "bots.notes.conflict" = "MEMORY.md changed. Copy your edits, cancel and reopen before saving.";
 
@@ -2497,7 +2490,7 @@
 "agents.package.optional" = "Optional";
 "agents.package.unbound" = "Not configured";
 "agents.package.builtin" = "Uses Dahlia settings";
-"agents.package.connectionHint" = "Select an existing connection. Authentication and tool permissions are checked when used. Event sources are created paused.";
+"agents.package.connectionHint" = "Uses connections enabled in Settings > Agent > Connectors. Configure automatic intake under Event Sources.";
 "agents.package.webHint" = "Requires the Web Search plugin and permission in Settings.";
 "agents.package.contents" = "Package contents";
 "agents.package.importHint" = "Schedules and event sources will be paused. Review the instructions and files before creating this agent.";
@@ -2514,3 +2507,8 @@
 "agents.package.schedule.every" = "Every %@";
 "agents.package.schedule.at" = "%1$@ at %2$@";
 "agents.package.schedule.weekly" = "Every %@";
+
+"bots.inboxDescription" = "Questions, suggestions, and reports from all your agents.";
+"bots.inboxEmptyTitle" = "You’re all caught up";
+
+"chat.unsentDraft" = "Unsent draft";

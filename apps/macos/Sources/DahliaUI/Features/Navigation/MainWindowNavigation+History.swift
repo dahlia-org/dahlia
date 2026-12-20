@@ -12,22 +12,36 @@ package extension MainWindowNavigation {
         hasInitializedNavigationHistory = true
         cancelHistoryNavigation()
         guard currentLocation != location else {
+            if section != location.section { navigationGeneration += 1 }
             section = location.section
             return
         }
+        navigationGeneration += 1
         appendToHistory(&backHistory, location: currentLocation)
         currentLocation = location
         forwardHistory = []
         section = location.section
     }
 
+    /// Every session publishes its durable identity, including while another screen is shown.
+    func bindChatThread(accountID: String, threadID: String, sessionID: ChatSessionID) {
+        let draft = MainWindowLocation.chatDraft(accountID: accountID, sessionID: sessionID)
+        let location = MainWindowLocation.chatThread(accountID: accountID, threadID: threadID)
+        if currentLocation == draft { currentLocation = location }
+        backHistory = backHistory.map { $0 == draft ? location : $0 }
+        forwardHistory = forwardHistory.map { $0 == draft ? location : $0 }
+        collapseRepeatedHistory()
+    }
+
     /// A newly started conversation gains its durable ID without adding an empty-chat history entry.
-    func bindCurrentChatThread(accountID: String, threadID: String) {
+    func bindCurrentChatThread(accountID: String, threadID: String, sessionID: ChatSessionID? = nil) {
         guard section == .chat else { return }
+        if let sessionID { bindChatThread(accountID: accountID, threadID: threadID, sessionID: sessionID) }
         let location = MainWindowLocation.chatThread(accountID: accountID, threadID: threadID)
         if currentLocation == .chat {
             currentLocation = location
-        } else {
+            collapseRepeatedHistory()
+        } else if currentLocation != location {
             recordNavigation(to: location)
         }
     }
@@ -87,7 +101,7 @@ package extension MainWindowNavigation {
 
     /// The conversations shown and in the history stay; the locations of the previous Workspace leave the history.
     func changeWorkspace(to _: UUID?) {
-        let location: MainWindowLocation = if section == .chat, currentLocation.isWorkspaceIndependent {
+        let location: MainWindowLocation = if section == .chat || section == .inbox, currentLocation.isWorkspaceIndependent {
             currentLocation
         } else if section == .projects {
             .projects

@@ -13,8 +13,9 @@ Each setting's ID, values, default, and whether AI chat may change it are in `se
 display, calendar-filter, meeting-link, summary-style, model, and language settings, after the chat's approval; it
 leaves recording, retention, data destinations, permissions, connectors, and secrets to the user.
 Opening an agent’s settings from chat brings its thread back to the main window if detached, preserving drafts
-and active replies, and selects Settings in its right panel. If the displaced main chat has unfinished composer
-work, preparing attachments, queued input, or an active reply, Dahlia keeps it in another window. Reopening a chat
+and active replies, and selects Settings in its right panel. Switching agents or chats keeps the previous chat's
+unfinished composer work, preparing attachments, queued input, and active reply in the background without opening another window.
+While Dahlia stays open, a chat with no saved thread yet appears under Chat in the left sidebar with an Unsent draft / 未送信 badge; select it to resume its composer. Reopening a chat
 raises a window showing that chat, even if its original detached window has since switched to another thread or
 a new chat. Opening an already detached agent chat also refreshes it and marks its loaded items seen.
 In Runtime Environment → Pi & Chat → Environment variables, secret values stay in Keychain and are never shown again. If Keychain access fails, the settings show an error. A failed secret removal keeps its row; unlock Keychain and retry.
@@ -142,7 +143,7 @@ keeps the minutes. The tab is always there. Until an AI with Dahlia MCP write ac
 `update_meeting_canvas` (see the `meeting-canvas` skill), it shows Create Canvas / キャンバスを作成, which opens a new
 chat in the right side panel (even if a chat is already open) and asks it to lay out the Meeting. Retrying a failed
 creation request keeps that Meeting even if the selection or Workspace changes; an unavailable Meeting shows an error.
-If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it opens in a separate window so that work stays accessible.
+If the previous chat has unsent text, references, images, queued input, or an active request (including startup), it stays available in the background. No window opens automatically.
 An AI can look at what it drew with `get_meeting_canvas_image` (Dahlia MCP, read access is enough): an image of the
 whole board or a crop of a node or group in the same layout.
 An unreadable saved Canvas stays in place. To start over, the user must confirm Delete Canvas in the Meeting menu. This permanently removes the old board.
@@ -203,7 +204,7 @@ Show all opens the Projects page.
   chats, chats you close and reopen, and summaries started afterwards. The profile input itself is not added to memory
   or skill review jobs.
 - Share: Copy for Google Docs, Copy for Slack, or Export to Google Drive (done by Dahlia AI through a Google Drive MCP).
-  Export to Google Drive opens a new side-panel chat and preserves any previous unsent chat work in a separate window.
+  Export to Google Drive opens a new side-panel chat and keeps previous unsent chat work and active replies in the background.
 - Versions: in a Workspace without an export folder, the summary tab lists earlier versions and can make one current.
 - To correct a summary, ask an AI with Dahlia MCP write access (see the `summary-editor` skill).
 
@@ -267,7 +268,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
 - Start a new chat from the main sidebar. The full-screen Chat page has no new-chat button in its header; the
   Meeting and Project side panel keeps it. An agent's empty thread shows only its composer, without recent chats or shortcuts.
 - Requests that open a fresh chat (Canvas creation, Google Drive export, and learning Settings actions) keep any
-  previous unsent composer work, queued input, or active request accessible in a separate window.
+  previous unsent composer work, queued input, or active request accessible in the background without opening another window.
 - Conversations display at most 40 messages. Latest view follows the most recent 40, keeping a prompt beside its reply when a new reply crosses a page boundary. Earlier messages / 前のメッセージ and Later messages / 次のメッセージ browse fixed history pages, including partial pages, without gaps or overlap on a round trip. Later keeps its page fixed even at the end; only Latest messages / 最新のメッセージ returns to following the live conversation. Stored-history loads and the error banner's Retry share the same session update: navigating during a load preserves the selected messages and scrolling when it finishes. Tool results folded into earlier calls keep the surviving messages in view; a reader waiting on the oldest page sees the last 40 rows of the fetched batch together, or the entire batch when shorter. Later returns to the adjacent surviving history. Failed or empty loads do not reset the page. Context dividers carry across page boundaries. Paging preserves the full conversation.
 - Chats belong to the app account, not a Workspace or Project, and have no Project selector or saved Project label.
   The open Meeting or Project is passed as message context only. Switching Workspaces keeps the conversation;
@@ -410,10 +411,11 @@ Hover over or click Chat or the current view name after the agent name in the to
 Use Open in Window next to a view to keep chatting while viewing it in a separate, resizable window.
 Closing that window stops any local app launched in it.
 Choose Add view to register a page, or the pencil beside a view to edit or remove it. Registration does not create or delete files. Templates seed
-views only at creation. Ask the agent to edit views.json and files under views/ in its home, or edit them yourself.
-For static pages, use kind html with paths relative to views/, or kind work with paths relative to work/. No Workspace setting is required.
-Use inline CSS and relative .html links, without scripts. Keep source data and corrections outside display-only files so you can regenerate them.
-For a local app, specify a project subfolder under views/, a command such as npm run dev and a preview path such as /.
+views only at creation. Ask the agent to edit the views array in agent.json and the files in its home, or edit them yourself. Preserve the id, name, avatar and color fields maintained by Dahlia. Existing views.json files migrate with their names, paths and app settings preserved. Malformed agent.json is preserved for repair and reported by view management; it does not disable agent or worker chat startup.
+Every view has name and a unique home-relative path such as views/index.html or work/Accounts/dashboard.html. There are no id or kind fields. The path identifies the view: name edits preserve its open window and custom JSON fields, while path changes replace the registration. Editing, adding or removing a view preserves custom JSON fields on other registrations. No Workspace setting is required.
+Use inline CSS and relative .html, .md or .markdown links, without scripts. Markdown evidence uses the chat renderer; relative links resolve from that document. Web and mail links open in the default application.
+Link to an agent using `dahlia://agents/{home-folder}/chat`. Open a static file using `dahlia://agents/{home-folder}/view/work/Accounts/dashboard.html` or `/view/views/index.html`: the part after `/view/` is relative to its home and must start with `work/` or `views/`. Use the fixed folder name, not the editable display name. Agent links stay pending while a new chat gains its saved thread ID; navigating elsewhere cancels the pending request. Direct file previews do not depend on the view registry. File links do not launch local apps. Keep source data and corrections outside display-only files so you can regenerate them.
+For a local app, specify a home-relative project path such as views/dashboard, add a command such as npm run dev and a preview path such as /. Static HTML and Markdown leave command empty.
 Install Node and prepare dependencies first. Keep credentials out of this folder. Review each launch and restart.
 Include display data inside the HTML or app folder at generation time: an app cannot read sibling work files at runtime.
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
@@ -439,19 +441,18 @@ suggested follow-ups remain unsent drafts. No vendor-specific system or sales st
 does not infer people relationships or invent health scores or win probabilities.
 Template changes apply to newly created agents; existing agents keep their SOUL.md and saved schedule prompts.
 These files are independent of Projects and remain after agent or meeting deletion. Manage access, backups and removal separately.
+The Account Analyst template declares optional Slack and Email connections for relevant read-only research; Dahlia Meetings is built in. Use already enabled registered connectors; the expectation badges require no per-agent assignment. Missing services do not prevent meeting-based analysis. Existing agents retain their imported definition and copied skills.
 
 Use Import agent in the template gallery or new-agent editor to open a `.tar.gz` archive or a directory
 with `dahlia-agent.json`, `SOUL.md`, and its declared skills and view files. Review Package contents before creating
 it. Imported event sources and schedules start paused; enable them in the agent settings when ready. Missing MCP
 connections leave their event sources pending. Expected connections shows clickable amber badges in template details,
 the creation screen and agent settings. Each badge names the service and whether it is required or optional.
-Click it to read its purpose, setup instructions and selected MCP connection. Select a registered MCP connection
-in the picker below the badges; registration does not prove authentication or tool permission.
-Binding or changing a connection creates paused sources and stops the prior ones without deleting their history. Local source edits and sender allowlists survive changes and clearing/rebinding. Superseded rows stay local and are omitted from exported definitions. Superseded and unbound sources show why they cannot resume, with their toggle disabled; their history, condition editing and explicit deletion remain available. Rebinding creates a new paused source. An open chat finishes its current response and uses the changed or cleared mapping on its next turn.
-MCP bindings affect only MCP sources; calendar and meeting sources remain independent. Calendar and Web Search use the app's existing settings; a package does not configure or authorize them.
+Click a badge to read its purpose and setup instructions. There are no per-agent connection pickers below the badges. Enable connectors in Settings; configure automatic intake in Event Sources. Registration does not prove authentication or tool permission.
+Previously saved connection mappings, source conditions, sender allowlists and history are retained. Unbound imported MCP source definitions stay pending without creating source rows; add automatic intake through Event Sources using a registered connection. Superseded and unbound source rows show why they cannot resume, with their toggle disabled; their history, condition editing and explicit deletion remain available. Superseded rows are omitted from exported definitions. Calendar and meeting sources remain independent of MCP mappings. Calendar and Web Search use the app's existing settings; a package does not configure or authorize them.
 Export preserves the current contents of imported view assets, including unregistered auxiliary pages. Unregistering a view keeps those assets; deleting an auxiliary file omits it. Newly added unregistered files are not scanned.
-While a package is being read, creation navigation is disabled. Gallery and creation previews describe source triggers and schedules in the display language. Cancelling an import preview restores the previous editor draft or template gallery. Explicitly deleting a package source also removes its local definition, so rebinding and export do not recreate it. Ordinary workers retain supplied-URL fetching when search is off; Workspace-scoped workers honor the search switch.
-In an agent's settings, choose Export definition and review every file before saving. Confirm Replace in the save dialog to atomically replace an existing package; cancelling keeps the earlier file. The tar.gz archive contains `dahlia-agent.json` and the same files as the directory format. An archive
+While a package is being read, creation navigation is disabled. Gallery and creation previews describe source triggers and schedules in the display language. Cancelling an import preview restores the previous editor draft or template gallery. Explicitly deleting a package source also removes its local definition, so export does not recreate it. Ordinary workers retain supplied-URL fetching when search is off; Workspace-scoped workers honor the search switch.
+In an agent's settings, choose the export icon at the right of its name (Export definition on hover) and review every file before saving. Confirm Replace in the save dialog to atomically replace an existing package; cancelling keeps the earlier file. The tar.gz archive contains `dahlia-agent.json` and the same files as the directory format. An archive
 with one enclosing folder is also accepted; Finder metadata is ignored. It excludes work, memory, credentials, connection IDs, sender
 allowlists and execution history. Source instructions and channel/domain filters may still identify private
 information, as may SOUL.md, skills and view assets. Binary assets need separate review. Work views carry their
@@ -470,8 +471,17 @@ Only the Item ID saved with that report counts as delivery evidence; matching ti
 but its ID was not saved, retry can produce a duplicate notification. These templates send nothing and leave calendars unchanged. Tracker writes
 its list in its own home. Pause or remove its schedule in the agent's settings under Schedules / スケジュール.
 
-In the agent's right panel, Open thread / スレッドを開く opens the associated worker thread from a pending item,
-an active task, or a finished task when that thread is available.
+Inbox / 受信箱 at the top of the Chat sidebar collects pending questions, suggestions, and reports from all agents,
+newest first. Each notification shows its agent's avatar to the left of the Question, Suggestion, or Report badge.
+Hover over the avatar to see the agent's name; click it to open its conversation. The page title appears in the window header.
+Answer questions, accept or dismiss suggestions, and mark reports seen here. Send a free-text answer with Enter,
+use Shift+Enter for a newline, and confirm Japanese or other IME composition without sending. Blank answers are not sent. Opening the page alone does not clear
+notifications. Its sidebar badge counts all pending items. Load more to see older notifications. The page and its
+navigation history survive Workspace changes. Create a new chat with the plus button on the Chat history heading
+or the existing menu command or keyboard shortcut.
+
+Open thread / スレッドを開く opens a notification's associated worker thread in Inbox, or an active or finished task
+in the agent's right panel, when that thread is available. The right panel contains Tasks, Events, and Settings.
 
 A worker (a task the agent hands off) is an ordinary thread with the same core work capabilities as chat.
 When the agent finishes the task, or you choose Mark Done / 完了にする in its side panel, the worker's thread moves to

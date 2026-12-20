@@ -38,6 +38,7 @@ suites=(
     ChatWindowViewTests               # represented window identity changes before old-session cleanup
     ChatMeetingActionTests            # moving a live chat to a window preserves its streaming projection
     ChatSessionModelRestoreTests      # shared history loading survives window handoff and rejects released results
+    AgentInboxModelTests                  # unified notifications stay bounded and route replies to their sender
     DahliaBotPanelModelTests               # Task pages reject overlapping and stale refresh results
     preparingAnAgentHomeDoesNotHoldTheSharedDatabaseWriter # home I/O never holds the durable SQLite writer
     ChatRunTests                         # bounded run subscriptions and history projections

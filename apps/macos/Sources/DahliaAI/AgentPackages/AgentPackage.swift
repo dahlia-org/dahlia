@@ -23,7 +23,7 @@ package struct AgentPackage: Equatable, Sendable {
               definition.sources.count <= 32, definition.schedules.count <= 32, definition.views.count <= 32, definition.connectors.count <= 32,
               files.count <= 256, files.values.allSatisfy({ $0.count <= 4_194_304 }),
               files.values.reduce(0, { $0 + $1.count }) <= 16_777_216,
-              [definition.sources.map(\.id), definition.schedules.map(\.id), definition.views.map(\.id), definition.connectors.map(\.id)]
+              [definition.sources.map(\.id), definition.schedules.map(\.id), definition.connectors.map(\.id)]
               .allSatisfy({ Set($0).count == $0.count && $0.allSatisfy(Self.key) }) else { throw Self.invalid }
         try validateFiles()
         try validateAutomation()
@@ -71,9 +71,9 @@ package struct AgentPackage: Equatable, Sendable {
     private func validateViews() throws {
         let views = try viewDefinitions()
         try AgentViews.check(views)
-        for view in views where view.kind != .work {
-            if view.kind == .html, files["views/" + view.path] == nil { throw Self.invalid }
-            if view.kind == .app, !files.keys.contains(where: { $0.hasPrefix("views/" + view.path + "/") }) { throw Self.invalid }
+        for view in views where !view.path.hasPrefix("work/") {
+            if !view.isApp, files[view.path] == nil { throw Self.invalid }
+            if view.isApp, !files.keys.contains(where: { $0.hasPrefix(view.path + "/") }) { throw Self.invalid }
         }
     }
 
@@ -89,9 +89,8 @@ package struct AgentPackage: Equatable, Sendable {
     }
 
     func viewDefinitions() throws -> [AgentViewDefinition] {
-        try definition.views.map {
-            guard let kind = AgentViewDefinition.Kind(rawValue: $0.kind) else { throw Self.invalid }
-            return .init(name: $0.name.localized, kind: kind, path: $0.path, command: $0.command, preview: $0.preview)
+        definition.views.map {
+            .init(name: $0.name.localized, path: $0.path, command: $0.command, preview: $0.preview)
         }
     }
 

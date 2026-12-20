@@ -18,16 +18,6 @@
   ],
   "connectors": [
     {
-      "id": "meeting",
-      "name": "Dahlia Meetings",
-      "kind": "meetings",
-      "required": true,
-      "purpose": {
-        "en": "Meeting context and event signals.",
-        "ja": "会議の参照とイベントの受信。"
-      }
-    },
-    {
       "id": "web",
       "name": "Web Search",
       "kind": "webSearch",
@@ -35,6 +25,26 @@
       "purpose": {
         "en": "Verify public company and product information.",
         "ja": "公開された企業・製品情報の確認。"
+      }
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "kind": "mcp",
+      "required": false,
+      "purpose": {
+        "en": "Read relevant account conversations to confirm progress, decisions and open questions.",
+        "ja": "顧客に関係する会話を読み、進捗・決定事項・未解決の質問を確認する。"
+      }
+    },
+    {
+      "id": "email",
+      "name": "Email",
+      "kind": "mcp",
+      "required": false,
+      "purpose": {
+        "en": "Read relevant account email to confirm commitments, constraints and next actions.",
+        "ja": "顧客に関係するメールを読み、合意・制約・次のアクションを確認する。"
       }
     }
   ],
@@ -69,13 +79,11 @@
   ],
   "views": [
     {
-      "id": "dashboard",
       "name": {
         "en": "Dashboard",
         "ja": "ダッシュボード"
       },
-      "kind": "work",
-      "path": "Accounts/dashboard.html"
+      "path": "work/Accounts/dashboard.html"
     }
   ]
 }

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct AgentConnectorBadge: View {
     let connector: AgentDefinition.Connector
-    var connectionStatus: String?
     @State private var isPresented = false
     @State private var isHovered = false
 
@@ -28,7 +27,7 @@ struct AgentConnectorBadge: View {
         .accessibilityValue(connector.required ? L10n.agentPackageRequired : L10n.agentPackageOptional)
         .accessibilityHint(L10n.agentPackageConnectorDetails)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            AgentConnectorExplanation(connector: connector, connectionStatus: connectionStatus)
+            AgentConnectorExplanation(connector: connector)
         }
     }
 

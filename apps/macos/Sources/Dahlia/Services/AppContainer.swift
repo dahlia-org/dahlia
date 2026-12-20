@@ -33,8 +33,11 @@ final class AppContainer {
             openMainWindowWithoutActivation: { windowOpener.openMainWindowWithoutActivation() },
             settingsDefaults: preferences.defaults
         )
+        windowOpener.onOpenAgentLink = { [weak mainNavigation] in mainNavigation?.enqueueChatCommand(.agentLink($0)) }
         let sidebar = SidebarViewModel(mainWindowNavigation: mainNavigation, settings: runtime.settings)
-        let chat = ChatCoordinator(service: runtime.pi.chat, settings: runtime.settings)
+        let chat = ChatCoordinator(service: runtime.pi.chat, settings: runtime.settings) { [weak mainNavigation] account, session, thread in
+            mainNavigation?.bindChatThread(accountID: account, threadID: thread, sessionID: session)
+        }
         let calendar = Self.makeCalendar(settings: runtime.settings, oauth: providers.oauth)
         self.calendar = calendar
         let tools = Self.makeSettingsTools(runtime: runtime, providers: providers, calendar: calendar, navigation: mainNavigation)
@@ -101,7 +104,7 @@ final class AppContainer {
         windowOpener: MainWindowOpener,
         startup: AppStartupModel
     ) -> RecordingPresentationScope {
-        let liveCanvas = LiveCanvasCoordinator(service: runtime.pi.chat, openChatWindow: { windowOpener.openChatWindow(sessionID: $0) })
+        let liveCanvas = LiveCanvasCoordinator(service: runtime.pi.chat)
         let settings = runtime.settings
         let viewModel = RecordingFeatureComposition.makeStore(
             resources: .application, settings: settings, liveCanvas: liveCanvas,

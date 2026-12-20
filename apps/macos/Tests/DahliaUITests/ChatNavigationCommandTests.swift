@@ -25,6 +25,19 @@
             #expect(navigation.takeChatCommands().isEmpty)
         }
 
+        @Test func agentURLsUseTheSameQueuedNavigationForChatAndFiles() throws {
+            let opener = MainWindowOpener()
+            let navigation = MainWindowNavigation(openMainWindow: {})
+            opener.onOpenAgentLink = { navigation.enqueueChatCommand(.agentLink($0)) }
+            let chat = try #require(AgentLink(directory: "analyst"))
+            let file = try #require(AgentLink(directory: "analyst", filePath: "work/Accounts/evidence/meeting.md"))
+            #expect(opener.handle(chat.url))
+            #expect(opener.handle(file.url))
+            #expect(navigation.takeChatCommands().map(\.destination) == [.agentLink(chat), .agentLink(file)])
+            #expect(ChatWebSurface.decision(url: chat.url, isMainFrame: true, isLinkClick: true) == .open(chat.url))
+            #expect(ChatWebSurface.decision(url: file.url, isMainFrame: true, isLinkClick: true) == .open(file.url))
+        }
+
         @Test
         func agentSettingsDestinationRetainsAgentIdentity() throws {
             let suite = "ChatNavigationCommandTests-\(UUID.v7())"

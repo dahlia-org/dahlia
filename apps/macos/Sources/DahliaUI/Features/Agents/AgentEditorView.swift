@@ -151,11 +151,7 @@ package struct AgentEditorView: View {
                 Text(L10n.agentPackageImportHint).font(.dahliaSecondary).foregroundStyle(.secondary)
                 AgentPackageContents(package: template.package)
             }
-            AgentPackageConnectionsView(
-                connectors: template.package.definition.connectors, connections: model.packageConnections,
-                bindings: draft.wrappedValue.connectorBindings,
-                choose: { key, value in model.draft?.connectorBindings[key] = value }
-            )
+            AgentPackageConnectionsView(connectors: template.package.definition.connectors)
         }
         let requiresWorkspace = draft.wrappedValue.template?.requiresWorkspace == true
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {

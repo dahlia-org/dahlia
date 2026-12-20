@@ -1,6 +1,7 @@
 import Foundation
 
 public extension L10n {
+    static var chatUnsentDraft: String { String(localized: "chat.unsentDraft", bundle: bundle) }
 
     // MARK: - Chat
 

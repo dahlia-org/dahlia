@@ -4,7 +4,8 @@ import SwiftUI
 
 package struct AgentViewWindowID: Hashable, Codable {
     let agentID: String
-    let viewID: UUID
+    var viewPath: String?
+    var filePath: String?
 }
 
 struct AgentViewWindow: View {
@@ -23,7 +24,7 @@ struct AgentViewWindow: View {
                 Spacer()
             }
             if let agent = state.agent, let definition = state.definition {
-                AgentViewContent(agentID: agent.id, definition: definition)
+                AgentViewContent(agent: agent, definition: definition)
                     .id(state.revision)
             } else if state.unavailable || target == nil {
                 AgentViewPlaceholder()
@@ -36,10 +37,10 @@ struct AgentViewWindow: View {
         .navigationTitle(state.definition?.name ?? AgentViewText.details)
         .task(id: target) {
             guard let target else { return }
-            await state.observe(viewID: target.viewID) {
-                let agent = try await pi.chat.agent(target.agentID)
-                let views = try await pi.chat.agentViews(target.agentID)
-                return (agent, views)
+            await state.observe(viewPath: target.viewPath, filePath: target.filePath) {
+                try await pi.chat.agent(target.agentID)
+            } loadViews: {
+                try await pi.chat.agentViews(target.agentID)
             }
         }
     }
@@ -54,15 +55,25 @@ final class AgentViewWindowState {
     var unavailable = false
 
     func observe(
-        viewID: UUID,
-        load: () async throws -> (AgentRecord, [AgentViewDefinition]),
+        viewPath: String?,
+        filePath: String? = nil,
+        load: () async throws -> AgentRecord,
+        loadViews: () async throws -> [AgentViewDefinition],
         pause: () async throws -> Void = { try await Task.sleep(for: .seconds(3)) }
     ) async {
+        let linkedView = filePath.flatMap { path -> AgentViewDefinition? in
+            guard AgentLink.validFilePath(path) else { return nil }
+            return AgentViewDefinition(
+                name: (path as NSString).lastPathComponent,
+                path: path
+            )
+        }
         while !Task.isCancelled {
             do {
-                let (current, views) = try await load()
+                let current = try await load()
                 guard !Task.isCancelled else { return }
-                let view = views.first { $0.id == viewID }
+                let view = if filePath != nil { linkedView } else { try await loadViews().first { $0.path == viewPath } }
+                guard !Task.isCancelled else { return }
                 if current != agent { agent = current }
                 if definition != view {
                     var previous = definition

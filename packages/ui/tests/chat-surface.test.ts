@@ -57,6 +57,17 @@ describe("chat markdown", () => {
   });
 });
 
+describe("agent Markdown links", () => {
+  it("resolves evidence and sibling links against the agent document", () => {
+    const html = markdownBlocks("[Evidence](evidence/meeting.md) [Home](../dashboard.html) [Web](https://example.com)",
+      "dahlia://agents/analyst/view/work/Accounts/Aster/README.md").join("");
+    expect(html).toContain('href="dahlia://agents/analyst/view/work/Accounts/Aster/evidence/meeting.md"');
+    expect(html).toContain('href="dahlia://agents/analyst/view/work/Accounts/dashboard.html"');
+    expect(html).toContain('href="https://example.com/"');
+    expect(markdownBlocks("[unsafe](javascript:alert%281%29)", "dahlia://agents/analyst/chat").join("")).not.toContain('href="javascript:');
+  });
+});
+
 describe("chat surface", () => {
   it("rewrites only the blocks whose HTML changed and trims the rest", () => {
     const view = blocksContainer(["<p>a</p>", "<p>b</p>", "<p>c</p>"]);

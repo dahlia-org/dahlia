@@ -19,7 +19,9 @@ package final class ChatSessionController: Identifiable {
     package var backendThreadID: String? {
         didSet {
             guard let backendThreadID, backendThreadID != oldValue else { return }
-            backendThreadDidBindHandler?(backendThreadID)
+            for handler in backendThreadDidBindHandlers.values {
+                handler(backendThreadID)
+            }
         }
     }
 
@@ -57,7 +59,8 @@ package final class ChatSessionController: Identifiable {
         set { settings.chatDeliveryMode = newValue }
     }
 
-    @ObservationIgnored var backendThreadDidBindHandler: (@MainActor (String) -> Void)?
+    package enum ThreadBindingObserver: Hashable { case navigation, liveCanvas }
+    @ObservationIgnored var backendThreadDidBindHandlers: [ThreadBindingObserver: @MainActor (String) -> Void] = [:]
     @ObservationIgnored var threadDidStartHandler: (@MainActor () -> Void)?
     @ObservationIgnored var generationCompletionHandler: (@MainActor () -> Void)?
     @ObservationIgnored let workspaceSettings: WorkspaceAISettingsModel

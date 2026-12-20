@@ -7,8 +7,8 @@ import Observation
 package extension ChatSessionController {
 
     /// Binding is independent of model startup, title preparation, and live-intake lifetime.
-    func setBackendThreadDidBindHandler(_ handler: @escaping @MainActor (String) -> Void) {
-        backendThreadDidBindHandler = handler
+    func setBackendThreadDidBindHandler(for observer: ThreadBindingObserver, _ handler: @escaping @MainActor (String) -> Void) {
+        backendThreadDidBindHandlers[observer] = handler
         if let backendThreadID { handler(backendThreadID) }
     }
 

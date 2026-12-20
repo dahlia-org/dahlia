@@ -35,19 +35,22 @@ package final class ChatCoordinator {
     package var showsHistory = false
 
     @ObservationIgnored let service: any ChatServicing
+    @ObservationIgnored private let onThreadBound: @MainActor (String, ChatSessionID, String) -> Void
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let contextProvider: ChatContextProvider
     @ObservationIgnored var historyGeneration = 0
     @ObservationIgnored private var contextWorkspaceID: UUID?
-    /// Chats returned from windows keep unfinished composer work reachable through history.
-    @ObservationIgnored var reattachedSessionIDs: Set<ChatSessionID> = []
+    /// Sessions displaced by navigation keep unfinished work without opening another window.
+    @ObservationIgnored var preservedSessionIDs: Set<ChatSessionID> = []
 
     package init(
         service: any ChatServicing,
-        settings: AppSettings = AppSettings()
+        settings: AppSettings = AppSettings(),
+        onThreadBound: @escaping @MainActor (String, ChatSessionID, String) -> Void = { _, _, _ in }
     ) {
         self.service = service
         self.settings = settings
+        self.onThreadBound = onThreadBound
         contextWorkspaceID = settings.currentWorkspace?.id
         let contextProvider = ChatContextProvider()
         self.contextProvider = contextProvider
@@ -105,7 +108,7 @@ package final class ChatCoordinator {
         if let threadID = dockedSession.backendThreadID {
             return .chatThread(accountID: dockedSession.accountID, threadID: threadID)
         }
-        return .chat
+        return .chatDraft(accountID: dockedSession.accountID, sessionID: dockedSessionID)
     }
 
     package func relatedThreads(parentID: String) async throws -> [ChatThreadSummary] {
@@ -186,47 +189,45 @@ package final class ChatCoordinator {
         Task { await refreshHistory() }
     }
 
-    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
-    package func restoreLiveSession(threadID: String) -> (session: ChatSessionController, previous: ChatSessionID?) {
+    package func restoreLiveSession(threadID: String) -> ChatSessionController {
         if let session = sessions.values.first(where: { $0.backendThreadID == threadID && $0.accountID == dockedSession.accountID }) {
-            return (session, showLiveSession(session.id))
+            showLiveSession(session.id)
+            return session
         }
         let session = makeSession(backendThreadID: threadID)
         sessions[session.id] = session
-        let previous = showLiveSession(session.id)
+        showLiveSession(session.id)
         Task { await restoreSession(session) }
-        return (session, previous)
+        return session
     }
 
-    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
-    package func showLiveSession(_ id: ChatSessionID) -> ChatSessionID? {
-        guard let session = sessions[id] else { return nil }
+    package func showLiveSession(_ id: ChatSessionID, showDockedSidebar: Bool = true) {
+        guard let session = sessions[id] else { return }
         guard id != dockedSessionID else {
-            showDocked()
-            return nil
+            if showDockedSidebar { showDocked() }
+            return
         }
-        let previous = dockedSession
-        let preserve = previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0
-            || !previous.turnControl.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork
-        if preserve { detachedSessionIDs.insert(previous.id) }
-        if detachedSessionIDs.remove(id) != nil { reattachedSessionIDs.insert(id) }
-        replaceDockedSession(with: session, isVisible: true)
-        return preserve ? previous.id : nil
+        if detachedSessionIDs.remove(id) != nil { preservedSessionIDs.insert(id) }
+        replaceDockedSession(with: session, isVisible: showDockedSidebar || isDockedVisible)
     }
 
-    /// Returns a prior chat with unfinished work for the caller to show in a separate window.
     package func sendInNewDockedChat(
         _ prompt: String,
         meetingTarget: ChatMeetingTarget? = nil,
         showDockedSidebar: Bool = true
-    ) -> ChatSessionID? {
-        let previousID = detachDockedSessionWithUnfinishedWork()
+    ) {
         newDockedChat(showDockedSidebar: showDockedSidebar)
         let session = dockedSession
-        // Submit now, before models load (the composer also allows this), so the context is the meeting selected at the click.
+        // Submit before models load so the context is the meeting selected at the click.
         session.submit(prompt, meetingTarget: meetingTarget)
         if session.turnControl.isGenerating { session.usageTelemetryReporter(.aiChatPromptSubmitted) }
-        return previousID
+    }
+
+    package var unstartedSessions: [ChatSessionController] {
+        sessions.values.filter {
+            $0.id != dockedSessionID && $0.accountID == dockedSession.accountID && $0.backendThreadID == nil
+                && preservedSessionIDs.contains($0.id) && !detachedSessionIDs.contains($0.id)
+        }.sorted { $0.id.rawValue.uuidString > $1.id.rawValue.uuidString }
     }
 
     package func popOutDocked() -> ChatSessionID {
@@ -239,7 +240,7 @@ package final class ChatCoordinator {
 
     package func detachedWindowClosed(sessionID: ChatSessionID) {
         guard detachedSessionIDs.remove(sessionID) != nil else { return }
-        reattachedSessionIDs.remove(sessionID)
+        preservedSessionIDs.remove(sessionID)
         removeSessionIfUnused(sessionID)
     }
 
@@ -281,52 +282,31 @@ package final class ChatCoordinator {
         )
     }
 
-    /// Observe only shelf changes; streamed text and title updates do not invalidate the loaded pages.
     @discardableResult
-    private func removeSessionIfUnused(
-        _ id: ChatSessionID,
-        preservesGeneratingSession: Bool = true
-    ) -> Bool {
+    private func removeSessionIfUnused(_ id: ChatSessionID) -> Bool {
         guard id != dockedSessionID,
               !detachedSessionIDs.contains(id),
               let session = sessions[id],
-              !reattachedSessionIDs.contains(id)
-              || (!session.composer.hasComposerContent && session.composer.pendingImagePreparationCount == 0),
-              !preservesGeneratingSession || (!session.hasPendingGenerationWork && !session.hasRecoverablePendingInputs)
+              !preservedSessionIDs.contains(id)
+              || (!session.composer.hasComposerContent && session.composer.pendingImagePreparationCount == 0
+                  && session.turnControl.pendingManualInputs.isEmpty && (session.errorMessage == nil || !session.hasRetryableSubmission)),
+              !session.hasPendingGenerationWork, !session.hasRecoverablePendingInputs
         else { return false }
         sessions.removeValue(forKey: id)
-        reattachedSessionIDs.remove(id)
+        preservedSessionIDs.remove(id)
         session.release()
 
         return true
     }
 
-    func replaceDockedSession(
-        with session: ChatSessionController,
-        isVisible: Bool,
-        preservesGeneratingPreviousSession: Bool = true,
-        onDisplacedSession: (@MainActor (ChatSessionID) -> Void)? = nil
-    ) {
+    func replaceDockedSession(with session: ChatSessionController, isVisible: Bool) {
         let previousID = dockedSessionID
-        let displacedID = previousID != session.id && onDisplacedSession != nil ? detachDockedSessionWithUnfinishedWork() : nil
+        if previousID != session.id { preservedSessionIDs.insert(previousID) }
         sessions[session.id] = session
         dockedSessionID = session.id
         isDockedVisible = isVisible
         showsHistory = false
-        removeSessionIfUnused(
-            previousID,
-            preservesGeneratingSession: preservesGeneratingPreviousSession
-        )
-        if let displacedID { onDisplacedSession?(displacedID) }
-    }
-
-    /// Retain unfinished work only when the caller can expose its session in another window.
-    private func detachDockedSessionWithUnfinishedWork() -> ChatSessionID? {
-        let previous = dockedSession
-        guard previous.composer.hasComposerContent || previous.composer.pendingImagePreparationCount > 0
-            || !previous.turnControl.pendingManualInputs.isEmpty || previous.hasPendingGenerationWork else { return nil }
-        detachedSessionIDs.insert(previous.id)
-        return previous.id
+        removeSessionIfUnused(previousID)
     }
 
     func makeSession(
@@ -348,7 +328,10 @@ package final class ChatCoordinator {
     }
 
     private func configureSessionHandlers(for session: ChatSessionController) {
-
+        session.setBackendThreadDidBindHandler(for: .navigation) { [weak self, weak session] threadID in
+            guard let self, let session else { return }
+            onThreadBound(session.accountID, session.id, threadID)
+        }
         session.setThreadDidStartHandler { [weak self, weak session] in
             guard let self, let session, session.id != self.dockedSessionID else { return }
             Task { await self.refreshHistory() }

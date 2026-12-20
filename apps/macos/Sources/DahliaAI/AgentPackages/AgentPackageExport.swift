@@ -47,11 +47,9 @@ package extension ChatSessionEngine {
         definition.schedules = try history().agents.inbox(id).timers().enumerated().map { index, timer in
             .init(id: "schedule-\(index)", name: .init(en: timer.name), schedule: timer.schedule, prompt: .init(en: timer.note))
         }
-        definition.views = try agentViews(id).enumerated().map { index, view in
+        definition.views = try agentViews(id).map { view in
             .init(
-                id: "view-\(index)",
                 name: .init(en: view.name),
-                kind: view.kind.rawValue,
                 path: view.path,
                 command: view.command,
                 preview: view.preview
@@ -61,9 +59,9 @@ package extension ChatSessionEngine {
         for folder in skills {
             try AgentPackage.collect(folder, root: home, into: &files, skills: definition.skills, exporting: true)
         }
-        for view in definition.views where view.kind != "work" {
-            let path = "views/" + view.path
-            if view.kind == "app" {
+        for view in definition.views where !view.path.hasPrefix("work/") {
+            let path = view.path
+            if view.command?.nilIfBlank != nil {
                 try AgentPackage.collect(home.appending(path: path), root: home, into: &files, skills: definition.skills, exporting: true)
             } else {
                 files[path] = try AgentViews.read(home.appending(path: path), limit: 4_194_304)

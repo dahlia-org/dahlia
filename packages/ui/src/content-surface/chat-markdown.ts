@@ -20,9 +20,19 @@ markdown.renderer.rules.table_close = () => `</table></div>\n`;
  * The text's top-level blocks (paragraphs, lists, tables, code), each as HTML. While a reply streams in, only its last
  * blocks change, so the page compares these strings and replaces just the blocks that differ.
  */
-export function markdownBlocks(source: string): string[] {
+export function markdownBlocks(source: string, linkBaseURL?: string): string[] {
   const env = {};
   const tokens = markdown.parse(source, env);
+  if (linkBaseURL) {
+    for (const token of tokens) {
+      for (const child of token.children ?? []) {
+        const href = child.type === "link_open" ? child.attrGet("href") : null;
+        if (typeof href === "string" && href) {
+          try { child.attrSet("href", new URL(href, linkBaseURL).href); } catch { /* Leave malformed links inert in the native router. */ }
+        }
+      }
+    }
+  }
   const blocks: string[] = [];
   let start = 0;
   let depth = 0;

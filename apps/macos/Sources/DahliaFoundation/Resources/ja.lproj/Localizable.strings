@@ -870,7 +870,7 @@
 "help.howItWorks.agents.workThreadCaption" = "調べる・書く・作る";
 "help.howItWorks.agents.routingBody" = "エージェント自身のスレッドは、受信箱を読み、あなたと話し、仕事を振り分けることに専念します。調査や資料作りなどの実作業はタスクとして別のチャットスレッドで進み、終わると結果がエージェントに戻ります。タスクのスレッドは履歴から開いて、途中の様子も確認できます。";
 "help.howItWorks.agents.tasksBody" = "タスクは、エージェントが結果を確かめて終えるか、パネルで「完了にする」を押すと完了になります。必要がなくなったタスクは取り下げます。完了したタスクも、エージェントが同じスレッドで続きを頼むと再び進行中になります。";
-"help.howItWorks.agents.confirmationBody" = "エージェントがあなたの判断を必要とすると、質問・報告・提案をパネルの「受信箱」タブにある「ユーザーの確認待ち」に置きます。返事はイベントとして受信箱に戻り、エージェントが次の動きを決めます。";
+"help.howItWorks.agents.confirmationBody" = "エージェントからの質問・報告・提案は、左サイドバーのチャットタブ上部にある「受信箱」に届きます。全エージェントの通知をまとめて表示し、種別バッジの左に送信元のアイコンを表示し、ホバーで名前を確認できます。返事はそのエージェントにイベントとして届き、次の動きを決めます。";
 "help.howItWorks.agents.note" = "ミーティングの開始や終了をイベントソースに設定すると、録音後にエージェントが処理します。エージェントのデータは Mac の中にあり、同期やバックアップの対象外です。";
 "help.howItWorks.mcp.lead" = "Dahlia MCP は、この Mac の Dahlia に保存された会議を、Claude Code や Codex などの AI アプリから読めるようにする仕組みです。アプリに同梱された dahlia-mcp が、Mac の中で AI アプリと Dahlia のデータをつなぎます。";
 "help.howItWorks.mcp.clients" = "AI アプリ";
@@ -2462,30 +2462,23 @@
 "bots.views.edit" = "ビューを編集";
 "bots.views.name" = "表示名";
 "bots.views.intro" = "チャットと切り替えて表示するページを登録します。保存してもファイルは作成されません。";
-"bots.views.htmlHint" = "次のフォルダを起点に、HTML ファイル名を入力します（例：reports/index.html）。JavaScript は実行されません。";
-"bots.views.workHint" = "エージェントのホームの work/ を起点に、HTML ファイルのパスを入力します（例：Accounts/dashboard.html）。";
-"bots.views.appHint" = "次のフォルダ内にある Node.js プロジェクトを指定します（例：dashboard）。プレビューには / から始まるページのパスを入力します。";
-"bots.views.folder" = "プロジェクトフォルダ";
+"bots.views.htmlHint" = "ホームからのパスを指定します（例：work/Accounts/dashboard.html、views/index.html）。HTML・Markdown に起動コマンドは不要です。アプリは views/ 内のフォルダと起動コマンドを指定します。";
 "bots.views.remove" = "登録を解除";
 "bots.views.dashboard" = "ダッシュボード";
 "bots.views.invalid" = "ビューの定義、ファイルの場所、権限を確認し、再読み込みしてください。";
 "bots.views.new" = "ビューを追加";
-"bots.views.app" = "ローカルアプリ";
-"bots.views.html" = "エージェントの HTML";
-"bots.views.work" = "作業ファイルの HTML";
-"bots.views.path" = "HTML ファイル";
-"bots.views.command" = "起動コマンド";
+"bots.views.path" = "ファイル・プロジェクトのパス";
+"bots.views.command" = "起動コマンド（ローカルアプリのみ）";
 "bots.views.preview" = "プレビューのパス";
 "bots.views.launch" = "確認して起動";
 "bots.views.approve" = "今回のみ許可して起動";
 "bots.views.warning" = "信頼できるコードのみ実行してください。依存ファイルを含むフォルダの一時コピーでコマンドを実行します。変更の反映には再起動が必要です。";
 "bots.views.logs" = "ログ";
 "bots.views.restart" = "再起動";
-"bots.views.wait" = "HTML ファイルを待っています。作成されると自動で表示します。";
+"bots.views.wait" = "ファイルを待っています。作成されると自動で表示します。";
 "bots.views.home" = "最初のページ";
 "bots.views.failed" = "ローカルアプリを起動できません。Node.js、プロジェクト、ログを確認してください。";
 "bots.views.reload" = "ビューを再読み込み";
-"bots.views.kind" = "ビューの種類";
 "bots.notes.invalid" = "先頭の # MEMORY.md と3つの見出しを順番どおりに残し、8,000字以内で保存してください。";
 "bots.notes.conflict" = "MEMORY.md が更新されました。編集内容をコピーし、キャンセルして開き直してください。";
 
@@ -2497,7 +2490,7 @@
 "agents.package.optional" = "任意";
 "agents.package.unbound" = "未設定";
 "agents.package.builtin" = "Dahlia の設定を使用";
-"agents.package.connectionHint" = "既存の接続を選択します。認証とツールの権限は利用時に確認されます。イベントソースは停止状態で作成されます。";
+"agents.package.connectionHint" = "設定 > エージェント > コネクタで追加・有効化した接続を利用します。自動取り込みはイベントソースで設定します。";
 "agents.package.webHint" = "Web 検索プラグインの導入と設定での許可が必要です。";
 "agents.package.contents" = "パッケージの内容";
 "agents.package.importHint" = "スケジュールとイベントソースは停止状態で作成します。指示とファイルの内容を確認してください。";
@@ -2514,3 +2507,8 @@
 "agents.package.schedule.every" = "毎 %@";
 "agents.package.schedule.at" = "%1$@ %2$@";
 "agents.package.schedule.weekly" = "毎週%@";
+
+"bots.inboxDescription" = "エージェントからの質問・提案・報告をまとめて確認できます。";
+"bots.inboxEmptyTitle" = "すべて確認済みです";
+
+"chat.unsentDraft" = "未送信";

@@ -32,8 +32,10 @@ import DahliaStorage
                 .object(["type": .string("message"), "role": .string("assistant"), "content": .string("Confirmed")]),
             ], runID: id)
             try await store.dbQueue.write { db in
-                try db.execute(sql: "UPDATE chat_items SET createdAt = CASE WHEN seq = 0 THEN ? ELSE ? END WHERE threadID = ?",
-                               arguments: [start, end, thread])
+                try db.execute(
+                    sql: "UPDATE chat_items SET createdAt = CASE WHEN seq = 0 THEN ? ELSE ? END WHERE threadID = ?",
+                    arguments: [start, end, thread]
+                )
             }
             #expect(try store.agents.dreamHistory(threadID: thread, since: .distantPast, before: cutoff).isEmpty)
             let next = try store.agents.dreamHistory(threadID: thread, since: cutoff, before: .distantFuture)
@@ -235,11 +237,13 @@ import DahliaStorage
         }
 
         @Test func reviewLaunchRechecksSkillSettingBeforeCreatingTheProcess() async throws {
-            let pi = TestPiRuntime { _ in TestPiTransport() }
+            let suite = "ReviewLaunch.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            let pi = TestPiRuntime(preferences: PreferencesAccess(defaults: defaults)) { _ in TestPiTransport() }
             let key = AgentLearningSettings.skillReviewKey(AppAccount.key)
-            UserDefaults.standard.set(false, forKey: key)
+            defaults.set(false, forKey: key)
             defer {
-                UserDefaults.standard.removeObject(forKey: key)
+                defaults.removePersistentDomain(forName: suite)
                 try? FileManager.default.removeItem(at: pi.rootURL)
             }
             await #expect(throws: (any Error).self) {
@@ -252,8 +256,13 @@ import DahliaStorage
         }
 
         @Test func reviewAuthorizationRejectsStaleAndCrossAccountPublications() async throws {
-            let pi = TestPiRuntime { _ in TestPiTransport() }
-            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let suite = "ReviewAuthorization.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            let pi = TestPiRuntime(preferences: PreferencesAccess(defaults: defaults)) { _ in TestPiTransport() }
+            defer {
+                defaults.removePersistentDomain(forName: suite)
+                try? FileManager.default.removeItem(at: pi.rootURL)
+            }
             let store = try store()
             let thread = UUID.v7().uuidString
             try store.createThread(ChatThreadRecord(id: thread, accountID: "local", title: "test", createdAt: .now, updatedAt: .now))

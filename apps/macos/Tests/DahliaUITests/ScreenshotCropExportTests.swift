@@ -184,21 +184,25 @@ import os
                 meetingID: fixture.firstMeetingID, dbQueue: database, document: document,
                 summaryFileName: "publication-race.md", isAlreadyPersisted: true
             )
-            let exporting = Task {
+            let exporting = Task(executorPreference: CropExportExecutor()) {
                 defer { checked.continuation.finish() }
                 return try await WorkspaceSummaryExportService.exportSummary(request)
             }
-            var events = checked.stream.makeAsyncIterator()
-            try #require(await events.next() != nil)
-            await #expect(throws: DahliaWorkspaceMutationLockError.self) {
-                try await ScreenshotWriteStore(database: base).updateCrop(of: current, to: resets ? nil : crop)
+            let workspaceID = fixture.primaryWorkspaceID
+            @concurrent func verifyContention() async throws {
+                defer { release.signal() }
+                var events = checked.stream.makeAsyncIterator()
+                try #require(await events.next() != nil)
+                await #expect(throws: DahliaWorkspaceMutationLockError.self) {
+                    try await ScreenshotWriteStore(database: base).updateCrop(of: current, to: resets ? nil : crop)
+                }
+                await #expect(throws: DahliaWorkspaceMutationLockError.self) {
+                    try await WorkspaceStore(database: base).updateWorkspacePath(id: workspaceID, path: nil)
+                }
+                let duringExport = try #require(await base.read { try MeetingScreenshotRecord.fetchOne($0, key: current.id) })
+                #expect(duringExport.cropRect == current.cropRect)
             }
-            await #expect(throws: DahliaWorkspaceMutationLockError.self) {
-                try await WorkspaceStore(database: base).updateWorkspacePath(id: fixture.primaryWorkspaceID, path: nil)
-            }
-            let duringExport = try #require(await base.read { try MeetingScreenshotRecord.fetchOne($0, key: fixture.firstScreenshotID) })
-            #expect(duringExport.cropRect == current.cropRect)
-            release.signal()
+            try await verifyContention()
             let result = try #require(await exporting.value)
             let markdown = try String(contentsOf: result.fileURL, encoding: .utf8)
             #expect(markdown.contains(source.displayCacheKey(cropRect: current.cropRect)))
@@ -232,6 +236,16 @@ import os
             #expect(unchanged.cropRect == nil)
             let saved = try await ScreenshotWriteStore(database: base).updateCrop(of: current, to: crop)
             #expect(saved.cropRect == crop)
+        }
+    }
+
+    /// The blocking test gate must not occupy a cooperative worker needed by the contender.
+    private final class CropExportExecutor: TaskExecutor {
+        private let queue = DispatchQueue(label: "ScreenshotCropExportTests.export")
+
+        func enqueue(_ job: UnownedJob) {
+            let executor = asUnownedTaskExecutor()
+            queue.async { job.runSynchronously(on: executor) }
         }
     }
 

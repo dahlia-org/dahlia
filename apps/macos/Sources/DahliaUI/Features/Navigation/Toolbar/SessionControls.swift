@@ -138,7 +138,6 @@ private struct SummaryHeaderButtonModifier: ViewModifier {
 
 private struct SummarySharePopover: View {
     @Environment(ChatCoordinator.self) private var chatCoordinator
-    @Environment(\.openWindow) private var openWindow
     @Bindable var viewModel: RecordingStore
     package let dismiss: () -> Void
 
@@ -198,9 +197,7 @@ private struct SummarySharePopover: View {
 
     /// Dahlia AI writes the document through the account's Google Drive MCP.
     private func exportToGoogleDrive() {
-        if let previousID = chatCoordinator.sendInNewDockedChat(L10n.exportToGoogleDrivePrompt) {
-            openWindow(id: WindowID.chat, value: previousID)
-        }
+        chatCoordinator.sendInNewDockedChat(L10n.exportToGoogleDrivePrompt)
         dismiss()
     }
 }

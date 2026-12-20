@@ -14,6 +14,7 @@ package struct MeetingListSidebarView: View {
     package let isShowingChat: Bool
     package let onNewChat: () -> Void
     package let onOpenChatThread: (ChatThreadSummary) -> Void
+    package let onOpenChatSession: (ChatSessionID) -> Void
     package let agents: AgentsModel
     package let onOpenBot: (AgentRecord) -> Void
     package let onShowUnprocessedRecordings: () -> Void
@@ -61,7 +62,9 @@ package struct MeetingListSidebarView: View {
                 onStartQuickRecording: recordingCoordinator.startQuickRecording,
                 canCreateProject: canEdit,
                 onCreateProject: onCreateProject,
-                onNewChat: onNewChat
+                onOpenInbox: { mainWindowNavigation.recordNavigation(to: .inbox) },
+                inboxCount: agents.openItems.values.reduce(0, +),
+                isShowingInbox: mainWindowNavigation.section == .inbox
             )
             if sidebarTab == .chat {
                 List {
@@ -72,7 +75,8 @@ package struct MeetingListSidebarView: View {
                         isShowingChat: isShowingChat,
                         selection: $chatSelection,
                         onNewChat: onNewChat,
-                        onOpenThread: onOpenChatThread
+                        onOpenThread: onOpenChatThread,
+                        onOpenSession: onOpenChatSession
                     )
                     if isSettledExpanded { settledSection }
                 }
