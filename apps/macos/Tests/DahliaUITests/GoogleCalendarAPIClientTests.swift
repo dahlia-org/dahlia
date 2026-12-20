@@ -337,7 +337,7 @@ import Synchronization
             )
             let provider = "google-test"
             var snapshot = AgentCalendarSnapshot(providers: [.init(id: provider, name: "Calendar")])
-            snapshot.fetchEvents = { @MainActor from, to in
+            snapshot.fetchEvents = { @MainActor from, to, _ in
                 guard let events = try? await client.fetchUpcomingEvents(
                     session: session, calendars: [.init(id: "primary", title: "Primary", colorHex: nil, isPrimary: true)],
                     now: from, until: to

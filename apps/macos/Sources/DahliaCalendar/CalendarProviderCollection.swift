@@ -143,12 +143,12 @@ package final class CalendarProviderCollection: CalendarEventSourceStore {
         }))
     }
 
-    /// Reads each enabled connection now, independently of the display cache's last refresh.
-    package func events(from start: Date, to end: Date) async -> (events: [CalendarEvent], providers: Set<String>) {
+    /// Reads enabled connections now, or just `providerID` when supplied, independently of the display cache.
+    package func events(from start: Date, to end: Date, providerID: String? = nil) async -> (events: [CalendarEvent], providers: Set<String>) {
         guard isActive else { return ([], []) }
         let revision = readRevision
         var result: (events: [CalendarEvent], providers: Set<String>) = ([], [])
-        for id in enabledIDs.sorted() {
+        for id in enabledIDs.sorted() where providerID == nil || providerID == id {
             guard !Task.isCancelled, revision == readRevision else { return ([], []) }
             guard let events = try? await stores[id]?.events(from: start, to: end) else { continue }
             result.events += events.map { $0.scoped(to: id) }

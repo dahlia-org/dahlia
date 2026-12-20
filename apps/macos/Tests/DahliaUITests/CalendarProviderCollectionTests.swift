@@ -173,7 +173,7 @@ import Observation
             let snapshot = AgentCalendarSnapshot.current(enabledSources: [.google], providers: collection)
             #expect(snapshot.successfulProviders.isEmpty)
             let fetch = try #require(snapshot.fetchEvents)
-            let result = await fetch(Date(timeIntervalSince1970: 0), Date(timeIntervalSince1970: 3000))
+            let result = await fetch(Date(timeIntervalSince1970: 0), Date(timeIntervalSince1970: 3000), nil)
             #expect(result.events.map(\.platformId) == ["live"])
             #expect(result.providers == [provider.id])
             #expect(collection.successfullyLoadedProviderIDs.isEmpty)

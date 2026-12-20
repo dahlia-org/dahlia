@@ -611,7 +611,7 @@ import DahliaStorage
                 providers: [.init(id: "provider-a", name: "Work"), .init(id: "provider-b", name: "Home")]
             )
             // The cache holds nothing for that week; provider-b fails to load at the call.
-            snapshot.fetchEvents = { start, end in
+            snapshot.fetchEvents = { start, end, _ in
                 ([future, failed].filter { $0.startDate < end && $0.endDate > start }, ["provider-a"])
             }
             let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { [snapshot] in snapshot })
