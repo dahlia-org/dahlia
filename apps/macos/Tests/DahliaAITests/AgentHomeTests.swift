@@ -22,8 +22,12 @@ import DahliaStorage
             try AgentHome.ensure(home, agent: agent)
             #expect(AgentHome.soulFile(home).isEmpty)
             let json = try String(contentsOf: home.appending(path: "agent.json"), encoding: .utf8)
-            let decoded = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
-            #expect(decoded == ["id": agent.id, "name": "Super Agent", "avatar": "mascot:E1", "color": "#b3dbf4"])
+            let decoded = try JSONDecoder().decode(AgentDefinition.self, from: Data(json.utf8))
+            #expect(decoded.id == agent.portableDefinition.id)
+            #expect(decoded.identity.name == "Super Agent")
+            #expect(decoded.identity.avatar == "mascot:E1")
+            #expect(decoded.identity.color == "#b3dbf4")
+            #expect(decoded.tools.denied.isEmpty)
 
             try "tampered".write(to: home.appending(path: "AGENTS.md"), atomically: true, encoding: .utf8)
             try AgentHome.saveSoul(String(repeating: "あ", count: 8010), home: home)
@@ -85,7 +89,7 @@ import DahliaStorage
             let root = FileManager.default.temporaryDirectory.appending(path: "AgentHome-\(UUID())")
             defer { try? FileManager.default.removeItem(at: root) }
             let locator = PiAgentDirectoryLocator(applicationSupportURL: root)
-            let record = agent()
+            var record = agent()
             let legacy = locator.legacyAgentsURL.appending(path: record.directory)
             let home = locator.agentHomeURL(record.directory)
             #expect(home != legacy)
@@ -97,6 +101,7 @@ import DahliaStorage
                 try Data(path.utf8).write(to: file)
             }
             let memory = try Data(contentsOf: legacy.appending(path: "MEMORY.md"))
+            record.settings.homeIdentity = try AgentHome.directoryIdentity(legacy)
             try AgentHome.ensure(home, agent: record, legacyHome: legacy)
             try AgentHome.ensure(home, agent: record, legacyHome: legacy)
             #expect(!FileManager.default.fileExists(atPath: legacy.path))

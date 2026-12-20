@@ -9,18 +9,12 @@ package extension ChatSessionEngine {
         let home = try URL(filePath: CanonicalPath.realPath(botHome(agent)))
         let settings = agent.settings
         let skills = try agentSkillDirectories(agent, home: home)
-        var definition = settings.definition ?? AgentDefinition(
-            id: "agent-" + UUID().uuidString.lowercased(), name: agent.name, avatar: agent.avatar, color: agent.color
-        )
-        definition.name = agent.name
-        definition.avatar = agent.avatar
-        definition.color = agent.color
-        definition.workerDeniedTools = settings.workerDeniedTools
+        var definition = agent.portableDefinition
         definition.skills = skills.map(\.lastPathComponent)
         let sources = try history().agents.inbox(id).sources()
         // Portable roles survive independently of this Mac's bindings and source rows.
-        let originalSources = definition.sources
-        definition.sources = []
+        let originalSources = definition.automation.sources
+        definition.automation.sources = []
         let retired = Set(settings.retiredPackageSourceIDs)
         for source in sources where source.kind != "mcp" || !retired.contains(source.id) {
             let original = originalSources.first { settings.packageSourceIDs[$0.id] == source.id }
@@ -32,7 +26,7 @@ package extension ChatSessionEngine {
                     purpose: .init(en: L10n.agentAlwaysOnSources)
                 ))
             }
-            definition.sources.append(.init(
+            definition.automation.sources.append(.init(
                 id: key, name: source.name, kind: source.kind, connector: connector,
                 instructions: source.instructions, intervalMinutes: source.intervalMinutes,
                 leadHours: source.leadHours, dailyAt: source.dailyAt, service: source.service, options: source.sourceOptions
@@ -41,19 +35,14 @@ package extension ChatSessionEngine {
         // Unbound suggestions have no source row yet and still need to survive an export.
         for source in originalSources where source.kind == "mcp" {
             guard let connector = source.connector, settings.connectorBindings[connector] == nil else { continue }
-            if !definition.sources.contains(where: { $0.id == source.id }) { definition.sources.append(source) }
+            if !definition.automation.sources.contains(where: { $0.id == source.id }) { definition.automation.sources.append(source) }
         }
-        definition.schedules = try history().agents.inbox(id).timers().enumerated().map { index, timer in
+        definition.automation.schedules = try history().agents.inbox(id).timers().enumerated().map { index, timer in
             .init(id: "schedule-\(index)", name: .init(en: timer.name), schedule: timer.schedule, prompt: .init(en: timer.note))
         }
-        definition.views = try agentViews(id).map { view in
-            .init(
-                name: .init(en: view.name),
-                path: view.path,
-                command: view.command,
-                preview: view.preview
-            )
-        }
+        let views = try AgentConfiguration.load(home)["views"] ?? []
+        _ = try AgentViews.decode(views)
+        definition.views = try JSONDecoder().decode([AgentDefinition.View].self, from: JSONSerialization.data(withJSONObject: views))
         var files = try ["SOUL.md": AgentViews.read(home.appending(path: "SOUL.md"), limit: 4_194_304)]
         for folder in skills {
             try AgentPackage.collect(folder, root: home, into: &files, skills: definition.skills, exporting: true)

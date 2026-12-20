@@ -12,7 +12,7 @@ extension AgentDirectoryStore {
                 var settings = agent.settings
                 let keys = Set(settings.packageSourceIDs.compactMap { $0.value == id ? $0.key : nil })
                 if !keys.isEmpty {
-                    settings.definition?.sources.removeAll { keys.contains($0.id) }
+                    settings.definition?.automation.sources.removeAll { keys.contains($0.id) }
                     settings.packageSourceIDs = settings.packageSourceIDs.filter { !keys.contains($0.key) }
                     if source.kind == "mcp", !settings.retiredPackageSourceIDs.contains(id) { settings.retiredPackageSourceIDs.append(id) }
                     agent.settings = settings
@@ -30,7 +30,7 @@ extension AgentDirectoryStore {
             guard var agent = try AgentRecord.fetchOne(db, key: id), let definition = agent.settings.definition,
                   definition.connectors.contains(where: { $0.id == key && $0.kind == .mcp }),
                   agent.settings.connectorBindings[key] == expected else { throw AgentPackage.invalid }
-            for entry in definition.sources where entry.kind == "mcp" && entry.connector == key {
+            for entry in definition.automation.sources where entry.kind == "mcp" && entry.connector == key {
                 var current: AgentSourceRecord?
                 if let previous = agent.settings.packageSourceIDs[entry.id] {
                     current = try AgentSourceRecord.fetchOne(db, key: previous)

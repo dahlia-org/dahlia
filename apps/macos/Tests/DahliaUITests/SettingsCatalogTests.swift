@@ -212,6 +212,8 @@ import DahliaStorage
                 "agent.smartRouting",
                 "agent.workerApproval",
                 "agent.workerDeniedTools",
+                "agent.allowedTools",
+                "agent.disallowedTools",
             ]
             let expectedIDs = Set(pages.flatMap(\.1)).union(manualIDs).union(panelIDs)
             #expect(expectedIDs == Set(catalog.entries.map(\.id)))

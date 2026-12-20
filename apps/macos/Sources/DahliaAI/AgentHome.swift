@@ -36,13 +36,19 @@ package enum AgentHome {
           Items.
         - Create folders only when needed. Preserve user edits and record sources for claims based on meetings or
           research.
-        - Dahlia writes this file and the id, name, avatar and color fields in agent.json; leave those fields intact.
+        - Read agent.json for your expected connectors, dedicated skills and tool restrictions. Connector declarations
+          describe intended services (such as Slack or Gmail), not authentication or permission to use them.
+        - Dahlia maintains agent.json except views and custom fields. Preserve its settings when editing views.
+          Tool restrictions apply to you and your workers within their existing profiles; tools.denied wins over
+          tools.allowed. A missing tools.allowed keeps profile defaults; an empty array permits no tools.
+          The home copy is informational: editing it cannot change execution permissions. Ask the user to import an
+          updated package to change the shared tool restrictions.
 
         ## Views
 
         - The views array in agent.json registers the views shown in Dahlia; views/ holds their HTML or app projects. Create or change a
           view when the user asks, and preserve other entries.
-        - Each entry has name and a unique home-relative path such as work/Accounts/dashboard.html or views/index.html.
+        - Each entry has a translated name such as {"en":"Report","ja":"レポート"} and a unique home-relative path such as work/Accounts/dashboard.html or views/index.html.
           Keep no more than 32 entries. Preserve other fields in agent.json when editing views.
         - Static HTML and Markdown support relative .html, .md and .markdown links. HTML uses inline CSS without scripts,
           forms or external resources. An app points to views/<name>/ and adds command (such as node server.js) and
@@ -67,6 +73,8 @@ package enum AgentHome {
         guard mkdir(home.path, 0o700) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         do {
             try ensure(home, agent: agent)
+            // A new home must have a complete definition before its database row is published.
+            try AgentConfiguration.refresh(home, agent: agent)
             try saveSoul(soul, home: home)
             try AgentNotes.create(home: home, legacy: [])
         } catch {
@@ -76,30 +84,30 @@ package enum AgentHome {
     }
 
     /// Makes the home what Dahlia expects, so a file changed or removed outside Dahlia is put back.
-    package nonisolated static func ensure(_ home: URL, agent: AgentRecord, legacyHome: URL? = nil) throws {
+    package nonisolated static func ensure(
+        _ home: URL, agent: AgentRecord, legacyHome: URL? = nil, recordIdentity: (String) throws -> Void = { _ in }
+    ) throws {
         if let legacyHome, try exists(legacyHome) {
             guard try !exists(home),
                   try legacyHome.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false,
-                  let metadata = try JSONSerialization
-                  .jsonObject(with: Data(contentsOf: legacyHome.appending(path: "agent.json"))) as? [String: Any],
-                  metadata["id"] as? String == agent.id else { throw CocoaError(.fileWriteFileExists) }
+                  try owns(legacyHome, agent: agent) else { throw CocoaError(.fileWriteFileExists) }
             try PiAgentDirectoryLocator.createPrivateDirectory(home.deletingLastPathComponent())
             try FileManager.default.moveItem(at: legacyHome, to: home)
         }
         if try exists(home) {
+            if let expected = agent.settings.homeIdentity {
+                guard try directoryIdentity(home) == expected else { throw CocoaError(.fileReadNoPermission) }
+            }
             guard try home.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
                 throw CocoaError(.fileReadNoPermission)
             }
         }
         try PiAgentDirectoryLocator.createPrivateDirectory(home)
+        let identity = try directoryIdentity(home)
+        if identity != agent.settings.homeIdentity { try recordIdentity(identity) }
         try write(agents(name: agent.name), to: home.appending(path: "AGENTS.md"))
-        // Identity comes from the DB; preserve broken editable configuration without disabling chat.
-        try? AgentConfiguration.update(home, importingLegacyViews: false) { document in
-            document["id"] = agent.id
-            document["name"] = agent.name
-            document["avatar"] = agent.avatar
-            document["color"] = agent.color
-        }
+        // DB-owned settings are a projection; preserve broken editable configuration without disabling chat.
+        try? AgentConfiguration.refresh(home, agent: agent)
         let soulURL = home.appending(path: "SOUL.md")
         if !FileManager.default.fileExists(atPath: soulURL.path) { try "".write(to: soulURL, atomically: true, encoding: .utf8) }
     }

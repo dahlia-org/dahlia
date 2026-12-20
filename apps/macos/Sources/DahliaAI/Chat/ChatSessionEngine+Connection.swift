@@ -106,8 +106,11 @@ package extension ChatSessionEngine {
         try PiProviderConfiguration.writeMCPServers([:], agentURL: agentLocator.agentURL())
         let scopedServers = scope.servers ?? mcpServers.keys.sorted()
         // An agent's worker goes without the tools the agent turned off for its workers.
+        let definition = (owner ?? worker)?.settings.definition
+        let allowed = definition?.tools.allowed
         let workerDenied = worker?.settings.workerDeniedTools ?? []
-        let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: workerDenied)
+        let denied = (definition?.tools.denied ?? []) + workerDenied
+        let serverNames = AgentWorkerTools.servers(["dahlia"] + scopedServers, denied: denied)
         let dahliaMCPCommand = try serverNames.contains("dahlia") ? AgentLearningText.json(mcpCommand) : ""
         let serverConfiguration = try AgentLearningText.json(mcpServers.filter { serverNames.contains($0.key) })
         // `--no-extensions` also drops Pi's MCP extension; explicitly enable it and the tools chat may call.
@@ -119,7 +122,7 @@ package extension ChatSessionEngine {
         // Pi reads a missing web search setting as on, Dahlia as off.
         let webAccessURL = AgentWebAccessSettings.entryURL(agentURL: agentURL)
         var webAccess = false
-        if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: workerDenied),
+        if profile == .interactive, !AgentWorkerTools.isDenied(AgentWorkerTools.web[0], by: denied),
            FileManager.default.fileExists(atPath: webAccessURL.path) {
             try AgentWebAccessSettings.writeDefault(agentURL: agentURL)
             // Workers keep supplied-URL fetching even when search is off.
@@ -135,7 +138,7 @@ package extension ChatSessionEngine {
             webAccess: webAccess,
             serverNames: serverNames
         )
-        let tools = AgentWorkerTools.tools(profileTools, denied: workerDenied)
+        let tools = AgentWorkerTools.tools(profileTools, denied: denied, allowed: allowed, worker: worker != nil)
         // The extension registers the sign-ins named by this process snapshot.
         let agentName = owner?.name ?? ""
         var arguments = sessionArguments + [
@@ -172,6 +175,8 @@ package extension ChatSessionEngine {
             serverNames: serverNames, serverConfiguration: serverConfiguration,
             webAccessPath: webAccess ? webAccessURL.path : "", mcpExtension: mcpExtension, skillRank: skillRank
         )
+        environment["DAHLIA_PI_AGENT_ALLOWED_TOOLS"] = try AgentLearningText.json(allowed)
+        environment["DAHLIA_PI_AGENT_DISALLOWED_TOOLS"] = try AgentLearningText.json(definition?.tools.denied ?? [])
         if owner != nil || worker != nil { environment["DAHLIA_PI_AGENT_HOME"] = workURL.path }
         environment["DAHLIA_PI_AGENT_HOMES"] = agentLocator.agentsURL.path
         let connection = try await runtime.connect(

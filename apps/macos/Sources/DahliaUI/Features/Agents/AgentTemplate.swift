@@ -6,24 +6,24 @@ import Foundation
 package struct AgentTemplate: Identifiable, Sendable, Equatable {
     package let package: AgentPackage
     package var id: String { package.definition.id }
-    package var name: String { package.definition.name }
-    package var avatar: String { package.definition.avatar }
-    package var color: String { package.definition.color }
+    package var name: String { package.definition.identity.name }
+    package var avatar: String { package.definition.identity.avatar }
+    package var color: String { package.definition.identity.color }
     package var soul: String { package.soul }
-    package var summary: String { package.definition.summary.localized }
-    package var workerDeniedTools: [String] { package.definition.workerDeniedTools }
-    package var sources: [AgentSourcePreset] { package.definition.sources.map { entry in
+    package var summary: String { package.definition.identity.summary.localized }
+    package var workerDeniedTools: [String] { package.definition.tools.workers.denied }
+    package var sources: [AgentSourcePreset] { package.definition.automation.sources.map { entry in
         var source = AgentPackage.sourceRecord(entry)
         source.enabled = true
         return .configured(source)
     } }
     package var timer: AgentTimerPreset? { timers.first }
     package var timers: [AgentTimerPreset] {
-        package.definition.schedules.map { .init(name: $0.name.localized, schedule: $0.schedule, note: $0.prompt.localized) }
+        package.definition.automation.schedules.map { .init(name: $0.name.localized, schedule: $0.schedule, note: $0.prompt.localized) }
     }
 
     package var sourceSummary: String {
-        package.definition.sources.map { source in
+        package.definition.automation.sources.map { source in
             let detail: String
             switch source.kind {
             case "calendar":

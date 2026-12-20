@@ -17,14 +17,21 @@ package struct AgentPackage: Equatable, Sendable {
 
     package func validate() throws {
         guard try encodedDefinition().count <= 262_144 else { throw Self.invalid }
-        guard definition.schemaVersion == 1, Self.key(definition.id), !definition.version.isEmpty, definition.version.count <= 80,
-              !definition.name.isEmpty, definition.name.count <= 80, files["SOUL.md"] != nil,
+        guard definition.schemaVersion == 2, Self.key(definition.id), !definition.version.isEmpty, definition.version.count <= 80,
+              !definition.identity.name.isEmpty, definition.identity.name.count <= 80, files["SOUL.md"] != nil,
               definition.skills.count <= 64, Set(definition.skills).count == definition.skills.count, definition.skills.allSatisfy(Self.key),
-              definition.sources.count <= 32, definition.schedules.count <= 32, definition.views.count <= 32, definition.connectors.count <= 32,
+              definition.automation.sources.count <= 32, definition.automation.schedules.count <= 32, definition.views.count <= 32,
+              definition.connectors.count <= 32,
               files.count <= 256, files.values.allSatisfy({ $0.count <= 4_194_304 }),
               files.values.reduce(0, { $0 + $1.count }) <= 16_777_216,
-              [definition.sources.map(\.id), definition.schedules.map(\.id), definition.connectors.map(\.id)]
+              [definition.automation.sources.map(\.id), definition.automation.schedules.map(\.id), definition.connectors.map(\.id)]
               .allSatisfy({ Set($0).count == $0.count && $0.allSatisfy(Self.key) }) else { throw Self.invalid }
+        for patterns in [definition.tools.allowed ?? [], definition.tools.denied, definition.tools.workers.denied] {
+            guard patterns.count <= 256, patterns.allSatisfy({
+                !$0.isEmpty && $0.utf8.count <= 256 && !$0.unicodeScalars
+                    .contains(where: { CharacterSet.whitespacesAndNewlines.union(.controlCharacters).contains($0) })
+            }) else { throw Self.invalid }
+        }
         try validateFiles()
         try validateAutomation()
         try validateViews()
@@ -46,7 +53,7 @@ package struct AgentPackage: Equatable, Sendable {
     }
 
     private func validateAutomation() throws {
-        for source in definition.sources {
+        for source in definition.automation.sources {
             guard ["meeting", "calendar", "mcp"].contains(source.kind) else { throw Self.invalid }
             var record = Self.sourceRecord(source)
             if source.kind == "mcp" {
@@ -59,7 +66,7 @@ package struct AgentPackage: Equatable, Sendable {
             }
             try AgentInboxService.validateSource(record)
         }
-        for schedule in definition.schedules {
+        for schedule in definition.automation.schedules {
             _ = try AgentInboxService.timerName(schedule.name.en)
             if let ja = schedule.name.ja { _ = try AgentInboxService.timerName(ja) }
             _ = try AgentInboxService.timerSchedule(schedule.schedule)
@@ -89,9 +96,7 @@ package struct AgentPackage: Equatable, Sendable {
     }
 
     func viewDefinitions() throws -> [AgentViewDefinition] {
-        definition.views.map {
-            .init(name: $0.name.localized, path: $0.path, command: $0.command, preview: $0.preview)
-        }
+        try definition.views.map(AgentViewDefinition.init)
     }
 
     package static func sourceRecord(_ source: AgentDefinition.Source) -> AgentSourceRecord {

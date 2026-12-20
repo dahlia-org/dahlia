@@ -17,7 +17,7 @@ package extension AgentPackage {
         if values.isDirectory == true {
             let definition = try JSONDecoder().decode(
                 AgentDefinition.self,
-                from: AgentViews.read(url.appending(path: "dahlia-agent.json"), limit: 262_144)
+                from: AgentViews.read(url.appending(path: "agent.json"), limit: 262_144)
             )
             var files: [String: Data] = [:]
             try collect(url, root: url, into: &files, skills: definition.skills)
@@ -35,7 +35,7 @@ package extension AgentPackage {
         for url in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) {
             if exporting, url.lastPathComponent.hasPrefix(".") || url.lastPathComponent == "node_modules" { continue }
             let path = String(url.path.dropFirst(root.path.count + 1))
-            if path == "dahlia-agent.json" { continue }
+            if path == "agent.json" { continue }
             let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isSymbolicLink != true else { throw invalid }
             if isMetadata(path) { continue }
@@ -70,7 +70,7 @@ package extension AgentPackage {
 
     @concurrent
     func preview(_ path: String) async -> String {
-        if path == "dahlia-agent.json" {
+        if path == "agent.json" {
             return (try? encodedDefinition()).map { String(decoding: $0, as: UTF8.self) } ?? ""
         }
         return files[path].flatMap { String(data: $0, encoding: .utf8) } ?? L10n.agentPackageBinary
@@ -101,6 +101,9 @@ package extension AgentPackage {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .withoutOverwriting)
         }
-        try AgentViews.save(viewDefinitions(), home: home, replacing: [])
+        try AgentConfiguration.update(home) { document in
+            guard try AgentViews.decode(document["views"]).isEmpty else { throw Self.invalid }
+            document["views"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(definition.views))
+        }
     }
 }

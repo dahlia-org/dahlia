@@ -11,13 +11,15 @@ import Foundation
             #expect(link.url.absoluteString.hasPrefix("dahlia://agents/account-analyst/"))
         }
 
-        @Test(arguments: ["html", "work", "app"])
-        func portableViewsDecodeOldKindsAndEncodeOnlyHomeRelativePaths(kind: String) throws {
-            let path = kind == "app" ? "project" : "Accounts/dashboard.html"
-            let json = #"{"id":"report","name":{"en":"Report"},"kind":"\#(kind)","path":"\#(path)","command":"npm run dev"}"#
-            let view = try JSONDecoder().decode(AgentDefinition.View.self, from: Data(json.utf8))
-            #expect(view.path == (kind == "work" ? "work/" : "views/") + path)
-            #expect(view.command == (kind == "app" ? "npm run dev" : nil))
+        @Test(arguments: ["work/Accounts/dashboard.html", "views/report.html", "views/project"])
+        func portableViewsRoundTripHomeRelativePathsAndTranslations(path: String) throws {
+            var fields: [String: Any] = ["name": ["en": "Report", "ja": "レポート"], "path": path]
+            let command = path == "views/project" ? "npm run dev" : nil
+            fields["command"] = command
+            let view = try JSONDecoder().decode(AgentDefinition.View.self, from: JSONSerialization.data(withJSONObject: fields))
+            #expect(view.path == path)
+            #expect(view.command == command)
+            #expect(view.name.ja == "レポート")
             let encoded = try String(decoding: JSONEncoder().encode(view), as: UTF8.self)
             #expect(!encoded.contains("kind"))
             #expect(try JSONDecoder().decode(AgentDefinition.View.self, from: Data(encoded.utf8)) == view)

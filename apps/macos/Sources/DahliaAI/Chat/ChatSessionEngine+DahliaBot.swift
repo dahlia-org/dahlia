@@ -120,7 +120,9 @@ package extension ChatSessionEngine {
     func botHome(_ agent: AgentRecord) throws -> URL {
         guard !deletingAgentHomes.contains(agent.id) else { throw CancellationError() }
         let home = agentLocator.agentHomeURL(agent.directory)
-        try AgentHome.ensure(home, agent: agent, legacyHome: agentLocator.legacyAgentsURL.appending(path: agent.directory))
+        try AgentHome.ensure(home, agent: agent, legacyHome: agentLocator.legacyAgentsURL.appending(path: agent.directory)) { identity in
+            try history().agents.updateSettings(agent.id) { $0.homeIdentity = identity }
+        }
         return home
     }
 

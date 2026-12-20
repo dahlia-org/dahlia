@@ -10,9 +10,7 @@ import Foundation
                 .appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: home) }
-            let encoded = #"[{"id":"\#(UUID())","kind":"work","name":"Dashboard","path":"dashboard.html"}]"#
-            try Data(encoded.utf8).write(to: home.appending(path: "views.json"))
-            #expect(try AgentViews.load(home).first?.path == "work/dashboard.html")
+            try AgentViews.save([AgentViewDefinition(name: "Dashboard", path: "work/dashboard.html")], home: home, replacing: [])
             let original = try AgentViews.load(home)
             #expect(original.first?.path == "work/dashboard.html")
             let edited = original + [AgentViewDefinition(name: "Other", path: "work/other.html")]

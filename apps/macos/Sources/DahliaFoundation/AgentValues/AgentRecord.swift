@@ -44,4 +44,15 @@ package struct AgentRecord: Codable, Identifiable, Sendable, Equatable {
         self.updatedAt = updatedAt
     }
 
+    package var portableDefinition: AgentDefinition {
+        var definition = settings.definition ?? AgentDefinition(
+            id: "agent-" + id.lowercased(), name: name, avatar: avatar, color: color
+        )
+        definition.identity.name = name
+        definition.identity.avatar = avatar
+        definition.identity.color = color
+        definition.tools.workers.denied = settings.workerDeniedTools
+        return definition
+    }
+
 }

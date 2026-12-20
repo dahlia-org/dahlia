@@ -6,3 +6,8 @@ export function deniedToolPattern(name: string, patterns: string[]): string | un
     return new RegExp(`^${source}$`, "s").test(name);
   });
 }
+
+// A null allowlist preserves the profile's defaults; an empty list permits no tools. Deny wins.
+export function toolIsAllowed(name: string, allowed: string[] | null, denied: string[]): boolean {
+  return !deniedToolPattern(name, denied) && (allowed === null || deniedToolPattern(name, allowed) !== undefined);
+}

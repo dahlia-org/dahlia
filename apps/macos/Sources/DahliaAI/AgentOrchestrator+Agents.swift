@@ -42,7 +42,7 @@ package extension AgentOrchestrator {
             folders += try FileManager.default.contentsOfDirectory(atPath: agentLocator.legacyAgentsURL.path)
         }
         let taken = try await agentStore().directories().union(folders)
-        var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: package?.definition.workerDeniedTools ?? workerDeniedTools)
+        var settings = AgentSettings(language: language?.nilIfBlank, workerDeniedTools: package?.definition.tools.workers.denied ?? workerDeniedTools)
         settings.workspaceScope = workspaceScope
         settings.packageViewFiles = package?.files.keys.filter { $0.hasPrefix("views/") }.sorted() ?? []
         settings.definition = package?.definition
@@ -51,17 +51,17 @@ package extension AgentOrchestrator {
         let packageSources = try package.map { try configuredSources($0.definition, bindings: connectorBindings, enabled: activate) }
         let selectedSources = packageSources ?? sources
         if let package, let packageSources {
-            let entries = package.definition.sources.filter { $0.kind != "mcp" || connectorBindings[$0.connector ?? ""] != nil }
+            let entries = package.definition.automation.sources.filter { $0.kind != "mcp" || connectorBindings[$0.connector ?? ""] != nil }
             for (entry, preset) in zip(entries, packageSources) {
                 if case let .configured(source) = preset { settings.packageSourceIDs[entry.id] = source.id }
             }
         }
-        let selectedTimers = package?.definition.schedules.map { entry in
+        let selectedTimers = package?.definition.automation.schedules.map { entry in
             var timer = AgentTimerPreset(name: entry.name.localized, schedule: entry.schedule, note: entry.prompt.localized)
             timer.enabled = activate
             return timer
         } ?? timers
-        let agent = AgentRecord(
+        var agent = AgentRecord(
             id: UUID.v7().uuidString, name: name, directory: AgentHome.directoryName(for: name, taken: taken),
             avatar: avatar, color: color, settings: settings, createdAt: now, updatedAt: now
         )
@@ -69,6 +69,7 @@ package extension AgentOrchestrator {
         // Preparation owns its failure cleanup. No SQLite writer is held during filesystem work.
         try await initializeAgentHome(home, agent, package?.soul ?? soul)
         do {
+            agent.settings.homeIdentity = try AgentHome.directoryIdentity(home)
             if let package {
                 try package.install(in: home)
             } else {
@@ -130,6 +131,7 @@ package extension AgentOrchestrator {
 
     private func updateAgentSettings(_ id: String, _ update: (inout AgentSettings) throws -> Void) throws {
         try agentStore().updateSettings(id, update)
+        _ = try? botHome(agent(id))
     }
 
     /// Deletes the agent with its sources, events, Tasks, and Items, optionally moving its home to the Trash. Its conversation
