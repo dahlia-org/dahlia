@@ -50,11 +50,11 @@ import DahliaFoundation
             defer { defaults.removePersistentDomain(forName: suite) }
             let message = try #require(error.errorDescription)
             let view = ChatErrorView(message: message, onRetry: {})
-            #expect(view.recoverySettingsCategory == .agents)
+            #expect(view.recoverySettingsCategories == [.agents])
             let navigation = MainWindowNavigation(openMainWindow: {}, initialSettingsCategory: .general, settingsDefaults: defaults)
             for previousTab in AgentSettingsView.Tab.allCases {
                 navigation.agentSettingsTab = previousTab
-                navigation.openSettings(category: view.recoverySettingsCategory)
+                try navigation.openSettings(category: #require(view.recoverySettingsCategories.first))
                 #expect(navigation.settingsCategory == .agents)
                 #expect(navigation.agentSettingsTab == .general)
             }
@@ -62,8 +62,8 @@ import DahliaFoundation
 
         @Test
         func chatRecoveryKeepsProviderAndModelDestinations() {
-            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategory == .providers)
-            #expect(ChatErrorView(message: L10n.piTurnFailed, onRetry: {}).recoverySettingsCategory == .modelProvider)
+            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategories == [.providers, .modelProvider])
+            #expect(ChatErrorView(message: L10n.piTurnFailed, onRetry: {}).recoverySettingsCategories == [.providers, .modelProvider])
         }
 
         @Test(arguments: ["en", "ja"])
@@ -76,8 +76,8 @@ import DahliaFoundation
             )
             let models = localized.localizedString(forKey: "settings.agents.models", value: nil, table: nil)
             #expect(message.contains(models))
-            #expect(ChatErrorView(message: message, onRetry: {}).recoverySettingsCategory == .modelProvider)
-            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategory == .providers)
+            #expect(ChatErrorView(message: message, onRetry: {}).recoverySettingsCategories == [.providers, .modelProvider])
+            #expect(ChatErrorView(message: L10n.piNotLoggedIn, onRetry: {}).recoverySettingsCategories == [.providers, .modelProvider])
         }
 
         @Test

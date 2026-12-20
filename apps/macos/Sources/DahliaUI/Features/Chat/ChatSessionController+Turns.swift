@@ -16,9 +16,7 @@ package extension ChatSessionController {
         submissionID: UUID
     ) async -> Bool {
         let accumulator = ChatTurnAccumulator()
-        let updateLimiter = ChatStreamingUpdateLimiter(
-            minimumInterval: streamingUpdateInterval
-        ) { [weak self, accumulator] in
+        let updateLimiter = ChatStreamingUpdateLimiter(minimumInterval: streamingUpdateInterval) { [weak self, accumulator] in
             self?.timeline.updateTurnResponse(id: responseID, from: accumulator)
         }
         do {
@@ -93,6 +91,9 @@ package extension ChatSessionController {
                 includesCurrentContext: includesCurrentContext,
                 meetingTarget: meetingTarget
             )
+            let message = await turnControl.recoverProviderSignIn(after: error, using: service)
+            guard turnControl.activeSubmissionID == submissionID, !Task.isCancelled else { return false }
+            errorMessage = message
             updateLimiter.submit(force: true)
             timeline.completeTurnResponse(responseID: responseID, accumulator: accumulator)
             return false

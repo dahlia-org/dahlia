@@ -1247,7 +1247,6 @@
 "Submit" = "Submit";
 "This request is too large to review completely, so it cannot be approved." = "This request is too large to review completely, so it cannot be approved.";
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "This request asks for permissions outside the allowed workspace and cannot be approved.";
-"Open Accounts and Workspaces Settings" = "Open Accounts and Workspaces Settings";
 "chat.openAgentSettings" = "Open Agent Runtime Environment";
 "chat.settingsChange.title" = "Change settings";
 "Loading models…" = "Loading models…";
@@ -2512,3 +2511,7 @@
 "bots.inboxEmptyTitle" = "You’re all caught up";
 
 "chat.unsentDraft" = "Unsent draft";
+
+"chat.openModelSettings" = "Open Model Settings";
+"chat.piReconnecting" = "Reconnecting to Unity Gateway…";
+"chat.piSignInRestored" = "Signed in again. Choose Retry to continue.";

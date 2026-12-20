@@ -21,7 +21,7 @@
                     launcher: { _, _ in throw CancellationError() }, tracing: TestTracing(), prepareTracing: { _ in nil },
                     allowsBackgroundActivity: { _ in true }, resourceURL: { _ in throw CancellationError() },
                     presetSkillURLs: { [] }, removeSecrets: {}
-                ), directory: ProviderAccountDirectory(), tokenResolver: { _ in "unused" }
+                ), directory: ProviderAccountDirectory(), tokenResolver: { _, _ in "unused" }
             )
         }
 

@@ -289,7 +289,7 @@ import os
         func failedTokenRefreshSurfacesItsErrorInsteadOfTheProviderFailure() async throws {
             // The bridge answers a token request on the account's connection; the error waits for the next turn to read.
             let log = TestPiTransportLog()
-            let pi = TestPiRuntime(tokenResolver: { _ in throw TokenFailure() }) { _ in
+            let pi = TestPiRuntime(tokenResolver: { _, _ in throw TokenFailure() }) { _ in
                 let transport = TestPiTransport()
                 log.append(transport)
                 return transport
@@ -325,7 +325,7 @@ import os
         func tokenRequestsResolveOnlyTheNamedBridgedProvider(providerID: String, bridged: Bool) async throws {
             let log = TestPiTransportLog()
             let resolved = ResolvedAccounts()
-            let pi = TestPiRuntime(tokenResolver: { account in
+            let pi = TestPiRuntime(tokenResolver: { account, _ in
                 resolved.append(account)
                 throw TokenFailure()
             }) { _ in
@@ -374,7 +374,7 @@ import os
             ]) {
                 let transports = TestPiTransportLog()
                 let resolved = ResolvedAccounts()
-                let pi = TestPiRuntime(tokenResolver: { account in
+                let pi = TestPiRuntime(tokenResolver: { account, _ in
                     resolved.append(account)
                     return "test-token"
                 }) { _ in
@@ -490,7 +490,7 @@ import os
             let resolved = ResolvedAccounts()
             try await TestProviderAccounts.$connections.withValue([.init(id: oldID, workspaceURL: workspaceURL)]) {
                 let transports = TestPiTransportLog()
-                let pi = TestPiRuntime(tokenResolver: { account in
+                let pi = TestPiRuntime(tokenResolver: { account, _ in
                     resolved.append(account)
                     return "test-token"
                 }) { _ in
@@ -529,6 +529,9 @@ import os
         @Test(arguments: [
             ("401 Unauthorized", true), ("HTTP error 401: invalid token", true), ("No API key found for provider openai", true),
             ("prompt is too long: 214013 tokens > 200000 maximum", false), ("429 rate limited", false),
+            ("Databricks token request failed (HTTP 400)", true),
+            ("Databricks token request failed (HTTP 503)", false),
+            (#"{"error_code":"PERMISSION_DENIED","message":"Budget 401 exceeded","reason":"BUDGET_EXCEEDED"}"#, false),
         ])
         func authenticationFailuresAreRecognizedWithoutMatchingOtherNumbers(detail: String, expected: Bool) {
             #expect(PiRuntimeService.isAuthenticationFailure(detail) == expected)

@@ -231,7 +231,9 @@ public extension L10n {
         String(localized: "This request asks for permissions outside the allowed workspace and cannot be approved.", bundle: bundle)
     }
 
-    static var openAISettings: String { String(localized: "Open Accounts and Workspaces Settings", bundle: bundle) }
+    static var openModelSettings: String { String(localized: "chat.openModelSettings", bundle: bundle) }
+    static var piReconnecting: String { String(localized: "chat.piReconnecting", bundle: bundle) }
+    static var piSignInRestored: String { String(localized: "chat.piSignInRestored", bundle: bundle) }
     static var openAgentSettings: String { String(localized: "chat.openAgentSettings", bundle: bundle) }
     static var agentSettingsChanged: String { String(localized: "Agent settings changed. Please try again.", bundle: bundle) }
     static var settingsChangeApprovalTitle: String { String(localized: "chat.settingsChange.title", bundle: bundle) }

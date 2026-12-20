@@ -125,7 +125,7 @@ import Foundation
                 resources: .testApplication,
                 directory: TestProviderAccounts.directory,
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: pi.rootURL), contextStore: pi.contextStore,
-                configurationReadiness: { true }, tokenResolver: { _ in "test-token" }
+                configurationReadiness: { true }, tokenResolver: { _, _ in "test-token" }
             )
             await #expect(throws: PiRuntimeError.self) {
                 _ = try await runtime.connect(.init(mode: .control, cwd: pi.rootURL, privateAppendedSystemPrompt: "Private"))

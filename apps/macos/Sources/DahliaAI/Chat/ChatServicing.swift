@@ -8,6 +8,7 @@ package protocol ChatServicing: Sendable {
     func relatedThreads(parentThreadID: String) async throws -> [ChatThreadSummary]
     func attach(threadID: String) async throws -> ChatTurnHandle?
     func observeThreads() async -> AsyncStream<[ChatRuntimeState]>
+    func reauthenticateProvider(_ providerID: String, openURL: @escaping @Sendable (URL) async -> Bool) async throws -> Bool
     func models(forceRefresh: Bool) async throws -> [AIModel]
     func commands(threadID: String?) async throws -> [ChatSlashCommand]
     func listThreads(cursor: String?) async throws -> ChatThreadPage
@@ -54,6 +55,8 @@ package protocol ChatServicing: Sendable {
 }
 
 package extension ChatServicing {
+    func reauthenticateProvider(_: String, openURL _: @escaping @Sendable (URL) async -> Bool) async throws -> Bool { false }
+
     var providerDirectory: ProviderAccountDirectory { ProviderAccountDirectory() }
     func markThreadSeen(id _: String, through _: Int64) async throws {}
     func listSettledThreads(cursor _: String?) async throws -> ChatThreadPage {

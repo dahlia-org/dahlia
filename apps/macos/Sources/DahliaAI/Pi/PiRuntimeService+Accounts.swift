@@ -46,6 +46,48 @@ package extension PiRuntimeService {
         await credentialsDidChange()
     }
 
+    /// Repairs only a registered Gateway; subscription sign-ins stay in Providers settings.
+    func reauthenticateProvider(_ providerID: String, openURL: @escaping @Sendable (URL) async -> Bool) async throws -> Bool {
+        if let account = contextStore.configuration.providers[providerID], directory.accounts.contains(account) {
+            _ = try await tokenResolver(account, true)
+            try Task.checkCancellation()
+            guard contextStore.configuration.providers[providerID] == account, directory.accounts.contains(account) else {
+                throw CancellationError()
+            }
+            await credentialsDidChange()
+            return true
+        }
+        guard let gateway = gatewayWorkspaces().first(where: { $0.id == providerID }) else { return false }
+        let task = Task { try await signIn(gateway, openURL: openURL) }
+        gatewayReauthentications[providerID, default: []].append(task)
+        defer {
+            gatewayReauthentications[providerID]?.removeAll { $0 == task }
+            if gatewayReauthentications[providerID]?.isEmpty == true { gatewayReauthentications[providerID] = nil }
+        }
+        return try await withTaskCancellationHandler {
+            try await task.value
+            try Task.checkCancellation()
+            guard gatewayReauthentications[providerID]?.contains(task) == true, gatewayWorkspaces().contains(gateway) else {
+                throw CancellationError()
+            }
+            return true
+        } onCancel: { task.cancel() }
+    }
+
+    func cancelGatewayReauthentications(providerID: String? = nil) async {
+        let tasks: [Task<Void, any Error>]
+        if let providerID {
+            tasks = gatewayReauthentications.removeValue(forKey: providerID) ?? []
+        } else {
+            tasks = gatewayReauthentications.values.flatMap(\.self)
+            gatewayReauthentications.removeAll()
+        }
+        tasks.forEach { $0.cancel() }
+        for task in tasks {
+            _ = await task.result
+        }
+    }
+
     // MARK: MCP sign-in
 
     /// Signs in to a Unity AI Gateway with the extension's `/databricks-login`; Pi keeps the credential in the account's
@@ -86,6 +128,7 @@ package extension PiRuntimeService {
     /// Removes what Pi and the user kept signed in for an account that signs out: its `auth.json` and its secret
     /// environment variables. Its other files, such as chats, stay.
     func removeCredentials() async {
+        await cancelGatewayReauthentications()
         await processManager.closeAll()
         if let url = try? agentLocator.agentURL().appending(path: "auth.json") {
             try? FileManager.default.removeItem(at: url)
@@ -96,6 +139,7 @@ package extension PiRuntimeService {
     /// Pi removes a credential without its provider registered, so the generic sign-out serves MCP sign-ins too.
     /// Chats reopen after their active turns finish, even if the sign-out fails.
     func signOut(_ mcpProvider: AgentMCPProvider) async throws {
+        await cancelGatewayReauthentications(providerID: mcpProvider.id)
         do {
             try await logout(providerID: mcpProvider.id)
         } catch {
@@ -192,6 +236,7 @@ package extension PiRuntimeService {
                         guard let url = URL(string: String(message.dropFirst("\(prefix)auth_url ".count))),
                               url.scheme?.lowercased() == "https", url.host != nil
                         else { throw PiRuntimeError.invalidProtocolResponse }
+                        try Task.checkCancellation()
                         guard await openURL(url) else { throw PiRuntimeError.loginPageCouldNotOpen }
                     } else if message == "\(prefix)login_succeeded" {
                         return

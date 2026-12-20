@@ -9,15 +9,12 @@ package struct ChatErrorView: View {
     package let onRetry: () -> Void
     package var onSkipAndContinue: (() -> Void)?
 
-    // shortcut: other runtime setup errors identify their page in the text; carry the error's kind here if
-    // a message names Advanced Settings for another reason.
-    package var recoverySettingsCategory: SettingsCategory {
-        if message == L10n.piNotLoggedIn {
-            .providers
-        } else if message == L10n.piCommandNotFound || message.contains(L10n.agentAdvancedSettings) {
-            .agents
+    // shortcut: runtime setup errors name their page in the text; carry a typed recovery if that wording changes.
+    package var recoverySettingsCategories: [SettingsCategory] {
+        if message == L10n.piCommandNotFound || message.contains(L10n.agentAdvancedSettings) {
+            [.agents]
         } else {
-            .modelProvider
+            [.providers, .modelProvider]
         }
     }
 
@@ -26,18 +23,16 @@ package struct ChatErrorView: View {
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.dahliaBody)
                 .foregroundStyle(.red)
-            HStack {
+            FlowLayout(spacing: 8, rowSpacing: 6) {
                 Button(L10n.retry, action: onRetry)
                 if let onSkipAndContinue {
                     Button(L10n.chatSkipAndContinue, action: onSkipAndContinue)
                 }
-                switch recoverySettingsCategory {
-                case .providers:
-                    Button(L10n.manageProviders) { mainWindowNavigation.openSettings(category: .providers) }
-                case .agents:
+                if recoverySettingsCategories == [.agents] {
                     Button(L10n.openAgentSettings) { mainWindowNavigation.openSettings(category: .agents) }
-                default:
-                    Button(L10n.openAISettings) { mainWindowNavigation.openSettings(category: .modelProvider) }
+                } else {
+                    Button(L10n.manageProviders) { mainWindowNavigation.openSettings(category: .providers) }
+                    Button(L10n.openModelSettings) { mainWindowNavigation.openSettings(category: .modelProvider) }
                 }
             }
             .controlSize(.small)

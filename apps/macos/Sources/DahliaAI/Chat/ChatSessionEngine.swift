@@ -97,6 +97,12 @@ package actor ChatSessionEngine: ChatServicing {
         }
     }
 
+    package func reauthenticateProvider(
+        _ providerID: String, openURL: @escaping @Sendable (URL) async -> Bool
+    ) async throws -> Bool {
+        try await runtime.reauthenticateProvider(providerID, openURL: openURL)
+    }
+
     package func hasInteractiveWork() -> Bool {
         !startingTurns.isEmpty || sessions.values.contains(where: { $0.turn != nil })
     }
