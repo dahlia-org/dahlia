@@ -143,6 +143,7 @@ package extension AgentOrchestrator {
         try store.validateDeletion(agent, deletingHome: trashHome)
         var moved: (home: URL, trash: URL)?
         if trashHome {
+            _ = try AgentHome.deletionURL(agent: agent, locator: agentLocator)
             await chat?.setAgentHomeDeleting(id, deleting: true)
             if let intake = activeIntake, intake.source.agentID == id { await expireIntake(intake.threadID) }
         }
@@ -167,7 +168,6 @@ package extension AgentOrchestrator {
         if trashHome { await chat?.setAgentHomeDeleting(id, deleting: false) }
         noticeCooldown.remove(id)
         if let threadID = agent.threadID {
-            try agentStore().interruptQueuedRuns(threadID: threadID)
             await chat?.retireBotThread(threadID)
         }
         // Closes an intake reading one of its sources, which are gone.

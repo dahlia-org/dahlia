@@ -114,6 +114,7 @@ package struct AgentDirectoryStore: Sendable {
                 )
             }
             if let threadID = agent.threadID {
+                try db.execute(sql: "UPDATE chat_runs SET status='interrupted' WHERE threadID=? AND status='queued'", arguments: [threadID])
                 // Keep requester ancestry for recording and approval rules; only result delivery stops.
                 try db.execute(
                     sql: "UPDATE chat_runs SET suppressAutomaticNotification=1 WHERE requestedByThreadID=?",
@@ -218,15 +219,6 @@ package struct AgentDirectoryStore: Sendable {
 
     package func run(id: UUID) throws -> ChatRunRecord? {
         try database.read { try ChatRunRecord.fetchOne($0, key: id) }
-    }
-
-    package func interruptQueuedRuns(threadID: String) throws {
-        try database.write { db in
-            try db.execute(sql: """
-            UPDATE chat_runs SET status = 'interrupted' WHERE status = 'queued'
-                AND threadID IN (SELECT id FROM chat_threads WHERE accountID = ?) AND threadID = ?
-            """, arguments: [AppAccount.key, threadID])
-        }
     }
 
 }

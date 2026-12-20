@@ -29,6 +29,13 @@ import DahliaStorage
             let original = await fixture.service.orchestrator
             let agent = try await original.createAgent(name: "Account Analyst", avatar: "mascot:E1", color: "#b3dbf4", soul: "Keep my soul")
             let thread = try #require(agent.threadID)
+            let fails = ["trashFailure", "databaseFailure", "restoreFailure"].contains(outcome)
+            let store = ChatThreadStore(dbQueue: db)
+            let queued = try store.enqueueRun(ChatRunRecord(
+                id: .v7(), threadID: thread, rootRunID: .v7(), status: "queued", input: "Later", effort: "medium",
+                approvalMethod: "ask", createdAt: .now
+            ))
+            if fails { _ = try await fixture.service.connection(threadID: thread) }
             let locator = PiAgentDirectoryLocator(applicationSupportURL: fixture.pi.rootURL)
             let home = locator.agentHomeURL(agent.directory)
             let trash = fixture.pi.rootURL.appending(path: "Trash")
@@ -60,11 +67,12 @@ import DahliaStorage
                 if outcome == "restoreFailure" { try "Foreign".write(to: home, atomically: true, encoding: .utf8) }
                 return trash
             }
-            let fails = ["trashFailure", "databaseFailure", "restoreFailure"].contains(outcome)
             if fails {
                 await #expect(throws: (any Error).self) { try await orchestrator.deleteAgent(agent.id, trashHome: true) }
                 #expect(try await fixture.service.agent(agent.id).id == agent.id)
                 #expect(try await fixture.service.loadThread(id: thread).isReadOnly == false)
+                #expect(try store.run(id: queued.id)?.status == "queued")
+                #expect(try store.run(id: queued.id)?.suppressAutomaticNotification == false)
                 let saved = outcome == "restoreFailure" ? trash : home
                 #expect(AgentHome.soulFile(saved) == "Keep my soul")
                 #expect(try String(contentsOf: saved.appending(path: "result.txt"), encoding: .utf8) == "User work")
@@ -78,6 +86,7 @@ import DahliaStorage
                     try await orchestrator.deleteAgent(agent.id, trashHome: true)
                 }
                 #expect(try await fixture.service.loadThread(id: thread).isReadOnly)
+                #expect(try store.run(id: queued.id)?.status == "interrupted")
                 #expect(FileManager.default.fileExists(atPath: source.path) == (outcome == "keep"))
                 if outcome == "trash" || outcome == "legacy" {
                     #expect(AgentHome.soulFile(trash) == "Keep my soul")
@@ -120,6 +129,8 @@ import DahliaStorage
             let fixture = try await Task.detached { try fixture(db: db, provider: AppAccount.key, calls: [:]) }.value
             defer { cleanUp(fixture) }
             let agent = fixture.agent
+            let thread = try await fixture.service.botThread(agent.id)
+            let connection = try await fixture.service.connection(threadID: thread)
             // A foreign home is rejected before the platform Trash is called.
             try FileManager.default.createDirectory(at: fixture.home, withIntermediateDirectories: true)
             try #"{"id":"another-agent"}"#.write(to: fixture.home.appending(path: "agent.json"), atomically: true, encoding: .utf8)
@@ -129,6 +140,7 @@ import DahliaStorage
             #expect(model.pendingDeletion?.id == agent.id)
             #expect(model.error != nil && !model.isBusy)
             #expect(try await fixture.service.agent(agent.id).id == agent.id)
+            #expect(await connection.isOpen)
             await model.delete(agent)
             #expect(model.pendingDeletion == nil && model.error == nil && !model.isBusy)
             #expect(FileManager.default.fileExists(atPath: fixture.home.path))
@@ -142,7 +154,13 @@ import DahliaStorage
             let thread = try await fixture.service.botThread(fixture.agentID)
             _ = try await fixture.service.connection(threadID: thread)
             #expect(await fixture.service.sessions[thread] != nil)
+            let queued = ChatRunRecord(
+                id: .v7(), threadID: thread, rootRunID: .v7(), status: "queued", input: "Continue", effort: "medium",
+                approvalMethod: "ask", createdAt: .now
+            )
+            #expect(await fixture.service.unattendedRunEligible(queued, account: AppAccount.key))
             await fixture.service.setAgentHomeDeleting(fixture.agentID, deleting: true)
+            #expect(await fixture.service.unattendedRunEligible(queued, account: AppAccount.key) == false)
             #expect(await fixture.service.sessions[thread] == nil)
             let moved = fixture.pi.rootURL.appending(path: "Moved")
             try FileManager.default.moveItem(at: fixture.home, to: moved)
@@ -151,6 +169,7 @@ import DahliaStorage
             #expect(!FileManager.default.fileExists(atPath: fixture.home.path))
             try FileManager.default.moveItem(at: moved, to: fixture.home)
             await fixture.service.setAgentHomeDeleting(fixture.agentID, deleting: false)
+            #expect(await fixture.service.unattendedRunEligible(queued, account: AppAccount.key))
             _ = try await fixture.service.connection(threadID: thread)
             #expect(await fixture.service.sessions[thread] != nil)
             await fixture.service.closeSession(thread)
@@ -192,6 +211,53 @@ import DahliaStorage
             await #expect(throws: (any Error).self) { _ = try await starting.value }
             #expect(await fixture.service.sessions[worker] == nil)
             #expect(await transport.commands.allSatisfy { $0["type"] != .string("prompt") })
+            await fixture.service.closeSession(worker)
+        }
+
+        @Test(arguments: [false, true])
+        func deletionDuringPreparationCannotConvertAWorkerIntoOrdinaryChat(scoped: Bool) async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:])
+            defer { cleanUp(fixture) }
+            try fixture.inbox.setPaused(true)
+            try AgentDirectoryStore(database: db).updateSettings(fixture.agentID) { $0.workspaceScope = scoped ? .all : nil }
+            _ = try await fixture.service.botThread(fixture.agentID)
+            let worker = try await fixture.service.startThread(model: nil, effort: "medium").id
+            try await db.write { db in
+                try AgentTaskRecord(
+                    id: UUID.v7().uuidString, agentID: fixture.agentID, title: "Work", instructions: "Work", threadID: worker,
+                    status: "active", createdAt: .now, updatedAt: .now
+                ).insert(db)
+            }
+            _ = try await fixture.service.botHome(fixture.agent)
+            let previous = fixture.pi.contextStore.configuration
+            func resume() { fixture.pi.contextStore.apply(providers: Array(previous.providers.values), directory: fixture.pi.service.directory) }
+            fixture.pi.contextStore.beginActivation()
+            defer { resume() }
+            let starting = Task {
+                try await fixture.service.beginTurn(threadID: worker, inputs: [.text("Continue")], model: nil, effort: "medium", approvalMethod: .ask)
+            }
+            defer { starting.cancel() }
+            try #require(await pollUntil { await fixture.service.startingTurns[worker] != nil })
+            #expect(await fixture.service.opening[worker] == nil)
+            let orchestrator = await deletingOrchestrator(fixture) { home in
+                let trash = fixture.pi.rootURL.appending(path: "Trash")
+                try FileManager.default.moveItem(at: home, to: trash)
+                return trash
+            }
+            let deletion = Task { try await orchestrator.deleteAgent(fixture.agentID, trashHome: true) }
+            let deleted = await pollUntil { (try? AgentDirectoryStore(database: db).agent(fixture.agentID)) == nil }
+            resume()
+            try #require(deleted)
+            try await deletion.value
+            await #expect(throws: CancellationError.self) { _ = try await starting.value }
+            #expect(try await db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM chat_runs WHERE threadID=?", arguments: [worker]) } == 0)
+            #expect(await fixture.service.sessions[worker] == nil)
+            await fixture.service.closeSession(worker)
+            let fresh = try await fixture.service.beginTurn(
+                threadID: worker, inputs: [.text("New ordinary request")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            #expect(try ChatThreadStore(dbQueue: db).run(id: fresh.id)?.origin == "user")
             await fixture.service.closeSession(worker)
         }
     }

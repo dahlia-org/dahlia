@@ -186,10 +186,14 @@ package extension ChatSessionEngine {
 
     /// Stops what runs in a thread that is no longer an agent's current one.
     func retireBotThread(_ threadID: String) async {
+        await interruptActiveTurn(threadID: threadID, turnID: nil, stoppingRequest: false)
+        await stopAgentHomeProcess(threadID)
+    }
+
+    private func stopAgentHomeProcess(_ threadID: String) async {
         let pending = opening[threadID]
         pending?.cancel()
         _ = try? await pending?.value
-        await interruptActiveTurn(threadID: threadID, turnID: nil, stoppingRequest: false)
         await closeSession(threadID)
     }
 
@@ -203,7 +207,7 @@ package extension ChatSessionEngine {
             agent(ofThread: thread)?.id == agentID || (try? history().agents.workerAgent(thread))?.id == agentID
         }
         for thread in threads {
-            await retireBotThread(thread)
+            await stopAgentHomeProcess(thread)
         }
     }
 

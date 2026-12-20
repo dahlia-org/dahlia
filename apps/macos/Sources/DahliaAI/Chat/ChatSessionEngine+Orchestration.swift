@@ -79,6 +79,12 @@ package extension ChatSessionEngine {
 
     /// The queue and its final post-preparation claim use the same current eligibility.
     func unattendedRunEligible(_ run: ChatRunRecord, account _: String) -> Bool {
+        if !deletingAgentHomes.isEmpty {
+            do {
+                let owner = try history().agents.agent(ofThread: run.threadID) ?? history().agents.workerAgent(run.threadID)
+                if let owner, deletingAgentHomes.contains(owner.id) { return false }
+            } catch { return false }
+        }
         if transcriptDeliveries[run.id]?.isCancelled == true { return false }
         // An agent's own automatic turns are always-on work and none starts while recording. The workers it hands work to
         // run while recording, like the user's chats, so it can work during a meeting.

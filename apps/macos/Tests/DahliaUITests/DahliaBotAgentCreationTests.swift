@@ -247,6 +247,7 @@ import DahliaUI
             #expect(fixture.pi.launches.all.last { $0.mode == .chat }?.cwd == fixture.home)
             let scoped = try await fixture.service.connection(threadID: thread)
             let worker = try #require(await fixture.service.sessions[thread]?.scopedWorker)
+            let workerAgent = try directory.agent(fixture.agentID)
             #expect(worker.scope == .all && worker.agentID == fixture.agentID)
             try store.setParent(child, parentID: thread, accountID: AppAccount.key)
             for status in ["queued", "running", "waitingForUser"] {
@@ -275,7 +276,7 @@ import DahliaUI
                     effort: "medium", approvalMethod: "ask", createdAt: .now
                 )
                 #expect(throws: CancellationError.self) {
-                    try store.beginUserRun(manual, worker: worker, message: ChatHistoryCodec.user([.text("Review")]))
+                    try store.beginUserRun(manual, worker: workerAgent, message: ChatHistoryCodec.user([.text("Review")]))
                 }
                 #expect(try store.run(id: id) == nil)
             }
