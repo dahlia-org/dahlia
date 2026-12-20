@@ -31,10 +31,14 @@ package extension AgentCalendarSnapshot {
         }
         let google = enabledSources.contains(.google) ? providers : nil
         let mac = enabledSources.contains(.macOS) ? macCalendar : nil
-        snapshot.fetchEvents = { @MainActor start, end in
+        snapshot.fetchEvents = { @MainActor start, end, requestedProvider in
             let googleRevision = google?.readRevision
-            var result: (events: [CalendarEvent], providers: Set<String>) = await google?.events(from: start, to: end) ?? ([], [])
-            if let events = try? await mac?.events(from: start, to: end) {
+            var result: (events: [CalendarEvent], providers: Set<String>) = ([], [])
+            if requestedProvider != CalendarEventPlatform.macOSCalendar {
+                result = await google?.events(from: start, to: end, providerID: requestedProvider) ?? ([], [])
+            }
+            if requestedProvider == nil || requestedProvider == CalendarEventPlatform.macOSCalendar,
+               let events = try? await mac?.events(from: start, to: end) {
                 result.events += events
                 result.providers.insert(CalendarEventPlatform.macOSCalendar)
             }

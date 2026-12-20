@@ -9,15 +9,15 @@ package struct AgentCalendarSnapshot: Sendable {
     package var selectedProviders: Set<String>?
     /// The selected providers. Agents write only Apple Calendar: Google, signed in directly or through Databricks, only reads.
     package var providers: [Provider] = []
-    /// Set by `current()`: reads the enabled providers for any range now, beyond the seven days the stores keep.
-    package var fetchEvents: (@Sendable (Date, Date) async -> (events: [CalendarEvent], providers: Set<String>))?
+    /// Set by `current()`: reads a provider now, or every enabled provider when its ID is nil, beyond the cached week.
+    package var fetchEvents: (@Sendable (Date, Date, String?) async -> (events: [CalendarEvent], providers: Set<String>))?
 
     package init(
         events: [CalendarEvent] = [],
         successfulProviders: Set<String> = [],
         selectedProviders: Set<String>? = nil,
         providers: [Provider] = [],
-        fetchEvents: (@Sendable (Date, Date) async -> (events: [CalendarEvent], providers: Set<String>))? = nil
+        fetchEvents: (@Sendable (Date, Date, String?) async -> (events: [CalendarEvent], providers: Set<String>))? = nil
     ) {
         self.events = events
         self.successfulProviders = successfulProviders

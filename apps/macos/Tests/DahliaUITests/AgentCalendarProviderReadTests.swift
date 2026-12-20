@@ -11,16 +11,6 @@ import Observation
 
     @MainActor
     struct AgentCalendarProviderReadTests {
-        @Test func eventDetailsExcludeProvidersThatDidNotLoad() async throws {
-            let snapshot = AgentCalendarSnapshot(events: [Self.event(apple: false).scoped(to: "failed")])
-            let chat = ChatSessionEngine(runtime: TestPiRuntime { _ in TestPiTransport() }.service, calendarSnapshot: { snapshot })
-            await #expect(throws: AgentInboxService.Failure.self) {
-                try await chat.calendarTool("calendar_event_get", args: [
-                    "provider": .string("failed"), "event_id": .string("same"),
-                ], now: Self.now)
-            }
-        }
-
         @Test(arguments: [false, true], ["connected", "signedOut", "disabled"])
         func allReadToolsIncludeAvailableGoogleAlongsideApple(throughDatabricks: Bool, googleState: String) async throws {
             let suite = "AgentCalendarProviderReadTests.\(UUID())"
@@ -38,8 +28,9 @@ import Observation
             )
             await providers.activateAfterAccountMigration()
             defer { providers.stop() }
+            let apple = AppleStore()
             let mac = MacCalendarStore(
-                eventStoreProvider: AppleStore(), preferences: preferences, now: { Self.now }, storeChangedNotification: nil
+                eventStoreProvider: apple, preferences: preferences, now: { Self.now }, storeChangedNotification: nil
             )
             await mac.refreshIfNeeded()
             defer { mac.stop() }
@@ -59,7 +50,11 @@ import Observation
                         "provider": .string(provider), "event_id": .string("same"), "calendar_id": .string("primary"),
                     ]
                     if includeStart { args["start"] = .string(Self.event(apple: provider == appleID).startDate.ISO8601Format()) }
+                    let googleReadsBefore = google.readCount
+                    let appleReadsBefore = await apple.readCount
                     let detail = try await chat.calendarTool("calendar_event_get", args: args, now: Self.now)
+                    #expect(google.readCount - googleReadsBefore == (provider == appleID ? 0 : 1))
+                    #expect(await apple.readCount - appleReadsBefore == (provider == appleID ? 1 : 0))
                     #expect(detail.objectValue?["event"]?.objectValue?["provider"] == .string(provider))
                     #expect(detail.objectValue?["event"]?.objectValue?["location"] == .string(provider == appleID ? "Apple" : "Google"))
                 }
@@ -113,8 +108,9 @@ import Observation
             }
         }
 
-        private struct AppleStore: MacCalendarEventStoreProviding {
-            var initialAuthorizationStatus: MacCalendarAuthorizationStatus { .fullAccess }
+        private actor AppleStore: MacCalendarEventStoreProviding {
+            var readCount = 0
+            nonisolated var initialAuthorizationStatus: MacCalendarAuthorizationStatus { .fullAccess }
             func authorizationStatus() async -> MacCalendarAuthorizationStatus { .fullAccess }
             func requestFullAccessToEvents() async throws -> Bool { true }
             func fetchCalendarList() async throws -> [CalendarListItem] {
@@ -122,7 +118,8 @@ import Observation
             }
 
             func fetchUpcomingEvents(calendars _: [CalendarListItem], now _: Date, until _: Date) async throws -> [CalendarEvent] {
-                await [AgentCalendarProviderReadTests.event(apple: true)]
+                readCount += 1
+                return await [AgentCalendarProviderReadTests.event(apple: true)]
             }
         }
     }

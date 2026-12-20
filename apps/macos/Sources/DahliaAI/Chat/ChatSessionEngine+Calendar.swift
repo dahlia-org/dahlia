@@ -107,7 +107,7 @@ package extension ChatSessionEngine {
         func date(_ key: String) throws -> Date? { try Self.calendarDate(args[key]) }
         // Reads query the calendars at the call: the stores keep only the next seven days.
         if let range = try Self.calendarReadRange(name, args: args, now: now), let fetch = snapshot.fetchEvents {
-            (snapshot.events, snapshot.successfulProviders) = await fetch(range.from, range.to)
+            (snapshot.events, snapshot.successfulProviders) = await fetch(range.from, range.to, name == "calendar_event_get" ? text("provider") : nil)
             try validateTurn()
         }
         if let result = try Self.readCalendarTool(name, args: args, snapshot: snapshot, now: now) { return result }
@@ -273,7 +273,7 @@ package extension ChatSessionEngine {
         )
     }
 
-    private static func readCalendarTool(
+    internal static func readCalendarTool(
         _ name: String, args: [String: JSONValue], snapshot: AgentCalendarSnapshot, now: Date
     ) throws -> JSONValue? {
         func text(_ key: String) -> String? { args[key]?.stringValue }

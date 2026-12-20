@@ -536,7 +536,8 @@ Apple calendars and connected Google calendars turned on in Settings, including 
 The same list, event-detail, and busy-time tools cover both providers and only their selected calendars.
 An unavailable Google connection does not hide events from providers that loaded. They read the calendars when
 asked, for any range of up to 31 days, including weeks or months ahead (14 days by default). Pass an event's listed `calendar_id` and `start` to read its details, including
-all-day events on calendars in other time zones. Without `start`, event details query the next seven days at the call.
+all-day events on calendars in other time zones. Event details query only the listed provider, so unrelated
+connections do not delay the lookup. Without `start`, event details query the next seven days at the call.
 For a moved repeating event, pass its listed current start as
 `event_start` when changing, deleting, or answering it; an update's `start` is the new time. Busy-time queries exclude all-day, declined, and explicitly free events. In Apple
 Calendar, they can create, change, and delete events, and accept, decline, or tentatively accept invitations, under
