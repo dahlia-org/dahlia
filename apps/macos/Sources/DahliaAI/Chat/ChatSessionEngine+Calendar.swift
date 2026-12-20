@@ -201,13 +201,17 @@ package extension ChatSessionEngine {
         return (from, to)
     }
 
-    /// The range a read tool queries at the call; `calendar_event_get` needs the event's start.
+    /// The range a read tool queries at the call; an event's listed start locates its occurrence.
     nonisolated static func calendarReadRange(_ name: String, args: [String: JSONValue], now: Date) throws -> (from: Date, to: Date)? {
         switch name {
         case "calendar_event_list", "calendar_freebusy_query": try calendarRange(args, now: now)
         case "calendar_event_get":
             // Google brackets all-day events in the source calendar's zone; the listed date uses the Mac's zone.
-            try calendarDate(args["start"]).map { ($0.addingTimeInterval(-2 * 86400), $0.addingTimeInterval(2 * 86400)) }
+            if let start = try calendarDate(args["start"]) {
+                (start.addingTimeInterval(-2 * 86400), start.addingTimeInterval(2 * 86400))
+            } else {
+                (now, now.addingTimeInterval(7 * 86400))
+            }
         default: nil
         }
     }
@@ -303,7 +307,8 @@ package extension ChatSessionEngine {
             ])
         case "calendar_event_get":
             var matches = snapshot.events.filter {
-                AgentCalendarSnapshot.provider(for: $0) == text("provider") && $0.platformId == text("event_id")
+                snapshot.successfulProviders.contains(AgentCalendarSnapshot.provider(for: $0))
+                    && AgentCalendarSnapshot.provider(for: $0) == text("provider") && $0.platformId == text("event_id")
                     && (text("calendar_id") == nil || $0.calendarID == text("calendar_id"))
             }
             if matches.count > 1, let start = try date("start") {
