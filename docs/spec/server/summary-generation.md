@@ -1,5 +1,7 @@
 # Server アカウントの要約生成
 
+> 廃止済みの Dahlia Server の記録。
+
 対象: Desktop / Private Web / Node Server。採択: 2026-09-08。
 
 ## 実行場所と設定

@@ -1,5 +1,5 @@
 import { z } from "zod";
-// codex-models.json is generated next to apps/server/resources/codex by `pnpm codex-models:generate`; Server ships its provenance and license.
+// Catalog provenance and license are in packages/ui/licenses.
 import bundled from "./codex-models.json";
 import type { CodexModelWire, GatewayModelList } from "./gateway-models";
 

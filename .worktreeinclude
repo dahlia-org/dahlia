@@ -1,10 +1,6 @@
 # Local environment used by the build and release scripts.
 /.env.local
-/apps/server/.env.local
 /apps/macos/.env.local
 
 # Personal Claude Code permissions and settings.
 /.claude/settings.local.json
-
-# Local parameters for Cloudflare 
-/apps/server/wrangler.jsonc

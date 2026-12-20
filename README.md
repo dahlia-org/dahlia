@@ -208,12 +208,7 @@ See [Calendar event persistence schema](docs/calendar-event-schema.md) for the U
 and Meeting cardinality contract.
 
 The [Electrobun prototype](apps/desktop/README.md) uses Bun and its own CI checks.
-The following packages share the root pnpm workspace (`apps/server`, `apps/macos/pi-extension-tests`, `packages/ui`); run `pnpm install` once from the
-repository root. Run `cd apps/server && pnpm dev` for Dahlia Server, `cd apps/site && pnpm dev` for the public site,
-and `pnpm check` from the root for Server, shared UI, and Pi extension validation. Dahlia Server
-uses `apps/server/.env.local` and defaults to `DAHLIA_DATABASE_TYPE=sqlite` with
-`DAHLIA_DATABASE_URL=file:.data/dahlia-auth.sqlite`, so local development does not require PostgreSQL or Docker.
-Database selection is independent from the `OPENAI_API_KEY` and `OPENAI_BASE_URL` AI Gateway configuration.
+Use Bun 1.4.5 and Node.js 24. From the repository root, run `bun run setup` to install dependencies and `bun run check` to validate the shared UI, Pi extensions and Electrobun app. Preview the public site with `bun run --cwd apps/site dev`.
 
 ### Project Structure
 
@@ -233,7 +228,7 @@ apps/
 │       ├── ViewModels/     # CaptionViewModel, SidebarViewModel
 │       ├── Views/          # SwiftUI views
 │       └── Resources/      # Localized strings, assets
-├── server/         # Optional self-hostable TypeScript AI Gateway and authentication UI
+├── desktop/        # Electrobun prototype
 └── site/           # Public static website
 ```
 

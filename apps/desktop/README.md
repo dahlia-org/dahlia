@@ -1,6 +1,6 @@
 # Dahlia Bun（macOS 試作版）
 
-macOS 26 以降、Swift 6.2 以降のツールチェーン、Bun、Node.js を使います。pnpm のインストールは不要です。リポジトリのルートから実行します。
+macOS 26 以降、Swift 6.2 以降のツールチェーン、Bun、Node.js を使います。リポジトリのルートから実行します。
 
 ```sh
 cd apps/desktop

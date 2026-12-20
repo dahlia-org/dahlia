@@ -16,9 +16,8 @@ DerivedData/
 .dev.vars*
 .wrangler/
 node_modules/
-.turbo/
 .pnpm-store/
-pnpm-debug.log*
+/apps/server/
 .claude/plans/
 dahlia-auth-secret
 

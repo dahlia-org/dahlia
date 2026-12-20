@@ -1,26 +1,7 @@
-# pnpm workspace と共通 UI の依存管理
+# Bun と共通 UI の依存管理
 
-対象: Monorepo。採択: 2026-10-03。
+Bun 1.4.5 と Node.js 24 を使う。リポジトリのルートで `bun run setup` を実行すると、共通 UI、Pi の各パッケージ、Electrobun 版の依存関係がそれぞれの `bun.lock` からインストールされる。依存関係を変更するときは対象ディレクトリで `bun install` を実行し、同じ場所のロックファイルをコミットする。
 
-## 決定
-
-TypeScript は原則として root の pnpm workspace（`apps/server`、`apps/macos/pi-extension-tests`、`packages/ui`）で管理する。pnpm version、lockfile、依存の build allowlist と override は root の `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml` が所有する。root の `build` と `check` は Turborepo（`turbo.json`）で各 package の同名 script を実行する。`build` は `dist/**` を cache し、依存先 package のソース変更でも cache を無効にするため transit task に依存させる。`check` は検証結果を再生しないよう cache しない。既存 script の環境変数を変えないよう `envMode: loose` とし、外部送信を避けるため root script で Turborepo の telemetry を無効にする。各 package は自身の依存を宣言し、版の追加・更新はユーザー承認を要する。macOS は SwiftPM を維持し、`apps/site` は workspace に含めない。
-
-Electrobun 試作版（`apps/desktop`）は例外として Bun 単独で開発・検証する。依存と lockfile は同ディレクトリの `package.json` と `bun.lock` で管理する。試作版または共通 UI（`packages/ui`）の変更時は、専用の Electrobun CI が Linux で `bun install --frozen-lockfile`、`bun run check`、`bun run vite build` を実行する。録音ヘルパーとアプリのビルドは [macOS での検証手順](../../../apps/desktop/README.md) に従う。
-
-`@dahlia-ai/ui`（`packages/ui`、非公開）は browser で実行するコードの正本とする。汎用 UI 部品（`components`）、レイアウト（`layout`）、スタイルと utility（`styles.css`、`lib`）、Dahlia 固有の画面（`screens`）、起動とルーティング（`App.tsx`、`app`）、OpenAPI 生成クライアントと live-data・SSE・transaction 処理（`api`）、Documents の runtime 非依存コアとエディタ（`documents`）、Server と共用する browser-safe な wire model（`model`: TypeID、Object URL、Appearance、生成設定、Gateway の model 一覧など）を同じ package 内で分ける。必要性が生じるまで package を追加分割しない。
-
-Server と Electrobun 試作版から共通 UI への依存は一方向とする。UI は Server・Desktop の実行部分、DB、秘密情報、Node 専用モジュールを import しない。Server は UI を `workspace:*` の devDependency として SPA、`./client` library、runtime と型宣言へ同梱し、公開 package に UI への依存を残さない。`@dahlia-ai/server/client` は UI の明示した公開 export を互換のまま再 export する。
-
-## 契約と生成物
-
-Server の wire 契約は引き続き `apps/server/src/api/contracts.ts`（`@hono/zod-openapi`）が所有する。`pnpm openapi:generate`（`apps/server`）は OpenAPI と監査台帳を生成し、Web 用の `openapi-typescript` 型と `openapi-fetch` 呼び出しを `packages/ui/src/api` へ書き出す。Desktop（Swift）は Server API を使わない。UI は生成型を使い、Server の内部型や手書き DTO を正本にしない。OpenAPI 外の委譲プロトコル（`/api/v1/models`）の wire 型だけを `model` に置く。
-
-Documents の Desktop 同梱資材は `packages/ui` の pinned Yjs / Tiptap / ProseMirror 依存から既存 tsup で生成する。`pnpm --filter @dahlia-ai/ui documents:build` で更新し、`documents:check`（UI の `check` に含む）で生成物と同梱ライセンスの再現性を検査する。
-
-## 検証と配置
-
-- UI: `pnpm --filter @dahlia-ai/ui check`（Documents 資材、lint、型、UI テスト）。Server: `apps/server` の `pnpm check`（OpenAPI、lint、型、Server テスト、package、Worker dry-run）。root の `pnpm check` は全 package を順に実行する。
-- CI は root の lockfile をキャッシュし、Server 系の job は `--filter @dahlia-ai/server...` で Server と UI だけを install する。
-- Databricks Apps の Server は repository root を source とし、DAB の `sync.paths` で root manifest、lockfile、`turbo.json`、`apps/server`、`packages/ui`（と setup notebook）だけを upload する。Apps はそこで `pnpm install --frozen-lockfile` と root の `pnpm run build` を実行し、`corepack pnpm --filter @dahlia-ai/server start:databricks` で起動する。`pnpm test:package` は同じ Server workspace のファイルを一時 directory へ写して install・build し、pack した artifact を workspace 外で検証する。
-- Container は repository root を context とし（`docker build -f apps/server/Dockerfile .`）、`pnpm deploy --prod` の出力だけを runtime image に入れる。
+- `bun run check` は共通 UI の生成物・lint・型・テスト、Pi の生成物とテスト、Electrobun 版の型・テストを順に検査する。Pi のテストは実行環境に合わせて Node.js で動かす。
+- `bun run build` は macOS 同梱の Documents、チャット、Canvas、Pi 拡張を再生成する。生成物とライセンスを一緒にコミットする。
+- [Electrobun 版](../../../apps/desktop/README.md) は単独でも開発できる。共通 UI はホスト側の DB やネイティブ API に依存しない。

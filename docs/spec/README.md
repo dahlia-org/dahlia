@@ -1,6 +1,6 @@
 # Specs
 
-テーマごとの現在の契約を置く。各仕様は、守る契約、未適合・未検証の事項、再提案されそうな却下した案を分けて書く。採択は実装・rollout・検証の完了を意味しない。現在の構成と横断的な適合状況は [ARCHITECTURE.md](../../ARCHITECTURE.md)、機能の採否は [PRODUCT.md](../../PRODUCT.md)、Server の API・運用は [Server README](../../apps/server/README.md) を参照する。文書全体の入口は [Documentation](../README.md)。
+テーマごとの現在の契約を置く。各仕様は、守る契約、未適合・未検証の事項、再提案されそうな却下した案を分けて書く。採択は実装・rollout・検証の完了を意味しない。現在の構成と横断的な適合状況は [ARCHITECTURE.md](../../ARCHITECTURE.md)、機能の採否は [PRODUCT.md](../../PRODUCT.md) を参照する。文書全体の入口は [Documentation](../README.md)。
 
 内蔵 Pi は Desktop の子プロセスであり、Dahlia Server とは別物。
 
@@ -33,7 +33,7 @@ macOS、ローカル SQLite、録音、UI、内蔵 Pi / local MCP。
 
 ## Server / Cloud
 
-Server / Private Web、配置、API、認可、storage。
+廃止済みの Server / Private Web の記録。Shared 内の Server 関連の記述も記録として扱う。
 
 - [Server database と認可 identity](server/database-and-identity.md)
 - [Workspace 共有と管理者](server/sharing-and-administration.md)
@@ -64,7 +64,7 @@ Desktop / Server / 外部 client 間の契約。
 
 ## Monorepo
 
-- [pnpm workspace と共通 UI の依存管理](monorepo/dependencies.md)
+- [Bun と共通 UI の依存管理](monorepo/dependencies.md)
 
 ## 書き方
 

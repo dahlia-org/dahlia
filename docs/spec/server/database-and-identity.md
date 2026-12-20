@@ -1,8 +1,10 @@
 # Server database と認可 identity
 
+> 廃止済みの Dahlia Server の記録。
+
 対象: Server。採択: 2026-08-28〜09-03。
 
-Personal Organization、本人用 Workspace、登録時の作成方針は [Org配下の本人用Workspace](../shared/organization-personal-workspaces.md) に従う。設定と migration の操作は [Server README](../../../apps/server/README.md)、実装規則は [Server guide](../../../apps/server/AGENTS.md) を参照する。
+Personal Organization、本人用 Workspace、登録時の作成方針は [Org配下の本人用Workspace](../shared/organization-personal-workspaces.md) に従う。設定と migration の操作は [Server README](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/apps/server/README.md)、実装規則は [Server guide](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/apps/server/AGENTS.md) を参照する。
 
 ## Schema と migration
 

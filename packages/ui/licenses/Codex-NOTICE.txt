@@ -1,0 +1,20 @@
+Dahlia UI includes modified catalog material from OpenAI Codex.
+
+Source: https://github.com/openai/codex
+Web chat catalog source: rust-v0.159.3
+Source: codex-rs/models-manager/models.json
+SHA-256: fd219bd9f061278275f528939f82f54d2eb97df4b25c23b022adbe48813d920b
+codex-source.json records provenance and model selection.
+../src/model/codex-models.json is generated with only approved display and
+reasoning metadata, preserving values. The upstream catalog is not stored.
+
+OpenAI Codex
+Copyright 2025 OpenAI
+
+This project includes code derived from Ratatui (https://github.com/ratatui/ratatui),
+licensed under the MIT license.
+Copyright (c) 2016-2022 Florian Dehau
+Copyright (c) 2023-2025 The Ratatui Developers
+
+Codex is licensed under the Apache License 2.0. The complete license text is
+included alongside this notice.

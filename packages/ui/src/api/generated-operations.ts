@@ -1,4 +1,4 @@
-// Generated from OpenAPI. Run pnpm openapi:generate.
+// Snapshot of the retired Server OpenAPI contract.
 import { createFinalURL, createQuerySerializer, defaultPathSerializer, type FetchOptions } from "openapi-fetch";
 import type { operations } from "./generated-api";
 import { serverClient, unwrap } from "./api";

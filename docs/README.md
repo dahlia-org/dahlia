@@ -1,6 +1,6 @@
 # Dahlia Documentation
 
-Dahlia は Desktop、Server / Private Web、公開サイトを持つモノレポ。目的と対象から正本を選ぶ。
+Dahlia は Desktop、共通 UI、公開サイトを持つモノレポ。目的と対象から正本を選ぶ。
 
 ## 現在の仕様・操作
 
@@ -17,9 +17,6 @@ Dahlia は Desktop、Server / Private Web、公開サイトを持つモノレポ
 | Desktop | [Calendar schema](calendar-event-schema.md) | 予定のキーと Meeting との関係 |
 | Desktop | [Telemetry](telemetry.md) / [Release versioning](desktop-release-versioning.md) | 匿名収集規則、desktop release の版管理 |
 | Desktop | [Logs](desktop-logs.md) | ファイルログと OSLog の採取手順、ログ追加の規則 |
-| Server / Private Web | [Server README](../apps/server/README.md) | API、認証・認可、Workspace 共有、検索、設定、開発 |
-| Server / Cloud | [Deployment](../deploy/README.md) | 配置方法の入口 |
-| Server / Cloud | [Cloudflare](../deploy/cloudflare/README.md) / [Databricks](../deploy/databricks/README.md) | 配置先ごとの手順・制約 |
 | 公開サイト | [Site README](../apps/site/README.md) | site の開発・配布 |
 
 ## テーマ別の契約と計画
@@ -44,4 +41,4 @@ Dahlia は Desktop、Server / Private Web、公開サイトを持つモノレポ
 - 新しい文書は冒頭に対象と役割を書き、最寄りの索引（README.md）に登録する。
 - `node scripts/check-docs.mjs` がリンク切れ、端末固有の絶対パス、索引への未登録、`docs/spec/` 内の改訂履歴の語を検査する。
 
-API の具体的な操作・旧→新対応・プロトコル委譲は [Server API audit](architecture/server-api-audit.md)、契約は [OpenAPI の仕様](spec/server/openapi.md) を参照する。
+廃止済み Server の API の具体的な操作・旧→新対応・プロトコル委譲は [Server API audit](architecture/server-api-audit.md)、契約は [OpenAPI の仕様](spec/server/openapi.md) を参照する。

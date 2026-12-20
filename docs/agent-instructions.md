@@ -31,7 +31,6 @@
 - `apps/macos/Sources/DahliaStorage/AGENTS.md`: データ保全とマイグレーション
 - `apps/macos/Sources/DahliaUI/AGENTS.md`: Presentation、垂直 Feature 構造、DesignSystem、WebView、UI 規約
 - `apps/macos/Tests/AGENTS.md`: 層別テスト配置、隔離、実装規約、実行結果の判定
-- `apps/server/AGENTS.md`: Server のテナント分離、公開 API、実行環境の可搬性
 - `packages/ui/AGENTS.md`: Desktop と Private Web の共有 UI、Documents の生成物、両環境の検証
 - `docs/code-review.md`: 複数のレビュー手段で共有する finding の採用基準、チェックリスト、保守手順
 

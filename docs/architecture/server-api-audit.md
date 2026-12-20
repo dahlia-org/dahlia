@@ -1,6 +1,6 @@
 # Server API audit
 
-Generated from apps/server/api-audit.json by pnpm openapi:generate. The independently reviewed inventory must match the registered OpenAPI operations. Extensions own their additional routes.
+Historical snapshot of the retired Server API. The independently reviewed inventory must match the registered OpenAPI operations. Extensions own their additional routes.
 
 ## Dahlia-owned operations
 

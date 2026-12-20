@@ -6,7 +6,7 @@ Dahlia is a macOS app that captures microphone and system audio simultaneously, 
 
 Complete the requested outcome while preserving recording and transcription quality, user data, and behavior that the request does not explicitly change.
 
-Only the Swift macOS app (`apps/macos`) is generally available. Everything else, including the Server and Private Web, is alpha ([Release stages](PRODUCT.md#リリース段階)).
+Only the Swift macOS app (`apps/macos`) is generally available. The Electrobun app is a prototype. Server and Private Web are retired ([Release stages](PRODUCT.md#リリース段階)).
 
 ## Instruction Scope
 
@@ -20,7 +20,6 @@ This file applies to the entire repository. Before editing or reviewing a file, 
 | `apps/macos/Sources/DahliaUI/` | Presentation, SwiftUI features, DesignSystem, and WebViews: `apps/macos/Sources/DahliaUI/AGENTS.md` |
 | `apps/macos/Tests/` | Layer test placement, isolation, and verification: `apps/macos/Tests/AGENTS.md` |
 | `apps/macos/scripts/` | SwiftPM build, signing, notarization, and lint implementations |
-| `apps/server/` | Server tenant isolation, APIs, and runtime: `apps/server/AGENTS.md` |
 | `packages/ui/` | Shared Web UI, browser data layer, and Documents core: `packages/ui/AGENTS.md` |
 | `scripts/` | Root compatibility entrypoints for desktop tooling |
 
@@ -58,11 +57,11 @@ Use these terms in code, docs, and reports.
 - **App account**: the macOS app's one account, keyed `local` (`AppAccount.key`) in settings and rows. There is no account switching.
 - **Provider account**: a sign-in the app account uses for capabilities (model, MCP, calendar, storage): Databricks connections and Google in `provider_accounts`, plus the ChatGPT and Anthropic subscriptions that Pi holds.
 - **Dahlia account**: a sign-in to a Dahlia Server on the Web. The Desktop has no Dahlia account sign-in and uses no Server API; `provider_accounts` rows of kind `dahlia` from earlier versions stay in the database unused.
-- **Workspace** (formerly *Vault*): the container of Projects, Meetings, and files. Desktop Workspaces belong to no account. On the Server, every Workspace belongs to an Organization; a personal Workspace is the private Workspace of one Organization member.
+- **Workspace** (formerly *Vault*): the container of Projects, Meetings, and files. Desktop Workspaces belong to no account.
 - **Project**: a database record in one Workspace, either a root or a subproject one level below it. Directories are derived Summary export destinations and never define Project identity or hierarchy.
 - **Meeting**: the record users browse; it collects recordings, the transcript, the Summary, Notes, and screenshots.
 - **Recording session**: one capture run within a Meeting. It fixes its processing location and settings when recording starts.
-- **Processing location**: `local` uses Apple Speech and the installed Pi on the Mac; `remote` has the Server process saved recordings.
+- **Processing location**: `local` uses Apple Speech and the installed Pi on the Mac; `remote` is a legacy value.
 - **Finalized transcript**: transcript segments durably saved in SQLite. Previews and live captions are not finalized.
 - **Projection**: display or derived data rebuilt from a durable source of truth, such as `TranscriptStore`, live captions, or the search index. Projections may be bounded, coalesced, or discarded under load.
 - **Agent**: a persona the user names on the Desktop (the bots of Orca), with its home in `~/Dahlia/agents/<folder>`, one current Thread, event sources, an inbox, and Tasks. Its `SOUL.md` decides what it does. Pi, the runtime every agent shares, keeps its sign-ins, settings, and skills in `~/.dahlia/pi`.
@@ -74,7 +73,7 @@ Use these terms in code, docs, and reports.
 - Build the macOS app with Swift 6.2, SwiftUI, macOS 26+, Swift 6 strict concurrency, and SwiftPM only. Do not generate an Xcode project.
 - Check [Package.swift](Package.swift) for runtime dependencies and vendored targets and [BuildTools](apps/macos/BuildTools/Package.swift) for SwiftFormat.
 - Keep Pi external to the app bundle. Follow the [Pi runtime contract](docs/spec/desktop/pi-runtime.md) for PATH discovery and opt-in managed installation with pinned, SHA-256-verified Bun.
-- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for bundled Documents, chat, and Canvas assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `pnpm --filter @dahlia-ai/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
+- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for bundled Documents, chat, and Canvas assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `bun run --cwd packages/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
 - Telemetry is allowlist-only and best-effort. Follow [`docs/telemetry.md`](docs/telemetry.md): never send content, identifiers, paths, or free text; never wait for delivery; and never call a telemetry SDK outside its designated adapter.
 - Never destroy a released user's database. Do not modify migrations that have shipped in a release; unshipped migrations may be revised. Follow `apps/macos/Sources/DahliaStorage/AGENTS.md`.
 
@@ -106,7 +105,7 @@ swift build                            # Debug build
 swift test --experimental-maximum-parallelization-width 4 # Full test suite; matches CI
 swift test --filter SummaryServiceTests # Example targeted suite
 CI=true ./scripts/lint.sh              # Check SwiftFormat, SwiftLint, and architecture policy without modifying files
-(cd apps/macos/pi-extension-tests && node --run test) # Pi extension and bundled Pi package tests (TypeScript)
+(cd apps/macos/pi-extension-tests && bun run check) # Pi extension and bundled Pi package tests (TypeScript)
 ```
 
 Use `run-dev.sh` for local app launches. Never invoke `build-app.sh --production` directly or launch its production-profile app; the production flag is reserved for the notarization workflow.
@@ -123,10 +122,10 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
 - Confirm from the test summary—not only exit code 0—that the intended tests actually ran.
 - Changes to public behavior, settings, or schemas include the corresponding tests, localization, and documentation. When a documented contract or decision changes, rewrite or remove the affected text instead of appending a new account. Put the reason for the change in the commit message or pull request, not in the docs. Keep contracts such as allowlists, schemas, and required ordering current, but do not restate implementation details the code already records or add per-PR summaries.
 - A user-reachable behavior change covers every surface it applies to. Decide each item below, and in the final report name the surfaces you changed and those you deliberately left out:
-  - Clients: the macOS app and Private Web, which share `packages/ui`.
-  - Accounts: the Desktop app account and its provider accounts, and Server accounts on the Web and Server.
+  - Clients: the Swift and Electrobun apps, including shared assets in `packages/ui`.
+  - Accounts: the Desktop app account and its provider accounts.
   - Entry points: menu commands, keyboard shortcuts, Settings, context menus, and other views that expose the same operation.
-  - AI access: whether Local MCP (`dahlia-mcp`) or Server MCP needs the same capability. Route every transport through the same service method.
+  - AI access: whether Local MCP (`dahlia-mcp`) needs the same capability. Route every transport through the same service method.
   - Reverse paths: each new way in has a way out and a visible state, such as cancel, undo, disable, or restore.
 - A change to macOS app behavior, settings, defaults, UI names, or summary inputs, screenshot selection, or prompts also updates the
   bundled skills that describe it: `apps/macos/Sources/DahliaFoundation/Skills/dahlia-guide/references/` for how Dahlia works and

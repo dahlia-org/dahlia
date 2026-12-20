@@ -8,6 +8,6 @@
   },
   "scripts": {
     "test": "node --test 'test/*.test.ts' '../Sources/Dahlia/PiExtension/pi-*/test/*.test.ts'",
-    "check": "pnpm run test"
+    "check": "bun run test"
   }
 }

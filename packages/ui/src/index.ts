@@ -1,4 +1,4 @@
-// Public `@dahlia-ai/server/client` contract. Add names deliberately; internal modules are not exported.
+// Shared UI public exports.
 export { App, type AppProps } from "./App";
 export {
   resolveDashboardExtensionRoute,

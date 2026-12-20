@@ -25,7 +25,7 @@ source of truth、再生成可能性、実測値に基づいて target state を
 | --- | --- |
 | Reliability Scope、Execution Context、UI、Failure / Overload、Conformance | Desktop の録音・保存・応答性。Server の可用性や process crash 耐性の保証へ一般化しない |
 | Runtime Data Flow のローカル処理 | Desktop / local MCP / 内蔵 Pi |
-| Runtime Data Flow の Server・同期・認証境界 | Desktop と Server。API・運用の詳細は [Server README](apps/server/README.md) |
+| 旧 Server・同期・認証境界 | [廃止済みの仕様](docs/spec/README.md#server--cloud) |
 | テーマ別の契約 | [Spec index](docs/spec/README.md)。採択と実装・検証の完了は別 |
 
 以下の確認日・適合状況は元の観測時点を示し、文書整理によって再検証済みにはしない。
@@ -53,6 +53,8 @@ UI の応答性と録音データの保全は別の品質軸として扱う。�
 単に actor や `Task` を追加しても、同一プロセスの CPU、メモリ、GPU、ファイル記述子は分離されない。
 
 ## Runtime Data Flow
+
+Dahlia Server と Private Web は廃止済み。以下の Server に関する記述は旧データや契約を参照するための記録である。
 
 ### Desktop module boundaries
 
@@ -460,4 +462,4 @@ The [Documents spec](docs/spec/shared/documents.md) defines meeting Notes as Yjs
 
 Legacy Server Notes stay private until explicit Workspace publication. Desktop conversion of legacy Notes preserves literal text and dates; the Desktop does not sync Documents with the Server. Server summaries capture an internal encrypted `notesSnapshot` at acceptance. Presence is a DB-backed expiring session list; there are no block locks.
 
-Documents have independent IDs, a Workspace owner, an optional meeting, kind, and title ([identity spec](docs/spec/shared/document-identity.md)). Only meeting Notes are unique per meeting; summary input resolves kind=notes. Desktop consolidates unshipped Documents, sync, and background jobs in v54; released v47 and earlier migrations remain unchanged. Development databases retain their rows through GRDB merging. The prerelease Server baseline includes the new schema. Generated assets and license notices are verified by `pnpm --filter @dahlia-ai/ui documents:check`; ordinary Swift builds use committed resources.
+Documents have independent IDs, a Workspace owner, an optional meeting, kind, and title ([identity spec](docs/spec/shared/document-identity.md)). Only meeting Notes are unique per meeting; summary input resolves kind=notes. Desktop consolidates unshipped Documents, sync, and background jobs in v54; released v47 and earlier migrations remain unchanged. Development databases retain their rows through GRDB merging. The prerelease Server baseline includes the new schema. Generated assets and license notices are verified by `bun run --cwd packages/ui documents:check`; ordinary Swift builds use committed resources.

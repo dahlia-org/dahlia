@@ -1,5 +1,7 @@
 # Dahlia Memory の個人領域と外部エージェント
 
+> 廃止済みの Dahlia Server の記録。
+
 採択: 2026-11-03（Hindsight を廃止し、Dahlia の DB を唯一の Memory store とする）、2026-11-05（型・検索ツール・MCP の手引きを追加し、scope の Router を廃止）。検索のための送信範囲は 2026-11-03 にユーザーが承認した。
 
 ## 決定

@@ -1,6 +1,8 @@
 # Server Workspace content encryption
 
-対象: Server canonical DB の保存形式と鍵管理。採択: 2026-09-10。設定と運用コマンドの正本は [Server README](../../../apps/server/README.md#server-workspace-encryption)。
+> 廃止済みの Dahlia Server の記録。
+
+対象: Server canonical DB の保存形式と鍵管理。採択: 2026-09-10。設定と運用コマンドの正本は [Server README](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/apps/server/README.md#server-workspace-encryption)。
 
 ## 決定と理由
 
@@ -28,6 +30,6 @@ master key は個別の番号付き runtime secret とし、active ID を明示�
 
 外部 KMS、既存 Workspace の暗号化 mode 変換、暗号化された検索 index は範囲外である。
 
-embedding 入力は既存の検索用 `search_text` から取得し、その hash の一致を生成開始時と保存時で確認する。検索の hash 管理、NULL による vector 無効化、model 切替は [検索](search.md#hybrid-検索) を参照する。既存開発 DB の更新手順は [Server README](../../../apps/server/README.md#updating-an-existing-development-database) を参照する。
+embedding 入力は既存の検索用 `search_text` から取得し、その hash の一致を生成開始時と保存時で確認する。検索の hash 管理、NULL による vector 無効化、model 切替は [検索](search.md#hybrid-検索) を参照する。既存開発 DB の更新手順は [Server README](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/apps/server/README.md#updating-an-existing-development-database) を参照する。
 
 Workspace key の identity は Workspace ID のみである。鍵の作成・更新には対応する操作権限を要求する。rotation、retention、削除後 receipt、governance 名の読取には用途を限定した maintenance context を使い、通常の本文アクセスへ拡張しない。

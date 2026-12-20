@@ -1,6 +1,8 @@
 # Databricks 配置と upstream identity
 
-対象: Server / Databricks Apps。採択: 2026-08-29〜08-31。SP fallback 範囲改訂: 2026-09-19。モデル一覧改訂: 2026-10-03。配置手順は [Deployment guide](../../../deploy/databricks/README.md)。
+> 廃止済みの Dahlia Server の記録。
+
+対象: Server / Databricks Apps。採択: 2026-08-29〜08-31。SP fallback 範囲改訂: 2026-09-19。モデル一覧改訂: 2026-10-03。配置手順は [Deployment guide](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/deploy/databricks/README.md)。
 
 ## 配置
 
@@ -33,6 +35,6 @@ Databricks では、表示モデルの公開・順序・metadata・client versio
 
 Web チャットは `/api/v1/models` を使い、`capabilities.ai.bundledModels` が `codex` の場合だけ承認済み GPT の表示・推論 metadata をクライアント側で補完する。`/api/v1/chat/models` は持たない。同一 slug は上流の定義を優先し、非表示・API 不可・不正な推論設定であれば補完しない。Server のチャット入力検証は同じ合成処理を使うが、推論の最終認可は上流に委ねる。
 
-`resources/codex/source.json` に取得元 URL・version・原本の SHA-256・採用モデル一覧をまとめ、GPT 6 系の表示・推論 metadata だけを `resources/codex/models.json` に生成する。原本は Desktop の固定版 Codex と同じ tag から生成時にメモリ上で取得・検証し、ファイルには保存しない。`pnpm codex-models:generate` は取得・検証・絞り込み・生成をまとめて行う。通常のビルド・実行時には取得しない。`pnpm codex-models:check` はフィルタ済み JSON の採用モデルと生成形式をオフラインで確認する。Gateway の返却 catalog にローカル GPT を追加せず、discovery 失敗時にも補完を使わない。
+`resources/codex/source.json` に取得元 URL・version・原本の SHA-256・採用モデル一覧をまとめ、GPT 6 系の表示・推論 metadata だけを `resources/codex/models.json` に生成する。原本は Desktop の固定版 Codex と同じ tag から生成時にメモリ上で取得・検証し、ファイルには保存しない。`codex-models:generate` は取得・検証・絞り込み・生成をまとめて行う。通常のビルド・実行時には取得しない。`codex-models:check` はフィルタ済み JSON の採用モデルと生成形式をオフラインで確認する。Gateway の返却 catalog にローカル GPT を追加せず、discovery 失敗時にも補完を使わない。
 
 2026-10-03 の実測: 上流の Models API は Kimi／GLM の定義を返す一方、一覧にない native ID `gpt-6.1-sol` への Responses は成功した。

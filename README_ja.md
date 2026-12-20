@@ -201,12 +201,7 @@ Dahlia が何を作り何を作らないかを決める positioning と tenet �
 UID／RECURRENCE-ID のキー形式、source 対応、Meeting とのカーディナリティは
 [カレンダー予定の永続化スキーマ](docs/calendar-event-schema.md)を参照してください。
 
-TypeScript package は root の pnpm workspace（`apps/server`、`apps/macos/pi-extension-tests`、`packages/ui`）を共有します。repository root で
-一度 `pnpm install` を実行してください。Dahlia Server は `cd apps/server && pnpm dev`、公開サイトは
-`cd apps/site && pnpm dev`、Server、共通 UI、Pi 拡張の検証は root で `pnpm check` を実行します。Dahlia Server の開発用環境変数は
-`apps/server/.env.local` に置きます。既定で `DAHLIA_DATABASE_TYPE=sqlite` と
-`DAHLIA_DATABASE_URL=file:.data/dahlia-auth.sqlite` を使うため、ローカル開発に PostgreSQL や Docker は不要です。
-database の選択は AI Gateway の `OPENAI_API_KEY`、`OPENAI_BASE_URL` とは独立しています。
+Bun 1.4.5 と Node.js 24 を使います。ルートで `bun run setup` を実行して依存関係をインストールし、`bun run check` で共通 UI、Pi 拡張、[Electrobun 版](apps/desktop/README.md) を検証します。公開サイトは `bun run --cwd apps/site dev` で確認できます。
 
 ### プロジェクト構成
 
@@ -226,7 +221,7 @@ apps/
 │       ├── ViewModels/     # CaptionViewModel、SidebarViewModel
 │       ├── Views/          # SwiftUI ビュー
 │       └── Resources/      # ローカライズ文字列、アセット
-├── server/         # 任意のセルフホスト対応 TypeScript AI Gateway と認証 UI
+├── desktop/        # Electrobun 試作版
 └── site/           # 公開静的サイト
 ```
 

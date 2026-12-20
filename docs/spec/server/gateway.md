@@ -1,6 +1,8 @@
 # AI Gateway と配布契約
 
-対象: Server。採択: 2026-08-12〜08-14。backend モデル契約: 2026-09-05 に改訂。Databricks のモデル一覧: 2026-10-03 に改訂。現在の API / 設定は [Server README](../../../apps/server/README.md) を参照する。
+> 廃止済みの Dahlia Server の記録。
+
+対象: Server。採択: 2026-08-12〜08-14。backend モデル契約: 2026-09-05 に改訂。Databricks のモデル一覧: 2026-10-03 に改訂。現在の API / 設定は [Server README](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/apps/server/README.md) を参照する。
 
 ## Gateway 境界
 
@@ -25,7 +27,7 @@ OpenAI と Cloudflare は、それぞれの native-ID JSON catalog を参照す�
 
 予約 ID `codex-auto-review` の実行先は `DAHLIA_CODEX_AUTO_REVIEW_MODEL` で上書きできる。この機能は backend の機能に依存しない Server 共通機能である。設定時は環境変数の上流 ID を無加工で転送し、全 backend で維持する。未設定・空の場合は backend の同名モデルを通常どおり一覧・推論に使う。Databricks の一覧には Server が予約 entry を追加しない。Databricks DAB の既定値は `system.ai.gpt-6-luna` である。
 
-Databricks DAB は `system.ai.*` モデルを直接設定し、bundle は Model Service を登録しない。bundle 管理の AI schema は削除しない。設定の詳細は [デプロイ手順](../../../deploy/databricks/README.md#ai-models) を参照する。
+Databricks DAB は `system.ai.*` モデルを直接設定し、bundle は Model Service を登録しない。bundle 管理の AI schema は削除しない。設定の詳細は [デプロイ手順](https://github.com/dahlia-org/dahlia/blob/0d4c2be63e97ae0eeb2a34a336e7135da73d1784/deploy/databricks/README.md#ai-models) を参照する。
 
 ### モデル公開の理由と制約
 
@@ -37,7 +39,7 @@ OpenAI と Cloudflare では、モデル公開のために provider の discover
 
 backend extension は Better Auth plugin、認証前 route、認証済み API、session capability、Gateway 転送前 hook を追加できる。client extension はブランド、navigation、capability で保護した未予約 Dashboard route / React page を追加できるが、組み込み route は上書きしない。
 
-Server migration を常に先に、extension migration を後に合成し、各 ledger ID と SQLite の実行 filename を明示する。公開済み migration は不変である。consumer は exact version を指定し、開発では `pnpm link`、公開物の確認では `pnpm pack` を使う。extension contract の破壊的変更は major version を必要とする。
+Server migration を常に先に、extension migration を後に合成し、各 ledger ID と SQLite の実行 filename を明示する。公開済み migration は不変である。consumer は exact version を指定し、extension contract の破壊的変更は major version を必要とする。
 
 ### 理由と制約
 

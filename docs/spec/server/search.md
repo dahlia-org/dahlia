@@ -1,5 +1,7 @@
 # Server 全文・Hybrid 検索
 
+> 廃止済みの Dahlia Server の記録。
+
 対象: Server。採択: 2026-09-03。
 
 ## 検索 projection
