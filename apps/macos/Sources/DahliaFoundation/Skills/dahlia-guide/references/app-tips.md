@@ -414,6 +414,7 @@ and active worker runs before deleting the agent. Deletion stops automatic resul
 Afterwards those task threads use ordinary chat settings.
 
 Delete Agent / エージェントを削除… in the sidebar menu or agent settings opens the same confirmation.
+In agent settings, it appears below Soul and Memory as red text with a red highlight on hover.
 Also move the home folder to the Trash / ホームフォルダもゴミ箱に移す is unchecked each time. Leave it unchecked
 to keep the agent's soul, memory and work files; recreating an agent then uses a different folder, with a numeric
 suffix when needed. Check it to move the entire home to the macOS Trash, making the folder name available again.
