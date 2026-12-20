@@ -195,7 +195,6 @@ extension DahliaBotPanelView {
     }
 
     /// `SOUL.md` and what the agent learned, one row each; the footer holds deleting the agent, outside a group as Orca's.
-    @ViewBuilder
     private func soulSection(deleting agent: AgentRecord?) -> some View {
         Section {
             LabeledContent {
@@ -220,9 +219,11 @@ extension DahliaBotPanelView {
             }
         } header: {
             Text(L10n.agentSoulAndMemory).font(.dahliaSectionHeader)
-        }
-        if let agent {
-            DeleteAgentButton { agents.pendingDeletion = agent }
+        } footer: {
+            if let agent {
+                DeleteAgentButton { agents.pendingDeletion = agent }
+                    .font(.dahliaBody)
+            }
         }
     }
 
