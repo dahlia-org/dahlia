@@ -1247,7 +1247,6 @@
 "Submit" = "送信";
 "This request is too large to review completely, so it cannot be approved." = "このリクエストは全体を確認するには大きすぎるため、許可できません。";
 "This request asks for permissions outside the allowed workspace and cannot be approved." = "許可されたワークスペース外の権限を求めているため、この要求は許可できません。";
-"Open Accounts and Workspaces Settings" = "アカウントとワークスペースを開く";
 "chat.openAgentSettings" = "エージェントの実行環境を開く";
 "chat.settingsChange.title" = "設定を変更します";
 "Loading models…" = "モデルを読み込み中…";
@@ -2515,3 +2514,7 @@
 "bots.inboxEmptyTitle" = "すべて確認済みです";
 
 "chat.unsentDraft" = "未送信";
+
+"chat.openModelSettings" = "モデル設定を開く";
+"chat.piReconnecting" = "Unity Gateway に再接続しています…";
+"chat.piSignInRestored" = "再認証しました。「再試行」で続けてください。";

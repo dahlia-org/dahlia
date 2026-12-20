@@ -201,7 +201,7 @@ struct TestPiRuntime {
     init(
         directory: ProviderAccountDirectory? = nil,
         preferences: PreferencesAccess = PreferencesAccess(),
-        tokenResolver: @escaping PiRuntimeService.TokenResolver = { _ in "test-token" },
+        tokenResolver: @escaping PiRuntimeService.TokenResolver = { _, _ in "test-token" },
         modelChoices: @escaping @Sendable () -> [String: Bool] = {
             // Runtime fixtures explicitly enable their synthetic and legacy models, like a user's saved choices.
             Dictionary(uniqueKeysWithValues: [

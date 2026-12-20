@@ -109,6 +109,50 @@ import DahliaFoundation
             #expect(try snapshot(host).tiffRepresentation == stop)
         }
 
+        @Test
+        func reconnectingKeepsTheStopActionVisibleWithADraft() throws {
+            let session = ChatSessionController(service: TestChatService(mode: .complete), settings: TestChatFixtures.appSettings())
+            session.turnControl.isGenerating = true
+            let view = ChatSendButton(session: session, isCommandPressed: false)
+                .environment(session.settings.preferences)
+                .environment(\.colorScheme, .light)
+                .frame(width: 60, height: 60)
+                .background(.white)
+            let host = NSHostingView(rootView: view)
+            host.frame = CGRect(x: 0, y: 0, width: 60, height: 60)
+            let stop = try #require(snapshot(host).tiffRepresentation)
+            session.composer.draft = "Follow-up"
+            session.turnControl.isReauthenticating = true
+            #expect(try snapshot(host).tiffRepresentation == stop)
+            session.turnControl.isReauthenticating = false
+            #expect(try snapshot(host).tiffRepresentation != stop)
+            #expect(session.composer.draft == "Follow-up")
+        }
+
+        @Test
+        func errorRecoveryCanDisableRetryWithoutChangingTheSettingsActions() throws {
+            let suite = "ChatRecoveryButtonTests.\(UUID())"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let settings = AppSettings(generalDefaults: defaults)
+            let navigation = MainWindowNavigation(settingsDefaults: defaults)
+            func view(retryEnabled: Bool) -> some View {
+                ChatErrorView(message: "Sign-in required", onRetry: {}, isRetryEnabled: retryEnabled)
+                    .environment(navigation)
+                    .environment(settings.preferences)
+                    .environment(\.colorScheme, .light)
+                    .frame(width: 700, height: 120)
+                    .background(.white)
+            }
+            let host = NSHostingView(rootView: view(retryEnabled: true))
+            host.frame = CGRect(x: 0, y: 0, width: 700, height: 120)
+            let enabled = try #require(snapshot(host).tiffRepresentation)
+            host.rootView = view(retryEnabled: false)
+            #expect(try snapshot(host).tiffRepresentation != enabled)
+            host.rootView = view(retryEnabled: true)
+            #expect(try snapshot(host).tiffRepresentation == enabled)
+        }
+
         private func snapshot(_ host: NSView, in region: CGRect? = nil) throws -> NSBitmapImageRep {
             host.layoutSubtreeIfNeeded()
             let bounds = region ?? host.bounds

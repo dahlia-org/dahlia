@@ -63,7 +63,7 @@ package actor PiRuntimeService {
     /// Answers the chat extension's approval and reviewer-model requests.
     package typealias ChatBridge = PiRPCConnection.Bridge
     package typealias Launcher = @Sendable (LaunchOptions, URL) throws -> any AgentTransport
-    package typealias TokenResolver = @Sendable (ProviderAccount) async throws -> String
+    package typealias TokenResolver = @Sendable (ProviderAccount, _ forceRefresh: Bool) async throws -> String
     /// Native-only provenance: overwritten at RPC ingress, never trusted from a Pi payload.
     package nonisolated static let traceGenerationKey = "_dahlia_otel_generation"
 
@@ -95,6 +95,7 @@ package actor PiRuntimeService {
     /// registered here saves its answer: an activation or sign-in drops the registration, so an older answer that lands
     /// after a newer listing started is discarded.
     var gatewayListings: [String: Task<[JSONValue], any Error>] = [:]
+    var gatewayReauthentications: [String: [Task<Void, any Error>]] = [:]
     var isShuttingDown = false
     var providerChangesHandler: (@Sendable () async -> Void)?
 
@@ -311,7 +312,10 @@ package actor PiRuntimeService {
         interruptActiveOperations: Bool = false
     ) async throws {
         guard !isShuttingDown else { throw CancellationError() }
-        if interruptActiveOperations { await processManager.closeAll() }
+        if interruptActiveOperations {
+            await cancelGatewayReauthentications()
+            await processManager.closeAll()
+        }
         try await applyingContext?()
         // An activated account lists its gateways again.
         gatewayRefresh = nil
@@ -321,6 +325,7 @@ package actor PiRuntimeService {
 
     package func shutdown() async {
         isShuttingDown = true
+        await cancelGatewayReauthentications()
         await processManager.shutdown()
     }
 
@@ -347,7 +352,7 @@ package actor PiRuntimeService {
                       current.providers[providerID] == account,
                       directory.accounts.contains(account)
                 else { throw AIConfigurationError.databricksProfileRequired }
-                let token = try await tokenResolver(account)
+                let token = try await tokenResolver(account, false)
                 let latest = contextStore.configuration
                 guard latest.providers[providerID] == account,
                       directory.accounts.contains(account)

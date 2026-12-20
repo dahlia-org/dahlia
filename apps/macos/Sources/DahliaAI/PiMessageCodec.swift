@@ -56,10 +56,12 @@ package enum PiMessageCodec {
         provider?.nilIfBlank.map(PiRuntimeError.providerSignInRequired) ?? .notLoggedIn
     }
 
-    /// An HTTP 401 or Pi's missing-credential message; a bare "401" inside other numbers does not count.
+    /// Authentication failures exclude Gateway budget/permission errors even if their IDs happen to contain 401.
     package static func isAuthenticationFailure(_ detail: String?) -> Bool {
         guard let detail = detail?.lowercased() else { return false }
-        return detail.range(of: #"(^|[^0-9])401([^0-9]|$)"#, options: .regularExpression) != nil
+        if detail.contains("budget_exceeded") || detail.contains("permission_denied") { return false }
+        return detail.contains("databricks token request failed (http 400)")
+            || detail.range(of: #"(^|[^0-9])401([^0-9]|$)"#, options: .regularExpression) != nil
             || detail.contains("unauthorized") || detail.contains("no api key") || detail.contains("not logged in")
     }
 

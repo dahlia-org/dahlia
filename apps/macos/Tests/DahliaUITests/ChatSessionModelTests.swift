@@ -10,6 +10,102 @@ import Foundation
 
     @MainActor
     struct ChatSessionModelTests {
+        @Test(arguments: [true, false])
+        func gatewayReauthenticationKeepsTheFailedTurnForManualRetry(succeeds: Bool) async {
+            let service = TestChatService(mode: .complete)
+            await service.configureReauthentication(succeeds: succeeds)
+            let error = PiRuntimeError.providerSignInRequired("gateway.example.com")
+            await service.failNextTurn(with: error)
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Question"
+            session.sendDraft()
+            await session.turnControl.turnTask?.value
+            #expect(await service.reauthenticatedProviders == ["gateway.example.com"])
+            #expect(await service.sentTextBlocks.count == 1)
+            #expect(session.hasRetryableSubmission)
+            #expect(session.errorMessage == (succeeds ? L10n.piSignInRestored : error.localizedDescription))
+            #expect(session.turnControl.noticeMessage == nil)
+            #expect(!session.turnControl.isReauthenticating)
+            session.retry()
+            await session.turnControl.turnTask?.value
+            #expect(await service.sentTextBlocks.count == 2)
+        }
+
+        @Test(arguments: [false, true])
+        func stoppingReauthenticationPreservesRetryAndClearsProgress(hasDraft: Bool) async throws {
+            let service = TestChatService(mode: .complete)
+            await service.configureReauthentication(succeeds: true, delays: true)
+            let error = PiRuntimeError.providerSignInRequired("gateway.example.com")
+            await service.failNextTurn(with: error)
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Question"
+            session.sendDraft()
+            try #require(await pollUntil { await service.isReauthenticationWaiting })
+            #expect(session.turnControl.noticeMessage == L10n.piReconnecting)
+            #expect(session.turnControl.isReauthenticating)
+            if hasDraft { session.composer.draft = "Follow-up" }
+            session.retry()
+            #expect(await service.sentTextBlocks.count == 1)
+            let task = session.turnControl.turnTask
+            session.stop()
+            await task?.value
+            #expect(await !service.isReauthenticationWaiting)
+            #expect(session.turnControl.noticeMessage == nil)
+            #expect(!session.turnControl.isReauthenticating)
+            if hasDraft { #expect(session.composer.draft == "Follow-up") }
+            #expect(session.errorMessage == error.localizedDescription)
+            #expect(session.hasRetryableSubmission)
+            #expect(await service.sentTextBlocks.count == 1)
+        }
+
+        @Test
+        func obsoleteReauthenticationCannotClearANewerSubmissionsProgress() async throws {
+            let service = TestChatService(mode: .complete)
+            await service.configureReauthentication(succeeds: true, delays: true)
+            let state = ChatTurnControlState()
+            state.activeSubmissionID = .v7()
+            let recovery = Task {
+                await state.recoverProviderSignIn(after: PiRuntimeError.providerSignInRequired("gateway.example.com"), using: service)
+            }
+            try #require(await pollUntil { await service.isReauthenticationWaiting })
+            state.activeSubmissionID = .v7()
+            state.isReauthenticating = true
+            state.noticeMessage = L10n.piReconnecting
+            recovery.cancel()
+            _ = await recovery.value
+            #expect(state.isReauthenticating)
+            #expect(state.noticeMessage == L10n.piReconnecting)
+        }
+
+        @Test
+        func failedReauthenticationShowsItsErrorWithoutResending() async {
+            let service = TestChatService(mode: .complete)
+            await service.configureReauthentication(succeeds: false, error: .loginPageCouldNotOpen)
+            await service.failNextTurn(with: .providerSignInRequired("gateway.example.com"))
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Question"
+            session.sendDraft()
+            await session.turnControl.turnTask?.value
+            #expect(session.errorMessage == PiRuntimeError.loginPageCouldNotOpen.localizedDescription)
+            #expect(!session.turnControl.isReauthenticating)
+            #expect(session.hasRetryableSubmission)
+            #expect(await service.sentTextBlocks.count == 1)
+        }
+
+        @Test
+        func budgetErrorsDoNotStartReauthentication() async {
+            let service = TestChatService(mode: .complete)
+            let error = PiRuntimeError.turnFailed(#"{"error_code":"PERMISSION_DENIED","details":[{"reason":"BUDGET_EXCEEDED"}]}"#)
+            await service.failNextTurn(with: error)
+            let session = ChatSessionController(service: service, settings: TestChatFixtures.appSettings())
+            session.composer.draft = "Question"
+            session.sendDraft()
+            await session.turnControl.turnTask?.value
+            #expect(await service.reauthenticatedProviders.isEmpty)
+            #expect(session.errorMessage == error.localizedDescription)
+            #expect(session.hasRetryableSubmission)
+        }
+
         @Test
         func commandNotificationsRemainVisibleAfterTheTurnCompletes() async {
             let service = TestChatService(mode: .blockBeforeOutput)

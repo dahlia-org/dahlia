@@ -30,6 +30,8 @@ package extension ChatSessionController {
         if !turnControl.lostRunEvents, let runID = turnControl.activeTurnHandleID { turnControl.displayedRunID = runID }
         turnControl.isFollowingRun = false
         turnControl.isGenerating = false
+        turnControl.isReauthenticating = false
+        if turnControl.noticeMessage == L10n.piReconnecting { turnControl.noticeMessage = nil }
         endCompaction(nil)
         turnControl.toolActivity = nil
         turnControl.isPreparingTurn = false

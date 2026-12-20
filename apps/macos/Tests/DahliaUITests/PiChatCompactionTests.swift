@@ -40,11 +40,13 @@ import Foundation
             return try (received, saved, store.latestRun(threadID: thread.id), transport)
         }
 
-        private static func fixture(transport: TestPiTransport) throws -> (TestPiRuntime, ChatThreadStore, ChatSessionEngine) {
-            let pi = TestPiRuntime { options in
+        private static func fixture(
+            transport: TestPiTransport, providerID: String = "openai"
+        ) throws -> (TestPiRuntime, ChatThreadStore, ChatSessionEngine) {
+            let pi = TestPiRuntime(modelChoices: { ["\(providerID)/gpt-test": true] }) { options in
                 options.mode == .chat
                     ? transport
-                    : TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: "openai", id: "gpt-test")]))
+                    : TestPiTransport(reply: TestPiRuntime.modelsReply([TestPiTransport.model(provider: providerID, id: "gpt-test")]))
             }
             let store = try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue)
             let chat = ChatSessionEngine(
@@ -57,6 +59,50 @@ import Foundation
                 fileAccessSettings: { PiFileAccessSettings() }
             )
             return (pi, store, chat)
+        }
+
+        @Test(arguments: ["event", "rpc", "reply", "explicitProvider"])
+        func authenticationFailuresPreserveTheBestAvailableProvider(source: String) async throws {
+            let selected = "gateway.cloud.databricks.com"
+            let reported = source == "explicitProvider" ? "reported.cloud.databricks.com" : nil
+            let transport = TestPiTransport { command in
+                guard let id = command["id"] else { return [] }
+                if command["type"] == .string("compact") {
+                    if source == "rpc" {
+                        return [.object([
+                            "type": .string("response"), "id": id, "success": .bool(false), "error": .string("401 Unauthorized"),
+                        ])]
+                    }
+                    return [
+                        Self.compactionStart,
+                        Self.compactionEnd(extra: ["errorMessage": .string("401 Unauthorized")]),
+                        TestPiTransport.response(id: id),
+                    ]
+                }
+                let response = TestPiTransport.response(id: id)
+                guard command["type"] == .string("prompt") else { return [response] }
+                return [
+                    response,
+                    TestPiTransport.assistantEnd("", stopReason: "error", errorMessage: "401 Unauthorized", provider: reported),
+                    TestPiTransport.settled(),
+                ]
+            }
+            let (pi, store, chat) = try Self.fixture(transport: transport, providerID: selected)
+            defer { try? FileManager.default.removeItem(at: pi.rootURL) }
+            let model = selected + "/gpt-test"
+            let thread = try await chat.startThread(model: model, effort: "medium")
+            let text = source == "event" || source == "rpc" ? "/compact" : "Question"
+            let turn = try await chat.beginTurn(
+                threadID: thread.id, inputs: [.text(text)], model: model, effort: "medium", approvalMethod: .ask
+            )
+            do {
+                for try await _ in turn.events {}
+                Issue.record("Authentication failure did not fail the turn")
+            } catch {
+                #expect(error as? PiRuntimeError == .providerSignInRequired(reported ?? selected))
+            }
+            #expect(try store.latestRun(threadID: thread.id)?.status == "failed")
+            await pi.service.shutdown()
         }
 
         @Test(arguments: ["new", "empty", "reply", "pagedReply"])

@@ -7,7 +7,7 @@ package struct ChatSendButton: View {
 
     package var body: some View {
         let mode = session.settings.chatDeliveryMode.resolved(commandPressed: isCommandPressed)
-        if session.turnControl.isGenerating, !session.composer.hasComposerContent {
+        if session.turnControl.isGenerating, session.turnControl.isReauthenticating || !session.composer.hasComposerContent {
             ChatActionButton(
                 label: L10n.stopGenerating, systemImage: "stop.fill", isEnabled: true, action: session.stop
             )

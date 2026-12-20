@@ -75,7 +75,7 @@ package extension ChatSessionEngine {
             sessions[threadID]?.turn = nil
             newThreads[threadID] = nil
             endSettledRun(turn.id, threadID: threadID, threadStatus: status)
-            finishSettledTurn(&turn, object: object, bridgeError: bridgeError)
+            finishSettledTurn(&turn, object: object, bridgeError: bridgeError, model: sessions[threadID]?.model)
             Task { await self.closeIfUnused(threadID) }
             return
         default:
@@ -396,7 +396,7 @@ package extension ChatSessionEngine {
         }
     }
 
-    private func finishSettledTurn(_ turn: inout Turn, object: [String: JSONValue], bridgeError: (any Error)?) {
+    private func finishSettledTurn(_ turn: inout Turn, object: [String: JSONValue], bridgeError: (any Error)?, model: String?) {
         if object["aborted"]?.boolValue == true {
             turn.broadcast.yield(.interrupted)
             turn.broadcast.finish()
@@ -404,7 +404,8 @@ package extension ChatSessionEngine {
             if let bridgeError {
                 turn.broadcast.finish(throwing: bridgeError)
             } else if PiRuntimeService.isAuthenticationFailure(error) {
-                turn.broadcast.finish(throwing: PiRuntimeService.signInError(provider: turn.lastErrorProvider))
+                let provider = turn.lastErrorProvider?.nilIfBlank ?? model?.split(separator: "/", maxSplits: 1).first.map(String.init)
+                turn.broadcast.finish(throwing: PiRuntimeService.signInError(provider: provider))
             } else {
                 turn.broadcast.yield(.failed(message: error.nilIfBlank))
                 turn.broadcast.finish()

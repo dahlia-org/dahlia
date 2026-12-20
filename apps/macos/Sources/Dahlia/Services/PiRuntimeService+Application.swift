@@ -23,6 +23,7 @@ extension PiRuntimeService {
         gatewayWorkspaces: (@Sendable () -> [AgentMCPProvider])? = nil
     ) {
         let directory = directory ?? oauth.directory
+        let resolveToken: TokenResolver = tokenResolver ?? { try await Self.resolveToken($0, forceRefresh: $1, oauth: oauth) }
         self.init(
             adapters: PiRuntimeAdapters(
                 launcher: launcher ?? { options, agentURL in
@@ -49,16 +50,18 @@ extension PiRuntimeService {
                 removeSecrets: { PiLaunchSettings.removeSecrets(accountKey: AppAccount.key, defaults: preferences) }
             ),
             resources: resources, directory: directory, agentLocator: agentLocator, preferences: preferences, contextStore: contextStore,
-            configurationReadiness: configurationReadiness, tokenResolver: tokenResolver ?? { try await Self.resolveToken($0, oauth: oauth) },
+            configurationReadiness: configurationReadiness, tokenResolver: resolveToken,
             modelChoices: modelChoices, gatewayWorkspaces: gatewayWorkspaces
         )
     }
 
-    nonisolated static func resolveToken(_ account: ProviderAccount, oauth: DatabricksOAuthService = .browser()) async throws -> String {
+    nonisolated static func resolveToken(
+        _ account: ProviderAccount, forceRefresh: Bool = false, oauth: DatabricksOAuthService = .browser()
+    ) async throws -> String {
         switch account {
         case .google: throw AIConfigurationError.accountNotReady
         case let .databricks(connectionID):
-            try await oauth.accessToken(connectionID: connectionID)
+            try await oauth.accessToken(connectionID: connectionID, forceRefresh: forceRefresh)
         }
     }
 

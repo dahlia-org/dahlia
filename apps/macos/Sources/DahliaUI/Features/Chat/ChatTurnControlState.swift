@@ -1,3 +1,4 @@
+import AppKit
 import DahliaAI
 import DahliaDomain
 import DahliaFoundation
@@ -22,6 +23,8 @@ package final class ChatTurnControlState {
     package var needsRestore = false
 
     package var isGenerating = false
+
+    package var isReauthenticating = false
 
     package var operationErrorMessage: String?
 
@@ -105,6 +108,28 @@ package final class ChatTurnControlState {
     }
 
     package init() {}
+
+    func recoverProviderSignIn(after error: any Error, using service: any ChatServicing) async -> String {
+        guard !Task.isCancelled, !isStopRequested,
+              case let PiRuntimeError.providerSignInRequired(provider) = error else { return error.localizedDescription }
+        let submissionID = activeSubmissionID
+        isReauthenticating = true
+        noticeMessage = L10n.piReconnecting
+        defer {
+            if activeSubmissionID == submissionID {
+                isReauthenticating = false
+                if noticeMessage == L10n.piReconnecting { noticeMessage = nil }
+            }
+        }
+        do {
+            let restored = try await service.reauthenticateProvider(provider) { url in
+                await MainActor.run { !Task.isCancelled && NSWorkspace.shared.open(url) }
+            }
+            return restored ? L10n.piSignInRestored : error.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
 
     func beginFollowing(_ handle: ChatTurnHandle) -> (UUID, String) {
         lastManualSubmission = nil

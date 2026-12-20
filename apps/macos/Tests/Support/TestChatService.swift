@@ -30,6 +30,31 @@ import Testing
             case delayTurnHandleIgnoringCancellation
         }
 
+        private(set) var reauthenticatedProviders: [String] = []
+        var reauthenticationSucceeds = false
+        var reauthenticationError: PiRuntimeError?
+        private var delaysReauthentication = false
+        private(set) var isReauthenticationWaiting = false
+
+        func configureReauthentication(succeeds: Bool, error: PiRuntimeError? = nil, delays: Bool = false) {
+            reauthenticationSucceeds = succeeds
+            reauthenticationError = error
+            delaysReauthentication = delays
+        }
+
+        func reauthenticateProvider(_ providerID: String, openURL _: @escaping @Sendable (URL) async -> Bool) async throws -> Bool {
+            reauthenticatedProviders.append(providerID)
+            if delaysReauthentication {
+                isReauthenticationWaiting = true
+                defer { isReauthenticationWaiting = false }
+                let waiting = AsyncStream<Void> { _ in }
+                for await _ in waiting {}
+                try Task.checkCancellation()
+            }
+            if let reauthenticationError { throw reauthenticationError }
+            return reauthenticationSucceeds
+        }
+
         let mode: Mode
         private let commitsFreshSessionBeforeFailure: Bool
         private let delaysFreshSessionStart: Bool
