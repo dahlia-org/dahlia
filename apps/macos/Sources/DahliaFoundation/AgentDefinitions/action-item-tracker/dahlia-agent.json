@@ -9,7 +9,6 @@
   },
   "avatar": "mascot:K2",
   "color": "#f6e3a1",
-  "requiresWorkspace": false,
   "skills": [],
   "workerDeniedTools": [
     "write",

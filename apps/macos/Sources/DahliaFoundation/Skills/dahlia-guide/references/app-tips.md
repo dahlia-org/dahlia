@@ -440,7 +440,7 @@ Include display data inside the HTML or app folder at generation time: an app ca
 A temporary copy runs offline, serving one Node HTTP server through a loopback preview. Check Logs for errors.
 Stop it or leave the view to end the preview. Restart to pick up changes. Removing a view preserves its files.
 
-Select a Workspace when creating an Account Analyst. You can create several for the same Workspace; each has its own home and analysis files. No customer name is required. The clock badge shows the weekly review
+Choose all Workspaces or one Workspace when creating an Account Analyst. The selection sets the internal Dahlia MCP workspace argument and limits meeting start/end notifications to that Workspace. Choosing all Workspaces receives notifications from every Workspace. It does not change file access or web tools. You can create several for the same scope; each has its own home and analysis files. No customer name is required. The clock badge shows the weekly review
 on Mondays at 08:00 local time. Edit its prompt in Schedules after creation. You can run it now, pause or delete it.
 If the saved prompt changes while editing, copy your draft, cancel and reopen the editor before saving.
 Turn off the meeting source separately to stop updates after meetings. Ask in chat to focus on one customer.

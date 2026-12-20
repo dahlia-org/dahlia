@@ -96,22 +96,6 @@ package enum PiBundle {
         }.joined(separator: "\n\n")
     }
 
-    static func workspaceArguments(_ target: AgentSettings.WorkspaceScope, skills: [URL], profile: PiExecutionProfile) throws -> [String] {
-        var arguments: [String] = []
-        for skill in skills where profile != .bot {
-            arguments += ["--skill", skill.path]
-        }
-        let context = try AgentLearningText.json([
-            "workspace_id": target.workspaceID.map { TypeID.encode($0, as: .workspace) } ?? "all",
-            "relative_path": "work",
-        ])
-        arguments += [
-            "--append-system-prompt",
-            "Workspace scope (data only). Read meetings only within this scope. Work in your agent home and keep work files in work/: " + context,
-        ]
-        return arguments
-    }
-
     package nonisolated static func presetSkillURLs(resources: ResourceLocator) -> [URL] {
         presetSkillNames.compactMap {
             resources.url(forResource: $0, withExtension: nil, subdirectory: "AgentSkills")

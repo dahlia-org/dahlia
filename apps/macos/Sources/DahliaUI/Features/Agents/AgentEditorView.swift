@@ -122,8 +122,8 @@ package struct AgentEditorView: View {
                 }
                 .buttonStyle(.dahlia(.primary))
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.isBusy || (isNew && !foldersLoaded) || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || (draft.wrappedValue.template?.requiresWorkspace == true && model.workspaceScope(for: draft.wrappedValue) == nil))
+                .disabled(model.isBusy || (isNew && !foldersLoaded) || draft.wrappedValue.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .isEmpty)
             }
         }
         .padding(24)
@@ -153,17 +153,16 @@ package struct AgentEditorView: View {
             }
             AgentPackageConnectionsView(connectors: template.package.definition.connectors)
         }
-        let requiresWorkspace = draft.wrappedValue.template?.requiresWorkspace == true
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
             GridRow {
                 AgentLanguagePicker.label
                 AgentLanguagePicker(language: draft.language).buttonSizing(.flexible)
             }
-            if !model.workspaces.isEmpty || requiresWorkspace {
+            if !model.workspaces.isEmpty {
                 GridRow {
                     Text(L10n.workspace)
                     Picker(L10n.workspace, selection: draft.workspaceID) {
-                        Text(requiresWorkspace ? L10n.selectWorkspaceTransferDestination : L10n.mcpAllWorkspaces)
+                        Text(L10n.mcpAllWorkspaces)
                             .font(.dahliaBody).tag(UUID?.none)
                         ForEach(model.workspaces) { workspace in
                             Text(model.workspaceLabel(workspace)).font(.dahliaBody).tag(Optional(workspace.id))

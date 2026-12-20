@@ -6,7 +6,7 @@ macOS の同梱テンプレートと外部の定義は同じ形式を使う。�
 
 編集・Git 管理用のフォルダは `dahlia-agent.json`、`SOUL.md`、`skills/<名前>/`、`views/` を持つ。単一パッケージは標準の `.tar.gz` で、同じファイル構成をルートに置く。フォルダを1階層含む tar.gz も取り込める。Finder が付与する `__MACOSX/`・`.DS_Store`・`._*` は読み飛ばす。
 
-manifest の `schemaVersion` は 1。定義の `id`・`version`・`name`・`summary`・`avatar`・`color`、`requiresWorkspace`、`skills`、`workerDeniedTools`、`connectors`、`sources`、`schedules`、`views` を記録する。翻訳可能な文は `en` と任意の `ja` を持つ。配列は空でも省略しない。
+manifest の `schemaVersion` は 1。定義の `id`・`version`・`name`・`summary`・`avatar`・`color`、`skills`、`workerDeniedTools`、`connectors`、`sources`、`schedules`、`views` を記録する。翻訳可能な文は `en` と任意の `ja` を持つ。配列は空でも省略しない。Workspace の選択は任意で、パッケージは選択を必須にできない。
 
 - connector は `id`、`name`、`kind`（`meetings`・`calendar`・`mcp`・`webSearch`）、`required`、`purpose` を持つ。想定する利用目的であり、アクセスの許可ではない。
 - source は `id`、`name`、`kind`（`meeting`・`calendar`・`mcp`）、`instructions`、`intervalMinutes`、`service`、`options` と、任意の `connector`・`leadHours`・`dailyAt` を持つ。MCP は同じ manifest の MCP connector を参照する。ローカルの接続 ID やカーソルを配布しない。

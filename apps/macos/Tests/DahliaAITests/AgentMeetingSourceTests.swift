@@ -60,16 +60,18 @@
                     avatar: "mascot:E1", color: "#b3dbf4", createdAt: now, updatedAt: now
                 )
                 if let workspaceID {
-                    agent.settings.workspaceScope = .init(workspaceID: workspaceID, workspaceFolder: "selected")
+                    agent.settings.workspaceScope = .init(workspaceID: workspaceID, workspaceFolder: workspaceID.uuidString)
                 }
                 try await directory.insert(agent, sources: [.meetings(start: start, end: !start)])
                 return directory.inbox(agent.id)
             }
             let other = WorkspaceRecord(id: .v7(), path: nil, name: "Other", createdAt: now, lastOpenedAt: now)
             try await database.write { try other.insert($0) }
-            let excluded = try await subscribe(false, workspaceID: other.id)
-            let starts = try await subscribe(true)
-            let ends = try await subscribe(false)
+            let excludedStarts = try await subscribe(true, workspaceID: other.id)
+            let excludedEnds = try await subscribe(false, workspaceID: other.id)
+            let starts = try await subscribe(true, workspaceID: workspace.id)
+            let ends = try await subscribe(false, workspaceID: workspace.id)
+            let all = try await subscribe(false)
             let inbox = directory.inbox()
             #expect(try inbox.dueSources(now: now).isEmpty)
             #expect(try !inbox.hasCalendarSource())
@@ -81,7 +83,9 @@
             session.endedAt = end
             session.duration = 30.1234
             try await inbox.recordMeetingEvent(session, now: end)
-            #expect(try excluded.inbox(now: end).events.isEmpty)
+            #expect(try excludedStarts.inbox(now: end).events.isEmpty)
+            #expect(try excludedEnds.inbox(now: end).events.isEmpty)
+            #expect(try all.inbox(now: end).events.count == 1)
             let startEvent = try #require(try starts.inbox(now: end).events.first)
             let endEvent = try #require(try ends.inbox(now: end).events.first)
             #expect(startEvent.occurredAt == now && endEvent.occurredAt == end)

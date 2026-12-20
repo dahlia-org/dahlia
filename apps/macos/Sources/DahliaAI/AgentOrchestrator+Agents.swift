@@ -48,7 +48,6 @@ package extension AgentOrchestrator {
         settings.definition = package?.definition
         settings.packageOrigin = package == nil ? nil : packageOrigin
         settings.connectorBindings = connectorBindings
-        if package?.definition.requiresWorkspace == true, workspaceScope.workspaceID == nil { throw AgentPackage.invalid }
         let packageSources = try package.map { try configuredSources($0.definition, bindings: connectorBindings, enabled: activate) }
         let selectedSources = packageSources ?? sources
         if let package, let packageSources {

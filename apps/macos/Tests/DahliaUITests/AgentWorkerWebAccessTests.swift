@@ -7,8 +7,8 @@
     @testable import DahliaDomain
 
     extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
-        @Test(arguments: [false, true])
-        func ordinaryWorkersKeepPageFetchingWithSearchDisabled(allWorkspaceScope: Bool) async throws {
+        @Test(arguments: [nil, AgentSettings.WorkspaceScope.all, .init(workspaceID: .v7(), workspaceFolder: "selected")])
+        func workersKeepPageFetchingWithSearchDisabled(workspaceScope: AgentSettings.WorkspaceScope?) async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [
                 .bot: [threadCall("thread_launch", [
@@ -17,7 +17,7 @@
             ], holdsLaunched: false)
             defer { cleanUp(fixture) }
             try await fixture.service.orchestrator.changeAgentSettings(fixture.agentID) {
-                $0.workspaceScope = allWorkspaceScope ? .all : nil
+                $0.workspaceScope = workspaceScope
             }
             let agentURL = try PiAgentDirectoryLocator(applicationSupportURL: fixture.pi.rootURL).agentURL()
             let entry = AgentWebAccessSettings.entryURL(agentURL: agentURL)

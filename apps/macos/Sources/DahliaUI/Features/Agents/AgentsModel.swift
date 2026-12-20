@@ -118,8 +118,7 @@ package final class AgentsModel {
         guard !isBusy, templateGallery != nil, draft == nil else { return }
         draft = Draft(
             name: template.name, avatar: template.avatar, color: template.color,
-            language: templateGallery?.previousDraft?.language ?? "", template: template,
-            workspaceID: template.requiresWorkspace && workspaces.count == 1 ? workspaces.first?.id : nil
+            language: templateGallery?.previousDraft?.language ?? "", template: template
         )
     }
 
@@ -145,7 +144,6 @@ package final class AgentsModel {
                 avatar: template.avatar,
                 color: template.color,
                 template: template,
-                workspaceID: template.requiresWorkspace && workspaces.count == 1 ? workspaces.first?.id : nil,
                 imported: true
             )
             error = nil
@@ -164,7 +162,7 @@ package final class AgentsModel {
     }
 
     func workspaceScope(for draft: Draft) -> AgentSettings.WorkspaceScope? {
-        if draft.workspaceID == nil, draft.template?.requiresWorkspace != true { return .all }
+        if draft.workspaceID == nil { return .all }
         guard let workspace = workspaces.first(where: { $0.id == draft.workspaceID }) else { return nil }
         let scopes = summaries.compactMap(\.agent.settings.workspaceScope)
         let folder = scopes.first { $0.workspaceID == workspace.id }?.workspaceFolder

@@ -122,7 +122,6 @@ package struct AgentDefinition: Codable, Equatable, Sendable, Identifiable {
     package var summary: Text
     package var avatar: String
     package var color: String
-    package var requiresWorkspace: Bool
     package var skills: [String]
     package var workerDeniedTools: [String]
     package var connectors: [Connector]
@@ -137,7 +136,6 @@ package struct AgentDefinition: Codable, Equatable, Sendable, Identifiable {
         summary = .init(en: name)
         self.avatar = avatar
         self.color = color
-        requiresWorkspace = false
         skills = []
         workerDeniedTools = []
         connectors = []
