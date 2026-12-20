@@ -8,6 +8,7 @@ package struct ChatErrorView: View {
     package let message: String
     package let onRetry: () -> Void
     package var onSkipAndContinue: (() -> Void)?
+    package var isRetryEnabled = true
 
     // shortcut: runtime setup errors name their page in the text; carry a typed recovery if that wording changes.
     package var recoverySettingsCategories: [SettingsCategory] {
@@ -25,6 +26,7 @@ package struct ChatErrorView: View {
                 .foregroundStyle(.red)
             FlowLayout(spacing: 8, rowSpacing: 6) {
                 Button(L10n.retry, action: onRetry)
+                    .disabled(!isRetryEnabled)
                 if let onSkipAndContinue {
                     Button(L10n.chatSkipAndContinue, action: onSkipAndContinue)
                 }

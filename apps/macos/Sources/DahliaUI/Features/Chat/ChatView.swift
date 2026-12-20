@@ -270,7 +270,8 @@ package struct ChatView: View {
                     ChatErrorView(
                         message: errorMessage,
                         onRetry: session.hasRetryableSubmission ? session.retry : retryConnection,
-                        onSkipAndContinue: session.canSkipFailedSubmission ? { session.skipFailedSubmissionAndResumeQueue() } : nil
+                        onSkipAndContinue: session.canSkipFailedSubmission ? { session.skipFailedSubmissionAndResumeQueue() } : nil,
+                        isRetryEnabled: !session.turnControl.isReauthenticating
                     )
                     .frame(maxWidth: contentMaxWidth ?? .infinity)
                 } else if let earlierMessagesError = session.timeline.earlierMessagesError {

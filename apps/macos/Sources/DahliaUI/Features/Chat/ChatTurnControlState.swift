@@ -24,6 +24,8 @@ package final class ChatTurnControlState {
 
     package var isGenerating = false
 
+    package var isReauthenticating = false
+
     package var operationErrorMessage: String?
 
     package var noticeMessage: String?
@@ -110,8 +112,15 @@ package final class ChatTurnControlState {
     func recoverProviderSignIn(after error: any Error, using service: any ChatServicing) async -> String {
         guard !Task.isCancelled, !isStopRequested,
               case let PiRuntimeError.providerSignInRequired(provider) = error else { return error.localizedDescription }
+        let submissionID = activeSubmissionID
+        isReauthenticating = true
         noticeMessage = L10n.piReconnecting
-        defer { if noticeMessage == L10n.piReconnecting { noticeMessage = nil } }
+        defer {
+            if activeSubmissionID == submissionID {
+                isReauthenticating = false
+                if noticeMessage == L10n.piReconnecting { noticeMessage = nil }
+            }
+        }
         do {
             let restored = try await service.reauthenticateProvider(provider) { url in
                 await MainActor.run { !Task.isCancelled && NSWorkspace.shared.open(url) }

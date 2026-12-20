@@ -119,6 +119,7 @@ package extension ChatSessionController {
     }
 
     func retry() {
+        guard !turnControl.isReauthenticating else { return }
         if let approvalMethodUpdateErrorMessage = approval.approvalMethodUpdateErrorMessage,
            errorMessage == approvalMethodUpdateErrorMessage {
             clearApprovalMethodUpdateError()

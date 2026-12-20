@@ -25,13 +25,14 @@ import Foundation
             #expect(session.hasRetryableSubmission)
             #expect(session.errorMessage == (succeeds ? L10n.piSignInRestored : error.localizedDescription))
             #expect(session.turnControl.noticeMessage == nil)
+            #expect(!session.turnControl.isReauthenticating)
             session.retry()
             await session.turnControl.turnTask?.value
             #expect(await service.sentTextBlocks.count == 2)
         }
 
-        @Test
-        func stoppingReauthenticationPreservesRetryAndClearsProgress() async throws {
+        @Test(arguments: [false, true])
+        func stoppingReauthenticationPreservesRetryAndClearsProgress(hasDraft: Bool) async throws {
             let service = TestChatService(mode: .complete)
             await service.configureReauthentication(succeeds: true, delays: true)
             let error = PiRuntimeError.providerSignInRequired("gateway.example.com")
@@ -41,14 +42,39 @@ import Foundation
             session.sendDraft()
             try #require(await pollUntil { await service.isReauthenticationWaiting })
             #expect(session.turnControl.noticeMessage == L10n.piReconnecting)
+            #expect(session.turnControl.isReauthenticating)
+            if hasDraft { session.composer.draft = "Follow-up" }
+            session.retry()
+            #expect(await service.sentTextBlocks.count == 1)
             let task = session.turnControl.turnTask
             session.stop()
             await task?.value
             #expect(await !service.isReauthenticationWaiting)
             #expect(session.turnControl.noticeMessage == nil)
+            #expect(!session.turnControl.isReauthenticating)
+            if hasDraft { #expect(session.composer.draft == "Follow-up") }
             #expect(session.errorMessage == error.localizedDescription)
             #expect(session.hasRetryableSubmission)
             #expect(await service.sentTextBlocks.count == 1)
+        }
+
+        @Test
+        func obsoleteReauthenticationCannotClearANewerSubmissionsProgress() async throws {
+            let service = TestChatService(mode: .complete)
+            await service.configureReauthentication(succeeds: true, delays: true)
+            let state = ChatTurnControlState()
+            state.activeSubmissionID = .v7()
+            let recovery = Task {
+                await state.recoverProviderSignIn(after: PiRuntimeError.providerSignInRequired("gateway.example.com"), using: service)
+            }
+            try #require(await pollUntil { await service.isReauthenticationWaiting })
+            state.activeSubmissionID = .v7()
+            state.isReauthenticating = true
+            state.noticeMessage = L10n.piReconnecting
+            recovery.cancel()
+            _ = await recovery.value
+            #expect(state.isReauthenticating)
+            #expect(state.noticeMessage == L10n.piReconnecting)
         }
 
         @Test
@@ -61,6 +87,7 @@ import Foundation
             session.sendDraft()
             await session.turnControl.turnTask?.value
             #expect(session.errorMessage == PiRuntimeError.loginPageCouldNotOpen.localizedDescription)
+            #expect(!session.turnControl.isReauthenticating)
             #expect(session.hasRetryableSubmission)
             #expect(await service.sentTextBlocks.count == 1)
         }

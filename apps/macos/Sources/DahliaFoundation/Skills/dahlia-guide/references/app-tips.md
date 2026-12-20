@@ -262,6 +262,7 @@ Settings search also accepts the former names Advanced Settings / 詳細設定 a
   errors require a different model or an administrator's help; signing in again does not raise a budget.
 - When a chat's registered Unity Gateway returns an authentication error, Dahlia automatically refreshes its provider
   account credential or starts its saved Gateway sign-in, opening the browser if needed. Stop cancels the sign-in.
+  Stop remains available when the composer has a draft; Retry is disabled until sign-in finishes or is cancelled.
   After success, use Retry; Dahlia does not replay the failed turn automatically. Subscription sign-ins stay in Providers.
 - A Databricks provider account uses the app's sign-in for that workspace, even if Pi retains an older sign-in for
   the same host. This override lives only in the Pi process; stored Pi sign-ins remain available when a workspace
