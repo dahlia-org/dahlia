@@ -8,4 +8,10 @@ Bun 1.4.5 と Node.js 24 を使う。リポジトリのルートで `bun run set
 
 ## 自動チェックアウト
 
-Bun が未導入の Node.js 24 環境では、チェックアウト後にルートで `npm exec --yes --package=bun@1.4.5 -- bun run setup` を実行する。Pullfrog では [Post-checkout script](https://pullfrog.com/docs/hooks) に設定する。ブランチごとに依存関係が異なるため、レビュー対象のブランチに切り替えてから実行する。
+Pullfrog の [Post-checkout script](https://pullfrog.com/docs/hooks) は、レビュー対象のブランチへ切り替えた後に次の処理を実行する。共通 UI の Bun ロックファイルがない移行前のブランチでは、ルートの `setup` を呼び出さない。
+
+```sh
+if [ -f packages/ui/bun.lock ]; then
+  npm exec --yes --package=bun@1.4.5 -- bun run setup
+fi
+```
