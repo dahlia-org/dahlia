@@ -73,6 +73,8 @@ package enum AgentHome {
         guard mkdir(home.path, 0o700) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         do {
             try ensure(home, agent: agent)
+            // A new home must have a complete definition before its database row is published.
+            try AgentConfiguration.refresh(home, agent: agent)
             try saveSoul(soul, home: home)
             try AgentNotes.create(home: home, legacy: [])
         } catch {

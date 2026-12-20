@@ -33,6 +33,11 @@ import Foundation
             #expect((document["connectors"] as? [[String: Any]])?.first?["id"] as? String == "slack")
             #expect(document["custom"] as? Bool == true)
             #expect(try AgentViews.load(home).first?.path == "work/report.md")
+            agent.settings.definition?.tools.allowed = nil
+            try AgentConfiguration.refresh(home, agent: agent)
+            let cleared = try #require(AgentConfiguration.load(home)["tools"] as? [String: Any])
+            #expect(cleared["allowed"] == nil)
+            #expect(cleared["custom"] as? Bool == true)
         }
 
         private func home() throws -> URL {

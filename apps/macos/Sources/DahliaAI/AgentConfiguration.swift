@@ -11,7 +11,7 @@ enum AgentConfiguration {
                 document[key] = merge(value, into: document[key])
             }
             var tools = document["tools"] as? [String: Any] ?? [:]
-            tools["allowed"] = agent.portableDefinition.tools.allowed.map { $0 as Any } ?? NSNull()
+            tools["allowed"] = agent.portableDefinition.tools.allowed
             document["tools"] = tools
             if let views = document["views"] {
                 _ = try AgentViews.decode(views)

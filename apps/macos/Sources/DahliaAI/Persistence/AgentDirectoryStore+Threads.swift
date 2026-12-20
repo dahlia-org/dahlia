@@ -26,11 +26,12 @@ package extension AgentDirectoryStore {
 
     internal static func workerAgent(_ threadID: String, in db: Database) throws -> AgentRecord? {
         try AgentRecord.fetchOne(db, sql: """
-        WITH RECURSIVE up(id, parentThreadID) AS (
-            SELECT id, parentThreadID FROM chat_threads WHERE id=?
-            UNION SELECT t.id, t.parentThreadID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
+        WITH RECURSIVE up(id, parentThreadID, agentID) AS (
+            SELECT id, parentThreadID, agentID FROM chat_threads WHERE id=?
+            UNION SELECT t.id, t.parentThreadID, t.agentID FROM chat_threads t JOIN up ON t.id=up.parentThreadID
         )
-        SELECT a.* FROM up JOIN agent_tasks k ON k.threadID=up.id JOIN agents a ON a.id=k.agentID LIMIT 1
+        SELECT a.* FROM up LEFT JOIN agent_tasks k ON k.threadID=up.id
+        JOIN agents a ON a.id=k.agentID OR (up.parentThreadID IS NOT NULL AND a.id=up.agentID) LIMIT 1
         """, arguments: [threadID])
     }
 

@@ -7,6 +7,37 @@
     @testable import DahliaDomain
 
     extension AlwaysOnRuntimeTests.DahliaBotRuntimeTests {
+        @Test func directlyDelegatedHelpersInheritWorkerRestrictions() async throws {
+            let db = try AppDatabaseManager(path: ":memory:").dbQueue
+            let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], ending: [])
+            defer { cleanUp(fixture) }
+            let denied = ["write", "mcp__slack__post_*"]
+            try await fixture.service.orchestrator.setAgentWorkerDeniedTools(fixture.agentID, denied)
+            let bot = try await fixture.service.botThread(fixture.agentID)
+            let store = ChatThreadStore(dbQueue: db)
+            let helper = UUID.v7().uuidString
+            try store.createThread(.init(id: helper, accountID: AppAccount.key, title: "Helper", createdAt: .now, updatedAt: .now))
+            try store.setParent(helper, parentID: bot, accountID: AppAccount.key)
+            #expect(try store.agents.workerAgent(helper)?.id == fixture.agentID)
+            #expect(try store.agents.workerAgent(bot) == nil)
+            _ = try await fixture.service.beginTurn(
+                threadID: helper, inputs: [.text("Research")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            let launch = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
+            let index = try #require(launch.arguments.firstIndex(of: "--tools"))
+            let tools = Set(launch.arguments[index + 1].split(separator: ",").map(String.init))
+            #expect(!tools.contains("write"))
+            #expect(tools.isDisjoint(with: AgentWorkerTools.escapeTools))
+            #expect(try launch.environment["DAHLIA_PI_WORKER_DENIED_TOOLS"] == AgentLearningText.json(denied))
+            await fixture.service.closeSession(helper)
+            _ = try await fixture.service.beginTurn(
+                threadID: helper, inputs: [.text("Resume")], model: nil, effort: "medium", approvalMethod: .ask
+            )
+            let resumed = try #require(fixture.pi.launches.all.last { $0.mode == .chat })
+            #expect(try resumed.environment["DAHLIA_PI_WORKER_DENIED_TOOLS"] == AgentLearningText.json(denied))
+            await fixture.service.stopAccountRuns(except: "other")
+        }
+
         @Test func restrictedAgentsSendWorkOnlyToTheirOwnTasks() async throws {
             let db = try AppDatabaseManager(path: ":memory:").dbQueue
             let fixture = try fixture(db: db, provider: AppAccount.key, calls: [:], ending: [])

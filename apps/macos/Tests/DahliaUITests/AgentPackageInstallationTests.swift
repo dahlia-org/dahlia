@@ -8,6 +8,43 @@
 
     @MainActor
     struct AgentPackageInstallationTests {
+        @Test(arguments: [false, true])
+        func sizeLimitCreatesCompleteHomesOrRejectsActualOversizeBeforePublication(longerName: Bool) async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }
+            defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
+            let store = try await Task.detached { try ChatThreadStore(dbQueue: AppDatabaseManager(path: ":memory:").dbQueue) }.value
+            let locator = PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL)
+            let service = ChatSessionEngine(runtime: runtime.service, historyStore: store, agentLocator: locator)
+            var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
+            package.definition.tools.allowed = nil
+            package.definition.identity.summary.en = ""
+            let overhead = try package.encodedDefinition().count
+            package.definition.identity.summary.en = String(repeating: "x", count: 262_144 - overhead)
+            #expect(try package.encodedDefinition().count == 262_144)
+            try package.validate()
+            let name = package.definition.identity.name + (longerName ? " extended" : "")
+            if longerName {
+                await #expect(throws: (any Error).self) {
+                    _ = try await service.orchestrator.createAgent(
+                        name: name, avatar: package.definition.identity.avatar, color: package.definition.identity.color,
+                        soul: package.soul, package: package, activate: false
+                    )
+                }
+                #expect(try store.agents.orderedAgents().isEmpty)
+                #expect(try FileManager.default.contentsOfDirectory(atPath: locator.agentsURL.path).isEmpty)
+            } else {
+                let agent = try await service.orchestrator.createAgent(
+                    name: name, avatar: package.definition.identity.avatar, color: package.definition.identity.color,
+                    soul: package.soul, package: package, activate: false
+                )
+                let home = locator.agentHomeURL(agent.directory)
+                let data = try Data(contentsOf: home.appending(path: "agent.json"))
+                #expect(data.count <= 262_144)
+                #expect(try JSONDecoder().decode(AgentDefinition.self, from: data) == agent.portableDefinition)
+                #expect(try AgentHome.deletionURL(agent: agent, locator: locator) == home)
+            }
+        }
+
         @Test func connectionBindingCreatesPausedSourcesAndKeepsPreviousRows() async throws {
             let runtime = TestPiRuntime { _ in TestPiTransport() }
             defer { try? FileManager.default.removeItem(at: runtime.rootURL) }
