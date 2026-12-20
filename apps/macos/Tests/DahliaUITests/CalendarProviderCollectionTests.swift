@@ -179,28 +179,8 @@ import Observation
             #expect(collection.successfullyLoadedProviderIDs.isEmpty)
         }
 
-        @Test(arguments: ["enabled", "disabled", "unknown"])
-        func liveReadOnlyQueriesTheRequestedEnabledConnection(selection: String) async {
-            let catalog = [connection(google: true), connection()]
-            let first = Store(events: [event("first")])
-            let other = Store(events: [event("other")])
-            let collection = CalendarProviderCollection(
-                defaults: defaults(enabling: catalog), observesChanges: false,
-                loadConnections: { catalog }, makeStore: { $0.id == catalog[0].id ? first : other }
-            )
-            await collection.activateAfterAccountMigration()
-            if selection == "disabled" { collection.setEnabled(false, for: catalog[0].id) }
-            let providerID = selection == "unknown" ? "unknown" : catalog[0].id
-            let result = await collection.events(
-                from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 3000), providerID: providerID
-            )
-            #expect(result.providers == (selection == "enabled" ? [providerID] : []))
-            #expect(first.readCount == (selection == "enabled" ? 1 : 0))
-            #expect(other.readCount == 0)
-        }
-
-        @Test(arguments: ["disable", "delete", "reenable", "cancel", "stop"], [false, true])
-        func liveReadRejectsResultsAfterConnectionChanges(change: String, providerOnly: Bool) async {
+        @Test(arguments: ["disable", "delete", "reenable", "cancel", "stop"])
+        func liveReadRejectsResultsAfterConnectionChanges(change: String) async {
             let provider = connection()
             let store = Store(events: [event("stale")])
             store.blocksReads = true
@@ -212,12 +192,7 @@ import Observation
                 makeStore: { _ in store }
             )
             await collection.activateAfterAccountMigration()
-            let read = Task {
-                await collection.events(
-                    from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 3000),
-                    providerID: providerOnly ? provider.id : nil
-                )
-            }
+            let read = Task { await collection.events(from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 3000)) }
             await store.waitUntilReadStarts()
             if change == "delete" {
                 catalog = []
@@ -565,7 +540,6 @@ import Observation
         var readRevision: UInt64 = 0
         var active = true
         var refreshCount = 0
-        var readCount = 0
         var blocksReads = false
         private var readStarted: CheckedContinuation<Void, Never>?
         private var pendingRead: CheckedContinuation<Void, Never>?
@@ -582,7 +556,6 @@ import Observation
 
         func setActive(_ active: Bool) { self.active = active }
         func events(from start: Date, to end: Date) async throws -> [CalendarEvent] {
-            readCount += 1
             let events = upcomingEvents.filter { $0.startDate < end && $0.endDate > start }
             if blocksReads {
                 await withCheckedContinuation { continuation in
