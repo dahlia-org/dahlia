@@ -17,9 +17,14 @@ extension SettingsCatalogDomain {
         )
     }
 
-    static func agentPermission(_ id: String, _ name: String, read: @escaping @Sendable (AgentSettings) -> JSONValue) -> Self {
+    static func agentPermission(
+        _ id: String,
+        _ name: String,
+        location: String = "The agent's panel → Settings",
+        read: @escaping @Sendable (AgentSettings) -> JSONValue
+    ) -> Self {
         Self(
-            id: id, scope: .agent, name: name, detail: name + ".", location: "The agent's panel → Settings",
+            id: id, scope: .agent, name: name, detail: name + ".", location: location,
             page: nil, kind: .summary, defaultValue: nil, rule: .permission, applies: SettingsCatalog.nextAgentTurn,
             title: { L10n.agentAdvancedSettings }, access: .agent(read: read, write: nil)
         )

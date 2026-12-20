@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "meeting-prep",
+  "version": "1.0.0",
+  "skills": [],
+  "connectors": [
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "kind": "calendar",
+      "required": true,
+      "purpose": {
+        "en": "Meeting context and event signals.",
+        "ja": "会議の参照とイベントの受信。"
+      }
+    }
+  ],
+  "views": [],
+  "identity": {
+    "name": "Meeting Prep",
+    "summary": {
+      "en": "Briefs you before each meeting on what earlier meetings decided and left open.",
+      "ja": "会議の前に、過去の会議で決まったことと未決のことをまとめて伝えます。"
+    },
+    "avatar": "mascot:M1",
+    "color": "#c5dfb5"
+  },
+  "tools": {
+    "denied": [],
+    "workers": {
+      "denied": [
+        "write",
+        "edit",
+        "bash"
+      ]
+    }
+  },
+  "automation": {
+    "sources": [
+      {
+        "id": "calendar",
+        "name": "Calendar",
+        "kind": "calendar",
+        "instructions": "",
+        "intervalMinutes": 15,
+        "service": "",
+        "options": {},
+        "leadHours": 24
+      }
+    ],
+    "schedules": []
+  }
+}

@@ -24,11 +24,11 @@
                 agentLocator: PiAgentDirectoryLocator(applicationSupportURL: runtime.rootURL), mcpSettings: { settings }
             )
             var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
-            package.definition.sources = ["incoming", "shared"].map {
+            package.definition.automation.sources = ["incoming", "shared"].map {
                 .init(id: $0, name: $0, kind: "mcp", connector: "mail", instructions: "Read requests", intervalMinutes: 15, options: .init())
             }
             let agent = try await service.orchestrator.createAgent(
-                name: "Lifecycle", avatar: package.definition.avatar, color: package.definition.color,
+                name: "Lifecycle", avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: package.soul, package: package, connectorBindings: ["mail": first], activate: true
             )
             let inbox = AgentInboxService(dbQueue: database.dbQueue, agentID: agent.id)
@@ -70,7 +70,7 @@
             #expect(try inbox.sources().count == (clear ? 2 : 4))
             #expect(try inbox.recentEvents().count == 1)
             #expect(try await service.orchestrator.intakeThread(sourceID: old.id) == historyThread)
-            #expect(try await service.exportAgentPackage(agent.id).definition.sources.count == 2)
+            #expect(try await service.exportAgentPackage(agent.id).definition.automation.sources.count == 2)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: first, expected: clear ? nil : second)
             let latestID = try #require(try await service.agent(agent.id).settings.packageSourceIDs["incoming"])
             var latest = try #require(try inbox.source(latestID))
@@ -89,22 +89,22 @@
             var resurrected = old
             resurrected.enabled = true
             #expect(throws: (any Error).self) { try inbox.saveSource(resurrected) }
-            #expect(try await service.agent(agent.id).settings.definition?.sources.contains { $0.id == "incoming" } == true)
+            #expect(try await service.agent(agent.id).settings.definition?.automation.sources.contains { $0.id == "incoming" } == true)
             try AgentInboxService(dbQueue: database.dbQueue).deleteSource(id: latest.id)
             let afterDeletion = try await service.agent(agent.id)
             #expect(afterDeletion.settings.packageSourceIDs["incoming"] == nil)
-            #expect(afterDeletion.settings.definition?.sources.contains { $0.id == "incoming" } == false)
+            #expect(afterDeletion.settings.definition?.automation.sources.contains { $0.id == "incoming" } == false)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: nil, expected: first)
             let cleared = try await service.exportAgentPackage(agent.id)
-            #expect(cleared.definition.sources.count == 2)
-            #expect(!cleared.definition.sources.contains { $0.id == "incoming" })
+            #expect(cleared.definition.automation.sources.count == 2)
+            #expect(!cleared.definition.automation.sources.contains { $0.id == "incoming" })
             try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: second, expected: nil)
             let rebound = try await service.exportAgentPackage(agent.id)
-            #expect(rebound.definition.sources.count == 2)
-            #expect(!rebound.definition.sources.contains { $0.id == "incoming" })
+            #expect(rebound.definition.automation.sources.count == 2)
+            #expect(!rebound.definition.automation.sources.contains { $0.id == "incoming" })
             let archive = runtime.rootURL.appending(path: "after-deletion.tar.gz")
             try await service.writeAgentPackage(rebound, to: archive)
-            #expect(try await service.readAgentPackage(archive).definition.sources == rebound.definition.sources)
+            #expect(try await service.readAgentPackage(archive).definition.automation.sources == rebound.definition.automation.sources)
             #expect(throws: (any Error).self) { try inbox.saveSource(latest) }
         }
 
@@ -124,20 +124,20 @@
             var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
             var options = AgentSourceOptions()
             options.meetingEnded = true
-            package.definition.sources = [.init(
+            package.definition.automation.sources = [.init(
                 id: "native", name: "Native", kind: kind, connector: "mail", instructions: "Native signals", intervalMinutes: 15,
                 dailyAt: kind == "calendar" ? "08:00" : nil, options: options
             )]
             #expect(throws: (any Error).self) { try package.validate() }
-            package.definition.sources[0].connector = nil
+            package.definition.automation.sources[0].connector = nil
             let agent = try await service.orchestrator.createAgent(
-                name: "Native", avatar: package.definition.avatar, color: package.definition.color,
+                name: "Native", avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: package.soul, package: package, activate: true
             )
             let inbox = AgentInboxService(dbQueue: database.dbQueue, agentID: agent.id)
             let source = try #require(try inbox.sources().first)
             try await service.orchestrator.changeAgentSettings(agent.id) { settings in
-                settings.definition?.sources[0].connector = "mail"
+                settings.definition?.automation.sources[0].connector = "mail"
                 settings.retiredPackageSourceIDs = [source.id]
             }
             #expect(try inbox.source(source.id)?.enabled == true)
@@ -147,9 +147,9 @@
             #expect(try inbox.source(source.id)?.enabled == true)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "mail", connection: nil, expected: connection)
             let exported = try await service.exportAgentPackage(agent.id)
-            #expect(exported.definition.sources.count == 1)
-            #expect(exported.definition.sources.first?.kind == kind)
-            #expect(exported.definition.sources.first?.connector == nil)
+            #expect(exported.definition.automation.sources.count == 1)
+            #expect(exported.definition.automation.sources.first?.kind == kind)
+            #expect(exported.definition.automation.sources.first?.connector == nil)
         }
     }
 #endif

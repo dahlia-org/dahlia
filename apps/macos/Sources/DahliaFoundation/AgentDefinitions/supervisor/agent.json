@@ -1,16 +1,8 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "supervisor",
   "version": "1.0.0",
-  "name": "Supervisor",
-  "summary": {
-    "en": "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.",
-    "ja": "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。"
-  },
-  "avatar": "mascot:E1",
-  "color": "#b3dbf4",
   "skills": [],
-  "workerDeniedTools": [],
   "connectors": [
     {
       "id": "mail",
@@ -43,7 +35,24 @@
       }
     }
   ],
-  "sources": [],
-  "schedules": [],
-  "views": []
+  "views": [],
+  "identity": {
+    "name": "Supervisor",
+    "summary": {
+      "en": "Manages workers' chat threads on your behalf and routes work from your mail, Slack, and calendar.",
+      "ja": "ワーカーのチャットスレッドをあなたに代わって管理し、メール・Slack・カレンダーから必要な仕事を振り分けます。"
+    },
+    "avatar": "mascot:E1",
+    "color": "#b3dbf4"
+  },
+  "tools": {
+    "denied": [],
+    "workers": {
+      "denied": []
+    }
+  },
+  "automation": {
+    "sources": [],
+    "schedules": []
+  }
 }

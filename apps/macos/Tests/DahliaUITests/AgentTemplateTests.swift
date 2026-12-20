@@ -45,6 +45,16 @@
             #expect(!AgentWorkerTools.isDenied("mcpXslack", by: ["mcp.slack"]))
         }
 
+        @Test func sharedAllowlistsIntersectProfilesAndKeepDelegationOnTheAgent() {
+            let tools = ["read", "write", "thread_launch", "delegate_task", "mcp__slack__*"]
+            let allowed = ["read", "thread_launch", "delegate_task", "mcp__slack__read_*"]
+            #expect(AgentWorkerTools.tools(tools, denied: [], allowed: [], worker: false).isEmpty)
+            #expect(AgentWorkerTools.tools(tools, denied: ["read"], allowed: allowed, worker: false) == [
+                "thread_launch", "delegate_task", "mcp__slack__*",
+            ])
+            #expect(AgentWorkerTools.tools(tools, denied: [], allowed: allowed) == ["read", "delegate_task", "mcp__slack__*"])
+        }
+
         /// Written patterns are split on commas and white space, without blanks or repeats, in the order written.
         @Test func writtenPatternsAreSplitOnCommasAndSpaces() {
             #expect(AgentWorkerTools.patterns(" bash, mcp__slack__*,,\nbash  write ") == ["bash", "mcp__slack__*", "write"])
@@ -108,13 +118,13 @@
             #expect(weekly.contains(locale.calendar.weekdaySymbols[1]))
             #expect(!weekly.contains("every monday at 08:00"))
             var package = AgentTemplate.meetingPrep.package
-            package.definition.sources[0].leadHours = 1.5
-            package.definition.sources[0].dailyAt = "09:30"
-            package.definition.sources[0].options.weeklyAt = "10:45"
-            package.definition.sources[0].options.weekday = 3
-            let originalSchedule = AgentTemplate.accountAnalyst.package.definition.schedules[0]
+            package.definition.automation.sources[0].leadHours = 1.5
+            package.definition.automation.sources[0].dailyAt = "09:30"
+            package.definition.automation.sources[0].options.weeklyAt = "10:45"
+            package.definition.automation.sources[0].options.weekday = 3
+            let originalSchedule = AgentTemplate.accountAnalyst.package.definition.automation.schedules[0]
             let rules = ["30m", "daily at 09:30", "weekdays at 10:45", "every sunday at 23:15"]
-            package.definition.schedules = rules.enumerated().map { index, rule in
+            package.definition.automation.schedules = rules.enumerated().map { index, rule in
                 var schedule = originalSchedule
                 schedule.id = "schedule-\(index)"
                 schedule.schedule = rule
@@ -131,7 +141,7 @@
             #expect(summaries[1].contains(L10n.agentPackageScheduleDaily))
             #expect(summaries[2].contains(L10n.agentPackageScheduleWeekdays))
             #expect(summaries[3].contains(locale.calendar.weekdaySymbols[0]))
-            #expect(package.definition.schedules.map(\.schedule) == rules)
+            #expect(package.definition.automation.schedules.map(\.schedule) == rules)
         }
 
         @Test func dismissingTemplateCreationReturnsToTheGalleryThenTheOriginalDraft() {
@@ -249,7 +259,7 @@
             owner.browseTemplates()
             owner.apply(.accountAnalyst)
             #expect(owner.draft?.workspaceID == nil)
-            #expect(owner.workspaceScope(for: try #require(owner.draft)) == .all)
+            #expect(try owner.workspaceScope(for: #require(owner.draft)) == .all)
             owner.draft?.workspaceID = workspace.id
             let preset = try #require(AgentTemplate.accountAnalyst.timer)
             let agent = try #require(await owner.save())

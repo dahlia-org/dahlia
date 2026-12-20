@@ -29,6 +29,8 @@ package struct AgentSettings: Codable, Equatable, Sendable {
         }
     }
 
+    /// Local directory identity used for safe home deletion; never part of a portable definition.
+    package var homeIdentity: String?
     package var packageOrigin: String?
     package var definition: AgentDefinition?
     package var packageViewFiles: [String] = []
@@ -49,7 +51,7 @@ package struct AgentSettings: Codable, Equatable, Sendable {
         guard source.kind == "mcp" else { return false }
         if retiredPackageSourceIDs.contains(source.id) { return true }
         guard let key = packageSourceIDs.first(where: { $0.value == source.id })?.key,
-              let connector = definition?.sources.first(where: { $0.id == key })?.connector else { return false }
+              let connector = definition?.automation.sources.first(where: { $0.id == key })?.connector else { return false }
         return connectorBindings[connector] != source.connectionID
     }
 
@@ -98,6 +100,7 @@ package extension AgentSettings {
         packageViewFiles = try values.decodeIfPresent([String].self, forKey: .packageViewFiles) ?? []
         retiredPackageSourceIDs = try values.decodeIfPresent([String].self, forKey: .retiredPackageSourceIDs) ?? []
         packageSourceIDs = try values.decodeIfPresent([String: String].self, forKey: .packageSourceIDs) ?? [:]
+        homeIdentity = try values.decodeIfPresent(String.self, forKey: .homeIdentity)
         packageOrigin = try values.decodeIfPresent(String.self, forKey: .packageOrigin)
         definition = try values.decodeIfPresent(AgentDefinition.self, forKey: .definition)
         connectorBindings = try values.decodeIfPresent([String: String].self, forKey: .connectorBindings) ?? [:]

@@ -19,6 +19,21 @@ package struct AgentDefinition: Codable, Equatable, Sendable, Identifiable {
         package var kind: Kind
         package var required: Bool
         package var purpose: Text
+        package init(from decoder: Decoder) throws {
+            if let name = try? decoder.singleValueContainer().decode(String.self) {
+                self.init(id: name, name: name, kind: .mcp, required: true, purpose: .init(en: name))
+                return
+            }
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            let id = try values.decode(String.self, forKey: .id)
+            let name = try values.decodeIfPresent(String.self, forKey: .name) ?? id
+            try self.init(
+                id: id, name: name, kind: values.decodeIfPresent(Kind.self, forKey: .kind) ?? .mcp,
+                required: values.decodeIfPresent(Bool.self, forKey: .required) ?? true,
+                purpose: values.decodeIfPresent(Text.self, forKey: .purpose) ?? .init(en: name)
+            )
+        }
+
         package init(id: String, name: String, kind: Kind, required: Bool, purpose: Text) {
             self.id = id
             self.name = name
@@ -90,57 +105,58 @@ package struct AgentDefinition: Codable, Equatable, Sendable, Identifiable {
             self.preview = preview
         }
 
-        private enum CodingKeys: String, CodingKey { case name, path, command, preview }
-        private enum LegacyKeys: String, CodingKey { case kind }
-
-        package init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            name = try values.decode(Text.self, forKey: .name)
-            let legacy = try decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(String.self, forKey: .kind)
-            let rawPath = try values.decode(String.self, forKey: .path)
-            switch legacy {
-            case nil: path = rawPath
-            case "work": path = "work/" + rawPath
-            case "html", "app": path = "views/" + rawPath
-            default: throw DecodingError.dataCorruptedError(forKey: .path, in: values, debugDescription: "Unknown legacy view kind")
-            }
-            command = try values.decodeIfPresent(String.self, forKey: .command)
-            preview = try values.decodeIfPresent(String.self, forKey: .preview)
-            if let legacy, legacy != "app" { command = nil
-                preview = nil
-            }
-            if legacy == "app", command?.nilIfBlank == nil {
-                throw DecodingError.dataCorruptedError(forKey: .command, in: values, debugDescription: "An app requires a command")
-            }
-        }
     }
 
-    package var schemaVersion: Int
+    package struct Identity: Codable, Equatable, Sendable {
+        package var name: String
+        package var summary: Text
+        package var avatar: String
+        package var color: String
+    }
+
+    package struct Tools: Codable, Equatable, Sendable {
+        package struct Workers: Codable, Equatable, Sendable {
+            package var denied: [String] = []
+        }
+
+        package var allowed: [String]?
+        package var denied: [String] = []
+        package var workers = Workers()
+    }
+
+    package struct Automation: Codable, Equatable, Sendable {
+        package var sources: [Source] = []
+        package var schedules: [Schedule] = []
+    }
+
+    package var schemaVersion = 2
     package var id: String
-    package var version: String
-    package var name: String
-    package var summary: Text
-    package var avatar: String
-    package var color: String
-    package var skills: [String]
-    package var workerDeniedTools: [String]
-    package var connectors: [Connector]
-    package var sources: [Source]
-    package var schedules: [Schedule]
-    package var views: [View]
+    package var version = "1.0.0"
+    package var identity: Identity
+    package var connectors: [Connector] = []
+    package var tools = Tools()
+    package var skills: [String] = []
+    package var automation = Automation()
+    package var views: [View] = []
+
     package init(id: String, name: String, avatar: String, color: String) {
-        schemaVersion = 1
         self.id = id
-        version = "1.0.0"
-        self.name = name
-        summary = .init(en: name)
-        self.avatar = avatar
-        self.color = color
-        skills = []
-        workerDeniedTools = []
-        connectors = []
-        sources = []
-        schedules = []
-        views = []
+        identity = Identity(name: name, summary: .init(en: name), avatar: avatar, color: color)
+    }
+
+    package init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let schema = try values.decode(Int.self, forKey: .schemaVersion)
+        guard schema == 2 else {
+            throw DecodingError.dataCorruptedError(forKey: .schemaVersion, in: values, debugDescription: "Unsupported agent schema")
+        }
+        id = try values.decode(String.self, forKey: .id)
+        version = try values.decode(String.self, forKey: .version)
+        connectors = try values.decode([Connector].self, forKey: .connectors)
+        skills = try values.decode([String].self, forKey: .skills)
+        views = try values.decode([View].self, forKey: .views)
+        identity = try values.decode(Identity.self, forKey: .identity)
+        tools = try values.decode(Tools.self, forKey: .tools)
+        automation = try values.decode(Automation.self, forKey: .automation)
     }
 }

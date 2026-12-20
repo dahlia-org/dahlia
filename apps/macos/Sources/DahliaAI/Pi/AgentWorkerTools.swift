@@ -64,9 +64,13 @@ package enum AgentWorkerTools {
 
     /// The `--tools` names a worker keeps. A server's whole-server name goes with `servers`; a narrower pattern on its
     /// tools is blocked by the extension.
-    package static func tools(_ tools: [String], denied: [String]) -> [String] {
-        guard !denied.isEmpty else { return tools }
-        return tools.filter { !escapeTools.contains($0) && !isDenied($0, by: denied) }
+    package static func tools(_ tools: [String], denied: [String], allowed: [String]? = nil, worker: Bool = true) -> [String] {
+        guard !denied.isEmpty || allowed != nil else { return tools }
+        return tools.filter { name in
+            guard !(worker && escapeTools.contains(name)), !isDenied(name, by: denied) else { return false }
+            // MCP wildcard entries discover concrete tools; the extension checks each concrete name.
+            return allowed.map { !$0.isEmpty && (name.contains("*") || isDenied(name, by: $0)) } ?? true
+        }
     }
 
     /// The server names, out of `names`, a worker may start: those whose every tool is not denied.

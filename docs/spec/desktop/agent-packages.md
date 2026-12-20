@@ -4,14 +4,37 @@ macOS の同梱テンプレートと外部の定義は同じ形式を使う。�
 
 ## 形式と所有権
 
-編集・Git 管理用のフォルダは `dahlia-agent.json`、`SOUL.md`、`skills/<名前>/`、`views/` を持つ。単一パッケージは標準の `.tar.gz` で、同じファイル構成をルートに置く。フォルダを1階層含む tar.gz も取り込める。Finder が付与する `__MACOSX/`・`.DS_Store`・`._*` は読み飛ばす。
+編集・Git 管理用のフォルダは `agent.json`、`SOUL.md`、`skills/<名前>/`、`views/` を持つ。単一パッケージは標準の `.tar.gz` で、同じファイル構成をルートに置く。フォルダを1階層含む tar.gz も取り込める。定義ファイル名は `agent.json` だけを受け付ける。Finder が付与する `__MACOSX/`・`.DS_Store`・`._*` は読み飛ばす。
 
-manifest の `schemaVersion` は 1。定義の `id`・`version`・`name`・`summary`・`avatar`・`color`、`skills`、`workerDeniedTools`、`connectors`、`sources`、`schedules`、`views` を記録する。翻訳可能な文は `en` と任意の `ja` を持つ。配列は空でも省略しない。Workspace の選択は任意で、パッケージは選択を必須にできない。
+manifest の `schemaVersion` は 2。トップレベルは `id`・`version`・`identity`・`connectors`・`tools`・`skills`・`automation`・`views` とする。
 
-- connector は `id`、`name`、`kind`（`meetings`・`calendar`・`mcp`・`webSearch`）、`required`、`purpose` を持つ。想定する利用目的であり、アクセスの許可ではない。
+| グループ | フィールド |
+| --- | --- |
+| `identity` | `name`・`summary`・`avatar`・`color` |
+| `tools` | 任意の `allowed`、`denied`、`workers.denied` |
+| `automation` | `sources`・`schedules` |
+
+翻訳可能な文は `en` と任意の `ja` を持つ。`tools.allowed` 以外の配列は空でも省略しない。Workspace の選択は任意で、パッケージは選択を必須にできない。定義の読み書きは schema 2 のみとする。
+
+- connector は `id`、`name`、`kind`（`meetings`・`calendar`・`mcp`・`webSearch`）、`required`、`purpose` を持つ。想定する利用目的であり、アクセスの許可ではない。表示だけなら `"connectors": ["slack", "gmail"]` と書ける。文字列は同じ `id`・`name` の必須 MCP connector として扱い、オブジェクトでも `name`・`kind`・`required`・`purpose` を省略できる。
 - source は `id`、`name`、`kind`（`meeting`・`calendar`・`mcp`）、`instructions`、`intervalMinutes`、`service`、`options` と、任意の `connector`・`leadHours`・`dailyAt` を持つ。MCP は同じ manifest の MCP connector を参照する。ローカルの接続 ID やカーソルを配布しない。
 - schedule は `id`、`name`、`schedule`、`prompt` を持つ。形式・長さは既存タイマーの制約を使う。
-- view は `name` と一意なホーム相対の `path` と、任意の `command`・`preview` を持つ。`path` をビューの識別子にする。`work/` の成果物は配布せず、登録だけを引き継ぐ。アプリだけが `command` を持ち、`path` は `views/` 内のプロジェクトを指す。旧 `kind` 付きのパッケージも読み込める。
+- view は翻訳オブジェクトの `name` と一意なホーム相対の `path` と、任意の `command`・`preview` を持つ。`path` をビューの識別子にする。`work/` の成果物は配布せず、登録だけを引き継ぐ。アプリだけが `command` を持ち、`path` は `views/` 内のプロジェクトを指す。
+
+`tools.allowed` と `tools.denied` は Pi のツール名の配列で、`*` は任意の文字列に一致する。Agent 本体、そのヘルパー、Task とその子、MCP ソースの取り込みに適用する。`tools.allowed` の省略・null は既存 profile のツールを維持し、`[]` は全ツールを禁止する。`tools.denied` は常に優先し、ワーカーには既存の `tools.workers.denied` も加わる。各配列は256件まで、各パターンは空白・制御文字を含まない1〜256 UTF-8 bytes。profile・Workspace・既存承認の制限を広げない。制限付き Agent からの `thread_send` は自身のヘルパーと Task だけに限定する。ワーカーから制限のないスレッドを操作できない規約は維持する。ツール名の制限であり、許可された `bash` のコマンド内容を制限する設定ではない。
+
+```json
+{
+  "connectors": ["slack", "gmail"],
+  "tools": {
+    "allowed": ["read", "ls", "thread_*", "delegate_task", "mcp__*"],
+    "denied": ["mcp__slack__post_*", "mcp__gmail__send_*"],
+    "workers": { "denied": [] }
+  }
+}
+```
+
+上記は定義の抜粋。ツール名はこの Mac に登録された実際の名前に合わせる。配布とホームの `agent.json` は同じスキーマを使い、`id` はどちらも定義 ID とする。パッケージのない Agent は実体から導いた安定した定義 ID を使い、書き出すたびに変えない。実体 ID・接続の割り当て・ホームのフォルダ識別情報は DB のみに保持する。削除やホームの移動はフォルダ識別情報と定義 ID を確認する。フォルダが差し替えられた場合は起動・削除を停止し、他のホームとして採用しない。ホームの `agent.json` にも想定コネクタ、スキル、ソース・スケジュールの定義、ツール制限をアプリが書き出す。`views` と未知のフィールドは編集を保持する。翻訳付きの名前は取り込み・表示名の編集・書き出しで保持する。それ以外は DB 内の設定の参照用コピーであり、ファイル編集では実行権限を変えない。変更した配布定義から新しい Agent を作成して適用する。既存 Agent のワーカー専用禁止設定は従来の設定画面で変更でき、共通の禁止を解除できない。
 
 参照実装となる同梱定義は `apps/macos/Sources/DahliaFoundation/AgentDefinitions/` に置く。Account Analyst の分析結果は引き続き `work/Accounts/` に置き、同じ Workspace を対象とする複数 Agent もファイルを共有しない。
 

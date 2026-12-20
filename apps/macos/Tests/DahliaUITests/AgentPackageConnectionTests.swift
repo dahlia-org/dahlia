@@ -31,7 +31,7 @@
             )
             let package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
             let agent = try await service.orchestrator.createAgent(
-                name: "Connections", avatar: package.definition.avatar, color: package.definition.color,
+                name: "Connections", avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: package.soul, package: package, connectorBindings: ["mail": first], activate: false
             )
             let thread = try await service.botThread(agent.id)

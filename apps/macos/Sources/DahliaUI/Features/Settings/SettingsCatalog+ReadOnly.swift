@@ -264,6 +264,12 @@ package extension SettingsCatalog {
         .agentWorkspaceScope,
         .agentPermission("agent.smartRouting", "Smart model routing") { .bool($0.smartRouting) },
         .agentPermission("agent.workerApproval", "Worker approval method") { .string($0.workerApprovalMethod.rawValue) },
+        .agentPermission("agent.allowedTools", "Agent and worker allowed tools", location: "Agent package → agent.json → tools.allowed") {
+            $0.definition?.tools.allowed.map { .array($0.map(JSONValue.string)) } ?? .null
+        },
+        .agentPermission("agent.disallowedTools", "Agent and worker disallowed tools", location: "Agent package → agent.json → tools.denied") {
+            .array(($0.definition?.tools.denied ?? []).map(JSONValue.string))
+        },
         .agentPermission("agent.workerDeniedTools", "Worker denied tools") { .array($0.workerDeniedTools.map(JSONValue.string)) },
         SettingsCatalogDomain(
             id: "providers.accounts", scope: .providerAccount, name: "Provider account defaults",

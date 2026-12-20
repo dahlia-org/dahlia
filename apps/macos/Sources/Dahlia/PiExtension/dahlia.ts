@@ -22,7 +22,7 @@ import { createApprovalHandler } from "./approval-bridge.ts";
 import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
 import { mcpEventTools } from "./pi-mcp-events/index.ts";
-import { deniedToolPattern } from "./worker-tools.ts";
+import { deniedToolPattern, toolIsAllowed } from "./worker-tools.ts";
 import { registerSessionSlim } from "./session-slim.ts";
 import { filterTraceUserText } from "./otel-input.ts";
 import { useBridgedCredentials } from "./bridged-auth.ts";
@@ -85,6 +85,8 @@ const readOnlyDahliaTool = /^mcp__dahlia__(get|query|list|search)_/;
 const chatMcpServers = new Set<string>(JSON.parse(env.DAHLIA_PI_MCP_SERVERS ?? "[]"));
 // The tool patterns an agent denied the worker this process runs, if it is one.
 const workerDeniedTools: string[] = JSON.parse(env.DAHLIA_PI_WORKER_DENIED_TOOLS || "[]");
+const agentAllowedTools: string[] | null = JSON.parse(env.DAHLIA_PI_AGENT_ALLOWED_TOOLS || "null");
+const agentDisallowedTools: string[] = JSON.parse(env.DAHLIA_PI_AGENT_DISALLOWED_TOOLS || "[]");
 // The extension that connects MCP servers: Pi's own, or pi-mcp-elicitation in its place. Pi names it as the tools' source.
 const mcpExtension = env.DAHLIA_PI_MCP_EXTENSION || "builtin:mcp";
 
@@ -410,6 +412,7 @@ export default async function (pi: any) {
         return block("Read your guidance, then wait for the user before starting work.");
       }
       const name = event.toolName;
+      if (!toolIsAllowed(name, agentAllowedTools, agentDisallowedTools)) return block("This tool is unavailable in this agent's configuration.");
       const deniedBy = deniedToolPattern(name, workerDeniedTools);
       if (deniedBy) return block(`This agent does not let its workers use this tool (${deniedBy}).`);
       const profile = env.DAHLIA_PI_PROFILE ?? "interactive";

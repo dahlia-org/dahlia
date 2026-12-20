@@ -44,14 +44,14 @@ enum AgentPackageArchive {
     }
 
     private static func package(from files: [String: Data]) throws -> AgentPackage {
-        let definitionName = "dahlia-agent.json"
+        let definitionName = "agent.json"
         let definitionPath: String
         if files[definitionName] != nil {
             definitionPath = definitionName
         } else {
             let candidates = files.keys.filter { $0.hasSuffix("/" + definitionName) && $0.components(separatedBy: "/").count == 2 }
-            guard candidates.count == 1, let candidate = candidates.first else { throw AgentPackage.invalid }
-            definitionPath = candidate
+            guard candidates.count == 1, let path = candidates.first else { throw AgentPackage.invalid }
+            definitionPath = path
         }
         let prefix = String(definitionPath.dropLast(definitionName.count))
         guard let definitionData = files[definitionPath], definitionData.count <= 262_144,
@@ -66,7 +66,7 @@ enum AgentPackageArchive {
         try withTemporaryArchive { temporary in
             let archive = try TarGzipArchive(url: temporary, writing: true)
             var files = package.files
-            files["dahlia-agent.json"] = try package.encodedDefinition()
+            files["agent.json"] = try package.encodedDefinition()
             for (path, data) in files.sorted(by: { $0.key < $1.key }) {
                 try archive.writeHeader(path: path, size: Int64(data.count))
                 try archive.writeBlob(data)

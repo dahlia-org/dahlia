@@ -5,7 +5,7 @@ import Foundation
 package extension AgentOrchestrator {
     func configuredSources(_ definition: AgentDefinition, bindings: [String: String], enabled: Bool) throws -> [AgentSourcePreset] {
         let settings = mcpSettings()
-        return try definition.sources.compactMap { entry in
+        return try definition.automation.sources.compactMap { entry in
             var source = AgentPackage.sourceRecord(entry)
             if entry.kind == "mcp" {
                 guard let key = entry.connector, let connection = bindings[key] else { return nil }
@@ -31,7 +31,12 @@ package extension ChatSessionEngine {
                 "registered_server": server.map(JSONValue.string) ?? .null,
             ])
         }
-        let context: [String: JSONValue] = ["expected_connections": .array(connections)]
+        let context: [String: JSONValue] = [
+            "expected_connections": .array(connections),
+            "allowed_tools": definition.tools.allowed.map { .array($0.map(JSONValue.string)) } ?? .null,
+            "disallowed_tools": .array(definition.tools.denied.map(JSONValue.string)),
+            "worker_denied_tools": .array(agent.settings.workerDeniedTools.map(JSONValue.string)),
+        ]
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try String(decoding: encoder.encode(context), as: UTF8.self)

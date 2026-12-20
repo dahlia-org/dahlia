@@ -276,17 +276,24 @@ package actor AgentOrchestrator {
         guard let skill = runtime.intakeSkillURL() else { throw PiRuntimeError.helperNotBundled }
         try runtime.prepareIntakeMCP(agentURL: agentLocator.agentURL())
         try validateBotActivity(source: source)
+        let definition = agent.settings.definition
+        let tools = AgentWorkerTools.tools(
+            ["event_record", "mcp__\(source.server)__*"], denied: definition?.tools.denied ?? [],
+            allowed: definition?.tools.allowed, worker: false
+        )
         let connection = try await runtime.connect(
             AgentLearningLaunch(
                 mode: .chat, cwd: botHome(agent),
                 arguments: sessionArguments + [
-                    "-e", "builtin:mcp", "--tools", "event_record,mcp__\(source.server)__*",
+                    "-e", "builtin:mcp", "--tools", tools.joined(separator: ","),
                     "--system-prompt", Self.intakeSystemPrompt, "--skill", skill.path,
                 ] + Self.intakeModelArguments(agent.settings.intakeChoice),
                 // The only server intake may call; the extension blocks the rest and every tool that is not read-only.
                 environment: [
                     "DAHLIA_PI_MCP_SERVERS": AgentLearningText.json([source.server]),
                     "DAHLIA_PI_INTAKE_SERVICE": source.service,
+                    "DAHLIA_PI_AGENT_ALLOWED_TOOLS": AgentLearningText.json(definition?.tools.allowed),
+                    "DAHLIA_PI_AGENT_DISALLOWED_TOOLS": AgentLearningText.json(definition?.tools.denied ?? []),
                     "DAHLIA_PI_MCP_CONFIG": AgentLearningText.json(servers.filter { $0.key == source.server }),
                 ],
                 profile: .intake

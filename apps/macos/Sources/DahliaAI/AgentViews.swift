@@ -16,10 +16,25 @@ package struct AgentViewDefinition: Identifiable, Codable, Sendable, Equatable {
         self.preview = preview
     }
 
+    init(_ view: AgentDefinition.View) throws {
+        guard Self.validName(view.name.en), view.name.ja.map(Self.validName) ?? true else { throw AgentViews.invalid }
+        self.init(name: view.name.localized, path: view.path, command: view.command, preview: view.preview)
+    }
+
+    package init(from decoder: Decoder) throws {
+        try self.init(AgentDefinition.View(from: decoder))
+    }
+
+    private static func validName(_ name: String) -> Bool { name.nilIfBlank != nil && name.count <= 80 }
+
+    package func encode(to encoder: Encoder) throws {
+        try AgentDefinition.View(name: .init(en: name), path: path, command: command, preview: preview).encode(to: encoder)
+    }
+
     package var isApp: Bool { command?.nilIfBlank != nil }
 
     package var valid: Bool {
-        guard name.nilIfBlank != nil, name.count <= 80 else { return false }
+        guard Self.validName(name) else { return false }
         if !isApp { return AgentLink.validFilePath(path) }
         guard path.hasPrefix("views/"), AgentViews.valid(path), let command, command.utf8.count <= 2048,
               !command.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return false }
@@ -90,9 +105,15 @@ package struct AgentViews: Sendable, Equatable {
         try AgentConfiguration.update(home) { document in
             guard try decode(document["views"]) == original else { throw invalid }
             let stored = document["views"] as? [[String: Any]] ?? []
-            document["views"] = definitions.map { definition in
+            document["views"] = try definitions.map { definition in
                 var fields = stored.first { $0["path"] as? String == definition.path } ?? [:]
-                fields["name"] = definition.name
+                var name = fields["name"] as? [String: Any] ?? ["en": definition.name]
+                let current = try JSONDecoder().decode(AgentDefinition.Text.self, from: JSONSerialization.data(withJSONObject: name))
+                if current.localized != definition.name {
+                    let language = Locale.current.language.languageCode?.identifier == "ja" && name["ja"] != nil ? "ja" : "en"
+                    name[language] = definition.name
+                }
+                fields["name"] = name
                 fields["path"] = definition.path
                 fields["command"] = definition.command
                 fields["preview"] = definition.preview

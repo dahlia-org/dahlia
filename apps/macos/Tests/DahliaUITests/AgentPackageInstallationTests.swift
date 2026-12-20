@@ -38,7 +38,7 @@
                 required: false,
                 purpose: .init(en: "Read requests")
             )]
-            package.definition.sources = [.init(
+            package.definition.automation.sources = [.init(
                 id: "incoming",
                 name: "Incoming",
                 kind: "mcp",
@@ -48,9 +48,9 @@
                 options: .init()
             )]
             let agent = try await service.orchestrator.createAgent(
-                name: package.definition.name,
-                avatar: package.definition.avatar,
-                color: package.definition.color,
+                name: package.definition.identity.name,
+                avatar: package.definition.identity.avatar,
+                color: package.definition.identity.color,
                 soul: package.soul,
                 package: package,
                 activate: false
@@ -58,14 +58,14 @@
             #expect(try await service.orchestrator.loadAlwaysOnSettings(agent.id).sources.isEmpty)
             let pending = try await service.exportAgentPackage(agent.id)
             #expect(pending.definition.connectors == package.definition.connectors)
-            #expect(pending.definition.sources == package.definition.sources)
+            #expect(pending.definition.automation.sources == package.definition.automation.sources)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: first, expected: nil)
             let bound = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
             #expect(bound.sources.count == 1 && bound.sources[0].connectionID == first && !bound.sources[0].enabled)
             let boundSnapshot = try await service.exportAgentPackage(agent.id)
             #expect(boundSnapshot.definition.connectors == package.definition.connectors)
-            #expect(boundSnapshot.definition.sources.first?.id == "incoming")
-            #expect(boundSnapshot.definition.sources.first?.connector == "messages")
+            #expect(boundSnapshot.definition.automation.sources.first?.id == "incoming")
+            #expect(boundSnapshot.definition.automation.sources.first?.connector == "messages")
             let inbox = try await service.orchestrator.inboxService(agent.id)
             var edited = bound.sources[0]
             edited.instructions = "Keep my custom filter"
@@ -82,22 +82,22 @@
             let snapshot = try await service.exportAgentPackage(agent.id)
             let serialized = try String(decoding: JSONEncoder().encode(snapshot.definition), as: UTF8.self)
             #expect(!serialized.contains(first) && !serialized.contains(second))
-            #expect(snapshot.definition.sources.count == 1)
+            #expect(snapshot.definition.automation.sources.count == 1)
             #expect(snapshot.definition.connectors == package.definition.connectors)
             #expect(rebound.sources.first { $0.connectionID == second }?.allowedSenders == edited.allowedSenders)
             #expect(!serialized.contains("allowed@example.com"))
             try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: nil, expected: second)
             let cleared = try await service.exportAgentPackage(agent.id)
-            #expect(cleared.definition.sources.count == 1)
-            #expect(cleared.definition.sources.first?.instructions == edited.instructions)
+            #expect(cleared.definition.automation.sources.count == 1)
+            #expect(cleared.definition.automation.sources.first?.instructions == edited.instructions)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: first, expected: nil)
             let restored = try await service.orchestrator.loadAlwaysOnSettings(agent.id)
             let currentID = try #require(try await service.agent(agent.id).settings.packageSourceIDs["incoming"])
             #expect(restored.sources.first { $0.id == currentID }?.allowedSenders == edited.allowedSenders)
-            #expect(try await service.exportAgentPackage(agent.id).definition.sources.count == 1)
+            #expect(try await service.exportAgentPackage(agent.id).definition.automation.sources.count == 1)
             try await service.orchestrator.bindPackageConnector(agent.id, key: "messages", connection: second, expected: first)
             #expect(snapshot.definition.connectors.first { $0.id == "messages" } == package.definition.connectors.first)
-            #expect(snapshot.definition.sources.first { $0.id == "incoming" }?.connector == "messages")
+            #expect(snapshot.definition.automation.sources.first { $0.id == "incoming" }?.connector == "messages")
             let saved = try await service.agent(agent.id)
             #expect(saved.settings.workerApprovalMethod == agent.settings.workerApprovalMethod)
             let setup = try #require(try await service.packageConnectionContext(saved, settings: settings))
@@ -108,8 +108,8 @@
             manual.name = "Manual source"
             try inbox.saveSource(manual)
             let withManual = try await service.exportAgentPackage(agent.id)
-            #expect(withManual.definition.sources.count == 2)
-            #expect(withManual.definition.sources.contains { $0.name == manual.name })
+            #expect(withManual.definition.automation.sources.count == 2)
+            #expect(withManual.definition.automation.sources.contains { $0.name == manual.name })
             #expect(withManual.definition.connectors.count == 2)
         }
 
@@ -124,19 +124,26 @@
             var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
             package.files["SOUL.md"] = Data()
             package.files["views/empty.txt"] = Data()
+            package.definition.views = [.init(name: .init(en: "Report", ja: "レポート"), path: "work/report.md")]
             let folder = runtime.rootURL.appending(path: "package")
             try FileManager.default.createDirectory(at: folder.appending(path: "views"), withIntermediateDirectories: true)
-            try JSONEncoder().encode(package.definition).write(to: folder.appending(path: "dahlia-agent.json"))
+            try JSONEncoder().encode(package.definition).write(to: folder.appending(path: "agent.json"))
             for (path, data) in package.files {
                 try data.write(to: folder.appending(path: path))
             }
             let imported = try await service.readAgentPackage(folder)
             #expect(imported == package)
             let agent = try await service.orchestrator.createAgent(
-                name: "Blank", avatar: package.definition.avatar, color: package.definition.color,
+                name: "Blank", avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: "", package: imported, activate: false
             )
             let exported = try await service.exportAgentPackage(agent.id)
+            let home = try await service.botHome(agent)
+            let homeDefinition = try JSONDecoder().decode(AgentDefinition.self, from: Data(contentsOf: home.appending(path: "agent.json")))
+            #expect(homeDefinition.id == imported.definition.id)
+            #expect(homeDefinition.identity.name == "Blank")
+            #expect(homeDefinition.views == imported.definition.views)
+            #expect(exported.definition.views == imported.definition.views)
             #expect(exported.files["SOUL.md"] == Data())
             #expect(exported.files["views/empty.txt"] == Data())
             let archive = runtime.rootURL.appending(path: "empty.tar.gz")
@@ -155,17 +162,17 @@
             )
             var package = try #require(try AgentPackage.bundled().first { $0.definition.id == "supervisor" })
             if withSuggestions {
-                package.definition.sources = ["first", "second"].map {
+                package.definition.automation.sources = ["first", "second"].map {
                     .init(id: $0, name: $0, kind: "mcp", connector: "mail", instructions: "Read requests", intervalMinutes: 15, options: .init())
                 }
             }
             let agent = try await service.orchestrator.createAgent(
-                name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
+                name: package.definition.identity.name, avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: package.soul, package: package, activate: false
             )
             let snapshot = try await service.exportAgentPackage(agent.id)
             #expect(snapshot.definition.connectors == package.definition.connectors)
-            #expect(snapshot.definition.sources == package.definition.sources)
+            #expect(snapshot.definition.automation.sources == package.definition.automation.sources)
             let file = runtime.rootURL.appending(path: "shared.tar.gz")
             try await service.writeAgentPackage(snapshot, to: file)
             #expect(try await service.readAgentPackage(file) == snapshot)
@@ -190,8 +197,8 @@
             var created: [AgentRecord] = []
             for _ in 0 ..< 2 {
                 let agent = try await service.orchestrator.createAgent(
-                    name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
-                    soul: package.soul, workerDeniedTools: package.definition.workerDeniedTools,
+                    name: package.definition.identity.name, avatar: package.definition.identity.avatar, color: package.definition.identity.color,
+                    soul: package.soul, workerDeniedTools: package.definition.tools.workers.denied,
                     workspaceScope: scope, package: package, activate: false
                 )
                 created.append(agent)
@@ -220,7 +227,7 @@
                 #expect(exported.definition.views.first?.path == "work/Accounts/dashboard.html")
                 #expect(!exported.files.values.contains { String(decoding: $0, as: UTF8.self).contains("CUSTOMER SECRET") })
                 #expect(!exported.files.keys.contains { $0.hasPrefix("work/") || $0.hasPrefix("memory/") || $0 == "MEMORY.md" })
-                #expect(exported.definition.schedules.count == 1)
+                #expect(exported.definition.automation.schedules.count == 1)
             }
             #expect(created[0].directory != created[1].directory)
         }
@@ -241,7 +248,7 @@
             package.files["views/assets/icon.bin"] = Data([0, 255, 128])
             package.files["views/removed.html"] = Data("Removed".utf8)
             let agent = try await service.orchestrator.createAgent(
-                name: package.definition.name, avatar: package.definition.avatar, color: package.definition.color,
+                name: package.definition.identity.name, avatar: package.definition.identity.avatar, color: package.definition.identity.color,
                 soul: package.soul, package: package, activate: false
             )
             let home = try await service.botHome(agent)
@@ -262,7 +269,7 @@
             try await service.writeAgentPackage(snapshot, to: file)
             let imported = try await service.readAgentPackage(file)
             let copy = try await service.orchestrator.createAgent(
-                name: "Copy", avatar: imported.definition.avatar, color: imported.definition.color,
+                name: "Copy", avatar: imported.definition.identity.avatar, color: imported.definition.identity.color,
                 soul: imported.soul, package: imported, activate: false
             )
             let copiedView = try #require(try await service.agentViews(copy.id).first)

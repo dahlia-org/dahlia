@@ -24,8 +24,8 @@ def main():
     assert "account-analyst" in catalog and len(catalog) == len(set(catalog)), catalog
     for entry in catalog:
         folder = definitions / entry
-        manifest = json.loads((folder / "dahlia-agent.json").read_text())
-        assert manifest["id"] == entry and manifest["schemaVersion"] == 1, manifest
+        manifest = json.loads((folder / "agent.json").read_text())
+        assert manifest["id"] == entry and manifest["schemaVersion"] == 2, manifest
         assert (folder / "SOUL.md").is_file(), folder
         for skill_name in manifest["skills"]:
             assert (folder / "skills" / skill_name / "SKILL.md").is_file(), skill_name

@@ -5,13 +5,13 @@ import SwiftUI
 /// Shows the exact frozen snapshot used for import or export, including metadata and every text file.
 struct AgentPackageContents: View {
     let package: AgentPackage
-    @State private var selection = "dahlia-agent.json"
+    @State private var selection = "agent.json"
     @State private var content = ""
 
     var body: some View {
         DisclosureGroup(L10n.agentPackageContents) {
             Picker(L10n.agentPackageContents, selection: $selection) {
-                Text(verbatim: "dahlia-agent.json").tag("dahlia-agent.json")
+                Text(verbatim: "agent.json").tag("agent.json")
                 ForEach(package.files.keys.sorted(), id: \.self) { Text(verbatim: $0).tag($0) }
             }
             .font(.dahliaBody)

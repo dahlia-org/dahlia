@@ -75,7 +75,9 @@ package extension ChatThreadStore {
     internal static func validateWorkerTarget(_ target: String, requesterID: String, in db: Database) throws {
         if let id = try ChatThreadRecord.fetchOne(db, key: requesterID)?.agentID {
             guard let agent = try AgentRecord.fetchOne(db, key: id), agent.threadID == requesterID else { throw CancellationError() }
-            guard agent.settings.workspaceScope != nil else { return }
+            let definition = agent.settings.definition
+            guard agent.settings.workspaceScope != nil || definition?.tools.allowed != nil || !(definition?.tools.denied ?? []).isEmpty
+            else { return }
             guard try Bool.fetchOne(db, sql: """
             SELECT EXISTS(SELECT 1 FROM agent_tasks WHERE agentID=? AND threadID=?
                 UNION ALL SELECT 1 FROM chat_threads WHERE agentID=? AND id=? AND parentThreadID=?)

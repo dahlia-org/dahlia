@@ -15,6 +15,8 @@
                 let folder = root.appending(path: "Account Analyst")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
                 try runTar(["-xzf", archive.path, "-C", folder.path])
+                #expect(FileManager.default.fileExists(atPath: folder.appending(path: "agent.json").path))
+                #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "dahlia-agent.json").path))
                 #expect(try AgentPackage.read(folder) == package)
 
                 try Data("Finder metadata".utf8).write(to: folder.appending(path: ".DS_Store"))
@@ -31,6 +33,7 @@
             var package = try #require(try AgentPackage.bundled().first)
             let path = "views/" + (0 ..< 10).map { "long-folder-name-number-\($0)" }.joined(separator: "/") + "/sample.bin"
             package.files[path] = Data([0, 255, 128])
+            package.files["views/agent.json"] = Data("{\"displayData\":true}".utf8)
             try withDirectory { root in
                 let archive = root.appending(path: "long.tar.gz")
                 try package.write(to: archive)
@@ -38,6 +41,8 @@
                 let folder = root.appending(path: "extracted")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
                 try runTar(["-xzf", archive.path, "-C", folder.path])
+                #expect(FileManager.default.fileExists(atPath: folder.appending(path: "agent.json").path))
+                #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "dahlia-agent.json").path))
                 #expect(try AgentPackage.read(folder) == package)
                 let standard = root.appending(path: "standard.tar.gz")
                 try runTar(["--format", "pax", "-czf", standard.path, "-C", folder.path, "."])
@@ -50,6 +55,16 @@
             let package = try #require(try AgentPackage.bundled().first)
             try withArchive(entries(for: package) + [(path, Data("private".utf8))]) { url in
                 #expect(throws: (any Error).self) { try AgentPackage.read(url) }
+            }
+        }
+
+        @Test(arguments: [false, true])
+        func oldManifestNameIsRejected(wrapped: Bool) throws {
+            let package = try #require(try AgentPackage.bundled().first)
+            let prefix = wrapped ? "Wrapped/" : ""
+            let entries = try entries(for: package).map { (prefix + ($0.0 == "agent.json" ? "dahlia-agent.json" : $0.0), $0.1) }
+            try withArchive(entries) { url in
+                #expect(throws: Error.self) { try AgentPackage.read(url) }
             }
         }
 
@@ -125,7 +140,7 @@
         }
 
         private func entries(for package: AgentPackage) throws -> [(String, Data)] {
-            try [("dahlia-agent.json", JSONEncoder().encode(package.definition))] + package.files.map { ($0.key, $0.value) }
+            try [("agent.json", JSONEncoder().encode(package.definition))] + package.files.map { ($0.key, $0.value) }
         }
 
         private func withArchive(_ entries: [(String, Data)], _ body: (URL) throws -> Void) throws {
