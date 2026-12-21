@@ -1,3 +1,4 @@
+import DahliaDomain
 import DahliaFoundation
 import DahliaStorage
 @testable import DahliaUI
@@ -8,11 +9,17 @@ import DahliaStorage
 
     @MainActor
     struct ChatHistoryPagingTests {
-        @Test
-        func savedHistorySurvivesDisablingTheLastModel() async {
+        @Test(arguments: [false, true])
+        func savedHistorySurvivesDisablingTheLastModel(hasNewerItems: Bool) async {
             let service = TestChatService(mode: .complete, modelErrors: [.requestedModelUnavailable("")])
             let session = session(service: service)
-            await session.restore()
+            let coordinator = ChatCoordinator(service: service, settings: TestChatFixtures.appSettings())
+            var thread = ChatThreadSummary(id: "thread", title: "History", updatedAt: .now)
+            thread.isUnread = true
+            thread.lastItemSeq = hasNewerItems ? 2 : 1
+            coordinator.history = [thread]
+            await coordinator.restoreSession(session)
+            #expect(coordinator.history.first?.isUnread == hasNewerItems)
             #expect(!session.timeline.messages.isEmpty)
             #expect(session.composer.models.isEmpty)
             #expect(session.errorMessage == L10n.piEnableModel)

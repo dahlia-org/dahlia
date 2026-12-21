@@ -89,7 +89,8 @@ package extension ChatCoordinator {
 
     private func markThreadSeen(in session: ChatSessionController) async {
         guard let threadID = session.backendThreadID, let seq = session.timeline.lastLoadedItemSeq, session.isBoundToCurrentAccount,
-              !session.turnControl.needsRestore, !session.turnControl.isRestoring, session.errorMessage == nil,
+              !session.turnControl.needsRestore, !session.turnControl.isRestoring,
+              session.turnControl.operationErrorMessage == nil, session.turnControl.failedSubmission == nil,
               session.accountID == dockedSession.accountID else { return }
         let accountID = session.accountID
         do {
