@@ -993,6 +993,16 @@ import os
             #expect(calls.withLock { $0 } == 2)
         }
 
+        @Test(.providerAccounts([.init(id: ownConnectionID, workspaceURL: URL(string: "https://own.cloud.databricks.com")!)]))
+        func disabledGatewayModelsDoNotRequireSignIn() async throws {
+            let choices = ["own.cloud.databricks.com/system.ai.claude-haiku-5-5": false]
+            let pi = TestPiRuntime(modelChoices: { choices }) { _ in
+                TestPiTransport(reply: TestPiRuntime.modelsReply([]))
+            }
+            try await pi.service.applyGatewayModelChoices()
+            await #expect(throws: PiRuntimeError.requestedModelUnavailable("")) { try await pi.service.models() }
+        }
+
         @Test
         func signedOutSubscriptionHasNoModels() async {
             let pi = Self.runtime(models: [], summary: [])

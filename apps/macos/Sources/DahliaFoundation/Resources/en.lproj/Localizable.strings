@@ -1401,6 +1401,7 @@
 "Search index ready" = "Ready";
 "Search index failed" = "Unavailable";
 "Search index error format" = "Indexing error: %@";
+"Enable a model in Settings > Agent > Models." = "Enable a model in Settings > Agent > Models.";
 "Requested Pi model is unavailable: %@" = "Requested Pi model is unavailable: %@";
 "Last image analysis error format" = "Last image analysis error: %@";
 "Image analysis failed. This older error has no recorded details. Check the AI settings for the account." = "Image analysis failed. This older error has no recorded details. Check the AI settings for the account.";

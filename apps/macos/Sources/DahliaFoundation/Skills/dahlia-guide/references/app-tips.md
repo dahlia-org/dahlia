@@ -189,7 +189,7 @@ Show all opens the Projects page.
 - Automatic summaries after recording use Summary style / まとめ方 in Recording & Transcription / 録音と文字起こし
   (select Summary Generation / 要約生成 in the data processing diagram), which also holds the summary model; select
   Image Recognition / 画像認識 for the image analysis switch and model. The choices list the models turned on in Agent > Models. These app-account settings apply to every Desktop Workspace on this Mac.
-- In Agent > Models, you can turn off every Unity Gateway model without disconnecting the provider account. Turn models back on there when needed.
+- In Agent > Models, you can turn off every Unity Gateway model without disconnecting the provider account. Saved chats remain readable. Enable a model there to send messages if none are available.
 - Generate Summary / 要約を生成 opens a dialog where you choose the detail level / 詳細度 for that run. Select several
   Meetings to regenerate their summaries together.
 - Running Tasks / 実行中のタスク appears at the bottom right of the main area, clear of the right-side chat or agent panel.

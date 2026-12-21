@@ -236,7 +236,7 @@ package enum PiProviderConfiguration {
         try write(.object(saved.mapValues(JSONValue.array)), to: agentURL.appending(path: "gateway-models.json"))
     }
 
-    private static func recordedProviders(agentURL: URL) -> [String: JSONValue] {
+    static func recordedProviders(agentURL: URL) -> [String: JSONValue] {
         guard let data = FileManager.default.contents(atPath: agentURL.appending(path: "models.json").path) else { return [:] }
         return (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue?["providers"]?.objectValue ?? [:]
     }

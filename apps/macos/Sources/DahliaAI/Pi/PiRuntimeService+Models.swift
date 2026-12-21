@@ -11,7 +11,14 @@ extension PiRuntimeService {
     package func models(forceRefresh: Bool = false) async throws -> [AIModel] {
         try await requireConfigured()
         let models = try await listedModels(forceRefresh: forceRefresh)
-        if models.isEmpty { throw PiRuntimeError.notLoggedIn }
+        if models.isEmpty {
+            let providers = try PiProviderConfiguration.recordedProviders(agentURL: agentLocator.agentURL())
+            let accounts = PiProviderConfiguration.bridgedProviderIDs(in: directory)
+            if !accounts.isEmpty, accounts.allSatisfy({ providers[$0]?.objectValue?["models"]?.arrayValue?.isEmpty == true }) {
+                throw PiRuntimeError.requestedModelUnavailable("")
+            }
+            throw PiRuntimeError.notLoggedIn
+        }
         let choices = modelChoices()
         return models.filter {
             let providerID = String($0.model.prefix { $0 != "/" })

@@ -5,9 +5,9 @@ public extension L10n {
     // MARK: - Settings (LLM)
 
     static var model: String { String(localized: "Model", bundle: bundle) }
+    static var piEnableModel: String { String(localized: "Enable a model in Settings > Agent > Models.", bundle: bundle) }
     static func piRequestedModelUnavailable(_ model: String) -> String { String(
-        localized: "Requested Pi model is unavailable: \(model)",
-        bundle: bundle
+        localized: "Requested Pi model is unavailable: \(model)", bundle: bundle
     ) }
     static var helperNotBundled: String { String(
         localized: "Dahlia's helper files are unavailable. Run Dahlia with scripts/run-dev.sh or install a signed app build.",

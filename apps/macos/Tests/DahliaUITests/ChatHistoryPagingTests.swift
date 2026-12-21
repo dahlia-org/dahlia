@@ -8,6 +8,19 @@ import DahliaStorage
 
     @MainActor
     struct ChatHistoryPagingTests {
+        @Test
+        func savedHistorySurvivesDisablingTheLastModel() async {
+            let service = TestChatService(mode: .complete, modelErrors: [.requestedModelUnavailable("")])
+            let session = session(service: service)
+            await session.restore()
+            #expect(!session.timeline.messages.isEmpty)
+            #expect(session.composer.models.isEmpty)
+            #expect(session.errorMessage == L10n.piEnableModel)
+            await session.prepare()
+            #expect(!session.composer.models.isEmpty)
+            #expect(session.errorMessage == nil)
+        }
+
         @Test(arguments: [false, true])
         func reconciliationAdvancesReadPositionWhileKeepingNoticesOrEarlierHistory(keepsNotice: Bool) async {
             let older = ChatMessage(id: "older", role: .user, text: "Older question")
