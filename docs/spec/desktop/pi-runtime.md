@@ -242,11 +242,9 @@ Pi の `models.json` には
 モデルごとの有効・無効の項目がなく（`settings.json` の `enabledModels` は起動時の選択と切替の範囲だけで、`get_available_models` からは外さない）、
 Gateway の有効・無効の設定は `models.json` を編集する。オンのモデルだけを `models.json` に書くので、Pi が知るのもチャット・要約・画像解析が選べるのもそれだけになる。
 選択はサブスクリプションも Gateway も `provider/id` ごとに app defaults（`agentGatewayModels.local`）に記録し、選択のないモデルは既定に従う。Gateway の既定はオフで、Databricks の接続
-（プロバイダーアカウント）の Gateway の、`models` で `onByDefault` を付けたモデル（Claude Haiku 5.5）だけがオン（その Gateway が Haiku を出さないときは先頭のモデル）。オンにしていたモデルを Gateway が出さなくなってその Gateway で
-オンが1つもなくなるときは、この既定のモデルをオンとして扱い、設定の表示と `models.json` は同じ結果を使う。以前に追加した workspace は
+（プロバイダーアカウント）の Gateway の、`models` で `onByDefault` を付けたモデル（Claude Haiku 5.5）だけがオン（その Gateway が Haiku を出さないときは先頭のモデル）。以前に追加した workspace は
 すべてオフで始まる。要約は、保存した設定がなければ、プロバイダーアカウントとサブスクリプションのモデルを優先して先頭の利用可能モデルを使う。画像解析はモデルを保存せず、一覧にある Haiku を最優先で選び、Haiku をオフにすると次の候補（Luna、なければ画像を受け付ける最初のモデル）を使う。切り替えると保存した一覧から
-`models.json` を書き直してキャッシュを捨て、`DahliaPiModelsDidChange` を通知する。チャットにはモデルが要るので、Databricks の接続の Gateway では最後の1つをオフにしても既定のモデルをオンとして扱う（以前に追加した workspace は外せるので
-対象にしない）。
+`models.json` を書き直してキャッシュを捨て、`DahliaPiModelsDidChange` を通知する。プロバイダーアカウントの Gateway でも全モデルをオフにできる。
 すべてオフにした Gateway は、モデルのない provider として `models.json` に残す（workspace と sign-in のため）。オフにしたモデルが保存されていた要約は、フォールバックが設定されていればそのモデルを試し、未設定なら先頭の利用可能モデルを使う。チャットは先頭の利用可能モデルを使う。画像解析は保存したモデルが見つからない場合も設定したフォールバックを試し、それも使えなければアカウント自身のプロバイダーの先頭の利用可能な画像対応モデルを使う。
 
 サインインは extension の `/dahlia-login` が Pi の login を呼ぶ。Pi の extension API に login がないため

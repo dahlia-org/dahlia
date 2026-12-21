@@ -17,22 +17,12 @@ struct AgentModelSettingsView: View {
     @State private var loadingProviderIDs: Set<String> = []
     @State private var errors: [String: String] = [:]
 
-    /// Models on in a provider account's gateway, which keeps at least one.
-    private func onCount(_ providerID: String) -> Int {
-        (models[providerID] ?? []).count(where: { $0.isOn(shownChoices(providerID)) })
-    }
-
-    /// The switches as `models.json` applies them: an own gateway that lost the model kept on shows its default on.
-    private func shownChoices(_ providerID: String) -> [String: Bool] {
-        PiProviderConfiguration.effectiveChoices(choices, for: models[providerID] ?? [])
-    }
-
     package var body: some View {
         Form {
             AgentProviderSection(
                 model: mcp, subscriptions: subscriptions, onManage: onManage,
                 enabledCount: { provider in
-                    models[provider.id].map { $0.count(where: { $0.isOn(shownChoices(provider.id)) }) }
+                    models[provider.id].map { $0.count(where: { $0.isOn(choices) }) }
                 },
                 modelsContent: modelRows,
                 subscriptionEnabledCount: { controller in
@@ -98,14 +88,11 @@ struct AgentModelSettingsView: View {
             Text(L10n.piNoModels).foregroundStyle(.secondary)
         }
         ForEach(providerModels, id: \.reference) { model in
-            let isOn = model.isOn(shownChoices(provider.id))
+            let isOn = model.isOn(choices)
             LabeledContent {
                 Toggle(model.name, isOn: on(model, of: provider))
                     .labelsHidden()
                     .toggleStyle(.dahliaSwitch)
-                    // A chat needs a model, so a Databricks account keeps one on in its own gateway:
-                    // its other models come from workspaces that can be removed.
-                    .disabled(isOn && mcp.isAccount(provider) && onCount(provider.id) == 1)
             } label: {
                 HStack(spacing: 4) {
                     // A model turned off reads fainter.
@@ -138,7 +125,7 @@ struct AgentModelSettingsView: View {
 
     private func on(_ model: PiProviderConfiguration.DatabricksModel, of provider: AgentMCPProvider) -> Binding<Bool> {
         Binding {
-            model.isOn(shownChoices(provider.id))
+            model.isOn(choices)
         } set: { isOn in
             choices[model.reference] = isOn
             AgentModelSettings.setModel(model.reference, on: isOn, defaults: pi.runtime.preferences)
