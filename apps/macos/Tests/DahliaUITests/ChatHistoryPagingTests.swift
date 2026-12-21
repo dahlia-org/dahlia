@@ -23,7 +23,11 @@ import DahliaStorage
             #expect(!session.timeline.messages.isEmpty)
             #expect(session.composer.models.isEmpty)
             #expect(session.errorMessage == L10n.piEnableModel)
-            await session.prepare()
+            session.recordFailedSubmission(text: "Retry later")
+            coordinator.history = [thread]
+            await coordinator.restoreSession(session)
+            #expect(session.hasRetryableSubmission)
+            #expect(coordinator.history.first?.isUnread == hasNewerItems)
             #expect(!session.composer.models.isEmpty)
             #expect(session.errorMessage == nil)
         }
