@@ -97,9 +97,17 @@ package extension ChatSessionController {
             unsubscribeIfPossible()
         }
         do {
-            async let availableModels = service.models(forceRefresh: false)
             async let restoredThread = service.resumeThread(id: backendThreadID)
-            let (models, thread) = try await (availableModels, restoredThread)
+            let models: [AIModel]
+            do {
+                models = try await service.models(forceRefresh: false)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                models = []
+                composer.modelPreparationErrorMessage = error.localizedDescription
+            }
+            let thread = try await restoredThread
             try Task.checkCancellation()
             try await ensureThreadLease(thread.id)
             try Task.checkCancellation()

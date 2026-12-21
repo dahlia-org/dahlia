@@ -45,6 +45,7 @@ package enum PiRuntimeError: LocalizedError, Equatable {
         case .backendResetForSafety: L10n.aiBackendResetForSafety
         case .approvalNoLongerPending: L10n.approvalNoLongerPending
         case .emptyResponse: L10n.llmErrorEmptyResponse
+        case .requestedModelUnavailable(""): L10n.piEnableModel
         case let .requestedModelUnavailable(model): L10n.piRequestedModelUnavailable(model)
         }
     }

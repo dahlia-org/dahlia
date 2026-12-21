@@ -186,16 +186,6 @@ package enum PiProviderConfiguration {
         return models
     }
 
-    /// The account's choices with each provider account's gateway kept usable: when none of a gateway's listed models
-    /// is on (the gateway stopped serving the one the account kept on), its default comes back on. Agents settings and
-    /// `models.json` read the same result.
-    package static func effectiveChoices(_ choices: [String: Bool], for models: [DatabricksModel]) -> [String: Bool] {
-        guard models.first?.isProviderAccount == true, !models.contains(where: { $0.isOn(choices) }),
-              let fallback = models.first(where: \.isOnByDefault) ?? models.first
-        else { return choices }
-        return choices.merging([fallback.reference: true]) { $1 }
-    }
-
     /// A Unity AI Gateway provider with the models the account keeps on: a provider account, whose credential is
     /// bridged, or a workspace added before, whose OAuth sign-in Pi keeps. Each model names its gateway route
     /// (Anthropic, codex, MLflow, or Gemini); the provider's `baseUrl` records the workspace.
@@ -210,7 +200,7 @@ package enum PiProviderConfiguration {
             "baseUrl": .string(workspaceURL.absoluteString),
             "authHeader": .bool(true),
             "headers": .object(["Databricks-Ai-Gateway-Request-Tags": .string(#"{"source": "dahlia"}"#)]),
-            "models": .array(models.filter { $0.isOn(effectiveChoices(choices, for: models)) }.map { .object($0.definition) }),
+            "models": .array(models.filter { $0.isOn(choices) }.map { .object($0.definition) }),
         ])]
     }
 
@@ -246,7 +236,7 @@ package enum PiProviderConfiguration {
         try write(.object(saved.mapValues(JSONValue.array)), to: agentURL.appending(path: "gateway-models.json"))
     }
 
-    private static func recordedProviders(agentURL: URL) -> [String: JSONValue] {
+    static func recordedProviders(agentURL: URL) -> [String: JSONValue] {
         guard let data = FileManager.default.contents(atPath: agentURL.appending(path: "models.json").path) else { return [:] }
         return (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue?["providers"]?.objectValue ?? [:]
     }

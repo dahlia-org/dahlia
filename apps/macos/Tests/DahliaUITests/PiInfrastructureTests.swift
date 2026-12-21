@@ -662,7 +662,7 @@ import Foundation
         }
 
         @Test
-        func theOwnGatewayKeepsAModelOnWhenTheOneKeptOnLeavesIt() throws {
+        func gatewayKeepsDisabledModelsOffWhenTheEnabledModelLeaves() throws {
             let workspaceURL = try #require(URL(string: "https://example.cloud.databricks.com"))
             let service = { (id: String, api: String) in
                 JSONValue.object(["name": .string("model-services/system.ai.\(id)"), "supported_api_types": .array([.string(api)])])
@@ -674,17 +674,9 @@ import Foundation
                 services: [service("claude-haiku-5-5", "anthropic/v1/messages"), service("gpt-6-luna", "codex/v1/responses")]
             )
             let written = PiProviderConfiguration.databricksProviders(models, choices: choices, workspaceURL: workspaceURL)
-            let ids = (written["databricks"]?.objectValue?["models"]?.arrayValue ?? []).compactMap { $0.objectValue?["id"]?.stringValue }
-            #expect(ids == ["system.ai.claude-haiku-5-5"])
-            #expect(PiProviderConfiguration.effectiveChoices(choices, for: models)["databricks/system.ai.claude-haiku-5-5"] == true)
-            // An added workspace may keep every model off.
-            let added = try PiProviderConfiguration.databricksModels(
-                resources: .testApplication,
-                workspaceURL: workspaceURL,
-                services: [service("claude-haiku-5-5", "anthropic/v1/messages")],
-                providerID: "example.cloud.databricks.com"
-            )
-            #expect(PiProviderConfiguration.effectiveChoices([:], for: added).isEmpty)
+            #expect(written["databricks"]?.objectValue?["models"]?.arrayValue?.isEmpty == true)
+            let enabled = PiProviderConfiguration.databricksProviders(models, choices: [:], workspaceURL: workspaceURL)
+            #expect(enabled["databricks"]?.objectValue?["models"]?.arrayValue?.count == 1)
         }
 
         @Test
