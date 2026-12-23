@@ -74,6 +74,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
   const waiting=outbox.queue.items.length>0;
   const responding=!!thread && activeThread===thread && running;
 
+  const stop=running && data.runId ? interrupt : undefined;
   async function interrupt() {
     const runId=data.runId;
     if (!runId || thread===undefined) return;
@@ -165,7 +166,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     </MessageLog>}
     {running && data.runId && <RunStatus key={data.runId} agent={latest && !data.compacting ? undefined : agent?.name} agentTurn={data.agentTurn}
       started={agent && latest && !data.compacting ? undefined : data.started}
-      waiting={data.waitingForModel} reviewing={data.reviewing} compacting={data.compacting} stop={interrupt}/>}
+      waiting={data.waitingForModel} reviewing={data.reviewing} compacting={data.compacting}/>}
     {data.atCapacity && !selected?.archived && <div className="chat-running" role="status">{translate("ほかの会話の回答を待ってから送信してください。")}</div>}
     {outbox.unchanged && <div className="chat-running" role="status">{translate("圧縮できる新しい会話はありません。")}
       <button onClick={outbox.dismiss} aria-label={translate("閉じる")}><X/></button></div>}
@@ -188,13 +189,14 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     <WaitingList outbox={outbox} running={running}/>
     {temporary && <small role="status" className="chat-disclosure">{translate("保存領域に書き込めません。下書きはアプリ終了まで保持します。")}</small>}
     {review && thread ? <ToolConfirmation key={review.id} request={review} noticeModel={data.agentTurn==="notice" ? data.agentTurnModel : undefined}
-        decide={allow=>run(api.reviewTool({...target,thread,review:review.id,allow}))}/>
+        stop={stop} decide={allow=>run(api.reviewTool({...target,thread,review:review.id,allow}))}/>
       : proposal ? <SkillEditor api={api} initial={proposal} done={saved=>{
           if (learned) {propose(undefined);if (saved) edit("");}
           else void outbox.change({action:"finishProposal"});
         }}/>
       : !selected?.archived && <ChatComposer key={`compose:${address}`} api={api} target={target} agent={agent} changes={changes} thread={thread} newChat={newChat}
         field={composer} fresh={fresh} newSession={newSession} prompt={prompt} edit={edit} fail={setError} send={send} configure={configureChat}
+        stop={stop}
         approval={data.agentTurn || (worker ? working || !data.workerLimit : selected?.settled) ? undefined : data.approval}
         workerLimit={data.workerLimit} changeApproval={changeApproval}
         defaultModel={data.defaultModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}

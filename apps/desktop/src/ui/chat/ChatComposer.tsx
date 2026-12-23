@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ArrowUp, Cable, ListPlus, NotebookText, Radio, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Cable, ListPlus, NotebookText, Radio, RefreshCw, SlidersHorizontal, Square, X } from "lucide-react";
 import type { ChatClient } from "../../contract/chat-window";
 import type { FollowUpMode } from "../../contract/ai-preferences";
 import { chatCommand, type Agent, type ChatTarget, type ManualQuestion } from "../../contract/assistant";
@@ -35,10 +35,12 @@ type Props = {
   waiting:boolean; responding:boolean; steering:boolean; mode:FollowUpMode;
   approval?:ApprovalMode; workerLimit?:ApprovalMode; changeApproval:(mode:ApprovalMode)=>Promise<void>;
   send:(request:ManualQuestion,steer:boolean)=>Promise<boolean>;
+  stop?:()=>Promise<void>;
 };
 
 export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,fail,pending,running,working,configure,send,defaultModel,choice,materials,fresh,newSession,calendarEnabled,newChat,
-  waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval}:Props) {
+  waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval,stop}:Props) {
+  const [stopping,setStopping]=useState(false);
   const attached=materials.value.references;
   const [picking,setPicking] = useState(false);
   const [search,setSearch] = useState<ManualQuestion["searchMeetings"]>(false);
@@ -176,7 +178,9 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       <ApprovalPicker mode={approval} workerLimit={workerLimit} disabled={inputDisabled} change={changeApproval}/>}
     {learning ? defaultModel && <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
       : <ChatModel api={api} changes={changes} current={defaultModel} custom={choice} disabled={disabled || running || waiting} change={choice=>materials.change({action:"model",choice})}/>}
-    {!destination ? <button className="primary" disabled={disabled || !configure}><SlidersHorizontal/>{translate("AI を設定")}</button>
+    {stop && !prompt.trim() && !attached.length && !hasImages ? <button className="primary composer-send" type="button" disabled={stopping}
+        onClick={()=>{setStopping(true);void stop().finally(()=>setStopping(false));}}><Square aria-hidden fill="currentColor"/><span>{translate("中止")}</span></button>
+      : !destination ? <button className="primary" disabled={disabled || !configure}><SlidersHorizontal/>{translate("AI を設定")}</button>
       : responding || waiting ? <button className="primary composer-send" type="button" disabled={blocked} data-mode={steer ? "steer" : "queue"}
           aria-description={available ? translate("⌘ を押しながら送信すると方式を切り替えます") : translate("現在の回答の後に送ります")}
           onClick={event=>void submit(event.metaKey)}>{steer ? <ArrowUp/> : <ListPlus/>}<span>{steer ? translate("追加指示") : translate("待機列に追加")}</span></button>
