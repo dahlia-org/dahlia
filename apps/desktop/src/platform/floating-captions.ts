@@ -4,11 +4,19 @@ import type { AudioInput } from "../contract/media";
 export type CaptionPreview = Partial<Record<AudioInput, {text:string; translation?:string}>>;
 export type CaptionDisplay = (read:()=>CaptionPreview, ready:()=>void, signal:AbortSignal)=>Promise<void>;
 
+// Keep closing helpers excluded until their windows have actually disappeared.
+let captionProcesses: readonly number[] = [];
+export const captionProcessSnapshot = () => captionProcesses;
+
 export function floatingCaptions(helper:string, style:()=>{language:DisplayLanguage; textSize:number}):CaptionDisplay {
   let anchor: [number,number] | undefined;
   return async (read, ready, signal) => {
     signal.throwIfAborted();
     const child = Bun.spawn([helper,"caption-overlay"],{stdin:"pipe", stdout:"pipe", stderr:"ignore"});
+    captionProcesses = [...captionProcesses, child.pid];
+    void child.exited.then(() => {
+      captionProcesses = captionProcesses.filter(pid => pid !== child.pid);
+    });
     let opened = false;
     let writing = false;
     let previous = "";

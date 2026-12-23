@@ -34,6 +34,7 @@ struct ScreenOptions: Decodable {
 }
 
 struct ScreenSample: Encodable {
+    var excluded: [pid_t]?
     var created: Int64?
     var jpeg: Data?
     var crop: Crop?
@@ -94,13 +95,14 @@ struct ScreenSampler {
 func watchScreen(_ input: String) async throws {
     let options = try JSONDecoder().decode(ScreenOptions.self, from: Data(input.utf8))
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-    let filter: SCContentFilter
+    let displayID = CGMainDisplayID()
+    var filter: SCContentFilter
     if let target = options.window {
         guard let window = content.windows.first(where: { $0.windowID == target.id && $0.owningApplication?.processID == target.pid }),
               CaptureWindow(window) != nil else { throw NativeError("指定したウィンドウが見つかりません。") }
         filter = SCContentFilter(desktopIndependentWindow: window)
     } else {
-        guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { throw NativeError("主画面が見つかりません。") }
+        guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw NativeError("主画面が見つかりません。") }
         filter = SCContentFilter(display: display, excludingWindows: [])
     }
     let config = SCStreamConfiguration()
@@ -112,10 +114,40 @@ func watchScreen(_ input: String) async throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .withoutEscapingSlashes
     var sampler = ScreenSampler(options)
-    while readLine() != nil {
+    var excluded: [pid_t] = []
+    while let request = readLine() {
+        if options.window == nil {
+            let processes = try JSONDecoder().decode([pid_t].self, from: Data(request.utf8))
+            if processes != excluded {
+                guard let updated = try await displayFilter(displayID, excluding: processes) else {
+                    try FileHandle.standardOutput.write(contentsOf: Data("{}\n".utf8))
+                    continue
+                }
+                filter = updated
+                excluded = processes
+            }
+        }
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        var line = try await encoder.encode(sampler.sample(image, at: .now))
+        var sample = try await sampler.sample(image, at: .now)
+        if !excluded.isEmpty { sample.excluded = excluded }
+        var line = try encoder.encode(sample)
         line.append(10)
         try FileHandle.standardOutput.write(contentsOf: line)
     }
+}
+
+private func displayFilter(_ displayID: CGDirectDisplayID, excluding processes: [pid_t]) async throws -> SCContentFilter? {
+    // A new caption helper may take a moment to register with ScreenCaptureKit.
+    for attempt in 0 ..< 10 {
+        if attempt > 0 { try await Task.sleep(for: .milliseconds(100)) }
+        let snapshot = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+        guard let display = snapshot.displays.first(where: { $0.displayID == displayID }) else {
+            throw NativeError("主画面が見つかりません。")
+        }
+        let apps = snapshot.applications.filter { processes.contains($0.processID) }
+        if Set(apps.map(\.processID)) == Set(processes) {
+            return SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: [])
+        }
+    }
+    return nil
 }
