@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { PackageOpen } from "lucide-react";
 import { allowsAgentTool } from "../../contract/agent-tools";
 import type { Client } from "../../contract/api";
@@ -20,7 +20,7 @@ import { usePackageReview } from "./usePackageReview";
 import { WorkerApproval, WorkerTools } from "./WorkerTools";
 
 type Props = {api:Client; changes:EventTarget; focus?:string; close:()=>void; saved:(id:string)=>void; initial:Agent; remove:()=>void;
-  panel?:{files:RefObject<{soul:boolean;memory:boolean}>;hold:(draft?:Agent)=>void}};
+  panel?:{hold:(draft?:Agent)=>void}};
 
 export function AgentEditor({api, changes, initial, focus, close, saved, remove, panel}: Props) {
   const model = useAutomationDraft(api,changes,initial.id);
@@ -32,7 +32,12 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
   const workerApprovalEdit=approval===previous ? undefined : {previous,mode:approval};
   const dirty = profileDirty || model.dirty || !!workerApprovalEdit;
   const hold=panel?.hold;
-  useEffect(()=>hold?.(dirty ? initial : undefined),[hold,dirty,initial]);
+  useLayoutEffect(()=>{
+    if (!hold) return;
+    setAgent(initial);
+    setApproval(initial.workerApproval ?? "ask");
+  },[hold,initial]);
+  useLayoutEffect(()=>hold?.(dirty ? initial : undefined),[hold,dirty,initial]);
   const showHelp=!panel;
   const {review,loading,prepare,discard}=usePackageReview(api,setError,initial.id);
   const {choices, refresh} = useSkills(api, setError);
@@ -49,6 +54,12 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
         : !profileDirty && model.dirty && !workerApprovalEdit
           ? await api.saveAgentModels({id:initial.id,...model.edits})
           : await api.saveAgent({...agent,...model.edits,workerApprovalEdit});
+      if (panel) {
+        setDirty(false);
+        if (workerApprovalEdit) setAgent(current=>({...current,workerApproval:approval}));
+        model.unattended.reset();
+        model.intake.reset();
+      }
       saved(id);
     } catch (reason) {
       if (model.dirty) model.reload();
@@ -96,7 +107,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
         <button type="button" className="quiet editor-remove" disabled={dirty} onClick={remove}>
           {translate("Agent を削除…")}</button>
       </div>;
-  if (panel) return <AgentDockSettings files={panel.files} {...{profile,soul,skills,automation,workers,memory,actions,disabled,dirty,save,close,error,loading}}/>;
+  if (panel) return <AgentDockSettings {...{profile,soul,skills,automation,workers,memory,actions,disabled,dirty,save,close,error,loading}}/>;
   return <EditorDialog focus={focus} title={translate("Agent の設定")} submit={translate("Agent を保存")}
     disabled={disabled} busy={loading} dirty={dirty} close={close} save={save} error={error}>
     {profile}{soul}{skills}{automation}{workers}{memory}{actions}

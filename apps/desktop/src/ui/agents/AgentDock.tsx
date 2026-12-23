@@ -88,7 +88,6 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
 
 function PanelEditor({agent,api,changes}:Pick<Props,"agent"|"api"|"changes">) {
   const {edit}=useAgentDirectory();
-  const files=useRef({soul:false,memory:false});
   const [version,reset]=useState(0);
   const [draft,hold]=useState<Agent>();
   const initial=draft ?? agent;
@@ -96,7 +95,7 @@ function PanelEditor({agent,api,changes}:Pick<Props,"agent"|"api"|"changes">) {
     hold(undefined);
     reset(value=>value+1);
   }
-  return <AgentEditor key={`${version}:${initial.revision}:${initial.workerApproval}`} api={api} changes={changes} initial={initial}
-    close={finish} saved={finish} remove={()=>edit({agent:initial,action:"remove"})}
-    panel={{hold,files}}/>;
+  return <AgentEditor key={version} api={api} changes={changes} initial={initial}
+    close={finish} saved={()=>hold(undefined)} remove={()=>edit({agent:initial,action:"remove"})}
+    panel={{hold}}/>;
 }

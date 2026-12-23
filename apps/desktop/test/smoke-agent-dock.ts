@@ -77,7 +77,7 @@ export async function exerciseAgentDock(
     const approval=await find(`${panel} .worker-approval select`) as HTMLSelectElement;
     approval.value=mode;
     approval.dispatchEvent(new Event('change',{bubbles:true}));
-    await waitFor(()=>!approval.isConnected && !document.querySelector('.panel-save') &&
+    await waitFor(()=>approval.isConnected && !document.querySelector('.panel-save') &&
       !!document.querySelector(`.worker-approval[data-approval=${mode}]`));
   }
   const saved=await find(`${panel} .worker-approval[data-approval=ask]`);
@@ -85,6 +85,15 @@ export async function exerciseAgentDock(
   if (selectedMode?.value!=='ask' || selectedMode.label!=='常に確認') throw new Error('Worker approval not refreshed');
   if (saved.scrollWidth>saved.clientWidth+1) throw new Error('Clipped worker approval mode');
   const name=`${panel} input[aria-label="Agent 名"]`;
+  for (const value of ['名前の変更','記録係']) {
+    (await find(name)).focus();
+    await type(name,value);
+    const language=await find(`${panel} .agent-language select`);
+    language.focus();
+    await waitFor(()=>!document.querySelector('.panel-save'));
+    await find('.agent-crumb',value);
+    if (document.activeElement!==language) throw new Error('Agent autosave lost keyboard focus');
+  }
   (await find(name)).focus();
   await type(name,'保存しない名前');
   await click('.panel-save button','キャンセル');

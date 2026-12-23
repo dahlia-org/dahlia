@@ -1,23 +1,32 @@
-import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useEffectEvent, useState, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Brain, ChevronRight, Smile } from "lucide-react";
 import { requestError, translate } from "../language";
 import "./agent-dock-settings.css";
 
 type Props={
-  files:RefObject<{soul:boolean;memory:boolean}>;
   profile:ReactNode; automation:ReactNode; workers:ReactNode; skills:ReactNode;
   soul:ReactNode; memory:ReactNode; actions:ReactNode;
   disabled:boolean; dirty:boolean; loading:boolean; error:string;
   save:()=>Promise<void>; close:()=>void;
 };
 
-export function AgentDockSettings({files,profile,automation,workers,skills,soul,memory,actions,disabled,dirty,loading,error,save,close}:Props) {
+export function AgentDockSettings({profile,automation,workers,skills,soul,memory,actions,disabled,dirty,loading,error,save,close}:Props) {
   const [saving,setSaving]=useState(false);
   const [failure,fail]=useState("");
   const [typing,setTyping]=useState(false);
   const busy=loading || saving;
+  const fields=useRef<HTMLFieldSetElement>(null);
+  const restore=useRef<HTMLElement | null>(null);
+  useLayoutEffect(()=>{
+    if (saving) return;
+    const target=restore.current;
+    restore.current=null;
+    if (document.activeElement===document.body && target?.isConnected) target.focus({preventScroll:true});
+  },[saving]);
   async function commit() {
     if (busy || disabled || !dirty) return;
+    const active=document.activeElement;
+    restore.current=active instanceof HTMLElement && fields.current?.contains(active) ? active : null;
     setSaving(true);
     fail("");
     try { await save(); }
@@ -36,7 +45,7 @@ export function AgentDockSettings({files,profile,automation,workers,skills,soul,
     }}
     onBlur={()=>setTyping(false)}
     data-unsaved={dirty || busy || undefined} onSubmit={event=>{event.preventDefault();void commit();}}>
-    <fieldset className="editor-fields" disabled={busy}>
+    <fieldset ref={fields} className="editor-fields" disabled={busy}>
       <section>{profile}</section>
       <h3>{translate("自動実行")}</h3>
       <section>{automation}</section>
@@ -44,11 +53,11 @@ export function AgentDockSettings({files,profile,automation,workers,skills,soul,
       <section>{workers}</section>
       <h3>{translate("役割とメモリー")}</h3>
       <section className="agent-files">
-        <details open={files.current.soul} onToggle={event=>{files.current.soul=event.currentTarget.open;}}>
+        <details>
           <summary><Smile aria-hidden/>Soul<ChevronRight aria-hidden/></summary>
           {soul}{skills}
         </details>
-        <details open={files.current.memory} onToggle={event=>{files.current.memory=event.currentTarget.open;}}>
+        <details>
           <summary><Brain aria-hidden/>Memory<ChevronRight aria-hidden/></summary>
           <div className="memory-options">{memory}</div>
         </details>
