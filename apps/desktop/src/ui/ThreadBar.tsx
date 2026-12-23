@@ -47,7 +47,7 @@ export function ThreadBar({api,target,threads,agentThread,selected,disabled,runn
   </form>;
   return <><div className="thread-bar">
     {windowLabel && <bdi className="chat-owner">{windowLabel}</bdi>}
-    {!agent && <button className="quiet history-trigger" aria-label={translate("会話履歴")} aria-description={unread ? translate("未読") : undefined} aria-haspopup="dialog" aria-expanded={browsing} disabled={active || !hasHistory} onClick={()=>browse(true)}>
+    {(!agent || standalone) && <button className="quiet history-trigger" aria-label={translate("会話履歴")} aria-description={unread ? translate("未読") : undefined} aria-haspopup="dialog" aria-expanded={browsing} disabled={active || !hasHistory} onClick={()=>browse(true)}>
       {selected?.settled && !selected.archived ? <CheckCheck aria-label={translate("対応済み")}/> : <History/>}
       {expand ? <span className="dock-thread-title"><small>{translate("個人チャット")}</small><bdi>{selected?.title || translate("新しい会話")}</bdi></span>
         : <bdi>{selected?.title || translate("新しい会話")}</bdi>}
@@ -63,6 +63,6 @@ export function ThreadBar({api,target,threads,agentThread,selected,disabled,runn
     {moveWindow && (!agent || standalone) && <button className="quiet move-chat" type="button" disabled={active && !standalone} aria-label={destination} onClick={moveWindow}>
       {standalone ? <PanelLeftOpen/> : <SquareArrowOutUpRight/>}</button>}
   </div>
-    {browsing && !disabled && <ThreadPicker api={api} target={target} threads={threads} selected={selected} drafts={drafts} open={open} close={()=>browse(false)}/>}
+    {browsing && !disabled && <ThreadPicker api={api} target={target} threads={threads} agentThread={agentThread} selected={selected} drafts={drafts} open={open} close={()=>browse(false)}/>}
   </>;
 }

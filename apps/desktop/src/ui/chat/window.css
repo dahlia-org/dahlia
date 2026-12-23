@@ -6,8 +6,6 @@
 .chat-window .thread-bar button { padding:5px 6px; height:27px }
 .chat-window .chat-owner { font-size:var(--secondary); color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:24%; flex:none }
 .chat-window .chat-owner::after { content:"/"; opacity:.6; padding-inline-start:8px }
-.chat-window .thread-bar:not(:has(.history-trigger)) .chat-owner { margin-right:auto; max-width:65% }
-.chat-window .thread-bar:not(:has(.history-trigger)) .chat-owner::after { content:none }
 .chat-window .history-trigger bdi,.chat-elsewhere h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
 .chat-window .thread-bar .history-trigger { max-width:calc(100% - 150px) }
 .chat-window .move-chat { margin-inline-start:5px; color:var(--color-primary) }

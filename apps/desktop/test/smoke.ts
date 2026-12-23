@@ -184,7 +184,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   }
   if (location.pathname==="/chat.html") {
     const question='.composer textarea[aria-label="質問"]:enabled';
-    await checkWindow(await find('.thread-bar .history-trigger,.thread-bar .move-chat'));
+    await checkWindow(await find('.thread-bar .history-trigger'));
     if (localStorage.getItem('smoke-related-window')==='open') {
       const route=await find('.thread-review-route','発表の準備');
       await find('.thread-review','整理の練習 26');
@@ -202,6 +202,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (localStorage.getItem('smoke-agent-window')==='open') {
       try {
         await find('.chat article','まずは宿題を整理しましょう');
+        (await find('.thread-bar .history-trigger:enabled','記録係')).click();
+        await find('.thread-picker[open] input[type=search]');
+        await find('.thread-picker [data-current=true]','記録係');
+        (await find('.thread-picker button[aria-label="閉じる"]')).click();
         localStorage.setItem('smoke-agent-window','ready');
         await find('.tool-review .review-notice','test / test');
         await waitFor(()=>localStorage.getItem('smoke-review-open')==='yes',20_000);
