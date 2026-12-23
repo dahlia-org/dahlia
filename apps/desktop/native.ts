@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { $ } from "bun";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -19,9 +20,27 @@ function readInputs(operation: () => string, retry: boolean) {
   }
 }
 
+function toolIdentity(path: string) {
+  const { size, mtimeNs } = statSync(path, { bigint: true });
+  return [path, realpathSync(path), size.toString(), mtimeNs.toString()];
+}
+
+function toolchain() {
+  const swift = Bun.which("swift");
+  if (!swift) throw new Error("Swift is required to build the desktop helpers");
+  const tools = [toolIdentity(swift)];
+  const compiler = process.env.SWIFT_EXEC || Bun.which("swiftc");
+  if (compiler) tools.push(toolIdentity(compiler));
+  if (process.platform === "darwin") {
+    const xcrun = (...args: string[]) => execFileSync("/usr/bin/xcrun", args, { encoding: "utf8" }).trim();
+    tools.push(toolIdentity(xcrun("--find", "swiftc")), [xcrun("--show-sdk-path"), xcrun("--show-sdk-build-version")]);
+  }
+  return tools;
+}
+
 function nativeInputs(packageDir: string, vendor: string) {
   const hash = new Bun.CryptoHasher("sha256");
-  hash.update(JSON.stringify(["snapshot-v1", process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
+  hash.update(JSON.stringify(["snapshot-v1", toolchain(), process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
   for (const [directory, pattern] of [[packageDir, "Sources/**/*"], [resolve(packageDir, "../../Vendor"), `${vendor}.xcframework/**/*`]]) {
     const files = new Bun.Glob(pattern).scanSync({ cwd: directory, followSymlinks: true, throwErrorOnBrokenSymlink: true });
     const manifest = ["Package.swift"];

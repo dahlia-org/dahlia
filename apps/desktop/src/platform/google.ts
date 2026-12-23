@@ -10,6 +10,7 @@ export function googleLocation(profile?: string) {
 export function googleKeychain(profile?: string) {
   const location=googleLocation(profile);
   return {
+    revokeOnDisconnect: profile === undefined,
     get:()=>Bun.secrets.get(location),
     set:(value:string)=>Bun.secrets.set({...location,value}),
     remove:()=>Bun.secrets.delete(location),
@@ -129,7 +130,7 @@ export class GoogleAccount {
       await this.vault.remove();
       this.reset();
       removed();
-      if (current) await this.send(new URL("https://oauth2.googleapis.com/revoke"),
+      if (current && this.vault.revokeOnDisconnect) await this.send(new URL("https://oauth2.googleapis.com/revoke"),
         {method:"POST",body:new URLSearchParams({token:current.refresh})},this.session.signal).catch(()=>{
           throw new Error("Mac の接続情報は削除しました。Google アカウント側でアクセス権を取り消してください。");
         });

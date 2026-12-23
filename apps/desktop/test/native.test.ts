@@ -83,6 +83,14 @@ echo native > "$3/.build/debug/$name"
       "DahliaNative", "DahliaSearch", "DahliaNative", "DahliaNative", "DahliaSearch",
       "DahliaNative", "DahliaNative", "DahliaSearch",
     ]);
+    const alternate = join(root, "alternate");
+    cpSync(join(root, "swift"), join(alternate, "swift"));
+    const switched = Bun.spawnSync([process.execPath, runner], {
+      cwd: root, env: { ...options.env, PATH: alternate },
+    });
+    expect(switched.exitCode, switched.stderr.toString()).toBe(0);
+    expect(switched.stdout.toString()).not.toContain("Reusing");
+    expect(run().stdout.toString().match(/from shared cache/g)).toHaveLength(2);
     // Simulate a rename between enumeration and the post-build read.
     const preload = join(root, "rename.ts");
     await Bun.write(preload, `
@@ -117,4 +125,4 @@ echo native > "$3/.build/debug/$name"
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 20_000);
