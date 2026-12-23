@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { resetDevelopmentData } from "../dev";
+import { developmentProfile, resetDevelopmentData } from "../dev";
 import { Store } from "../src/storage/store";
-import { withDataDirectory } from "../src/storage/directory";
+import { dataFolder, withDataDirectory } from "../src/storage/directory";
 import { createMeeting, temporaryDirectories } from "./fixtures/meetings";
 import { initial } from "./fixtures/agent-conversation";
 
@@ -243,17 +243,19 @@ test("v1 migration retains both legacy texts, screenshots and audio segments acr
   db.close();
 });
 
+const profile = developmentProfile("/worktree/a/apps/desktop");
+
 test("dev reset refuses a busy database, archives the entire data directory and starts empty", () => {
   const home = temporaryDirectory();
-  const root = join(home,"Library/Application Support/Dahlia Bun");
-  expect(resetDevelopmentData(home)).toBeUndefined();
+  const root = join(home, dataFolder(profile));
+  expect(resetDevelopmentData(home, profile)).toBeUndefined();
   const store = new Store(root);
   const id = createMeeting(store, "keep");
   const {recording:rec} = store.beginRecording(id);
   writeFileSync(join(root,rec,"mic.caf"),"original");
-  expect(() => resetDevelopmentData(home)).toThrow("Close Dahlia Bun");
+  expect(() => resetDevelopmentData(home, profile)).toThrow("Close Dahlia Bun");
   store.close();
-  const backup = resetDevelopmentData(home)!;
+  const backup = resetDevelopmentData(home, profile)!;
   const fresh = new Store(root);
   expect(fresh.library.search({}).items).toEqual([]);
   fresh.close();
@@ -293,8 +295,36 @@ test("v2 meetings gain an empty note without a reset", () => {
 test("startup and reset exclude each other before the meeting database opens", () => {
   const home = temporaryDirectory();
   withDataDirectory(home, () => {
-    expect(() => resetDevelopmentData(home)).toThrow();
-    expect(() => withDataDirectory(home, () => {})).toThrow();
-  });
-  expect(resetDevelopmentData(home)).toBeUndefined();
+    expect(() => resetDevelopmentData(home, profile)).toThrow();
+    expect(() => withDataDirectory(home, () => {}, profile)).toThrow();
+  }, profile);
+  expect(resetDevelopmentData(home, profile)).toBeUndefined();
+});
+
+test("worktrees open independent stores and reset only their own data", () => {
+  const home = temporaryDirectory();
+  const other = developmentProfile("/worktree/b/apps/desktop");
+  const open = (id?: string) => withDataDirectory(home, root => new Store(root), id);
+  const original = open();
+  const first = open(profile);
+  try {
+    const second = open(other);
+    try {
+      expect(second.workspace).not.toBe(first.workspace);
+      expect(() => resetDevelopmentData(home, other)).toThrow("Close Dahlia Bun");
+    } finally {
+      second.close();
+    }
+    expect(resetDevelopmentData(home, other)).toBeString();
+    expect(() => resetDevelopmentData(home, profile)).toThrow("Close Dahlia Bun");
+  } finally {
+    first.close();
+    original.close();
+  }
+  const reopened = open(developmentProfile("/worktree/a/apps/desktop"));
+  try {
+    expect(reopened.workspace).toBe(first.workspace);
+  } finally {
+    reopened.close();
+  }
 });

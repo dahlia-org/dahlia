@@ -2,11 +2,15 @@ import { Database } from "bun:sqlite";
 import { existsSync, lstatSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { withDataDirectory } from "./src/storage/directory";
+import { dataFolder, withDataDirectory } from "./src/storage/directory";
 import { databaseName } from "./src/storage/store";
 
-export function resetDevelopmentData(home: string) {
-  return withDataDirectory(home, archive);
+export function developmentProfile(directory: string) {
+  return new Bun.CryptoHasher("sha256").update(directory).digest("hex").slice(0, 16);
+}
+
+export function resetDevelopmentData(home: string, profile: string) {
+  return withDataDirectory(home, archive, profile);
 }
 
 function archive(root: string) {
@@ -33,10 +37,12 @@ if (import.meta.main) {
   if (args.length && (args.length !== 1 || args[0] !== "--reset-db")) {
     throw new Error("Usage: bun run dev [--reset-db]");
   }
+  const profile = developmentProfile(import.meta.dir);
+  console.log("[dev] 保存先", join(homedir(), dataFolder(profile)));
   if (args.length) {
-    const backup = resetDevelopmentData(homedir());
+    const backup = resetDevelopmentData(homedir(), profile);
     if (backup) console.log("Previous development data saved in", backup);
   }
   const { develop } = await import("./dev/watch");
-  await develop();
+  await develop(profile);
 }

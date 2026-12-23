@@ -4,12 +4,18 @@ const scopes = {
   calendar:["https://www.googleapis.com/auth/calendar.calendarlist.readonly","https://www.googleapis.com/auth/calendar.events.readonly"],
   drive:["https://www.googleapis.com/auth/drive.file"],
 };
-const location={service:"Dahlia Bun Google",name:"account"};
-const keychain={
-  get:()=>Bun.secrets.get(location),
-  set:(value:string)=>Bun.secrets.set({...location,value}),
-  remove:()=>Bun.secrets.delete(location),
-};
+export function googleLocation(profile?: string) {
+  return {service:"Dahlia Bun Google", name:profile ? `dev-${profile}` : "account"};
+}
+export function googleKeychain(profile?: string) {
+  const location=googleLocation(profile);
+  return {
+    revokeOnDisconnect: profile === undefined,
+    get:()=>Bun.secrets.get(location),
+    set:(value:string)=>Bun.secrets.set({...location,value}),
+    remove:()=>Bun.secrets.delete(location),
+  };
+}
 type Account={subject:string;email:string;refresh:string;calendar:boolean;drive:boolean};
 type Grant={access_token:string;expires_in:number;refresh_token?:string;scope?:string};
 type Transport=(url:URL,init:RequestInit)=>Promise<Response>;
@@ -52,7 +58,7 @@ export class GoogleAccount {
   private changing=false;
 
   constructor(private client=process.env.GOOGLE_CLIENT_ID,private secret=process.env.GOOGLE_CLIENT_SECRET,
-    private vault=keychain,private http:Transport=fetch) {}
+    private vault=googleKeychain(),private http:Transport=fetch) {}
 
   private async account():Promise<Account|undefined> {
     if (!this.client || !this.secret) return;
@@ -124,7 +130,7 @@ export class GoogleAccount {
       await this.vault.remove();
       this.reset();
       removed();
-      if (current) await this.send(new URL("https://oauth2.googleapis.com/revoke"),
+      if (current && this.vault.revokeOnDisconnect) await this.send(new URL("https://oauth2.googleapis.com/revoke"),
         {method:"POST",body:new URLSearchParams({token:current.refresh})},this.session.signal).catch(()=>{
           throw new Error("Mac の接続情報は削除しました。Google アカウント側でアクセス権を取り消してください。");
         });

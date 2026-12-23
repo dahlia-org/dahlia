@@ -1,10 +1,16 @@
 import { expect, test } from "bun:test";
-import { GoogleAccount, type GoogleClient } from "../src/platform/google";
+import { GoogleAccount, googleKeychain, googleLocation, type GoogleClient } from "../src/platform/google";
 import { googleCalendars, googleEvents } from "../src/platform/calendar";
 
-test("Google sign-in uses PKCE, keeps grants on the same account and expires clients on removal",async()=>{
+test("development Google grants cannot replace another worktree or the packaged account",()=>{
+  expect(googleLocation()).toEqual({service:"Dahlia Bun Google",name:"account"});
+  expect(googleLocation("0123456789abcdef")).not.toEqual(googleLocation());
+  expect(googleLocation("0123456789abcdef")).not.toEqual(googleLocation("fedcba9876543210"));
+});
+
+test.each([undefined,"0123456789abcdef"])("Google sign-in, grant isolation and disconnect for profile %s",async profile=>{
   let stored:string|null=null, subject="first", partial=false, refreshes=0, revoked=false;
-  const vault={get:async()=>stored,set:async(value:string)=>{stored=value;},remove:async()=>{stored=null;return true;}};
+  const vault={...googleKeychain(profile),get:async()=>stored,set:async(value:string)=>{stored=value;},remove:async()=>{stored=null;return true;}};
   let params:URLSearchParams;
   let reply:Promise<number>;
   const open=(url:string)=>{
@@ -58,7 +64,7 @@ test("Google sign-in uses PKCE, keeps grants on the same account and expires cli
   expect(refreshes).toBe(1);
   await expect(account.connect("drive",()=>{account.cancel();return true;})).rejects.toThrow("中止");
   await account.disconnect(()=>expect(stored).toBeNull());
-  expect(revoked).toBe(true);
+  expect(revoked).toBe(profile === undefined);
   await expect(client.request("/drive/v3/files")).rejects.toThrow();
 });
 

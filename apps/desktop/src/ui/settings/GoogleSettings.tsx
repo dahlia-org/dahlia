@@ -97,7 +97,9 @@ export function GoogleSettings({api,settings,update,disabled,lock,onDrive,onDisc
         <div className="actions">
           <button type="button" onClick={()=>change("calendar")}>{translate("Google カレンダーに{0}（読み取り）", translate(status.calendar ? "再接続" : "接続"))}</button>
           <button type="button" onClick={()=>change("drive")}>{translate("Google Drive に{0}（バックアップ用）", translate(status.drive ? "再接続" : "接続"))}</button>
-          {status.email && <ConfirmButton label={translate("Google の接続を解除")} message={translate("カレンダーと Drive の接続を解除します。Google の自動録音予約も解除します。既存の会議とバックアップは削除しません。")} accept={()=>change()}/>}
+          {status.email && <ConfirmButton label={translate("Google の接続を解除")} message={import.meta.env.MODE === "watch"
+            ? translate("この開発環境でのみカレンダーと Drive の接続と Google の自動録音予約を解除します。Google 側の権限、会議、バックアップは残ります。")
+            : translate("カレンダーと Drive の接続と Google の自動録音予約を解除します。同じ Google アカウントと OAuth プロジェクトを使う他の接続も無効になります。会議とバックアップは残ります。")} accept={()=>change()}/>}
         </div>
       </>}
     </fieldset>

@@ -1,10 +1,13 @@
 import { BrowserView, Utils } from "electrobun/bun";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { canReload } from "../src/main/index";
 import { copyViews, type Revision } from "./views";
 
-const session = process.env.DAHLIA_DEV_SESSION!;
+const session = process.env.DAHLIA_DEV_SESSION;
+if (!session || !process.env.DAHLIA_DEV_PROFILE || !process.env.DAHLIA_DEV_REVISION) {
+  throw new Error("Start the development app with bun run dev");
+}
+const { canReload } = await import("../src/main/index");
 let applied = process.env.DAHLIA_DEV_REVISION!;
 let updating = false;
 let deferred = false;

@@ -20,3 +20,15 @@ import Testing
         try ModelKeyAccounts.names { _, _ in errSecInteractionNotAllowed }
     }
 }
+
+@Test func modelKeyAccountsLimitEnumerationToTheDevelopmentProfile() throws {
+    let names = try ModelKeyAccounts.names(profile: "0123456789abcdef") { query, _ in
+        let parameters = query as NSDictionary
+        #expect(parameters[kSecAttrService] as? String == "local.dahlia.electrobun.pi.dev.0123456789abcdef")
+        return errSecItemNotFound
+    }
+    #expect(names.isEmpty)
+    #expect(throws: NSError.self) {
+        try ModelKeyAccounts.names(profile: "invalid") { _, _ in errSecSuccess }
+    }
+}
