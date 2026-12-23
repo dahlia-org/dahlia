@@ -491,7 +491,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await find('.dahlia-document strong', '確認完了');
   if (audio) {
     await tab('文字起こし');
-    (await find('#action','この会議に録音')).click();
+    (await find('.meeting-header #action','この会議に録音')).click();
     await find('#action.stop','停止');
     await waitFor(() => localStorage.getItem("smoke-panel") === "captions", translation ? 30_000 : 15_000);
     if (document.querySelector('.live-captions')) throw Error('Duplicate captions in meeting');
@@ -1546,7 +1546,7 @@ if (!audio) console.log('PASS: batch activity → one failure → cancel remaini
 if (audio) {
   await checkRecoveredAudio(store);
   console.log('PASS: live draft → hold scroll on append → earlier and later pages → resume and follow → restore synthetic recording');
-  console.log(`PASS: both windows → floating captions → off → ${bilingual ? 'English → ' : ''}Japanese without reopening overlay or stopping audio`);
+  console.log(`PASS: both windows → floating captions → off → ${bilingual ? 'English → ' : ''}Japanese with floating captions restored`);
   if (await Bun.file(join(home,'capture-stopped')).text() !== '3') throw new Error('Unexpected mock window capture count');
   const conference=store.details(joined[0]!.id);
   if (await Bun.file(join(home,'followed')).text()!=='mock' || store.library.metadata(joined[0]!.id).event?.event!=='test' ||

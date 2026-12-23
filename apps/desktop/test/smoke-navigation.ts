@@ -27,26 +27,8 @@ export async function exerciseNavigation(
   const sideTabs=await find('aside [role=tablist]');
   const meetings=await find('#sidebar-meetings[aria-selected=true]','ミーティング');
   const settings=await find('aside .sidebar-footer [aria-label="設定"]');
-  const audio=await find('aside > .idle-dock .dock-expand[aria-label="音声と字幕"]:enabled');
-  await find('aside .idle-dock #action:enabled','クイック録音');
-  const footer=settings.closest('footer')!.getBoundingClientRect();
-  if (audio.getBoundingClientRect().bottom>footer.top) throw new Error('Audio controls overlap settings');
-  audio.click();
-  const options=await find('.idle-dock .dock-controls');
-  if (!options.firstElementChild?.matches('.microphone-field') || options.querySelector('.input-picker-title')) throw Error('Unexpected idle recording header');
-  await find('.dock-controls select[name=defaultMicrophone]:enabled');
-  await find('.dock-controls [name=defaultSystem][role=switch]');
-  await find('.dock-controls select[name=captions]:enabled');
-  await find('.dock-controls [name=defaultCaptions][role=switch]');
-  await find('.dock-controls [name=defaultCanvas][role=switch]');
-  const bounds=options.getBoundingClientRect();
-  if (options.scrollWidth>options.clientWidth+1 || bounds.bottom>footer.top || bounds.right>footer.right || bounds.top<audio.getBoundingClientRect().bottom) throw new Error('Audio controls clipped');
-  audio.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-  await waitFor(()=>!options.isConnected);
-  audio.click();
-  await find('.idle-dock .dock-controls');
-  settings.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
-  await waitFor(()=>audio.ariaExpanded==='false');
+  await find('.workspace-bar #action:enabled','クイック録音');
+  if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
   if (sideTabs.querySelectorAll('[role=tab]').length!==4 || sideTabs.querySelectorAll('span').length!==1 ||
     settings.getBoundingClientRect().bottom<innerHeight-20 || document.querySelector('.workspace-bar :is(.panel-button,[aria-label="録音パネル"],[aria-label="設定"])')) {
     throw new Error('Incorrect sidebar controls');

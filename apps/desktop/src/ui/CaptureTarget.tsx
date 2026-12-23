@@ -1,109 +1,95 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { AppWindow, Camera, ChevronRight, Monitor, RefreshCw, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronsUpDown, Info, Monitor } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "../../../../packages/ui/src/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "../../../../packages/ui/src/components/ui/popover";
 import type { PanelClient } from "../contract/api";
-import type { CaptureWindow, RecordingJob } from "../contract/media";
+import type { CaptureWindow, RecordingJob, WindowTarget } from "../contract/media";
 import { requestError, translate } from "./language";
 
 type Props = {
   api: Pick<PanelClient, "captureWindows" | "startAutomatic" | "stopAutomatic">;
   job: RecordingJob;
   act: (request: Promise<void>) => void;
-  inline?: boolean;
 };
 
-function windowKey(window: CaptureWindow) {
+function windowKey(window: WindowTarget) {
   return `${window.pid}:${window.id}`;
 }
 
-function CapturePicker({api, job, act, inline, close}: Props & {close: () => void}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const description = useId();
-  const [revision, refresh] = useState(0);
-  const [windows, setWindows] = useState<CaptureWindow[]>();
-  const [error, setError] = useState("");
-  const [selection, select] = useState("");
-  const {recording} = job;
+export function CaptureTarget({api, job, act}: Props) {
+  const {recording, automatic, canvasThread, analyzeCaptures} = job;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [recording, automatic?.id]);
+  const [windows, setWindows] = useState<CaptureWindow[]>([]);
+  const [status, setStatus] = useState("");
+  const selected = automatic?.window ? windowKey(automatic.window) : automatic?.target ?? "off";
+  const current = windows.find(item => windowKey(item) === selected);
+  const off = translate("未設定");
+  const display = translate("主画面全体");
+  const label = selected === "off" ? off : selected === "display" ? display :
+    selected === "selecting" ? translate("ウィンドウを確認中…") : current?.name ?? translate("ウィンドウ");
 
+  const load = open ? "menu" : automatic?.window && !current ? "label" : undefined;
   useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  useEffect(() => {
+    if (!load) return;
     let closed = false;
+    setStatus(translate("ウィンドウを確認中…"));
     void api.captureWindows({recording}).then(items => {
-      if (!closed) setWindows(items);
-    }, reason => {
-      if (!closed) setError(requestError(reason));
+      if (closed) return;
+      setWindows(items);
+      setStatus("");
+    }, error => {
+      if (!closed) setStatus(requestError(error));
     });
     return () => { closed = true; };
-  }, [api, recording, revision]);
+  }, [api, recording, load, automatic?.id, selected]);
 
-  function reload() {
-    select("");
-    setError("");
-    setWindows(undefined);
-    refresh(current => current + 1);
+  function choose(value: string) {
+    if (value === selected) return;
+    if (value === "off") {
+      if (automatic) act(api.stopAutomatic({recording, capture:automatic.id}));
+      return;
+    }
+    const item = windows.find(window => windowKey(window) === value);
+    if (value !== "display" && !item) return;
+    act(api.startAutomatic({recording, expected:automatic?.id, target:item ? {id:item.id,pid:item.pid} : "display"}));
   }
 
-  const window = windows?.find(item => windowKey(item) === selection);
-  const target = selection === "display" ? "display" : window && {id: window.id, pid: window.pid};
-  function start() {
-    if (!target) return;
-    close();
-    act(api.startAutomatic({recording, target}));
-  }
-
-  const picker = <div className="details capture-picker">
-    <div className="capture-heading">
-      <strong>{translate("今回の録音で撮影する対象")}</strong>
-      <button disabled={!windows && !error} aria-label={translate("一覧を更新")} onClick={reload}><RefreshCw/></button>
-    </div>
-    <select autoFocus aria-label={translate("撮影対象を選択")} value={selection} aria-describedby={description} onChange={event => select(event.target.value)}>
-      <option disabled value="">{!windows && !error ? translate("ウィンドウを確認中…") : translate("撮影対象を選択")}</option>
-      {windows?.map(item => <option key={windowKey(item)} value={windowKey(item)}>{item.name}</option>)}
-      <option value="display">{translate("主画面全体")}</option>
-    </select>
-    {error && <span role="alert">{error}</span>}
-    <small id={description}>{selection === "display" ? translate("通知やほかのアプリを含む主画面全体が保存されます。") :
-      translate("選んだウィンドウを閉じても、主画面全体の撮影には切り替わりません。")}
-      {job.canvasThread && <strong>{translate("新しい画像はライブ Canvas にも送信されます。")}</strong>}
-      {job.analyzeCaptures && <strong>{translate("撮影画像を AI に送信")}</strong>}
-    </small>
-    <div className="actions"><button onClick={close}>{translate("キャンセル")}</button>
-      <button className="start-capture" disabled={!target} onClick={start}>{translate("自動撮影を開始")}</button></div>
+  return <div className="capture-target">
+    <Monitor/>{translate("画面")}
+    <Popover>
+      <PopoverTrigger aria-label={translate("自動スクリーンショット")}><Info/></PopoverTrigger>
+      <PopoverContent className="capture-help" sideOffset={5} collisionPadding={8}>
+        <p>{translate("対象を選ぶと自動撮影が始まります。「未設定」で停止します。")}</p>
+        <p>{translate("通知やほかのアプリを含む主画面全体が保存されます。")}</p>
+        <p>{translate("選んだウィンドウを閉じても、主画面全体の撮影には切り替わりません。")}</p>
+      </PopoverContent>
+    </Popover>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger ref={trigger} className="capture-choice" data-target={automatic?.target ?? "off"} aria-label={translate("撮影対象を選択")} aria-description={label}>
+        <span className="truncate">{label}</span><ChevronsUpDown/>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="capture-menu" align="end" sideOffset={4} collisionPadding={8}
+        onCloseAutoFocus={event=>{
+          if (trigger.current?.ariaExpanded === "true") event.preventDefault();
+        }}>
+        {canvasThread && <DropdownMenuLabel>{translate("新しい画像はライブ Canvas にも送信されます。")}</DropdownMenuLabel>}
+        {analyzeCaptures && <DropdownMenuLabel>{translate("撮影画像を AI に送信")}</DropdownMenuLabel>}
+        <DropdownMenuRadioGroup value={selected} onValueChange={choose}>
+          <DropdownMenuRadioItem value="off">{off}</DropdownMenuRadioItem>
+          <DropdownMenuSeparator/>
+          <DropdownMenuRadioItem value="display">{display}</DropdownMenuRadioItem>
+          <DropdownMenuSeparator/>
+          {status ? <DropdownMenuLabel>{status}</DropdownMenuLabel> : windows.map(item =>
+            <DropdownMenuRadioItem key={windowKey(item)} value={windowKey(item)}>
+              <span className="truncate">{item.name}</span>
+            </DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>;
-  const label = translate("今回の撮影対象");
-  if (inline) return <div role="group" className="panel-picker" aria-label={label} onKeyDown={event => {
-    if (event.key === "Escape" && !event.nativeEvent.isComposing) close();
-  }}>{picker}</div>;
-  return <dialog className="settings capture-dialog" ref={dialog} aria-label={label} onCancel={close}>{picker}</dialog>;
-}
-
-function ChooseCapture(props: Props) {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  function close() {
-    setOpen(false);
-    requestAnimationFrame(() => trigger.current?.focus());
-  }
-  return <>
-    <button className="capture-target" ref={trigger} onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup={props.inline ? undefined : "dialog"}>
-      <Camera/>{translate("自動スクリーンショット")}{!props.inline && <ChevronRight/>}
-    </button>
-    {open && <CapturePicker {...props} close={close}/>}
-  </>;
-}
-
-export function CaptureTarget(props: Props) {
-  const {api, job: {recording, automatic}, act} = props;
-  if (!automatic) return <ChooseCapture key={recording} {...props}/>;
-  const stop = () => act(api.stopAutomatic({recording, capture: automatic.id}));
-  if (automatic.target === "selecting") return <button className="capture-target selecting"
-    aria-description={translate("会議ウィンドウを探しています。中止しても録音は続きます。")} onClick={stop}>
-    <Search/>{translate("窓の自動選択を中止")}
-  </button>;
-  const display = automatic.target === "display";
-  return <button className="capture-target capturing" aria-description={translate("自動撮影を停止")} onClick={stop}>
-    {display ? <Monitor/> : <AppWindow/>}{display ? translate("主画面の撮影を停止") : translate("ウィンドウ撮影を停止")}
-  </button>;
 }

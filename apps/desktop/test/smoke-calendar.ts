@@ -61,12 +61,13 @@ export async function exerciseCalendar(
     if (preview.scrollWidth>preview.clientWidth || !preview.innerText.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
     (await find(`${join} button:enabled`,'参加して録音')).click();
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value==='製品定例');
-    const capture='.recording-dock .capture-target';
-    (await find(`${capture}.capturing`,'ウィンドウ撮影を停止')).click();
-    await find(capture,'自動スクリーンショット');
+    const capture=await find('.recording-dock .capture-choice[data-target=window]');
+    capture.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+    (await find('.capture-menu [role=menuitemradio]','未設定')).click();
+    await find('.capture-choice[data-target=off]');
     await find('.recording-dock #action.stop','停止');
     await record('文字起こし');
-    await find('.recording-dock .caption-overlay');
+    await find('.recording-dock input[name=liveCaptionEnabled]:checked');
     if (document.querySelector('.live-captions')) throw Error('Duplicate captions in meeting');
     await new Promise(resolve=>setTimeout(resolve,7000));
     (await find('.recording-dock #action.stop','停止')).click();

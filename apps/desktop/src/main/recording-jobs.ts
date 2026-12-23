@@ -128,8 +128,8 @@ export class RecordingJobs {
     return this.screenFor(recording).windows();
   }
 
-  startAutomatic(recording: string, target: CaptureTarget) {
-    this.screenFor(recording).start(target);
+  startAutomatic(recording: string, target: CaptureTarget, expected?: string) {
+    this.screenFor(recording).start(target,expected);
   }
 
   stopAutomatic(recording: string, capture: string) {

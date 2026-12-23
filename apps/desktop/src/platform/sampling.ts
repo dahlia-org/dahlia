@@ -1,4 +1,5 @@
-export async function sampleHelper<Value>(command:string[], interval:number, signal:AbortSignal, receive:(sample:Value)=>void) {
+export async function sampleHelper<Value>(command:string[], interval:number, signal:AbortSignal, receive:(sample:Value)=>void,
+  exclusions?:()=>readonly number[]) {
   const child = Bun.spawn(command,{
     stdin:"pipe", stdout:"pipe", stderr:"ignore", signal,
   });
@@ -6,7 +7,8 @@ export async function sampleHelper<Value>(command:string[], interval:number, sig
   const decoder = new TextDecoder();
   try {
     while (!signal.aborted) {
-      child.stdin.write("\n");
+      const excluded = exclusions?.();
+      child.stdin.write(excluded ? JSON.stringify(excluded) + "\n" : "\n");
       await child.stdin.flush();
       let line = "";
       while (!line.endsWith("\n")) {
@@ -14,7 +16,13 @@ export async function sampleHelper<Value>(command:string[], interval:number, sig
         if (done) throw new Error("Mac の取得処理が終了しました。アクセス権と対象を確認してください。");
         line += decoder.decode(value,{stream:true});
       }
-      if (!signal.aborted) receive(JSON.parse(line));
+      // A caption window may have opened and closed during this sample.
+      if (signal.aborted) return;
+      if (excluded !== exclusions?.()) {
+        child.stdin.write("discard\n");
+        continue;
+      }
+      receive(JSON.parse(line));
       if (signal.aborted) return;
       await new Promise<void>(resolve=>{
         function finish() {

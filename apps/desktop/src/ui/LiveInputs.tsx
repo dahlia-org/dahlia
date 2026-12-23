@@ -52,6 +52,6 @@ export function LiveInputFields({api,job,act,disabled,id,open}:Props & {id?:stri
     act(api.changeInput({recording,expected:inputs.revision,...selection}));
   }
   if (!inputs) return null;
-  return <RecordingSourceFields api={api} active source={source} microphone={inputs.microphone}
+  return <RecordingSourceFields api={api} source={source} microphone={inputs.microphone}
     busy={busy} disabled={disabled} id={id} open={open} change={change}/>;
 }

@@ -21,7 +21,6 @@ export class AutomaticCapture {
   ) {}
 
   async windows() {
-    if (this.job.automatic) throw new Error("自動撮影を停止してから対象を選んでください。");
     const revision = this.revision;
     const windows = await this.media.captureWindows();
     if (revision !== this.revision) return [];
@@ -68,7 +67,7 @@ export class AutomaticCapture {
     if (target) {
       this.pending = undefined;
       this.observe(target);
-    }
+    } else delete this.job.automatic!.window;
     this.changed();
   }
 
@@ -78,15 +77,17 @@ export class AutomaticCapture {
     this.job.automatic = {id: crypto.randomUUID(), target};
   }
 
-  start(target: CaptureTarget) {
-    if (this.job.automatic) throw new Error("自動撮影を停止してから対象を選んでください。");
+  start(target: CaptureTarget, expected?: string) {
+    if (this.job.automatic?.id !== expected) throw new Error("撮影対象が変わりました。もう一度選んでください。");
     if (target !== "display" && !isWindowTarget(target)) throw new Error("撮影するウィンドウを指定してください。");
+    if (this.job.automatic) this.cancel();
     this.begin(target === "display" ? "display" : "window");
     this.observe(target);
     this.changed();
   }
 
   private observe(target: CaptureTarget) {
+    if (target !== "display") this.job.automatic!.window = {id:target.id, pid:target.pid};
     this.controller = new AbortController();
     void this.watch(target, this.controller.signal);
   }
@@ -109,14 +110,18 @@ export class AutomaticCapture {
     this.stop();
   }
 
-  stop() {
-    this.revision++;
-    if (!this.job.automatic) return;
+  private cancel() {
     this.search?.abort();
     this.search = undefined;
     this.pending = undefined;
     this.controller?.abort();
     this.controller = undefined;
+  }
+
+  stop() {
+    this.revision++;
+    if (!this.job.automatic) return;
+    this.cancel();
     this.job.automatic = undefined;
     this.changed();
   }

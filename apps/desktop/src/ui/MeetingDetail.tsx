@@ -4,6 +4,7 @@ import { AudioLines, CalendarDays, Camera, FileText, Info, LayoutDashboard, Note
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../packages/ui/src/components/ui/tabs";
 import type { Client, State } from "../contract/api";
 import type { MeetingPage } from "../contract/library";
+import { StartRecording } from "./StartRecording";
 import { RecordingActions } from "./ActiveJobs";
 import { Chat } from "./Chat";
 import { MeetingInfo } from "./MeetingInfo";
@@ -52,6 +53,8 @@ function MeetingHeader({api, state, page, detail, act, capture}: Pick<Props, "ap
       </div>
     </div>
     <div className="actions">
+      {!job && <StartRecording viewing compact={false} disabled={!!state.playback || switching || !!metadata?.trashed}
+        start={()=>detail.startRecording(id)}/>}
       <button id="capture" className="icon" aria-label={translate("スクリーンショットを撮る")}
         aria-description={state.joinPlan.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}
         disabled={!capture} onClick={() => capture?.(id)}><Camera/>{state.joinPlan.analyzeCaptures && <span>AI</span>}</button>

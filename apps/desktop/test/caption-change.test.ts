@@ -80,6 +80,25 @@ test("changing preferences during capture does not change the available caption 
   } finally { await app.shutdown(); }
 });
 
+test("choose another language after a rejected start without enabling captions",async()=>{
+  using fixture=new LibraryFixture();
+  const {app,job,choose,main,changes,acknowledge}=session(fixture,false);
+  try {
+    await main.changeCaptions(choose("ja-JP"));
+    acknowledge(false);
+    const stale=choose("ja-JP");
+    await main.changeCaptions({...choose("en-US"),resumeOnly:true});
+    expect(job.resumeCaptionLocale).toBe("en-US");
+    expect(job.captionLocale).toBeUndefined();
+    expect(changes).toHaveLength(1);
+    await expect(Promise.resolve(main.changeCaptions(stale))).rejects.toThrow();
+    await main.changeCaptions(choose(job.resumeCaptionLocale!));
+    acknowledge();
+    expect(job.captionLocale).toBe("en-US");
+    await expect(Promise.resolve(main.changeCaptions({...choose("ja-JP"),resumeOnly:true}))).rejects.toThrow();
+  } finally { await app.shutdown(); }
+});
+
 test("enable captions mid-recording, keep the selected source and reject delayed translations from previous settings",async()=>{
   using fixture=new LibraryFixture();
   const {app,job,events,changes,choose,main,panel,acknowledge}=session(fixture,false);

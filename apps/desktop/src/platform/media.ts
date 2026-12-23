@@ -1,5 +1,6 @@
 import type { CaptionLanguages, CaptionLanguageStatus, CaptureTarget, CaptureWindow, Crop, InputVolumeChange, Microphone, PermissionStatus, RequestablePermission, Utterance } from "../contract/media";
 import { validLine } from "../contract/media";
+import { captionProcessSnapshot } from "./floating-captions";
 import { sampleHelper } from "./sampling";
 import type { ScreenshotPreferences } from "../contract/recording-preferences";
 import type { LanguageDetection, SpeechCatalog } from "../contract/recognition";
@@ -8,7 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-type Sample = {created?:number;jpeg?:string;crop?:Crop;cropped?:string};
+type Sample = {excluded?:number[];created?:number;jpeg?:string;crop?:Crop;cropped?:string};
 type Frame = {created:number;jpeg:Uint8Array;edit?:{crop:Crop;jpeg:Uint8Array}};
 export class SpeechStalled extends Error {}
 
@@ -99,11 +100,14 @@ export class Media {
     const options = { window, seconds:settings.screenshotInterval || 20,
       adaptive:settings.screenshotAdaptive, threshold:settings.screenshotChange, shared:settings.screenshotShared, crop:settings.screenshotCrop };
     return sampleHelper<Sample>([this.helper,"watch-screen",JSON.stringify(options)],options.adaptive ? 500 : options.seconds*1000,signal,sample=>{
+      if (target === "display" && captionProcessSnapshot().some((pid,index)=>sample.excluded?.[index] !== pid)) {
+        throw new Error("字幕ウィンドウを撮影対象から除外できませんでした。");
+      }
       if (!sample.jpeg) return;
       if (!sample.created || !Number.isSafeInteger(sample.created) || !!sample.crop!==!!sample.cropped) throw new Error("画像を確認できません。");
       const edit = sample.crop && sample.cropped ? {crop:sample.crop,jpeg:Buffer.from(sample.cropped,"base64")} : undefined;
       receive({jpeg:Buffer.from(sample.jpeg,"base64"),created:sample.created,edit});
-    });
+    }, target === "display" ? captionProcessSnapshot : undefined);
   }
 
   async screenshot(signal: AbortSignal):Promise<{jpeg:Uint8Array;created:number}> {

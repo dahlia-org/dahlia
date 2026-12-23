@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Meetings } from "../src/main/meetings";
 import { recordingControls, recordingRequests } from "../src/main/recording-requests";
 import { MeetingErrors } from "../src/main/meeting-errors";
+import { defaultScreenshots } from "../src/contract/recording-preferences";
+import { captionProcessSnapshot, floatingCaptions } from "../src/platform/floating-captions";
 import { Media } from "../src/platform/media";
 import type { Utterance } from "../src/contract/media";
 import { Store } from "../src/storage/store";
@@ -44,8 +46,12 @@ test("automatic capture publishes only the crop, ignores late frames and cannot 
   expect(shot).toMatchObject({recording,crop,version:0,recognized:false});
   expect([...store.imageBytes(id,shot.id)]).toEqual([2]);
   expect([...store.imageBytes(id,shot.id,true)]).toEqual([1]);
-  app.stopAutomatic(recording,first);
-  app.startAutomatic(recording,target);
+  expect(()=>app.startAutomatic(recording,{id:0,pid:456},first)).toThrow();
+  expect(app.active?.automatic?.id).toBe(first);
+  const other = {id:124,pid:456};
+  app.startAutomatic(recording,other,first);
+  expect(app.active?.automatic?.window).toEqual(other);
+  expect(()=>app.startAutomatic(recording,"display",first)).toThrow();
   const next = app.active!.automatic!.id;
   expect(next).not.toBe(first);
   app.stopAutomatic(recording,first);
@@ -100,12 +106,13 @@ test("panel and main share only the current recording's screen selection and cap
   expect(errors.forPanel(job)).toEqual([]);
   expect(JSON.stringify(app.activity())).not.toContain(window.name);
   expect(()=>main.startAutomatic({recording,target:"display"})).toThrow();
-  await expect(panel.captureWindows({recording})).rejects.toThrow();
+  const during = panel.captureWindows({recording});
   await main.stopAutomatic({recording,capture:job.automatic!.id});
   const late = panel.captureWindows({recording});
   await panel.stop({recording});
   list.resolve([window]);
   expect(await stale).toEqual([]);
+  expect(await during).toEqual([]);
   expect(await late).toEqual([]);
   expect(()=>panel.startAutomatic({recording,target})).toThrow();
   expect(targets).toEqual([["display",10],[target,10]]);
@@ -225,3 +232,43 @@ for (const acquired of [false,true]) {
     reopened.close();
   });
 }
+
+test("display capture discards in-flight overlay changes and requires confirmed exclusions", async()=>{
+  const root=temporaryDirectory(), helper=join(root,"helper");
+  const started=join(root,"started"), release=join(root,"release");
+  writeFileSync(helper,`#!/bin/sh
+if [ "$1" = caption-overlay ]; then
+  echo ready
+  while read -r line; do :; done
+  exit
+fi
+read -r first
+touch "${started}"
+while [ ! -f "${release}" ]; do sleep 0.01; done
+echo '{"created":1,"jpeg":"AQ=="}'
+read -r command
+[ "$command" = discard ] || exit 1
+read -r excluded
+echo '{"created":2,"jpeg":"Ag==","excluded":'\"$excluded\"'}'
+read -r last
+echo '{"created":3,"jpeg":"Aw=="}'
+read -r end
+`,{mode:0o700});
+  const stop=new AbortController(), captions=new AbortController();
+  const frames:number[]=[];
+  const capture=new Media(helper).watch(defaultScreenshots,"display",stop.signal,frame=>frames.push(frame.created));
+  await waitFor(()=>existsSync(started),true);
+  const ready=Promise.withResolvers<void>();
+  const overlay=floatingCaptions(helper,()=>({language:"ja",textSize:14}))(()=>({}),ready.resolve,captions.signal);
+  try {
+    await ready.promise;
+    writeFileSync(release,"");
+    await expect(capture).rejects.toThrow("字幕ウィンドウ");
+    expect(frames).toEqual([2]);
+  } finally {
+    stop.abort();
+    captions.abort();
+    await overlay;
+  }
+  expect(captionProcessSnapshot()).toEqual([]);
+});
