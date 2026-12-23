@@ -17,8 +17,12 @@ export async function sampleHelper<Value>(command:string[], interval:number, sig
         line += decoder.decode(value,{stream:true});
       }
       // A caption window may have opened and closed during this sample.
-      if (excluded !== exclusions?.()) continue;
-      if (!signal.aborted) receive(JSON.parse(line));
+      if (signal.aborted) return;
+      if (excluded !== exclusions?.()) {
+        child.stdin.write("discard\n");
+        continue;
+      }
+      receive(JSON.parse(line));
       if (signal.aborted) return;
       await new Promise<void>(resolve=>{
         function finish() {

@@ -246,6 +246,8 @@ read -r first
 touch "${started}"
 while [ ! -f "${release}" ]; do sleep 0.01; done
 echo '{"created":1,"jpeg":"AQ=="}'
+read -r command
+[ "$command" = discard ] || exit 1
 read -r excluded
 echo '{"created":2,"jpeg":"Ag==","excluded":'\"$excluded\"'}'
 read -r last

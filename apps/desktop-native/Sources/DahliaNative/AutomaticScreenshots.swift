@@ -43,10 +43,17 @@ struct ScreenSample: Encodable {
 
 struct ScreenSampler {
     let options: ScreenOptions
-    private var previous: (region: CGRect, size: CGSize)?
+    private typealias Region = (region: CGRect, size: CGSize)
+    private var previous: Region?
+    private var checkpoint: (ScreenshotSettleTracker, Region?)?
     private var tracker = ScreenshotSettleTracker()
 
     init(_ options: ScreenOptions) { self.options = options }
+
+    mutating func finishSample(discard: Bool) {
+        if discard, let checkpoint { (tracker, previous) = checkpoint }
+        checkpoint = nil
+    }
 
     private mutating func region(in image: CGImage) async -> CGRect? {
         guard options.shared || options.crop else { return nil }
@@ -66,6 +73,7 @@ struct ScreenSampler {
     }
 
     mutating func sample(_ image: CGImage, at now: ContinuousClock.Instant) async throws -> ScreenSample {
+        if options.window == nil { checkpoint = (tracker, previous) }
         let created = Int64(Date().timeIntervalSince1970 * 1000)
         let rect = await region(in: image)
         let selected = rect.flatMap { image.cropping(to: $0) }
@@ -117,6 +125,9 @@ func watchScreen(_ input: String) async throws {
     var excluded: [pid_t] = []
     while let request = readLine() {
         if options.window == nil {
+            // The next display request accepts the prior sample unless Bun explicitly discarded it.
+            sampler.finishSample(discard: request == "discard")
+            if request == "discard" { continue }
             let processes = try JSONDecoder().decode([pid_t].self, from: Data(request.utf8))
             if processes != excluded {
                 guard let updated = try await displayFilter(displayID, excluding: processes) else {

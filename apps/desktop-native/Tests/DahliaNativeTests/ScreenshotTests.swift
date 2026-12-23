@@ -17,6 +17,11 @@ import UniformTypeIdentifiers
     #expect(try await sampler.sample(light, at: start).jpeg != nil)
     #expect(try await sampler.sample(dark, at: start + .milliseconds(500)).jpeg == nil)
     #expect(try await sampler.sample(dark, at: start + .seconds(2)).jpeg != nil)
+    sampler.finishSample(discard: true)
+    #expect(try await sampler.sample(dark, at: start + .milliseconds(2100)).jpeg != nil)
+    sampler.finishSample(discard: false)
+    sampler.finishSample(discard: true) // A failed filter refresh produced no new sample.
+    #expect(try await sampler.sample(dark, at: start + .milliseconds(2200)).jpeg == nil)
     #expect(try await sampler.sample(light, at: start + .seconds(3)).jpeg == nil)
     #expect(try await sampler.sample(light, at: start + .seconds(5)).jpeg == nil)
 }
