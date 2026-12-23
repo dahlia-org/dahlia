@@ -1,6 +1,6 @@
 .toolbar.workspace-bar { gap:4px; padding-inline:12px; overflow-x:auto; scrollbar-width:none }
 .workspace-bar > button { height:25px; padding-inline:8px; gap:5px; flex:none; border-radius:6px }
-.workspace-bar svg { width:15px; height:15px }
+.workspace-bar > :not(.dock-toggle) svg { width:15px; height:15px }
 .workspace-bar > :first-child { margin-left:auto }
 .filters button[aria-expanded=true],.filters .filter-tag { color:var(--color-primary); background:var(--tint) }
 .workspace-bar .app-update { background:var(--tint); color:var(--color-primary); font-weight:600 }

@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronsUpDown } from "lucide-react";
 
 type Props={
-  className:string; label:string; title:string; onOpen?:()=>void; pressed?:boolean;
+  icon?:ReactNode; label:string; title:string;
   children:(close:()=>void)=>ReactNode;
 };
 
-export function AgentCrumb({className,label,title,onOpen,pressed,children}:Props) {
+export function AgentCrumb({icon,label,title,children}:Props) {
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);
   const popup=useRef<HTMLDivElement>(null);
@@ -31,7 +31,6 @@ export function AgentCrumb({className,label,title,onOpen,pressed,children}:Props
     element.style.left=`${Math.max(8,Math.min(anchor.left,innerWidth-element.offsetWidth-8))}px`;
     element.style.top=`${anchor.bottom+3}px`;
     element.style.maxHeight=`${Math.max(80,innerHeight-anchor.bottom-16)}px`;
-    onOpen?.();
   }
   return <div className="agent-switcher" onBlur={event=>{
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) popup.current?.hidePopover();
@@ -51,12 +50,12 @@ export function AgentCrumb({className,label,title,onOpen,pressed,children}:Props
       buttons[next]?.focus();
     });
   }}>
-    <button type="button" ref={trigger} className={className} aria-description={title} aria-pressed={pressed} aria-expanded={expanded} aria-controls={id}
+    <button type="button" ref={trigger} className="agent-crumb" aria-description={title} aria-expanded={expanded} aria-controls={id}
       popoverTarget={id} onClick={event=>{
         event.preventDefault();
         if (popup.current?.matches(":popover-open")) close();
         else open();
-      }}><span>{label}</span><ChevronsUpDown aria-hidden/></button>
+      }}>{icon}<span>{label}</span><ChevronsUpDown aria-hidden/></button>
     <div id={id} ref={popup} popover="auto" className="agent-list" role="group" aria-label={title}
       onToggle={event=>expand(event.newState==="open")}>
       {expanded && children(close)}

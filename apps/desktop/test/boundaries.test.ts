@@ -72,7 +72,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
     for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
       let target = fileName;
       if (target === "bun:ffi") {
-        expect(file).toBe("platform/updates.ts");
+        expect(["platform/updates.ts", "platform/window-controls.ts"]).toContain(file);
         continue;
       }
       if (target === "electrobun/bun") {

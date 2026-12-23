@@ -15,14 +15,14 @@ type Props=ThreadShelf & {
 };
 type Menu={id:string;left:number;top:number};
 
-export function ThreadDirectory({api,target,threads,selected,open,disabled,error,hits,renderSidebar,drafts,branch}:Props) {
+export function ThreadDirectory({api,target,threads,agentThread,selected,open,disabled,error,hits,renderSidebar,drafts,branch}:Props) {
   const [selection,select]=useState<Selection>();
   const [pending,save]=useState(false);
   const [failure,fail]=useState<{message:string;settled?:boolean}>();
   const [menu,show]=useState<Menu>();
   const popup=useRef<HTMLDivElement>(null);
   const groups=matchingThreads(hits ? threads.filter(row=>hits.has(row.id)) : threads);
-  const marked=selection ? groups[selection.group].filter(row=>selection.ids.has(row.id)) : [];
+  const marked=selection ? groups[selection.group].filter(row=>row.id!==agentThread && selection.ids.has(row.id)) : [];
   const subject=threads.find(row=>row.id===menu?.id);
   const locked=disabled || pending;
   const unavailable=translate("実行中・待機中の会話は移動できません。");
@@ -38,9 +38,9 @@ export function ThreadDirectory({api,target,threads,selected,open,disabled,error
 
   function clear() {select(undefined);fail(undefined);show(undefined);}
   function choose(row:Thread,visible:Thread[],event:MouseEvent) {
-    if (!row.archived && (event.metaKey || event.shiftKey)) {
+    if (row.id!==agentThread && !row.archived && (event.metaKey || event.shiftKey)) {
       fail(undefined);
-      select(extendSelection(selection,row.settled ? "settled" : "chat",visible,row.id,event));
+      select(extendSelection(selection,row.settled ? "settled" : "chat",visible.filter(item=>item.id!==agentThread),row.id,event));
     } else { clear(); open(row.id,hits?.get(row.id)?.position); }
   }
   function context(row:Thread,event:MouseEvent) {
@@ -50,7 +50,7 @@ export function ThreadDirectory({api,target,threads,selected,open,disabled,error
     show({id:row.id,left:event.clientX || rect.left+10,top:event.clientY || rect.bottom});
   }
   async function move(row:Thread) {
-    if (locked || row.archived) return;
+    if (locked || row.archived || row.id===agentThread) return;
     const report=(message:string)=>fail({message,settled:row.settled});
     const marks=placementMarks(marked.includes(row) ? marked : [row]);
     show(undefined);
@@ -80,7 +80,7 @@ export function ThreadDirectory({api,target,threads,selected,open,disabled,error
     {reason && <p role="alert">{reason}</p>}
   </>;
   function section(group:ThreadGroup) {
-    return <ThreadSection key={group} group={group} rows={groups[group]}
+    return <ThreadSection key={group} agentThread={agentThread} group={group} rows={groups[group]}
       selected={selected} marked={selection?.group===group ? selection.ids : undefined} disabled={locked} hits={hits} branch={branch}
       sidebar={sidebar} hideEmpty={supplemental} drafts={group==="chat" && !hits ? drafts : undefined} clear={clear} openDraft={thread=>{clear();open(thread);}} choose={choose} move={move} menu={context}/>;
   }

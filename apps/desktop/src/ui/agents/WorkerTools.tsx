@@ -30,13 +30,13 @@ export function WorkerApproval({mode,change,showHelp=true}:{mode:ApprovalMode;ch
 
 export function WorkerTools({agent, change}: {agent: Agent; change: (denied: string[]) => void}) {
   const denied = agent.workerDenied ?? [];
-  const [patterns, setPatterns] = useState(() => denied.join(", "));
+  const [patterns, setPatterns] = useState<string>();
   const restricted = agent.workerDenied === null;
   const blocked = denied.includes(allMeetingTools);
   const policy = agent.bundle?.tools;
   const available = workerMeetingTools(policy,agent.workerDenied);
   function replace(values: string[]) {
-    setPatterns(values.join(", "));
+    setPatterns(undefined);
     change(values);
   }
   return <details className="worker-tools" data-setting="agent.workerDeniedTools">
@@ -58,11 +58,11 @@ export function WorkerTools({agent, change}: {agent: Agent; change: (denied: str
         })}
       </div>
       <label>{translate("禁止するツール")}<textarea rows={2} spellCheck={false} aria-label={translate("禁止するツール")}
-        value={patterns} placeholder="get_meeting_transcript, query_*" onChange={event => {
+        value={patterns ?? denied.join(", ")} placeholder="get_meeting_transcript, query_*" onChange={event => {
           setPatterns(event.target.value);
           change(parsePatterns(event.target.value));
         }}
-        onBlur={() => setPatterns(denied.join(", "))}/></label>
+        onBlur={() => setPatterns(undefined)}/></label>
       <small>{translate("カンマで区切ります。* は任意の文字列に一致します。禁止は許可より優先されます。")}</small>
       <small>{translate("外部取り込みの読み取りも制限できます。例：mcp__gmail__list_*")}</small>
       {!canRecordIntake(agent.bundle?.tools,denied) && <small role="status">{translate("event_record が禁止されています。保存すると、この Agent の取り込み元はすべて停止します。")}</small>}

@@ -113,7 +113,7 @@ export function App({api, changes, workspace}: Props) {
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;

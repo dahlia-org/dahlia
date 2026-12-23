@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Info, PackageOpen } from "lucide-react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { PackageOpen } from "lucide-react";
 import { allowsAgentTool } from "../../contract/agent-tools";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
@@ -20,7 +20,7 @@ import { usePackageReview } from "./usePackageReview";
 import { WorkerApproval, WorkerTools } from "./WorkerTools";
 
 type Props = {api:Client; changes:EventTarget; focus?:string; close:()=>void; saved:(id:string)=>void; initial:Agent; remove:()=>void;
-  panel?:{hold:(draft?:Agent)=>void;schedules:()=>void}};
+  panel?:{hold:(draft?:Agent)=>void}};
 
 export function AgentEditor({api, changes, initial, focus, close, saved, remove, panel}: Props) {
   const model = useAutomationDraft(api,changes,initial.id);
@@ -32,8 +32,13 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
   const workerApprovalEdit=approval===previous ? undefined : {previous,mode:approval};
   const dirty = profileDirty || model.dirty || !!workerApprovalEdit;
   const hold=panel?.hold;
-  useEffect(()=>hold?.(dirty ? initial : undefined),[hold,dirty,initial]);
-  const [showHelp,setShowHelp]=useState(!panel);
+  useLayoutEffect(()=>{
+    if (!hold) return;
+    setAgent(initial);
+    setApproval(initial.workerApproval ?? "ask");
+  },[hold,initial]);
+  useLayoutEffect(()=>hold?.(dirty ? initial : undefined),[hold,dirty,initial]);
+  const showHelp=!panel;
   const {review,loading,prepare,discard}=usePackageReview(api,setError,initial.id);
   const {choices, refresh} = useSkills(api, setError);
   useEffect(() => observeWorkspace(changes, change => { if (change.kind === "skills") refresh(); }), [changes]);
@@ -49,6 +54,11 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
         : !profileDirty && model.dirty && !workerApprovalEdit
           ? await api.saveAgentModels({id:initial.id,...model.edits})
           : await api.saveAgent({...agent,...model.edits,workerApprovalEdit});
+      if (panel) {
+        setDirty(false);
+        if (workerApprovalEdit) setAgent(current=>({...current,workerApproval:approval}));
+        model.acceptSaved();
+      }
       saved(id);
     } catch (reason) {
       if (model.dirty) model.reload();
@@ -60,8 +70,6 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
   const disabled=!agent.name.trim() || !agent.language.trim() || Array.from(agent.memory).length > 8000 || model.blocked;
   const profile=<div className="agent-identity">
     <AgentIdentityFields agent={agent} change={edit}/>
-    {panel && <button type="button" className="quiet panel-help" aria-pressed={showHelp}
-      aria-label={translate("設定の説明を表示")} onClick={()=>setShowHelp(!showHelp)}><Info/></button>}
     <AgentLanguage value={agent.language} showHelp={showHelp} change={language=>edit({language})}/>
   </div>;
   const soul=<AgentInstructions text={agent.soul} startEditing={focus==="agent.soul"} update={soul => edit({soul})}/>;
@@ -98,8 +106,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
         <button type="button" className="quiet editor-remove" disabled={dirty} onClick={remove}>
           {translate("Agent を削除…")}</button>
       </div>;
-  if (panel) return <AgentDockSettings {...{profile,soul,skills,automation,workers,memory,actions,disabled,dirty,save,close,error,loading}}
-    schedules={panel.schedules}/>;
+  if (panel) return <AgentDockSettings {...{profile,soul,skills,automation,workers,memory,actions,disabled,dirty,save,close,error,loading}}/>;
   return <EditorDialog focus={focus} title={translate("Agent の設定")} submit={translate("Agent を保存")}
     disabled={disabled} busy={loading} dirty={dirty} close={close} save={save} error={error}>
     {profile}{soul}{skills}{automation}{workers}{memory}{actions}

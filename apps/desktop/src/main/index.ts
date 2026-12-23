@@ -76,6 +76,7 @@ import { trashAgentHome } from "../platform/agent-trash";
 import { canvasImages } from "./canvas-image";
 import { ActivityMonitor } from "./activity";
 import { appUpdates } from "./updates";
+import { configureWindowControls } from "../platform/window-controls";
 import { sparkle } from "../platform/updates";
 import { IntakeCoordinator } from "./intake/coordinator";
 import { GenerationSlots } from "./generation-slots";
@@ -541,6 +542,8 @@ const window = new BrowserWindow({
   navigationRules: JSON.stringify(["^*", "views://main/*", "about:srcdoc"]),
   rpc,
 });
+configureWindowControls(window.ptr);
+
 function showMeeting(id?:string,start:RecordingStart=false) {
   revealWindow(window);
   if (id || start) rpc.send.openMeeting({id,start});

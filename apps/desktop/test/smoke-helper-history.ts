@@ -5,14 +5,13 @@ export async function exerciseHelperHistory(
   sourceName:string,
 ) {
   const click=async (selector:string,text?:string)=>(await find(selector,text)).click();
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
-  await find('.agent-welcome','記録係');
-  await click('.thread-bar .history-trigger:enabled');
+  await click('.agent-crumb');
+  await click('.agent-list:popover-open button','会話履歴');
   const picker=await find('.thread-picker[open]');
   const toggle=await find('.thread-picker .helper-branch .related-toggle[aria-expanded=false]');
   const branch=toggle.closest('.helper-branch')!;
   const parent=branch.previousElementSibling;
-  if (!parent?.matches('.thread-option[data-current=false]') || !parent.textContent?.includes(sourceName) ||
+  if (!parent?.matches('.thread-option[data-current=true]') || !parent.textContent?.includes(sourceName) ||
       document.querySelector('aside .helper-branch,.thread-picker .helper-open')) throw new Error('Orphan or eagerly opened helper');
   toggle.click();
   const helper=await find('.thread-picker .helper-open','旅程の点検');
@@ -34,6 +33,6 @@ export async function exerciseHelperHistory(
   await click('.thread-picker .helper-open','旅程の点検');
   await click('.helper-reader[open] .helper-back',sourceName);
   await waitFor(()=>!picker.isConnected && !document.querySelector('.helper-reader'));
-  await find('.chat .history-trigger bdi',sourceName);
+  await find('.agents .composer');
   await find('.chat .helper-open','旅程の点検');
 }

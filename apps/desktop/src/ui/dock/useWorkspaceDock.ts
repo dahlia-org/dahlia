@@ -2,12 +2,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { dockLayout, dockWidth, type DockKind } from "./layout";
 import { pendingDockEdit } from "./pending-edit";
 
-export type WorkspaceDock={kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
+export type WorkspaceDock={taskRequest:number;kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
 
 export function useWorkspaceDock(kind:DockKind | undefined) {
   const split=useRef<HTMLDivElement>(null);
   const previousFocus=useRef<HTMLElement | null>(null);
   const [available,measure]=useState(0);
+  const [taskRequest,requestTasks]=useState(0);
   const [chat,setChat]=useState(false);
   const [agent,setAgent]=useState<boolean>();
   useLayoutEffect(()=>{
@@ -40,6 +41,6 @@ export function useWorkspaceDock(kind:DockKind | undefined) {
     }
     if (kind==="chat") setChat(!open);
   }
-  const dock:WorkspaceDock | undefined=kind && {kind,available,overlay,open,toggle};
-  return {split,dock};
+  const dock:WorkspaceDock | undefined=kind && {taskRequest,kind,available,overlay,open,toggle};
+  return {split,dock,showTasks:()=>{setAgent(true);requestTasks(value=>value+1);}};
 }

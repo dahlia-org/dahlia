@@ -202,6 +202,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (localStorage.getItem('smoke-agent-window')==='open') {
       try {
         await find('.chat article','まずは宿題を整理しましょう');
+        (await find('.thread-bar .history-trigger:enabled','記録係')).click();
+        await find('.thread-picker[open] input[type=search]');
+        await find('.thread-picker [data-current=true]','記録係');
+        (await find('.thread-picker button[aria-label="閉じる"]')).click();
         localStorage.setItem('smoke-agent-window','ready');
         await find('.tool-review .review-notice','test / test');
         await waitFor(()=>localStorage.getItem('smoke-review-open')==='yes',20_000);

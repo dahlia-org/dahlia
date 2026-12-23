@@ -9,7 +9,9 @@ test("personal and agent panels are mutually exclusive and never duplicate the m
   expect(dockKind({page:"ai"},"text")).toBeUndefined();
   expect(dockKind({page:"ai",agent:"one"},"chat")).toBe("agent");
   expect(dockKind({page:"ai",agent:"one",section:"chat",thread:"work"},"text")).toBe("agent");
-  for (const section of ["inbox","events","schedules","views"] as const) {
+  expect(dockKind({page:"ai",agent:"one",section:"views"},"text")).toBe("agent");
+  expect(dockKind({page:"ai",agent:"one",section:"view",path:"index.html"},"text")).toBe("agent");
+  for (const section of ["inbox","events","schedules"] as const) {
     expect(dockKind({page:"ai",agent:"one",section},"text")).toBeUndefined();
   }
 });

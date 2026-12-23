@@ -12,6 +12,7 @@ const compiler=await Bun.build({entrypoints:["src/platform/canvas-worker.ts"],ta
   outdir:join(contents,"Resources/app/bun")});
 if (!compiler.success) throw new AggregateError(compiler.logs,"Cannot build the Canvas validator");
 await bundleUpdates(contents);
+await $`xcrun clang -dynamiclib -fobjc-arc -framework AppKit src/platform/window-controls.m -o ${contents}/MacOS/libDahliaWindow.dylib`;
 await $`cp ${nativeHelper} ${searchHelper} ${contents}/MacOS/`;
 for (const name of ["ABSEIL-LICENSE", "AUTHORS", "LICENSE", "PATENTS"]) {
   await $`cp ${`../../Vendor/DahliaAEC3-${name}.txt`} ${contents}/Resources/`;

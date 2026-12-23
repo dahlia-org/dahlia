@@ -1,33 +1,30 @@
 .agents { overflow:auto; padding-bottom:12px }
 .agents h2 { font-size:1.28rem; font-weight:650; letter-spacing:-.025em }
-.agent-heading,.agent-pages,.agent-breadcrumb,.agent-tools,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
+.agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
 .agent-heading { margin:12px -6px 4px; padding-bottom:10px; flex:none; border-bottom:1px solid var(--line); white-space:nowrap }
-.agent-breadcrumb { flex:1; min-width:0; gap:1px }
 .agent-switcher { min-width:0 }
 .agent-switcher > button { max-width:100%; padding:5px 6px; gap:4px; letter-spacing:-.025em; font-size:1.14rem; font-weight:550 }
 .agent-switcher > .agent-crumb { font-size:1.32rem; font-weight:650 }
 .agent-switcher > button span,.agent-list button span:not(.agent-count,.agent-avatar) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.agent-breadcrumb > svg,.agent-switcher > button svg { color:var(--sub); width:14px }
-.agent-breadcrumb > svg { opacity:.6 }
+.agent-switcher > button svg { color:var(--sub); width:14px }
+.agent-heading .agent-settings { margin-inline-start:auto; flex:none; padding:7px; color:var(--sub) }
+.agent-heading .agent-settings svg { width:18px; height:18px }
+.agent-crumb .agent-avatar { --avatar-size:28px; margin-inline-end:4px }
 .agent-switcher > button[aria-expanded=true],.agent-list > [aria-current=true] { background:var(--tint); color:var(--color-primary) }
 .agent-list { position:fixed; inset:auto; margin:0; width:min(330px,calc(100vw - 16px)); overflow:auto; padding:6px; background:var(--surface); color:inherit; border:1px solid var(--line); border-radius:13px; box-shadow:0 8px 30px #14132924,0 2px 7px #1413290c }
 .agent-list > button { padding:8px 9px; width:100%; text-align:left; justify-content:flex-start; font-size:var(--control); gap:10px }
 .agent-list > button > svg:last-child:not(:first-child) { margin-left:auto; color:var(--color-primary) }
 .agent-list hr { margin:5px; border-color:var(--line) }
 .agent-count { display:inline-flex; justify-content:center; align-items:center; flex:none; min-width:18px; height:18px; padding-inline:5px; border-radius:9px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; background:var(--color-primary); color:var(--color-primary-foreground) }
-.agent-tools,.agent-pages { color:var(--sub); gap:2px; flex:none }
-.agent-tools { border-left:1px solid var(--line); padding-left:5px }
-.agent-tools button,.agent-pages button { padding:7px; font-size:var(--control) }
-.agent-pages button[aria-pressed=true] { color:var(--color-primary); font-weight:600; background:var(--tint) }
 .agents .agent-tasks { width:min(100%,780px); margin-inline:auto; gap:0 }
 .agent-task-toolbar { justify-content:space-between; margin:6px 0 12px; flex-wrap:wrap }
 .agent-filters { padding:3px; border-radius:10px; background:var(--color-muted); gap:2px; max-width:100%; flex-wrap:wrap }
 .agent-filters button[aria-pressed] { padding:4px 12px; font-size:var(--secondary); border:0; color:var(--sub); border-radius:7px }
 .agent-filters button[aria-pressed=true] { background:var(--surface); box-shadow:0 1px 4px #10102420; color:var(--color-foreground); font-weight:600 }
-.agent-tasks > small { font-size:var(--secondary); color:var(--sub); line-height:1.6 }
+.agent-task-toolbar small,.agent-tasks > small { font-size:var(--secondary); color:var(--sub); line-height:1.6 }
 .agent-tasks .empty { min-height:32vh; padding-inline:10%; max-width:460px; margin:auto }
-.agents .review-list { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px 14px; margin-block:10px 0; border-radius:12px; background:var(--color-muted); color:var(--sub); font-size:var(--secondary) }
-.agents .review-list:hover { background:var(--tint); color:var(--color-primary) }
+:is(.agents,.agent-dock) .review-list { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px 14px; margin-block:10px 0; border-radius:12px; background:var(--color-muted); color:var(--sub); font-size:var(--secondary) }
+:is(.agents,.agent-dock) .review-list:hover { background:var(--tint); color:var(--color-primary) }
 .review-list > svg:first-child { color:var(--color-primary); width:19px; height:19px }
 .review-list > span:first-of-type { display:grid; gap:2px; margin-right:auto; white-space:normal }
 .review-list b { color:var(--color-foreground); font-size:var(--control) }
@@ -89,21 +86,10 @@
 .template-schedules label:has(input:checked) { background:var(--tint); border-color:var(--color-ring) }
 .template-schedules input { flex:none; margin-top:3px }
 .template-schedules small { color:var(--sub) }
-@container (max-width:65rem) {
-  .agent-pages button.agent-page-action:not([aria-pressed=true]) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-}
 @container (max-width:43rem) {
-  .agent-heading { flex-wrap:wrap; row-gap:4px; padding-bottom:6px }
-  .agent-tools { border:0; padding:0 }
-  .agent-tools span { display:none }
-  .agent-pages { order:1; width:100%; overflow:auto; scrollbar-width:none }
-  .agent-pages button { font-size:var(--secondary) }
-  .agent-pages button.agent-page-action:first-of-type,.agent-pages button:not(.agent-page-action) + button.agent-page-action { margin-inline-start:auto }
   .agent-switcher > .agent-crumb { font-size:1.22rem }
 }
 @container (max-width:26rem) {
-  .agent-pages button.agent-page-action span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .agent-pages button:not(.agent-page-action) svg { display:none }
   .agents .details.chat { padding-block:9px 0; gap:7px }
   .agents .chat .thread-bar button { padding:6px }
   .agents .chat form.composer { padding:9px; gap:5px }
