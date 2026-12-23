@@ -1,15 +1,8 @@
-import { thinkingLevels, type Model, type ModelChoice, type ProviderRuntime } from "../contract/provider";
+import { waitForModels, thinkingLevels, type Model, type ModelChoice, type ProviderRuntime } from "../contract/provider";
 
 export async function chatModel(runtime:Pick<ProviderRuntime,"models">, choice:ModelChoice, needsVision=false,signal?:AbortSignal):Promise<ModelChoice> {
-  if (!signal) return requireModel(await runtime.models(false,choice.provider),choice,needsVision);
-  signal.throwIfAborted();
-  const cancelled=Promise.withResolvers<never>();
-  const cancel=()=>cancelled.reject(signal.reason);
-  signal.addEventListener("abort",cancel,{once:true});
-  try {
-    const catalog=await Promise.race([runtime.models(false,choice.provider),cancelled.promise]);
-    return requireModel(catalog,choice,needsVision);
-  } finally { signal.removeEventListener("abort",cancel); }
+  const load=()=>runtime.models(false,choice.provider);
+  return requireModel(await (signal ? waitForModels(signal,load) : load()),choice,needsVision);
 }
 
 export function requireModel(catalog:Model[],choice:ModelChoice,needsVision=false):ModelChoice {

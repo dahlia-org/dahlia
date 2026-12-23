@@ -1,6 +1,6 @@
 import { resolveThinking } from "../contract/generation-models";
 import { homedir } from "node:os";
-import { type Completion, type Delta, type Turn, type Model } from "../contract/provider";
+import { waitForModels, type Completion, type Delta, type Turn, type Model } from "../contract/provider";
 import type { Preferences } from "../contract/preferences";
 import { codex } from "./codex";
 import { claude } from "./claude";
@@ -32,7 +32,7 @@ export class Harnesses {
   private async run(key:Key,command:string,signal:AbortSignal,turn?:Turn) {
     if (turn?.input.background && turn.input.thinking) {
       const {input}=turn;
-      const selected=(await this.catalog(key)).find(item=>item.model===input.model);
+      const selected=(await waitForModels(signal,()=>this.catalog(key))).find(item=>item.model===input.model);
       signal.throwIfAborted();
       turn={...turn,input:{...input,thinking:resolveThinking(selected?.levels,turn.input.thinking)}};
     }

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { harnessName, ModelFailure, queuedConnection, type Turn } from "../src/contract/provider";
 import { ManagedPi } from "../src/platform/pi";
-import { GenerationSlots } from "../src/main/generation-slots";
+import { generationLimit, GenerationSlots } from "../src/main/generation-slots";
 import { Harnesses } from "../src/platform/harnesses";
 import { generationModels } from "../src/main/generation-models";
 import { codex } from "../src/platform/codex";
@@ -67,6 +67,30 @@ test("Claude SDK streams and completes through an external executable",()=>fixtu
     send({type:"result",subtype:"success",is_error:false,result:"done"});
   }
 `,claude));
+
+test("canceled background turns release slots while shared model discovery continues",async()=>{
+  const slots=new GenerationSlots();
+  const gate=Promise.withResolvers<Record<string,string>>();
+  let requests=0;
+  const launch={read:()=>({binary:process.execPath}),environment:()=>{requests++;return gate.promise;}};
+  const runtime=new Harnesses(()=>({enableCodex:true,enableClaude:false}),{Codex:launch,Claude:launch});
+  const controller=new AbortController();
+  const {signal}=controller;
+  const turns=Promise.allSettled(Array.from({length:generationLimit},()=>slots.run(signal,{background:true},
+    async()=>runtime.complete({...input,background:true,thinking:"low"},signal))));
+
+  const interactive=slots.run(AbortSignal.timeout(500),{},async()=>"ready");
+  controller.abort();
+  const shared=runtime.catalog("Codex");
+  try {
+    expect(await interactive).toBe("ready");
+    for(const result of await turns) expect(result).toEqual({status:"rejected",reason:signal.reason});
+  } finally {
+    gate.reject(Error("end discovery"));
+    await expect(shared).rejects.toThrow("Codex");
+  }
+  expect(requests).toBe(1);
+});
 
 test("catalog and turn use the configured binary and its environment",async()=>{
   const dir=await mkdtemp(join(tmpdir(),"dahlia-launch-"));

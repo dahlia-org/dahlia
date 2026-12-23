@@ -5,6 +5,17 @@ export const thinkingLevels = ["off","minimal","low","medium","high","xhigh","ma
 export type Thinking = typeof thinkingLevels[number];
 export type ModelChoice = {provider:string; model:string; thinking?:Thinking};
 export type Model = {provider: string; model: string; name?:string; vision?:boolean; levels?:Thinking[]; defaultVisible?:boolean};
+
+// Cancel only this caller's wait. Other turns may share the catalog request.
+export async function waitForModels(signal:AbortSignal,load:()=>Promise<Model[]>):Promise<Model[]> {
+  signal.throwIfAborted();
+  const cancelled=Promise.withResolvers<never>();
+  const cancel=()=>cancelled.reject(signal.reason);
+  signal.addEventListener("abort",cancel,{once:true});
+  try { return await Promise.race([load(),cancelled.promise]); }
+  finally { signal.removeEventListener("abort",cancel); }
+}
+
 export class RuntimeUnavailable extends Error {}
 export class ModelFailure extends Error {}
 export class ModelUnavailable extends ModelFailure {}
