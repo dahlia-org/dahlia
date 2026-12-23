@@ -45,7 +45,7 @@ import { googleCalendars, macCalendars } from "../platform/calendar";
 import { openCalendarApplication } from "../platform/calendar-page";
 import { floatingCaptions } from "../platform/floating-captions";
 import { appleCalendarWriter } from "../platform/calendar-writer";
-import { GoogleAccount } from "../platform/google";
+import { GoogleAccount, googleKeychain } from "../platform/google";
 import { backupRequests } from "./backups";
 import { listenLocal } from "../platform/local-socket";
 import { localMCP } from "./local-mcp";
@@ -117,13 +117,14 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
   syncActivity:()=>activity.sync(meetings.active,store.preferences.read()),
 });
 const nativeHelper = resolve("DahliaNative");
+const profile = process.env.DAHLIA_DEV_SESSION ? process.env.DAHLIA_DEV_PROFILE ?? "" : undefined;
 const {root,store,provider,launch} = withDataDirectory(homedir(), root => {
   const connection=new ProviderConnection(resolve(root,"providers","pi"));
   const launch = piLaunch(piLaunchStore(root), piSecrets(root));
-  const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper),
+  const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
     ()=>changed({kind:"preferences",providerAccounts:true}),connection);
   return {root,store:new Store(root,provider.connectionId),provider,launch};
-});
+}, profile);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
 const webDirectory = resolve(root,"providers/web-access");
 const web = webAccess({
@@ -232,7 +233,7 @@ const notices = new MeetingNotices({
 const activity = new ActivityMonitor(nativeHelper,()=>notices.enqueue({kind:"call",key:"call"}),
   recording=>meetings.stop(recording),()=>notices.clearCall());
 activity.sync(undefined,store.preferences.read());
-const google=new GoogleAccount();
+const google=new GoogleAccount(undefined,undefined,googleKeychain(profile));
 const calendarWriter=appleCalendarWriter(nativeHelper);
 const calendar = new Calendar(store,calendarReader(nativeHelper,()=>store.preferences.read(),()=>google.access("calendar")),
   reminder=>notices.enqueue(reminder),openConference,
@@ -443,7 +444,8 @@ const rpc = BrowserView.defineRPC<API>({
       mcpConfig: async ({client,write,copy})=>{
         await mcpReady;
         if (!mcpClients.includes(client) || typeof write!=="boolean") throw new Error("登録先を選択してください。");
-        const value=registration(client,write,resolve("bun"),["--no-install",resolve("../Resources/dahlia-mcp.ts"),"--workspace-id",store.workspace]);
+        const value=registration(client,write,resolve("bun"),["--no-install",resolve("../Resources/dahlia-mcp.ts"),"--workspace-id",store.workspace,
+          ...profile ? ["--dev-profile",profile] : []]);
         if (copy===true) Utils.clipboardWriteText(value);
         return {registration:value,error:mcpError};
       },

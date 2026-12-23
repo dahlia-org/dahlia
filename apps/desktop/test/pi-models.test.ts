@@ -1,9 +1,16 @@
 import { expect, test } from "bun:test";
+import { modelKeyService } from "../src/platform/pi-secrets";
 import { connectedCatalog } from "../src/platform/pi-models";
 import { readReply } from "../src/platform/pi";
 import { modelError } from "../src/platform/pi-failures";
 import { modelName } from "../src/ui/reasoning";
 import { requestError, setLanguage } from "../src/ui/language";
+
+test("model keys use the same profile services as the native account list",()=>{
+  expect(modelKeyService()).toBe("local.dahlia.electrobun.pi");
+  expect(modelKeyService("0123456789abcdef")).toBe("local.dahlia.electrobun.pi.dev.0123456789abcdef");
+  expect(modelKeyService("fedcba9876543210")).not.toBe(modelKeyService("0123456789abcdef"));
+});
 
 const workspace="fixture.cloud.databricks.com";
 const models=[workspace,"anthropic","openai-codex","amazon-bedrock","openai"].map(provider=>({provider,model:"system.ai.example"}));

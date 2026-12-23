@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { build } from "vite";
 import type { Revision } from "./views";
 
-export async function develop() {
+import { dataFolder } from "../src/storage/directory";
+
+export async function develop(profile: string) {
   const session = mkdtempSync(resolve(".build/dev-"));
   const revision: Revision = { code: 0, styles: [], restart: 0 };
   let changedCode = true;
@@ -27,7 +29,7 @@ export async function develop() {
       publish();
     }, 200);
   }));
-  const views = await build({ mode: "watch", logLevel: "error", clearScreen: false, build: { outDir: `${session}/views`, watch: {} }, plugins: [{
+  const views = await build({ mode: "watch", define: { "import.meta.env.DAHLIA_DATA_FOLDER": JSON.stringify(dataFolder(profile)) }, logLevel: "error", clearScreen: false, build: { outDir: `${session}/views`, watch: {} }, plugins: [{
     name: "dahlia-live-views",
     buildStart() {
       viewsReady = false;
@@ -50,7 +52,7 @@ export async function develop() {
     const starting = revision.restart;
     child = Bun.spawn(["electrobun", "dev"], {
       stdio: ["inherit", "inherit", "inherit"],
-      env: { ...process.env, DAHLIA_DEV_SESSION: session, DAHLIA_DEV_REVISION: JSON.stringify(revision) },
+      env: { ...process.env, DAHLIA_DEV_PROFILE: profile, DAHLIA_DEV_SESSION: session, DAHLIA_DEV_REVISION: JSON.stringify(revision) },
     });
     void child.exited.then(code => {
       child = undefined;

@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
-import { GoogleAccount, type GoogleClient } from "../src/platform/google";
+import { GoogleAccount, googleLocation, type GoogleClient } from "../src/platform/google";
 import { googleCalendars, googleEvents } from "../src/platform/calendar";
+
+test("development Google grants cannot replace another worktree or the packaged account",()=>{
+  expect(googleLocation()).toEqual({service:"Dahlia Bun Google",name:"account"});
+  expect(googleLocation("0123456789abcdef")).not.toEqual(googleLocation());
+  expect(googleLocation("0123456789abcdef")).not.toEqual(googleLocation("fedcba9876543210"));
+});
 
 test("Google sign-in uses PKCE, keeps grants on the same account and expires clients on removal",async()=>{
   let stored:string|null=null, subject="first", partial=false, refreshes=0, revoked=false;

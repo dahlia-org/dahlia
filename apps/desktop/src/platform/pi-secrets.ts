@@ -17,11 +17,15 @@ export type ModelKeys = {
   remove(provider:string):Promise<boolean>;
 };
 
-export function modelKeys(helper:string):ModelKeys {
+export function modelKeyService(profile?:string) {
+  return profile ? `local.dahlia.electrobun.pi.dev.${profile}` : "local.dahlia.electrobun.pi";
+}
+
+export function modelKeys(helper:string,profile?:string):ModelKeys {
   return {
-    ...secrets("local.dahlia.electrobun.pi"),
+    ...secrets(modelKeyService(profile)),
     async accounts() {
-      const child=Bun.spawn([helper,"model-key-accounts"],{stdin:"ignore",stdout:"pipe",stderr:"ignore",signal:AbortSignal.timeout(10_000)});
+      const child=Bun.spawn([helper,"model-key-accounts",...(profile ? [profile] : [])],{stdin:"ignore",stdout:"pipe",stderr:"ignore",signal:AbortSignal.timeout(10_000)});
       const [code,names]=await Promise.all([child.exited,new Response(child.stdout).json()]);
       if (code!==0 || !Array.isArray(names) || names.some(name=>typeof name!=="string")) throw new Error("キーチェーンを確認できません。");
       return names;

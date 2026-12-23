@@ -103,7 +103,7 @@ export function StorageSettings({api,drive,disabled,lock,open,changed}:Props) {
       <p>{translate("接続先ごとのバックアップ用フォルダです。会議の原本はこの Mac に残ります。")}</p>
       <ul>
         <li><div className="storage-row"><HardDrive aria-hidden/><div><strong>{translate("この Mac のみ")}</strong>
-          <code dir="ltr">~/Library/Application Support/Dahlia Bun/Backups</code></div>
+          <code dir="ltr">~/{import.meta.env.DAHLIA_DATA_FOLDER ?? "Library/Application Support/Dahlia Bun"}/Backups</code></div>
           <button type="button" onClick={()=>open("backup")}>{translate("バックアップを開く")}<ArrowRight/></button></div></li>
         <li><div className="storage-row"><Cloud aria-hidden/><div><strong>Google Drive</strong>
           {drive ? <><small>{drive}</small><code>Dahlia Bun / backup</code></> : <small>{translate("接続していません")}</small>}</div>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { dataFolder } from "../src/storage/directory";
 import { Store } from "../src/storage/store";
 import { localMCP } from "../src/main/local-mcp";
 import { canvasImages } from "../src/main/canvas-image";
@@ -386,10 +387,14 @@ test("registration retains spaces and quotes in app paths, and only adds write o
   expect(registration("Claude Code",false,command,[])).not.toContain("--write");
 });
 
-test("stdio proxy exchanges MCP frames on a private socket",async()=>{
+test.each([undefined,"0123456789abcdef"])("stdio proxy uses the private socket for profile %s",async profile=>{
+  const directory=join(home,dataFolder(profile));
+  expect(Buffer.byteLength(directory)).toBeLessThanOrEqual(Buffer.byteLength(root));
+  if (profile) mkdirSync(directory,{mode:0o700,recursive:true});
+
   store.preferences.save({...store.preferences.read(),mcp:"read"});
-  const close=await listenLocal(root,localMCP(store,()=>{}),store.workspace);
-  const child=Bun.spawn([process.env.DAHLIA_TEST_BUN ?? process.execPath,"--no-install",resolve("src/platform/dahlia-mcp.ts"),"--workspace-id",store.workspace],
+  const close=await listenLocal(directory,localMCP(store,()=>{}),store.workspace);
+  const child=Bun.spawn([process.env.DAHLIA_TEST_BUN ?? process.execPath,"--no-install",resolve("src/platform/dahlia-mcp.ts"),"--workspace-id",store.workspace,...profile ? ["--dev-profile",profile] : []],
     {env:{HOME:home},stdin:"pipe",stdout:"pipe",stderr:"inherit"});
   try {
     const uri="skill://dahlia/dahlia-guide/references/recording.md";

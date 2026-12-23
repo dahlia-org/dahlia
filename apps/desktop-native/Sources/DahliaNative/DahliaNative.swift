@@ -17,7 +17,7 @@ enum DahliaNative {
             #endif
             case "agent-view": try AgentPreview.run()
             case "model-key-accounts":
-                try FileHandle.standardOutput.write(JSONEncoder().encode(ModelKeyAccounts.names()))
+                try FileHandle.standardOutput.write(JSONEncoder().encode(ModelKeyAccounts.names(profile: option)))
             case "chat-file":
                 let request = try JSONDecoder().decode(ChatFileRequest.self, from: FileHandle.standardInput.readDataToEndOfFile())
                 try FileHandle.standardOutput.write(JSONEncoder().encode(request.perform()))

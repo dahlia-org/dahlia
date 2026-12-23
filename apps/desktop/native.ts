@@ -1,5 +1,6 @@
 import { $ } from "bun";
-import { copyFileSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const cacheDir = join(import.meta.dir, ".build/native");
@@ -9,9 +10,18 @@ export const nativeHelper = join(cacheDir, media.name);
 export const searchHelper = join(cacheDir, search.name);
 export const fixtureHelper = resolve(import.meta.dir, "../desktop-native/.build/synthetic/debug/DahliaNative");
 
+function readInputs(operation: () => string, retry: boolean) {
+  try {
+    return operation();
+  } catch (error) {
+    if (retry && (error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 function nativeInputs(packageDir: string, vendor: string) {
   const hash = new Bun.CryptoHasher("sha256");
-  hash.update(JSON.stringify([process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
+  hash.update(JSON.stringify(["snapshot-v1", process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
   for (const [directory, pattern] of [[packageDir, "Sources/**/*"], [resolve(packageDir, "../../Vendor"), `${vendor}.xcframework/**/*`]]) {
     const files = new Bun.Glob(pattern).scanSync({ cwd: directory, followSymlinks: true, throwErrorOnBrokenSymlink: true });
     const manifest = ["Package.swift"];
@@ -31,23 +41,85 @@ function signature(inputs: string, path: string) {
   return new Bun.CryptoHasher("sha256").update(inputs).update(readFileSync(path)).digest("hex");
 }
 
-async function prepare({directory, name, vendor}: typeof media) {
+async function buildSnapshot(helper: typeof media, packageDir: string, inputs: string, temporary: string, retry: boolean) {
+  const root = mkdtempSync(join(cacheDir, "build-"));
+  try {
+    const snapshot = join(root, "apps", helper.directory);
+    mkdirSync(snapshot, { recursive: true });
+    const copied = readInputs(() => {
+      // SwiftPM resolves both binary targets in the local Vendor package.
+      for (const file of ["Package.swift", "Package.resolved", "Sources", "Tests",
+        "../../Vendor/Package.swift", "../../Vendor/DahliaAEC3.xcframework", "../../Vendor/DahliaLindera.xcframework"]) {
+        const source = join(packageDir, file);
+        if (existsSync(source)) cpSync(source, join(snapshot, file), { recursive: true, dereference: true });
+      }
+      return nativeInputs(snapshot, helper.vendor);
+    }, retry);
+    if (copied !== inputs) return false;
+    await $`swift build --package-path ${snapshot}`;
+    if (readInputs(() => nativeInputs(packageDir, helper.vendor), retry) !== inputs) return false;
+    copyFileSync(join(snapshot, ".build/debug", helper.name), temporary);
+    return true;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function prepare(helper: typeof media, retry = true): Promise<void> {
+  const {directory, name, vendor} = helper;
   const packageDir = resolve(import.meta.dir, "..", directory);
   const executable = join(cacheDir, name);
-  const inputs = nativeInputs(packageDir, vendor);
+  const inputs = readInputs(() => nativeInputs(packageDir, vendor), retry);
+  if (!inputs) return prepare(helper, false);
   const stamp = Bun.file(`${executable}.inputs`);
-  if (!Bun.argv.includes("--force") && await stamp.exists() && await stamp.text() === signature(inputs, executable)) {
-    console.log(`Reusing ${name}`);
-    return;
-  }
-  await $`swift build --package-path ${packageDir}`;
-  mkdirSync(cacheDir, {recursive:true});
+  const force = Bun.argv.includes("--force");
+  const sharedDir = join(homedir(), "Library/Caches/Dahlia/desktop-native", name);
+  const shared = join(sharedDir, inputs);
   const temporary = `${executable}.${process.pid}`;
-  copyFileSync(join(packageDir, ".build/debug", name), temporary);
-  const built = signature(inputs, temporary);
-  if (!built) throw new Error(`${name} is not executable`);
-  renameSync(temporary, executable);
-  await Bun.write(stamp, built);
+  mkdirSync(cacheDir, { recursive: true });
+
+  const sharedStamp = Bun.file(`${shared}.inputs`);
+  const local = !force && await stamp.exists() ? await stamp.text() : undefined;
+  let built = local && local === signature(inputs, executable) ? local : undefined;
+  if (built) {
+    console.log(`Reusing ${name}`);
+    if (await sharedStamp.exists()) return;
+  } else {
+    if (!force && await sharedStamp.exists()) {
+      try {
+        copyFileSync(shared, temporary);
+        const expected = await sharedStamp.text();
+        if (signature(inputs, temporary) === expected) built = expected;
+      } catch (error) {
+        console.warn(`Cannot restore ${name} from shared cache`, error);
+      }
+    }
+    const restored = !!built;
+    if (!built) {
+      rmSync(temporary, { force: true });
+      if (!await buildSnapshot(helper, packageDir, inputs, temporary, retry)) {
+        if (retry) return prepare(helper, false);
+        throw new Error(`${name} inputs changed during both builds. Retry when edits are finished.`);
+      }
+      built = signature(inputs, temporary);
+      if (!built) throw new Error(`${name} is not executable`);
+    }
+    renameSync(temporary, executable);
+    await Bun.write(stamp, built);
+    if (restored) {
+      console.log(`Reusing ${name} from shared cache`);
+      return;
+    }
+  }
+  try {
+    mkdirSync(sharedDir, { recursive: true });
+    const staging = `${shared}.${process.pid}`;
+    copyFileSync(executable, staging);
+    renameSync(staging, shared);
+    await Bun.write(sharedStamp, built);
+  } catch (error) {
+    console.warn(`Cannot cache ${name} for other worktrees`, error);
+  }
 }
 
 if (import.meta.main) {
