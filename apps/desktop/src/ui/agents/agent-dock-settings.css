@@ -3,9 +3,8 @@
 .agent-panel-settings .editor-fields { padding:0 0 18px; overflow:visible; grid-template-columns:minmax(0,1fr); gap:7px }
 .agent-panel-settings h3 { margin:12px 6px 0; font-size:var(--secondary); font-weight:550; color:var(--sub) }
 .agent-panel-settings .editor-fields > section { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; background:var(--color-muted); padding:12px; border-radius:12px; overflow-wrap:anywhere }
-.agent-panel-settings .agent-identity { grid-template-columns:auto minmax(0,1fr) auto; gap:10px 12px }
-.agent-panel-settings .panel-help { padding:5px; color:var(--sub) }
-.agent-panel-settings .panel-help[aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
+.agent-panel-settings .editor-fields > section:first-child { padding-block:9px 7px }
+.agent-panel-settings .agent-identity { grid-template-columns:auto minmax(0,1fr); gap:7px 12px }
 .agent-panel-settings small[hidden] { display:none }
 .agent-panel-settings .avatar-trigger .agent-avatar { --avatar-size:42px }
 .agent-panel-settings .avatar-choices { grid-template-columns:repeat(5,minmax(0,1fr)) }
@@ -14,8 +13,8 @@
 .agent-panel-settings [data-setting="agent.name"] input { margin:0; font-weight:600; font-size:1rem; border-color:transparent; background:transparent; padding-inline:4px }
 .agent-panel-settings [data-setting="agent.name"] input:is(:hover,:focus) { border-color:var(--line); background:var(--surface) }
 .agent-panel-settings .agent-language,.agent-panel-settings .agent-language-other,.agent-panel-settings .agent-language-hint { grid-column:1/-1 }
-.agent-panel-settings .agent-language { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:9px }
-.agent-panel-settings .agent-language select { width:auto; max-width:58%; margin:0 }
+.agent-panel-settings .agent-language { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:6px }
+.agent-panel-settings .agent-identity .agent-language select { width:auto; max-width:58%; margin:0; padding-block:4px }
 .agent-panel-settings .editor-fields small { line-height:1.5 }
 .agent-panel-settings :is(.worker-routing,.worker-approval) { gap:6px }
 .agent-panel-settings .worker-routing small { padding:0 }
@@ -27,8 +26,15 @@
   .agent-panel-settings .automation-summary { grid-template-columns:auto minmax(0,1fr); row-gap:3px; justify-items:start }
   .agent-panel-settings .automation-summary bdi { grid-column:2; margin:0 }
 }
-.agent-panel-settings .panel-schedules { width:100%; justify-content:start; gap:8px; padding:6px 0; color:inherit }
-.agent-panel-settings .panel-schedules svg:last-child { margin-left:auto }
+.agent-panel-settings .editor-fields > .agent-files { padding-block:0; gap:0 }
+.agent-files > details + details { border-top:1px solid var(--line) }
+.agent-files > details > summary { display:flex; align-items:center; gap:10px; min-height:38px; cursor:pointer; font-weight:500 }
+.agent-files > details > summary::-webkit-details-marker { display:none }
+.agent-files > details > summary svg { width:15px; height:15px; color:var(--sub) }
+.agent-files > details > summary svg:last-child { margin-left:auto }
+.agent-files > details[open] > summary svg:last-child { transform:rotate(90deg) }
+.agent-files > details[open] { padding-bottom:12px }
+.agent-files .memory-options { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
 .agent-panel-settings .agent-instructions { padding:0 }
 .agent-panel-settings .agent-instructions .chat-markdown { max-height:11em; line-height:1.55 }
 .agent-panel-settings .package-actions { border:0; gap:4px; flex-direction:column; align-items:start }
@@ -38,8 +44,8 @@
 .agent-panel-settings .panel-save:focus { outline:2px solid var(--color-ring); outline-offset:-2px; border-radius:8px }
 .panel-save small { color:var(--sub); margin-right:auto; font-size:var(--secondary) }
 .panel-save [role=alert] { width:100%; overflow-wrap:anywhere; max-height:20vh; overflow:auto; color:var(--red) }
-.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label:has(> input[type=checkbox]) { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer }
-.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input[type=checkbox] { appearance:none; flex:none; order:1; width:30px; height:18px; margin:0; padding:2px; border-radius:12px; background:color-mix(in srgb,var(--sub) 40%,transparent); cursor:pointer }
-.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input:checked { background:var(--color-primary) }
-.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input[type=checkbox]::before { content:""; display:block; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0002 }
-.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input:checked::before { transform:translateX(12px) }
+.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label:has(> input[type=checkbox]) { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer }
+.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input[type=checkbox] { appearance:none; flex:none; order:1; width:30px; height:18px; margin:0; padding:2px; border-radius:12px; background:color-mix(in srgb,var(--sub) 40%,transparent); cursor:pointer }
+.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input:checked { background:var(--color-primary) }
+.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input[type=checkbox]::before { content:""; display:block; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0002 }
+.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input:checked::before { transform:translateX(12px) }

@@ -5,7 +5,7 @@ const minimumPage=400;
 export type DockKind="chat" | "agent";
 
 export function dockKind(place:Place,tab:string):DockKind | undefined {
-  if (place.page==="ai") return place.agent && (!place.section || place.section==="chat") ? "agent" : undefined;
+  if (place.page==="ai") return place.agent && (!place.section || place.section==="chat" || place.section==="view" || place.section==="views") ? "agent" : undefined;
   return place.page==="meeting" && tab==="chat" ? undefined : "chat";
 }
 

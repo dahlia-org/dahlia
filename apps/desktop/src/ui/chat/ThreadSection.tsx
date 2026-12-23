@@ -15,7 +15,7 @@ const activityIcons={pending:Clock3,running:LoaderCircle};
 const pageSize=25;
 
 type Props={
-  group:ThreadGroup; rows:Thread[]; selected?:Thread; marked?:Set<string>; disabled:boolean;
+  agentThread?:string; group:ThreadGroup; rows:Thread[]; selected?:Thread; marked?:Set<string>; disabled:boolean;
   hits?:Map<string,ChatHit>; sidebar:boolean; hideEmpty:boolean; drafts?:DraftDirectory; clear:()=>void; openDraft:(thread:string)=>void;
   choose:(row:Thread,visible:Thread[],event:MouseEvent)=>void;
   branch?:(row:Thread)=>ReactNode;
@@ -39,7 +39,7 @@ function DraftOption({row,current,disabled,open}:{row:DraftRow;current:boolean;d
   </div>;
 }
 
-export function ThreadSection({group,rows,selected,marked,disabled,hits,sidebar,hideEmpty,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
+export function ThreadSection({agentThread,group,rows,selected,marked,disabled,hits,sidebar,hideEmpty,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
   const {button,expanded,toggle,onKeyDown}=useThreadDisclosure(group,sidebar,!!hits,clear);
   const [limit,more]=useState(pageSize);
   const start=useNewDraft(openDraft);
@@ -63,15 +63,16 @@ export function ThreadSection({group,rows,selected,marked,disabled,hits,sidebar,
     {expanded && unsent.slice(0,limit).map(row=><DraftOption key={row.thread} row={row} current={row.thread===drafts?.current}
       disabled={disabled} open={openDraft}/>)}
     {expanded && visible.map(row=>{
+      const movable=!row.archived && row.id!==agentThread;
       const active=marked?.has(row.id) ?? false;
       const Icon=active ? CircleCheck : row.activity ? activityIcons[row.activity] : icons[group];
       const name=active && marked && marked.size>1 ? translate("{0} 件を{1}",marked.size,action) : action;
       return <Fragment key={row.id}><div className="thread-option" data-marked={active} data-current={row.id===selected?.id} data-unread={hasUnread(row) || undefined}
-        onContextMenu={event=>{if (!disabled && !row.archived) menu(row,event);}}>
+        onContextMenu={event=>{if (!disabled && movable) menu(row,event);}}>
         <button className="quiet row" data-choice aria-pressed={active} aria-current={row.id===selected?.id}
           aria-description={row.title} disabled={disabled} onClick={event=>choose(row,visible,event)}
           onKeyDown={event=>{
-            if (event.metaKey && event.key==="Enter" && !row.archived && !event.nativeEvent.isComposing) {
+            if (event.metaKey && event.key==="Enter" && movable && !event.nativeEvent.isComposing) {
               event.preventDefault();move(row);
             }
           }}>
@@ -79,7 +80,7 @@ export function ThreadSection({group,rows,selected,marked,disabled,hits,sidebar,
           {row.activity && hasUnread(row) && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
           <ChatLabel title={row.title} hit={hits?.get(row.id)}/><ThreadStatus row={row}/>
         </button>
-        {!row.archived && <button className="quiet thread-place" aria-label={name} disabled={disabled || !!row.activity && !active}
+        {movable && <button className="quiet thread-place" aria-label={name} disabled={disabled || !!row.activity && !active}
           onClick={()=>move(row)}>{settled ? <CornerUpLeft/> : <CheckCheck/>}</button>}
       </div>{branch?.(row)}</Fragment>;
     })}

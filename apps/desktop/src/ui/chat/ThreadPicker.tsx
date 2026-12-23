@@ -11,7 +11,7 @@ import { useChatSearch } from "./useChatSearch";
 
 type Props = Omit<ThreadShelf,"disabled"|"error"> & {api:ChatClient;close:()=>void};
 
-export function ThreadPicker({api,target,threads,selected,open,close,drafts}:Props) {
+export function ThreadPicker({api,target,threads,agentThread,selected,open,close,drafts}:Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query,search] = useState("");
   const [reading,read]=useState<{thread:string;item:DelegationCard}>();
@@ -45,7 +45,7 @@ export function ThreadPicker({api,target,threads,selected,open,close,drafts}:Pro
     </div>
     <div className="thread-results" key={query}>
       {results.error ? <p role="alert">{results.error}</p> : hits && !hits.size && !results.pending && <p role="status">{translate("一致する会話はありません。")}</p>}
-      <ThreadDirectory api={api} target={target} threads={threads} selected={selected} open={choose} disabled={false} hits={hits} drafts={drafts}
+      <ThreadDirectory api={api} target={target} threads={threads} agentThread={agentThread} selected={selected} open={choose} disabled={false} hits={hits} drafts={drafts}
         branch={hits ? undefined : row=>row.hasHelpers && <DelegationBranch api={api} target={target} parent={row} open={item=>read({thread:row.id,item})}/>}/>
       {results.pending ? <p role="status">{translate("検索中…")}</p> : results.more && <button className="quiet thread-more" data-choice onClick={results.next}>{translate("さらに表示")}</button>}
     </div>

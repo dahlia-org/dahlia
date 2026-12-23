@@ -15,7 +15,7 @@ export async function exerciseNavigation(
       const rect=button.getBoundingClientRect();
       const center=rect.left+rect.width/2;
       if (rect.left<edge || rect.right>222 ||
-          rect.top+rect.height/2!==14 || !button.contains(document.elementFromPoint(center,14))) {
+          rect.top+rect.height/2!==26 || !button.contains(document.elementFromPoint(center,26))) {
         throw new Error(`Misplaced navigation button: ${button.ariaLabel}`);
       }
       edge=rect.right;

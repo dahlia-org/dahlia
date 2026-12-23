@@ -7,7 +7,8 @@ type Props=ThreadShelf & {focus:()=>void;reclaim:()=>void};
 
 export function ChatElsewhere({focus,reclaim,...shelf}:Props) {
   useThreadShelf(shelf);
-  const start=useNewChatTarget(shelf.open,shelf.disabled);
+  const agent=shelf.target.scope==="agent";
+  const start=useNewChatTarget(shelf.open,shelf.disabled || agent);
   const draft=shelf.drafts.items.find(row=>row.thread===shelf.drafts.current);
   return <section className="details chat chat-elsewhere">
     <AppWindow aria-hidden="true"/>
@@ -17,6 +18,6 @@ export function ChatElsewhere({focus,reclaim,...shelf}:Props) {
       <button className="primary" onClick={focus}><ArrowUpRight/>{translate("ウィンドウを表示")}</button>
       <button onClick={reclaim}><PanelLeftOpen/>{translate("メインに戻す")}</button>
     </div>
-    <button className="quiet" onClick={start} disabled={shelf.disabled} aria-description={translate("新しい会話 (⇧⌘N)")}><SquarePen/>{translate("新しい会話")}</button>
+    {!agent && <button className="quiet" onClick={start} disabled={shelf.disabled} aria-description={translate("新しい会話 (⇧⌘N)")}><SquarePen/>{translate("新しい会話")}</button>}
   </section>;
 }

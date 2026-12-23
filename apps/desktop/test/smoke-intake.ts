@@ -76,7 +76,7 @@ export async function exerciseIntake(
   const consent='.intake-consent input';
   const retention='.intake-retention input';
   const close=()=>waitFor(()=>!document.querySelector(editor));
-  await click('.agent-tabs button','自動実行');
+  await click('#agent-panel-schedules');
   await click('.intake-heading button','取り込み元を追加');
   if (!withModel) {
     await find('.intake-setup button','コネクタを開く');
@@ -163,13 +163,13 @@ export async function exerciseIntake(
   await click(`${source} button`,'一時停止');
   await find(source,'停止中');
   if (document.querySelector('.intake-retaining')) throw new Error('Paused source still retains details');
-  await click('.agent-tabs button','イベント履歴');
+  await click('#agent-panel-events');
   await click('.event-entry[data-incoming=true] .event-line','日程案への返信が必要です');
   await find('.event-detail .agent-task[data-unread=true]','日程案への返信が必要です');
   await click('.event-detail button','元のメッセージを開く');
   await click('.event-detail button:enabled','見送る');
   await find('.event-detail .agent-task[data-unread=false]','見送り済み');
-  await click('.agent-tabs button','自動実行');
+  await click('#agent-panel-schedules');
   await click(`${source} > .actions > button`,'取り込み元を削除');
   await click(`${source} dialog[open] button`,'取り込み元を削除');
   await waitFor(()=>!document.querySelector(source));

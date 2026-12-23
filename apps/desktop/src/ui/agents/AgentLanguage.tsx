@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { automaticLanguage, outputLanguages } from "../../contract/agent-language";
 import { translate } from "../language";
 
@@ -9,6 +9,12 @@ export function AgentLanguage({value,change,showHelp=true}:Props) {
   const description=useId();
   const [custom,setCustom]=useState(()=>value!==automaticLanguage && !languages.includes(value));
   const [draft,setDraft]=useState(custom ? value : "");
+  useEffect(()=>{
+    if (value===draft && custom) return;
+    const other=value!==automaticLanguage && !languages.includes(value);
+    setCustom(other);
+    if (other) setDraft(value);
+  },[value]);
   const automatic=!custom && value===automaticLanguage;
   return <>
     <label className="agent-language" data-setting="agent.language">{translate("応答言語")}

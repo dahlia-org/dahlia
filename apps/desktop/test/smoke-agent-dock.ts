@@ -18,8 +18,28 @@ export async function exerciseAgentDock(
   const previous=input.value;
   await type(composer,'パネルを開いてもこのまま');
   const split=await find('.workspace-split');
+  async function checkPanelHeader() {
+    const panel=await find('.agent-dock');
+    const toggle=(await find('.dock-toggle[aria-expanded=true]')).getBoundingClientRect();
+    const center=toggle.top+toggle.height/2;
+    const tabs=panel.querySelectorAll<HTMLElement>('.agent-panel-tabs [role=tab]');
+    if (panel.getBoundingClientRect().top!==0 || tabs.length!==4) throw new Error('Missing full-height Agent panel');
+    for (const tab of tabs) {
+      const rect=tab.getBoundingClientRect();
+      const label=tab.querySelector('.truncate');
+      if (!tab.ariaLabel || !tab.querySelector('svg') || !!label!==(tab.ariaSelected==='true') ||
+          rect.right>toggle.left || Math.abs(rect.top+rect.height/2-center)>0.5 ||
+          !tab.contains(document.elementFromPoint(rect.left+rect.width/2,center))) {
+        throw new Error('Misplaced Agent panel tab: '+tab.id);
+      }
+    }
+  }
+  await checkPanelHeader();
   const personalWidth=localStorage.getItem('chat-dock-width');
   const divider=await find('.agent-dock .dock-divider');
+  if (document.querySelector('.agent-tools') || document.querySelector('.agent-pages')?.textContent?.includes('イベント履歴')) {
+    throw new Error('Duplicate Agent panel controls');
+  }
   press(divider,'Home');
   await waitFor(()=>divider.ariaValueNow==='320');
   if (localStorage.getItem('chat-dock-width')!==personalWidth) throw new Error('Shared panel width');
@@ -33,43 +53,58 @@ export async function exerciseAgentDock(
   await cancel();
   press(await find('#agent-panel-tasks'),'ArrowRight');
   await focused('#agent-panel-events[aria-selected=true]');
+  await checkPanelHeader();
   if (document.querySelector('.event-timeline .agent-filters')) throw new Error('Unexpected event filters');
   await click('.agent-dock .event-line','今回のタスク');
   await find('.agent-dock .event-detail','模擬レポート');
-  await find('.agent-tabs .agent-count','1');
-  await click('#agent-panel-settings');
+  await find('#agent-panel-tasks .agent-count','1');
+  press(await find('#agent-panel-events'),'ArrowRight');
+  await focused('#agent-panel-schedules[aria-selected=true]');
+  await find('.automation-status');
+  await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');
-  await find('.agent-dock .agent-instructions h2','確認事項');
+  if (document.querySelector('.agent-files > details[open]')) throw new Error('Agent files should start collapsed');
+  await click('.agent-files > details > summary','Soul');
+  await find('.agent-files > details[open] .agent-instructions h2','確認事項');
   const panel='.agent-panel-settings';
   await find(`${panel} .agent-language-hint[hidden]`);
-  await click(`${panel} .panel-help`);
-  await find(`${panel} .agent-language-hint:not([hidden])`);
-  await click(`${panel} .panel-help`);
+  if (document.querySelector('.panel-help')) throw new Error('Unexpected settings help');
   const approval=await find(`${panel} .worker-approval select`) as HTMLSelectElement;
   const content=await find('.agent-panel-content');
   if (content.scrollWidth>content.clientWidth+1 || document.querySelector(dialog)) throw new Error('Invalid inline settings layout');
   if (approval.value!=='autoReview' || approval.options.length!==3) throw new Error('Unexpected default worker approval');
   for (const mode of ['fullAccess','ask']) {
+    const approval=await find(`${panel} .worker-approval select`) as HTMLSelectElement;
     approval.value=mode;
     approval.dispatchEvent(new Event('change',{bubbles:true}));
-    await find(`.worker-approval[data-approval=${mode}] [role=status]`,mode==='fullAccess'?'外部への送信や削除':'拒否');
+    await waitFor(()=>approval.isConnected && !document.querySelector('.panel-save') &&
+      !!document.querySelector(`.worker-approval[data-approval=${mode}]`));
   }
-  await click(`${panel} .primary:enabled`,'保存');
-  await waitFor(()=>!document.querySelector('.panel-save'));
   const saved=await find(`${panel} .worker-approval[data-approval=ask]`);
   const selectedMode=saved.querySelector('select')?.selectedOptions[0];
   if (selectedMode?.value!=='ask' || selectedMode.label!=='常に確認') throw new Error('Worker approval not refreshed');
   if (saved.scrollWidth>saved.clientWidth+1) throw new Error('Clipped worker approval mode');
   const name=`${panel} input[aria-label="Agent 名"]`;
+  for (const value of ['名前の変更','記録係']) {
+    (await find(name)).focus();
+    await type(name,value);
+    const language=await find(`${panel} .agent-language select`);
+    language.focus();
+    await waitFor(()=>!document.querySelector('.panel-save'));
+    await find('.agent-crumb',value);
+    if (document.activeElement!==language) throw new Error('Agent autosave lost keyboard focus');
+  }
+  (await find(name)).focus();
   await type(name,'保存しない名前');
-  press(await find('#agent-panel-settings'),'ArrowLeft');
-  await focused('.panel-save');
   await click('.panel-save button','キャンセル');
-  if ((await find(name) as HTMLInputElement).value!=='記録係') throw new Error('Name was not restored');
+  await waitFor(()=>document.querySelector<HTMLInputElement>(name)?.value==='記録係');
   await click(`${panel} .editor-remove`);
   await find(`${dialog}[aria-label*="記録係"] input[type=checkbox]:not(:checked)`);
   await cancel();
   for (const key of ['soul','memory']) {
+    if (!document.querySelector(`.agent-files > details[open] [data-setting="agent.${key}"]`)) {
+      await click('.agent-files > details > summary',key==='soul'?'Soul':'Memory');
+    }
     const section=`${panel} [data-setting="agent.${key}"]`;
     await click(`${section} button`,'編集');
     const text=await find(`${section} textarea`) as HTMLTextAreaElement;
@@ -93,6 +128,7 @@ export async function exerciseAgentDock(
   toggle();
   const selected=await focused('.agent-dock[data-overlay] #agent-panel-events');
   await find('.agents[inert]');
+  await checkPanelHeader();
   press(selected,'Escape',{isComposing:true});
   await find('.agent-dock[data-overlay]');
   press(selected,'Escape');
@@ -108,4 +144,13 @@ export async function exerciseAgentDock(
     throw new Error('Agent panel replaced the conversation or its draft');
   }
   await type(composer,previous);
+  toggle();
+  await waitFor(()=>!document.querySelector('.agent-dock'));
+  await find('.agent-crumb .agent-avatar[data-mascot="K2"]');
+  if (document.querySelector('.view-crumb,.agents .thread-bar,aside .thread-create')) throw new Error('Unexpected agent chat controls');
+  press(window,'N',{metaKey:true,shiftKey:true});
+  await click('.agent-heading .agent-settings');
+  await focused('#agent-panel-settings[aria-selected=true]');
+  if (!input.isConnected) throw new Error('Agent conversation replaced');
+  await click('#agent-panel-tasks');
 }
