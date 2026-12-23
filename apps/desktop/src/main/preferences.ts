@@ -31,8 +31,7 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
     if (!selected) throw new Error("モデルを選択してください。");
   }
   for (const [kind,plan] of [["image",imagePlan],["summary",summaryPlan]] as const) {
-    const enableAnalysis = kind==="image" && settings.analyzeCaptures && !previous.analyzeCaptures;
-    const before = enableAnalysis ? {primary:{provider:"",model:""}} : plan(previous), after = plan(settings);
+    const before = plan(previous), after = plan(settings);
     if (!samePlan(before,after) && after.primary.model) {
       catalog ??= await runtime.models();
       validateModelChange(kind,before,after,catalog);
@@ -86,7 +85,7 @@ export function preferenceRequests({
       const settings = validatePreferences(input.preferences);
       const previous = preferences.read();
       const connection=runtime.connectionId;
-      if (settings.analyzeCaptures && input.key!==undefined) throw new Error("API キーを保存してから、画像の自動解析をオンにしてください。");
+      if (settings.analyzeCaptures || settings.summaryImages) throw new Error("画像解析は Mac 上の文字認識のみ利用できます。");
       requireLanguageChanges(previous,settings,speech);
       if (settings.triageHost!==previous.triageHost) throw new Error("事前審査の接続先を確認してください。");
       if (settings.profilePath !== previous.profilePath || (previous.profilePath && previous.profile !== settings.profile)) {
@@ -110,9 +109,6 @@ export function preferenceRequests({
       await validateModels(runtime, previous, settings, input.key !== undefined);
       await validateMeetingAppChanges(previous, settings, meetingApplications);
       requireUnchanged(previous);
-      if (settings.analyzeCaptures && (!connection || runtime.connectionId!==connection)) {
-        throw new Error("設定で画像認識モデルの接続を確認してください。");
-      }
       if (input.key !== undefined) {
         await runtime.credential(settings.provider, input.key==="" ? null : input.key);
         requireUnchanged({...previous,analyzeCaptures:false});
@@ -121,7 +117,7 @@ export function preferenceRequests({
       preferences.save(settings,connection);
       await didSave(previous, settings);
     },
-    models: async ({refresh}) => modelCatalog(await runtime.models(refresh===true),preferences.read().modelVisibility),
+    models: async ({refresh,piOnly}) => modelCatalog(await runtime.models(refresh===true,undefined,piOnly===true),preferences.read().modelVisibility),
     install: () => runtime.install(),
   };
 }

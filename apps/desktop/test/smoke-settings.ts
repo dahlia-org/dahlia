@@ -164,6 +164,7 @@ export async function exerciseSettings(
   open.click();
   await category("プロバイダー");
   if (withModels) {
+    (await find(`${page} .harness-nav button[aria-label="Pi"]`)).click();
     const accounts=`${page} .gateway-accounts`;
     const address=`${accounts} .gateway-add input:enabled`;
     const add=`${accounts} .gateway-add button:enabled`;
@@ -530,7 +531,7 @@ export async function exerciseSettings(
   move("ArrowUp");
   if (document.activeElement !== input) throw new Error("Cannot return to settings search");
   await type(search, "詳細設定");
-  await find(`${page} legend`, "Pi");
+  await find(`${page} .harness-nav button[aria-label="Pi"]`);
   input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true, cancelable:true}));
   await waitFor(() => !!document.activeElement?.matches(page));
   input.focus();

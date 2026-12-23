@@ -115,8 +115,6 @@ export type AssistantRequests = {
   skillVersion:Request<{name:string;revision:number},SkillVersion>;
   saveSkill:Request<SkillDraft & {archived?:boolean}>;
   learn:Request<ChatTarget & {thread?:string;prompt:string;expected?:ChatDestination},SkillDraft>;
-  describeImage:Request<{id:string;shot:string;version:number;provider:string;model:string;fallback?:ModelChoice},string>;
-  stopDescription:Request<{id:string;shot:string}>;
   reviewSummaryImages:Request<{id:string},SummaryImageReview>;
   previewSummaryImage:Request<{id:string;shot:string;revision:string},string>;
   generate: Request<Generation, string>;

@@ -333,27 +333,33 @@ export async function exerciseChat(
     !buttons[3]?.matches('.composer-send') || bar.scrollWidth>bar.clientWidth+1 || bar.clientHeight>44 ||
     !current.innerText.includes('低') || current.innerText.includes('fixture') || current.closest('[title]') || !current.ariaLabel?.includes('fixture / reasoning') ||
     document.querySelector<HTMLElement>('.chat')?.innerText.includes('質問と会話履歴') || bar.innerText.includes('スキルとツール')) throw new Error('Incorrect composer actions or model name');
+  const composer=current.closest("form")!;
+  current.focus();
+  const idleBorder=getComputedStyle(composer).borderColor;
+  const composerField=await find(question);
+  composerField.focus();
+  if (document.activeElement!==composerField) throw new Error("Composer did not receive initial focus");
   current.click();
   const popup='.chat-model-popup:popover-open';
-  const slider=`${popup} .reasoning-slider input[type=range]`;
-  const openModels=()=>click(`${popup} .reasoning-model`,'Claude Opus 5.5');
-  const initial=await find(slider) as HTMLInputElement;
-  if (initial.value!=='1' || initial.max!=='2' || initial.getAttribute('aria-valuetext')!=='低' || document.activeElement!==initial) {
-    throw new Error('Missing default effort or focus');
-  }
-  const center=(element:Element)=>{
-    const rect=element.getBoundingClientRect();
-    return rect.left+rect.width/2;
-  };
-  const panel=await find(popup);
-  if (Math.abs(center(await find(`${popup} .reasoning-model bdi`))-center(panel))>1) throw new Error('Model name off center');
-  await openModels();
+  const effort=`${popup} .chat-reasoning button`;
+  await find(`${effort}[aria-pressed=true]`,'低');
+  const list=await find(`${popup} .chat-model-list`);
+  const pane=await find(`${popup} .chat-reasoning`,'Claude Opus 5.5');
+  if (document.querySelectorAll(effort).length!==3 || pane.getBoundingClientRect().left<list.getBoundingClientRect().right-1 ||
+      document.querySelector(`${popup} input[type=range]`)) throw new Error('Expected model list and supported efforts side by side');
   await find(`${popup} .model-default[aria-pressed=true][aria-description="fixture / reasoning · 低"]`,'デフォルト');
-  const modelHeading=await find(`${popup} .model-back`);
-  if (modelHeading.getBoundingClientRect().top-panel.getBoundingClientRect().top>12) throw new Error('Unexpected model heading margin');
-  await click(`${popup} .model-back`,'モデルを選択');
-  await find(slider);
-  await openModels();
+  if (!list.contains(document.activeElement)) throw new Error("Opening the model picker should focus the model list");
+  if (getComputedStyle(composer).borderColor!==idleBorder) throw new Error("Model picker left the composer highlighted");
+  const stars=`${popup} .harness-tabs button[aria-label="お気に入り"]`;
+  const firstFavorite=(await find(`${popup} .model-option`)).innerText;
+  await click(`${popup} .model-row .model-star`);
+  await click(stars);
+  await find(`${popup} .model-star[aria-pressed=true]`);
+  if (document.querySelectorAll(`${popup} .model-option`).length!==1 ||
+      (await find(`${popup} .model-option`)).innerText!==firstFavorite) throw new Error("Favorite filter");
+  await click(`${popup} .model-star`);
+  await find(`${popup} [role=status]`,"モデルの星");
+  await click(`${popup} .harness-tabs button[aria-label="Pi"]`);
   await click(`${popup} .model-filter`);
   await type(`${popup} input[type=search]`,'fixture Opus 5.5');
   const option=await find(`${popup} .model-option`,'Claude Opus 5.5');
@@ -362,22 +368,15 @@ export async function exerciseChat(
   await find(`${popup} .model-default`);
   await click(`${popup} .model-option[aria-description="test / test"]`);
   await find('.chat-model[data-custom=true]','test');
-  await waitFor(()=>!document.querySelector(popup));
+  await waitFor(()=>!document.querySelector(popup) && current.ariaExpanded==="false");
   current.click();
   await find(`${popup} .model-option[aria-pressed=true]`,'test');
-  await click(`${popup} .model-option`,'Claude Opus 5.5');
-  const effort=await find(`${slider}[aria-valuetext="自動"]`) as HTMLInputElement;
-  await type(slider,'2');
-  await find(`${popup} strong`,'高');
-  if (!current.innerText.includes('自動')) throw new Error('Effort saved during drag');
-  let reverted=false;
-  const changes=new MutationObserver(()=>{reverted ||= effort.getAttribute('aria-valuetext')!=='高';});
-  changes.observe(effort,{attributes:true,attributeFilter:['aria-valuetext']});
-  effort.dispatchEvent(new Event('change',{bubbles:true}));
+  await click(`${popup} .model-option[aria-description="fixture / reasoning"]`,'Claude Opus 5.5');
+  await find('.chat-model[data-custom=true]','Claude Opus 5.5');
+  await find(`${effort}[aria-pressed=true]`,'自動');
+  await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
+  await click(effort,'高');
   await find('.chat-model[data-custom=true]','高');
-  changes.disconnect();
-  if (reverted || document.querySelector(slider)!==effort || effort.value!=='2') throw new Error('Effort reverted during save');
-  navigate('Escape');
   await waitFor(()=>!document.querySelector(popup) && document.activeElement===current);
   await type(question,'再送を確認');
   await click('.composer button.primary:enabled','質問を送信');
@@ -418,7 +417,7 @@ export async function exerciseChat(
   const after = await find(question) as HTMLTextAreaElement;
   if (after.value!=='次の質問の下書き') throw new Error(`Retry lost draft: length ${after.value.length}, remounted ${after!==draft}`);
   await click('.composer .chat-model:enabled');
-  await openModels();
+  await find(`${effort}[aria-pressed=true]`,'高');
   await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
   await click(`${popup} .model-default`,'デフォルト');
   await find('.chat-model[data-custom=false]','低');
@@ -515,7 +514,7 @@ export async function exerciseChat(
   await type(question,'再開後の質問');
   await enter();
   await find('.waiting-text','再開後の質問');
-  await click('.chat-running button','中止');
+  await click('.composer .composer-send:enabled','中止');
   await find('.chat-failure[data-status=cancelled]');
   await click('.chat-queue header button','再開');
   await find('.waiting-error','smoke-not-accepted');

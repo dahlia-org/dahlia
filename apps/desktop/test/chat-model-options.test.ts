@@ -13,7 +13,7 @@ test("the selected chat model stays on the first page without revealing hidden m
   expect(catalog.at(-1)).toBe(option);
 });
 
-test("a chat slider offers automatic and only supported levels in increasing order", () => {
+test("the chat effort list offers automatic and only supported levels in increasing order", () => {
   expect(reasoningSteps(option)).toEqual([undefined,"off","low","max"]);
   expect(reasoningSteps({...option,levels:["high"]})).toEqual([undefined,"high"]);
   expect(reasoningSteps({...option,levels:["off"]})).toEqual([]);

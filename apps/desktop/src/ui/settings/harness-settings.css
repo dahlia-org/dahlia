@@ -1,0 +1,15 @@
+.harness-settings { display:grid; grid-template-columns:52px minmax(0,1fr); border:1px solid var(--line); border-radius:12px; container-type:inline-size }
+.harness-nav { border-right:1px solid var(--line); background:color-mix(in srgb,var(--sub) 4%,transparent); border-radius:12px 0 0 12px }
+.harness-nav button.quiet { display:flex; align-items:center; width:100%; justify-content:center; position:relative; padding:14px 9px; border:0; border-radius:8px; font-weight:500 }
+.harness-nav button[aria-pressed=true] { background:var(--tint) }
+.harness-nav i[data-on] { width:6px; height:6px; border-radius:50%; position:absolute; right:6px; top:9px; background:var(--line) }
+.harness-nav i[data-on=true] { background:var(--color-primary) }
+.harness-body { padding:16px; min-width:0 }
+.harness-body legend .harness-icon { margin-right:8px }
+.harness-body .pi-launch-controls small { max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.harness-body .details { min-width:0 }
+@container (max-width:510px) {
+  .harness-nav button.quiet { flex-direction:column; font-size:var(--secondary) }
+  .harness-nav i[data-on] { display:none }
+  .harness-body { padding:10px }
+}

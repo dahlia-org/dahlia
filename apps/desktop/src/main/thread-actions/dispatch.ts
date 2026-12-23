@@ -1,3 +1,4 @@
+import { queuedConnection } from "../../contract/provider";
 import type { ChatTarget } from "../../contract/assistant";
 import { defaultChatModel } from "../../contract/generation-models";
 import type { AssistantProvider, ModelChoice, Steer } from "../../contract/provider";
@@ -39,7 +40,9 @@ export class ThreadDispatch {
     this.pending=store.threadRuns.pending;
   }
 
-  get connection() { return this.provider.connectionId ?? `${this.session}:${this.provider.accountRevision ?? 0}`; }
+  connection(model:ModelChoice,recipient:ModelChoice) {
+    return queuedConnection(this.provider,this.session,model,recipient);
+  }
 
   selection(thread:string) {
     const link=this.store.assistant.chatLinks([thread])[0];
@@ -56,7 +59,7 @@ export class ThreadDispatch {
 
   private destination(job:ThreadJob) {
     const child=this.selection(job.destination),parent=this.selection(job.parent);
-    if (job.connection!==this.connection || !matches(child.model,job.model) || !matches(parent.model,job.recipient)) {
+    if (job.connection!==this.connection(job.model,job.recipient) || !matches(child.model,job.model) || !matches(parent.model,job.recipient)) {
       throw new Error("Thread destination changed");
     }
     return job.status==="queued" ? child.target : parent.target;

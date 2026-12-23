@@ -4,7 +4,7 @@ import { initialReplyLanguage } from "../../contract/agent-language";
 import { sameModel } from "../../contract/generation-models";
 import { intakeChanged, intakeRestricted, normalizeIntake, sameRegistration, unavailableSource, type IntakeAssignment, type IntakeDraft, type IntakeRequests } from "../../contract/intake";
 import type { Handlers } from "../../contract/request";
-import type { IntakeProvider, ProviderRuntime } from "../../contract/provider";
+import { harnessRevision, type IntakeProvider, type ProviderRuntime } from "../../contract/provider";
 import type { IntakeAttempt } from "../../storage/intake";
 import type { Store } from "../../storage/store";
 import { agentToolPolicy } from "../../storage/worker-tools";
@@ -41,15 +41,15 @@ export class IntakeCoordinator {
   }
 
   private async validate(agent:string,selection:NonNullable<IntakeAssignment["assignment"]>) {
-    const revision=this.provider.accountRevision;
+    const revision=harnessRevision(this.provider,"Pi");
     this.owner(agent);
     if (!await this.connected(selection)) throw new Error(unavailableSource);
     const {destination}=selection;
     if (destination) {
-      const model=(await this.provider.models()).find(model=>sameModel(model,destination));
+      const model=(await this.provider.models(false,destination.provider)).find(model=>sameModel(model,destination));
       if (!model || destination.thinking && !model.levels?.includes(destination.thinking)) throw new Error("取り込みのモデルを確認してください。");
     }
-    if (revision!==this.provider.accountRevision) throw new Error(intakeChanged);
+    if (revision!==harnessRevision(this.provider,"Pi")) throw new Error(intakeChanged);
     this.owner(agent);
   }
 
@@ -100,7 +100,7 @@ export class IntakeCoordinator {
   private verify(run:Active) {
     const {attempt,controller,revision,ownerRevision}=run;
     controller.signal.throwIfAborted();
-    if (this.closing || !this.hooks.available() || revision!==this.provider.accountRevision || !this.intake.current(attempt) ||
+    if (this.closing || !this.hooks.available() || revision!==harnessRevision(this.provider,"Pi") || !this.intake.current(attempt) ||
         this.owner(attempt.source.agent).revision!==ownerRevision) {
       controller.abort();
       throw new Error(intakeChanged);
@@ -126,7 +126,7 @@ export class IntakeCoordinator {
     let added=0;
     try {
       const ownerRevision=this.owner(source.agent).revision;
-      const run=this.active={attempt,controller,revision:this.provider.accountRevision,ownerRevision,display:this.hooks.language?.() ?? "en"};
+      const run=this.active={attempt,controller,revision:harnessRevision(this.provider,"Pi"),ownerRevision,display:this.hooks.language?.() ?? "en"};
       this.hooks.changed(source.agent,false);
       const outcome=await this.collect(run);
       this.verify(run);

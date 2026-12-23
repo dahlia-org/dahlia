@@ -165,6 +165,7 @@ export const assistant = {
   "AI の審査上限を超えています。操作の全文を確認してください。": "This exceeds the AI review limit. Check the full action before deciding.",
   "AI 審査を利用できません。今回の操作を確認してください。": "AI review is unavailable. Please check this action yourself.",
   "会話と承認方法を確認してください。": "Check the conversation and its approval mode.",
+  "外部 MCP には Pi のモデルを選択してください。": "Select a Pi model to use external MCP services.",
   "今回だけ使う外部 MCP": "External MCP for this message",
   "対応するサービスでは資料の参照や更新の購読もできます。回答が終わると購読は停止します。": "Supported services can also read resources and follow updates. Subscriptions stop when the reply ends.",
   "AI 審査モデル": "Auto review model",

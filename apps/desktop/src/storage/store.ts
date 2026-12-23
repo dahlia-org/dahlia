@@ -75,7 +75,10 @@ export class Store {
       this.preferences = new PreferenceStore(this.db, this.workspace);
       this.plugins = new ChatPlugins(this.db);
       this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision());
-      this.preferences.checkImageConnection(connectionId);
+      const settings=this.preferences.read();
+      if (settings.analyzeCaptures || settings.summaryImages) {
+        this.preferences.save({...settings,analyzeCaptures:false,summaryImages:false});
+      }
       this.imageJobs = new ImageJobs(this.db,this.workspace);
       this.imageAnalysis = new ImageAnalysis(this.db,this.imageJobs);
       this.imageJobs.recover();

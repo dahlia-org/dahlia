@@ -1,3 +1,4 @@
+import type { Harness } from "../contract/pi-launch";
 import { copyFile, mkdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { subscriptions, type Subscription } from "../contract/assistant";
@@ -7,12 +8,17 @@ import { isModelFailure, modelError } from "./pi-failures";
 import { connectedCatalog, type PiCatalog } from "./pi-models";
 import type { ModelKeys } from "./pi-secrets";
 import { PiSteering } from "./pi-steering";
+import type { Harnesses } from "./harnesses";
 import { PiVolumes } from "./pi-volumes";
 import { PiReviews } from "./pi-reviews";
-import { ModelFailure, ModelUnavailable, type GenerationScheduler, type IntakeProvider, type Completion, type Delta, type ExternalAccess, type Model, type ProviderRuntime, type ReadObservation, type RegisterSteering, type ToolAccess } from "../contract/provider";
+import { harnessName, RuntimeUnavailable, ModelFailure, ModelUnavailable, type GenerationScheduler, type IntakeProvider, type Completion, type Delta, type ExternalAccess, type Model, type ProviderRuntime, type ReadObservation, type RegisterSteering, type ToolAccess } from "../contract/provider";
 
-type Invocation = Pick<Completion,"tools"|"external"|"beforeSend"|"registerReviewer"> & {delta?:Delta;register?:RegisterSteering};
-type Launch = {registry(): string; environment(): Promise<Record<string, string>>};
+function usesKeychain(provider:string) {
+  return provider!=="openai-codex" && !isGateway(provider);
+}
+
+type Invocation = Pick<Completion,"tools"|"external"|"beforeSend"|"onDispatch"|"registerReviewer"> & {delta?:Delta;register?:RegisterSteering};
+type Launch = {read?():{binary?:string}; registry(): string; environment(): Promise<Record<string, string>>};
 
 export function browserLogin(provider:string, address:string) {
   const url = new URL(address);
@@ -108,6 +114,11 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   readonly volumes=new PiVolumes((input,signal,options)=>this.invoke(input,signal,options),()=>this.accountGuard(),()=>this.installed());
   readonly version = "1.10.0";
   private revision = 0;
+  private revisions={Pi:0,Codex:0,Claude:0};
+  get harnessRevisions() { return this.revisions; }
+  private bump(harness:Harness="Pi") {
+    this.revisions={...this.revisions,[harness]:++this.revision};
+  }
   get connectionId() { return this.login || this.savingCredential ? undefined : this.connection?.id; }
   get accountRevision() { return this.revision; }
   private runtime: string;
@@ -118,7 +129,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   private savingCredential=false;
 
   constructor(private bun:string, private resources:string, root:string, private slots:GenerationScheduler, private launch:Launch, private keys:ModelKeys,
-    private accountChanged:()=>void=()=>{},private connection?:{readonly id:string|undefined;rotate():void}) {
+    private accountChanged:()=>void=()=>{},private connection?:{readonly id:string|undefined;rotate():void},private harnesses?:Harnesses) {
     this.runtime = join(root,"runtime","pi",this.version);
     this.profile = join(root,"providers","pi");
   }
@@ -160,27 +171,42 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     }
   }
 
-  private async invoke(input:object, signal:AbortSignal, {delta,tools,external,register,beforeSend,registerReviewer}:Invocation={}): Promise<unknown> {
-    if (!await this.installed()) throw new ModelUnavailable("設定で Pi をインストールしてください。");
-    await mkdir(this.profile,{recursive:true,mode:0o700});
-    await this.syncWorker();
-    const environment = await this.launch.environment();
+  private async invoke(input:object, signal:AbortSignal, {delta,tools,external,register,beforeSend,onDispatch,registerReviewer}:Invocation={}): Promise<unknown> {
+    if (!await this.installed()) throw new RuntimeUnavailable("設定で Pi をインストールしてください。");
+    let environment;
+    try {
+      await mkdir(this.profile,{recursive:true,mode:0o700});
+      await this.syncWorker();
+      environment=await this.launch.environment();
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof RuntimeUnavailable) throw error;
+      throw new RuntimeUnavailable("Pi の実行設定を確認してください。");
+    }
     signal.throwIfAborted();
     beforeSend?.();
     const reviews:PiReviews|undefined=registerReviewer && new PiReviews(registerReviewer,message=>child.send(message),
       provider=>this.key(provider),()=>{ signal.throwIfAborted(); beforeSend?.(); });
-    const child = Bun.spawn([this.bun,"--no-install",join(this.runtime,"worker.mjs")],{
-      cwd:this.profile, env:{...environment,HOME:this.profile,PI_CODING_AGENT_DIR:this.profile,PATH:"/usr/bin:/bin",
-        PI_OFFLINE:"1",PI_SKIP_VERSION_CHECK:"1",PI_TELEMETRY:"0",
-        DAHLIA_PI_AUTO_REVIEW:reviews && join(this.resources,"pi-auto-review","index.ts")},
-      stdin:new Blob([JSON.stringify({...input,stream:!!delta || !!register,steering:!!register,tools:tools?.definitions,
-        external:external && {host:external.host,service:external.service,registration:external.intake?.registration,server:external.intake?.server,
-          interactiveMcp:!external.intake && external.interactiveMcp===true, pages:!!external.page && !external.intake}})]), stdout:"pipe", stderr:"ignore", signal,
-      ipc:tools || external || register || reviews ? toolBridge(tools,signal,external,reviews,beforeSend) : undefined, serialization:"json",
-    });
+    let child:Bun.Subprocess<Blob,"pipe","ignore">;
+    try {
+      child = Bun.spawn([this.launch.read?.().binary || this.bun,"--no-install",join(this.runtime,"worker.mjs")],{
+        cwd:this.profile, env:{...environment,HOME:this.profile,PI_CODING_AGENT_DIR:this.profile,PATH:"/usr/bin:/bin",
+          PI_OFFLINE:"1",PI_SKIP_VERSION_CHECK:"1",PI_TELEMETRY:"0",
+          DAHLIA_PI_AUTO_REVIEW:reviews && join(this.resources,"pi-auto-review","index.ts")},
+        stdin:new Blob([JSON.stringify({...input,stream:!!delta || !!register,steering:!!register,tools:tools?.definitions,
+          external:external && {host:external.host,service:external.service,registration:external.intake?.registration,server:external.intake?.server,
+            interactiveMcp:!external.intake && external.interactiveMcp===true, pages:!!external.page && !external.intake}})]), stdout:"pipe", stderr:"ignore", signal,
+        ipc:tools || external || register || reviews ? toolBridge(tools,signal,external,reviews,beforeSend) : undefined, serialization:"json",
+      });
+    } catch {
+      reviews?.end();
+      signal.throwIfAborted();
+      throw new RuntimeUnavailable("実行ファイルを確認してください。");
+    }
     const steering=register && new PiSteering(register,message=>child.send(message));
     let completed=false;
     try {
+      try { onDispatch?.(); } catch (error) { child.kill(); throw error; }
       const [code, response] = await Promise.all([child.exited,readReply(child.stdout,delta,steering).catch(()=>{child.kill();})]);
       signal.throwIfAborted();
       if (code !== 0 || response===undefined) throw new Error("Pi の処理に失敗しました。モデル・認証・接続を確認してください。");
@@ -194,13 +220,38 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
       const pending:Promise<PiCatalog> = Promise.all([this.invoke({},AbortSignal.timeout(30_000)),this.keys.accounts().catch(()=>undefined)])
         .then(([items,saved])=>this.catalog===pending ? connectedCatalog(items,saved) : this.listModels());
       this.catalog=pending;
-      void pending.catch(()=>{ if (this.catalog===pending) this.catalog=undefined; });
+      const invalidate=()=>{ if (this.catalog===pending) this.catalog=undefined; };
+      void pending.then(result=>{ if (!result.keyProviders) invalidate(); },invalidate);
     }
     return this.catalog;
   }
 
-  async models(refresh=false) {
-    return (await this.listModels(refresh)).models;
+  launchChanged(harness:Harness) {
+    this.bump(harness);
+    if (harness!=="Pi") { this.harnesses?.invalidate(harness); return; }
+    this.catalog=undefined;
+    this.volumes.invalidate();
+    this.connection?.rotate();
+    this.accountChanged();
+  }
+
+  async models(refresh=false,requiredProvider?:string,piOnly=false) {
+    // A partial catalog is suitable for browsing only.
+    if (requiredProvider) {
+      const required=harnessName({provider:requiredProvider});
+      if (required!=="Pi") {
+        if (!this.harnesses) throw new RuntimeUnavailable("プロバイダーの設定を確認してください。");
+        return this.harnesses.catalog(required,refresh);
+      }
+      if (!await this.installed()) throw new RuntimeUnavailable("設定で Pi をインストールしてください。");
+      const catalog=await this.listModels(refresh);
+      if (!catalog.keyProviders && usesKeychain(requiredProvider)) throw new RuntimeUnavailable("キーチェーンを確認できません。");
+      return catalog.models;
+    }
+    const [other,pi]=await Promise.all([piOnly ? [] : this.harnesses?.models(refresh) ?? [],
+      this.installed().then(installed=>installed ? this.listModels(refresh) : {models:[]}).catch(error=>({error,models:[]}))]);
+    if (!other.length && "error" in pi) throw pi.error;
+    return [...other,...pi.models];
   }
 
   async modelKeyProviders() {
@@ -219,11 +270,11 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     if (this.login || this.savingCredential) throw new Error("別の接続操作が進行中です。");
     this.volumes.invalidate();
     this.connection?.rotate();
-    this.revision++;
+    this.bump();
     const controller=this.login=new AbortController();
     try {
       return await this.invoke(request,AbortSignal.any([controller.signal,AbortSignal.timeout(190_000)]),{delta});
-    } finally { this.login=undefined; this.catalog=undefined; this.revision++; this.accountChanged(); }
+    } finally { this.login=undefined; this.catalog=undefined; this.bump(); this.accountChanged(); }
   }
 
   async signIn(provider:Subscription,open:(url:string)=>void) {
@@ -282,41 +333,41 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     this.volumes.invalidate();
     this.connection?.rotate();
     this.savingCredential=true;
-    this.revision++;
+    this.bump();
     try {
       if (key===null) await this.keys.remove(provider);
       else await this.keys.set(provider,key.trim());
     } catch { throw new Error("キーチェーンを更新できませんでした。"); }
-    finally { this.savingCredential=false; this.catalog=undefined; this.revision++; this.accountChanged(); }
+    finally { this.savingCredential=false; this.catalog=undefined; this.bump(); this.accountChanged(); }
   }
 
   private async key(provider:string) {
-    if (isGateway(provider)) return undefined;
-    const key = provider==="openai-codex" ? undefined : await this.keys.get(provider);
+    if (!usesKeychain(provider)) return undefined;
+    const key = await this.keys.get(provider);
     if (!key && !Object.hasOwn(subscriptions,provider)) throw new ModelUnavailable(`${provider}: 設定でモデルの API キーを登録してください。`);
     return key;
   }
 
-  private accountGuard() {
-    const revision=this.accountRevision;
+  private accountGuard(harness:Harness="Pi") {
+    const revision=this.revisions[harness];
     const checkAccount=()=>{
-      if (this.login || this.savingCredential || revision!==this.accountRevision) throw new Error("接続が変更されました。もう一度実行してください。");
+      if (harness==="Pi" && (this.login || this.savingCredential) || revision!==this.revisions[harness]) throw new Error("接続が変更されました。もう一度実行してください。");
     };
     checkAccount();
     return checkAccount;
   }
 
-  async complete({tools,external,beforeSend,background,onWaiting,registerReviewer,...input}:Completion,signal:AbortSignal,delta?:Delta,register?:RegisterSteering) {
+  async complete({tools,external,beforeSend,onDispatch,background,onWaiting,registerReviewer,...input}:Completion,signal:AbortSignal,delta?:Delta,register?:RegisterSteering) {
     if (external?.intake && !external.intake.registration) throw new Error("接続が変更されました。もう一度実行してください。");
-    const checkAccount=this.accountGuard();
+    const checkAccount=this.accountGuard(harnessName(input));
     const active=AbortSignal.any([signal,AbortSignal.timeout(240_000)]);
     const result=await this.slots.run(active,{background,onWaiting},async()=>{
       checkAccount();
+      const validate=()=>{ checkAccount(); beforeSend?.(); };
+      const reply=this.harnesses?.complete({...input,tools,external,onDispatch,beforeSend:validate},active,delta);
+      if (reply) return reply;
       const key=await this.key(input.provider);
-      return this.invoke({...input,key},active,{delta,tools,external,register,registerReviewer,beforeSend:()=>{
-        checkAccount();
-        beforeSend?.();
-      }});
+      return this.invoke({...input,key},active,{delta,tools,external,register,registerReviewer,onDispatch,beforeSend:validate});
     });
     if (isModelFailure(result)) throw modelError(result);
     if (typeof result!=="string") throw new Error("応答を読み取れません。");

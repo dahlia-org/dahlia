@@ -24,7 +24,7 @@ function describe(id:string,value:SettingValue) {
   if (id==="appearance.textSize") return `${value} pt`;
   if ((id==="agent.language" || id==="summary.reasoningEffort" || id==="agent.unattendedEffort" || id==="agent.intakeEffort") && value==="") return translate("自動");
   if (id==="agent.intakeModel" && value==="") return translate("取り込み元ごとに選択");
-  if ((id==="summary.fallbackModel" || id==="summary.imageFallbackModel") && value==="") return translate("使わない");
+  if (id==="summary.fallbackModel" && value==="") return translate("使わない");
   if (value==="") return id==="summary.model" || id==="agent.unattendedModel" ? translate("チャットの既定モデル") : translate("未設定");
   if (typeof value!=="string") return String(value);
   if (id.startsWith("meetingLinks.")) {
@@ -47,7 +47,7 @@ export function SettingsReview({changes,reason}:Review) {
     <dt>{agent && <bdi>{agent} · </bdi>}{label[language()]}<small>{translate(timing[applies])}</small></dt>
     <dd><bdi aria-label={translate("変更前")}>{describe(id,before)}</bdi><ArrowRight aria-hidden="true"/>
       <bdi aria-label={translate("変更後")}>{describe(id,after)}</bdi></dd>
-    {after && (id==="summary.fallbackModel" || id==="summary.imageFallbackModel") &&
-      <dd className="fallback-notice"><FallbackNotice kind={id==="summary.fallbackModel" ? "summary" : "image"}/></dd>}
+    {after && id==="summary.fallbackModel" &&
+      <dd className="fallback-notice"><FallbackNotice/></dd>}
   </div>)}</dl></>;
 }

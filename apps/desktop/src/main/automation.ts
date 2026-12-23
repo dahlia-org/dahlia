@@ -7,7 +7,7 @@ import type { Calendar } from "./calendar";
 import type { Task, TaskRequests, WorkerSummary } from "../contract/tasks";
 import type { AgentEvent, AgentEventRequests } from "../contract/agent-events";
 import type { ItemRequests } from "../contract/inbox-items";
-import type { AssistantProvider } from "../contract/provider";
+import { harnessName, harnessRevision, type AssistantProvider } from "../contract/provider";
 import type { RecordingJob } from "../contract/media";
 import { readProfile } from "../platform/profile";
 import type { Store } from "../storage/store";
@@ -155,9 +155,12 @@ export class Automation {
     const {assistant,tasks,preferences} = this.store;
     const agent = assistant.agent(task.agent);
     const settings = preferences.read();
-    const revision=this.provider.accountRevision;
+    let connectionChanged=()=>false;
     const prepare = async () => {
       const {provider,model,thinking} = tasks.models.resolve(task,settings);
+      const harness=harnessName({provider});
+      const revision=harnessRevision(this.provider,harness);
+      connectionChanged=()=>harnessRevision(this.provider,harness)!==revision;
       if (!provider || !model) throw new Error("設定でモデルを選択してください。");
       const policy = agentToolPolicy(agent);
       if (!["query_meetings","get_meetings"].every(name => allowsMeetingTool(policy,name,true))) {
@@ -171,7 +174,7 @@ export class Automation {
     const validate = () => {
       signal.throwIfAborted();
       if (!tasks.ready(task)) return false;
-      if (!tasks.reviews.requested(task) || assistant.agent(task.agent).revision !== agent.revision || this.provider.accountRevision!==revision) {
+      if (!tasks.reviews.requested(task) || assistant.agent(task.agent).revision !== agent.revision || connectionChanged()) {
         throw new Error("実行条件が変わりました。再試行してください。");
       }
       if (this.availability()!=="idle") { tasks.defer(task); return false; }
@@ -218,13 +221,13 @@ export class Automation {
     const agent = assistant.agent(task.agent);
     const settings=this.store.preferences.read();
     const {provider,model,thinking}=this.store.tasks.models.resolve(task,settings);
-    const revision=this.provider.accountRevision;
+    const revision=harnessRevision(this.provider,harnessName({provider}));
     if (!provider || !model) throw new Error("設定でモデルを選択してください。");
     const profile=settings.profilePath ? await readProfile(settings.profilePath,signal) : settings.profile;
     const verify=()=>{
       signal.throwIfAborted();
       const current=tasks.models.resolve(task,this.store.preferences.read());
-      if (!tasks.running(task) || assistant.agent(task.agent).revision!==agent.revision || this.provider.accountRevision!==revision ||
+      if (!tasks.running(task) || assistant.agent(task.agent).revision!==agent.revision || harnessRevision(this.provider,harnessName({provider}))!==revision ||
           current.provider!==provider || current.model!==model || current.thinking!==thinking) {
         throw new Error("実行条件が変わりました。再試行してください。");
       }

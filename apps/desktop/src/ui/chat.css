@@ -171,7 +171,7 @@ aside nav:has(> .thread-tail h3 [aria-expanded=false]) { scroll-padding-bottom:c
 .chat .chat-code pre { padding:10px 12px; font-size:.92em; line-height:1.55; white-space:pre; tab-size:4; overscroll-behavior-x:contain }
 .chat article :not(pre) > code { background:color-mix(in srgb,var(--sub) 10%,transparent); padding:1px 4px; border-radius:4px; font-size:.92em }
 .chat form.composer { display:flex; flex-direction:row; align-items:center; gap:8px; flex-wrap:wrap; padding:12px; border:1px solid var(--line); box-shadow:0 4px 14px #14132909; border-radius:16px; font-size:var(--secondary); color:var(--sub); max-height:52vh; overflow:auto; flex:none; container:composer / inline-size }
-.chat form.composer:focus-within { border-color:var(--color-ring); box-shadow:0 0 0 3px var(--tint) }
+.chat form.composer:has(textarea:focus) { border-color:var(--color-ring); box-shadow:0 0 0 3px var(--tint) }
 .chat .composer textarea:focus-visible { outline:none }
 .chat .composer textarea { order:-1; font-size:1rem; padding:4px; border:none; color:var(--color-foreground); min-height:60px; max-height:35vh; resize:none }
 .composer button:not(.primary) { padding:5px 8px; font-size:var(--secondary) }
@@ -194,7 +194,6 @@ aside nav:has(> .thread-tail h3 [aria-expanded=false]) { scroll-padding-bottom:c
 @container composer (max-width:370px) {
   .composer-actions { gap:1px }
   .composer-actions > button.quiet { padding-inline:5px; gap:3px }
-  .composer-actions > .approval-trigger svg:last-child { display:none }
 }
 @container composer (max-width:290px) {
   .composer-actions > .approval-trigger:not([data-approval=fullAccess]) span { display:none }

@@ -6,10 +6,8 @@ import {selectItem,type Selection} from "./list-selection";
 import {date} from "./time";
 import type { Client } from "../contract/api";
 import type { Shot } from "../contract/media";
-import { imagePlan, type GenerationPlan } from "../contract/generation-models";
 import {ImageEditor,type Gallery,type Viewer} from "./images/ImageEditor";
 import { useShotPreview } from "./images/useShotPreview";
-import {ConfirmButton} from "./ConfirmButton";
 
 type Shared = {api:Client; id:string};
 type Picker={selected:boolean; busy:boolean; toggle:(event:MouseEvent)=>void};
@@ -24,32 +22,11 @@ function Picture({api,id,shot,visit,gallery,picker}: Shared & {shot:Shot; visit?
   const [editedExclusion,setExcluded] = useState<boolean>();
   const caption=editedCaption ?? shot.caption ?? "";
   const excluded=editedExclusion ?? !!shot.hidden;
-  const [describing,setDescribing] = useState(false);
-  const recognition = useRef<symbol | null>(null);
-  const [proposal,setProposal] = useState("");
   const changed=caption!==(shot.caption ?? "") || excluded!==!!shot.hidden;
   useEffect(()=>{
     if (!changed) { setCaption(undefined); setExcluded(undefined); }
   },[changed,editedCaption,editedExclusion]);
-  const pending=changed || !!proposal || describing || saving;
-  const [plan,setPlan] = useState<GenerationPlan>();
-  const model = plan?.primary;
-  const fallback = plan?.fallback;
-  useEffect(()=>{
-    if (!expanded) return;
-    let active = true;
-    setPlan(undefined);
-    void api.settings({}).then(({preferences})=>{if (active) setPlan(imagePlan(preferences));}).catch(reason=>{if (active) setError(String(reason));});
-    return ()=>{ active=false; };
-  },[api,expanded]);
-  useEffect(()=>{
-    setProposal(""); setDescribing(false);
-    return ()=>{
-      if (!recognition.current) return;
-      recognition.current=null;
-      void api.stopDescription({id,shot:shot.id}).catch(()=>{});
-    };
-  },[api,id,shot.id,shot.version,shot.hidden,excluded]);
+  const pending=changed || saving;
   useEffect(() => {
     if (!visit || shot.hidden) return;
     setExpanded(true);
@@ -71,19 +48,6 @@ function Picture({api,id,shot,visit,gallery,picker}: Shared & {shot:Shot; visit?
   }}>
     <label>{translate("画像の説明")}<textarea name="caption" placeholder={translate("説明を追加")} value={caption} onChange={event=>setCaption(event.target.value)}/></label>
     <label><input type="checkbox" name="hidden" checked={excluded} onChange={event=>setExcluded(event.target.checked)}/>{translate("要約・書き出しから除外")}</label>
-    {expanded && !excluded && !shot.hidden && !shot.processing?.automatic && (describing ? <button type="button" onClick={()=>void api.stopDescription({id,shot:shot.id}).catch(reason=>setError(String(reason)))}>{translate("画像認識を中止")}</button> : model?.model ?
-      <ConfirmButton label={translate("AI で説明を作成")} disabled={!src} message={fallback ?
-        translate("この画像（保存済みの切り抜きがあればその範囲）を {0} / {1} に送信しますか？ 失敗した場合は {2} / {3} にも一度だけ送ります。",model.provider,model.model,fallback.provider,fallback.model) :
-        translate("この画像（保存済みの切り抜きがあればその範囲）だけを {0} / {1} に送信しますか？", model.provider, model.model)} accept={()=>{
-        setDescribing(true); setError(""); setProposal("");
-        const token=recognition.current=Symbol();
-        void api.describeImage({id,shot:shot.id,version:shot.version,...model,fallback})
-          .then(text=>{ if (recognition.current===token) setProposal(text); })
-          .catch(reason=>{ if (recognition.current===token) setError(String(reason)); })
-          .finally(()=>{ if (recognition.current===token) { recognition.current=null; setDescribing(false); } });
-      }}/> : <small>{translate("設定で画像認識モデルを選択できます。")}</small>)}
-    {proposal && <><p>{proposal}</p><button type="button" onClick={()=>{setCaption(proposal);setProposal("");}}>{translate("説明欄に反映")}</button>
-      <button type="button" onClick={()=>setProposal("")}>{translate("提案を破棄")}</button></>}
     {changed && <div className="actions"><button disabled={saving}>{translate("保存")}</button>
       <button type="button" disabled={saving} onClick={()=>{setCaption(undefined);setExcluded(undefined);setError("");}}>{translate("キャンセル")}</button></div>}
     {error && <p role="alert">{error}</p>}

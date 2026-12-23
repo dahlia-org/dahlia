@@ -55,9 +55,9 @@ In Settings → Recording & transcription → Screenshots, optionally enable mee
 
 ## Screenshot processing
 
-Text recognition runs on this Mac after capture and resumes unfinished work on launch. **Automatically analyze new screenshots** in Settings → Recording & transcription → Vision is off by default and separate from summary images and Live Canvas. When enabled, the camera shows AI. After local recognition, new manual and automatic captures go individually to the selected vision model, cropped as saved or otherwise in full, resized to a maximum long edge of 1280 pixels. Older or restored shots are not sent. Each of up to five attempts can use the explicitly selected fallback once. Changing the connection, API key or model turns off automatic sharing.
+Apple Vision recognizes screenshot text on this Mac and resumes unfinished OCR on launch. AI descriptions are paused. Previous upload settings and pending uploads are cleared at startup. Live Canvas sharing is separate.
 
-In Images (画像), stop an individual job with ×. Turning off the setting cancels pending uploads but cannot recall a sent image. Retry unavailable or interrupted AI analysis explicitly. Expand an image to check the model or remove the AI results while keeping local recognition and manually edited captions. This does not rewrite existing summaries or exports.
+Edit captions manually in Images (画像). You can remove earlier AI results while keeping local recognition and manually edited captions. Existing summaries and exports are unchanged.
 
 ## Editing screenshots
 

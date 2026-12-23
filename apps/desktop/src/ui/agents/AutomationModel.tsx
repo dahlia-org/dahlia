@@ -13,29 +13,30 @@ import "./automation-model.css";
 type Props = {api:Client; draft:ReturnType<typeof useAutomationDraft>; focus?:string};
 
 export function AutomationModels({api,draft,focus}:Props) {
-  const [catalog,receive] = useState<Model[]>();
-  const [attempt,request] = useState(agentModelKind(focus) ? 1 : 0);
-  useEffect(()=>{
-    if (!attempt) return;
-    let cancelled = false;
-    void api.models({}).catch(()=>[]).then(models=>{if (!cancelled) receive(models);});
-    return ()=>{cancelled=true;};
-  },[api,attempt]);
   const {current,failed,reload}=draft;
   if (failed) return <div className="actions" role="alert">{translate("自動実行の設定を読み込めませんでした。")}
     <button type="button" onClick={reload}>{translate("再試行")}</button></div>;
   if (!current) return <small role="status">{translate("読み込み中…")}</small>;
   return <div className="automation-models">{agentModelKinds.map(kind=><ModelPanel key={kind} current={current} draft={draft[kind]}
-    focus={agentModelKind(focus)===kind ? focus : undefined} catalog={catalog} load={()=>request(value=>value || 1)}
-    retry={()=>{receive(undefined);request(value=>value+1);}}/>)}</div>;
+    focus={agentModelKind(focus)===kind ? focus : undefined} api={api}/>)}</div>;
 }
 
-type PanelProps = {current:AgentModelState;draft:Props["draft"][AgentModelKind];focus?:string;catalog?:Model[];load:()=>void;retry:()=>void};
+type PanelProps = {current:AgentModelState;draft:Props["draft"][AgentModelKind];focus?:string;api:Client};
 
-function ModelPanel({current,draft,focus,catalog,load,retry}:PanelProps) {
+function ModelPanel({current,draft,focus,api}:PanelProps) {
   const {kind,edit,conflict,reset,select}=draft;
   const intake=kind==="intake";
   const [expanded,expand] = useState(!!focus);
+  const [catalog,receive] = useState<Model[]>();
+  const [attempt,request] = useState(focus ? 1 : 0);
+  useEffect(()=>{
+    if (!attempt) return;
+    let cancelled = false;
+    void api.models({piOnly:intake}).catch(()=>[]).then(models=>{if (!cancelled) receive(models);});
+    return ()=>{cancelled=true;};
+  },[api,attempt,intake]);
+  const load=()=>request(value=>value || 1);
+  const retry=()=>{receive(undefined);request(value=>value+1);};
   const panel = useRef<HTMLDivElement>(null);
   const revealed = useRef(false);
   useEffect(()=>{
@@ -66,7 +67,7 @@ function ModelPanel({current,draft,focus,catalog,load,retry}:PanelProps) {
               if (!sameModel(model,choice ?? undefined)) select(model ? {provider:model.provider,model:model.model} : null);
             }}/>
         </div>
-        {!catalog.length && <div className="actions"><small>{translate("「プロバイダー」で Pi を準備すると、モデルを選択できます。")}</small>
+        {!catalog.length && <div className="actions"><small>{translate("「プロバイダー」で接続先を設定してください。")}</small>
           <button type="button" className="quiet" onClick={retry}>{translate("再試行")}</button></div>}
         {choice && (levels.length>0 || choice.thinking) && <label data-setting={`agent.${kind}Effort`}>
           {translate("推論強度")}<select value={choice.thinking ?? ""} onChange={event=>select({...choice,thinking:levels.find(level=>level===event.target.value)})}>

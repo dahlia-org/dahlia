@@ -4,7 +4,7 @@ import { piVariableLimit, type PiLaunchChange, type PiVariable } from "../../con
 import { ConfirmButton } from "../ConfirmButton";
 import { translate } from "../language";
 
-type Props = {rows: PiVariable[]; save: (change: PiLaunchChange) => void; close: () => void; clearError: () => void};
+type Props = {harness:string; rows: PiVariable[]; save: (change: PiLaunchChange) => void; close: () => void; clearError: () => void};
 
 function VariableEditor({row, save, cancel}: Pick<Props, "save"> & {row?: PiVariable; cancel: () => void}) {
   const [name, setName] = useState(row?.name ?? "");
@@ -32,7 +32,7 @@ function VariableEditor({row, save, cancel}: Pick<Props, "save"> & {row?: PiVari
   </div>;
 }
 
-export function PiVariables({rows, save, close, clearError}: Props) {
+export function PiVariables({harness,rows, save, close, clearError}: Props) {
   const [editing, edit] = useState<PiVariable | "new">();
   const add = useRef<HTMLButtonElement>(null);
   const editedRow = useRef<HTMLButtonElement>(null);
@@ -46,7 +46,7 @@ export function PiVariables({rows, save, close, clearError}: Props) {
     edit(row);
   }
   return <>
-    <p id="pi-launch-help">{translate("次の起動から、チャットや要約を含むすべての Pi プロセスに渡します。起動や接続を管理する変数は変更できません。")}</p>
+    <p id="pi-launch-help">{translate(harness==="Pi" ? "次の起動から、チャットや要約を含むすべての Pi プロセスに渡します。起動や接続を管理する変数は変更できません。" : "次回の起動から {0} にだけ渡します。",harness)}</p>
     {editing ? <VariableEditor row={editing === "new" ? undefined : editing} save={save} cancel={() => show()}/> : <>
       {!!rows.length && <ul className="pi-variables">{rows.map(row => <li key={row.id}>
         <code dir="ltr">{row.name}</code>

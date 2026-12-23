@@ -50,6 +50,9 @@ export async function exerciseSetup(
   (await find(".welcome .setup-entry", "Resume setup")).click();
   await check("permissions");
   (await find(next)).click();
+  (await find(`${current} .harness-nav button[aria-label="Codex"]`)).click();
+  await find(`${current} legend`, "Codex");
+  (await find(`${current} .harness-nav button[aria-label="Pi"]`)).click();
   await find(`${current} legend`, "Pi");
   await check("providers");
   (await find(next)).click();

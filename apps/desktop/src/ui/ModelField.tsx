@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Search, X } from "lucide-react";
 import { sameModel } from "../contract/generation-models";
 import { modelID, type ModelOption } from "../contract/model-visibility";
-import type { Model, ModelChoice } from "../contract/provider";
+import { HarnessIcon, useHarnessTabs } from "./HarnessTabs";
+import { harnessName, type Model, type ModelChoice } from "../contract/provider";
 import { translate } from "./language";
 import { searchModels } from "./model-search";
 import { modelDisplayName } from "./model-name";
-import { modelName } from "./reasoning";
+import { modelDetail, modelName } from "./reasoning";
 import "./model-field.css";
 
 type Props = {
@@ -21,7 +22,7 @@ export function ModelField(props:Props) {
   const title = value?.model ? modelName(value) : empty;
   return <div className="model-field">
     <button type="button" aria-haspopup="dialog" disabled={disabled || !value?.model && !choices.length} onClick={()=>show(true)}>
-      <span>{label}</span><bdi aria-description={title}>{value?.model ? modelDisplayName(selected ?? value) : empty}</bdi><ChevronsUpDown/>
+      <span>{label}</span>{value && <HarnessIcon name={harnessName(value)}/>}<bdi aria-description={title}>{value?.model ? modelDisplayName(selected ?? value) : empty}</bdi><ChevronsUpDown/>
     </button>
     {value?.model && !selected && <small>{translate("利用不可")}</small>}
     {selected?.hidden && <small>{translate("候補では非表示・選択は維持されます")}</small>}
@@ -54,7 +55,8 @@ export function ModelList({empty,value,choices,choose}:ListProps) {
   const [query,filter] = useState("");
   const [limit,show] = useState(40);
   const available = choices.filter(item=>!item.hidden);
-  const matches = searchModels(available,query);
+  const {tabs,models,star,starred,error}=useHarnessTabs(available,value,()=>update(query));
+  const matches = searchModels(models,query);
   function update(text:string) {
     filter(text);
     show(40);
@@ -74,24 +76,26 @@ export function ModelList({empty,value,choices,choose}:ListProps) {
         if (query.trim() && matches[0]) choose(matches[0]);
       }
       if (event.key!=="ArrowDown" && event.key!=="ArrowUp") return;
-      const rows = Array.from(list.current!.querySelectorAll("button"));
+      const rows = Array.from(list.current!.querySelectorAll<HTMLButtonElement>("button:not(.model-star)"));
       const index = rows.findIndex(row=>row===target);
       event.preventDefault();
       if (event.key==="ArrowDown") rows[Math.min(index+1,rows.length-1)]?.focus();
       else (rows[index-1] ?? search.current)?.focus();
     }}>
+      {tabs}
       <label><Search/><input type="search" ref={search} autoFocus aria-label={translate("モデルを検索")} placeholder={translate("モデル名またはプロバイダーで検索")}
         value={query} onChange={event=>update(event.target.value)}/></label>
       <div ref={list} className="model-results">
-        {empty && !query.trim() && <button type="button" aria-pressed={!value?.model} onClick={()=>choose()}>{empty}{!value?.model && <Check/>}</button>}
+        {error}
+        {!starred && empty && !query.trim() && <button type="button" aria-pressed={!value?.model} onClick={()=>choose()}>{empty}{!value?.model && <Check/>}</button>}
         {matches.slice(0,limit).map(item=>{
           const selected = sameModel(value,item);
           const name=modelDisplayName(item);
-          return <button key={modelID(item)} type="button" aria-description={modelName(item)} aria-pressed={selected} onClick={()=>choose(item)}>
-            <span><bdi>{name}</bdi><small>{name===item.model ? item.provider : modelName(item)}{item.vision && translate(" · 画像対応")}{item.levels?.some(level=>level!=="off") && translate(" · 推論対応")}</small></span>{selected && <Check/>}
-          </button>;
+          return <div key={modelID(item)} className="model-row"><button type="button" aria-description={modelName(item)} aria-pressed={selected} onClick={()=>choose(item)}>
+            <HarnessIcon name={harnessName(item)}/><span><bdi>{name}</bdi><small>{modelDetail(item,name)}{item.vision && translate(" · 画像対応")}{item.levels?.some(level=>level!=="off") && translate(" · 推論対応")}</small></span>{selected && <Check/>}
+          </button>{star(item)}</div>;
         })}
-        {!matches.length && <p>{translate(!available.length ? "「モデル」で表示するモデルを選んでください。" : "一致するモデルがありません。")}</p>}
+        {!matches.length && <p>{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : !available.length ? "「モデル」で表示するモデルを選んでください。" : "一致するモデルがありません。")}</p>}
         {limit<matches.length && <button type="button" onClick={()=>show(limit+40)}>{translate("さらに表示")}</button>}
       </div>
   </div>;

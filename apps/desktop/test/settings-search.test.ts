@@ -31,7 +31,9 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("Databricks アカウントを追加")).toEqual(["providers"]);
   expect(ids("Provider accounts")).toEqual(["providers"]);
   for (const query of ["プラグイン", "npm Git", "Pi prompts", "plugin packages"]) expect(ids(query)).toEqual(["plugins"]);
-  for (const query of ["npm レジストリ", "Pi 環境変数", "Pi registry", "environment variables"]) expect(ids(query)).toEqual(["runtime"]);
+  for (const query of ["npm レジストリ", "Pi registry"]) expect(ids(query)).toEqual(["runtime"]);
+  for (const query of ["Pi 環境変数","environment variables"]) expect(ids(query)).toEqual(["providers","runtime"]);
+  for (const query of ["Claude 環境変数","Codex binary path"]) expect(ids(query)).toEqual(["providers"]);
   expect(ids("会議検知")).toEqual(["general","calendar"]);
   expect(ids("microphone notifications")).toEqual(["general","calendar"]);
   expect(ids("chat file access")).toEqual(["files"]);

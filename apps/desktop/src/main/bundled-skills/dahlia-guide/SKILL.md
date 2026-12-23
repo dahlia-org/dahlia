@@ -1,6 +1,6 @@
 ---
 name: dahlia-guide
-description: Explain Dahlia Bun recording, recovery, summaries, screenshot selection, conversations, settings and local access.
+description: Explain Dahlia Bun recording, recovery, summaries, screenshot OCR, conversations, settings and local access.
 ---
 
 # Help someone use Dahlia Bun

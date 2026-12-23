@@ -59,9 +59,9 @@ export function ProviderSettings({api,settings,disabled,lock,reload}:Props) {
   </>;
 }
 
-export function ChatModelSettings({api,catalog,settings,disabled,update,lock,reload}:Props) {
+export function ChatModelSettings({api,catalog,settings,disabled,update,lock,reload,installed}:Props & {installed:boolean}) {
   return <>
-    <ModelKeys api={api} catalog={catalog} disabled={disabled} lock={lock} reload={reload}/>
+    {installed && <ModelKeys api={api} catalog={catalog} disabled={disabled} lock={lock} reload={reload}/>}
     {!catalog.length && <small>{translate("ログインするか API キーを登録すると、接続先のモデルを選べます。")}</small>}
     <div className="generation-models" data-setting="agents.chatEffort">
       <div data-setting="agents.chatModel"><ModelField label={translate("チャットの既定モデル")} empty={translate("未設定")}

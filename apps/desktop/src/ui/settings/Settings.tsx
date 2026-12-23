@@ -1,3 +1,7 @@
+import type { Harness } from "../../contract/pi-launch";
+import { harnessName } from "../../contract/provider";
+import { HarnessIcon } from "../HarnessTabs";
+import "./harness-settings.css";
 import { requestError, translate } from "../language";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
@@ -45,8 +49,11 @@ type Props = {workspace:string; api:Client; changes:EventTarget; initial:{page:C
 export function Settings({workspace, api, changes, initial, setup, audioBusy, close}: Props) {
   const speech = useSpeechCatalog(api);
   const [guiding, setGuiding] = useState(!!initial.guide);
+  const [providerRevision,syncProvider]=useState(0);
+  const [runtimeRevision,syncRuntime]=useState(0);
+  const [selected,select]=useState<Harness>();
   const [destination,setDestination]=useState(initial);
-  useEffect(()=>setDestination(initial),[initial]);
+  useEffect(()=>{setDestination(initial);select(undefined);},[initial]);
   const [draft, setDraft] = useState<PreferenceDraft>();
   const settings = draft?.value;
   const [version, setVersion] = useState("");
@@ -61,8 +68,9 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [error, setError] = useState("");
   const connecting = providerConnecting || googleConnecting;
 
-  async function reload(refresh=false) {
-    setModels(await api.models({refresh}));
+  const [modelRequest]=useState(latestRequest);
+  function reload(refresh=false) {
+    return modelRequest.run(()=>api.models({refresh}),setModels,reason=>{throw reason;});
   }
 
   async function perform(message: string, task: () => Promise<void>) {
@@ -74,15 +82,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
 
   useEffect(() => {
     const request = latestRequest();
-    let initialLoad = true;
     const refresh = () => request.run(()=>api.settings({}),result=>{
       setDraft(current=>mergePreferences(current,result.preferences));
       setVersion(result.version);
       setInstalled(result.installed);
-      if (initialLoad && result.installed) {
-        void perform(translate("読み込み中…"), () => reload());
-      }
-      initialLoad = false;
     },reason=>setError(String(reason)));
     const stop = observeWorkspace(changes,change=>{
       if (change.kind!=="preferences") return;
@@ -92,6 +95,14 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     void refresh();
     return ()=>{stop();request.cancel();};
   }, [api,changes]);
+
+  useEffect(()=>{
+    if (!draft) return;
+    setModels([]);
+    if (!installed && !draft.base.enableClaude && !draft.base.enableCodex) return;
+    void reload().catch(reason=>setError(requestError(reason)));
+    return modelRequest.cancel;
+  },[api,installed,draft?.base.enableClaude,draft?.base.enableCodex]);
 
   function update(patch: Partial<Preferences>) {
     setDraft(current => current && {...current,value:updateDraft(current.value,patch)});
@@ -143,6 +154,13 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const resolve = draft?.conflicts.length ? (keepEdits:boolean)=>setDraft(current=>current && resolvePreferences(current,keepEdits)) : undefined;
   const dirty = !!draft && JSON.stringify(draft.base) !== JSON.stringify(draft.value);
   const gateway = useGatewaySettings({api,installed,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
+  const focus=destination.focus;
+  const harness=selected ?? (focus==="providers.claude" ? "Claude" : focus==="providers.codex" ? "Codex" :
+    focus?.startsWith("providers.") ? "Pi" : draft?.base.enableCodex ? "Codex" : draft?.base.enableClaude ? "Claude" : installed ? "Pi" : "Codex");
+  const key=harness==="Claude" ? "enableClaude" : "enableCodex";
+  const group=catalog.filter(item=>harnessName(item)===harness);
+  const refreshModels=()=>perform(translate("読み込み中…"),()=>reload(true));
+  const showModels=installed || !!models.length || !!settings?.model;
   const pages = edit && {
     general: <GeneralSettings {...edit}/>,
     workspace: <WorkspaceSettings {...edit}/>,
@@ -158,36 +176,63 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     meetingLinks: <MeetingLinkSettings api={api} {...edit}/>,
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
       onDisconnect={() => {if (edit.settings.backupLocation==="drive") update({backupLocation:"mac"});}}/>,
-    providers: <>
-      {installed && gateway.providers}
-      <fieldset disabled={!!busy} className="details" data-setting="providers.accounts">
-        <legend>AI · Pi {version}</legend>
-        {!installed ? <div className="gateway-install" data-setting="providers.gateway">
-          <small>{translate("チャットや外部 MCP の接続には Pi が必要です。")}</small>
-          <button type="button" onClick={() => perform(translate("インストール中…"), async () => {
-            setModels(await api.install({}));
-            setInstalled(true);
-          })}>{translate("内蔵 Bun で Pi をインストール")}</button>
-        </div> : <ProviderSettings api={api} {...edit} catalog={catalog} reload={reload} disabled={connecting} lock={setProviderConnecting}/>}
-      </fieldset>
-    </>,
+    providers: <div className="harness-settings">
+      <div className="harness-nav" role="group" aria-label={translate("プロバイダー")}>
+        {(["Codex","Claude","Pi"] as const).map(name=><button key={name} type="button" className="quiet"
+          aria-label={name} data-setting={"providers."+name.toLowerCase()} disabled={connecting} aria-pressed={harness===name} onClick={()=>select(name)}>
+          <HarnessIcon name={name}/>
+          <i data-on={name==="Pi" ? installed : edit.settings[name==="Claude" ? "enableClaude" : "enableCodex"]}/>
+        </button>)}
+      </div>
+      <div className="harness-body" key={harness}>
+        <fieldset className="details" disabled={!!pending}>
+          <legend><HarnessIcon name={harness}/>{harness}</legend>
+          {harness!=="Pi" && <>
+            <label className="visibility-option"><span>{translate("{0} を使用",harness)}</span>
+              <input type="checkbox" role="switch" checked={edit.settings[key]} onChange={event=>update({[key]:event.target.checked})}/>
+            </label>
+            <small>{translate("CLI のログインと接続先を使用します。保存後にモデルを選択してください。")}</small>
+          </>}
+          <PiLaunchControls key={providerRevision} api={api} disabled={!!pending} harness={harness} changed={()=>{if (harness==="Pi") syncRuntime(n=>n+1);void refreshModels();}}/>
+          <small>{translate("起動設定は個別に保存され、次回の起動から反映されます。")}</small>
+          {!!group.length && <ModelVisibilitySettings scoped catalog={group} visibility={edit.settings.modelVisibility}
+            disabled={!!pending} update={modelVisibility=>update({modelVisibility})} refresh={refreshModels}/>}
+          {!group.length && harness!=="Pi" && edit.settings[key] && !busy && <small>{translate(draft?.base[key] ?
+            "モデルを取得できません。CLI のインストールとログインを確認してください。" : "設定を保存するとモデルを取得します。")}</small>}
+          {!group.length && <button type="button" onClick={refreshModels}>{translate("モデルを再取得")}</button>}
+        </fieldset>
+        {harness==="Pi" && <>
+          {installed && gateway.providers}
+          <fieldset disabled={!!busy} className="details" data-setting="providers.accounts">
+            <legend>Pi · {version}</legend>
+            {!installed ? <div className="gateway-install" data-setting="providers.gateway">
+              <small>{translate("Pi は任意です。外部 MCP の接続には Pi が必要です。")}</small>
+              <button type="button" onClick={() => perform(translate("インストール中…"), async () => {
+                setModels(await api.install({}));
+                setInstalled(true);
+              })}>{translate("内蔵 Bun で Pi をインストール")}</button>
+            </div> : <ProviderSettings api={api} {...edit} catalog={catalog} reload={reload} disabled={connecting} lock={setProviderConnecting}/>}
+          </fieldset>
+        </>}
+      </div>
+    </div>,
     models: <fieldset className="details" disabled={!!busy}>
       <legend>{translate("モデル")}</legend>
-      {installed ? <>
-        <ChatModelSettings api={api} {...edit} catalog={catalog} reload={reload} disabled={connecting} lock={setProviderConnecting}/>
+      {showModels ? <>
+        <ChatModelSettings installed={installed} api={api} {...edit} catalog={catalog} reload={reload} disabled={connecting} lock={setProviderConnecting}/>
         <ModelVisibilitySettings catalog={catalog} visibility={edit.settings.modelVisibility} disabled={!!pending}
           update={modelVisibility=>update({modelVisibility})} refresh={()=>perform(translate("読み込み中…"),()=>reload(true))}/>
       </> : <button type="button" onClick={()=>setDestination({page:"providers"})}>{translate("プロバイダーを開く")}</button>}
     </fieldset>,
     connectors: <>
       {gateway.connectors}
-      <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.gateway"})}>{translate("プロバイダーを開く")}</button>
+      <button type="button" onClick={()=>{select("Pi");setDestination({page:"providers",focus:"providers.gateway"});}}>{translate("プロバイダーを開く")}</button>
     </>,
     runtime: <>
       <fieldset className="details" disabled={!!busy}>
         <legend>Pi {version}</legend>
-        <small data-setting="agents.managedPi" tabIndex={-1}>{translate(installed ? "内蔵 Bun で管理する Pi を使用中です。" : "Dahlia が管理する Pi は未インストールです。")}</small>
-        <PiLaunchControls api={api} disabled={!!pending}/>
+        <small data-setting="agents.managedPi" tabIndex={-1}>{translate(installed ? "Dahlia が管理する Pi はインストール済みです。" : "Dahlia が管理する Pi は未インストールです。")}</small>
+        <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);void refreshModels();}}/>
       </fieldset>
       <ChatSettings {...edit} catalog={catalog} triage={{accounts,change:changeTriage,connecting}}/>
     </>,
@@ -201,7 +246,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       update={mcp => update({mcp})} disabled={!!busy}/>,
     storage: <StorageSettings api={api} drive={drive} disabled={!!pending} lock={setProviderConnecting}
       changed={key=>{if (key===edit.settings.backupLocation) update({backupLocation:"mac"});}}
-      open={page=>setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined})}/>,
+      open={page=>{if (page==="providers") select("Pi");setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined});}}/>,
     backup: <BackupSettings api={api} location={edit.settings.backupLocation} drive={drive} connecting={connecting}
       disabled={!!busy} select={backupLocation => update({backupLocation})} manage={()=>setDestination({page:"storage"})}/>,
     diagnostics: <DiagnosticSettings api={api}/>,
@@ -215,7 +260,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
         <DisplayLanguage {...edit}/>
         <RecordingInputs api={api} {...edit}/>
         <RecognitionLanguage speech={speech} {...edit}/>
-      </fieldset> : step === "providers" ? <>{pages.providers}{installed && pages.models}</> : pages[step])}
+      </fieldset> : step === "providers" ? <>{pages.providers}{showModels && pages.models}</> : pages[step])}
     </SetupGuide>;
   }
   return <SettingsDialog workspace={workspace} initial={destination} dirty={dirty} close={close} save={()=>save(close)} pending={pending} error={error} resolve={resolve}

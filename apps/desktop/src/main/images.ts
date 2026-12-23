@@ -1,5 +1,5 @@
 import type { Crop, ImageJobAction, ShotRevision } from "../contract/media";
-import { ModelUnavailable } from "../contract/provider";
+import { ModelUnavailable, RuntimeUnavailable } from "../contract/provider";
 import type { Media } from "../platform/media";
 import type { ImageJob } from "../storage/image-jobs";
 import type { Store } from "../storage/store";
@@ -84,7 +84,7 @@ export class Images {
       await this.readyToWrite();
       if (this.closed) return;
       if (!this.valid(job) || cancel.aborted) jobs.discard(job);
-      else jobs.defer(job,error instanceof ModelUnavailable ? "waiting" : "error");
+      else jobs.defer(job,error instanceof ModelUnavailable || error instanceof RuntimeUnavailable ? "waiting" : "error");
     } finally {
       this.active.delete(job.stage);
       if (!this.closed) {

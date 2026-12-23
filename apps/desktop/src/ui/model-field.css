@@ -19,3 +19,5 @@ dialog.model-search { width:min(440px,90vw); max-height:85vh; margin:auto; paddi
 .model-results button[aria-pressed=true] { background:var(--tint); color:var(--color-primary) }
 .model-results button[aria-pressed=true] svg { color:inherit }
 .model-results p { padding:20px 8px; text-align:center; font-size:var(--control) }
+.model-list .model-results button:has(.harness-icon) { display:flex; gap:8px; align-items:center; justify-content:start }
+.model-results .harness-icon + span { flex:1 }

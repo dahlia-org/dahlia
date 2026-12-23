@@ -1,3 +1,4 @@
+import { harnessName, harnessRevision, queuedConnection } from "../contract/provider";
 import { sameChoice } from "../contract/agent-model";
 import { allowsAgentTool } from "../contract/agent-tools";
 import type { DisplayLanguage } from "../contract/appearance";
@@ -49,8 +50,8 @@ export class AgentTurns {
     }
   }
 
-  get greetingConnection() {
-    return this.provider.connectionId ?? `${this.session}:${this.provider.accountRevision ?? 0}`;
+  greetingConnection(model:ModelChoice) {
+    return queuedConnection(this.provider,this.session,model);
   }
 
   greet(id:string) {
@@ -70,7 +71,7 @@ export class AgentTurns {
     const {turns}=this.store.assistant;
     const target={scope:"agent",id} as const;
     if (!turns.takeGreeting(id,thread)) return;
-    const matches=()=>this.greetingConnection===connection && sameModel(request,this.store.preferences.read());
+    const matches=()=>this.greetingConnection(request)===connection && sameModel(request,this.store.preferences.read());
     if (!matches() || !turns.matches({agent:id,thread,last:null},revision)) {
       this.rememberGreetingFailure(thread,"changed");
       this.services.changed({kind:"conversation",target,thread});
@@ -150,7 +151,8 @@ export class AgentTurns {
     const target={id,scope:"agent"} as const;
     const destination=assistant.turns.open(id);
     const {thread}=destination;
-    const account=this.provider.accountRevision;
+    const revision=()=>harnessRevision(this.provider,harnessName(model));
+    const account=revision();
     const display=this.services.language();
     const run=this.runs.begin({...target,thread,operation:"chat"});
     const {controller,runId}=run;
@@ -159,7 +161,7 @@ export class AgentTurns {
       signal.throwIfAborted();
       if (turn.kind==="greeting") turn.validate();
       else if (!this.services.available() || !sameChoice(model,this.model(id,thread))) throw new Error("自動実行の設定が変わりました。");
-      if (account!==this.provider.accountRevision || display!==this.services.language() ||
+      if (account!==revision() || display!==this.services.language() ||
           !assistant.turns.matches(destination,agent.revision)) throw new Error("Agent の設定または会話が変わりました。");
     };
     this.active.set(controller,validate);
