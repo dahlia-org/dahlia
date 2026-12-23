@@ -178,7 +178,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       <ApprovalPicker mode={approval} workerLimit={workerLimit} disabled={inputDisabled} change={changeApproval}/>}
     {learning ? defaultModel && <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
       : <ChatModel api={api} changes={changes} current={defaultModel} custom={choice} disabled={disabled || running || waiting} change={choice=>materials.change({action:"model",choice})}/>}
-    {stop && !prompt.trim() && !attached.length && !hasImages ? <button className="primary composer-send" type="button" disabled={stopping}
+    {stop && (inputDisabled || (!prompt.trim() && !attached.length && !hasImages)) ? <button className="primary composer-send" type="button" disabled={stopping}
         onClick={()=>{setStopping(true);void stop().finally(()=>setStopping(false));}}><Square aria-hidden fill="currentColor"/><span>{translate("中止")}</span></button>
       : !destination ? <button className="primary" disabled={disabled || !configure}><SlidersHorizontal/>{translate("AI を設定")}</button>
       : responding || waiting ? <button className="primary composer-send" type="button" disabled={blocked} data-mode={steer ? "steer" : "queue"}
