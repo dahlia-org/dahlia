@@ -166,7 +166,7 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quic
           <SquarePen/>{translate("新しいミーティング")}<kbd>⌘N</kbd>
         </button>
         <button className="icon quick-record" onClick={quickRecord} disabled={!quickRecord} aria-label={translate("クイック録音")}
-          aria-description={translate("クイック録音 (⇧⌘R)")}><Zap/></button>
+          aria-description={translate("新しいミーティングで録音を始める")}><Zap/></button>
       </div>}
       {tab==="home" && state && <HomeSidebar api={api} state={state} select={select} agentPlace={agentPlace} visitAgent={visitAgent}/>}
       {showChats && <ChatResults results={chats} open={openChat} selected={selectedChat}/>}

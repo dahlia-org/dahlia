@@ -27,7 +27,7 @@ export async function exerciseNavigation(
   const sideTabs=await find('aside [role=tablist]');
   const meetings=await find('#sidebar-meetings[aria-selected=true]','ミーティング');
   const settings=await find('aside .sidebar-footer [aria-label="設定"]');
-  await find('aside .new-meeting .quick-record:enabled[aria-label="クイック録音"]');
+  await find('aside .new-meeting .quick-record:enabled[aria-label="クイック録音"][aria-description="新しいミーティングで録音を始める"]');
   if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording left in the workspace bar');
   if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
   if (sideTabs.querySelectorAll('[role=tab]').length!==4 || sideTabs.querySelectorAll('span').length!==1 ||
@@ -134,6 +134,7 @@ export async function exerciseNavigation(
   await find('.welcome h2', 'ミーティングを始める');
   (await find('#sidebar-meetings')).click();
   (await find("button.new")).click();
+  await find('aside .quick-record[aria-description="新しいミーティングで録音を始める"]');
   const failSave=(saveFailure:number)=>trace({step:`save failure ${saveFailure}`,saveFailure});
   await failSave(1);
   await type("input.meeting-title", "保存の再試行");

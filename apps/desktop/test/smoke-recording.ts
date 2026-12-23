@@ -185,6 +185,7 @@ export async function exerciseInputRecovery(
   edit.value=corrected;
   (await find('#sidebar-meetings')).click();
   (await find('aside .quick-record:enabled')).click();
+  await find('[role=alert]','編集内容を保存またはキャンセルしてから録音を開始してください。');
   await waitFor(()=>document.activeElement===edit);
   if (!edit.isConnected || edit.value!==corrected || document.querySelector('.recording-dock #action.stop')) {
     throw new Error('Quick recording discarded an unsaved correction');
