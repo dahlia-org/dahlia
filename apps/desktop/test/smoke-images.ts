@@ -3,36 +3,12 @@ export async function exerciseCaptureAnalysis(
   waitFor:(check:()=>boolean,timeoutMs?:number)=>Promise<void>,
 ) {
   const trace=(window as Window & {smokeTrace?:(input:{step:string;captureAnalysis:true})=>Promise<void>}).smokeTrace!;
-  const toggle=async(enabled:boolean)=>{
-    (await find('button[aria-label="設定"]')).click();
-    (await find('.settings-pages nav button','録音と文字起こし')).click();
-    (await find('.settings-details button[data-page=vision]')).click();
-    const checkbox=await find('.settings-pages input[name=analyzeCaptures]:enabled') as HTMLInputElement;
-    if (checkbox.checked===enabled) throw new Error('Unexpected automatic analysis setting');
-    checkbox.click();
-    if (enabled) {
-      const destination=await find('.capture-destination','test / test');
-      if (destination.scrollWidth>destination.clientWidth+1) throw new Error('Clipped screenshot destination');
-    }
-    (await find('.settings-actions button:enabled','設定を保存')).click();
-    await waitFor(()=>!document.querySelector('.settings-dialog[open]') && !!document.querySelector('#capture span')===enabled);
-  };
-  await toggle(true);
   await trace({step:'capture-analysis',captureAnalysis:true});
   const tile='.picture:first-child';
-  (await find(`${tile} .shot-caption`,'自動解析の例')).click();
-  const status=await find(`${tile} .image-status[data-complete]`,'test / test');
-  if (status.scrollWidth>status.clientWidth+1) throw new Error('Screenshot controls overflow');
-  const ocr=()=>document.querySelector<HTMLTextAreaElement>(`${tile} .shot-ocr textarea`)?.value;
-  await waitFor(()=>!!ocr()?.includes('検証用追加文字'));
-  for (const label of ['キャンセル','AI の結果を削除']) {
-    (await find(`${tile} .image-status > button:enabled`,'AI の結果を削除')).click();
-    (await find(`${tile} dialog[open] button`,label)).click();
-    await waitFor(()=>!document.querySelector(`${tile} dialog[open]`));
-  }
-  await waitFor(()=>!document.querySelector(`${tile} .image-status`) && !ocr()?.includes('検証用追加文字') &&
-    document.querySelector<HTMLTextAreaElement>(`${tile} textarea[name=caption]`)?.value==='');
-  await toggle(false);
+  (await find(`${tile} .shot-caption`,'説明を追加')).click();
+  await waitFor(()=>!!document.querySelector<HTMLTextAreaElement>(`${tile} .shot-ocr textarea`)?.value.includes("DAHLIA"));
+  if (document.querySelector(tile)?.textContent?.includes("AI で説明を作成") ||
+      document.querySelector<HTMLTextAreaElement>(`${tile} textarea[name=caption]`)?.value!=="") throw new Error("Unexpected screenshot caption");
 }
 
 export async function exerciseImageEditor(

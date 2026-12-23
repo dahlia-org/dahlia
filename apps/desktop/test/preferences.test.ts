@@ -75,8 +75,8 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
     runtime: {
       get connectionId() {return access.connection;},
       version: "fixture", installed: async () => true, install: async () => [],
-      models: async refresh => {
-        calls.push(refresh ? "refresh" : "models");
+      models: async (refresh,_,piOnly) => {
+        calls.push(piOnly ? "pi" : refresh ? "refresh" : "models");
         return [{provider:"fixture", model:"text",levels:["low","high"]}, {provider:"fixture", model:"image", vision:true}];
       },
       credential: async () => {
@@ -131,6 +131,8 @@ test("visibility projects across windows and reloads without rewriting saved des
   expect(calls).toEqual(["saved"]);
   expect((await api.models({refresh:true})).map(item=>item.hidden)).toEqual([true,true]);
   expect(calls).toEqual(["saved","refresh"]);
+  await api.models({piOnly:true});
+  expect(calls.at(-1)).toBe("pi");
   await expect(api.configure({preferences:previous,baseline:previous})).rejects.toThrow("設定が変更");
   const draft=mergePreferences({base:previous,value:preferences,conflicts:[]},{...previous,modelVisibility:{"fixture/text":false}});
   expect(draft.conflicts).toEqual(["modelVisibility"]);
@@ -222,21 +224,14 @@ test("live preferences merge independent edits, preserve unresolved conflicts an
   expect(mergePreferences(merged,{...incoming,textSize:17}).conflicts).toEqual([]);
 });
 
-test("automatic screenshots require a stable connection and a fresh vision check, independent of summaries",async()=>{
-  const {api,access,calls}=fixture();
-  const base={...store.preferences.read(),imageProvider:"fixture",imageModel:"image",summaryImages:true};
-  store.preferences.save(base);
-  const requested={...base,analyzeCaptures:true};
-  const saving=api.configure({preferences:requested,baseline:base});
-  access.connection="second";
-  await expect(saving).rejects.toThrow("接続");
-  expect(store.preferences.read().analyzeCaptures).toBe(false);
-  await api.configure({preferences:requested,baseline:base});
-  expect(calls).toEqual(["models","models","saved"]);
-  await expect(api.configure({preferences:requested,key:"test"})).rejects.toThrow("API キー");
-  await api.configure({preferences:{...base,provider:"fixture",model:"text"},key:"test"});
-  expect(store.preferences.read()).toMatchObject({summaryImages:true,analyzeCaptures:false});
-  expect(calls.slice(3)).toEqual(["models","credential","saved"]);
+test("old clients cannot enable screenshot uploads for capture or summary",async()=>{
+  const {api,calls}=fixture();
+  const base={...store.preferences.read(),imageProvider:"fixture",imageModel:"image"};
+  for (const field of ["analyzeCaptures","summaryImages"]) {
+    await expect(api.configure({preferences:{...base,[field]:true}})).rejects.toThrow("文字認識");
+  }
+  expect(store.preferences.read()).toMatchObject({summaryImages:false,analyzeCaptures:false});
+  expect(calls).toEqual([]);
 });
 
 test("a sharing choice cannot silently transfer to a different image model", () => {

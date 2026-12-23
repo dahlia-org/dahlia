@@ -2,7 +2,7 @@ import type { RecordingJob } from "../contract/media";
 import { canvasSource, exampleCanvas } from "../contract/canvas";
 import { saveCanvas, validateBoard } from "./canvas-board";
 import type { Media } from "../platform/media";
-import type { AssistantProvider, Model } from "../contract/provider";
+import { harnessName, harnessRevision, type AssistantProvider, type Model } from "../contract/provider";
 import type { LiveLine, LiveShot } from "../storage/live-transcript";
 import type { Store } from "../storage/store";
 import type { MeetingErrors } from "./meeting-errors";
@@ -94,7 +94,7 @@ export class LiveCanvas {
     job.canvasThread=thread;
     this.errors.clear(id, "liveCanvas");
     this.threads.set(id,thread);
-    this.sessions.set(id,{job,thread,provider,model,progress,line:progress.line,shot,failures:0,accountRevision:this.provider.accountRevision});
+    this.sessions.set(id,{job,thread,provider,model,progress,line:progress.line,shot,failures:0,accountRevision:harnessRevision(this.provider,harnessName({provider}))});
   }
 
   disable(id:string) {
@@ -130,7 +130,7 @@ export class LiveCanvas {
     const settings=this.store.preferences.read();
     for (const [id,session] of this.sessions) {
       if (disabled || session.model!==settings.imageModel || session.provider!==settings.imageProvider ||
-          session.accountRevision!==this.provider.accountRevision) {
+          session.accountRevision!==harnessRevision(this.provider,harnessName(session))) {
         this.disable(id);
         this.changed(id);
       }
@@ -147,6 +147,11 @@ export class LiveCanvas {
 
   private next(session:Delivery) {
     const {frozen,job:{recording}}=session;
+    // A delivery may have finished after this session resumed or froze.
+    if (session.line<session.progress.line) {
+      session.line=session.progress.line;
+      if (frozen) frozen.lines=frozen.lines.filter(line=>line.position>session.line);
+    }
     const lines=frozen ? frozen.lines.splice(0,300) : this.store.live.lines(recording,session.line,300);
     const shots=frozen ? frozen.shots.splice(0,4) : this.store.live.shots(recording,session.shot,4);
     if (!frozen && !lines.length && !shots.length) return;
@@ -210,17 +215,18 @@ export class LiveCanvas {
             this.store.documents.current({id,kind:"canvas"})!==page.current) {
           throw new Error("会議または Canvas が変更されました。もう一度実行してください。");
         }
+      };
+      const onDispatch=()=>{
         if (!batch.announced) {
           const notice=[batch.lines.length && `発話 ${batch.lines.length} 件を受け取りました`,images.length && `スクリーンショット ${images.length} 枚を受け取りました`,batch.last && "録音を終了しました"];
           this.store.assistant.append({id},thread,"user",notice.filter(Boolean).join("。"));
-          session.progress.line=session.line;
           batch.announced=true;
         }
         run.sent=true;
         this.changed(id);
       };
       this.changed(id);
-      const result=await this.provider.complete({...input,beforeSend,background:true},signal);
+      const result=await this.provider.complete({...input,beforeSend,onDispatch,background:true},signal);
       signal.throwIfAborted();
       this.requireAvailable(id);
       const {message,body}=canvasReply(result,batch.last,update);
@@ -237,6 +243,7 @@ export class LiveCanvas {
         return;
       }
     }
+    session.progress.line=session.line;
     session.failures=0;
     session.pending=undefined;
     if (batch.last && this.sessions.get(id)===session) this.disable(id);

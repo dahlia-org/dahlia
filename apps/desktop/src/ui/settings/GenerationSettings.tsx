@@ -1,3 +1,4 @@
+import { harnessName } from "../../contract/provider";
 import { translate } from "../language";
 import { Info } from "lucide-react";
 import type { Gateway } from "../../contract/gateway";
@@ -26,19 +27,19 @@ function ModelGroup({settings,update,catalog,kind}:ModelProps & {kind:Generation
   const defaultName = settings.model ? `${translate("チャットと同じ")} · ${settings.provider} / ${settings.model}` : translate("チャットと同じ");
   return <div className="generation-models">
     <div data-setting={image ? "summary.imageModel" : "summary.model"}>
-      <ModelField label={image ? translate("画像認識モデル") : translate("要約モデル")} choices={choices}
+      <ModelField label={image ? translate("ライブ Canvas のモデル") : translate("要約モデル")} choices={choices}
         empty={image ? translate("オフ") : defaultName} value={settings[`${kind}Model`] ? primary : undefined}
         onChange={item=>update({[`${kind}Provider`]:item?.provider ?? "",[`${kind}Model`]:item?.model ?? ""})}/>
     </div>
     {!image && <ReasoningField setting="summary.reasoningEffort" levels={levels} value={settings.summaryThinking}
       change={level=>update({summaryThinking:level ?? ""})}/>}
-    <div data-setting={image ? "summary.imageFallbackModel" : "summary.fallbackModel"}>
-      <ModelField label={image ? translate("画像認識の代替モデル") : translate("要約の代替モデル")} value={fallback} choices={alternatives}
+    {!image && <div data-setting="summary.fallbackModel">
+      <ModelField label={translate("要約の代替モデル")} value={fallback} choices={alternatives}
         disabled={!primary.model} empty={translate("使わない")} onChange={item=>update({
           [`${kind}FallbackProvider`]:item?.provider ?? "",[`${kind}FallbackModel`]:item?.model ?? "",
         })}/>
-    </div>
-    {fallback && <FallbackNotice kind={kind}/>}
+    </div>}
+    {!image && fallback && <FallbackNotice/>}
   </div>;
 }
 
@@ -67,7 +68,7 @@ export function ChatSettings(props: ModelProps & {triage:TriageOptions}) {
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("チャット")}</legend>
     <div data-setting="agents.autoReviewModel">
-      <ModelField label={translate("AI 審査モデル")} empty={translate("チャットと同じ")} choices={props.catalog}
+      <ModelField label={translate("AI 審査モデル")} empty={translate("チャットと同じ")} choices={props.catalog.filter(item=>harnessName(item)==="Pi")}
         value={settings.reviewModel ? {provider:settings.reviewProvider,model:settings.reviewModel} : undefined}
         onChange={item=>update({reviewProvider:item?.provider ?? "",reviewModel:item?.model ?? ""})}/>
       <small>{translate("通常の AI 審査では、履歴と操作内容をこのモデルに追加送信します。利用できない場合は手動で確認します。")}</small>
@@ -93,7 +94,7 @@ export function SummarySettings(props:ModelProps) {
   const {settings,update,disabled}=props;
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("要約")}</legend>
-    {!props.catalog.length && <small>{translate("「プロバイダー」で Pi を準備すると、モデルを選択できます。")}</small>}
+    {!props.catalog.length && <small>{translate("「プロバイダー」で接続先を設定してください。")}</small>}
     <ModelGroup {...props} kind="summary"/>
     <DefaultSummaryStyle value={settings.detail} change={detail => update({detail})}/>
     <div>
@@ -109,19 +110,8 @@ export function VisionSettings(props:ModelProps) {
   const {settings,update,disabled}=props;
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("画像認識")}</legend>
+    <small>{translate("スクリーンショットはこの Mac 上で Apple Vision を使って文字認識します。AI による説明の生成は停止中です。")}</small>
     <ModelGroup {...props} kind="image"/>
-    <div className="capture-consent" data-setting="meetings.analyzeCaptures">
-      <label><input type="checkbox" name="analyzeCaptures" disabled={!settings.imageModel} checked={settings.analyzeCaptures}
-        onChange={event=>update({analyzeCaptures:event.target.checked})}/>{translate("撮影後に画像を自動解析")}</label>
-      <small>{translate("Mac での文字認識は常に行います。オンにすると、保存後に新しく撮影した画像だけを自動送信し、説明と追加の文字を検索に使います。")}</small>
-      {settings.analyzeCaptures && <div className="capture-destination">
-        <strong>{settings.imageProvider} / {settings.imageModel}</strong>
-        {settings.imageFallbackModel && <span>{translate("代替：{0} / {1}",settings.imageFallbackProvider,settings.imageFallbackModel)}</span>}
-        <small>{translate("手動・自動撮影の両方が対象です。切り抜きがない場合は画像全体を送ります。失敗時は最大 5 回まで試行します。オフにすると待機中の送信も停止します。")}</small>
-      </div>}
-    </div>
-    <label data-setting="summary.imageAnalysis"><input type="checkbox" disabled={!settings.imageModel} checked={settings.summaryImages} onChange={event => update({summaryImages: event.target.checked})}/>{translate("要約生成時に画像を解析する")}</label>
-    <small>{translate("非表示と説明済みを除き、切り抜き後の画像を最大 8 枚、画像認識モデルに送ります。個別の要約では送信前に画像を選べます。自動・一括要約は確認せず送信します。要約モデルには説明だけを渡します。")}</small>
     <label data-setting="meetings.liveCanvas"><input type="checkbox" disabled={!settings.imageModel} checked={settings.liveCanvas} onChange={event => update({liveCanvas: event.target.checked})}/>{translate("次回から録音開始時にライブ Canvas を開始")}</label>
     <small>{translate("初版を保存し、確定発話・撮影画像・現在の Canvas を画像認識モデルに自動送信します。録音中でも送信を停止できます。")}</small>
   </fieldset>;

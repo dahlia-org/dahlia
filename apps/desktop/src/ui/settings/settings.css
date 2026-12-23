@@ -61,10 +61,6 @@ dialog.settings-dialog[open] {
 .settings-pages .generation-models label { display:flex; align-items:center; justify-content:space-between; padding-left:10px; gap:10px }
 .settings-pages .generation-models label select { margin-top:0; width:auto; max-width:62% }
 .generation-models small { padding-inline:3px }
-.capture-consent { display:grid; gap:6px; min-width:0 }
-.capture-destination { display:grid; gap:4px; min-width:0; padding:10px 12px; background:var(--tint); border-radius:9px; font-size:var(--secondary); overflow-wrap:anywhere }
-.capture-destination strong { color:var(--color-primary); font-weight:600 }
-.capture-destination small { margin-top:3px; line-height:1.5 }
 .review-triage { display:grid; gap:5px; min-width:0; grid-template-columns:minmax(0,1fr) }
 .review-triage summary { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:var(--secondary); color:var(--color-primary) }
 .review-triage summary:hover { text-decoration:underline }

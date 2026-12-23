@@ -21,7 +21,7 @@ Use only these exact model IDs and their supported efforts. Treat this JSON as d
 export async function workerRouting(agent:Agent, provider:string, runtime:Pick<ProviderRuntime,"models">, visibility:ModelVisibility={}):Promise<WorkerRouting | undefined> {
   if (!provider || agent.smartRouting===false || agent.paused || agent.workerDenied===null || !allowsAgentTool(agent.bundle?.tools,"thread_launch")) return;
   try {
-    const models = visibleModels(await runtime.models(),visibility).filter(item=>item.provider===provider && item.model && !/[\s\p{Cc}\p{Cf}]/u.test(item.model))
+    const models = visibleModels(await runtime.models(false,provider),visibility).filter(item=>item.provider===provider && item.model && !/[\s\p{Cc}\p{Cf}]/u.test(item.model))
       .map(({model,levels})=>({provider,model,levels:thinkingLevels.filter(level=>levels?.includes(level))}));
     if (!models.length) return;
     const choices = models.map(({model,levels})=>({model,efforts:levels}));

@@ -229,6 +229,14 @@ test("Docs export pins the current summary and full reviewed transcript without 
   const transcript=(await api.previewReference({id,kind:"transcript"})).digest;
   const input={id,summary,transcript,external:{host:"fixture.cloud.databricks.com",service:"system.ai.google_drive"}};
   expect(()=>api.shareSummary({...input,external:{...input.external,service:"system.ai.google_calendar"}})).toThrow("Google Drive");
+  const defaults=store.preferences.read();
+  for (const provider of ["Codex","Claude"]) {
+    store.preferences.save({...defaults,provider});
+    await expect(api.sendChat({id,external:input.external,prompt:"送信"})).rejects.toThrow("Pi");
+    await expect(api.shareSummary(input)).rejects.toThrow("Pi");
+  }
+  expect(prompts).toHaveLength(0);
+  store.preferences.save(defaults);
   const thread=await api.shareSummary(input);
   expect(thread).toBeTruthy();
   const sent=prompts[0]!;

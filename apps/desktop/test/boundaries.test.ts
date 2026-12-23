@@ -93,6 +93,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
           ? "shared-ui" : relative(src, path).split("/")[0]!;
         if (target === layer) continue;
       }
+      if (file==="platform/claude.ts" && ["@anthropic-ai/claude-agent-sdk","@modelcontextprotocol/sdk/types.js"].includes(target)) continue;
       expect(allowed[layer], file + " → " + fileName).toContain(target);
     }
   }

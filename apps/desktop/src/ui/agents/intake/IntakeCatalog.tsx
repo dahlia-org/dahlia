@@ -21,7 +21,7 @@ export function useIntakeCatalog(api:Client,agent:string,mode:"all"|"connections
     let cancelled=false;
     fail("");
     receive(undefined);
-    void Promise.all([api.intakeConnections({agent}),mode==="all" ? api.models({}) : []]).then(([sources,models])=>{
+    void Promise.all([api.intakeConnections({agent}),mode==="all" ? api.models({piOnly:true}) : []]).then(([sources,models])=>{
       if (cancelled) return;
       const connections=sources.filter(item=>intakeKind(item.service)).sort((left,right)=>rank(left)-rank(right));
       receive({connections,models});

@@ -313,8 +313,13 @@ test("recording, agent settings, credentials, stop and removal fence a late repl
     const id=await api.saveIntake(input);
     const task=coordinator.tick();
     const signal=await started.promise;
+    const harnessRevisions={Pi:provider.accountRevision,Codex:0,Claude:0};
+    Object.assign(provider,{harnessRevisions});
+    harnessRevisions.Claude=++provider.accountRevision;
+    coordinator.recheck();
+    expect(signal.aborted).toBe(false);
     if (change==="recording") state.available=false;
-    else if (change==="account") provider.accountRevision++;
+    else if (change==="account") harnessRevisions.Pi=++provider.accountRevision;
     else if (change==="agent") fixture.store.assistant.saveAgent({...fixture.store.assistant.agent(agent),paused:true});
     else await api.changeIntake({id,agent,revision:1,action:change});
     coordinator.recheck();

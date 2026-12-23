@@ -25,15 +25,15 @@ export type PreferenceRequests = {
   switchProfile: Request<{source:"file"|"managed"; draft:string},Pick<Preferences,"profile"|"profilePath">|null>;
   configure: Request<{preferences: Preferences; baseline?:Preferences; key?: string}>;
   install: Request<{}, Model[]>;
-  models: Request<{refresh?:boolean}, ModelOption[]>;
+  models: Request<{refresh?:boolean;piOnly?:boolean}, ModelOption[]>;
 };
 
 export type Preferences = Appearance & MenuBarPreferences & CalendarPreferences & MeetingLinkPreferences & RecordingPreferences &
-  AIPreferences & SearchPreferences & NotificationPreferences & {mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
+  AIPreferences & SearchPreferences & NotificationPreferences & {enableCodex:boolean; enableClaude:boolean; mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
 
 export const defaultPreferences: Preferences = {
   ...defaultAppearance, ...defaultMenuBar, ...defaultCalendar, ...defaultMeetingLinks, ...defaultRecording, ...defaultAI, ...defaultSearch,
-  mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
+  enableCodex:false, enableClaude:false, mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
 };
 
 export function validatePreferences(input: Preferences): Preferences {

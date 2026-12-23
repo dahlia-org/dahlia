@@ -3,7 +3,7 @@ import { guideTopics } from "./bundled-skills/catalog";
 import { text, tool, validCall } from "./tool-input";
 
 const definitions = [tool("dahlia_guide",
-  "Read the bundled Dahlia Bun user guide to explain recording and recovery, summaries and screenshot selection, conversations and Agents, or access and backups. This is static help, not the user's current settings.",
+  "Read the bundled Dahlia Bun user guide to explain recording and recovery, summaries and screenshot OCR, conversations and Agents, or access and backups. This is static help, not the user's current settings.",
   {topic: {...text, enum: Object.keys(guideTopics)}})];
 
 export const guideTool: ToolAccess = {

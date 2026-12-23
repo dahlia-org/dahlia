@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import type { Client } from "../../contract/api";
-import type { ModelChoice } from "../../contract/provider";
+import { HarnessIcon } from "../HarnessTabs";
+import { harnessName, type ModelChoice } from "../../contract/provider";
 import type { ModelOption } from "../../contract/model-visibility";
 import { sameModel } from "../../contract/generation-models";
 import { modelDisplayName } from "../model-name";
@@ -10,7 +11,6 @@ import { translate } from "../language";
 import { intensity, modelLabel } from "../reasoning";
 import { useComposerPopover } from "./useComposerPopover";
 import { ChatModelList } from "./ChatModelList";
-import { ChatReasoning } from "./ChatReasoning";
 import { chatModelChoice, reasoningSteps } from "./chat-model-options";
 import "./chat-model.css";
 
@@ -30,7 +30,7 @@ function useChatCatalog({api,changes}:Props) {
       load(undefined);
       void request.run(()=>api.models({}),items=>{
         if (items.length) load(items);
-        else fail(translate("「プロバイダー」でログインするか、「モデル」で API キーを登録してください。"));
+        else fail(translate("「プロバイダー」で接続先を設定してください。"));
       },reason=>fail(String(reason)));
     }
     refresh();
@@ -43,12 +43,10 @@ function useChatCatalog({api,changes}:Props) {
 export function ChatModel(props:Props) {
   const {button,popup,close}=useComposerPopover(undefined,"end");
   const [open,show]=useState(false);
-  const [listing,list]=useState(false);
   const {catalog,error,retry}=useChatCatalog(props);
   const choice=props.custom ?? props.current;
   const selected=catalog?.find(item=>sameModel(item,choice));
   const steps=reasoningSteps(selected);
-  const adjustable=choice && steps.includes(choice.thinking);
   const name=choice ? modelDisplayName(selected ?? choice) : translate("モデルを選択");
   const level=choice?.thinking ? translate(intensity[choice.thinking]) : steps.length ? translate("自動") : undefined;
   useEffect(()=>{
@@ -59,25 +57,32 @@ export function ChatModel(props:Props) {
     if (props.disabled) return;
     props.change(item && chatModelChoice(item,choice));
     const destination=item ?? catalog?.find(model=>sameModel(model,props.current));
-    if (reasoningSteps(destination).length) list(false);
-    else close();
+    if (!reasoningSteps(destination).length) close();
   }
 
   return <>
     <button type="button" className="quiet chat-model" {...button} data-custom={!!props.custom} disabled={props.disabled}
       data-max={choice?.thinking==="max"} aria-haspopup="dialog" aria-expanded={open}
       aria-label={choice ? translate("この会話のモデル：{0}",`${name} · ${modelLabel(choice)}`) : name}>
-      <bdi>{name}</bdi>{level && <span>{level}</span>}<ChevronDown aria-hidden/>
+      {choice && <HarnessIcon name={harnessName(choice)}/>}<bdi>{name}</bdi>{level && <span>{level}</span>}
     </button>
     <div className="chat-model-popup" {...popup} role="dialog" aria-label={translate("この会話のモデル")} onToggle={event=>{
       popup.onToggle(event);
       show(event.newState==="open");
-      list(false);
     }}>
-      {open && !props.disabled && (adjustable && !listing ?
-        <ChatReasoning name={name} choice={choice} steps={steps} showModels={()=>list(true)} change={props.change}/> :
-        <ChatModelList current={props.current} custom={props.custom} catalog={catalog} error={error} retry={retry}
-          back={adjustable ? ()=>list(false) : undefined} choose={choose}/>)}
+      {open && !props.disabled && <>
+        <ChatModelList current={props.current} custom={props.custom} catalog={catalog} error={error} retry={retry} choose={choose}/>
+        {choice && steps.length>0 && <div className="chat-reasoning" role="group" aria-label={translate("推論強度")}>
+          <div className="chat-model-heading">{translate("推論強度")}<bdi>{name}</bdi></div>
+          {steps.map(thinking=><button type="button" className="quiet" key={thinking ?? "auto"}
+            aria-pressed={choice.thinking===thinking} onClick={async()=>{
+              if (choice.thinking===thinking || await props.change({...choice,thinking})) close();
+            }}>
+            {thinking ? translate(intensity[thinking]) : translate("自動")}
+            {choice.thinking===thinking && <Check aria-hidden/>}
+          </button>)}
+        </div>}
+      </>}
     </div>
   </>;
 }

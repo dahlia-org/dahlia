@@ -2,7 +2,7 @@ import type { WorkspaceChange } from "../contract/workspace";
 import type { AssistantRequests, Generation } from "../contract/assistant";
 import type { AIPreferences } from "../contract/ai-preferences";
 import { SummaryCanceled, type SummaryTasks } from "./summary-tasks";
-import type { AssistantProvider, ProviderRuntime } from "../contract/provider";
+import { harnessName, type AssistantProvider, type ProviderRuntime } from "../contract/provider";
 import type { DeliveryOptions } from "./chat-delivery";
 import type { AssistantRuns } from "./assistant-runs";
 import { chatSteering } from "./chat-steering";
@@ -100,6 +100,7 @@ export function assistantGeneration(dependencies:Context) {
     const organizing=validateRequest(input,options);
     const choice = options.choice;
     const selected = choice ?? (operation==="chat" ? defaultChatModel(settings) : defaultModel(settings));
+    if (external && harnessName(selected)!=="Pi") throw new Error("外部 MCP には Pi のモデルを選択してください。");
     const context = generationContext(store,input,choice ? {...settings,...defaultModel(choice)} : settings,{
       share,retry:options.retry?.position,display:services.settings?.language(),
     });
@@ -120,7 +121,7 @@ export function assistantGeneration(dependencies:Context) {
     }
     const fromDraft=operation==="chat" && manual && !input.thread;
     if (fromDraft) approvals.checkDraft(target,options.initialApproval,options.draft);
-    const prepared=operation==="chat" && manual && !settings.profilePath && settings.continueAfterRestart && provider.connectionId
+    const prepared=harnessName(selected)==="Pi" && operation==="chat" && manual && !settings.profilePath && settings.continueAfterRestart && provider.connectionId
       ? completion(settings.profile) : undefined;
     const run=runs.begin(input,{controller,createCanvas:options.createCanvas,accept:operation==="chat" ? ()=>assistant.acceptQuestion(input,{
       revision,choice,retry:options.retry,images:options.images,manual,

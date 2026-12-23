@@ -1,6 +1,6 @@
 import { expect, setSystemTime, test } from "bun:test";
 import { backupFixture } from "./fixtures/backup";
-import { ModelUnavailable, type Completion, type Model } from "../src/contract/provider";
+import { ModelUnavailable, RuntimeUnavailable, type Completion, type Model } from "../src/contract/provider";
 import { CaptureAnalysis } from "../src/main/image-analysis";
 import { Images } from "../src/main/images";
 import { updateDraft } from "../src/ui/settings/preference-draft";
@@ -96,6 +96,25 @@ test("strict model output falls back only to the configured model and crop chang
   expect(worker.shot().analysis).toBeUndefined();
   expect(worker.shot().caption).toBe("");
   expect(store.imageText(id,shot)).toBe("原画");
+});
+
+for (const reason of ["empty catalog","missing runtime"]) test(reason+" waits for manual image retry without sending to fallback",async()=>{
+  using fixture=new LibraryFixture();
+  enable(fixture,true);
+  const {store,id}=fixture;
+  const shot=store.saveCapture(id,frame(),"account");
+  using worker=runner(fixture);
+  worker.runtime.models=async()=>{
+    if (reason==="empty catalog") return [];
+    throw new RuntimeUnavailable();
+  };
+  await until(()=>worker.shot().processing?.status==="waiting");
+  expect(worker.shot().processing?.attempts).toBe(0);
+  expect(worker.inputs).toHaveLength(0);
+  worker.runtime.models=async()=>catalog;
+  worker.images.control({id,shot,version:1,token:worker.shot().processing!.token,action:"retry"});
+  await until(()=>!worker.shot().processing);
+  expect(worker.inputs.map(input=>input.model)).toEqual(["vision"]);
 });
 
 test("unavailable models wait without charging a failure and only the current retry can send",async()=>{
@@ -196,11 +215,28 @@ test("turning off sharing during device recognition is final for that capture ev
   expect(reopened.shots(id)[0]?.processing?.automatic).toBe(false);
 });
 
+test("startup keeps pending OCR and existing descriptions but revokes both image uploads on the same account",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  store.preferences.save({...store.preferences.read(),...vision,summaryImages:true,analyzeCaptures:true},"account");
+  const previous=store.addShot(id,Uint8Array.of(3),1000);
+  store.documents.annotate({id,shot:previous,caption:"保存済み",hidden:false});
+  const shot=store.saveCapture(id,frame(),"account");
+  expect(store.shots(id)[0]?.processing?.automatic).toBe(true);
+  const reopened=fixture.reopen("account");
+  expect(reopened.preferences.read()).toMatchObject({analyzeCaptures:false,summaryImages:false,imageModel:"vision"});
+  using run=runner(fixture);
+  await until(()=>run.shot().recognized && !run.images.processing);
+  expect(run.inputs).toEqual([]);
+  expect(reopened.imageText(id,shot)).toBe("端末");
+  expect(reopened.shots(id).find(item=>item.id===previous)?.caption).toBe("保存済み");
+});
+
 test("a stopped app cannot write results after close or silently replay an interrupted upload",async()=>{
   using fixture=new LibraryFixture();
   enable(fixture);
   const {store,id}=fixture;
-  const shot=store.saveCapture(id,frame(),"account");
+  store.saveCapture(id,frame(),"account");
   const pending=Promise.withResolvers<string>();
   using first=runner(fixture,()=>pending.promise);
   await until(()=>first.inputs.length===1);
@@ -209,11 +245,10 @@ test("a stopped app cannot write results after close or silently replay an inter
   pending.resolve(result);
   await until(()=>!first.images.processing);
   using second=runner(fixture);
-  expect(second.shot().processing).toMatchObject({stage:"model",status:"interrupted",attempts:0});
+  expect(second.shot().processing).toBeUndefined();
+  expect(fixture.store.preferences.read()).toMatchObject({summaryImages:false,analyzeCaptures:false});
   expect(fixture.store.imageJobs.claim("model")).toBeNull();
-  second.images.control({id,shot,version:1,token:second.shot().processing!.token,action:"retry"});
-  await until(()=>!!second.shot().analysis);
-  expect(second.inputs).toHaveLength(1);
+  expect(second.inputs).toEqual([]);
   expect(second.device).toEqual([]);
 });
 

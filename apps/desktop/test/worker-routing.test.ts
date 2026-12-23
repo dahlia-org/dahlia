@@ -75,7 +75,7 @@ test("only the selected connection and supported efforts are proposed, reviewed 
 });
 
 test("smart routing offers only visible models on the current provider",async()=>{
-  const available = await workerRouting(active,"chat",{models},{"chat/analysis":false});
+  const available = await workerRouting(active,"chat",{models:async(refresh,provider)=>provider==="chat" && !refresh ? models() : []},{"chat/analysis":false});
   expect(available?.models.map(item=>item.model)).toEqual(["current"]);
   expect(available?.instructions).not.toContain('"analysis"');
   expect(await workerRouting(active,"chat",{models},{"chat/analysis":false,"chat/current":false})).toBeUndefined();

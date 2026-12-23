@@ -63,8 +63,6 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("search.ranking","search","検索結果の優先順位をカスタマイズ","Custom search ranking",process,"now",prefs=>prefs.customRanking),
     field("meetings.liveCanvas","vision","ライブ Canvas を開始","Live Canvas",access,"recording",prefs=>prefs.liveCanvas),
     field("summary.afterTranscription","generation","文字起こし後に自動で要約する","Summarize after transcription",data,"recording",prefs=>prefs.autoSummary),
-    field("summary.imageAnalysis","vision","要約生成時に画像を解析する","Analyze images for summaries",access,"generation",prefs=>prefs.summaryImages),
-    field("meetings.analyzeCaptures","vision","撮影後に画像を自動解析","Automatically analyze new screenshots",access,"now",prefs=>prefs.analyzeCaptures),
     field("summary.customInstructions","runtime","要約にカスタム指示を使用","Use custom instructions in summaries",access,"generation",prefs=>prefs.applyToSummary),
     field("agents.customInstructions","runtime","カスタム指示を設定済み","Custom instructions configured",access,"chat",prefs=>!!prefs.instructions),
     field("agents.profilePath","profile","プロフィールファイルを指定","Profile file selected",access,"chat",prefs=>!!prefs.profilePath),
@@ -80,6 +78,8 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("agents.chatEffort","models","チャットの既定の推論強度","Default chat reasoning effort",data,"chat",prefs=>prefs.chatThinking),
     {...field("agents.modelVisibility","models","モデルの表示設定","Model visibility",data,"now",prefs=>Object.keys(prefs.modelVisibility).length),
       terms:"候補 非表示 一覧 model picker hidden models count of visibility overrides"},
+    field("providers.codex","providers","Codex を使用","Use Codex",data,"now",prefs=>prefs.enableCodex),
+    field("providers.claude","providers","Claude を使用","Use Claude",data,"now",prefs=>prefs.enableClaude),
     {...field("providers.accounts","providers","プロバイダーの既定モデルを指定","Provider account default model selected",access,"chat",prefs=>!!prefs.provider),
       scope:"providerAccount",terms:"サインイン ログイン API キー 接続 sign in login api key"},
   ];

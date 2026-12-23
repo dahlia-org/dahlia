@@ -16,7 +16,6 @@ import { compactChat } from "./chat-compaction";
 import { ChatRecovery } from "./chat-recovery";
 import { pinChatDestination } from "./chat-destination";
 import { defaultChatModel, defaultModel, imagePlan, samePlan, summaryPlan } from "../contract/generation-models";
-import { ImageDescriptions } from "./image-descriptions";
 import { summaryImageRequests } from "./summary-image-review";
 import { ChatApprovals } from "./chat-approval";
 import { WorkerWaits, type WorkerBlocked } from "./worker-waits";
@@ -52,7 +51,6 @@ export class Assistant {
   private readonly generation:ReturnType<typeof assistantGeneration>;
   private readonly store:AssistantStore;
   private summaries: SummaryTasks;
-  private readonly descriptions: ImageDescriptions;
 
   constructor(
     store: GenerationStore,
@@ -61,7 +59,6 @@ export class Assistant {
     private services: AssistantServices,
   ) {
     this.store = store;
-    this.descriptions = new ImageDescriptions(store,provider,id=>changed({kind:"status",id}));
     this.summaries = new SummaryTasks(store, () => changed({kind:"summaries"}));
     this.workerWaits=new WorkerWaits(services.startWorker,services.workerBlocked);
     this.recovery=new ChatRecovery(store,provider,this.runs,{changed,language:services.settings?.language,
@@ -79,7 +76,7 @@ export class Assistant {
     });
   }
 
-  get busy() { return !!(this.runs.busy || this.recovery.queued.length || this.summaries.busy || this.descriptions.busy || this.delegations.busy); }
+  get busy() { return !!(this.runs.busy || this.recovery.queued.length || this.summaries.busy || this.delegations.busy); }
 
   summaryActivity() { return this.summaries.snapshot(); }
 
@@ -96,7 +93,6 @@ export class Assistant {
     this.dispatch.shutdown();
     this.delegations.shutdown();
     this.summaries.abort();
-    this.descriptions.cancel();
     this.runs.abortAll();
   }
 
@@ -161,7 +157,6 @@ export class Assistant {
       this.changed({kind:"agents",id:""});
     }
     const changedModel = !samePlan(imagePlan(previous),imagePlan(settings));
-    if (changedModel) this.descriptions.cancel();
     if (!samePlan(summaryPlan(previous),summaryPlan(settings)) || previous.summaryImages && (!settings.summaryImages || changedModel)) {
       this.summaries.abort();
       this.runs.abortAll("summary");
@@ -250,8 +245,6 @@ export class Assistant {
         if (input.scope===undefined) materializeMeeting(input.id);
         return this.runs.chat(input)?.steering?.submit(input) ?? false;
       },
-      describeImage:input=>this.descriptions.describe(input),
-      stopDescription:input=>this.descriptions.cancel(input),
       agents:()=>assistant.agents(),
       agentRoster:()=>assistant.agentRoster(),
       currentAgentThread:({id})=>assistant.turns.currentThread(id),

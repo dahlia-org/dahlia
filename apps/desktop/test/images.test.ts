@@ -76,32 +76,12 @@ test("edits retain the original, expose only current OCR and refuse stale cross-
   expect([...store.imageBytes(id,shot)]).toEqual([1,2]);
 });
 
-test("image descriptions require the selected visible revision and never replace a caption automatically",async()=>{
-  using fixture = new LibraryFixture();
-  const {store, id, other} = fixture;
-  const images:string[]=[];
-  const api=assistantRequests(store, async input=>{ images.push(input.image!); return "提案"; });
-  const shot=store.addShot(id,new Uint8Array([1,2]),2000);
-  store.editImage(id,shot,0,{left:0,right:0.5,top:0,bottom:1},new Uint8Array([3]),"切抜");
-  const input={id,shot,version:1,provider:"fixture",model:"vision"};
-  await expect(api.describeImage(input)).rejects.toThrow();
-  store.preferences.save({...store.preferences.read(),imageProvider:"fixture",imageModel:"vision"});
-  await expect(api.describeImage({...input,id:other})).rejects.toThrow();
-  await expect(api.describeImage({...input,version:0})).rejects.toThrow();
-  expect(await api.describeImage(input)).toBe("提案");
-  expect(store.details(id).shots[0]?.caption).toBeFalsy();
-  const pending=api.describeImage(input);
-  api.stopDescription({id,shot});
-  await expect(pending).rejects.toThrow();
-  expect(images).toEqual(["Aw=="]);
-  const sent=api.describeImage(input);
-  await Promise.resolve();
-  api.stopDescription({id,shot});
-  await expect(sent).rejects.toThrow();
-  store.documents.annotate({id,shot,caption:"概要",hidden:true});
-  await expect(api.describeImage(input)).rejects.toThrow();
+test("screenshot descriptions can be edited manually without an AI description endpoint",()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const api=assistantRequests(store,async()=>{throw new Error("unexpected generation");});
+  expect(api).not.toHaveProperty("describeImage");
+  const shot=store.addShot(id,new Uint8Array([1]),2000);
   store.documents.annotate({id,shot,caption:"概要",hidden:false});
-  store.library.organize({id,trashed:true});
-  await expect(api.describeImage(input)).rejects.toThrow();
-  expect(images).toEqual(["Aw==","Aw=="]);
+  expect(store.shots(id)[0]?.caption).toBe("概要");
 });

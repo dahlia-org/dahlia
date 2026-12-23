@@ -10,9 +10,7 @@ Summary activity (要約の進捗) in the main window toolbar follows manual, au
 
 ## Screenshots
 
-Summary image analysis is off by default. It does not enable automatic analysis after capture or Live Canvas. When enabled, up to eight images are sampled in time order, excluding hidden and already captioned shots. For a single manual summary, review the cropped previews and destination, deselect images or cancel before sending. Clearing this selection does not remove saved captions, including automatic captions, from the text. Automatic and batch runs do not pause for that review.
-
-The vision step reduces the long edge to at most 1280 pixels, groups duplicates and sends up to four images together. It asks for distinct shared material and visible details rather than cameras, notifications or cursor changes. The summary model receives descriptions, not these image bytes. Partial analysis can still produce a summary. Check the generation details before concluding there were no slides. Explicitly enabled fallback models may receive the same input on a model failure.
+Manual, automatic and batch summaries do not upload screenshot images or generate new captions.
 
 ## Versions
 

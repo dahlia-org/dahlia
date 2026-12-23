@@ -1,0 +1,17 @@
+.harness-tabs { display:flex; flex-direction:column; gap:3px; border-right:1px solid var(--line); padding-right:5px; overflow:auto }
+.harness-tabs.harness-tabs button.quiet { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:3px; padding:8px 2px; width:100%; font-size:11px; font-weight:500; line-height:1.25; color:var(--sub); border-radius:8px; border:0 }
+.harness-tabs.harness-tabs button[aria-pressed=true] { background:var(--tint) }
+.harness-icon.harness-icon { display:inline-block; flex:none; width:17px; height:17px; vertical-align:middle; background:center / contain no-repeat }
+.harness-icon[data-name=Claude] { background-image:url("./harness-icons/claude.svg") }
+.harness-icon[data-name=Codex] { background:var(--color-foreground); mask:url("./harness-icons/codex.svg") center / contain no-repeat }
+.harness-icon[data-name=Pi] { background:var(--color-foreground); mask:url("./harness-icons/pi.svg") center / 85% no-repeat }
+.model-list:has(>.harness-tabs),.chat-model-list:has(>.harness-tabs) { display:grid; grid-template-columns:38px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); column-gap:7px }
+.harness-tabs { grid-row:1/3 }
+.chat-model-list:has(>.harness-tabs) { width:316px }
+.composer .chat-model-rows .harness-icon { margin:0 }
+.model-row { display:flex; align-items:center; min-width:0 }
+.model-row > :not(.model-star) { flex:1; min-width:0 }
+.model-row button.quiet.model-star { display:grid; place-items:center; padding:0; width:28px; height:28px; flex:none; border:0; border-radius:6px; color:var(--sub); background:transparent }
+.model-row button.model-star svg { width:15px; height:15px; color:inherit }
+.model-row button.model-star[aria-pressed=true] { color:light-dark(#b56c00,#ffbf47) }
+.model-row button.quiet.model-star:hover { background:var(--hover) }

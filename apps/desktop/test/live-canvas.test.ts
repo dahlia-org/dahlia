@@ -24,10 +24,13 @@ function fixture(complete?:AssistantProvider["complete"],hold?: (signal:AbortSig
   const requests:Completion[]=[];
   const errors = new MeetingErrors(() => {});
   const media={preview:async (jpeg:Uint8Array)=>Buffer.from(jpeg).toString()};
-  const canvas=new LiveCanvas(store,{complete:async (input,signal)=>{
+  const runtime={accountRevision:0,harnessRevisions:{Pi:0,Codex:0,Claude:0}};
+  const canvas=new LiveCanvas(store,{get accountRevision(){return runtime.accountRevision;},harnessRevisions:runtime.harnessRevisions,complete:async (input,signal)=>{
+    input.beforeSend?.();
     if (hold) await hold(signal);
     input.beforeSend?.();
-    const {beforeSend,...request}=input;
+    input.onDispatch?.();
+    const {beforeSend,onDispatch,...request}=input;
     requests.push(request);
     if (complete) return complete(input,signal);
     if (!input.prompt.includes('state="stopped"')) return JSON.stringify(exampleCanvas);
@@ -36,8 +39,19 @@ function fixture(complete?:AssistantProvider["complete"],hold?: (signal:AbortSig
   const append=(text:string)=>store.live.append(recording,{source:"mic",text,startMs:0,endMs:100});
   const snap=()=>store.addShot(id,Buffer.from("original"),Date.now(),undefined,
     {jpeg:Buffer.from("edited"),crop:{left:0,top:0,right:0.5,bottom:1}});
-  return {store,id,job,recording,canvas,requests,media,append,snap,errors};
+  return {store,id,job,recording,canvas,runtime,requests,media,append,snap,errors};
 }
+
+test("live Canvas follows the selected image harness revision",()=>{
+  const {canvas,job,runtime,id}=fixture();
+  canvas.enable(job);
+  runtime.harnessRevisions.Codex=++runtime.accountRevision;
+  canvas.sync();
+  expect(canvas.state(id).canvasRecording).toBe(job.recording);
+  runtime.harnessRevisions.Pi=++runtime.accountRevision;
+  canvas.sync();
+  expect(canvas.state(id).canvasRecording).toBeUndefined();
+});
 
 test("disabling a queued live update aborts it without advancing the speech cursor",async()=>{
   const gate=Promise.withResolvers<void>();
@@ -87,6 +101,23 @@ test("disabling live updates after dispatch preserves the in-flight result",asyn
   await update;
   expect(store.documents.current({id,kind:"canvas"})).toBeTruthy();
   expect(canvas.processing).toBe(false);
+});
+
+test("resuming and freezing while an earlier delivery finishes does not repeat its speech",async()=>{
+  const gate=Promise.withResolvers<string>();
+  const {canvas,id,job,append,requests}=fixture(()=>gate.promise);
+  canvas.enable(job);
+  append("delivered");
+  const update=canvas.tick();
+  canvas.disable(id);
+  canvas.enable(job);
+  append("next");
+  canvas.freeze(job);
+  gate.resolve(JSON.stringify(exampleCanvas));
+  await update;
+  await canvas.tick();
+  expect(requests[1]?.prompt.split("<previous_transcript>")[0]).not.toContain("delivered");
+  expect(requests[1]?.prompt).toContain("next");
 });
 
 test("starting mid-recording sends finalized speech but only subsequent visible edited images",async ()=>{
@@ -179,6 +210,20 @@ test("hiding or stopping during image preparation prevents handoff",async ()=>{
   expect(requests).toHaveLength(0);
 });
 
+test("restarting Live Canvas after launch failures includes the unsent speech",async()=>{
+  let offline=true;
+  const {job,canvas,requests,append}=fixture(undefined,async()=>{if (offline) throw new Error("offline");});
+  canvas.enable(job);
+  append("unsent speech");
+  await canvas.tick();
+  await canvas.tick();
+  expect(job.canvasThread).toBeUndefined();
+  offline=false;
+  canvas.enable(job);
+  await canvas.tick();
+  expect(requests[0]?.prompt).toContain("unsent speech");
+});
+
 test("retry retains the original batch and stops on two consecutive failures",async ()=>{
   const {id,job,canvas,requests,append,errors}=fixture(async ()=>{throw new Error("offline");});
   canvas.enable(job);
@@ -191,6 +236,9 @@ test("retry retains the original batch and stops on two consecutive failures",as
   expect(requests[1]).toEqual(requests[0]);
   expect(errors.get(id, "liveCanvas")).toBeTruthy();
   expect(job.canvasThread).toBeUndefined();
+  canvas.enable(job);
+  await canvas.tick();
+  expect(requests[2]?.prompt).toContain("first");
 });
 
 test("interrupting an answer skips that batch but keeps receiving new speech",async ()=>{

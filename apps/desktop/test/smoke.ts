@@ -310,7 +310,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         style.value = 'eventSummary';
         style.dispatchEvent(new Event('change', {bubbles:true}));
         (await find('.generate button', 'AI を設定')).click();
-        await find('.settings-pages [data-category="providers"]:not([hidden]) legend', 'Pi');
+        await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
         (await find('.settings-dialog button', '閉じる')).click();
         await waitFor(() => !document.querySelector('dialog[open]'));
         const draft = await find(instructions) as HTMLInputElement;
@@ -388,7 +388,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   const prompt = await find(personalPrompt) as HTMLTextAreaElement;
   if (!audio) {
     prompt.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', metaKey:true, bubbles:true}));
-    await find('.settings-pages [data-category="providers"]:not([hidden]) legend', 'Pi');
+    await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
     (await find('.settings-dialog button', '閉じる')).click();
     await waitFor(() => !document.querySelector('dialog[open]'));
     if (document.querySelector('.chat article')) throw new Error('Unexpected chat message');
@@ -747,7 +747,7 @@ media.watch = async (_settings,target,signal) => {
 const saveSmokeEdit = store.edit.bind(store);
 let smokeSaveFailure = 0;
 let summaryMeeting;
-const summaryGates={images:Promise.withResolvers(), writing:Promise.withResolvers()};
+const summaryGates={writing:Promise.withResolvers()};
 let restoreBatchFixture;
 function toggleBatchFixture(enabled) {
   if (${audio}) throw new Error('Unexpected batch fixture');
@@ -792,11 +792,11 @@ function updateReferenceLabels() {
 function seedSummaryImages(images) {
   if (!summaryMeeting || !${audio}) throw new Error('Missing synthetic meeting');
   images.forEach((image,index)=>store.addShot(summaryMeeting,Buffer.from(image,'base64'),1000*(index+1)));
-  store.preferences.save({...store.preferences.read(),imageProvider:'test',imageModel:'test',summaryImages:true});
+  store.preferences.save({...store.preferences.read(),imageProvider:'test',imageModel:'test'});
 }
 function seedCaptureAnalysis() {
   const settings=store.preferences.read();
-  if (!${audio} || !summaryMeeting || !settings.analyzeCaptures || settings.imageProvider!=='test' || settings.imageModel!=='test' ||
+  if (!${audio} || !summaryMeeting || settings.analyzeCaptures || settings.imageProvider!=='test' || settings.imageModel!=='test' ||
       !smokeProvider.connectionId || store.shots(summaryMeeting).length!==2) throw new Error('Missing synthetic capture fixture');
   const jpeg=store.imageBytes(summaryMeeting,store.shots(summaryMeeting)[0].id);
   store.saveCapture(summaryMeeting,{jpeg,created:Date.now()},smokeProvider.connectionId);
@@ -866,7 +866,6 @@ if (${audio}) {
     if (input.prompt==='未保存で失敗') throw new Error('smoke-not-accepted');
     return saveQuestion(input,options);
   };
-  let visionCalls=0;
   const packingReady=Promise.withResolvers();
   const packingCancelled=Promise.withResolvers();
   let packing;
@@ -876,11 +875,7 @@ if (${audio}) {
     if (packing?.task_id===id && packing.queued===runId) packingCancelled.resolve();
   };
   smokeProvider.complete=async({external,prompt,system,tools,provider,model,thinking,images,image,background,beforeSend},signal,delta,register)=>{
-    if (prompt.startsWith('Transcribe visible text')) {
-      if (!image?.startsWith('/9j/') || !background || tools || external || images || provider!=='test' || model!=='test') throw new Error('Invalid screenshot request');
-      beforeSend();
-      return JSON.stringify({caption:'自動解析の例',ocr:'検証用追加文字'});
-    }
+    if (prompt.startsWith('Transcribe visible text') || prompt.startsWith('1: ')) throw new Error('Unexpected screenshot upload');
     if (system.includes('Dahlia restarted')) {
       if (JSON.parse(prompt).request!=='整理の練習 01' || provider!=='test' || model!=='test' || tools || external || images) throw new Error('Unexpected continuation');
       return '再起動しても元の質問は一つです';
@@ -891,11 +886,6 @@ if (${audio}) {
       external.intake.observe('list_messages',{failed:false,input:{},result:{structuredContent:{items:[{id:'abc123',threadId:'topic',sender:'alex@example.org'}]}}});
       const result=await tools.execute('event_record',{items:[{key:'abc123',note:'日程案への返信が必要です',sender:'alex@example.org'}]});
       return JSON.parse(result).added+'件の提案を記録しました';
-    }
-    if (prompt.startsWith('1: ')) {
-      if (++visionCalls!==1 || images?.length!==1 || !images[0].startsWith('/9j/') || prompt!=='1: 1970-01-01T00:00:02.000Z') throw new Error('Wrong summary image');
-      await summaryGates.images.promise;
-      return JSON.stringify({indices:[1],descriptions:['資料の説明']});
     }
     const {context,request,task_id,excerpt,truncated,name,role,pending,origin,message}=JSON.parse(prompt);
     if (request==='外部ページの確認を試す') {
@@ -1011,14 +1001,14 @@ if (${audio}) {
     }
     if (request.startsWith('明日の9時') || request.startsWith('今日の残り')) return (${calendarReply.toString()})(request,tools);
     if (request==='要約の中止を確認') {
-      if (images || context.screenshotDescriptions.length) throw new Error('Unexpected image for canceled summary');
+      if (image || images || context.screenshotDescriptions?.length) throw new Error('Unexpected image for canceled summary');
       if (!signal.aborted) await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
       return '# 保存されない要約';
     }
     if (request==='画像を確認' || request==='画像を送らない') {
       const selected=request==='画像を確認';
       if (selected) await summaryGates.writing.promise;
-      if (visionCalls!==1 || images || context.screenshotDescriptions.length!==Number(selected) || selected && !prompt.includes('資料の説明')) throw new Error('Invalid summary input');
+      if (image || images || context.screenshotDescriptions?.length) throw new Error('Invalid summary input');
       return selected ? '# 選択を確認\\n資料の説明' : '# 要約\\n画像なしで生成';
     }
     if (request==='決定を残す') {
@@ -1063,7 +1053,7 @@ if (${audio}) {
         'thread_list','thread_search','thread_read','thread_update','thread_launch','thread_send','thread_wait','thread_interrupt',
         ...['fetch_content','get_search_content','web_search','source_check'].map(name=>'mcp__dahlia_web_access__'+name),'dahlia_guide','list_mcp_resources','read_mcp_resource'];
       if (tools?.definitions.map(item=>item.name).sort().join()!==expected.sort().join()) throw new Error('Unexpected retry tools: '+tools?.definitions.map(item=>item.name).join());
-      if (!(await tools.execute('dahlia_guide',{topic:'summaries'})).includes('1280')) throw new Error('Missing bundled guide');
+      if (!(await tools.execute('dahlia_guide',{topic:'summaries'})).includes('do not upload screenshot images')) throw new Error('Missing bundled guide');
       return '再送できました';
     }
     if (tools && request==='会話を整理して') {
@@ -1530,13 +1520,13 @@ if (audio) {
   }
   console.log('PASS: join scope → mock conference window → stop capture only → synthetic captions → linked recording and both transcripts after reopen');
   console.log('PASS: mock window failure → retry → stop from main without stopping audio');
-  if (store.shots(meeting.id).length!==3 || !saved.summaryImages || store.documents.read({id:meeting.id,kind:"summary"}).history.length!==3) throw new Error('Unexpected review persistence');
-  console.log('PASS: local JPEG previews → cancel → select one → vision and text → clear all → text only');
-  console.log('PASS: summary activity → home during analysis → return to summary → writing → save → cancel next run → dismiss without saving');
+  if (store.shots(meeting.id).length!==3 || saved.summaryImages || store.documents.read({id:meeting.id,kind:"summary"}).history.length!==3) throw new Error('Unexpected review persistence');
+  console.log('PASS: summary with screenshots → text only');
+  console.log('PASS: summary activity → home during generation → return to summary → writing → save → cancel next run → dismiss without saving');
   const [analyzed,edited,untouched]=store.shots(meeting.id);
   if (saved.analyzeCaptures || analyzed.analysis || analyzed.processing || analyzed.caption || !analyzed.recognized ||
-      store.imageText(meeting.id,analyzed.id).includes('検証用追加文字')) throw new Error('Unexpected screenshot analysis persistence');
-  console.log('PASS: opt in to capture analysis → synthetic JPEG → device OCR → mock model → cancel removal → remove AI text → disable → reopen');
+      !store.imageText(meeting.id,analyzed.id).includes("DAHLIA")) throw new Error('Unexpected screenshot analysis persistence');
+  console.log('PASS: synthetic JPEG → Apple Vision OCR → no generated caption → reopen');
   if (edited.caption !== '資料Ａ 経過' || untouched.caption !== '資料Ｂ 経過') throw new Error('Lost image search text');
   console.log('PASS: individual image search → expand two results in one meeting → back and forward → reopened captions');
   if (edited.version!==2 || edited.crop || !edited.recognized || untouched.version!==0 ||

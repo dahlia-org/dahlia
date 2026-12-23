@@ -21,8 +21,7 @@ export async function instrumentSmoke(resources: string, home: string) {
     if (main.split(writer).length!==2) throw new Error("Cannot isolate the calendar writer");
     const assistant=/var assistant = new Assistant\(store, ([\w$]+), ([\w$]+),/;
     if (!assistant.test(main)) throw new Error("Cannot isolate the assistant provider");
-    const runtime=main.match(assistant)![1];
-    if (!main.includes(`new CaptureAnalysis(store, ${runtime}, media)`)) throw new Error("Cannot isolate screenshot analysis");
+    if (main.includes("new CaptureAnalysis(")) throw new Error("Screenshot uploads must be disabled");
     const resume="assistant.recovery.start();";
     if (main.split(resume).length!==2) throw new Error("Cannot isolate chat recovery");
     const availability="agentTurnAvailable: () => ";

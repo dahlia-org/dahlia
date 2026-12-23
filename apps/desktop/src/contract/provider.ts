@@ -1,9 +1,22 @@
+import type { Harness } from "./pi-launch";
 import type { IntakeConnection, ServiceSelection } from "./gateway";
 
 export const thinkingLevels = ["off","minimal","low","medium","high","xhigh","max"] as const;
 export type Thinking = typeof thinkingLevels[number];
 export type ModelChoice = {provider:string; model:string; thinking?:Thinking};
 export type Model = {provider: string; model: string; name?:string; vision?:boolean; levels?:Thinking[]; defaultVisible?:boolean};
+
+// Cancel only this caller's wait. Other turns may share the catalog request.
+export async function waitForModels(signal:AbortSignal,load:()=>Promise<Model[]>):Promise<Model[]> {
+  signal.throwIfAborted();
+  const cancelled=Promise.withResolvers<never>();
+  const cancel=()=>cancelled.reject(signal.reason);
+  signal.addEventListener("abort",cancel,{once:true});
+  try { return await Promise.race([load(),cancelled.promise]); }
+  finally { signal.removeEventListener("abort",cancel); }
+}
+
+export class RuntimeUnavailable extends Error {}
 export class ModelFailure extends Error {}
 export class ModelUnavailable extends ModelFailure {}
 export type Delta = (text:string)=>void;
@@ -38,11 +51,12 @@ export interface GenerationScheduler {
 }
 export type Completion = ModelChoice & GenerationScheduling & {
   system:string; prompt:string; cwd?:string; image?:string; images?:string[];
-  tools?:ToolAccess; external?:ExternalAccess; beforeSend?:()=>void; registerReviewer?:RegisterReviewer;
+  tools?:ToolAccess; external?:ExternalAccess; beforeSend?:()=>void; onDispatch?:()=>void; registerReviewer?:RegisterReviewer;
 };
 
 export interface AssistantProvider {
   readonly accountRevision?: number;
+  readonly harnessRevisions?: Readonly<Record<Harness,number>>;
   readonly connectionId?: string;
   complete(input: Completion, signal: AbortSignal, delta?: Delta, register?: RegisterSteering): Promise<string>;
 }
@@ -51,6 +65,26 @@ export interface ProviderRuntime {
   readonly version: string;
   installed(): Promise<boolean>;
   install(): Promise<Model[]>;
-  models(refresh?:boolean): Promise<Model[]>;
+  models(refresh?:boolean,requiredProvider?:string,piOnly?:boolean): Promise<Model[]>;
   credential(provider: string, key: string|null): Promise<void>;
 }
+
+export function harnessName({provider}:Pick<Model,"provider">) {
+  return provider==="Codex" || provider==="Claude" ? provider : "Pi";
+}
+
+export function harnessRevision(runtime:AssistantProvider,harness:Harness) {
+  return runtime.harnessRevisions?.[harness] ?? runtime.accountRevision;
+}
+
+// Only Pi has a durable identity that can be verified after a restart.
+export function queuedConnection(runtime:AssistantProvider,session:string,...models:ModelChoice[]) {
+  if (runtime.connectionId && models.every(model=>harnessName(model)==="Pi")) return runtime.connectionId;
+  const revisions=models.map(model=>harnessRevision(runtime,harnessName(model)) ?? 0);
+  return `${session}:${revisions.join(":")}`;
+}
+
+export type Turn={
+  input:Completion; images:string[]; delta?:Delta; check():void;
+  execute(name:string,args:unknown):Promise<string|undefined>;
+};

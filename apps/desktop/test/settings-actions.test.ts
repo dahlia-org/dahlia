@@ -106,7 +106,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
     "calendar.allDay","calendar.withoutOtherAttendees","calendar.withoutMeetingURL","calendar.unconfirmed",
     "calendar.declined","calendar.outOfOffice","meetingLinks.default","meetingLinks.googleMeet","meetingLinks.zoom","meetingLinks.teams","meetingLinks.slack",
     "summary.style","summary.model","summary.reasoningEffort","summary.fallbackModel",
-    "summary.imageModel","summary.imageFallbackModel",
+    "summary.imageModel",
   ]);
   expect(entries.find(item=>item.id==="general.audioRetention")).toMatchObject({current:3,changeable:false});
   expect(entries.find(item=>item.id==="backups.destination")).toMatchObject({current:"volume",changeable:false});
@@ -119,7 +119,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.find(item=>item.id==="meetings.subtitleTranslation")).toMatchObject({current:false,changeable:false});
   expect(entries.find(item=>item.id==="meetings.subtitleTranslationLanguage")).toMatchObject({current:"en-US",changeable:false});
   expect(entries.find(item=>item.id==="meetings.screenshotWindow")).toMatchObject({current:false,changeable:false});
-  expect(entries.find(item=>item.id==="meetings.analyzeCaptures")).toMatchObject({current:false,changeable:false});
+  expect(entries.some(item=>["meetings.analyzeCaptures","summary.imageAnalysis","summary.imageFallbackModel"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="agents.memory")).toMatchObject({current:true,changeable:false});
   expect(entries.find(item=>item.id==="agents.memoryReview")).toMatchObject({current:true,changeable:false});
   expect(entries.find(item=>item.id==="agents.chatEffort")).toMatchObject({current:"",options:[""],changeable:false});
@@ -370,7 +370,7 @@ test("models are revalidated at commit, and live image sharing is not reset by a
   const {store} = fixture;
   const image = {id:"summary.imageModel",value:"fixture/vision"};
   const proposal = prepareSettings(store,models,[dark,image]);
-  expect(proposal.commit!([]).result.conflicts).toMatchObject([{id:image.id},{id:"summary.imageFallbackModel"}]);
+  expect(proposal.commit!([]).result.conflicts).toMatchObject([{id:image.id}]);
   expect(store.preferences.read()).toMatchObject({theme:"dark",imageModel:""});
   prepareSettings(store,models,[image]).commit!(models);
   store.preferences.save({...store.preferences.read(),liveCanvas:true});
@@ -378,11 +378,6 @@ test("models are revalidated at commit, and live image sharing is not reset by a
   expect(catalog.find(item=>item.id===image.id)?.reason).toBeTruthy();
   expect(()=>prepareSettings(store,models,[{...image,value:""}])).toThrow();
   expect(store.preferences.read()).toMatchObject({liveCanvas:true,imageProvider:"fixture",imageModel:"vision"});
-  store.preferences.save({...store.preferences.read(),liveCanvas:false,analyzeCaptures:true},"account");
-  for (const id of ["summary.imageModel","summary.imageFallbackModel","meetings.analyzeCaptures"]) {
-    expect(settingsCatalog(store.preferences.read(),models).find(item=>item.id===id)?.reason).toBeTruthy();
-    expect(()=>prepareSettings(store,models,[{id,value:id==="meetings.analyzeCaptures" ? false : ""}])).toThrow();
-  }
 });
 
 const choices:Model[] = [...models,{provider:"other",model:"reasoning",levels:["low","high"]},
@@ -429,7 +424,10 @@ test("agent model search, targeted reveal and undo work in the same manual turn 
   const id = store.assistant.saveAgent(initial);
   const other = store.assistant.saveAgent({...initial,name:"Another"});
   const {edit,review,decide,tools,opened,provider,thread,finish} = await start(fixture,{scope:"agent",id});
-  provider.models = async()=>choices;
+  const scopes:boolean[]=[];
+  provider.models = async(_refresh,_provider,piOnly)=>{scopes.push(!!piOnly);return choices;};
+  await tools.execute("settings_search",{scope:"agent",query:intakeModel.id});
+  expect(scopes).toEqual([true]);
   const search = async()=>JSON.parse(await tools.execute("settings_search",{scope:"agent",modelQuery:"Reas"})).settings;
   expect(await search()).toMatchObject([{id:"agent.language"},
     {id:automatic.id,agent:id,current:"",options:["","other/reasoning"],levelsByModel:{"other/reasoning":["low","high"]}},
@@ -595,18 +593,13 @@ test("implicit, qualified and short model names compare by identity and retained
   expect(clearEffort.commit!(reduced).result.applied).toHaveLength(3);
 });
 
-test("vision alternatives require a different image model and cannot change after sharing starts",()=>{
+test("Live Canvas model changes clear legacy screenshot fallbacks without exposing them",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  const image = {id:"summary.imageModel",value:"vision"};
-  const other = {id:"summary.imageFallbackModel",value:"photo"};
-  for (const value of ["fixture/vision","text"]) expect(()=>prepareSettings(store,choices,[image,{...other,value}])).toThrow();
-  prepareSettings(store,choices,[image,other]).commit!(choices);
-  const proposal = prepareSettings(store,choices,[{...image,value:"photo"}]);
-  expect(proposal.review?.changes).toMatchObject([{after:"other/photo"},{after:""}]);
-  store.preferences.save({...store.preferences.read(),summaryImages:true});
-  expect(proposal.commit!(choices).result.conflicts).toHaveLength(2);
-  expect(store.preferences.read()).toMatchObject({imageModel:"vision",imageFallbackModel:"photo",summaryImages:true});
+  store.preferences.save({...store.preferences.read(),imageProvider:"fixture",imageModel:"vision",imageFallbackProvider:"other",imageFallbackModel:"photo"});
+  expect(()=>prepareSettings(store,choices,[{id:"summary.imageFallbackModel",value:"photo"}])).toThrow();
+  prepareSettings(store,choices,[{id:"summary.imageModel",value:"photo"}]).commit!(choices);
+  expect(store.preferences.read()).toMatchObject({imageModel:"photo",imageFallbackModel:"",imageFallbackProvider:""});
 });
 
 test("model search caps results, filters alternatives and reports supported reasoning",async()=>{
@@ -616,6 +609,8 @@ test("model search caps results, filters alternatives and reports supported reas
     ...Array.from({length:49},(_,index)=>({provider:"fixture",model:`sample-${index}`}))];
   prepareSettings(fixture.store,choices,[primary]).commit!(choices);
   const search = async(query:string,modelQuery?:string)=>JSON.parse(await tools.execute("settings_search",{query,modelQuery})).settings[0];
+  prepareSettings(fixture.store,choices,[{id:"summary.imageModel",value:"vision"}]).commit!(choices);
+  expect((await search("summary.imageModel")).options).toContain("fixture/vision");
   const all = await search(primary.id);
   expect(all.options).toHaveLength(41);
   expect(all.optionsTruncated).toBe(true);

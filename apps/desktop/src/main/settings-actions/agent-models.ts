@@ -1,7 +1,7 @@
 import { agentChoice, agentModelKinds, type AgentModelKind } from "../../contract/agent-model";
 import { sameModel } from "../../contract/generation-models";
 import type { Preferences } from "../../contract/preferences";
-import { thinkingLevels, type Model, type Thinking } from "../../contract/provider";
+import { harnessName, thinkingLevels, type Model, type Thinking } from "../../contract/provider";
 import type { AgentPreference } from "../../storage/preferences";
 import { requireModel } from "../chat-model";
 import { modelID } from "../../contract/model-visibility";
@@ -14,6 +14,7 @@ export function agentModelSettings(agent:AgentPreference,models:Model[]):Setting
 
 function fields(agent:AgentPreference,models:Model[],kind:AgentModelKind):Setting[] {
   const intake=kind==="intake";
+  if (intake) models=models.filter(item=>harnessName(item)==="Pi");
   const common = {agent,page:"agent",applies:intake ? "intake" : "automation",defaultValue:"",
     terms:intake ? "取り込み元 MCP メール Slack intake source" : "スケジュール 予定 イベント schedule events"} as const;
   return [

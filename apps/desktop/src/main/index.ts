@@ -18,7 +18,6 @@ import { ProviderConnection } from "../storage/provider-connection";
 import { Meetings } from "./meetings";
 import { LiveCanvas } from "./live-canvas";
 import { Images } from "./images";
-import { CaptureAnalysis } from "./image-analysis";
 import { libraryRequests } from "./library";
 import { rankingRequests } from "./search-benchmark";
 import { dictionaryRequests } from "./search-dictionaries";
@@ -31,6 +30,7 @@ import { chatWindows } from "./chat-windows";
 import { preferenceRequests } from "./preferences";
 import { reviewTriageRequests } from "./review-triage";
 import { Automation, taskAvailability } from "./automation";
+import { Harnesses } from "../platform/harnesses";
 import { browserLogin, ManagedPi } from "../platform/pi";
 import { storageLocations } from "./storage-locations";
 import { Calendar } from "./calendar";
@@ -117,12 +117,18 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
 });
 const nativeHelper = resolve("DahliaNative");
 const profile = process.env.DAHLIA_DEV_SESSION ? process.env.DAHLIA_DEV_PROFILE ?? "" : undefined;
-const {root,store,provider,launch} = withDataDirectory(homedir(), root => {
+const {root,store,provider,launch,launches} = withDataDirectory(homedir(), root => {
   const connection=new ProviderConnection(resolve(root,"providers","pi"));
   const launch = piLaunch(piLaunchStore(root), piSecrets(root));
+  const launches={
+    Pi:launch,
+    Codex:piLaunch(piLaunchStore(root,"Codex"),piSecrets(root+"/codex")),
+    Claude:piLaunch(piLaunchStore(root,"Claude"),piSecrets(root+"/claude")),
+  };
+  const store=new Store(root,connection.id);
   const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
-    ()=>changed({kind:"preferences",providerAccounts:true}),connection);
-  return {root,store:new Store(root,provider.connectionId),provider,launch};
+    ()=>changed({kind:"preferences",providerAccounts:true}),connection,new Harnesses(()=>store.preferences.read(),launches));
+  return {root,store,provider,launch,launches};
 }, profile);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
 const webDirectory = resolve(root,"providers/web-access");
@@ -203,7 +209,7 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
 });
 const liveCanvas = new LiveCanvas(store,provider,media,id => changed({kind:"canvas", id}),meetingErrors,(id,thread)=>assistant.canvasBusy(id,thread));
 const deliveries = setInterval(()=>void liveCanvas.tick(),1000);
-const images = new Images(store,media,imageChanged,new CaptureAnalysis(store,provider,media));
+const images = new Images(store,media,imageChanged);
 const meetings: Meetings = new Meetings(store, media, (id,kind) => changed({kind, id}), {
   errors: meetingErrors,
   stopMicrophoneTest: diagnostics.stop,
@@ -402,7 +408,20 @@ const rpc = BrowserView.defineRPC<API>({
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,
       ...chatFiles.handlers,
-      ...launch.handlers,
+      piLaunchSettings:({harness="Pi"})=>{
+        if (!Object.hasOwn(launches,harness)) throw new Error("実行設定を読み込めませんでした。");
+        return launches[harness].read();
+      },
+      changePiLaunch:async request=>{
+        const {harness="Pi"}=request;
+        if (!Object.hasOwn(launches,harness)) throw new Error("実行設定を読み込めませんでした。");
+        const result=await launches[harness].handlers.changePiLaunch(request);
+        if (request.change.action!=="registry") {
+          provider.launchChanged(harness);
+          if (harness!=="Pi") changed({kind:"preferences"});
+        }
+        return result;
+      },
       ...plugins.settings,
       ...web.handlers,
       ...plugins.chat,

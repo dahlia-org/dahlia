@@ -510,8 +510,9 @@ export async function exerciseAgents(
   await click(`${dialog} .editor-dialog-actions .editor-remove`);
   await close();
   await find('.agent-crumb', 'チャット');
-  await click('button[aria-label="戻る"]');
+  await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
+  document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
   await click('#agent-panel-schedules');
   await find('.agent-task', '変更済み');
   if (withModel) await packageIntake(find,type,waitFor,'prepare');
@@ -596,8 +597,9 @@ export async function exerciseAgents(
   await click(`${dialog} .editor-dialog-actions .editor-remove`);
   await close();
   await find('.agent-crumb', 'チャット');
-  await click('button[aria-label="戻る"]');
+  await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
+  document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
   await click('#agent-panel-schedules');
   await click('.agent-task-toolbar button', '予定を追加');
   const listTrigger = await find(`${dialog} select`) as HTMLSelectElement;

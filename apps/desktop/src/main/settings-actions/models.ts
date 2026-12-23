@@ -8,7 +8,7 @@ import type { Change, Setting } from "./setting";
 
 const groups = {
   summary:["summary.model","summary.reasoningEffort","summary.fallbackModel"],
-  image:["summary.imageModel","summary.imageFallbackModel"],
+  image:["summary.imageModel"],
 };
 const plans = {summary:summaryPlan,image:imagePlan};
 
@@ -24,8 +24,8 @@ export function selectedModel(choices:Model[],value:unknown) {
   return selected[0];
 }
 
-function modelField(settings:Preferences,choices:Model[],slot:"summary"|"image"|"summaryFallback"|"imageFallback",id:string,label:SettingLabel):Setting {
-  const image = slot==="image" || slot==="imageFallback";
+function modelField(settings:Preferences,choices:Model[],slot:"summary"|"image"|"summaryFallback",id:string,label:SettingLabel):Setting {
+  const image = slot==="image";
   const value = modelID({provider:settings[`${slot}Provider`],model:settings[`${slot}Model`]});
   return {
     id,label,page:image ? "vision" : "generation",applies:"generation",value,defaultValue:"",options:["",...choices.map(modelID)],
@@ -33,7 +33,8 @@ function modelField(settings:Preferences,choices:Model[],slot:"summary"|"image"|
     reason:image && (settings.liveCanvas || settings.summaryImages || settings.analyzeCaptures) ? "Change image sharing and the model together in Settings." : undefined,
     patch:next=>{
       const selected = selectedModel(choices,next);
-      return {[`${slot}Provider`]:selected?.provider ?? "",[`${slot}Model`]:selected?.model ?? ""};
+      return {...(image && next!==value ? {imageFallbackProvider:"",imageFallbackModel:""} : {}),
+        [`${slot}Provider`]:selected?.provider ?? "",[`${slot}Model`]:selected?.model ?? ""};
     },
   };
 }
@@ -45,8 +46,7 @@ export function modelSettings(settings:Preferences, models:Model[]):Setting[] {
     {id:"summary.reasoningEffort",page:"generation",applies:"generation",label:{ja:"要約の推論強度",en:"Summary reasoning effort"},
       value:settings.summaryThinking,defaultValue:"",options:["",...thinkingLevels],patch:next=>({summaryThinking:next as Preferences["summaryThinking"]})},
     modelField(settings,models,"summaryFallback","summary.fallbackModel",{ja:"要約の代替モデル",en:"Fallback summary model"}),
-    modelField(settings,vision,"image","summary.imageModel",{ja:"画像認識モデル",en:"Vision model"}),
-    modelField(settings,vision,"imageFallback","summary.imageFallbackModel",{ja:"画像認識の代替モデル",en:"Fallback vision model"}),
+    modelField(settings,vision,"image","summary.imageModel",{ja:"ライブ Canvas のモデル",en:"Live Canvas model"}),
   ];
 }
 
@@ -64,7 +64,7 @@ export function modelOptions(setting:Setting,settings:Preferences,models:Model[]
   if (!kind) return {options:setting.options};
   const primary = kind==="agent" ? agentChoice(setting.agent!,agentModelKind(setting.id)!) ?? undefined : plans[kind](settings).primary;
   if (isEffort(setting.id)) return {options:["",...models.find(item=>sameModel(item,primary))?.levels ?? []]};
-  const excluded = kind!=="agent" && primary && setting.id===groups[kind].at(-1) ? modelID(primary) : undefined;
+  const excluded = primary && setting.id==="summary.fallbackModel" ? modelID(primary) : undefined;
   const matches = setting.options!.filter(value=>!value || value!==excluded && String(value).toLowerCase().includes(filter));
   const options = matches.slice(0,41);
   const levelsByModel = kind!=="image" && !excluded ? Object.fromEntries(models.filter(item=>item.levels?.length && options.includes(modelID(item)))
@@ -91,7 +91,7 @@ export function modelChanges(kind:GenerationKind,previous:Preferences,models:Mod
     const explicit = requested.find(item=>item.setting.id===id);
     if (explicit) return explicit;
     const setting = settings.find(item=>item.id===id)!;
-    const clear = changed && id===groups[kind].at(-1);
+    const clear = changed && id==="summary.fallbackModel";
     return {setting,before:setting.value!,after:clear ? "" : setting.value!,patch:clear ? setting.patch!("") : {}};
   });
   const after = plan(patched(previous,changes));

@@ -89,25 +89,19 @@ test.each(["both failed","missing body","no fallback","cancel","runtime","accoun
 test("only the image destinations confirmed by the user receive the cropped image, once each",async()=>{
   using fixture = new LibraryFixture();
   const {store,id} = fixture;
-  const {api,generate,calls} = setup(fixture,request=>{
+  const {generate,calls} = setup(fixture,request=>{
     if (request.model==="vision") throw new ModelFailure("sign-in required");
     if (request.images) return '{"indices":[1],"descriptions":["画像の説明"]}';
     return request.model==="mock" ? "会議の要点" : "画像の説明";
   });
   const shot=store.addShot(id,new Uint8Array([1,2]),2000);
   store.editImage(id,shot,0,{left:0,right:0.5,top:0,bottom:1},new Uint8Array([3]),"切抜");
-  const input = {id,shot,version:1,provider:"fixture",model:"vision"};
-  await expect(api.describeImage(input)).rejects.toThrow();
-  await expect(api.describeImage({...input,fallback:{provider:"fixture",model:"mock"}})).rejects.toThrow();
-  expect(calls).toHaveLength(0);
-  expect(await api.describeImage({...input,fallback:{provider:"second",model:"image"}})).toBe("画像の説明");
-  expect(calls.map(call=>[call.model,call.image,call.thinking])).toEqual([["vision","Aw==","low"],["image","Aw==","low"]]);
   store.preferences.save({...store.preferences.read(),summaryImages:true});
   await generate();
-  expect(calls.slice(2).map(call=>[call.model,call.images,call.thinking])).toEqual([
+  expect(calls.map(call=>[call.model,call.images,call.thinking])).toEqual([
     ["vision",["Aw=="],"medium"],["image",["Aw=="],"low"],["mock",undefined,"high"],
   ]);
-  expect(calls[4]!.prompt).toContain("画像の説明");
+  expect(calls[2]!.prompt).toContain("画像の説明");
   expect(store.shots(id)[0]?.caption).toBeFalsy();
 });
 

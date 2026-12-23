@@ -1,3 +1,4 @@
+import { agentModelKind } from "../../contract/agent-model";
 import { allowsAgentTool } from "../../contract/agent-tools";
 import type { DisplayLanguage } from "../../contract/appearance";
 import type { Agent } from "../../contract/assistant";
@@ -96,7 +97,10 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
     let available:Awaited<ReturnType<ProviderRuntime["models"]>> = [];
     const links = entries.length>0 && entries.every(item=>item.page==="meetingLinks");
     if (links || entries.some(needsModelOptions)) {
-      if (!links) available = await runtime.models().catch(()=>[]);
+      if (!links) {
+        const piOnly=entries.filter(needsModelOptions).every(item=>agentModelKind(item.id)==="intake");
+        available = await runtime.models(false,undefined,piOnly).catch(()=>[]);
+      }
       const applications = links ? await services.meetingApplications().catch(()=>[]) : [];
       ensureActive();
       const current = findAgent(context,args.agent);
@@ -114,10 +118,12 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
 
   async function edit({changes,reason}:Args) {
     if (declined || !Array.isArray(changes) || changes.length>32 || reason!==undefined && typeof reason!=="string") throw new Error("Invalid request");
-    const needsModels = changes.some(item=>modelGroup(item?.id));
+    const modelEdits = changes.filter(item=>modelGroup(item?.id));
+    const piOnly=modelEdits.every(item=>agentModelKind(item.id)==="intake");
+    const catalog=()=>runtime.models(false,undefined,piOnly).catch(()=>[]);
     const needsApps = changes.some(item=>typeof item?.id==="string" && item.id.startsWith("meetingLinks.") &&
       typeof item.value==="string" && item.value.startsWith("application:"));
-    const available = needsModels ? await runtime.models().catch(()=>[]) : [];
+    const available = modelEdits.length ? await catalog() : [];
     const applications = needsApps ? await services.meetingApplications().catch(()=>[]) : [];
     ensureActive();
     const proposal = prepareSettings(context,available,changes,applications);
@@ -129,7 +135,7 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
       return {applied:[],...declinedAction(denial)};
     }
     ensureActive();
-    const confirmed = needsModels ? await runtime.models().catch(()=>[]) : [];
+    const confirmed = modelEdits.length ? await catalog() : [];
     const installed = needsApps ? await services.meetingApplications().catch(()=>[]) : [];
     ensureActive();
     const {previous,next,agents,result} = proposal.commit(confirmed,installed);

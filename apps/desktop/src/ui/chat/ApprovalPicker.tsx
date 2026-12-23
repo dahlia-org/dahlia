@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { approvalModes, limitedApproval, type ApprovalMode } from "../../contract/tool-review";
 import { approvalOptions } from "../approval-options";
 import { translate } from "../language";
@@ -17,7 +17,7 @@ export function ApprovalPicker({mode,workerLimit,disabled,change}:Props) {
   return <>
     <button className="quiet approval-trigger" type="button" {...button} disabled={disabled} data-approval={mode}
       aria-label={translate("この会話の承認方法：{0}",translate(title))} aria-description={`${translate(title)} · ${translate(description)}`}>
-      <Icon aria-hidden/><span>{translate(title)}</span><ChevronDown aria-hidden/>
+      <Icon aria-hidden/><span>{translate(title)}</span>
     </button>
     <div className="approval-picker" {...popup} aria-label={translate("この会話の承認方法")}>
       <header><strong>{translate("この会話の承認方法")}</strong><small>{translate("次の操作から適用")}</small></header>

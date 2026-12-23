@@ -37,17 +37,17 @@ function proposeSend({store,thread:parent,attempt,waiting,dispatch}:RequestConte
   const request=clientRequestId(args.client_request_id);
   const prompt=string(args.message).trim();
   validatePrompt(prompt);
-  const connection=dispatch.connection;
   const recipient=dispatch.selection(parent).model;
-  const base={parent,attempt,request,prompt,recipient,connection};
+  const base={parent,attempt,request,prompt,recipient};
   if (create) {
     const title=validTitle(args.title===undefined ? Array.from(prompt.split("\n")[0]!).slice(0,60).join("") : args.title);
     const model=dispatch.defaults();
+    const connection=dispatch.connection(model,recipient);
     if (!model.provider || !model.model) throw new Error("設定でモデルを選択してください。");
     const review:ThreadReview={kind:"threads",action:"launch",title,prompt,model};
     return {review,apply(){
-      if (dispatch.connection!==connection || !Bun.deepEquals(model,dispatch.defaults(),true)) throw new Error("Thread destination changed");
-      return dispatch.submit({...base,model,route:{title}});
+      if (dispatch.connection(model,recipient)!==connection || !Bun.deepEquals(model,dispatch.defaults(),true)) throw new Error("Thread destination changed");
+      return dispatch.submit({...base,connection,model,route:{title}});
     }};
   }
   const destination=string(args.thread_id);
@@ -60,7 +60,7 @@ function proposeSend({store,thread:parent,attempt,waiting,dispatch}:RequestConte
     const steer=mode!=="queue" ? dispatch.steerable(parent,destination) : undefined;
     const returns=!steer || store.threadRuns.read(parent,destination,steer).delivery==="pending";
     const digest=steer ? undefined : store.threadRuns.snapshot(destination,through).digest;
-    return {item,model,through,digest,steer,returns,recipient:dispatch.selection(parent).model,connection:dispatch.connection};
+    return {item,model,through,digest,steer,returns,recipient:dispatch.selection(parent).model,connection:dispatch.connection(model,recipient)};
   };
   const selected=snapshot();
   const {item,model,through,steer}=selected;
@@ -68,7 +68,7 @@ function proposeSend({store,thread:parent,attempt,waiting,dispatch}:RequestConte
   const review:ThreadReview={kind:"threads",action:"send",item,prompt,model,recipient:selected.returns ? recipient : undefined,steer:!!steer};
   return {review,apply(){
     if (!Bun.deepEquals(selected,snapshot(),true)) throw new Error("Thread changed. Confirm again.");
-    return dispatch.submit({...base,model,route:{destination,mode,through}},steer);
+    return dispatch.submit({...base,connection:selected.connection,model,route:{destination,mode,through}},steer);
   }};
 }
 
