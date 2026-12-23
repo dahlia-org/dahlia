@@ -1,0 +1,8 @@
+.workspace-bar .review-shortcut { color:var(--color-primary); background:var(--tint); font-weight:600; font-variant-numeric:tabular-nums }
+.workspace-bar .review-shortcut:hover,.workspace-bar .review-shortcut:has(+ :popover-open) { background:var(--color-primary); color:var(--color-primary-foreground) }
+.review-shortcuts { position:fixed; inset:auto; margin:0; padding:6px; width:min(316px,calc(100vw - 24px)); max-height:min(420px,calc(100vh - 70px)); overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--color-foreground); box-shadow:0 12px 40px #14132926 }
+.review-shortcuts strong { display:block; padding:7px 10px; font-size:var(--control) }
+.workspace-bar .review-shortcuts button { width:100%; height:auto; display:grid; grid-template-columns:16px minmax(0,1fr) 16px; align-items:center; text-align:left; gap:10px; padding:9px 10px; border-radius:9px; font-size:var(--control) }
+.review-shortcuts button:hover,.review-shortcuts button:focus-visible { background:var(--tint) }
+.review-shortcuts small,.review-shortcuts svg { color:var(--sub); font-size:var(--secondary) }
+.review-shortcuts bdi { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; line-height:1.5 }

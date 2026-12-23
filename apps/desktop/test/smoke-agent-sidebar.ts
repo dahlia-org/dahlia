@@ -1,0 +1,127 @@
+export async function exerciseAgentSidebar(
+  find:(selector:string,text?:string)=>Promise<HTMLElement>,
+  type:(selector:string,value:string)=>Promise<void>,
+  waitFor:(check:()=>boolean)=>Promise<void>,
+  focused:(selector:string)=>Promise<HTMLElement>,
+  stage:"empty"|"draft"|"ready",
+) {
+  const click=async (selector:string,text?:string)=>(await find(selector,text)).click();
+  const gallery='.agent-gallery[open]';
+  const editor='.editor-dialog[open]';
+  const name='[data-setting="agent.name"] input';
+  const cancel=(element:HTMLElement)=>element.dispatchEvent(new Event('cancel',{cancelable:true}));
+  const closed=()=>waitFor(()=>!document.querySelector('dialog[open]'));
+  if (stage==='empty') {
+    await click('.agent-sidebar-start button','テンプレート');
+    await focused(`${gallery} input:checked`);
+    const list=await find('.agent-templates');
+    if (list.querySelectorAll('input').length!==5 || list.scrollWidth>list.clientWidth+1) throw new Error('Invalid template list');
+    await click('.agent-templates label','Supervisor');
+    await find('.template-preview','予定はありません');
+    await click('.gallery-heading button','空の Agent');
+    const blank=await focused(`${editor} ${name}`) as HTMLInputElement;
+    if (blank.value || document.querySelector('.browse-templates')) throw new Error('Expected empty non-recursive editor');
+    cancel(await find(editor));
+    await waitFor(()=>!document.querySelector(editor));
+    await find('.agent-templates input[value="Supervisor"]:checked');
+    await click('.gallery-heading [aria-label="閉じる"]');
+    await closed();
+    await click('.agent-sidebar-start button','新規作成');
+    await focused(`${editor} ${name}`);
+    return;
+  }
+  if (stage==='draft') {
+    const original=await find(editor);
+    await type(name,'入力途中の名前');
+    await type('[data-setting="agent.soul"] textarea','入力途中の役割');
+    await click('.browse-templates');
+    await click('.agent-templates label','Meeting Follow-up');
+    const preview=await find('.template-preview','確定した文字起こし');
+    if (preview.scrollWidth>preview.clientWidth+1 || preview.querySelectorAll('.template-access li').length!==4) {
+      throw new Error('Clipped or incomplete template preview');
+    }
+    preview.scrollTop=preview.scrollHeight;
+    const offset=preview.scrollTop;
+    await click('.gallery-actions button','テンプレートを使う');
+    const foreground=`${gallery} ~ ${editor}`;
+    const title=await focused(`${foreground} ${name}`) as HTMLInputElement;
+    if (title.value!=='Meeting Follow-up' || document.querySelector(`${foreground} .browse-templates`)) {
+      throw new Error('Expected an independent template draft');
+    }
+    await find(`${foreground} .template-schedules input:not(:checked)`);
+    if (document.querySelector(`${foreground} [data-setting="agent.automation"]`)) throw new Error('Automation belongs in settings');
+    await click(`${foreground} .editor-dialog-title button`);
+    await waitFor(()=>!document.querySelector(foreground));
+    if (!preview.isConnected || offset!==preview.scrollTop) throw new Error('Template preview position lost');
+    cancel(await find(gallery));
+    await waitFor(()=>!document.querySelector(gallery));
+    if (!original.isConnected || original.querySelector<HTMLInputElement>(name)?.value!=='入力途中の名前' ||
+      original.querySelector<HTMLTextAreaElement>('[data-setting="agent.soul"] textarea')?.value!=='入力途中の役割') {
+      throw new Error('Existing agent draft lost after preview');
+    }
+    await click(`${editor} .editor-dialog-title button`);
+    await click('.editor-dialog-actions button','破棄');
+    await closed();
+    await find('.agent-sidebar-start');
+    return;
+  }
+  const row='.agent-sidebar-row';
+  const heading='.agent-sidebar-heading button';
+  const inbox='.sidebar-inbox';
+  await find(`${inbox} .agent-count`,'1');
+  await find(`${row} [aria-current=true] .agent-avatar[data-mascot="K2"]`);
+  await find(`${row} .agent-count`,'1');
+  await click(`${heading}[aria-expanded=true]`);
+  await find('#sidebar-agents[hidden]');
+  await click(`${heading}[aria-expanded=false]`);
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
+  await find(".home");
+  const actions=`${row} [aria-label="記録係 の操作"][aria-haspopup=menu]`;
+  const menu='.agent-row-menu:popover-open';
+  const first=await find(`${row} > button:first-child`,'記録係');
+  const press=(item:HTMLElement,key:string)=>item.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey:key==='F10',bubbles:true,cancelable:true}));
+  first.focus();
+  press(first,'F10');
+  press(await focused(`${menu} button:first-child`),'End');
+  press(await focused(`${menu} button:last-child`),'Escape');
+  await waitFor(()=>document.activeElement===first && !document.querySelector(menu));
+  first.dispatchEvent(new MouseEvent('contextmenu',{clientX:innerWidth-1,clientY:innerHeight-1,bubbles:true,cancelable:true}));
+  const bounds=(await find(menu)).getBoundingClientRect();
+  if (bounds.bottom>innerHeight || bounds.right>innerWidth) throw new Error('Clipped agent actions');
+  await click(`${menu} button`,'Agent を削除');
+  const trash=`${editor} input[type=checkbox]`;
+  await click(`${trash}:not(:checked)`);
+  await find(`${trash}:checked`);
+  await click(`${editor} button`,'キャンセル');
+  await closed();
+  for (const [before,after,mascot] of [['記録係','書記','A1'],['書記','記録係','K2']]) {
+    await click(`${row} [aria-label="${before} の操作"][aria-haspopup=menu]`);
+    await click(`${menu} button`,'名前とアイコンを変更');
+    await focused(`${editor} .identity-only ${name}`);
+    await type(`${editor} ${name}`,after);
+    await click('.identity-only .avatar-trigger');
+    await click(`.identity-only input[value="${mascot}"]`);
+    await click(`${editor} .primary:enabled`,'保存');
+    await closed();
+    await find(`${row} button:has([data-mascot="${mascot}"])`,after);
+    await find(".home");
+  }
+  await click(actions);
+  await click(`${menu} button`,'Agent の設定');
+  await focused(`${editor} ${name}`);
+  await find(`${editor} .editor-remove`,'Agent を削除');
+  await click(`${editor} button`,'キャンセル');
+  await closed();
+  await find(".home");
+  await click(inbox);
+  await find(`${inbox}[aria-current=true]`);
+  await find('.agent-crumb','すべての Agent');
+  await find('.agents .agent-task[data-unread=true]','今回のタスク');
+  await click('.window-navigation button[aria-label="戻る"]:enabled');
+  await find(".home");
+  await click('.window-navigation button[aria-label="進む"]:enabled');
+  await find(`${inbox}[aria-current=true] .agent-count`,'1');
+  await click(`${row} button`,'記録係');
+  await find('.agent-crumb','記録係');
+  await find(`${row} [aria-current=true] .agent-count`,'1');
+}

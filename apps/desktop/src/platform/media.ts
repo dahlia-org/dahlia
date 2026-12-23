@@ -1,48 +1,112 @@
-import type { Utterance } from "../contract/api";
+import type { CaptionLanguages, CaptionLanguageStatus, CaptureTarget, CaptureWindow, Crop, InputVolumeChange, Microphone, PermissionStatus, RequestablePermission, Utterance } from "../contract/media";
+import { validLine } from "../contract/media";
+import { sampleHelper } from "./sampling";
+import type { ScreenshotPreferences } from "../contract/recording-preferences";
+import type { LanguageDetection, SpeechCatalog } from "../contract/recognition";
+import { captureAudio, type CaptureEvents, type CaptureSettings } from "./audio-capture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+type Sample = {created?:number;jpeg?:string;crop?:Crop;cropped?:string};
+type Frame = {created:number;jpeg:Uint8Array;edit?:{crop:Crop;jpeg:Uint8Array}};
+export class SpeechStalled extends Error {}
+
 export class Media {
   constructor(private helper: string) {}
 
-  async record(cwd: string, ready: (stop: () => void) => void) {
-    const child = Bun.spawn([this.helper, "record"], { cwd, stdin: "pipe", stderr: "pipe", stdout: "pipe" });
-    const errors = new Response(child.stderr).text();
-    const { value } = await child.stdout.getReader().read();
-    let stopping = false;
-    if (value) {
-      try {
-        ready(() => {
-          stopping = true;
-          child.stdin.end();
-        });
-      } catch (error) {
-        child.stdin.end();
-        await child.exited;
-        throw error;
-      }
-    }
-    if (await child.exited || !stopping) throw new Error((await errors).trim() || "録音が中断されました。");
+  microphones():Promise<Microphone[]> { return this.inspect("microphones"); }
+  speechLocales():Promise<SpeechCatalog> { return this.inspect("speech-locales"); }
+  captionLanguages(languages:CaptionLanguages):Promise<CaptionLanguageStatus> {
+    return this.inspect("caption-languages", JSON.stringify(languages));
+  }
+  async setInputVolume(change:InputVolumeChange) {
+    const child = Bun.spawn([this.helper, "set-input-volume"], {
+      stdin: new Blob([JSON.stringify(change)]), stdout: "ignore", stderr: "ignore", signal: AbortSignal.timeout(5000),
+    });
+    if (await child.exited !== 0) throw new Error("入力音量を変更できませんでした。");
+  }
+  permissions(request?: RequestablePermission): Promise<PermissionStatus> {
+    return this.inspect("permissions", request);
   }
 
-  async transcribe(cwd: string, signal: AbortSignal) {
-    const child = Bun.spawn([this.helper, "transcribe"], { cwd, signal, stderr: "pipe", stdout: "pipe" });
+  captureWindows():Promise<CaptureWindow[]> { return this.inspect("windows"); }
+
+  private async inspect(command:"microphones"|"permissions"|"windows"|"caption-languages"|"speech-locales", request?: string) {
+    const args = request ? [this.helper, command, request] : [this.helper, command];
+    const prompt = command === "permissions" && request;
+    const child = Bun.spawn(args, {stdout:"pipe", stderr:"ignore", signal:AbortSignal.timeout(prompt ? 240_000 : 5000)});
+    const [code,text] = await Promise.all([child.exited,new Response(child.stdout).text()]);
+    if (code) throw new Error("Mac の状態を確認できませんでした。");
+    return JSON.parse(text);
+  }
+
+  record(cwd:string,settings:CaptureSettings,events:CaptureEvents) {
+    return captureAudio(this.helper,cwd,settings,events);
+  }
+
+  async play(cwd:string, offset:number, signal:AbortSignal) {
+    const child = Bun.spawn([this.helper,"play",String(offset)],{cwd,signal,stdout:"ignore",stderr:"pipe"});
+    const [code,error] = await Promise.all([child.exited,new Response(child.stderr).text()]);
+    if (code) throw new Error(error.trim() || "再生できません。");
+  }
+
+  async transcribe(cwd: string, signal: AbortSignal, locale = "ja-JP", stallMinutes = 1,
+    detection: LanguageDetection = "off", onFallback?: (count: number) => void) {
+    const command = [this.helper, "transcribe", locale, String(stallMinutes)];
+    if (detection !== "off") command.push(JSON.stringify({
+      modelDirectory: join(cwd, "..", "Models", "WhisperKit"), candidates: detection === "all" ? undefined : detection,
+    }));
+    const child = Bun.spawn(command, { cwd, signal, stderr: "pipe", stdout: "pipe" });
     const [code, output, errors] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    if (code === 2) throw new SpeechStalled(`音声解析が${stallMinutes}分間進まなかったため、文字起こしを停止しました。`);
     if (code) throw new Error(errors.trim() || "文字起こしに失敗しました。");
-    const lines: Utterance[] = JSON.parse(output);
-    if (!Array.isArray(lines) || !lines.length || lines.some(line =>
-      typeof line?.text !== "string" || !line.text.trim() ||
-      (line.source !== "mic" && line.source !== "system") ||
-      !Number.isSafeInteger(line.startMs) || !Number.isSafeInteger(line.endMs) ||
-      line.startMs === null || line.endMs === null || line.startMs < 0 || line.endMs < line.startMs
-    )) {
+    const {lines, fallbackCount}: {lines: Utterance[]; fallbackCount: number} = JSON.parse(output);
+    if (!Array.isArray(lines) || !lines.length || !lines.every(validLine) || !Number.isSafeInteger(fallbackCount) || fallbackCount < 0) {
       throw new Error("発話または時刻を読み取れません。");
     }
+    if (fallbackCount) onFallback?.(fallbackCount);
     return lines;
   }
 
-  async screenshot(signal: AbortSignal) {
+  private async processImage(jpeg:Uint8Array,mode:string,signal:AbortSignal) {
+    const child = Bun.spawn([this.helper,"screenshot",mode],{stdin:jpeg,stdout:"pipe",stderr:"pipe",signal});
+    const [code,output,error] = await Promise.all([child.exited,new Response(child.stdout).text(),new Response(child.stderr).text()]);
+    if (code) throw new Error(error.trim() || "画像を処理できませんでした。");
+    return JSON.parse(output) as {text?:string;jpeg?:string;png?:string};
+  }
+
+  async preview(jpeg:Uint8Array,signal:AbortSignal) {
+    const result = await this.processImage(jpeg,"preview",AbortSignal.any([signal,AbortSignal.timeout(10000)]));
+    if (!result.jpeg) throw new Error("画像を縮小できません。");
+    return result.jpeg;
+  }
+
+  async png(jpeg:Uint8Array) {
+    const {png} = await this.processImage(jpeg,"png",AbortSignal.timeout(10000));
+    if (!png) throw new Error("画像を変換できません。");
+    return Buffer.from(png,"base64");
+  }
+
+  async analyze(jpeg:Uint8Array,crop:Crop|null,signal:AbortSignal) {
+    const result = await this.processImage(jpeg,crop ? JSON.stringify(crop) : "original",signal);
+    if (typeof result.text!=="string" || !!result.jpeg!==!!crop) throw new Error("画像の認識に失敗しました。");
+    return {text:result.text,jpeg:result.jpeg ? Buffer.from(result.jpeg,"base64") : null};
+  }
+
+  watch(settings:ScreenshotPreferences, target:CaptureTarget, signal:AbortSignal, receive:(frame:Frame)=>void) {
+    const window = target === "display" ? undefined : {id:target.id,pid:target.pid};
+    const options = { window, seconds:settings.screenshotInterval || 20,
+      adaptive:settings.screenshotAdaptive, threshold:settings.screenshotChange, shared:settings.screenshotShared, crop:settings.screenshotCrop };
+    return sampleHelper<Sample>([this.helper,"watch-screen",JSON.stringify(options)],options.adaptive ? 500 : options.seconds*1000,signal,sample=>{
+      if (!sample.jpeg) return;
+      if (!sample.created || !Number.isSafeInteger(sample.created) || !!sample.crop!==!!sample.cropped) throw new Error("画像を確認できません。");
+      const edit = sample.crop && sample.cropped ? {crop:sample.crop,jpeg:Buffer.from(sample.cropped,"base64")} : undefined;
+      receive({jpeg:Buffer.from(sample.jpeg,"base64"),created:sample.created,edit});
+    });
+  }
+
+  async screenshot(signal: AbortSignal):Promise<{jpeg:Uint8Array;created:number}> {
     const dir = await mkdtemp(join(tmpdir(), "dahlia-shot-"));
     try {
       signal.throwIfAborted();
@@ -52,7 +116,8 @@ export class Media {
       if (await child.exited || !file.size) {
         throw new Error("撮影をキャンセルしたか、画面収録が許可されていません。システム設定の「プライバシーとセキュリティ」を確認してください。");
       }
-      return { jpeg: await file.bytes(), created: file.lastModified };
+      const jpeg = await file.bytes();
+      return {jpeg,created:file.lastModified};
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

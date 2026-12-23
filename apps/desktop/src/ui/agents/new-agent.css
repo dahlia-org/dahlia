@@ -1,0 +1,22 @@
+.editor-dialog:has(.new-agent) { width:min(480px,94vw); border-radius:14px }
+.editor-dialog:has(.new-agent) > form.details { background:linear-gradient(color-mix(in srgb,var(--color-primary) 8%,var(--surface)),var(--surface) 108px) }
+.editor-dialog:has(.new-agent) .editor-dialog-title { padding:12px 12px 8px 20px }
+.editor-dialog:has(.new-agent) .editor-dialog-title h2 { font-size:1rem; font-weight:600 }
+.editor-fields:has(.new-agent) { padding:6px 20px 4px; grid-template-columns:minmax(0,1fr) }
+.new-agent { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.new-agent .agent-identity { grid-template-columns:auto minmax(0,1fr) }
+.new-agent .avatar-trigger .agent-avatar { --avatar-size:62px; outline:2px solid var(--surface) }
+.new-agent .avatar-choices { grid-template-columns:repeat(5,minmax(0,1fr)); max-width:270px }
+.new-agent .agent-identity > input { font-size:1.32rem; font-weight:600; border:none; padding:6px 2px; background:transparent; width:100%; min-width:0; box-shadow:none }
+.new-agent .agent-identity > input:focus { outline:none; box-shadow:0 1px var(--color-ring); border-radius:0 }
+.new-agent textarea { display:block; width:100%; padding:11px 12px; resize:vertical; min-height:116px; max-height:40dvh; line-height:1.55; border-radius:9px; background:var(--surface); box-shadow:0 1px 4px #11112a09 }
+.new-agent-options { display:flex; gap:6px; flex-wrap:wrap; align-items:start }
+.new-agent-options:empty { display:none }
+.new-agent-options details[open] { width:100% }
+.new-agent-options summary { display:flex; align-items:center; gap:5px; width:fit-content; cursor:pointer; padding:4px 9px; font-size:var(--secondary); color:var(--sub); border:1px solid var(--line); border-radius:20px }
+.new-agent-options summary::-webkit-details-marker { display:none }
+.new-agent-options summary svg { width:14px; height:14px }
+.new-agent-options details:is([open],:has(:checked)) summary,.new-agent-options summary:hover { color:var(--color-primary); background:var(--tint) }
+.new-agent-options details > :not(summary) { padding:10px; margin-top:6px; border-radius:9px; background:var(--color-muted); overflow-wrap:anywhere }
+.editor-dialog:has(.new-agent) .editor-dialog-actions { border:0; padding:12px 20px 18px }
+.editor-dialog:has(.new-agent) .primary kbd { font:inherit; font-size:var(--secondary); border:1px solid #ffffff55; border-radius:4px; padding:0 4px }

@@ -1,0 +1,23 @@
+.summary-tools,.summary-history,.summary-warning,.summary-edits { display:flex; align-items:center; gap:6px }
+.summary-tools { color:var(--sub); font-size:var(--control); flex-wrap:wrap }
+.summary-tools { padding-block:3px; border-bottom:1px solid var(--line); padding-bottom:9px }
+.summary-history { position:relative; color:var(--color-foreground); font-weight:550; white-space:nowrap; border-radius:7px; padding:5px 7px }
+.summary-history select { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+.summary-history:has(select:enabled):hover { background:var(--hover) }
+.summary-history:has(:focus-visible) { outline:2px solid var(--color-ring) }
+.summary-tools svg { width:14px; height:14px; flex:none }
+.summary-tools button { padding:5px 8px; border-radius:7px }
+.summary-model { min-width:0; max-width:min(100%,18rem); gap:5px }
+.summary-model span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.summary-model small { font:inherit; flex:none }
+.summary-unknown { font-size:var(--secondary) }
+.summary-origin { position:fixed; inset:auto; margin:0; padding:15px 17px; width:min(345px,100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; background:var(--surface); color:var(--color-foreground); border-radius:13px; border:1px solid var(--line); box-shadow:0 9px 36px #12112b25; user-select:text }
+.summary-origin h3 { font-weight:650; margin-bottom:12px }
+.summary-origin dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:11px 16px }
+.summary-origin dd { overflow-wrap:anywhere }
+.summary-origin dt,.summary-origin small { color:var(--sub) }
+.summary-origin small { display:block; font-size:var(--secondary); margin-top:2px }
+.summary-warning { order:1; flex-basis:100%; flex-wrap:wrap; color:light-dark(#8d5004,#f8c478); padding:2px 7px; font-size:var(--secondary) }
+.summary-edits { margin-left:auto; flex-wrap:wrap; justify-content:flex-end }
+.summary-edits span { font-size:var(--secondary) }
+.summary-edits .adopt,.summary-edits .save:enabled { background:var(--tint); color:var(--color-primary) }

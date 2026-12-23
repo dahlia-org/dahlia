@@ -1,0 +1,37 @@
+import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
+import type { Client } from "../../contract/api";
+import { projectPageSize } from "../../contract/library";
+import { translate } from "../language";
+import { clock, date } from "../time";
+import { ProjectQuery } from "./ProjectQuery";
+
+type Props = {
+  api: Pick<Client, "projectMeetings">;
+  revision: number;
+  id: string;
+  day?: number;
+  offset: number;
+  page: (offset: number) => void;
+  select: (id: string) => void;
+};
+
+export function ProjectMeetingList({api, id, day, revision, offset, page, select}: Props) {
+  return <ProjectQuery key={`${id}:${day}:${offset}`} revision={revision}
+    load={() => api.projectMeetings({id, day, offset})}>{({items, more}) => <>
+    {(offset > 0 || more) && <div className="project-pager">
+      <span role="status">{items.length ? translate("{0}〜{1} 件目", offset + 1, offset + items.length) : translate("このページに会議はありません。")}</span>
+      <button className="quiet" disabled={!offset} aria-label={translate("前のページ")} onClick={() => page(offset - projectPageSize)}><ChevronLeft/></button>
+      <button className="quiet" disabled={!more} aria-label={translate("次のページ")} onClick={() => page(offset + projectPageSize)}><ChevronRight/></button>
+    </div>}
+    {!offset && !items.length && (day !== undefined ? <p className="notice" role="status">{translate("この日の会議はありません。")}</p> :
+      <div className="empty"><NotebookPen/><b>{translate("まだ会議はありません。")}</b>
+        {translate("新しい会議を作成するか、サイドバーの会議を選んで「整理…」から追加できます。")}</div>)}
+    <div className="project-meetings">
+      {items.map(item => <button key={item.id} className="row" aria-description={item.title} onClick={() => select(item.id)}>
+        <bdi className="truncate">{item.title}</bdi>
+        <time dateTime={new Date(item.date).toISOString()}>{day === undefined ? date(item.date) : clock(item.date)}</time>
+        <ChevronRight/>
+      </button>)}
+    </div>
+  </>}</ProjectQuery>;
+}

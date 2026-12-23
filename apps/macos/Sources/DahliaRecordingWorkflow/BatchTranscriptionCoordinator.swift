@@ -76,7 +76,11 @@ package actor BatchTranscriptionCoordinator {
         persistence: BatchTranscriptionPersistenceStore,
         reportError: @escaping @Sendable (any Error, [String: String]) -> Void = { _, _ in },
         managedRootURL: URL = BatchAudioStorage.managedRootURL,
-        languageDetector: any BatchLanguageDetecting = WhisperKitBatchLanguageDetector(),
+        languageDetector: any BatchLanguageDetecting = WhisperKitBatchLanguageDetector(
+            modelDownloadBaseURL: DahliaApplicationSupport.currentDirectoryURL
+                .appending(path: "Models", directoryHint: .isDirectory)
+                .appending(path: "WhisperKit", directoryHint: .isDirectory)
+        ),
         speechRecognizer: any BatchSpeechRecognizing = AppleBatchSpeechRecognizer(),
         audioRetentionPeriod: BatchAudioRetentionPeriod = .defaultValue,
         supportedLocalesProvider: @escaping @Sendable () async -> [Locale] = {

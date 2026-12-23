@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { reviewBranch, reviewDenial, reviewMCP, reviewerEffort } from "../../Sources/Dahlia/PiExtension/mcp-review.ts";
 
 // Reviews with the bundled pi-auto-review.
-const reviewer = fileURLToPath(new URL("../../Sources/Dahlia/PiExtension/pi-auto-review/index.ts", import.meta.url));
+const reviewer = fileURLToPath(new URL("../../../../packages/pi-shared/pi-auto-review/index.ts", import.meta.url));
 process.env.DAHLIA_PI_AUTO_REVIEW = reviewer;
 const agent = mkdtempSync(join(tmpdir(), "dahlia-review-test-"));
 process.env.PI_CODING_AGENT_DIR = agent;

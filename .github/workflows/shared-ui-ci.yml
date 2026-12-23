@@ -4,17 +4,11 @@ on:
   pull_request:
     paths:
       - ".github/workflows/shared-ui-ci.yml"
-      - "apps/macos/Sources/Dahlia/Resources/Documents/**"
-      - "apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"
-      - "apps/macos/Sources/DahliaFoundation/Resources/canvas-check.global.js"
       - "packages/ui/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/shared-ui-ci.yml"
-      - "apps/macos/Sources/Dahlia/Resources/Documents/**"
-      - "apps/macos/Sources/DahliaFoundation/Resources/CanvasIcons.json"
-      - "apps/macos/Sources/DahliaFoundation/Resources/canvas-check.global.js"
       - "packages/ui/**"
 
 concurrency:

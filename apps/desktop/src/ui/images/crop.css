@@ -1,0 +1,53 @@
+.crop-dialog {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; overflow:auto; overscroll-behavior:contain;
+  color-scheme:dark; background:#141414; color:#fafafa; border:0; padding:0; font-size:var(--control);
+  --sub:#bdbdbd; --line:#ffffff30; --hover:#ffffff1a;
+}
+.crop-dialog[open] { display:flex; flex-direction:column }
+.crop-dialog::backdrop { background:#141414 }
+.crop-heading,.crop-controls,.crop-fields,.crop-fields label,.crop-footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:none }
+.crop-heading { padding:14px 20px 10px 86px; font-size:1.08rem; font-weight:600 }
+.crop-heading svg { width:17px; height:17px }
+.crop-heading output { color:var(--sub); font-size:var(--control); font-variant-numeric:tabular-nums; font-weight:500 }
+.crop-stage { margin:0 16px; flex:1; min-height:146px; overflow:hidden; display:grid; place-items:center; container-type:size }
+.crop-area { position:relative; user-select:none; touch-action:none; line-height:0 }
+.crop-area img { display:block; width:auto; height:auto; max-width:calc(100cqw - 32px); max-height:calc(100cqh - 32px); pointer-events:none }
+.crop-selection { position:absolute; inset:0; cursor:crosshair; touch-action:none }
+.crop-bounds { position:absolute; box-shadow:0 0 0 3000px #05061194,inset 0 0 0 1.5px white,inset 0 0 0 2.5px #0f112236 }
+.crop-bounds button[data-handle] { position:absolute; padding:0; border:none; background:none; touch-action:none }
+.crop-bounds button[data-handle=move] { inset:0; border-radius:0; cursor:move }
+.crop-bounds[data-entire=true] button[data-handle=move] { cursor:crosshair }
+.crop-bounds:hover button[data-handle=move],.crop-bounds:focus-within button[data-handle=move] {
+  background-image:linear-gradient(90deg,transparent calc(100% - 1px),#ffffff65 0),linear-gradient(transparent calc(100% - 1px),#ffffff65 0);
+  background-size:calc(100% / 3) calc(100% / 3);
+}
+.crop-bounds button[data-handle]:not([data-handle=move]) { width:26px; height:26px; z-index:1; border-radius:50% }
+.crop-bounds button[data-handle=top-left],.crop-bounds button[data-handle=bottom-right] { cursor:nwse-resize }
+.crop-bounds button[data-handle=top-right],.crop-bounds button[data-handle=bottom-left] { cursor:nesw-resize }
+.crop-bounds button[data-handle^=top] { top:-13px }
+.crop-bounds button[data-handle^=bottom] { bottom:-13px }
+.crop-bounds button[data-handle$=left] { left:-13px }
+.crop-bounds button[data-handle$=right] { right:-13px }
+.crop-bounds button[data-handle]:not([data-handle=move])::after {
+  content:""; width:13px; height:13px; background:white; border:1px solid #0e143230; box-shadow:0 1px 6px #0006; border-radius:50%;
+}
+.crop-bounds button[data-handle]:is(:hover,:focus-visible)::after { background:#5651cf; border:2px solid white }
+.crop-bounds button[data-handle]:focus-visible { outline:2px solid #b9beff; outline-offset:0 }
+.crop-controls { margin-left:auto; font-size:var(--control) }
+.crop-controls > button { padding:7px 10px; background:#ffffff10 }
+.crop-dialog details { padding:8px 20px; color:var(--sub) }
+.crop-dialog summary { cursor:pointer; width:max-content }
+.crop-fields { padding:5px 8px; gap:8px 16px }
+.crop-fields label { gap:6px; color:var(--sub) }
+.crop-fields input { padding:3px 5px; width:6.5em; border:1px solid var(--line); border-radius:6px; color:var(--color-foreground); font-variant-numeric:tabular-nums }
+.crop-hint,.crop-dialog > [role=alert] { margin:0 22px 10px; font-size:var(--secondary); color:var(--sub); text-align:center }
+.crop-dialog > [role=alert] { color:#ffb5ad }
+.crop-footer { border-top:1px solid var(--line); padding:12px 20px; justify-content:flex-end }
+.crop-footer span { margin-right:auto; flex:1 1 160px; color:var(--sub); font-size:var(--secondary) }
+.crop-footer button { padding:7px 16px; border:1px solid var(--line) }
+.crop-footer button:last-child { background:#b7b3ff; color:#171341; border-color:transparent }
+.crop-footer button:last-child:enabled:hover { background:#cdcaff }
+@media (max-height:600px) {
+  .crop-heading,.crop-footer { padding-block:8px }
+  .crop-controls { padding-top:5px }
+}

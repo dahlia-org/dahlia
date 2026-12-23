@@ -1,0 +1,42 @@
+.plugin-settings { font-size:var(--control) }
+.plugin-settings > p { max-width:62ch }
+.plugin-settings :is(.plugin-heading,.plugin-list > li,.included-plugins button,.plugin-resources summary,.plugin-empty) { display:flex; align-items:center; gap:10px }
+.plugin-settings .plugin-heading { justify-content:space-between; flex-wrap:wrap; margin-top:3px }
+.plugin-heading .primary { align-self:center; border-color:transparent }
+.plugin-settings .plugin-list { min-width:0; border:1px solid var(--line); border-radius:11px; overflow:hidden }
+.plugin-list > :not(:first-child) { border-top:1px solid var(--line) }
+.plugin-list li,.plugin-resources summary { padding:11px 12px }
+.plugin-list li { flex-wrap:wrap }
+.plugin-list .plugin-meta,.plugin-resources summary span,.included-plugins span { display:grid; min-width:0; flex:1; gap:3px; overflow-wrap:anywhere; text-align:left }
+.plugin-list .plugin-meta { flex-basis:13em; user-select:text }
+.plugin-list bdi,.included-plugins b { color:var(--color-foreground); font-weight:550 }
+.plugin-settings small,.plugin-empty { color:var(--sub); line-height:1.5; font-size:var(--secondary) }
+.plugin-empty { padding:16px; border-radius:11px; background:var(--color-muted) }
+.plugin-settings svg { flex:none }
+.plugin-settings .plugin-list li > button { align-self:center; padding:6px; border-color:transparent; color:var(--red) }
+.plugin-settings .plugin-list li > button[role=switch] { color:var(--sub); font-size:var(--secondary) }
+.plugin-settings [role=switch] span { display:block; background:var(--sub); border-radius:12px; width:28px; padding:2px }
+.plugin-settings [role=switch] span::after { content:""; display:block; width:13px; height:13px; border-radius:50%; background:white; box-shadow:0 1px 3px #0003 }
+.plugin-settings [aria-checked=true] span { background:var(--color-primary) }
+.plugin-settings [aria-checked=true] span::after { margin-left:auto }
+.plugin-settings .included-plugins > button { width:100%; border:0; border-radius:0; padding:11px 12px; color:var(--color-primary); font-size:var(--secondary) }
+.plugin-settings .included-plugins > button + button { border-top:1px solid var(--line) }
+.included-plugins b { font-size:var(--control) }
+.included-plugins details summary { display:flex; align-items:center; gap:10px; padding:11px 12px; font-size:var(--secondary); color:var(--color-primary); cursor:pointer; list-style:none }
+.included-plugins summary::-webkit-details-marker { display:none }
+.included-plugins summary:focus-visible { outline-offset:-3px }
+.included-plugins summary:hover,.included-plugins details[open] { background:var(--color-muted) }
+.included-plugins details[open] summary svg:last-child { transform:rotate(90deg) }
+.included-plugins p { padding:0 16px 14px 40px; line-height:1.65; color:var(--sub); max-width:65ch }
+.plugin-settings .plugin-preview[open] { width:min(520px,92vw); display:flex; flex-direction:column; gap:12px; overscroll-behavior:contain }
+.plugin-preview input { margin-top:6px; font-family:ui-monospace,monospace }
+.plugin-settings .plugin-preview .plugin-catalog { color:var(--color-primary); padding-inline:4px; border-color:transparent }
+.plugin-settings [role=alert] { color:var(--red); overflow-wrap:anywhere }
+.plugin-resources { display:flex; flex-direction:column; min-height:0; gap:8px; overflow-wrap:anywhere }
+.plugin-resources .plugin-list { overflow:auto; overscroll-behavior:contain; margin-top:4px }
+.plugin-resources summary { cursor:pointer; list-style:none }
+.plugin-resources summary::-webkit-details-marker { display:none }
+.plugin-resources summary:hover { background:var(--color-muted) }
+.plugin-resources summary:focus-visible { outline-offset:-3px }
+.plugin-resources details[open] summary svg:last-child { transform:rotate(90deg) }
+.plugin-resources pre { white-space:pre-wrap; user-select:text; font-size:var(--secondary); line-height:1.6; padding:14px; background:var(--color-muted) }

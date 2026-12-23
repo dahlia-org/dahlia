@@ -1,0 +1,56 @@
+dialog.settings.setup-guide[open] {
+  container:setup / size;
+  display:flex; flex-direction:column; padding:0; overflow:hidden;
+  width:min(630px,95vw); height:min(706px,92vh); max-height:94vh;
+  border:1px solid color-mix(in srgb,var(--line) 60%,transparent); border-radius:20px;
+  box-shadow:0 18px 68px #10102340,0 3px 8px #1010230a;
+}
+.settings-pages nav .guide-link { margin-bottom:8px; color:var(--color-primary); font-weight:550 }
+.settings-pages nav .guide-link svg { color:inherit }
+.guide-result { display:grid; justify-items:start; align-content:start; gap:12px; padding:24px; height:100%; overflow:auto }
+.guide-result > svg { color:var(--color-primary); width:26px; height:26px }
+.guide-result button { color:var(--color-primary-foreground); background:var(--color-primary); padding:7px 12px }
+.setup-top,.setup-actions,.setup-steps { display:flex; align-items:center; flex:none }
+.setup-top { padding:13px 18px 10px 24px; gap:10px; font-size:var(--control) }
+.setup-top span { color:var(--sub); font-size:var(--secondary); font-variant-numeric:tabular-nums }
+.setup-top button { margin-left:auto; padding:6px; color:var(--sub); border-radius:50% }
+.setup-steps { margin:0 22px 14px; gap:4px }
+.setup-steps button { flex:1; min-width:0; flex-direction:column; gap:5px; padding:9px 3px; border-radius:10px; color:var(--sub); font-size:var(--secondary) }
+.setup-steps svg { width:18px; height:18px }
+.setup-steps span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.setup-steps button[aria-current] { color:var(--color-primary); background:var(--tint); font-weight:600 }
+.setup-guide .setup-body { display:block; flex:1; overflow:hidden; min-height:0 }
+.setup-body section[data-category] { padding:24px 32px 16px; scrollbar-gutter:stable both-edges }
+.setup-body #setup-title { font-size:1.4rem; letter-spacing:-.025em; line-height:1.45; margin:0; outline:none }
+.setup-body #setup-title + p { margin:7px 0 12px; font-size:var(--control); text-wrap:pretty; line-height:1.7 }
+.setup-body .details legend,.setup-body .access-heading h2 { font-size:1rem }
+.setup-body section[data-category=recording] > fieldset { padding-top:7px }
+.setup-body section[data-category=recording] label { display:grid; align-items:center; gap:3px 14px; grid-template-columns:minmax(9em,1fr) minmax(0,1.4fr) }
+.setup-body section[data-category=recording] select { margin-top:0 }
+.setup-body section[data-category=recording] label + small { display:block; margin-top:6px }
+.setup-body .setup-review { margin-top:20px; border-block:1px solid var(--line) }
+.setup-review button { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; align-items:center; gap:10px; padding:16px 8px; width:100%; border-radius:0; text-align:left; font-size:var(--control) }
+.setup-review button + button { border-top:1px solid var(--line) }
+.setup-review button svg:first-child { color:var(--color-primary) }
+.setup-review button strong { font-weight:550 }
+.setup-review bdi { color:var(--sub); text-align:right; overflow-wrap:anywhere }
+.setup-review button svg:last-child { width:14px; color:var(--sub) }
+.setup-actions { padding:14px 22px; gap:6px; flex-wrap:wrap; font-size:var(--control) }
+.setup-actions button,.setup-guide .setting-conflict button,.setup-guide dialog button { padding:7px 10px; color:var(--sub) }
+.setup-actions button.setup-next { margin-left:auto; background:var(--color-primary); color:var(--color-primary-foreground); padding:8px 15px; font-weight:600 }
+.setup-actions button.setup-next:enabled:hover { background:var(--color-primary); filter:brightness(1.08) }
+.setup-guide > :is([role=alert],[role=status]) { position:static; margin:0; max-height:25vh; overflow:auto; padding:8px 24px; font-size:var(--control); overflow-wrap:anywhere }
+.setup-guide > [role=alert] { color:var(--red) }
+.setup-guide .setting-conflict { display:flex; flex-wrap:wrap; align-items:center }
+.setup-guide dialog .actions { margin-top:14px; justify-content:end }
+.setup-guide dialog button:last-child { color:var(--red) }
+@container setup (max-width:530px) or (max-height:520px) {
+  .setup-steps { margin:0 12px 8px }
+  .setup-steps button { gap:0; padding:7px 0 }
+  .setup-steps span { display:none }
+  .setup-top,.setup-actions { padding:8px 12px }
+  .setup-body section[data-category] { padding:16px; scrollbar-gutter:auto }
+  .setup-body section[data-category=recording] label { grid-template-columns:minmax(0,1fr) }
+  .setup-actions button { padding:6px; gap:4px }
+  .setup-actions button svg { display:none }
+}

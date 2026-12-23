@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { oauthCallbackPage } from "../../Sources/Dahlia/PiExtension/oauth-callback.ts";
+import { oauthCallbackPage } from "../../Sources/Dahlia/pi-shared/oauth-callback.ts";
 
 for (const language of ["en-US,en;q=0.9", "ja-JP,ja;q=0.9"]) {
   for (const succeeded of [true, false]) {

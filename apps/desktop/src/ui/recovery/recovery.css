@@ -1,0 +1,32 @@
+.archived-edits { border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:3px; flex:none }
+.archived-edits button.archive-toggle { width:100%; justify-content:flex-start; gap:10px; padding:10px; font-weight:600; border:none }
+.archive-toggle svg:first-child { color:var(--color-primary) }
+.archive-toggle span { padding:1px 7px; background:var(--tint); color:var(--color-primary); font-size:var(--secondary); border-radius:16px }
+.archive-toggle svg:last-child { margin-left:auto; color:var(--sub); transform:rotate(-90deg) }
+.archive-toggle[aria-expanded=true] svg:last-child { transform:none }
+.library .archived-edits button.row { border:0; border-top:1px solid var(--line); padding-block:10px }
+.recovery-start { height:100dvh; padding:42px 18px 18px; overflow:auto; background:var(--color-muted) }
+.recovery-sheet {
+  width:min(570px,92vw); color:var(--color-foreground); background:var(--surface); margin:auto;
+  border:1px solid var(--line); border-radius:16px; overflow-wrap:anywhere; font-size:var(--control);
+}
+.recovery-start .recovery-sheet,dialog.recovery-sheet[open] {
+  display:flex; flex-direction:column; gap:14px; padding:clamp(14px,3vw,24px); box-shadow:0 12px 48px #1110281c;
+}
+.recovery-start .recovery-sheet { flex:none; max-width:100% }
+dialog.recovery-sheet { max-height:calc(100dvh - 64px); overflow:auto; overscroll-behavior:contain }
+dialog.recovery-sheet::backdrop { background:#11102858 }
+.recovery-heading { display:flex; align-items:center; gap:12px; min-width:0 }
+.recovery-heading > div { min-width:0 }
+.recovery-heading > svg { width:23px; height:23px; color:var(--color-primary) }
+.recovery-heading :is(h1,h2) { font-size:1.2rem; font-weight:650; line-height:1.4; max-height:4.2em; overflow:auto }
+.recovery-heading span,.recovery-sheet p:not([role=alert]),.recovery-copy { color:var(--sub); line-height:1.6 }
+.recovery-heading span,.recovery-copy { font-size:var(--secondary) }
+.recovery-heading button.quiet { margin-left:auto; padding:5px }
+.details .recovery-sheet textarea,.recovery-start .recovery-sheet textarea { padding:12px; line-height:1.7; flex:none; max-height:36dvh; resize:vertical }
+.recovery-start label { display:grid; gap:5px }
+.recovery-sheet textarea[readonly] { background:var(--color-muted) }
+.recovery-sheet .recovery-copy { margin-top:-10px }
+.recovery-sheet .recovery-actions { border-top:1px solid var(--line); padding-top:14px }
+.recovery-actions > button:first-child { color:var(--red); border-color:transparent }
+.recovery-sheet .actions button.primary { margin-left:auto }

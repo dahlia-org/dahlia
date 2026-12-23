@@ -1,0 +1,52 @@
+.filter-trigger[data-active=true] { color:var(--color-primary) }
+.active-filters,.filter-chips { display:flex; align-items:flex-start; gap:4px; min-width:0 }
+.filter-chips { flex-wrap:wrap; max-height:6.6rem; overflow:auto; padding:1px; overscroll-behavior:contain }
+.filters .filter-tag { max-width:100%; padding:3px 6px; gap:4px; font-size:var(--secondary); border-radius:7px }
+.filter-tag .project-mark { width:14px; height:14px; background:none }
+.filter-tag svg { width:13px; height:13px }
+.filter-tag > svg:last-child { opacity:.72; width:12px }
+.filters .filter-tag:hover { background:color-mix(in srgb,var(--color-primary) 17%,transparent) }
+.filters .filter-tag:focus-visible { outline-offset:-2px }
+.clear-filters { padding:5px; margin-left:auto; flex:none; color:var(--sub) }
+#meeting-filters {
+  position:fixed; inset:auto; margin:0; width:min(26rem,calc(100vw - 24px)); max-height:calc(100vh - 44px);
+  padding:0 15px; overflow:auto; overscroll-behavior:contain;
+  color:var(--color-foreground); background:var(--surface); font-size:var(--control);
+  border:1px solid var(--line); border-radius:16px; box-shadow:0 16px 42px #11113324,0 3px 10px #1111330b;
+}
+#meeting-filters :is(.filter-header,.filter-footer) { display:flex; align-items:center; gap:10px; background:var(--surface); z-index:1 }
+.filter-header { padding:10px 0 9px; position:sticky; top:0 }
+.filter-header strong { margin-right:auto; font-size:1rem; font-weight:650 }
+.filter-header button:not(.icon) { padding:4px 6px; font-size:var(--secondary); color:var(--color-primary) }
+.filter-header .icon { color:var(--sub); margin-right:-6px }
+.filter-categories,.facet-switch { display:flex; gap:3px; padding:3px; background:var(--color-muted); border-radius:10px }
+#meeting-filters :is(.filter-categories,.facet-switch) button { padding:6px; min-width:0; gap:5px; font-size:var(--secondary); flex:auto; border-radius:7px; color:var(--sub) }
+#meeting-filters :is(.filter-categories,.facet-switch) [aria-pressed=true] { background:var(--surface); color:var(--color-primary); font-weight:600; box-shadow:0 1px 4px #1111331f }
+#meeting-filters :is(.filter-categories,.facet-switch) svg { width:14px; height:14px }
+.filter-series { display:flex; align-items:center; margin:10px 3px 0 }
+.filter-dates { padding:12px 0 15px; border-bottom:1px solid var(--line) }
+.date-presets { display:flex; align-items:center; flex-wrap:wrap; color:var(--sub); gap:4px; font-size:var(--secondary) }
+.date-presets svg { margin-inline:3px }
+.date-presets button { padding:5px 8px }
+.date-presets [aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
+.date-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:6px }
+.date-fields label { display:grid; gap:4px; font-size:var(--secondary); color:var(--sub) }
+#meeting-filters input[type=date] { min-width:0; padding:6px 7px; min-height:32px; font-size:var(--secondary); color:var(--color-foreground) }
+#meeting-filters input[aria-invalid=true] { border-color:var(--red) }
+#meeting-filters p { font-size:var(--secondary); padding:7px 4px; color:var(--sub); overflow-wrap:anywhere }
+#meeting-filters p[role=alert] { color:var(--red) }
+.facet-picker { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:14px 0 8px }
+.facet-switch span { background:var(--tint); color:var(--color-primary); border-radius:10px; min-width:18px; font-variant-numeric:tabular-nums }
+.facet-query { display:flex; align-items:center; gap:7px; padding:0 9px; border:1px solid var(--line); border-radius:8px; color:var(--sub) }
+.facet-query:focus-within { border-color:var(--color-ring); box-shadow:0 0 0 1px var(--color-ring) }
+#meeting-filters .facet-query input { outline:none; border:none; min-width:0; padding:6px 0; color:var(--color-foreground) }
+.facet-options { min-height:4.6rem; max-height:min(12rem,28vh); overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable }
+.facet-options button { width:100%; gap:9px; padding:6px 8px; justify-content:flex-start; text-align:left }
+.facet-options button:focus-visible { outline-offset:-2px }
+.facet-options button[aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
+.facet-options button > svg:last-child { margin-left:auto; stroke-width:2.4 }
+.facet-options .project-mark { width:1.6rem; height:1.6rem; border-radius:6px }
+.filter-footer { position:sticky; bottom:0; border-top:1px solid var(--line); padding:11px 0; justify-content:space-between }
+.filter-footer span { color:var(--sub); font-size:var(--secondary); line-height:1.5; text-wrap:pretty }
+#meeting-filters .filter-footer button { padding:5px 16px; flex:none; background:var(--color-primary); color:var(--color-primary-foreground) }
+#meeting-filters .filter-footer button:hover { filter:brightness(1.08) }

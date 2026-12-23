@@ -25,4 +25,28 @@ describe("chat Markdown", () => {
     expect(render('**回答**\n\n```sql\nSELECT')).toContain('<pre><code class="language-sql">SELECT');
     expect(render('**回答**\n\n```sql\nSELECT 1;\n```')).toContain('SELECT 1;');
   });
+  it("only enables host-recognized local actions on links, never images", () => {
+    const content = "[open](desktop://board) [other](desktop://else) ![image](desktop://board) [web](https://example.com)";
+    expect(render(content)).not.toContain("desktop:");
+    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
+      content, localLink: href => href === "desktop://board" ? () => undefined : undefined,
+    }));
+    expect(html.match(/desktop:/g)).toHaveLength(1);
+    expect(html).toContain('<a href="desktop://board">open</a>');
+    expect(html).toContain('href="https://example.com"');
+  });
+  it("offers only nonempty block code to host actions and preserves indentation and blank lines", () => {
+    const blocks: { code: string; language?: string }[] = [];
+    const content = "`inline`\n\n```sql\n  SELECT '<&>';  \n\n```\n\n```\nsecond\n```\n\n```\n```";
+    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
+      content,
+      renderCodeBlock: ({ children, ...block }) => {
+        blocks.push(block);
+        return createElement("section", null, children);
+      },
+    }));
+    expect(blocks).toEqual([{ language: "sql", code: "  SELECT '<&>';  \n" }, { code: "second" }]);
+    expect(html).toContain('<section><pre><code class="language-sql">');
+    expect(html).toContain('<p><code>inline</code></p>');
+  });
 });

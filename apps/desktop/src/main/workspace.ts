@@ -1,0 +1,40 @@
+import type { Handlers } from "../contract/request";
+import { joinPlan } from "../contract/recording-preferences";
+import type { WorkspaceRequests } from "../contract/workspace";
+import type { Store } from "../storage/store";
+import type { Assistant } from "./assistant";
+import type { LiveCanvas } from "./live-canvas";
+import type { Meetings } from "./meetings";
+
+export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity">,
+  canvas: Pick<LiveCanvas, "state">): Handlers<WorkspaceRequests> {
+  return {
+    workspaceId: () => store.workspace,
+    overview: () => {
+      const settings = store.preferences.read();
+      const {calendar, detail, model, summaryModel} = settings;
+      return {
+        projects: store.library.projects(), calendarEnabled: calendar, calendarSource:settings.calendarSource, joinPlan: joinPlan(settings),
+        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!(summaryModel || model), summaryImages: settings.summaryImages},
+      };
+    },
+    activity: () => {
+      const activity = meetings.activity();
+      const {batch, summaries} = assistant.summaryActivity();
+      const ids = new Set(batch?.failures.map(failure => failure.id));
+      for (const task of summaries) ids.add(task.id);
+      if (activity.job) ids.add(activity.job.meeting);
+      const titles = Object.fromEntries([...ids].flatMap(id => {
+        const title = store.meetingTitle(id);
+        return title ? [[id, title]] : [];
+      }));
+      return {...activity, batch, summaries, titles};
+    },
+    meeting: ({id}) => {
+      if (!id) throw new Error("会議が見つかりません。");
+      const {generating,generationRunId,creatingCanvasThread}=assistant.state(id);
+      return {...meetings.detail(id), generating, generationRunId, creatingCanvasThread, ...canvas.state(id)};
+    },
+    draft: ({project}) => meetings.newDraft(project),
+  };
+}

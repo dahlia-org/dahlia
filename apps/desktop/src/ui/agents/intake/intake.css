@@ -1,0 +1,71 @@
+.intake-sources { margin-top:14px; border-block:1px solid var(--line); container-type:inline-size }
+.intake-heading { display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap; padding:14px 0 }
+.intake-heading h3 { font-size:var(--control); font-weight:600 }
+.intake-title { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:3px 8px; min-width:0; flex:1 1 220px }
+.intake-title small { grid-column:1 / -1 }
+.intake-title .intake-default { justify-self:start; max-width:100%; min-width:0; gap:2px; color:var(--sub) }
+.intake-default bdi { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.intake-default svg { width:13px; height:13px; flex:none }
+.intake-heading .quiet { color:var(--color-primary); padding:5px; font-size:var(--secondary) }
+.intake-connector { display:flex; gap:12px; align-items:center; justify-content:space-between; background:var(--color-muted); border-radius:12px; padding:14px; margin:0 0 10px; flex-wrap:wrap }
+.intake-connector-info,.intake-assignment { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere }
+.intake-connector-info { flex:1 1 230px }
+.intake-connector-info > div { display:flex; align-items:center; gap:8px; font-size:var(--control); font-weight:600 }
+.intake-role { display:inline-flex; align-items:center; gap:4px; font-size:var(--secondary); border-radius:6px; padding:2px 7px; flex:none; background:light-dark(#ffedcf,#4b361a); color:light-dark(#844703,#ffd688) }
+.intake-role svg { width:14px; height:14px }
+.intake-connector .actions,.intake-source .actions { flex-wrap:wrap }
+.intake-connector .actions > button:first-child { color:var(--color-primary) }
+.intake-assignment ul { margin-top:6px; padding:0; max-height:10em; overflow-y:auto }
+.intake-assignment li { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line) }
+.intake-assignment li span,.intake-retired summary { color:var(--sub); font-size:var(--secondary); flex:none }
+.intake-retired summary { cursor:pointer; padding:12px 0; font-weight:550 }
+.intake-source > small { overflow-wrap:anywhere }
+.intake-sources small,.intake-source > small,.intake-run time { font-size:var(--secondary); line-height:1.55; color:var(--sub) }
+.intake-source { border-top:1px solid var(--line); border-bottom:none; gap:5px; padding-block:14px }
+.intake-source .agent-task-meta > svg,.intake-log h2 svg,.intake-sharing svg { width:16px; height:16px; flex:none; color:var(--color-primary) }
+.intake-source .agent-task-meta > bdi { min-width:0; max-width:50%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.intake-source .agent-task-meta .actions { margin-left:auto }
+.intake-source .agent-task-meta .quiet { padding:6px; color:var(--sub) }
+.intake-source > .actions { margin-top:6px }
+.intake-sources :is([data-result=failed],[data-result=incomplete]) { color:var(--red) }
+.intake-setup,.intake-filters,.intake-sharing { display:grid; gap:10px; min-width:0; line-height:1.55 }
+.intake-sources .editor-fields { grid-template-columns:minmax(0,1fr) }
+.intake-sources .editor-fields > [role=alert] { overflow:visible; max-height:none; padding:0; min-height:1.6em }
+.intake-filters { background:var(--color-muted); padding:14px; border-radius:12px }
+.intake-address,.intake-sharing,.intake-log { overflow-wrap:anywhere }
+.intake-sharing { padding:14px; border-radius:12px; background:var(--tint); font-size:var(--secondary) }
+.intake-sharing :is(strong,label),.intake-log h2 { display:flex; gap:8px; align-items:center; font-size:var(--control) }
+.intake-sharing label { align-items:start; cursor:pointer; font-weight:550 }
+.intake-sharing input { flex:none; margin-top:3px }
+.intake-sharing .intake-retention { padding-block:10px; border-block:1px solid var(--line) }
+.intake-retention small { display:block; font-weight:400; margin-top:4px }
+.intake-source .intake-retaining { color:var(--color-primary) }
+.intake-preview summary,.intake-run summary { cursor:pointer; font-weight:550; padding-block:5px }
+.intake-preview p,.intake-run p { margin-block:8px; padding:12px; border-radius:10px; background:var(--color-muted); font-size:var(--secondary); line-height:1.65; white-space:pre-wrap; user-select:text; overflow-wrap:anywhere }
+.intake-log[open] { display:flex; flex-direction:column }
+.intake-log .editor-dialog-title > div { flex:1; min-width:0 }
+.intake-log .editor-fields { gap:8px; border-top:1px solid var(--line) }
+.intake-run { border-bottom:1px solid var(--line); padding:6px 0 10px; min-width:0 }
+.intake-run summary span { display:block; margin:4px 0 0 16px }
+.intake-run > p[dir=auto] { background:none; padding:2px 0; font-size:var(--control) }
+.intake-run .intake-preview { color:var(--sub); font-size:var(--secondary) }
+.intake-run summary:hover { color:var(--color-primary) }
+.intake-tools { margin-block:8px; min-width:0; font-size:var(--secondary) }
+.intake-tools-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-height:32px }
+.intake-tools-header > button { color:var(--red); padding:5px 7px; font-size:inherit }
+.intake-tools ol { margin:4px 0; padding:0; list-style:none; border:1px solid var(--line); border-radius:10px; overflow:hidden }
+.intake-tools li + li { border-top:1px solid var(--line) }
+.intake-tools li > button,.intake-tool-summary { display:flex; width:100%; align-items:center; gap:8px; padding:9px 10px; border-radius:0; text-align:left; font-size:inherit; white-space:normal }
+.intake-tools li bdi { flex:1; min-width:0; overflow-wrap:anywhere; font-family:ui-monospace,monospace }
+.intake-tools li svg { flex:none; width:15px; height:15px; color:var(--sub) }
+.intake-tools li svg:first-child { color:var(--color-primary) }
+.intake-tools li[data-failed=true] :is(svg:first-child,small) { color:var(--red) }
+.intake-tools li button[aria-expanded=true] { background:var(--tint) }
+.intake-tools li button[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+.intake-tool-details { display:grid; grid-template-columns:minmax(0,1fr); padding:12px; gap:6px }
+.intake-tool-details pre { margin:0; padding:10px; color:inherit; background:var(--color-muted); border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.5; font-size:inherit; overflow:auto; max-height:28dvh }
+.intake-tool-details strong:not(:first-child) { margin-top:4px }
+@container (max-width:460px) {
+  .intake-heading .quiet { padding-inline:0 }
+  .intake-source .agent-task-meta { column-gap:7px }
+}

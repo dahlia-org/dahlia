@@ -1,0 +1,53 @@
+import { ArrowRight } from "lucide-react";
+import { readingWidths } from "../../contract/appearance";
+import { agentLanguageCodes } from "../../contract/agent-language";
+import { summaryStyles } from "../../contract/ai-preferences";
+import { intensity } from "../reasoning";
+import { FallbackNotice } from "../FallbackNotice";
+import type { SettingsReview as Review, SettingTiming, SettingValue } from "../../contract/setting-navigation";
+import { language, translate, type Message } from "../language";
+import "./settings-review.css";
+
+const timing = {
+  now:"保存後すぐに反映", generation:"次の生成から", agent:"Agent の次の応答から", recording:"次の録音から", chat:"次の回答から",
+  automation:"次に追加・再試行する自動タスクから",
+  intake:"新しい取り込み元の初期値。既存の送信先は変わりません",
+} as const satisfies Record<SettingTiming,Message>;
+
+const names = new Map<string,Message>(Object.entries({
+  system:"システムに従う",light:"ライト",dark:"ダーク",...readingWidths,...summaryStyles,...intensity,concise:"簡潔",
+} as const));
+const languageCodes:Record<string,string> = agentLanguageCodes;
+
+function describe(id:string,value:SettingValue) {
+  if (typeof value==="boolean") return value ? translate("オン") : translate("オフ");
+  if (id==="appearance.textSize") return `${value} pt`;
+  if ((id==="agent.language" || id==="summary.reasoningEffort" || id==="agent.unattendedEffort" || id==="agent.intakeEffort") && value==="") return translate("自動");
+  if (id==="agent.intakeModel" && value==="") return translate("取り込み元ごとに選択");
+  if ((id==="summary.fallbackModel" || id==="summary.imageFallbackModel") && value==="") return translate("使わない");
+  if (value==="") return id==="summary.model" || id==="agent.unattendedModel" ? translate("チャットの既定モデル") : translate("未設定");
+  if (typeof value!=="string") return String(value);
+  if (id.startsWith("meetingLinks.")) {
+    if (value==="inherit") return translate("共通のブラウザを使う");
+    if (value==="system") return translate("macOS の既定");
+    return value.slice("application:".length);
+  }
+  const label = names.get(value);
+  if (label) return translate(label);
+  if (id==="agent.language" || id==="appearance.language" || id==="workspace.outputLanguage") {
+    return new Intl.DisplayNames(language(),{type:"language"}).of(languageCodes[value] ?? value) ?? value;
+  }
+  return value;
+}
+
+export function SettingsReview({changes,reason}:Review) {
+  return <>
+  {reason && <p className="setting-reason"><strong>{translate("AI が示した変更理由")}</strong><bdi>{reason}</bdi></p>}
+  <dl className="setting-diff">{changes.map(({id,agent,label,before,after,applies},index)=><div key={`${id}:${index}`}>
+    <dt>{agent && <bdi>{agent} · </bdi>}{label[language()]}<small>{translate(timing[applies])}</small></dt>
+    <dd><bdi aria-label={translate("変更前")}>{describe(id,before)}</bdi><ArrowRight aria-hidden="true"/>
+      <bdi aria-label={translate("変更後")}>{describe(id,after)}</bdi></dd>
+    {after && (id==="summary.fallbackModel" || id==="summary.imageFallbackModel") &&
+      <dd className="fallback-notice"><FallbackNotice kind={id==="summary.fallbackModel" ? "summary" : "image"}/></dd>}
+  </div>)}</dl></>;
+}

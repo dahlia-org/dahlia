@@ -1,0 +1,23 @@
+.storage-settings { font-size:var(--control); min-width:0; container-type:inline-size }
+.storage-settings .details { min-width:0; grid-template-columns:minmax(0,1fr) }
+.storage-settings ul { margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.storage-settings li + li { border-top:1px solid var(--line) }
+.storage-row,.storage-heading,.storage-settings [role=status] { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.storage-heading { margin-top:8px; justify-content:space-between }
+.storage-heading h3,.storage-row strong { font-size:inherit; font-weight:550; margin:0 }
+.storage-row { padding:13px 12px }
+.storage-row > svg { color:var(--color-primary); width:18px; height:18px; flex:none }
+.storage-row > div { flex:1 1 13em; min-width:0; overflow-wrap:anywhere; user-select:text }
+.storage-row small,.storage-row code { display:block; margin-top:4px; color:var(--sub); font-size:var(--secondary) }
+.storage-row code { font-family:var(--font-mono,ui-monospace,monospace); line-height:1.5 }
+.details :is(.storage-row,.storage-heading) button { align-self:center; color:var(--color-primary); gap:5px }
+.volume-editor { padding:12px; display:grid; gap:10px; background:var(--color-muted); border-top:1px solid var(--line) }
+.volume-editor .actions { justify-content:flex-end }
+.volume-editor .actions button:has(+ dialog) { margin-right:auto; color:var(--color-destructive) }
+.storage-settings [role=status] { padding:12px; color:var(--color-primary) }
+.storage-settings progress { width:20%; height:5px; accent-color:var(--color-primary) }
+.storage-settings [role=status] button { margin-left:auto }
+@container (max-width:360px) {
+  .storage-row > div { flex-basis:calc(100% - 28px) }
+  .storage-row > button { margin-left:28px }
+}

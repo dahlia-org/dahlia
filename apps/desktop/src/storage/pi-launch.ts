@@ -1,0 +1,50 @@
+import { closeSync, constants, fstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiLaunchSettings, type PiVariable } from "../contract/pi-launch";
+
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+function decode(settings: PiLaunchSettings): PiLaunchSettings {
+  const {revision, registry, variables} = settings;
+  if (typeof revision !== "string" || !uuid.test(revision) || !Array.isArray(variables) || variables.length > piVariableLimit) throw new Error();
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const rows = variables.map((row): PiVariable => {
+    const {id, name, secret} = row;
+    if (typeof id !== "string" || !uuid.test(id) || ids.has(id) || typeof secret !== "boolean" ||
+        name !== piVariableName(name) || names.has(name)) throw new Error();
+    ids.add(id);
+    names.add(name);
+    return secret ? {id, name, secret} : {id, name, secret, value: piVariableValue(row.value)};
+  });
+  return {revision, registry: npmRegistry(registry), variables: rows};
+}
+
+export function piLaunchStore(root: string) {
+  const file = join(root, "pi-launch.json");
+  function read(): PiLaunchSettings {
+    try {
+      const descriptor = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const info = fstatSync(descriptor);
+        if (!info.isFile() || info.nlink !== 1 || (info.mode & 0o077) || info.size > 1024 * 1024) throw new Error();
+        return decode(JSON.parse(readFileSync(descriptor, "utf8")));
+      } finally { closeSync(descriptor); }
+    } catch (reason) {
+      if ((reason as NodeJS.ErrnoException).code === "ENOENT") return {revision: "", registry: "", variables: []};
+      throw new Error("Pi の実行設定を読み込めませんでした。");
+    }
+  }
+  function save(settings: PiLaunchSettings, expected: string) {
+    const temporary = `${file}.${crypto.randomUUID()}`;
+    try {
+      writeFileSync(temporary, JSON.stringify(decode(settings)), {mode: 0o600, flag: "wx", flush: true});
+      if (read().revision !== expected) throw new Error();
+      renameSync(temporary, file);
+    } catch {
+      try { unlinkSync(temporary); } catch {}
+      throw new Error("Pi の実行設定を保存できませんでした。開き直して再試行してください。");
+    }
+  }
+  return {read, save};
+}

@@ -1,0 +1,11 @@
+.workspace-split { flex:1; display:flex; min-width:0; min-height:0; position:relative }
+.workspace-page { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column }
+.workspace-page:has(> .agent-dock) { flex-direction:row }
+.workspace-page:has(> .agent-dock) > .panel { align-self:stretch; margin-inline:auto }
+.workspace-split:has(.side-dock:not([data-overlay])) .workspace-page > .panel { padding-inline:clamp(16px,2vw,32px) }
+.workspace-bar .dock-toggle[aria-expanded=true] { color:var(--color-primary); background:var(--tint) }
+.side-dock { position:relative; flex:none; min-height:0; background:var(--surface); border-inline-start:1px solid var(--line); container-type:inline-size }
+.side-dock[data-overlay] { position:absolute; inset:0 0 0 auto; z-index:2; box-shadow:-12px 8px 32px #14132914 }
+.dock-divider { position:absolute; inset:0 auto 0 -5px; width:9px; z-index:1; cursor:col-resize; touch-action:none; user-select:none; outline:none }
+.dock-divider::before { content:""; position:absolute; left:3px; width:3px; inset-block:8px; border-radius:4px }
+.dock-divider:is(:hover,:active,:focus-visible)::before { background:var(--color-ring) }

@@ -1,6 +1,20 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+let documents = [
+    "canvas-icons.json", "canvas-surface.global.js", "canvas-surface.html", "viewer.css",
+    "CascadiaMono-400.woff2", "CascadiaMono-700.woff2", "NotoSansJP-400.woff2", "NotoSansJP-700.woff2",
+    "chat-surface.global.js", "chat-surface.html", "transcript-surface.global.js", "transcript-surface.html",
+    "document-core.global.js", "document-editor.css", "document-editor.global.js", "document-editor.html",
+    "DOCUMENT-LICENSES.txt", "FONT-LICENSES.txt",
+].map { Resource.copy("../../../../packages/ui/Resources/Documents/\($0)") }
+
+let agentMascots = ([
+    "A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1",
+].map { "AgentMascot\($0).webp" } + ["AgentMascots-LICENSE.txt"]).map {
+    Resource.copy("../../../../packages/ui/Resources/AgentMascots/\($0)")
+}
+
 let package = Package(
     name: "Dahlia",
     defaultLocalization: "ja",
@@ -33,7 +47,11 @@ let package = Package(
             name: "DahliaFoundation",
             dependencies: [.product(name: "libwebp", package: "libwebp-Xcode")],
             path: "apps/macos/Sources/DahliaFoundation",
-            resources: [.process("Resources"), .copy("Skills"), .copy("AgentDefinitions")]
+            resources: [
+                .process("Resources"), .copy("Skills"), .copy("AgentDefinitions"),
+                .copy("../../../../packages/ui/Resources/Canvas/canvas-check.global.js"),
+                .copy("../../../../packages/ui/Resources/Canvas/CanvasIcons.json"),
+            ]
         ),
         .target(
             name: "DahliaStorage",
@@ -155,8 +173,11 @@ let package = Package(
             exclude: [
                 "AGENTS.md",
                 "CLAUDE.md",
+                "pi-shared",
             ],
-            resources: [.process("Resources"), .copy("AgentSkills"), .copy("PiExtension")],
+            resources: [
+                .process("Resources"), .copy("AgentSkills"), .copy("PiExtension"), .copy("../../../../packages/pi-shared"),
+            ] + documents + agentMascots,
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedFramework("CoreFoundation"),

@@ -521,7 +521,7 @@ test("Dahlia exports only known classifier labels and numeric probabilities with
   const { join } = await import("node:path");
   const agent = mkdtempSync(join(tmpdir(), "dahlia-classifier-trace-"));
   const previous = { reviewer: process.env.DAHLIA_PI_AUTO_REVIEW, agent: process.env.PI_CODING_AGENT_DIR, fetch: globalThis.fetch };
-  process.env.DAHLIA_PI_AUTO_REVIEW = fileURLToPath(new URL("../../../apps/macos/Sources/Dahlia/PiExtension/pi-auto-review/index.ts", import.meta.url));
+  process.env.DAHLIA_PI_AUTO_REVIEW = fileURLToPath(new URL("../../pi-shared/pi-auto-review/index.ts", import.meta.url));
   process.env.PI_CODING_AGENT_DIR = agent;
   const { observer, spans, otel } = harness(NO_CONTENT);
   globalThis[API] = observer;

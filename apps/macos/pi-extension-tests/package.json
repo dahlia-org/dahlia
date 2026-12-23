@@ -7,7 +7,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "test": "node --test 'test/*.test.ts' '../Sources/Dahlia/PiExtension/pi-*/test/*.test.ts'",
+    "test": "node --test 'test/*.test.ts' '../Sources/Dahlia/PiExtension/pi-*/test/*.test.ts' '../../../packages/pi-shared/pi-mcp-*/test/*.test.ts'",
     "check": "bun run test"
   }
 }

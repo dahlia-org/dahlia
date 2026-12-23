@@ -1,11 +1,32 @@
-import { memo, useEffect, useRef, useState } from "react";
-import Markdown from "react-markdown";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const plugins = [remarkGfm];
 
-export const ChatMarkdown = memo(function ChatMarkdown({ content }: { content: string }) {
-  return <div className="chat-markdown"><Markdown remarkPlugins={plugins} skipHtml components={{
+type Props = {
+  content: string;
+  localLink?: (href: string) => (() => void) | undefined;
+  renderCodeBlock?: (block: { code: string; language?: string; children: ReactNode }) => ReactNode;
+};
+
+export const ChatMarkdown = memo(function ChatMarkdown({ content, localLink, renderCodeBlock }: Props) {
+  return <div className="chat-markdown"><Markdown remarkPlugins={plugins} skipHtml
+    urlTransform={(url, key) => key === "href" && localLink?.(url) ? url : defaultUrlTransform(url)} components={{
+    a: ({ href, title, children }) => {
+      const open = href && localLink?.(href);
+      return <a href={href} title={title} onClick={open ? event => { event.preventDefault(); open(); } : undefined}>{children}</a>;
+    },
+    pre: ({ node, children }) => {
+      const pre = <pre>{children}</pre>;
+      const element = node?.children[0];
+      if (!renderCodeBlock || element?.type !== "element" || element.tagName !== "code") return pre;
+      const text = element.children[0];
+      if (text?.type !== "text" || !text.value.trim()) return pre;
+      const classes = element.properties.className;
+      const language = Array.isArray(classes) ? classes.map(String).find(name => name.startsWith("language-"))?.slice(9) : undefined;
+      return renderCodeBlock({ code: text.value.replace(/\n$/, ""), language, children: pre });
+    },
     table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
     // Display image references without automatically fetching model-supplied URLs.
     img: ({ src, alt }) => <a href={src}>{alt || src}</a>,

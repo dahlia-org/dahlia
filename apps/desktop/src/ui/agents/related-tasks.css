@@ -1,0 +1,7 @@
+.signal-tasks { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; margin-block:6px; min-width:0 }
+.signal-tasks > small,.signal-tasks .quiet { display:flex; align-items:center; gap:5px; font-size:var(--secondary); color:var(--sub) }
+.signal-tasks svg { width:14px; height:14px; flex:none }
+.signal-tasks > bdi,.signal-tasks .quiet { padding:3px 6px; margin-inline-start:13px; font-size:var(--control); line-height:1.5; text-align:start }
+.signal-tasks > bdi { overflow-wrap:anywhere; white-space:pre-wrap }
+.signal-tasks .quiet { justify-self:start; max-width:calc(100% - 13px); color:var(--color-primary) }
+.signal-tasks .quiet bdi { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }

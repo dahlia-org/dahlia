@@ -1,0 +1,11 @@
+.details button.service-start,.service-heading,.service-problem { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.details button.service-start,.service-heading button.service-manage { color:var(--color-primary) }
+.details .service-picker { display:grid; gap:6px; min-width:0; padding-top:8px; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.service-picker > * { min-width:0 }
+.service-picker > button { justify-self:start }
+.service-picker small { color:var(--sub); line-height:1.55 }
+.service-picker [role=alert] { color:var(--red) }
+.service-heading span { flex:1 1 10em; color:var(--sub) }
+.details .service-heading button { padding:5px 6px; gap:4px; font-size:var(--secondary); align-self:center }
+.service-heading svg,.service-start svg { width:15px; height:15px }
+.service-problem span { flex:1; min-width:8em }

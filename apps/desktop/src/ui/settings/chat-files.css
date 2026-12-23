@@ -1,0 +1,23 @@
+.chat-files { display:grid; min-inline-size:0; grid-template-columns:minmax(0,1fr); gap:20px; padding:10px 0; font-size:var(--control) }
+.chat-files p { margin:0 }
+.location-section { display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
+.location-section h3 { margin:0; font-size:inherit; font-weight:600 }
+.location-section > button { justify-self:start; color:var(--color-primary); gap:7px }
+.location-section .location-choose { border:1px solid var(--line); padding:8px 12px; border-radius:9px }
+.location-section ul { padding:0; margin:0; list-style:none; border:1px solid var(--line); border-radius:11px; overflow:hidden }
+.chat-location { display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:12px }
+.chat-location + .chat-location { border-top:1px solid var(--line) }
+.location-name { display:flex; flex:1 1 13em; min-width:0; align-items:center; gap:10px }
+.location-name > svg { flex:none; color:var(--color-primary); width:19px; height:19px }
+.location-name > div { min-width:0; overflow-wrap:anywhere; user-select:text }
+.location-name strong,.location-help strong { font-weight:550 }
+.location-name code { display:inline-block; font-size:var(--secondary); border-radius:4px; padding:1px 5px; margin-left:6px; color:var(--color-primary); background:var(--tint) }
+.location-name small { display:block; margin-top:3px }
+.location-controls { margin-left:auto; display:flex; align-items:center; gap:6px }
+.location-controls button { padding:6px; color:var(--sub) }
+.location-controls button:hover { color:var(--color-destructive) }
+.chat-files .location-feedback { flex-basis:100%; line-height:1.5; color:var(--sub) }
+.chat-files .location-feedback[role=alert] { color:var(--color-destructive) }
+.location-help { display:flex; align-items:flex-start; gap:9px; padding:13px; border-radius:10px; background:var(--color-muted); line-height:1.5 }
+.location-help svg { flex:none; width:15px; height:15px; margin-top:2px; color:var(--sub) }
+.location-help small { display:block; margin-top:4px }

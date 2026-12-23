@@ -1,229 +1,172 @@
-import { useEffect, useRef, useState } from "react";
-import { Camera, PanelLeft, CalendarDays, AudioLines, AlignLeft, CircleDot, Square, NotebookPen } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../packages/ui/src/components/ui/tabs";
-import type { Client, MeetingPage, State } from "../contract/api";
+import { translate, useDisplayLanguage } from "./language";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { CalendarDays } from "lucide-react";
+import type { Client } from "../contract/api";
+import { ActiveJobs } from "./ActiveJobs";
+import { RecordingQuickControls, StartRecording } from "./RecordingQuickControls";
+import { SummaryActivity } from "./summary/SummaryActivity";
+import { AgendaProvider } from "./calendar/AgendaProvider";
+import { ShelfPublisher, type ThreadShelf } from "./chat/thread-shelf";
+import { ChatPlacement } from "./chat/window-placement";
+import { ChatDock } from "./chat/ChatDock";
+import { NewChatCommands } from "./chat/NewChatCommands";
+import { DockToggle } from "./dock/SideDock";
+import { ReviewShortcuts } from "./chat/ReviewShortcuts";
+import type { MainDestination } from "../contract/chat-window";
+import { Agents } from "./agents/Agents";
+import { AgentDirectory } from "./agents/AgentDirectory";
+import { useAgentLink } from "./agents/useAgentLink";
+import { Home } from "./Home";
+import { Projects } from "./projects/Projects";
+import { MeetingDetail } from "./MeetingDetail";
+import { TranscriptionNotice } from "./PendingRecordings";
 import { Sidebar } from "./Sidebar";
-import { Transcript } from "./Transcript";
-import { Screenshots } from "./Screenshots";
-import { date, elapsed, phases } from "./time";
+import { SettingsButton } from "./SidebarTabs";
+import type { SearchLocation } from "./search/sidebar-scopes";
+import { chatPlace } from "./navigation";
+import { useWindowErrors, WindowErrors } from "./WindowErrors";
+import { WindowNavigation } from "./WindowNavigation";
+import { UpdateButton } from "./UpdateButton";
+import { Settings, useSetupProgress } from "./settings/Settings";
+import { requestSetting, useSettingRoute } from "./setting-route";
+import { gatewayDestination } from "../contract/setting-navigation";
+import { ServiceConnections } from "./useExternalService";
+import { useWorkspaceNavigation } from "./workspace-navigation";
 import "./style.css";
 
-function Timer({started}: {started:number}) {
-  const [now,setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <time>{elapsed(now-started)}</time>;
-}
+type Props = {api: Client; changes: EventTarget; workspace: string};
 
-export function App({ api, changes }: { api: Client; changes: EventTarget }) {
-  const [sidebar,setSidebar] = useState(() => window.innerWidth > 650);
-  const [notice,setNotice] = useState("");
+export function App({api, changes, workspace}: Props) {
+  useDisplayLanguage();
+  const [notice, setNotice] = useState("");
+  const [shelf,publish]=useState<ThreadShelf>();
+  const searchSession = useRef<SearchLocation>({filter: {}});
+  const errors = useWindowErrors();
+  const [shooting, setShooting] = useState(false);
+  const navigation = useWorkspaceNavigation(api, changes, workspace, errors.report);
+  const {settings,showSettings,showSetup,editAgent,handled} = useSettingRoute(changes,navigation);
+  useAgentLink(api,changes,navigation,!!settings,errors.report);
+  const setup = useSetupProgress(workspace);
+  const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
+  const viewing = place.page === "meeting";
+  const [savingRecording,setSavingRecording]=useState(false);
+  const startRecording = state && !state.job && <StartRecording compact={!sidebar} viewing={viewing} disabled={savingRecording || !!state.playback || navigation.detail.switching || (viewing && (!page || !!state.metadata?.trashed))}
+    start={()=>viewing && page ? navigation.detail.startRecording(page.id) : navigate(undefined,true)}/>;
+  const recordingControls = state && (sidebar || state.job && state.job.phase!=="transcribing") &&
+    <RecordingQuickControls key={state.job?.recording ?? "idle"} api={api} changes={changes} state={state} select={navigate}
+      notify={setNotice} floating={!sidebar} start={startRecording} setSaving={setSavingRecording}/>;
+  const title = page?.title.trim() || translate("新しいミーティング");
+  const openSettings = () => showSettings("general");
+  const openAISettings = () => showSettings("providers");
+  const checkAccess = () => showSettings("permissions");
+  const showMain=useEffectEvent((event:Event)=>{
+    const {location,view}=(event as CustomEvent<MainDestination>).detail;
+    if (settings || document.querySelector("dialog[open]")) {
+      errors.report(translate("ダイアログを閉じてから再度お試しください。"));
+      return;
+    }
+    if (view==="settings") return openAISettings();
+    if (view==="inbox") return void visit({page:"ai",section:"inbox",agent:location.id});
+    void visit(chatPlace({...location,target:location}),false,undefined,true);
+  });
+  useEffect(()=>{
+    changes.addEventListener("showMain",showMain);
+    return ()=>changes.removeEventListener("showMain",showMain);
+  },[changes]);
+
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""),2600);
+    const timer = setTimeout(() => setNotice(""), 2600);
     return () => clearTimeout(timer);
-  },[notice]);
-  const [state, setState] = useState<State>();
-  const [error, setError] = useState("");
-  const [shooting, setShooting] = useState(false);
-  const [shotError, setShotError] = useState<{id: string; text: string}>();
-  const selection = useRef<string | undefined>(undefined);
-  const revision = useRef(0);
-  const [fields, setFields] = useState<MeetingPage>();
-  const [saveError, setSaveError] = useState("");
-  const pending = useRef<MeetingPage | undefined>(undefined);
-  const writing = useRef<Promise<boolean> | undefined>(undefined);
-  const navigating = useRef(false);
-  const [switching,setSwitching] = useState(false);
-  const journal = "pending-edit:" + state?.workspace;
+  }, [notice]);
 
-  // Serialize writes, retaining only the most recent input while a save is in flight.
-  function flush(): Promise<boolean> {
-    if (writing.current) return writing.current;
-    if (!pending.current) return Promise.resolve(true);
-    writing.current = (async () => {
-      while (pending.current) {
-        const edit = pending.current;
-        try {
-          await api.edit(edit);
-          if (draft) void refresh();
-          else setState(previous => {
-            if (!previous || previous.meeting?.id !== edit.id) return previous;
-            const title = edit.title.trim() || "新しいミーティング";
-            if (previous.meeting.title === title) return previous;
-            return { ...previous, meeting: {...previous.meeting, title},
-              list: previous.list.map(item => item.id === edit.id ? {...item, title} : item) };
-          });
-        } catch (e) {
-          setSaveError("保存できませんでした。 " + String(e));
-          return false;
-        }
-        if (pending.current === edit) {
-          pending.current = undefined;
-          localStorage.removeItem(journal);
-        }
-      }
-      setSaveError("");
-      return true;
-    })().finally(() => { writing.current = undefined; });
-    return writing.current;
-  }
-
-  function edit(next: MeetingPage, composing: boolean) {
-    setFields(next);
-    if (composing) return;
-    pending.current = next;
-    try {
-      localStorage.setItem(journal, JSON.stringify(next));
-    } catch {
-      localStorage.removeItem(journal);
-      setSaveError("一時保存できません。保存が完了するまで閉じないでください。");
-    }
-    void flush();
-  }
-
-  async function refresh() {
-    const id = selection.current;
-    const version = ++revision.current;
-    try {
-      const next = await api.state({id});
-      if (version === revision.current) {
-        selection.current = next.meeting?.id;
-        setState(next);
-      }
-    } catch (e) { setError(String(e)); }
-  }
-  useEffect(() => {
-    const update = () => void refresh();
-    changes.addEventListener("changed", update);
-    window.addEventListener("focus", update);
-    update();
-    return () => {
-      changes.removeEventListener("changed", update);
-      window.removeEventListener("focus", update);
-    };
-  }, [api, changes]);
-
-  async function navigate(id?: string) {
-    if (navigating.current) return;
-    navigating.current = true;
-    setSwitching(true);
-    setError("");
-    try {
-      if (!await flush()) return;
-      // Keep the current controls live until selection commits, even if saving fails.
-      const before = revision.current;
-      const next = id ? await api.state({id}) : await api.draft({});
-      const changedDuringSelection = before !== revision.current;
-      revision.current++;
-      selection.current = next.meeting?.id;
-      setFields(undefined);
-      setState(next);
-      if (changedDuringSelection) void refresh();
-      if (window.innerWidth <= 650) setSidebar(false);
-    } catch (e) { setError(String(e)); }
-    finally { navigating.current = false; setSwitching(false); }
-  }
-
-  async function act(request: Promise<void>) {
-    setError("");
-    try { await request; await refresh(); }
-    catch (e) { setError(String(e)); }
+  async function act(request: Promise<void>, meeting?: string) {
+    try { await request; }
+    catch (reason) { errors.report(String(reason), meeting); }
   }
 
   async function capture(id: string) {
     setShooting(true);
-    setShotError(undefined);
     setNotice("");
     try {
       await api.capture({id});
-      setNotice("「" + title + "」に保存しました");
-      await refresh();
+      errors.report("", id, "capture");
+      setNotice(viewing && id === page?.id ? translate("「{0}」に保存しました", title) : translate("録音中の会議に保存しました"));
+    } catch (reason) {
+      errors.report(String(reason), id, "capture");
+    } finally {
+      setShooting(false);
     }
-    catch (e) { setShotError({id, text: String(e)}); }
-    finally { setShooting(false); }
   }
 
-  const meeting = state?.meeting;
-  const job = state?.job;
-  const current = job && job.meeting === meeting?.id;
-  const draft = meeting && !state.list.some(item => item.id === meeting.id);
-  const values = fields ?? meeting;
-  const title = values?.title.trim() || "新しいミーティング";
+  function content() {
+    if (!state && navigation.loadError) return <div className="empty" role="alert">
+      <b>{translate("会議を読み込めませんでした。")}</b><span>{navigation.loadError}</span>
+      <button onClick={navigation.retryLoad}>{translate("再試行")}</button>
+    </div>;
+    if (!state) return <div className="empty"><CalendarDays/><b>{translate("読み込み中…")}</b></div>;
+    const links = {api, state, act, projects, select: (id: string) => navigate(id)};
+    switch (place.page) {
+      case "home": return <Home {...links} openRecording={openRecording} openNote={id => visit({page:"meeting",id,tab:"note"})}
+        openSettings={()=>showSettings("recording")} checkAccess={checkAccess}
+        guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
+      case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
+        create={project => visit({page: "meeting", project})}/>;
+      case "ai": return <Agents workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+        editAgent={editAgent} handled={handled} dock={navigation.dock}
+        resolveThread={navigation.resolveThread}
+        configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
+      case "meeting": return page ? <MeetingDetail key={page.id} api={api} state={state} page={page} changes={changes}
+        detail={navigation.detail} act={request => act(request, page.id)} notify={setNotice}
+        openAISettings={openAISettings} capture={shooting ? undefined : capture}/> :
+        <div className="empty"><CalendarDays/><b>{translate("ミーティングを作成")}</b>
+          <button onClick={() => navigate()}>{translate("新しいミーティングを開く")}</button>
+        </div>;
+    }
+  }
 
-  const controls = <>
-    {job?.phase === "transcribing" && <button onClick={() => act(api.cancel({recording:job.recording}))}>
-      文字起こしを中止</button>}
-    {job?.phase === "recording" && <button id="action" className="record stop"
-      onClick={() => act(api.stop({recording:job.recording}))}>
-      <Square fill="currentColor"/><Timer started={job.started!}/>停止</button>}
-  </>;
-
-  return <div className="shell">
-    <button className="icon sidebar-toggle electrobun-webkit-app-region-no-drag" aria-expanded={sidebar}
-      aria-label={sidebar ? "サイドバーを閉じる" : "サイドバーを開く"} onClick={() => setSidebar(!sidebar)}>
-      <PanelLeft/>
-    </button>
-    {sidebar && <Sidebar state={state} select={navigate} create={() => navigate()}/>}
+  return <AgendaProvider api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
+    plan={state?.joinPlan} blocked={!!(state?.job || state?.playback)}>
+    <AgentDirectory api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
+      created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
+    <NewChatCommands changes={changes} personal={state && !navigation.detail.switching ? thread=>visit({page:"ai",thread}) : undefined}>
+    <div className="shell">
+    <WindowNavigation navigation={navigation} changes={changes} openSettings={openSettings} report={errors.report} capture={shooting ? undefined : capture}/>
+    <Sidebar visible={sidebar} recordingControls={recordingControls} searchOpen={navigation.searchOpen} closeSearch={navigation.closeSearch}
+      api={api} changes={changes} shelf={shelf} state={state} openAISettings={openAISettings} selected={viewing ? page?.id : undefined}
+      tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} openSettings={openSettings}
+      agentPlace={place.page==="ai" ? place : undefined} visitAgent={visit} openHome={()=>visit({page:"home"})}
+      session={searchSession} notify={setNotice} openProject={projects} selectedProject={place.page === "projects" ? place.id : undefined}
+      selectedImage={place.page === "meeting" && place.tab === "images" ? place.shot : undefined}
+      selectedChat={"thread" in place ? place.thread : undefined} openChat={hit=>visit(chatPlace(hit))}
+      select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <main>
-      <div className="toolbar electrobun-webkit-app-region-drag">
-        <CalendarDays/>ミーティング
-        {meeting && <><span>/</span><b className="truncate">{title}</b></>}
+      <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
+        {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
+        <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
+        <UpdateButton api={api} changes={changes} report={errors.report}/>
+        {!sidebar && <>{startRecording}<SettingsButton open={openSettings}/></>}
+        {navigation.dock && <DockToggle dock={navigation.dock}/>}
       </div>
-      {job && !current && <div className="active-job">
-        <button className="return" onClick={() => navigate(job.meeting)}>
-          <AudioLines/><span className="truncate">{state?.list.find(item => item.id === job.meeting)?.title}</span>
-          {phases[job.phase]}の会議へ
-        </button>
-        {controls}
-      </div>}
-      {error && <p role="alert">{error}</p>}
-      {saveError && <p role="alert">{saveError}<button onClick={() => void flush()}>再試行</button></p>}
-      {!meeting || !values ? <div className="empty"><CalendarDays/><b>{state ? "ミーティングを作成" : "読み込み中…"}</b>
-        {state && <button onClick={() => navigate()}>新しいミーティングを開く</button>}
-      </div> : <div className="panel" key={meeting.id}>
-        <header>
-          <div className="title">
-            <input readOnly={switching} className="meeting-title" aria-label="ミーティング名" placeholder="新しいミーティング"
-              value={values.title} maxLength={120} autoFocus={!!draft}
-              onChange={e => edit({...values, title:e.target.value}, (e.nativeEvent as InputEvent).isComposing)}
-              onCompositionEnd={e => edit({...values,title:e.currentTarget.value},false)}
-              onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}/>
-            <div className="meta"><CalendarDays/>{date(meeting.created)}　·　録音 {state.recordings.length} 件</div>
-          </div>
-          <div className="actions">
-            <button id="capture" className="icon" aria-label="スクリーンショットを撮る" title="この会議にスクリーンショットを保存"
-              disabled={shooting} onClick={() => capture(meeting.id)}><Camera/></button>
-            {!job && <button id="action" className="record" onClick={() => act(api.record({id:meeting.id}))}>
-              <CircleDot/>録音を開始</button>}
-            {current && controls}
-          </div>
-        </header>
-        {state.error && <p role="alert">{state.error}</p>}
-        {shotError?.id === meeting.id && <p role="alert">{shotError.text}</p>}
-        <Tabs defaultValue="text" className="tabs">
-          <TabsList aria-label="会議の記録">
-            <TabsTrigger value="text"><AlignLeft/>文字起こし</TabsTrigger>
-            <TabsTrigger value="note"><NotebookPen/>メモ</TabsTrigger>
-            <TabsTrigger value="images"><Camera/>スクリーンショット<small>{state.shots.length}</small></TabsTrigger>
-          </TabsList>
-          <TabsContent value="text">
-            <Transcript key={state.recordings.length} api={api} id={meeting.id} recordings={state.recordings}
-              job={job} retry={recording => act(api.transcribe({id:meeting.id,recording}))}/>
-          </TabsContent>
-          <TabsContent value="note">
-            <textarea readOnly={switching} className="note" aria-label="メモ" placeholder="メモを入力…" value={values.note}
-              onChange={e => edit({...values, note:e.target.value}, (e.nativeEvent as InputEvent).isComposing)}
-              onCompositionEnd={e => edit({...values,note:e.currentTarget.value},false)}/>
-          </TabsContent>
-          <TabsContent value="images"><Screenshots api={api} id={meeting.id} shots={state.shots} recordings={state.recordings}/></TabsContent>
-        </Tabs>
-        {current && <footer role="status">{job.phase === "recording" && <i/>}
-          {phases[job.phase]}{job.phase === "recording" && "　マイクと Mac の音声"}</footer>}
-      </div>}
+      {settings && <Settings workspace={workspace} api={api} changes={changes} initial={settings} setup={setup} audioBusy={!!state?.job} close={() => showSettings(undefined)}/>}
+      {state && <TranscriptionNotice api={api} state={state} act={act} openRecording={openRecording}/>}
+      {state && <ActiveJobs api={api} act={act} state={state} viewing={viewing} navigate={navigate}/>}
+      <ServiceConnections.Provider value={{changes, manage:()=>requestSetting(changes,gatewayDestination)}}>
+        <ChatPlacement.Provider value={navigation.placement}>
+          <ShelfPublisher.Provider value={publish}>
+            <div className="workspace-split" ref={navigation.split}>
+              <div className="workspace-page">{content()}</div>
+              {navigation.dock?.kind==="chat" && navigation.dock.open && state && <ChatDock dock={navigation.dock} api={api} changes={changes} workspace={workspace}
+                configureChat={state.generation.chatConfigured ? undefined : openAISettings}
+                expand={(thread,position)=>visit({page:"ai",thread,position})}/>}
+            </div>
+          </ShelfPublisher.Provider>
+        </ChatPlacement.Provider>
+      </ServiceConnections.Provider>
+      <WindowErrors local={errors} meeting={viewing ? page?.id : undefined} errors={state?.errors} checkAccess={checkAccess}
+        dismiss={(id, errorId) => act(api.dismissMeetingError({id, errorId}), id)}/>
+      {saveError && <div className="error-banner" role="alert"><span>{saveError}</span><button onClick={() => void flush()}>{translate("再試行")}</button></div>}
     </main>
     {notice && <div className="toast" role="status">{notice}</div>}
-  </div>;
+  </div></NewChatCommands></AgentDirectory></AgendaProvider>;
 }

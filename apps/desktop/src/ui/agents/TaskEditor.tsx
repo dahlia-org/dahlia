@@ -1,0 +1,73 @@
+import { useState } from "react";
+import type { Client } from "../../contract/api";
+import type { Agent } from "../../contract/assistant";
+import { workerMeetingTools } from "../../contract/agent-tools";
+import { isMeetingSignal, type Schedule, type Trigger } from "../../contract/tasks";
+import { translate } from "../language";
+import { meetingAccessDescription } from "../meeting-access";
+import { EditorDialog } from "../EditorDialog";
+import { CalendarRuleEditor, useCalendarRule } from "./CalendarRuleEditor";
+import { clockTime, sharingScope, triggers, usesClock } from "./schedule-options";
+
+type Props = {
+  api: Client; agent: Agent; destination?:string; calendarEnabled?:boolean; initial: "once" | "new" | Schedule; close: () => void; saved: () => void;
+};
+
+export function TaskEditor({api, agent, destination, calendarEnabled, initial, close, saved}: Props) {
+  const schedule = typeof initial === "string" ? undefined : initial;
+  const once = initial === "once";
+  const [name, setName] = useState(schedule?.name ?? "");
+  const [prompt, setPrompt] = useState(schedule?.prompt ?? "");
+  const [trigger, setTrigger] = useState<Trigger>(schedule?.trigger ?? "daily");
+  const [interval, setInterval] = useState(String(schedule?.trigger === "interval" ? schedule.minutes : 60));
+  const [time, setTime] = useState(clockTime(schedule && usesClock(schedule.trigger) ? schedule.minutes : 540));
+  const [consent, setConsent] = useState(false);
+  const calendar=useCalendarRule(schedule?.calendar);
+  const tools = workerMeetingTools(agent.bundle?.tools,agent.workerDenied);
+  const reviewKey = JSON.stringify([agent.id,agent.revision,tools]);
+  const [approvedScope,approve] = useState<string>();
+  const sharing = !!tools.length && approvedScope===reviewKey;
+  const event = !usesClock(trigger) && trigger !== "interval";
+  const scope = sharingScope(trigger);
+  const promptLabel=translate(isMeetingSignal(trigger) ? "合図に添える指示" : "実行する指示");
+  const minutes = event ? 0 : trigger === "interval" ? Number(interval) : Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const changedRun = prompt !== (schedule?.prompt ?? "") || trigger !== (schedule?.trigger ?? "daily") || minutes !== (schedule?.minutes ?? 540)
+    || (trigger==="calendar" && calendar.changed);
+  const dirty = changedRun || name !== (schedule?.name ?? "");
+  const title = once ? translate("タスクを依頼") : schedule ? translate("予定を編集") : translate("予定を追加");
+  async function save() {
+    if (once) await api.assignTask({agent: agent.id, prompt, meetingTools:sharing ? tools : undefined});
+    else await api.schedule({agent: agent.id, id: schedule?.id, name, trigger, minutes, prompt,calendar:trigger==="calendar" ? calendar.value : undefined});
+    saved();
+  }
+  return <EditorDialog title={title} submit={schedule ? translate("保存") : title} close={close} dirty={dirty} save={save}
+    disabled={!prompt.trim() || (!!scope && changedRun && !consent) || (trigger==="calendar" && !calendar.valid) || (once && (agent.paused || agent.workerDenied === null))}>
+    <b>{agent.name}</b>
+    {!once && <label>{translate("予定名（任意）")}<input value={name} maxLength={80} onChange={event=>setName(event.target.value)}/></label>}
+    {!once && <div className={event ? undefined : "agent-identity"}>
+      <label>{translate("実行条件")}<select aria-label={translate("実行条件")} value={trigger} onChange={change => {
+        setTrigger(change.target.value as Trigger);
+        setConsent(false);
+      }}>{Object.entries(triggers).map(([value, label]) => <option key={value} value={value}>{translate(label)}</option>)}</select></label>
+      {!event && (trigger === "interval" ? <label>{translate("間隔（分）")}<input type="number" required min={15} max={525600}
+        value={interval} onChange={change => setInterval(change.target.value)}/></label>
+        : <label>{translate("実行時刻")}<input type="time" required value={time} onChange={change => setTime(change.target.value)}/></label>)}
+    </div>}
+    {trigger==="calendar" && <CalendarRuleEditor editor={calendar} resetConsent={()=>setConsent(false)}/>}
+    {calendarEnabled===false && (trigger==="calendar" || trigger==="preparation") &&
+      <small role="status">{translate("保存後、設定でカレンダーを有効にすると予定の確認が始まります。")}</small>}
+    {!once && (usesClock(trigger) || trigger==="calendar") && <small>{translate("Mac の現地時刻（{0}）に合わせます。移動しても同じ日には繰り返しません。", Intl.DateTimeFormat().resolvedOptions().timeZone)}</small>}
+    <label>{promptLabel}<textarea autoFocus aria-label={promptLabel} rows={trigger==="calendar" ? 3 : 6} required maxLength={32000}
+      value={prompt} onChange={change => setPrompt(change.target.value)}/></label>
+    <small>{translate(isMeetingSignal(trigger) ? "イベントに記録します。タスクを自動で始めたり、文字起こしや要約を添えたりしません。" : "アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>
+    {once && (tools.length ? <label className="agent-sharing"><input type="checkbox" checked={sharing}
+      onChange={event=>approve(event.target.checked ? reviewKey : undefined)}/>
+      {translate("今回だけ全会議の読み取りを許可")}<small>{meetingAccessDescription(tools)}</small></label>
+      : <small>{agent.workerDenied === null ? translate("禁止設定を読み込めません。再設定するまでタスクは実行できません。")
+        : translate("このタスクでは会議検索が禁止されています。")}</small>)}
+    {trigger === "preparation" && <small>{translate("カレンダーを有効にすると、表示対象の会議を開始24時間前から確認します。終日・不在・辞退は除きます。")}</small>}
+    {scope && changedRun && <label className="agent-sharing"><input type="checkbox" required checked={consent} onChange={change => setConsent(change.target.checked)}/>{scope}
+      {destination && <small>{translate("送信先：{0}",destination)}</small>}</label>}
+    {schedule && changedRun && <small>{translate("変更を保存すると、この予定で待機中のタスクは中止されます。")}</small>}
+  </EditorDialog>;
+}

@@ -1,0 +1,23 @@
+.search-dialog {
+  width:min(680px,calc(100vw - 32px)); height:min(620px,calc(100dvh - 72px)); margin:auto;
+  padding:0; overflow:hidden; border:1px solid var(--line); border-radius:19px;
+  background:var(--surface); color:var(--color-foreground); box-shadow:0 24px 80px #0003,0 3px 12px #0001;
+}
+.search-dialog::backdrop { background:rgb(0 0 0 / 18%) }
+.search-panel { position:relative; height:100%; display:flex; flex-direction:column; font-size:var(--control) }
+.search-panel .filters { flex:none; max-height:48dvh; overflow:auto; padding:16px 18px; border-bottom:1px solid var(--line) }
+.search-panel .search-field { min-height:40px; margin-right:39px; padding-inline:12px 5px; gap:10px; background:var(--color-background); box-shadow:inset 0 0 0 1px var(--line),0 2px 7px #00000008 }
+.search-panel .search-field:focus-within { box-shadow:inset 0 0 0 1px var(--color-ring),0 2px 7px #00000008 }
+.search-panel .search-field #search { font-size:1rem }
+.search-close { position:absolute; top:21px; right:13px; color:var(--sub) }
+.search-panel .search-scopes { display:flex; flex-wrap:wrap; gap:4px }
+.search-panel .search-scopes button { flex:auto; justify-content:center; gap:9px; padding:6px 9px }
+#search-results { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:4px 16px 16px }
+#search-results .list-heading,#search-results .notice,.more-recent { color:var(--sub); font-size:var(--secondary) }
+#search-results .notice,.more-recent { padding:10px }
+#search-results .row { min-height:38px; font-weight:450; gap:10px }
+#search-results .row:focus-visible { outline-offset:-2px; background:var(--tint) }
+#search-results kbd { padding:2px 5px; background:var(--hover); color:var(--sub); border-radius:6px; font:500 11px -apple-system,sans-serif }
+#search-results .meeting-row:has(.meeting-more):is(:hover,:focus-within) kbd { visibility:hidden }
+#search-results .meeting-row:has(kbd):is(:hover,:focus-within) small { visibility:visible }
+.search-panel .meeting-selection { margin:6px 16px 16px }

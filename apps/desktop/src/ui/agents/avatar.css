@@ -1,0 +1,44 @@
+.agent-avatar {
+  --avatar-size:24px;
+  display:inline-grid; place-items:center; flex:none; overflow:hidden; isolation:isolate;
+  width:var(--avatar-size); aspect-ratio:1; border-radius:28%; color:#20304c;
+  box-shadow:inset 0 0 0 1px #18253314; font-size:calc(var(--avatar-size)*.4); font-weight:650;
+}
+.agent-avatar img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none }
+.agent-task-meta .agent-avatar { --avatar-size:21px }
+.agent-identity { display:grid; align-items:center; grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr); gap:14px }
+.agent-identity label { min-width:0 }
+.agent-identity.identity-only { grid-template-columns:auto minmax(0,1fr); padding-block:6px }
+.agent-language select { width:100%; min-width:0 }
+.agent-language-other,.agent-language-hint { grid-column:2/-1; margin-top:-6px }
+.avatar-picker { display:contents }
+.agent-identity .avatar-trigger { position:relative; padding:0; border:none; border-radius:28%; align-self:center; margin-right:2px }
+.avatar-trigger .agent-avatar { --avatar-size:54px }
+.avatar-trigger > svg {
+  position:absolute; right:-4px; bottom:-3px; width:21px; height:21px; padding:4px;
+  border-radius:50%; box-shadow:0 1px 4px #15244925; background:var(--surface); color:var(--sub);
+}
+.avatar-trigger:is(:hover,[aria-expanded=true]) > svg { color:white; background:var(--color-primary) }
+.avatar-options {
+  grid-column:1/-1; grid-row:2; display:grid; gap:10px; padding:10px 16px 16px;
+  border-radius:14px; background:var(--color-muted); font-size:var(--secondary);
+}
+.avatar-heading { display:flex; align-items:center; justify-content:space-between }
+.avatar-heading button.quiet { padding:4px; margin-right:-6px; color:var(--sub) }
+.avatar-heading svg { width:16px; height:16px }
+.avatar-choices { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:10px; margin-bottom:6px }
+.avatar-colors { display:flex; flex-wrap:wrap; gap:12px }
+.avatar-options label { position:relative; display:grid; place-items:center; cursor:pointer; border-radius:28%; aspect-ratio:1 }
+.avatar-choices .agent-avatar { --avatar-size:100%; font-size:var(--control) }
+.avatar-colors label { width:29px; border-radius:50%; box-shadow:inset 0 0 0 1px #16234022 }
+.avatar-options label input[type=radio] { position:absolute; inset:0; opacity:0; margin:0; width:100%; height:100%; cursor:pointer; padding:0 }
+.avatar-options label:hover { outline:2px solid var(--sub); outline-offset:2px }
+.avatar-options label:has(:checked) { outline:2px solid var(--color-primary); outline-offset:2px }
+.avatar-options label:has(:focus-visible) { outline:2px solid var(--color-foreground); outline-offset:3px }
+.avatar-options label svg { pointer-events:none; width:16px; height:16px; stroke-width:3; color:#14213c }
+.avatar-choices label svg { position:absolute; bottom:-3px; right:-3px; padding:2px; background:var(--color-primary); border-radius:50%; color:var(--color-primary-foreground) }
+@media (max-width:540px) {
+  .agent-identity { grid-template-columns:auto minmax(0,1fr); gap:10px 14px }
+  .agent-language,.agent-language-other,.agent-language-hint { grid-column:1/-1 }
+  .avatar-choices { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; max-width:285px }
+}

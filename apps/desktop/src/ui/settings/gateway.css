@@ -1,0 +1,17 @@
+.gateway-accounts .gateway-brand,.gateway-add { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.gateway-brand { font-weight:550 }
+.gateway-accounts svg { width:16px; height:16px }
+.gateway-add label { flex:1 1 17rem; min-width:0 }
+.gateway-accounts .gateway-add button { align-self:end; min-height:34px; background:var(--color-primary); color:var(--color-primary-foreground); border:0 }
+.gateway-accounts details { border:1px solid var(--line); border-radius:11px; padding:0 14px; min-width:0 }
+.gateway-accounts summary { padding:13px 0; cursor:pointer; font-size:var(--control); font-weight:550; overflow-wrap:anywhere }
+.gateway-accounts summary small { float:right; font-weight:400; margin-left:8px }
+.gateway-accounts details[open] { padding-bottom:14px }
+.gateway-accounts details[open] summary { border-bottom:1px solid var(--line) }
+.gateway-accounts details > :not(summary) { margin-top:12px }
+.gateway-accounts details .actions { justify-content:flex-start; overflow-wrap:anywhere }
+.gateway-account { display:flex; flex-wrap:wrap; align-items:center; gap:10px; border-top:1px solid var(--line); padding-top:14px }
+.gateway-account > :first-child { flex:1 1 16rem; min-width:0; overflow-wrap:anywhere; font-weight:550 }
+.gateway-account small { display:block; margin-top:4px; font-weight:400 }
+.gateway-account .actions { margin:0; gap:8px }
+.gateway-account .actions button:last-child { color:var(--red) }

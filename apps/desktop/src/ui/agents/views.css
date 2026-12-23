@@ -1,0 +1,24 @@
+.view-library,.view-library-tools,.view-document-tools,.view-row,.view-kind { display:flex; align-items:center; gap:6px }
+.agent-views.view-library { max-width:760px; width:100%; align-self:center; align-items:stretch; padding-block:14px 24px; gap:4px; font-size:var(--control) }
+.view-library-tools { justify-content:space-between; flex-wrap:wrap; color:var(--sub) }
+.view-library-tools button,.view-document-tools button { padding:7px; font-size:var(--control); color:var(--sub) }
+.view-library-tools:has(h2) { margin-top:18px; padding-bottom:6px; border-bottom:1px solid var(--line); color:var(--color-primary) }
+.agents .view-library h2 { font-size:1.04rem; color:var(--color-foreground) }
+.view-library > p:not([role=alert]),.agent-list > p { padding:12px 8px; color:var(--sub); white-space:normal; line-height:1.6 }
+.view-library > .view-row { border-bottom:1px solid var(--line); padding:5px 0 }
+.view-row { min-width:0; gap:2px; border-radius:8px }
+.view-row .view-select { display:flex; flex:1; min-width:0; text-align:left; justify-content:flex-start; gap:10px; padding:9px; font-size:var(--control) }
+.view-row .view-select > span { display:grid; min-width:0; flex:1; gap:2px }
+.view-select b,.view-select small,.view-document-tools small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.view-select b { font-weight:550 }
+.view-select small,.view-document-tools small { font-size:var(--secondary); color:var(--sub) }
+.view-select svg { color:var(--color-primary) }
+.view-row[data-selected=true] { background:var(--tint); color:var(--color-primary) }
+.view-row .view-action,.view-document-tools .view-action { color:var(--sub); padding:7px; flex:none }
+.view-action:hover { color:var(--color-primary) }
+.view-document-tools { flex:none; padding-top:5px }
+.view-document-tools small { flex:1 }
+.view-kind { background:var(--color-muted); padding:3px; border-radius:10px; flex-wrap:wrap }
+.editor-fields .view-kind button { flex:1 0 auto; border:0; color:var(--sub) }
+.view-kind button[aria-pressed=true] { color:var(--color-primary); background:var(--surface); box-shadow:0 1px 3px #13142a14 }
+.view-names { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px }

@@ -1,0 +1,189 @@
+import { expect, test } from "bun:test";
+import { chmodSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiLaunchChange } from "../src/contract/pi-launch";
+import { GenerationSlots } from "../src/main/generation-slots";
+import { piLaunch } from "../src/main/pi-launch";
+import { ManagedPi } from "../src/platform/pi";
+import { workerFiles } from "../src/platform/pi-resources";
+import { piLaunchStore } from "../src/storage/pi-launch";
+import { temporaryDirectories } from "./fixtures/meetings";
+
+const temporary = temporaryDirectories();
+const variable = {action: "set", name: "MEETING_LABEL", secret: true, value: "private example"} as const;
+
+function fixture() {
+  const root = temporary();
+  const store = piLaunchStore(root);
+  const values = new Map<string, string>();
+  const secrets = {
+    get: async (id: string) => values.get(id) ?? null,
+    set: async (id: string, value: string) => { values.set(id, value); },
+    remove: async (id: string) => values.delete(id),
+  };
+  const launch = piLaunch(store, secrets);
+  const change = async (change: PiLaunchChange, revision = store.read().revision) => launch.handlers.changePiLaunch({change, revision});
+  return {root, file: join(root, "pi-launch.json"), store, secrets, values, launch, change};
+}
+
+test("custom registry is explicit, normalized, reversible and cannot contain credentials or configuration", async () => {
+  for (const url of ["file:///tmp", "npm:pkg", "//example.org", "https://", "https://user:pass@host/", "https://@host/", "https://host?", "https://host/#abc",
+    "https://host\n/", "https://host/${TOKEN}", "http://host/%0a", "https://example.org\\@other", "--config=another"]) expect(() => npmRegistry(url)).toThrow();
+  const {change, launch, store} = fixture();
+  expect(launch.registry()).toBe("");
+  const saved = await change({action: "registry", registry: "  https://EXAMPLE.org:443/repository/npm "});
+  expect(launch.registry()).toBe("https://example.org/repository/npm/");
+  expect(launch.summary()).toEqual({customRegistry: true, variableCount: 0});
+  await expect(change(variable, "")).rejects.toThrow("変更されました");
+  expect(store.read()).toEqual(saved);
+  await change({action: "registry", registry: ""});
+  expect(launch.registry()).toBe("");
+});
+
+test("app-managed names, empty values, overflow and duplicate names are refused before persistence", async () => {
+  for (const name of ["", "1XA", "A=B", "a-b", "A\nB", "HOME", "Path", "__proto__", "PI_CODING_AGENT_DIR", "DAHLIA_PI_AUTO_REVIEW",
+    "BUN_OPTIONS", "NODE_OPTIONS", "DYLD_LIBRARY_PATH", "OPENAI_BASE_URL", "HTTPS_PROXY", "SSL_CERT_FILE"]) expect(() => piVariableName(name)).toThrow();
+  for (const value of ["", "abc\0more", "会".repeat(1400)]) expect(() => piVariableValue(value)).toThrow();
+  const {change, values} = fixture();
+  const first = await change({...variable, name: "  MEETING_LABEL  ", secret: false});
+  await expect(change(variable)).rejects.toThrow("同じ名前");
+  for (let index = 1; index < piVariableLimit; index++) await change({...variable, name: `NAME_${index}`, secret: false});
+  await expect(change({...variable, name: "OVERFLOW"})).rejects.toThrow("32");
+  expect(values.size).toBe(0);
+  await change({...variable, id: first.variables[0].id});
+  expect(values.size).toBe(1);
+});
+
+test("secret values never return to the settings client or the filesystem; every launch resolves the current value", async () => {
+  const {change, values, secrets, file, root, launch} = fixture();
+  const saved = await change(variable);
+  const {id} = saved.variables[0];
+  expect(saved.variables).toEqual([{id, name: variable.name, secret: true}]);
+  expect(JSON.stringify(await launch.handlers.piLaunchSettings({}))).not.toContain(variable.value);
+  expect(readFileSync(file, "utf8")).not.toContain(variable.value);
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  expect(launch.summary()).toEqual({customRegistry: false, variableCount: 1});
+  expect(await launch.environment()).toEqual({MEETING_LABEL: variable.value});
+  values.set(id, "new example");
+  const reopened = piLaunch(piLaunchStore(root), secrets);
+  expect(await reopened.environment()).toEqual({MEETING_LABEL: "new example"});
+  await change({...variable, id, secret: false, value: "new public value"});
+  expect(values.size).toBe(0);
+  expect(await reopened.environment()).toEqual({MEETING_LABEL: "new public value"});
+  await change({action: "remove", id});
+  expect(await launch.environment()).toEqual({});
+});
+
+test("denied Keychain actions do not expose errors or silently clear stored secrets", async () => {
+  const {change, values, secrets, store, launch} = fixture();
+  const saved = await change(variable);
+  const {id} = saved.variables[0];
+  const deny = async () => { throw new Error(variable.value); };
+  secrets.remove = deny;
+  secrets.set = deny;
+  await expect(change({...variable, id, value: "next"})).rejects.toThrow("キーチェーンを更新");
+  await expect(change({...variable, id, secret: false})).rejects.toThrow("キーチェーンを更新");
+  await expect(change({action: "remove", id})).rejects.toThrow("キーチェーンを更新");
+  expect(store.read()).toEqual(saved);
+  expect(values.get(id)).toBe(variable.value);
+  values.clear();
+  await expect(launch.environment()).rejects.toThrow("キーチェーンから");
+  secrets.get = deny;
+  await expect(launch.environment()).rejects.toThrow("キーチェーンから");
+  await expect(change({action: "remove", id})).rejects.toThrow("キーチェーンを更新");
+  expect(store.read()).toEqual(saved);
+});
+
+test("failed metadata writes roll back newly stored, replaced and deleted secrets", async () => {
+  const {change, values, store} = fixture();
+  const saved = await change(variable);
+  const {id} = saved.variables[0];
+  store.save = () => { throw new Error("no space"); };
+  for (const update of [{...variable, name: "SECOND"}, {...variable, id, value: "other"}, {action: "remove", id}] as const) {
+    await expect(change(update)).rejects.toThrow("no space");
+    expect([...values]).toEqual([[id, variable.value]]);
+    expect(store.read()).toEqual(saved);
+  }
+});
+
+test("a launch cannot race a pending change or finish with superseded values", async () => {
+  const {change, launch, secrets} = fixture();
+  const saved = await change(variable);
+  const pending = Promise.withResolvers<string>();
+  secrets.get = () => pending.promise;
+  const reading = launch.environment();
+  const editing = change({action: "remove", id: saved.variables[0].id});
+  await expect(change(variable)).rejects.toThrow("変更されました");
+  await expect(launch.environment()).rejects.toThrow("変更されました");
+  pending.resolve(variable.value);
+  await expect(reading).rejects.toThrow("変更されました");
+  await editing;
+  expect(await launch.environment()).toEqual({});
+});
+
+test("unsafe or malformed launch files fail closed without exposing their contents", async () => {
+  const {change, launch, file} = fixture();
+  const saved = await change(variable);
+  chmodSync(file, 0o644);
+  expect(launch.summary()).toBeUndefined();
+  await expect(launch.environment()).rejects.toThrow("実行設定");
+  chmodSync(file, 0o600);
+  writeFileSync(file, JSON.stringify({...saved, variables: [{...saved.variables[0], name: "BUN_OPTIONS"}]}));
+  await expect(launch.environment()).rejects.toThrow("実行設定");
+  const other = temporary();
+  symlinkSync(file, join(other, "pi-launch.json"));
+  expect(() => piLaunchStore(other).read()).toThrow("実行設定");
+});
+
+test("managed Bun installs a locked local fixture from the chosen registry and only worker processes receive variables", async () => {
+  const {root, launch, change, values} = fixture();
+  const name = "@earendil-works/pi-coding-agent";
+  const keys=new Map([["fixture","saved"]]);
+  const provider = new ManagedPi(process.execPath, root, root, new GenerationSlots(), launch,{
+    accounts:async()=>[...keys.keys()],get:async()=>{throw new Error("Catalog must not read key values");},
+    set:async(name,value)=>{keys.set(name,value);},remove:async name=>keys.delete(name),
+  });
+  const version = provider.version;
+  mkdirSync(join(root, "package"));
+  writeFileSync(join(root, "package/package.json"), JSON.stringify({name, version}));
+  const archive = Bun.spawnSync(["/usr/bin/tar", "-czf", "-", "-C", root, "package"]);
+  expect(archive.exitCode).toBe(0);
+  const integrity = "sha512-" + Bun.CryptoHasher.hash("sha512", archive.stdout, "base64");
+  const manifest = {name: "fixture", dependencies: {[name]: version}};
+  writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
+  writeFileSync(join(root, "bun.lock"), JSON.stringify({lockfileVersion: 1, configVersion: 1, workspaces: {"": manifest},
+    packages: {[name]: [`${name}@${version}`, "", {}, integrity]}}));
+  for (const file of workerFiles) writeFileSync(join(root, file), "");
+  writeFileSync(join(root, "worker.mjs"), `
+    const {MEETING_LABEL, HOME, PI_CODING_AGENT_DIR, PI_TELEMETRY} = process.env;
+    if (HOME !== PI_CODING_AGENT_DIR || PI_TELEMETRY !== "0") process.exit(1);
+    console.log(JSON.stringify({models:[{provider:"fixture",model:MEETING_LABEL}],accounts:[],keyProviders:["fixture"]}));
+  `);
+  const requests: string[] = [];
+  const server = Bun.serve({hostname: "127.0.0.1", port: 0, fetch(request) {
+    requests.push(request.url);
+    return new Response(new Uint8Array(archive.stdout));
+  }});
+  try {
+    await change({action: "registry", registry: `${server.url}proxy/`});
+    const {variables} = await change(variable);
+    expect(await provider.install()).toEqual([{provider: "fixture", model: variable.value}]);
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every(url => url.startsWith(`${server.url}proxy/`) && !url.includes(variable.value))).toBe(true);
+    values.set(variables[0].id, "changed");
+    expect(await provider.models(true)).toEqual([{provider: "fixture", model: "changed"}]);
+    expect(await provider.modelKeyProviders()).toEqual([{provider:"fixture",saved:true}]);
+    await expect(provider.credential("unknown","test")).rejects.toThrow("接続先");
+    await expect(provider.credential("fixture"," !command")).rejects.toThrow("API キー");
+    expect(provider.accountRevision).toBe(0);
+    await provider.credential("fixture",null);
+    expect(await provider.models()).toEqual([]);
+    expect(await provider.modelKeyProviders()).toEqual([{provider:"fixture",saved:false}]);
+    await provider.credential("fixture"," updated ");
+    expect(keys.get("fixture")).toBe("updated");
+    expect(await provider.models()).toEqual([{provider:"fixture",model:"changed"}]);
+    expect(provider.accountRevision).toBe(4);
+    await change({action: "registry", registry: ""});
+    expect(await provider.installed()).toBe(true);
+  } finally { server.stop(true); }
+});

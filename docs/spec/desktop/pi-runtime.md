@@ -90,7 +90,7 @@ extension・context file・theme・project trust の自動読込を無効化し�
 インストール済みなら、Dahlia は対話チャットにだけ upstream の standalone MCP worker（`<アカウントの pi>/npm/node_modules/pi-web-access/dist/mcp-cli.js`）を `dahlia_web_access` server として登録し、`mcp__dahlia_web_access__web_search`・`source_check`・`fetch_content`・`get_search_content` を利用可能にする。Pi 本体へプラグインの extension は読み込まず、予定実行とバックグラウンドレビューでは worker を登録しない。
 worker は専用の `web-access.sb` で実行し、子プロセスの作成は許可しない（GitHub clone・gh API・動画の外部 CLI などは使えない）。読み取りは OS・実行用コード・同じアカウントの npm package と `web-search.json`、書き込みはアカウント内の `web-access-runtime` に限る。チャットの作業フォルダ・追加のファイル許可は渡さず、ホストの CLI 設定・ブラウザの Cookie・Keychain は許可しない。環境は空から PATH・専用 HOME/TMPDIR・アカウントの agent directory だけを渡し、API キーはそのアカウントの設定ファイルから読む。worker の Node.js は Pi とは別に PATH から解決し、version manager の shim からも実際の interpreter を確認する（管理版 Pi も同じ経路）。Node.js がなければインストールを案内するエラーにする。worker は Pi の MCP lifecycle に従って停止・キャンセルされる。
 Dahlia の extension は builtin MCP 由来のこの server の tool を通し、http・https 以外の URL と `auth` を拒否する。URL の検査とは独立に、各ファイルの open と子プロセスには kernel の sandbox 境界が適用される。ネットワークはチャットのコマンドと同じく到達できる。
-`pi-mcp-elicitation` は Dahlia が `PiExtension/pi-mcp-elicitation` に同梱する独立した Pi package で、既定で導入済みとし、
+`pi-mcp-elicitation` は Dahlia が `pi-shared/pi-mcp-elicitation` に同梱する独立した Pi package で、既定で導入済みとし、
 カードはスイッチをオンのまま固定して表示する（オフにはできない。2026-11-26 ユーザー依頼）。Pi の `settings.json` には登録しない。
 対話チャットは常に `builtin:mcp` の代わりに Dahlia の確認 adapter を渡す `dahlia-mcp.ts` を `-e` で読み込み、`DAHLIA_PI_MCP_EXTENSION` で Dahlia の extension に MCP tool の出所として伝える。独立 package の既定 UI は Pi の `confirm` とし、host は factory へ確認 UI を注入できる。
 プラグインは Pi の `createMcpExtension` に transport を包んで渡し、`initialize` で `elicitation.url` を宣言する（MCP 2025-11-25 の URL mode elicitation。form mode は宣言しない）。
@@ -99,7 +99,7 @@ Dahlia の extension は builtin MCP 由来のこの server の tool を通し�
 https（loopback は http も可）以外の URL は確認せずに断る。`-32042` の request は、ページを終えたかを2回目の `confirm` で確かめてから新しい request ID で送り直し、
 利用者が続けなければ元のエラーを返す。待つあいだは progress 通知で Pi の request timeout を延ばす。UI のない process では常に断る。
 Pi の MCP runtime（npm パッケージの `dist/extensions/mcp/runtime.js`）が見つからない Pi（単体バイナリ）では、Pi の MCP をそのまま使い、elicitation が無効だと通知する。
-`pi-mcp-events` は Dahlia が `PiExtension/pi-mcp-events` に同梱する独立した Pi package で、MCP Events 拡張（`io.modelcontextprotocol/events`、SEP-3415、Beta）の push 配信（`events/stream`）と poll 配信（`events/poll`）を Pi から使えるようにする。
+`pi-mcp-events` は Dahlia が `pi-shared/pi-mcp-events` に同梱する独立した Pi package で、MCP Events 拡張（`io.modelcontextprotocol/events`、SEP-3415、Beta）の push 配信（`events/stream`）と poll 配信（`events/poll`）を Pi から使えるようにする。
 カードはスイッチをオンのまま固定して表示する。Pi の `settings.json` には登録しない。`dahlia-mcp.ts` が `pi-mcp-elicitation` の transport をさらに包んで読み込むので、MCP の extension は 1 つのままになる。
 Pi の MCP client が legacy の初期化、または stateless の `server/discover` を成功させた接続の上で、package が `server/discover`、`events/list`、`events/stream`、`events/poll` を protocol `2026-07-28` の `_meta` を付けて自分で送り、その応答と `notifications/events/*` を Pi の MCP client には渡さない。接続時の discovery で得た宣言は再利用し、拡張を宣言しない server には `events/*` を送らない。
 AI には `list_mcp_events`、`subscribe_mcp_events`、`read_mcp_events`、`unsubscribe_mcp_events` の tool を出す。対話チャットとエージェントの現行のスレッドが使え、`list` と `subscribe` は Dahlia がそのチャットに登録した server（エージェントは `dahlia` だけ）を `server` に指定したときだけ通す。受信は読み取りなので承認は求めない。
@@ -212,7 +212,7 @@ Gateway は `--provider <ホスト名>` で bridge した sign-in を使う）�
 保存した一覧を保つ。
 Pi は起動時にしか `models.json` を読まないので、開いているチャットの process が知らないモデルを選ぶと（`set_model` が失敗すると）、ターンを
 始める前にそのスレッドを session file から開き直し、そのターンのアカウントと承認方式のまま選び直す。「モデル」ページは保存した一覧を表示し、まだない Gateway と再試行のときだけ取得を待つ。この API は単価・コンテキスト長・推論レベルを返さないため、同梱の
-`PiExtension/databricks-models.json` のテンプレートで補う。`templates` は `system.ai.` を除いた名前に glob（`claude-*`、`gpt-*-luna`）で当て、
+`pi-shared/databricks-models.json` のテンプレートで補う。`templates` は `system.ai.` を除いた名前に glob（`claude-*`、`gpt-*-luna`）で当て、
 当たったものをファイル順に重ね、Gateway が返す画像入力、`models` のモデル個別の値の順に上書きする（各段はトップレベルの項目ごとに入れ替える）。
 テンプレートの経路（`baseUrl` と、Gateway の `supported_api_types` に要る `gatewayApi`）がないモデルと tool を呼べないモデルは出さない。
 並びは最初に当たったテンプレート、`models` の順、ID の降順。provider の `baseUrl` に workspace を記録する（各モデルは自分の経路で上書きする）。
@@ -328,7 +328,7 @@ MCP の tool は Dahlia がその chat に登録した server（Dahlia MCP と�
 それ以外はどの選択でも拒否する。Dahlia MCP の `get`・`query`・`list`・`search` と、gateway MCP の `readOnlyHint` が true の tool は確認・審査なし。
 MCP の読み取り結果も untrusted data として扱う。
 
-`pi-auto-review` は審査済みコミットの `index.ts` をアプリに同梱する（`PiExtension/pi-auto-review`、固定コミットは同じフォルダーの `UPSTREAM.md`。2026-11-27 ユーザー承認）。
+`pi-auto-review` は審査済みコミットの `index.ts` を両アプリに同梱する（`packages/pi-shared/pi-auto-review`、固定コミットは同じフォルダーの `UPSTREAM.md`。2026-11-27 ユーザー承認）。
 Pi は `--no-extensions` で起動するためその既定 extension は読み込まれず、Dahlia の MCP gate が同梱ファイル（`DAHLIA_PI_AUTO_REVIEW`）から
 公開された `review` 関数だけを import し、審査モデル・推論強度・トリアージを呼び出しごとの設定で渡す。同梱ファイルはアプリの bundle にあり、チャットから書き換えられない。
 import できない、または設定を受け取らない API の場合は審査せず、手動確認へ戻す。チャットの「AIにより確認する」はどのアカウントでもいつも選べる。
@@ -395,7 +395,7 @@ service 名の最後の部分（`system.ai.github` なら `github`）で、重�
 stdio の server は Dahlia MCP と同じく Pi の子として Seatbelt の外で実行される。tool の承認は他の MCP server と同じ。OAuth が必要な HTTP server のサインイン（Pi の `/mcp login`）は提供しない。
 
 sign-in は workspace ごとに1つで、その workspace の server すべてが共有する。どの server を使っても同じ refresh token が更新される。
-Databricks provider（`PiExtension/databricks-provider.ts`）が sign-in を provider として登録する。provider 自体はモデルを持たず、
+Databricks provider（`pi-shared/databricks-provider.ts`）が sign-in を provider として登録する。provider 自体はモデルを持たず、
 モデルは Dahlia が `models.json` に書く（Gateway の 3 つの API を持つ）。provider の ID は workspace の
 host（port があれば `:<port>` を付ける）で、同じ workspace をもう一度追加するとサインインし直し、provider は1つのまま使う。アカウント自身の workspace は追加させない。チャットはドットで Pi 自身の provider と区別するので、ホスト名にドットのない URL も追加させない。設定ではどの Databricks の provider も「Unity Gateway (ホスト名)」と1行で示し、表示名は持たない（2026-11-09 ユーザー承認）。
 この provider の `auth.oauth` が workspace の `/oidc/v1/authorize`・`/oidc/v1/token` に対して PKCE の認可コードフローと refresh を行い、

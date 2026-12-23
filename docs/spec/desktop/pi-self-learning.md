@@ -6,11 +6,11 @@ Private Web、Local MCP、Server MCP、要約と画像解析には追加しな�
 
 Hermes Agent と hermes-agent-self-evolution の固定コミット、プロンプト、ツールスキーマ、検査パターンと差分は
 [UPSTREAM.md](../../../apps/macos/Sources/Dahlia/PiExtension/hermes/UPSTREAM.md) と、package の
-[UPSTREAM.md](../../../apps/macos/Sources/Dahlia/PiExtension/pi-hermes-skills/hermes/UPSTREAM.md) を正本とする。上流はできるだけそのまま再現する。
+[UPSTREAM.md](../../../packages/pi-shared/pi-hermes-skills/hermes/UPSTREAM.md) を正本とする。上流はできるだけそのまま再現する。
 
 ## Pi package（pi-hermes-skills）
 
-- スキルの機能（索引・使用の記録・`skills_list`／`skill_view`／`skill_manage`・スキルのふり返り・Curator・最適化・`/learn`）は、同梱の Pi package `PiExtension/pi-hermes-skills` に置き、Dahlia の拡張から `registerHermesSkills` で登録する。メモリー・認証・sandbox は Dahlia に置く。
+- スキルの機能（索引・使用の記録・`skills_list`／`skill_view`／`skill_manage`・スキルのふり返り・Curator・最適化・`/learn`）は、同梱の Pi package `pi-shared/pi-hermes-skills` に置き、Dahlia の拡張から `registerHermesSkills` で登録する。メモリー・認証・sandbox は Dahlia に置く。
 - package は Dahlia のコード・名前・環境変数を参照せず、Pi だけで動く。Dahlia に依存しないことはテストで検査する。
 - Pi だけで動かす場合の契約は package の README にある。要点:
   - 記録は Pi の agent directory の `skills/.usage.json`（Hermes の `.usage.json` と同じ形式）、設定は Pi の `settings.json` の `hermesSkills` に置く。

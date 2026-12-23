@@ -8,16 +8,16 @@ import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { enforceBudget, startBackground } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/background.ts";
-import { applyTransitions, renderCandidates, restoreSkill } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/curator.ts";
-import { defaultSettings, registerHermesSkills, resolveSettings } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/index.ts";
-import { fileSkillTools } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/tools.ts";
-import { scanContent } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/guard.ts";
-import { registerLearn } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/learn.ts";
-import { fileOptimizer } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/optimizer.ts";
-import { fileStore, rankFromRecords, trackUsage, withLock } from "../../Sources/Dahlia/PiExtension/pi-hermes-skills/usage.ts";
+import { enforceBudget, startBackground } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/background.ts";
+import { applyTransitions, renderCandidates, restoreSkill } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/curator.ts";
+import { defaultSettings, registerHermesSkills, resolveSettings } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/index.ts";
+import { fileSkillTools } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/tools.ts";
+import { scanContent } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/guard.ts";
+import { registerLearn } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/learn.ts";
+import { fileOptimizer } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/optimizer.ts";
+import { fileStore, rankFromRecords, trackUsage, withLock } from "../../Sources/Dahlia/pi-shared/pi-hermes-skills/usage.ts";
 
-const packageDir = fileURLToPath(new URL("../../Sources/Dahlia/PiExtension/pi-hermes-skills/", import.meta.url));
+const packageDir = fileURLToPath(new URL("../../Sources/Dahlia/pi-shared/pi-hermes-skills/", import.meta.url));
 const temporary = () => mkdtempSync(join(tmpdir(), "pi-hermes-skills-"));
 
 /** A Pi stand-in that keeps every handler and tool. */

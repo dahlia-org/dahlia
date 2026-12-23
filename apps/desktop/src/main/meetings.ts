@@ -1,142 +1,103 @@
-import type { Job, MeetingEdit, MeetingPage, State } from "../contract/api";
+import { RecordingJobs, type RecordingServices, type MeetingChange, type MeetingLaunch } from "./recording-jobs";
+import { ManualCapture } from "./manual-capture";
+import type { MeetingDetail, MeetingEdit, RecordingActivity } from "../contract/library";
+import type { CaptureTarget, ConfirmedCursor, RecordingControls } from "../contract/media";
 import type { Store } from "../storage/store";
 import type { Media } from "../platform/media";
+import { MeetingDrafts } from "./meeting-drafts";
+import { MeetingPlayback } from "./meeting-playback";
+import { MeetingErrors } from "./meeting-errors";
+import { notifyObserver } from "./notify-observer";
+
+type MeetingStore = Pick<Store,"library"|"preferences"|"documents"|"recordings"|"live"|"beginRecording"|"details"|"edit"|"materialize"|"requireMeeting"|"saveCapture">;
+export type { MeetingLaunch } from "./recording-jobs";
 
 export class Meetings {
-  private job?: Job;
-  private running?: Promise<void>;
-  private closing = false;
-  private draft?: MeetingPage;
-  private stopCapture?: () => void;
-  private failures = new Map<string, string>();
-  private transcription?: AbortController;
-  private captureTask?: Promise<void>;
-  private selector?: AbortController;
+  private readonly store: Pick<Store,"recordings"|"preferences"|"details"|"documents">;
+  private readonly changed: MeetingChange;
+  private readonly drafts: MeetingDrafts;
+  private readonly playback: MeetingPlayback;
+  private readonly jobs: RecordingJobs;
+  private readonly screenshots: ManualCapture;
 
   constructor(
-    private store: Store,
-    private media: Pick<Media, "record" | "transcribe" | "screenshot">,
-    private changed: (id: string) => void,
-  ) {}
-
-  newDraft(): State {
-    this.draft = {id:crypto.randomUUID(), title:"", note:"", created:Date.now()};
-    return this.state(this.draft.id);
+    store: MeetingStore,
+    media: Pick<Media, "record" | "transcribe" | "screenshot" | "play" | "watch" | "captureWindows">,
+    changed: MeetingChange,
+    private services: RecordingServices = {errors: new MeetingErrors(id => this.changed(id, "status"))},
+  ) {
+    this.store = store;
+    this.changed = (id,kind)=>notifyObserver(kind,()=>changed(id,kind));
+    this.drafts = new MeetingDrafts(store);
+    this.playback = new MeetingPlayback(store.recordings,media,services.errors,id=>this.changed(id,"playback"));
+    this.jobs = new RecordingJobs(store,media,this.drafts,this.changed,services,()=>!!this.playback.state);
+    this.screenshots = new ManualCapture(store,media,this.drafts,this.changed,services.imageConnection);
   }
 
-  private draftFor(id?: string) {
-    return this.draft?.id === id ? this.draft : undefined;
+  newDraft(project?:string) { return this.detail(this.drafts.create(project)); }
+
+  materializeMeeting(id:string) {
+    if (this.drafts.materialize(id)) this.changed(id,"meeting");
   }
 
-  state(id?: string): State {
-    const selected = id ?? this.job?.meeting;
+  get active() { return this.jobs.active; }
+  get busy() { return !!(this.active || this.playback.state || this.screenshots.busy); }
+
+  expireAudio(now=Date.now()) {
+    if (!this.jobs.isClosing && !this.active && !this.playback.state) this.store.recordings.retention.expire(this.store.preferences.read().retentionDays,now);
+  }
+
+  state(id?: string) {
+    return {...this.detail(id ?? this.active?.meeting), ...this.activity()};
+  }
+
+  activity(): RecordingActivity {
+    return {job: this.active, playback: this.playback.state, transcriptionNotice: this.store.recordings.transcriptions.notice()};
+  }
+
+  detail(selected?: string): MeetingDetail {
     const details = this.store.details(selected);
-    const meeting = details.meeting ?? this.draftFor(selected) ?? null;
-    return { ...details, meeting, job: this.job, error: this.failures.get(meeting?.id ?? "") };
+    const meeting = details.meeting ?? this.drafts.find(selected) ?? null;
+    const documents = details.meeting && {summary:this.store.documents.current({id:details.meeting.id,kind:"summary"}),
+      canvas:this.store.documents.current({id:details.meeting.id,kind:"canvas"})};
+    return { ...details, meeting, documents:documents ?? undefined,
+      errors: this.services.errors.list(meeting?.id) };
   }
 
-  edit(edit: MeetingEdit) {
-    const draft = this.draftFor(edit.id);
-    this.store.edit(edit, draft);
-    if (draft && (edit.title.trim() || edit.note.trim())) this.draft = undefined;
+  edit(edit:MeetingEdit) { this.drafts.edit(edit); }
+
+  play(id:string, recording:string, offset:number) {
+    if (this.jobs.isClosing || this.active || !Number.isSafeInteger(offset) || offset < 0) throw new Error("再生を開始できません。");
+    this.playback.play(id,recording,offset);
   }
 
-  record(id: string) {
-    if (this.closing || this.job) throw new Error("録音または文字起こしが進行中です。");
-    const draft = this.draftFor(id);
-    const recording = this.store.begin(id, draft);
-    if (draft) this.draft = undefined;
-    this.start(id, recording, "starting");
-  }
+  stopPlayback() { this.playback.stop(); }
 
-  transcribe(id: string, recording: string) {
-    if (this.closing || this.job) throw new Error("録音または文字起こしが進行中です。");
-    this.start(id, recording, "transcribing");
-  }
-
-  private start(id: string, recording: string, phase: "starting" | "transcribing") {
-    const cwd = this.store.directory(id, recording);
-    this.failures.delete(id);
-    const job: Job = { meeting: id, recording, phase };
-    this.job = job;
-    this.running = this.process(job, cwd).catch(error => {
-      this.failures.set(id, this.transcription?.signal.aborted ? "文字起こしを中止しました。" : String(error.message ?? error));
-    }).finally(() => {
-      this.transcription = undefined;
-      this.job = undefined;
-      this.running = undefined;
-      this.stopCapture = undefined;
-      this.changed(id);
-    });
-  }
+  capture(id:string) { return this.screenshots.capture(id,this.jobs.isClosing); }
 
   shutdown() {
-    if (!this.closing) {
-      this.closing = true;
-      this.transcription?.abort();
-      this.selector?.abort();
-      if (this.job?.phase === "recording") this.stopCapture?.();
-    }
-    if (!this.captureTask) return this.running;
-    return Promise.allSettled([this.running, this.captureTask]);
+    this.stopPlayback();
+    const recording = this.jobs.shutdown();
+    const capture = this.screenshots.shutdown();
+    return capture ? Promise.allSettled([recording,capture]) : recording;
   }
 
-  cancel(recording: string) {
-    if (this.job?.recording !== recording || !this.transcription) throw new Error("文字起こし中ではありません。");
-    this.transcription.abort();
-  }
-
-  stop(recording: string) {
-    if (this.job?.phase !== "recording" || this.job.recording !== recording || !this.stopCapture) {
-      throw new Error("指定された録音は進行中ではありません。");
-    }
-    this.job.phase = "stopping";
-    const ended = Date.now();
-    this.stopCapture();
-    this.store.stopped(recording, ended);
-  }
-
-  private async process(job: Job, cwd: string) {
-    if (job.phase === "starting") {
-      let finished = false;
-      try {
-        await this.media.record(cwd, stop => {
-          if (this.closing) return stop();
-          this.stopCapture = stop;
-          job.started = Date.now();
-          job.phase = "recording";
-          this.store.started(job.recording, job.started);
-          this.changed(job.meeting);
-        });
-        finished = true;
-      } finally {
-        this.store.finish(job.recording, finished ? "finished" : "interrupted");
-      }
-      if (this.closing) return;
-      this.store.directory(job.meeting, job.recording);
-      job.phase = "transcribing";
-      this.changed(job.meeting);
-    }
-    this.transcription = new AbortController();
-    const { signal } = this.transcription;
-    const lines = await this.media.transcribe(cwd, signal);
-    signal.throwIfAborted();
-    this.store.save(job.recording, lines);
-  }
-
-  async capture(id: string) {
-    const draft = this.draftFor(id);
-    if (!draft) this.store.requireMeeting(id);
-    if (this.closing || this.captureTask) throw new Error("撮影中または終了処理中です。");
-    this.selector = new AbortController();
-    this.captureTask = this.media.screenshot(this.selector.signal).then(({jpeg,created}) => {
-      this.store.addShot(id, jpeg, created, draft);
-      if (draft && this.draft === draft) this.draft = undefined;
-      this.changed(id);
-    }).finally(() => {
-      this.selector = undefined;
-      this.captureTask = undefined;
-    });
-    return this.captureTask;
-  }
+  captureSharing(enabled:boolean) { return this.jobs.captureSharing(enabled); }
+  requireRecordable() { return this.jobs.requireRecordable(); }
+  record(id: string, launch?: MeetingLaunch | Pick<MeetingLaunch,"occurrence">) { return this.jobs.record(id,launch); }
+  captions(recording:string) { return this.jobs.captions(recording); }
+  setCaptionOverlay(input:RecordingControls["setCaptionOverlay"]["params"]) { return this.jobs.setCaptionOverlay(input); }
+  changeCaptions(input:RecordingControls["changeCaptions"]["params"]) { return this.jobs.changeCaptions(input); }
+  inputLevels(recording:string) { return this.jobs.inputLevels(recording); }
+  confirmedHead(recording:string) { return this.jobs.confirmedHead(recording); }
+  confirmedLines(recording:string, cursor?:ConfirmedCursor) { return this.jobs.confirmedLines(recording,cursor); }
+  captureWindows(recording: string) { return this.jobs.captureWindows(recording); }
+  startAutomatic(recording: string, target: CaptureTarget) { return this.jobs.startAutomatic(recording,target); }
+  stopAutomatic(recording: string, capture: string) { return this.jobs.stopAutomatic(recording,capture); }
+  transcribe(id: string, recording: string, locale?:string, summarize = false, retryAttempt?: string) { return this.jobs.transcribe(id,recording,locale,summarize,retryAttempt); }
+  cancel(recording: string) { return this.jobs.cancel(recording); }
+  liveCanvas(recording:string, enabled:boolean) { return this.jobs.liveCanvas(recording,enabled); }
+  resumeInput(recording:string, interruption:string) { return this.jobs.resumeInput(recording,interruption); }
+  changeInput(input:RecordingControls["changeInput"]["params"]) { return this.jobs.changeInput(input); }
+  stop(recording: string) { return this.jobs.stop(recording); }
 }

@@ -1,54 +1,55 @@
+import { translate } from "../ui/language";
 import { Electroview } from "electrobun/view";
 import { createRoot } from "react-dom/client";
-import type { API, MeetingPage } from "../contract/api";
+import type { API } from "../contract/api";
 import { App } from "../ui/App";
+import { requestSetting } from "../ui/setting-route";
+import { appearanceChanged, loadAppearance } from "../ui/appearance";
+import { meetingEditKey, readEdit, removeEdit } from "../ui/recovery/edit-journal";
+import { StartupRecovery } from "../ui/recovery/StartupRecovery";
+import { renderCanvas } from "./canvas-image";
 
+const root = createRoot(document.getElementById("root")!);
 const changes = new EventTarget();
 const rpc = Electroview.defineRPC<API>({
   maxRequestTime: 300_000,
-  handlers: { messages: { changed: () => changes.dispatchEvent(new Event("changed")) } },
+  handlers: { requests:{renderCanvas, revealSetting:destination=>requestSetting(changes,destination), canReload: ({lock}) => {
+    if (!document.querySelector('.shell') || !changes.dispatchEvent(new Event("canReload", {cancelable:true}))) return false;
+    if (lock) document.body.inert = true;
+    return true;
+  }}, messages: {
+    updateChanged: ({status}) => {
+      if (status !== "restarting") document.body.inert = false;
+      changes.dispatchEvent(new Event("updateChanged"));
+    },
+    appearanceChanged, changed: detail => changes.dispatchEvent(new CustomEvent("changed", {detail})),
+    openMeeting: detail => changes.dispatchEvent(new CustomEvent("openMeeting",{detail})),
+    newChat: () => changes.dispatchEvent(new Event("newChat")),
+    showMain: detail => changes.dispatchEvent(new CustomEvent("showMain",{detail})),
+    agentChatPending: () => changes.dispatchEvent(new Event("agentChatPending")),
+  } },
 });
 new Electroview({ rpc });
-const root = createRoot(document.getElementById("root")!);
+void loadAppearance(rpc.request);
 
 async function open() {
   try {
-    const { workspace } = await rpc.request.state({});
-    const key = "pending-edit:" + workspace;
-    const saved = localStorage.getItem(key);
+    const workspace = await rpc.request.workspaceId({});
+    const saved = readEdit(localStorage, meetingEditKey(workspace));
     if (saved) {
-      let page: MeetingPage | undefined;
       try {
-        page = JSON.parse(saved) as MeetingPage;
-        await rpc.request.recover({workspace, page});
+        if (!saved.page) throw new Error(translate("編集の形式を読み取れません。"));
+        await rpc.request.recover({workspace, page:saved.page});
+        removeEdit(localStorage, saved);
       } catch (error) {
-        root.render(<section>
-          <p role="alert">未保存の編集を復元できませんでした。{String(error)}</p>
-          {page && typeof page.title === "string" && typeof page.note === "string" ?
-            <form onSubmit={event => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              localStorage.setItem(key, JSON.stringify({...page,title:data.get("title"),note:data.get("note")}));
-              void open();
-            }}>
-              <input name="title" aria-label="ミーティング名" defaultValue={page.title} maxLength={120}/>
-              <textarea name="note" aria-label="メモ" defaultValue={page.note}/>
-              <button>保存を再試行</button>
-            </form> : <textarea aria-label="未保存の編集" readOnly defaultValue={saved}/>}
-          <button onClick={() => {
-            localStorage.setItem(key + ":backup:" + Date.now(), saved);
-            localStorage.removeItem(key);
-            void open();
-          }}>編集を退避して会議を開く</button>
-        </section>);
+        root.render(<StartupRecovery workspace={workspace} saved={saved} failure={String(error)} reopen={open}/>);
         return;
       }
-      localStorage.removeItem(key);
     }
-    root.render(<App api={rpc.request} changes={changes}/>);
+    root.render(<App api={rpc.request} changes={changes} workspace={workspace}/>);
   } catch (error) {
-    root.render(<p role="alert">会議を読み込めませんでした。{String(error)}
-      <button onClick={open}>再試行</button></p>);
+    root.render(<p role="alert">{translate("会議を読み込めませんでした。")}{String(error)}
+      <button onClick={open}>{translate("再試行")}</button></p>);
   }
 }
 void open();

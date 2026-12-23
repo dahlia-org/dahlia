@@ -1,0 +1,41 @@
+.tool-review .review-heading strong { flex:1; min-width:8em; line-height:1.45 }
+.file-review { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); user-select:text; overflow-wrap:anywhere }
+.file-review bdi { font-weight:550; font-size:var(--control) }
+.file-review small,.file-review strong { font-size:var(--secondary); line-height:1.5 }
+.file-review small { color:var(--sub) }
+.file-review pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4 }
+.file-change { display:grid; grid-template-columns:minmax(0,1fr); gap:2px }
+.file-change strong { display:flex; align-items:baseline; gap:7px; font-weight:550; font-variant-numeric:tabular-nums }
+.file-change strong span { color:var(--mark); font-weight:700; font-size:1rem }
+.file-change .file-removed,.file-change .file-added { --mark:#d55058; padding:6px 11px 9px; background:color-mix(in srgb,var(--mark) 10%,transparent); border-inline-start:2px solid var(--mark); border-radius:0 7px 7px 0 }
+.file-change .file-added { --mark:#25945c }
+.tool-review .review-content .file-change pre { margin:3px 0 0; padding:0; background:none; white-space:break-spaces; unicode-bidi:plaintext }
+.tool-review .review-content .file-gap { display:flex; gap:10px; align-items:center; margin:2px 0 8px; font-variant-numeric:tabular-nums }
+.file-gap::before,.file-gap::after { content:""; height:1px; background:var(--line); flex:1 }
+.tool-review .review-content .file-review summary { cursor:pointer; color:var(--color-primary); font-size:var(--secondary); padding-block:4px; margin:0 }
+.file-review summary:hover { text-decoration:underline }
+.tool-review .review-notice { color:var(--sub); font-size:var(--secondary); line-height:1.5; overflow:auto; max-height:4.5em }
+.tool-review .review-heading .review-size { padding:5px; color:var(--sub); flex:none }
+.review-size svg { width:15px; height:15px }
+.tool-review .actions small { color:var(--sub); font-size:var(--secondary); margin-right:auto }
+.review-expanded { margin:auto; padding:0; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:18px; width:min(780px,92vw); box-shadow:0 18px 64px #14132935 }
+.review-expanded::backdrop { background:#0b0a163d }
+.review-expanded > .tool-review { padding:20px; gap:14px; max-height:86vh; border:0; box-shadow:none }
+.review-expanded .review-content { scrollbar-gutter:stable; padding-right:5px }
+.review-expanded .review-heading { font-size:1rem }
+.external-review dl { margin:0 0 14px; display:grid; gap:10px }
+.external-review dl > div { display:grid; gap:3px 14px; grid-template-columns: minmax(7.5em,auto) minmax(0,1fr); align-items:baseline }
+.external-review dt,.external-review .argument-label { display:flex; align-items:center; gap:6px; color:var(--sub); font-size:var(--secondary) }
+.external-review svg { width:14px; height:14px; flex:none }
+.external-review dd { margin:0; font-weight:550; line-height:1.5 }
+.external-review bdi { display:block; overflow-wrap:anywhere }
+.external-review .mcp-address { user-select:text; white-space:pre-wrap; word-break:break-all }
+.external-review .mcp-message { border-inline-start:2px solid var(--line); padding-inline-start:10px; margin:12px 0 0; line-height:1.55; white-space:pre-wrap }
+.mcp-message small { color:var(--sub); font-size:var(--secondary) }
+.external-review dd bdi + bdi { font-size:var(--secondary); color:var(--sub); font-weight:400 }
+.argument-label span { margin-left:auto; font-size:.88em; letter-spacing:.06em }
+.tool-review .review-content .external-review pre { margin-bottom:0; font:var(--secondary)/1.65 ui-monospace,monospace; overflow-wrap:anywhere; tab-size:2 }
+@container (width < 385px) {
+  .external-review dl > div { grid-template-columns:1fr }
+  .external-review dd { padding-left:20px }
+}

@@ -1,0 +1,24 @@
+.recognition-language { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:14px; background:var(--color-muted); border-radius:12px; font-size:var(--control) }
+.recognition-language select { width:100%; min-width:0 }
+.recognition-language .recognition-auto,.setup-body section[data-category=recording] .recognition-auto,.settings-pages .details .recognition-auto { display:flex; align-items:center; gap:8px; cursor:pointer }
+.recognition-auto input { flex:none; margin:0 }
+.recognition-language svg { flex:none; width:15px; height:15px }
+.recognition-scope { border-top:1px solid var(--line); padding-top:6px; min-width:0 }
+.recognition-scope button.recognition-heading { display:flex; width:100%; align-items:center; justify-content:flex-start; gap:8px; padding:6px 0; color:inherit; font-size:var(--control); text-align:start }
+.recognition-heading bdi { color:var(--sub); margin-inline-start:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--secondary); font-weight:400; max-width:54% }
+.recognition-heading svg:last-child { color:var(--sub) }
+.recognition-heading[aria-expanded=true] svg:last-child { transform:rotate(90deg) }
+.recognition-editor { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:7px 0 0 }
+.recognition-range { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2px; padding:3px; border-radius:9px; background:color-mix(in srgb,var(--sub) 13%,transparent) }
+.recognition-range button,.recognition-options button { font-size:var(--control); border:0; background:transparent; box-shadow:none; min-width:0; white-space:normal; color:var(--sub); padding:6px 9px; border-radius:7px }
+.recognition-range button[aria-pressed=true] { color:var(--color-foreground); font-weight:600; background:var(--surface); box-shadow:0 1px 3px #0002 }
+.recognition-search { position:relative; display:flex; align-items:center }
+.recognition-search svg { position:absolute; inset-inline-start:10px; color:var(--sub); pointer-events:none }
+.recognition-search input[type=search] { width:100%; margin:0; font-size:var(--control); padding:7px 10px 7px 32px; border-radius:9px; background:var(--surface) }
+.recognition-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap:4px; overflow:auto; max-height:14rem; padding:3px; overscroll-behavior:contain }
+.recognition-options button { justify-content:space-between; text-align:start; color:var(--color-foreground); line-height:1.45; min-height:34px }
+.recognition-options button[aria-pressed=true] { color:var(--color-primary); background:var(--tint); opacity:1 }
+.recognition-options button:enabled:hover { box-shadow:inset 0 0 0 1px var(--line); background:var(--surface) }
+.recognition-options small { display:block; grid-column:1/-1 }
+.recognition-footer,.recognition-warning { display:flex; gap:6px 12px; justify-content:space-between; align-items:center; flex-wrap:wrap }
+.recognition-footer button,.recognition-warning button { font-size:var(--secondary); gap:5px; padding:4px; color:var(--color-primary) }

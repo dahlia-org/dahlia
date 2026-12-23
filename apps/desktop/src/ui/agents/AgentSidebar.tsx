@@ -1,0 +1,51 @@
+import { useState } from "react";
+import { ChevronDown, Clock3, Inbox, LayoutGrid, Plus } from "lucide-react";
+import type { Thread } from "../../contract/assistant";
+import { translate } from "../language";
+import type { AgentPlace } from "../navigation";
+import { AgentAvatar } from "./AgentAvatar";
+import { useAgentDirectory } from "./AgentDirectory";
+import { AgentRowActions } from "./AgentRowActions";
+import { Unread } from "./Unread";
+import "./agent-sidebar.css";
+
+type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean; groupInbox?:boolean};
+
+export function AgentSidebar({place,visit,dialogue,otherSelected,groupInbox}:Props) {
+  const {roster,counts,error,retry,edit}=useAgentDirectory();
+  const [expanded,setExpanded]=useState(true);
+  function create(start:"blank"|"templates") {
+    setExpanded(true);
+    edit({create:start});
+  }
+  const inbox = <button type="button" className="sidebar-inbox" aria-current={place?.section==="inbox" && !place.agent}
+      onClick={()=>visit({page:"ai",section:"inbox"})}>
+      <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
+    </button>;
+  return <section className="agent-sidebar" aria-label={translate("すべての Agent")}>
+    {!groupInbox && inbox}
+    <div className="agent-sidebar-heading">
+      <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
+        <ChevronDown/>{translate("エージェント")}
+      </button>
+      {!!roster?.length && <button type="button" className="icon" aria-label={translate("Agent を作成")}
+        onClick={()=>create("blank")}><Plus/></button>}
+    </div>
+    <div id="sidebar-agents" hidden={!expanded}>
+      {groupInbox && inbox}
+      {error && !place && <button className="agent-retry" onClick={retry} aria-description={error}>{translate("再試行")}</button>}
+      {roster?.map(agent=><AgentRowActions agent={agent} key={agent.id}>
+        <button type="button" aria-current={!otherSelected && agent.id===place?.agent} aria-description={agent.name} onClick={()=>visit({page:"ai",agent:agent.id})}>
+          <AgentAvatar profile={agent}/><bdi className="truncate">{agent.name}</bdi>
+          {agent.id===place?.agent && dialogue?.activity && <Clock3 aria-label={translate(dialogue.activity==="running" ? "実行中" : "待機中")}/>}
+          {agent.id===place?.agent && dialogue?.unreadReply && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
+          <Unread count={counts.byAgent[agent.id]}/>
+        </button>
+      </AgentRowActions>)}
+      {roster?.length===0 && <div className="agent-sidebar-start">
+        <button type="button" onClick={()=>create("blank")}><Plus/>{translate("新規作成")}</button>
+        <button type="button" onClick={()=>create("templates")}><LayoutGrid/>{translate("テンプレート")}</button>
+      </div>}
+    </div>
+  </section>;
+}

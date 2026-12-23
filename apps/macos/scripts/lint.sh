@@ -14,9 +14,9 @@ echo "=== SwiftFormat ==="
 swiftformat_command="$PWD/apps/macos/scripts/run-swiftformat.sh"
 
 if [[ "$is_ci" == "true" ]]; then
-    "$swiftformat_command" --cache ignore --lint apps/macos/Sources/
+    "$swiftformat_command" --cache ignore --lint apps/macos/Sources/ packages/desktop-native/
 else
-    "$swiftformat_command" --cache ignore apps/macos/Sources/
+    "$swiftformat_command" --cache ignore apps/macos/Sources/ packages/desktop-native/
 fi
 echo "SwiftFormat: done"
 
@@ -82,7 +82,7 @@ fi
     --strict \
     --quiet \
     --no-cache \
-    apps/macos/Sources
+    apps/macos/Sources packages/desktop-native
 "${swiftlint_command[@]}" lint \
     --config apps/macos/.swiftlint-tests.yml \
     --strict --quiet --no-cache \

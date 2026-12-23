@@ -22,8 +22,10 @@
     "vite": "8"
   },
   "scripts": {
-    "dev": "swift build && vite build && bun dev.ts",
-    "build": "swift build && vite build && electrobun build",
+    "dev": "bun native.ts && bun dev.ts",
+    "build": "bun native.ts && vite build && electrobun build",
+    "build:native": "bun native.ts --force",
+    "build:fixture": "cd ../desktop-native && swift build --scratch-path .build/synthetic -Xswiftc -DDAHLIA_AUDIO_FIXTURE",
     "test": "bun test",
     "check": "bun check.ts && bun test"
   }

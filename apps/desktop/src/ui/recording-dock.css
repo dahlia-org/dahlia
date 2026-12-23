@@ -1,0 +1,61 @@
+.audio-dock:has(.recording-dock) { position:relative; height:82px; z-index:3 }
+.shell > .audio-dock[data-floating=true] { position:fixed; bottom:8px; left:12px; width:270px }
+.recording-dock {
+  container-type:inline-size;
+  position:absolute; inset:auto 0 0; display:flex; flex-direction:column; gap:8px;
+  max-height:calc(100dvh - 112px); padding:10px; border-radius:17px;
+  border:1px solid var(--line); background:var(--surface); color:var(--color-foreground);
+  box-shadow:0 2px 5px #1413290a,0 10px 32px #1413291c; font-size:var(--control);
+}
+.dock-heading { display:flex; align-items:center; gap:6px; flex:none }
+.dock-status { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 7px; white-space:nowrap }
+.dock-heading .dock-meeting { flex:1; min-width:0; flex-direction:column; align-items:stretch; gap:1px; text-align:left; padding:1px 3px }
+.dock-meeting [role=status] { display:flex; align-items:center; gap:5px; color:var(--red); font-size:clamp(11px,var(--secondary),12px); font-weight:650 }
+.dock-meeting [role=status]::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
+.dock-heading time { font-size:clamp(11px,var(--secondary),13px); font-variant-numeric:tabular-nums; color:var(--sub) }
+.dock-heading .record.stop { padding:0 8px; gap:5px; height:29px; flex:none }
+.dock-heading .dock-expand { width:22px; height:29px; color:var(--sub) }
+.recording-dock :is(.input-recovery,.input-restored) { border-radius:9px; padding:6px 8px }
+.recording-dock .input-levels { gap:10px; padding-inline:3px; font-size:var(--secondary); color:var(--sub) }
+.recording-dock .input-meter { flex:1 }
+.recording-dock .input-meter [role=meter] { flex:1; height:11px; min-width:29px }
+.dock-controls { min-height:0; overflow:auto; overscroll-behavior:contain; border-top:1px solid var(--line); padding:5px 1px 1px }
+.dock-controls :is(.microphone-field, label, .capture-target) { border:0; gap:6px; min-width:0 }
+.dock-controls > :is(.microphone-field, label, .capture-target),.dock-controls .caption-switch,.canvas-switch label {
+  width:100%; padding:0 8px; min-height:34px; border-radius:9px; background:var(--color-muted); justify-content:flex-start;
+}
+.dock-controls > :is(.microphone-field,label,.capture-target) { margin-bottom:5px }
+.dock-controls .capture-target svg:last-child { margin-left:auto; color:var(--sub) }
+.dock-controls .capture-target svg:first-child { color:var(--sub); flex:none }
+.dock-controls .microphone-field label { min-height:34px }
+.dock-controls label select { background:transparent; border:0; padding-inline:0; font-size:var(--secondary); color:var(--sub) }
+.dock-controls svg { width:15px; height:15px }
+.dock-controls .caption-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; margin-top:10px; border-radius:9px; background:var(--color-muted); color:inherit; font-size:inherit; gap:0 4px }
+.dock-controls .caption-switch { grid-column:1/-1; background:transparent }
+.dock-controls .caption-switch:has(+ .caption-language) { border-radius:0; box-shadow:inset 0 -1px var(--line) }
+.dock-controls .caption-language { padding-inline:8px; min-height:34px; font-size:inherit; color:inherit; outline-offset:-2px }
+.dock-controls .caption-language svg:last-of-type { margin-left:auto }
+.dock-controls .caption-language span { overflow:hidden; text-overflow:ellipsis }
+.dock-controls .caption-language select { max-width:none }
+.dock-controls .caption-overlay { width:31px; height:28px; margin-right:8px; color:var(--sub) }
+@container (max-width: 225px) {
+  .dock-heading { gap:3px }
+  .dock-heading .record.stop { padding-inline:5px; gap:3px }
+  .dock-status { column-gap:4px }
+  .dock-heading time,.dock-meeting [role=status] { font-size:11px }
+  .dock-controls .microphone-field label { flex-wrap:wrap; gap:0 6px; padding-block:4px }
+  .dock-controls .microphone-field select { width:100%; max-width:none; text-align-last:left; padding-left:21px }
+}
+.dock-controls .caption-language:last-child { grid-column:1/-1 }
+.canvas-switch { position:relative }
+.canvas-switch:has(.canvas-help) label { color:var(--sub); padding-right:68px; white-space:normal; line-height:1.25 }
+.canvas-switch:has(.canvas-help) input { position:absolute; right:8px }
+.canvas-switch .canvas-help { position:absolute; top:3px; right:42px; width:26px; height:28px; color:var(--sub) }
+.dock-controls .canvas-switch,.dock-controls .canvas-confirm { margin-top:5px }
+.canvas-switch small { display:block; color:var(--sub); margin:5px 7px; line-height:1.45; font-size:var(--secondary) }
+.audio-dock .canvas-confirm { padding:9px; background:var(--tint); border-radius:9px; font-size:var(--secondary); overflow-wrap:anywhere }
+.audio-dock .canvas-confirm button { display:inline-flex; margin-top:6px; padding:5px; font-weight:600; color:var(--color-primary) }
+.audio-dock.idle-dock:has(.recording-dock) { height:54px }
+.idle-dock .record { flex:1; justify-content:center; padding:5px 7px; gap:5px; min-height:32px; border-radius:9px; white-space:normal }
+.idle-dock .dock-expand { width:30px; height:32px; flex:none }
+.idle-dock .dock-controls { min-width:0; margin:0; border:0; padding-top:0 }

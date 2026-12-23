@@ -1,0 +1,76 @@
+type Find = (selector: string, text?: string) => Promise<HTMLElement>;
+type Type = (selector: string, value: string) => Promise<void>;
+type WaitFor = (check: () => boolean) => Promise<void>;
+
+export async function exerciseProjects(find: Find, type: Type, waitFor: WaitFor, tab: (name: string) => Promise<void>) {
+  const click = async (selector: string, text?: string) => (await find(selector, text)).click();
+  const editor = '.editor-dialog[open]';
+  const mark = '.project-mark[data-symbol="science"][data-color="blue"]';
+  const back = '.window-navigation button[aria-label="戻る"]:enabled';
+  const membership = '.project-membership label:has(' + mark + ') input';
+  const pin = 'aside button.pinned-project';
+  await click('.home button', 'すべてのプロジェクト');
+  await click('.library button', '新規プロジェクト');
+  await type(`${editor} input[name=name]`, '開発');
+  await click(`${editor} input[name=color][value=blue]`);
+  await click(`${editor} input[name=icon][value=science]`);
+  await find(`${editor} .project-name ${mark}`);
+  await click(`${editor} button.primary:enabled`, 'プロジェクトを作成');
+  await find('.project-heading:has(' + mark + ')', '開発');
+  await find('.project-browser .empty', 'まだ会議');
+  await find(back);
+  window.dispatchEvent(new KeyboardEvent('keydown', {key:'[', metaKey:true}));
+  await find('.catalog-item button.row', '開発');
+  await type('.catalog-toolbar input', '検索に該当しない');
+  await find('.project-catalog [role=status]', '一致するプロジェクトはありません');
+  await type('.catalog-toolbar input', '開');
+  await click('.catalog-toolbar button', '名前');
+  await find('.catalog-toolbar button[aria-pressed=true]', '名前');
+  await find('.window-navigation button[aria-label="進む"]:enabled');
+  window.dispatchEvent(new KeyboardEvent('keydown', {key:']', metaKey:true}));
+  await find('.project-heading', '開発');
+  await click('.project-actions [aria-label="プロジェクトを固定"]');
+  await find(`${pin} ${mark}`);
+  await click('#sidebar-projects');
+  await find('aside .new-project');
+  await find(`${pin}[aria-current=true] ${mark}`);
+  if (document.querySelector('aside .meeting-row')) throw new Error('Meetings visible in Project tab');
+  await click('#sidebar-meetings');
+  await click('#meeting-results .meeting-row button.row', '動作確認');
+  await tab('会議情報');
+  await click(`${membership}:not(:checked)`);
+  await find(`.meeting-project ${mark}`);
+  await click('#sidebar-projects');
+  await find('.meeting-project');
+  await click(pin, '開発');
+  await find('.project-meetings button.row', '動作確認');
+  await click('.project-mode button', '月表示');
+  await find('.day-meeting', '動作確認');
+  await click('.month-picker [aria-label="前の月"]');
+  await find('.month-empty', 'この月の会議はありません');
+  await click('.month-picker button:enabled', '今月');
+  const month = await find('.project-month');
+  const panel = month.closest<HTMLElement>('.panel')!;
+  const original = panel.style.cssText;
+  try {
+    panel.style.width = '412px';
+    const number = await find('.month-cell button.day-number');
+    if (month.scrollWidth > month.clientWidth + 1 || !number.clientHeight || number.scrollWidth > number.clientWidth + 1 ||
+        month.querySelector<HTMLElement>('.day-meeting')?.clientHeight) throw new Error('Narrow calendar layout');
+  } finally { panel.style.cssText = original; }
+  await click('.month-cell button.day-number');
+  await click('.project-day[open] .row', '動作確認');
+  await find(`.meeting-project ${mark}`);
+  await click(back);
+  await find('.project-day[open] .row', '動作確認');
+  await click('.project-day button[aria-label="閉じる"]');
+  await click('.project-mode button', '一覧');
+  await click('.project-actions [aria-label="プロジェクトの固定を解除"]');
+  await waitFor(() => !document.querySelector(pin));
+  await find('aside .row[aria-current=true]', '開発');
+  await click('#sidebar-meetings');
+  await click('.project-meetings button.row', '動作確認');
+  await click('.meeting-project', '開発');
+  await click(`${membership}:checked`);
+  await waitFor(() => !document.querySelector('.meeting-project'));
+}

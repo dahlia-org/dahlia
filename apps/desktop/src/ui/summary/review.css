@@ -1,0 +1,42 @@
+.summary-review {
+  margin:auto; width:min(780px,94vw); max-height:94dvh; padding:0; border:1px solid var(--line);
+  border-radius:17px; color:var(--color-foreground); background:var(--surface); box-shadow:0 20px 74px #0e102e40;
+  font-size:var(--control); overflow:hidden;
+}
+.summary-review[open] { display:flex; flex-direction:column }
+.summary-review::backdrop { background:#11102861 }
+.summary-review .review-heading,.review-focus,.review-buttons { display:flex; align-items:center; gap:9px; flex-wrap:wrap; flex:none }
+.summary-review .review-heading { padding:15px 20px 12px }
+.summary-review .review-heading > svg { color:var(--color-primary); width:19px; height:19px }
+.summary-review .review-heading h2 { margin-right:auto; font-weight:650; font-size:1.07rem }
+.summary-review .review-heading span,.review-focus { color:var(--sub); font-size:var(--secondary); font-variant-numeric:tabular-nums }
+.summary-review .review-heading button { padding:4px 7px; color:var(--color-primary) }
+.summary-review .review-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 20px 14px }
+.review-stage { display:grid; place-items:center; height:clamp(145px,38dvh,414px); overflow:hidden; border-radius:10px; background:var(--color-muted); color:var(--sub) }
+.review-stage img { width:100%; height:100%; min-height:0; object-fit:contain }
+.review-focus { margin-block:5px; gap:3px }
+.review-focus time { margin-right:auto }
+.review-focus button { width:28px; height:28px }
+.review-focus span { min-width:42px; text-align:center }
+.review-strip { display:flex; gap:9px; padding:3px; overflow-x:auto; overscroll-behavior:contain; scroll-padding:4px }
+.review-strip > div { position:relative; flex:0 0 clamp(82px,11%,106px); border-radius:8px; background:var(--color-muted); border:1px solid var(--line) }
+.review-strip > div[data-active=true] { box-shadow:0 0 0 2px var(--color-primary); border-color:var(--surface); color:var(--color-primary) }
+.review-strip button { width:100%; display:grid; gap:0; grid-template-rows:48px 24px; justify-content:stretch; justify-items:center; overflow:hidden; font-size:var(--secondary) }
+.review-strip button time { justify-self:end; padding-right:5px }
+.review-strip img { width:100%; height:100%; object-fit:contain }
+.review-strip input { position:absolute; left:5px; bottom:5px; width:15px; height:15px; cursor:pointer }
+.review-strip > div:has(input:not(:checked)) img { opacity:.42 }
+.review-notes,.review-destinations { margin-top:10px; color:var(--sub); font-size:var(--secondary); line-height:1.55 }
+.review-destinations { display:grid; gap:5px }
+.review-destinations > div { display:flex; gap:12px }
+.review-destinations dt { min-width:7em }
+.review-destinations dd { color:var(--color-foreground); overflow-wrap:anywhere; font-weight:500 }
+.review-destinations span { display:inline-block; margin-left:10px; font-weight:400; color:var(--sub) }
+.review-buttons { padding:12px 20px; border-top:1px solid var(--line); justify-content:flex-end }
+.review-buttons span { margin-right:auto }
+.review-buttons button { padding:7px 14px; border:1px solid var(--line) }
+.review-buttons button:last-child,.review-buttons button:last-child:enabled:hover { background:var(--color-primary); color:var(--color-primary-foreground); border-color:transparent }
+@media (max-height:680px) {
+  .review-stage { height:clamp(132px,31dvh,202px) }
+  .summary-review .review-heading,.review-buttons { padding-block:9px }
+}

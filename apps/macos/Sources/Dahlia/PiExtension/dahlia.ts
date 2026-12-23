@@ -12,16 +12,16 @@ import {
   registerDatabricksMCPServicesCommand,
   registerDatabricksModelServicesCommand,
   registerDatabricksProviders,
-} from "./databricks-provider.ts";
+} from "../pi-shared/databricks-provider.ts";
 
 import { registerThreadTools, threadTools } from "./thread-tools.ts";
 import { botTools, calendarTools, registerBotTools, registerCalendarTools, registerEventTools } from "./event-tools.ts";
 import { registerContextUpdates, learningTools } from "./learning-tools.ts";
 import { registerSettingsTools, settingsTools } from "./settings-tools.ts";
 import { createApprovalHandler } from "./approval-bridge.ts";
-import { learnTemplatePath, registerHermesSkills } from "./pi-hermes-skills/index.ts";
+import { learnTemplatePath, registerHermesSkills } from "../pi-shared/pi-hermes-skills/index.ts";
 import { allowsMcpResourceTool, mcpResourceTools } from "./mcp-resources.ts";
-import { mcpEventTools } from "./pi-mcp-events/index.ts";
+import { mcpEventTools } from "../pi-shared/pi-mcp-events/index.ts";
 import { deniedToolPattern, toolIsAllowed } from "./worker-tools.ts";
 import { registerSessionSlim } from "./session-slim.ts";
 import { filterTraceUserText } from "./otel-input.ts";

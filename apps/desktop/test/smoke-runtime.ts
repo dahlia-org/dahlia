@@ -1,0 +1,168 @@
+import { join } from "node:path";
+
+export async function instrumentSmoke(resources: string, home: string) {
+  const assets = join(resources, "views/main/assets");
+  const entry = /([\w$]+)\.request\.workspaceId\(\{\}\)/;
+  for await (const name of new Bun.Glob("index-*.js").scan(assets)) {
+    const view = Bun.file(join(assets, name));
+    const source = await view.text();
+    if (!entry.test(source)) continue;
+    await Bun.write(view, source.replace(entry, "(window.smokeTrace=data=>$1.request.smokeTrace(data),$&)"));
+    const main = await Bun.file(join(resources, "bun/index.js")).text();
+    const handler = "workspaceId: () => store.workspace,";
+    if (!main.includes(handler)) throw new Error("Smoke RPC handler not found");
+    const packageSetup = "var packages = agentPackages({";
+    if (!main.includes(packageSetup)) throw new Error("Smoke package service not found");
+    const appSetup = "var meetingApps = meetingApplications(nativeHelper);";
+    if (!main.includes(appSetup)) throw new Error("Smoke meeting application service not found");
+    const directory = "calendarDirectory(() => store.preferences.read(), () => macCalendars(nativeHelper), openCalendarApplication)";
+    if (main.split(directory).length!==2) throw new Error("Smoke calendar directory handler not found");
+    const writer = "var calendarWriter = appleCalendarWriter(nativeHelper);";
+    if (main.split(writer).length!==2) throw new Error("Cannot isolate the calendar writer");
+    const assistant=/var assistant = new Assistant\(store, ([\w$]+), ([\w$]+),/;
+    if (!assistant.test(main)) throw new Error("Cannot isolate the assistant provider");
+    const runtime=main.match(assistant)![1];
+    if (!main.includes(`new CaptureAnalysis(store, ${runtime}, media)`)) throw new Error("Cannot isolate screenshot analysis");
+    const resume="assistant.recovery.start();";
+    if (main.split(resume).length!==2) throw new Error("Cannot isolate chat recovery");
+    const availability="agentTurnAvailable: () => ";
+    if (main.split(availability).length!==2) throw new Error("Cannot control the start of Agent turns");
+    const opener="open: exports_Utils.openExternal";
+    if (main.split(opener).length!==2) throw new Error("Cannot isolate the intake link opener");
+    const clipboard=/const copyChatText = \(\{ text(?:: [\w$]+)? \}\) => exports_Utils\.clipboardWriteText\([\w$]+\);/;
+    if (main.split(clipboard).length!==2) throw new Error("Cannot isolate the chat clipboard");
+    const agentClipboard=/exports_Utils\.clipboardWriteText\(agentLink\(([\w$]+)\)\);/;
+    if (main.match(new RegExp(agentClipboard,"g"))?.length!==1) throw new Error("Cannot isolate the Agent link clipboard");
+    const diagnosticClipboard = /(var localLog = diagnosticLog\(diagnosticFile\(\w+\), )exports_Utils\.clipboardWriteText\);/;
+    if ((main.match(new RegExp(diagnosticClipboard,"g")) ?? []).length !== 1) throw new Error("Cannot isolate the log clipboard");
+    const exportsSetup="...exportRequests({";
+    if (main.split(exportsSetup).length!==2) throw new Error("Cannot isolate export dialogs and file launches");
+    const backupSetup="var backups = backupRequests({";
+    if (main.split(backupSetup).length!==2) throw new Error("Cannot isolate backup dialogs");
+    const fileSetup="var chatFiles = chatFileAccess({";
+    const mcpOpener="openMcpPage: exports_Utils.openExternal,";
+    if (main.split(mcpOpener).length!==2) throw new Error("Cannot isolate MCP browser requests");
+    if (main.split(fileSetup).length!==2) throw new Error("Cannot isolate chat file dialogs");
+    const pluginSetup = /pluginDownloader\([\w$]+\("bun"\), [\w$]+\.registry\)/;
+    const webSetup = "var web = webAccess({";
+    if (main.split(webSetup).length !== 2) throw new Error("Cannot isolate Web tool installation");
+    if (main.split(pluginSetup).length!==2) throw new Error("Cannot isolate plugin downloads");
+    const dictionaries = /new SearchDictionaries\([\w$]+, [\w$]+\("DahliaSearch"\)\)/;
+    const dictionarySetup = "var dictionaries = dictionaryRequests({";
+    if (main.split(dictionaries).length !== 2 || main.split(dictionarySetup).length !== 2) {
+      throw new Error("Cannot isolate dictionary downloads and file dialogs");
+    }
+    const isolated=main.replace(writer,"var calendarWriter = smokeWriter();").replace(assistant,"var smokeProvider = $1, smokeChanged = $2, smokeHoldAgentTurns = false;\n$&")
+      .replace(availability,`${availability}!smokeHoldAgentTurns && `)
+      .replace(dictionaries, match => `${match.slice(0, -1)}, async () => new Response(null, {status:503}))`)
+      .replace(dictionarySetup, "var dictionaries = smokeDictionaries({")
+      .replace(exportsSetup,"...smokeExports({")
+      .replace(backupSetup,"var backups = smokeBackups({")
+      .replace(fileSetup,"var chatFiles = smokeFiles({")
+      .replace(mcpOpener,`openMcpPage: url => { smokeWrite('mcp-opened',url); return true; },`)
+      .replace(webSetup, `function smokeWeb(services) {
+        let installed = false;
+        return webAccess({...services, node: async () => 'fixture', packages: {
+          installed: async () => installed,
+          install: async () => { installed = true; },
+          remove: async () => { installed = false; },
+          entry: async () => 'fixture',
+        }, open: async () => { throw new Error('Unexpected external Web access'); }});
+      } var web = smokeWeb({`)
+      .replace(pluginSetup, `async source => {
+        if (source.name !== 'meeting-tools') throw new Error('Unexpected plugin source');
+        return {name:source.name,version:'1.2.0',resources:[{kind:'prompt',name:'minutes',description:'議事録',body:'決定と期限を整理'}]};
+      }`)
+      .replace(clipboard,"const copyChatText = ({ text }) => smokeCopyChat(text);")
+      .replace(agentClipboard,"smokeCopyAgentLink(agentLink($1));")
+      .replace(diagnosticClipboard,"$1text => smokeWrite('diagnostic-copy', text));")
+      .replace(resume,"function resumeSmokeChats() { assistant.recovery.start(); }")
+      .replace(opener,"open: url => { smokeWrite('intake-opened',url); return true; }");
+    if (isolated.includes("appleCalendarWriter(nativeHelper)")) throw new Error("Unexpected native writer");
+    return isolated.replace(directory, `calendarDirectory(() => store.preferences.read(), async () => smokeCalendars(), async provider => {
+      if (provider !== 'mac') throw new Error('Unexpected calendar application');
+      smokeWrite('calendar-app',provider);
+      return true;
+    })`).replace(appSetup, `var meetingApps = {
+      list: async () => [{id:'test.browser',name:'Fixture Browser'},
+        {id:'test.meet',name:'Google Meet (PWA)',service:'googleMeet'},
+        {id:'us.zoom.xos',name:'Zoom',service:'zoom'}],
+      open: async () => { throw new Error('Unexpected external launch'); },
+      follow: (url, apps) => async (signal, select) => {
+        if (!process.env.DAHLIA_TEST_JA_CAF || url!==smokeEvent.url || apps.join()!=='test.meet,test.browser') throw new Error('Unexpected meeting window');
+        select(null);
+        await Bun.sleep(150);
+        signal.throwIfAborted();
+        select({id:42,pid:120});
+        smokeWrite('followed','mock');
+      }
+    };`).replace(packageSetup, `let smokePackagePath;
+      function smokePackages(services) {
+        return agentPackages({...services, chooseSource:async () => smokePackagePath,
+          chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
+      }
+      var packages = smokePackages({`).replace(handler, `${handler}
+      smokeTrace: ({step, failure, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, showPanel, openAgentLink, holdAgentTurns}) => {
+        if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
+        if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
+        if (newMeeting) rpc.send.openMeeting({start:false});
+        if (newChat) void menu.select('chat');
+        if (showPanel) void menu.select('panel');
+        if (referenceImage) seedReferenceMeeting(referenceImage);
+        if (changeLabels) updateReferenceLabels();
+        if (speech) changeSmokeSpeech(speech);
+        if (saveFailure!==undefined) smokeSaveFailure=saveFailure;
+        if (summaryImages) seedSummaryImages(summaryImages);
+        if (releaseSummary) summaryGates[releaseSummary].resolve();
+        if (batchFixture!==undefined) toggleBatchFixture(batchFixture);
+        if (captureAnalysis) seedCaptureAnalysis();
+        if (recordingSignals) seedRecordingSignals();
+        if (failure) { smokeWrite('failure', failure); exports_Utils.quit(); }
+        else smokeWrite('step', step);
+      },`)+`
+      function smokeFiles(services) {
+        const folder = ${JSON.stringify(join(home,"Documents"))};
+        return chatFileAccess({...services, choose: async working => working ? folder : folder + '/readonly.md'});
+      }
+      function smokeBackups(services) {
+        const destination=${JSON.stringify(home)};
+        return backupRequests({...services, chooseDirectory:async()=>[destination],
+          choose:async()=>destination+'/'+services.local.list()[0]+'.tar.gz',
+          show:path=>smokeWrite('backup-folder', path),trash:()=>{throw new Error('Unexpected backup removal');}});
+      }
+      function smokeDictionaries(services) {
+        return dictionaryRequests({...services, choose:async()=>${JSON.stringify(join(home,"dictionary.csv"))},
+          show:path=>smokeWrite('dictionary-shown',path)});
+      }
+      function smokeExports(services) {
+        return exportRequests({...services,
+          chooseDirectory:async()=>[${JSON.stringify(home)}],
+          showItemInFolder:path=>smokeWrite('finder-summary',path),
+          openInObsidian:async path=>{smokeWrite('obsidian-summary',path);return true;},
+          clipboardWriteText:text=>smokeWrite('plain-summary',text),
+          copySummary:({html,markdown})=>smokeWrite(html.includes('<strong>')?'slack-summary':'docs-summary',JSON.stringify({html,markdown})),
+        });
+      }`;
+  }
+  throw new Error("Smoke renderer entry not found");
+}
+
+export async function launchSmoke(app: string, home: string, fixture: string, timeout: number) {
+  const cwd = join(app, "Contents/MacOS");
+  const launcher = Bun.spawn([join(cwd, "launcher")], {
+    cwd, env: {...process.env, HOME: home, DAHLIA_TEST_JA_CAF: fixture, DAHLIA_TEST_INTERRUPT_SYSTEM: fixture ? "1" : undefined},
+    stdout: "inherit", stderr: "inherit",
+  });
+  const read = (name: string) => Bun.file(join(home, name)).text().catch(() => "");
+  const watchdog = setTimeout(async () => {
+    const child = Number(await read("pid"));
+    if (!Number.isSafeInteger(child) || child <= 1 || launcher.exitCode !== null) return;
+    const parent = Bun.spawnSync(["/bin/ps", "-p", String(child), "-o", "ppid="]);
+    if (Number(parent.stdout.toString()) === launcher.pid && launcher.exitCode === null) process.kill(child, "SIGKILL");
+  }, timeout + 75000);
+  const exit = await launcher.exited.finally(() => clearTimeout(watchdog));
+  const failure = await read("failure");
+  if (failure || exit !== 0 || !await Bun.file(join(home, "part.png")).exists()) {
+    throw new Error(`${failure || `Smoke incomplete (exit ${exit})`}: ${home} ${await read("marker")} ${await read("step")}`);
+  }
+}

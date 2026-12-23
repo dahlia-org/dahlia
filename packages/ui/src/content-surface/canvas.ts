@@ -11,7 +11,7 @@ async function build(source: string, layoutControls = false) {
 }
 
 function install(root: HTMLElement) {
-  const assets = loadAssets();
+  const assets = loadAssets(root.dataset.assets ?? "./");
   let viewer: CanvasViewer | undefined;
   let selection: CanvasLayout | undefined;
   let current: Awaited<ReturnType<typeof build>> | undefined;

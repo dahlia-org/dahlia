@@ -21,6 +21,14 @@ function editor(text = "first\nsecond", checkpoint?: string, editable = true) {
 const insert = (editor: Editor, text: string) => editor.commands.insertContent({ type: "text", text });
 
 describe("Documents editor binding", () => {
+  it("persists mark-only edits through validation and reopening", () => {
+    const original = editor("確認完了");
+    original.editor.commands.selectAll();
+    original.editor.commands.toggleBold();
+    expect(original.core.projection().text).toBe("確認完了");
+    const reopened = editor("", original.core.checkpoint());
+    expect(reopened.editor.state.doc.firstChild?.firstChild?.marks[0]?.type.name).toBe("bold");
+  });
   it.each([false, true])("does not clone the document for a no-op host checkpoint (edited=%s)", (edited) => {
     const a = editor(), hydration = new DocumentEditorHydration(a.core.document);
     if (edited) hydration.edited();
