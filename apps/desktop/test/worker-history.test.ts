@@ -224,7 +224,9 @@ test("v56 migration never infers task resolution from a settled report",()=>{
   report(fixture.store,agent,"Before migration","Report");
   fixture.store.close();
   const old=new Database(join(fixture.root,databaseName));
-  old.exec("ALTER TABLE tasks DROP COLUMN resolution; PRAGMA user_version=56");
+  old.exec(`DROP TRIGGER preserve_later_worker_resolution;
+    ALTER TABLE tasks DROP COLUMN resolution;
+    PRAGMA user_version=56`);
   old.close();
   const {tasks}=fixture.reopen();
   expect(tasks.inbox(agent).tasks[0]).toMatchObject({resolution:null,placement:"settled",seen:false});
