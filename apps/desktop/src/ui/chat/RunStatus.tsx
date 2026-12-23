@@ -1,10 +1,8 @@
-import { useState } from "react";
-import { Square } from "lucide-react";
 import type { AgentTurn } from "../../contract/assistant";
 import { ElapsedTime } from "./RequestTime";
 import { translate } from "../language";
 
-type Props = {agent?:string; agentTurn?:AgentTurn; started?:number; compacting?:boolean; waiting?:boolean; reviewing?:boolean; stop:()=>Promise<void>};
+type Props = {agent?:string; agentTurn?:AgentTurn; started?:number; compacting?:boolean; waiting?:boolean; reviewing?:boolean};
 
 function status({compacting,waiting,reviewing,agentTurn}:Props) {
   if (reviewing) return translate("AI が操作を審査中…");
@@ -16,17 +14,10 @@ function status({compacting,waiting,reviewing,agentTurn}:Props) {
 }
 
 export function RunStatus(props:Props) {
-  const {agent,started,stop}=props;
-  const [stopping,setStopping]=useState(false);
-  async function interrupt() {
-    setStopping(true);
-    try { await stop(); }
-    finally { setStopping(false); }
-  }
+  const {agent,started}=props;
   return <div className="chat-running">
     {agent && <bdi>{agent}</bdi>}
     <span role="status">{status(props)}</span>
     {started!==undefined && <span className="run-time"><ElapsedTime start={started}/></span>}
-    <button disabled={stopping} onClick={interrupt}><Square/>{translate("中止")}</button>
   </div>;
 }

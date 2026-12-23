@@ -32,6 +32,7 @@ export const chatWork={
   "1 秒未満で完了":"Completed in under 1s",
   "操作 {0} 件":"Actions: {0}",
   "生成を中止":"Response stopped",
+  "生成を中止する":"Stop generation",
   "回答に失敗":"Reply failed",
   "回答のないイベント通知の操作履歴":"Actions from notifications without a reply",
   "見送り":"Declined",

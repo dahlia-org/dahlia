@@ -140,7 +140,7 @@ function presentation(request:Confirmation) {
   return {label,Icon,destructive,accept};
 }
 
-export function ToolConfirmation({request,noticeModel,decide}:{request:ToolReview;noticeModel?:ModelChoice;decide:(allow:boolean)=>Promise<boolean>}) {
+export function ToolConfirmation({request,noticeModel,decide,stop}:{request:ToolReview;noticeModel?:ModelChoice;decide:(allow:boolean)=>Promise<boolean>;stop?:()=>Promise<void>}) {
   const [busy,setBusy] = useState(false);
   const modal=useRef<HTMLDialogElement>(null);
   const content=useRef<HTMLDivElement>(null);
@@ -163,7 +163,11 @@ export function ToolConfirmation({request,noticeModel,decide}:{request:ToolRevie
     resize.current?.focus({preventScroll:true});
     return ()=>dialog?.close();
   },[expanded]);
-  if (request.kind==="workerWait") return <WorkerWait {...request} busy={busy} stop={()=>choose(false)}/>;
+  const cancelRun=stop && <button type="button" disabled={busy} onClick={()=>{
+    setBusy(true);
+    void stop().finally(()=>setBusy(false));
+  }}>{translate("生成を中止する")}</button>;
+  if (request.kind==="workerWait") return <WorkerWait {...request} busy={busy} stop={()=>choose(false)}>{cancelRun}</WorkerWait>;
   const {label,Icon,destructive,accept}=presentation(request);
   async function choose(allow:boolean) {
     if (busy) return;
@@ -184,6 +188,7 @@ export function ToolConfirmation({request,noticeModel,decide}:{request:ToolRevie
     </div>
     <div className="actions">
       {!!request.remainingReviews && <small role="status">{translate("ほかに確認待ち {0} 件",request.remainingReviews)}</small>}
+      {cancelRun}
       <button disabled={busy} onClick={()=>choose(false)}>{translate(request.kind==="mcpPage" ? "キャンセル" : "拒否")}</button>
       <button className={destructive ? "danger" : "primary"} disabled={busy} onClick={()=>choose(true)}>{accept}</button></div>
   </section>;
