@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { sameChoice, type AgentModelEdit, type AgentModelKind, type AgentModelState } from "../../contract/agent-model";
+import { sameChoice, type AgentModelEdit, type AgentModelEdits, type AgentModelKind, type AgentModelState } from "../../contract/agent-model";
 import type { Client } from "../../contract/api";
 import type { ModelChoice } from "../../contract/provider";
 import { translate } from "../language";
@@ -12,12 +12,18 @@ export function automationLabel(state:AgentModelState,kind:AgentModelKind) {
   return kind==="intake" ? translate("取り込み元ごとに選択") : translate("チャットと同じ · {0}",modelLabel(state.defaultModel));
 }
 
+export function savedModelState(current:AgentModelState,edits:AgentModelEdits):AgentModelState {
+  return {...current,
+    unattended:edits.unattended ? edits.unattended.choice : current.unattended,
+    intake:edits.intake ? edits.intake.choice : current.intake};
+}
+
 export function useAgentModels(api:Client,changes:EventTarget,id?:string) {
   const [current,receive] = useState<AgentModelState>();
   const [failed,setFailed] = useState(false);
   const [version,refresh] = useState(0);
+  const [request]=useState(latestRequest);
   useEffect(()=>{
-    const request = latestRequest();
     const load = ()=>request.run(()=>api.agentModels({id}),state=>{
       receive(state);
       setFailed(false);
@@ -28,7 +34,12 @@ export function useAgentModels(api:Client,changes:EventTarget,id?:string) {
     });
     return ()=>{request.cancel();stop();};
   },[api,changes,id,version]);
-  return {current,failed,reload:()=>refresh(previous=>previous+1)};
+  function saved(edits:AgentModelEdits) {
+    request.cancel();
+    receive(previous=>previous && savedModelState(previous,edits));
+    refresh(previous=>previous+1);
+  }
+  return {current,failed,saved,reload:()=>refresh(previous=>previous+1)};
 }
 
 function useModelDraft(current:AgentModelState | undefined,kind:AgentModelKind) {
@@ -48,5 +59,11 @@ export function useAutomationDraft(api:Client,changes:EventTarget,id?:string) {
   const edits={unattended:unattended.edit,intake:intake.edit};
   const dirty=!!unattended.edit || !!intake.edit;
   const blocked=unattended.conflict || intake.conflict || dirty && state.failed;
-  return {...state,unattended,intake,edits,dirty,blocked};
+  function acceptSaved() {
+    if (!dirty) return;
+    state.saved(edits);
+    unattended.reset();
+    intake.reset();
+  }
+  return {...state,unattended,intake,edits,dirty,blocked,acceptSaved};
 }

@@ -57,8 +57,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
       if (panel) {
         setDirty(false);
         if (workerApprovalEdit) setAgent(current=>({...current,workerApproval:approval}));
-        model.unattended.reset();
-        model.intake.reset();
+        model.acceptSaved();
       }
       saved(id);
     } catch (reason) {
