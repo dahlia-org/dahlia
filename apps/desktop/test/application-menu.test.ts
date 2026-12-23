@@ -12,7 +12,6 @@ function fixture() {
     show: () => { calls.push("show"); },
     meeting: () => { calls.push("meeting"); },
     chat: () => { calls.push("chat"); },
-    panel: () => { calls.push("panel"); },
     quit: () => { calls.push("quit"); },
     settings: async (page: string) => { calls.push(page); return true; },
     update: async () => { calls.push("update"); },
@@ -29,6 +28,7 @@ test("app commands keep distinct shortcuts, use native editing and route quit th
   expect(installed).toHaveLength(1);
   expect(installed[0].map(group => group.label)).toEqual(["Dahlia Bun", "ファイル", "編集", "ウィンドウ", "ヘルプ"]);
   const entries = installed[0].flatMap(group => [...group.submenu]);
+  expect(entries).not.toContainEqual(expect.objectContaining({action:"panel"}));
   const shortcuts = entries.flatMap(item => "accelerator" in item && item.accelerator ? [item.accelerator] : []);
   expect(new Set(shortcuts).size).toBe(shortcuts.length);
   expect(entries).toContainEqual({label:"新規ミーティング", action:"meeting", accelerator:"Cmd+N"});
@@ -54,7 +54,7 @@ test("app commands keep distinct shortcuts, use native editing and route quit th
 test("menu routes only recognized actions and keeps quit available while restarting", async () => {
   const {select, updates, calls} = fixture();
   for (const action of ["show", "panel", "meeting", "chat", "settings", "diagnostics", "update", "other"]) await select(action);
-  expect(calls).toEqual(["show", "panel", "meeting", "chat", "general", "diagnostics"]);
+  expect(calls).toEqual(["show", "meeting", "chat", "general", "diagnostics"]);
   calls.length = 0;
   updates.status = "available";
   await select("update");

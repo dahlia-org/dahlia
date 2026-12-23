@@ -52,7 +52,6 @@ import { localMCP } from "./local-mcp";
 import { recordingTray } from "./tray";
 import { applicationMenu } from "./application-menu";
 import { shellLanguage } from "./shell-language";
-import { recordingPanel } from "./panel";
 import { revealWindow } from "./reveal-window";
 import { mainWindowFrame } from "./main-window-frame";
 import { MeetingErrors } from "./meeting-errors";
@@ -97,7 +96,6 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
   checkCaptureConsent:()=>{
     if (!store.preferences.checkImageConnection(provider.connectionId)) return;
     meetings.captureSharing(false);
-    panel.preferencesChanged();
   },
   refreshImages:preferences=>images.refresh(preferences),
   syncNotices:()=>notices.sync(),
@@ -323,7 +321,6 @@ function refreshPreferences(previous:Preferences,next:Preferences) {
   }
   void tray.updateAgenda(next,true);
   changed({kind:"preferences"});
-  panel.preferencesChanged();
 }
 const preferences = preferenceRequests({
   speech,
@@ -387,7 +384,6 @@ const updates: ReturnType<typeof appUpdates> = appUpdates({
 
 const recordingSetupControls = recordingSetupRequests(meetings,store.preferences,microphoneControls,()=>{
   changed({kind:"preferences"});
-  panel.preferencesChanged();
 },speech);
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
@@ -545,15 +541,13 @@ function showMeeting(id?:string,start:RecordingStart=false) {
   revealWindow(window);
   if (id || start) rpc.send.openMeeting({id,start});
 }
-const panel = recordingPanel(meetings, meetingErrors, showMeeting, appearance, recordingSetupControls);
-window.on("close",panel.close);
 window.on("close",audioUsage.stop);
 window.on("close",()=>{ void diagnostics.stop(); });
 window.on("close",canvases.close);
 window.on("close",views.close);
 window.on("close",chats.close);
 const menu = applicationMenu(shell, updates, {
-  show: showMeeting, panel: panel.show, quit: Utils.quit,
+  show: showMeeting, quit: Utils.quit,
   meeting: () => { showMeeting(); rpc.send.openMeeting({start:false}); },
   chat: () => { if (!chats.newChatInFocusedWindow()) { revealWindow(window); rpc.send.newChat({}); } },
   settings: page => { showMeeting(); return rpc.request.revealSetting({page}); },

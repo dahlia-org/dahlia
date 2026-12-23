@@ -254,8 +254,8 @@ for (const outcome of ["missing","failure","cancel","stop"] as const) {
     if (outcome!=="stop") expect(app.active?.phase).toBe("recording");
     if (outcome==="cancel" || outcome==="stop") {
       expect(search.signal?.aborted).toBe(true);
-      expect(errors.forPanel(job)).toEqual([]);
-    } else expect(errors.forPanel(job)[0].message).toContain(outcome==="failure" ? "会議リンク" : "手動");
+      expect(errors.list(job.meeting)).toEqual([]);
+    } else expect(errors.list(job.meeting)[0].message).toContain(outcome==="failure" ? "会議リンク" : "手動");
     await app.shutdown();
   });
 }

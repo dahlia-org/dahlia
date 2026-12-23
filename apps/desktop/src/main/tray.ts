@@ -15,7 +15,7 @@ import { updateMenuItem } from "./application-menu";
 
 type MenuAgenda = TrayAgenda & {incomplete:boolean; plan:JoinPlan};
 
-export function recordingTray(meetings:Meetings, show:(id?:string,start?:boolean)=>void, select:(action:"panel" | "update")=>Promise<void>,
+export function recordingTray(meetings:Meetings, show:(id?:string,start?:boolean)=>void, select:(action:"update")=>Promise<void>,
   calendar: Pick<Handlers<CalendarRequests>, "upcoming" | "eventMeeting" | "joinEvent" | "joinAndRecord">, updates: {status:UpdateStatus},
   {language, text}: Pick<ShellLanguage, "language" | "text">, microphones:Media["microphones"]) {
   const tray = new Tray({title:"Dahlia"});
@@ -33,7 +33,6 @@ export function recordingTray(meetings:Meetings, show:(id?:string,start?:boolean
     const labels = {starting:"準備中",recording:"● 録音中",stopping:"保存中",transcribing:"文字起こし中"} as const;
     tray.setTitle(job ? text(labels[job.phase]) : agenda?.title ?? "Dahlia");
     const menu = [{label:text(job ? "処理中の会議を表示" : "Dahlia Bun を表示"),action:"show"}];
-    menu.push({label:text("録音パネルを表示"),action:"panel"});
     if (!job) menu.push({label:text("新規ミーティングで録音"),action:"record"});
     if (job?.phase==="recording") menu.push({label:text("録音を停止"),action:`stop:${job.recording}`},
       {label:text("範囲を選択して撮影…"),action:`capture:${job.recording}`});
@@ -99,7 +98,7 @@ export function recordingTray(meetings:Meetings, show:(id?:string,start?:boolean
       if (selection) void meetings.changeInput(selection).catch(failed);
       else if (captions) void meetings.changeCaptions(captions).catch(failed);
       else if (action==="show") show(job?.meeting);
-      else if (action==="update" || action==="panel") void select(action);
+      else if (action==="update") void select(action);
       else if (action==="record" && !job) show(undefined,true);
       else if (action?.startsWith(`join:${revision}:`)) {
         const item = agenda?.items[Number(action.split(":")[2])];

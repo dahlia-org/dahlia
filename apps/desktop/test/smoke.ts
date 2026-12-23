@@ -39,7 +39,7 @@ import { checkGatewaySettings, checkRemovedService, exerciseMcpPage, openService
 import { exerciseNewChat, organizeReply, reviewAnswer, reviewCode } from "./smoke-new-chat";
 import { exerciseSummaryExport, exerciseSummaryImages } from "./smoke-summary";
 import { exerciseCaptureAnalysis, exerciseImageEditor } from "./smoke-images";
-import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLiveCaptions, exerciseRecordingSetup } from "./smoke-recording";
+import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLiveCaptions, exerciseVolume } from "./smoke-recording";
 import { instrumentSmoke, launchSmoke } from "./smoke-runtime";
 import { exerciseSpeech, speechFixture } from "./smoke-speech";
 
@@ -53,12 +53,12 @@ const steps={
   settings:exerciseSettings, navigation:exerciseNavigation, calendar:exerciseCalendar, agents:exerciseAgents, memory:exerciseMemory,
   chat:exerciseChat, exerciseChatDock, exerciseAgentDock, exerciseAgentSidebar, exerciseHelperHistory, reviewImages:exerciseSummaryImages, calendarChat:exerciseCalendarChat, recovery:exerciseRecovery,
   intake:exerciseIntake, packageIntake:exercisePackageIntake, capture:exerciseCapture, editImages:exerciseImageEditor,
-  recordingSetup:exerciseRecordingSetup, inputRecovery:exerciseInputRecovery, liveCaptions:exerciseLiveCaptions,
+  volume:exerciseVolume, inputRecovery:exerciseInputRecovery, liveCaptions:exerciseLiveCaptions,
 };
 
 async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, translation:boolean, actions:typeof steps) {
   const {settings,navigation,calendar,agents,chat,reviewImages,calendarChat,recovery,intake,packageIntake,
-    capture,editImages,recordingSetup,inputRecovery,liveCaptions}=actions;
+    capture,editImages,inputRecovery,liveCaptions}=actions;
   window.addEventListener('keydown',event=>{
     if (event.isTrusted && !event.metaKey && !event.ctrlKey && event.key.length===1) event.preventDefault();
   },true);
@@ -66,8 +66,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (event.isTrusted && (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
   },true);
   const wait = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
+  const trace = (window as Window & {smokeTrace?:(input:{step:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>}).smokeTrace!;
   async function find(selector:string, text = "") {
-    const trace = (window as Window & {smokeTrace?: (input: {step: string}) => void}).smokeTrace;
     trace?.({step: `${selector} ${text}`});
     const deadline = Date.now() + (audio ? 20_000 : 10_000);
     while (true) {
@@ -81,7 +81,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     const active = [...document.querySelectorAll<HTMLElement>('main [aria-pressed=true], main [aria-selected=true], dialog[open]')]
       .map(item=>item.getAttribute('aria-label') ?? item.innerText.slice(0,40));
     const visibility=`${document.visibilityState}, hidden=${document.hidden}, focused=${document.hasFocus()}`;
-    throw new Error(`Missing ${selector} ${text}: ${alert} (found: ${match?.innerText.slice(0,100) ?? 'none'}; ${location.pathname}; ${visibility}; panel: ${localStorage.getItem('smoke-panel')}; active: ${active.join(', ')}; view: ${document.body.innerText.slice(-300)})`);
+    throw new Error(`Missing ${selector} ${text}: ${alert} (found: ${match?.innerText.slice(0,100) ?? 'none'}; ${location.pathname}; ${visibility}; active: ${active.join(', ')}; view: ${document.body.innerText.slice(-300)})`);
   }
   async function type(selector:string, value:string) {
     const element = await find(selector);
@@ -167,17 +167,13 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     const key=`smoke-appearance:${location.pathname}`;
     const root=document.documentElement;
     const report=()=>localStorage.setItem(key,[document.visibilityState,root.lang,root.dataset.theme,root.dataset.sidebar,
-      getComputedStyle(root).fontSize,document.querySelector('.recording-panel [role=status]')?.textContent].join('/'));
+      getComputedStyle(root).fontSize].join('/'));
     const changes=new MutationObserver(report);
     changes.observe(root,{attributes:true,attributeFilter:['lang','data-theme','data-sidebar','style']});
     report();
     await waitFor(() => root.lang === 'en' && root.dataset.theme === 'dark' &&
       root.dataset.sidebar === 'compact' && getComputedStyle(root).fontSize === '16px', timeoutMs);
     changes.disconnect();
-    if (location.pathname === '/panel.html') {
-      await find('.recording-panel [role=status]', 'Ready to record');
-      await recordingSetup(find,waitFor,true);
-    }
     if (location.pathname === '/agent.html') await find('.agent-document button', 'Back');
     localStorage.setItem(key, 'saved');
     if (location.pathname !== '/index.html') await waitFor(() => document.documentElement.lang === 'ja', timeoutMs);
@@ -280,36 +276,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await savedAppearance();
     return;
   }
-  if (location.pathname==="/panel.html") {
-    await checkWindow(await find(".recording-panel [role=status]","録音待機中"));
-    await recordingSetup(find,waitFor);
-    (await find("button","Dahlia を表示")).click();
-    localStorage.setItem("smoke-panel","ready");
-    await savedAppearance();
-    if (audio) {
-      await waitFor(() => !!document.querySelector(".recording-panel button.record.stop"), timeoutMs);
-      await find('section[aria-label="ライブ字幕"] p', 'こんにちは');
-      if (translation) await waitFor(()=>/\b(hello|hi|monday|today|recording)\b/i.test(document.querySelector('.live-captions p')?.textContent ?? ''),15_000);
-      const banner = await find('.recording-panel [role=alert]', 'キャンバスの更新');
-      localStorage.setItem("smoke-panel", "captions");
-      await waitFor(() => localStorage.getItem("smoke-panel") === "dismiss", 40_000);
-      banner.querySelector("button")!.click();
-      await waitFor(() => !document.querySelector('.recording-panel [role=alert]'));
-      localStorage.setItem("smoke-panel", "dismissed");
-      await waitFor(() => localStorage.getItem("smoke-panel") === "choose-capture", 15_000);
-      await capture(find,waitFor);
-      await waitFor(() => localStorage.getItem("smoke-panel") === "stop", 25_000);
-      (await find('button.record.stop', '停止')).click();
-      await find('.recording-panel [role=status]', '録音待機中');
-      localStorage.setItem("smoke-panel", "idle");
-      await waitFor(()=>localStorage.getItem("smoke-panel")==="recover",timeoutMs);
-      await inputRecovery(find,waitFor,type,tab,liveCaptions,bilingual);
-    }
-    return;
-  }
   localStorage.removeItem("smoke-window-error");
-  localStorage.removeItem("smoke-panel");
-  const windows = ['panel', 'agent', 'canvas'].map(name => `smoke-appearance:/${name}.html`);
+  const windows = ['agent', 'canvas'].map(name => `smoke-appearance:/${name}.html`);
   for (const key of windows) localStorage.removeItem(key);
   await recovery(find,waitFor,"startup");
   await actions.setup(find,waitFor,type);
@@ -451,7 +419,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   (await find('.library button.row','動作確認')).click();
   await find('input.meeting-title');
-  await settings(find, type, waitFor, audio, translation, actions.recognition,actions.storage,actions.exercisePiLaunch);
+  await settings(find, type, waitFor, audio, translation, actions.recognition,actions.storage,actions.exercisePiLaunch,actions.volume);
   await savedAppearance();
   const outstanding=()=>windows.filter(key=>localStorage.getItem(key)!=='saved');
   await waitFor(()=>!outstanding().length,20_000).catch(reason=>{
@@ -493,7 +461,12 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await tab('文字起こし');
     (await find('.meeting-header #action','この会議に録音')).click();
     await find('#action.stop','停止');
-    await waitFor(() => localStorage.getItem("smoke-panel") === "captions", translation ? 30_000 : 15_000);
+    const deadline=Date.now()+(translation ? 30_000 : 15_000);
+    const expected=translation ? /\b(hello|hi|monday|today|recording)\b/i : /こんにちは/;
+    while (!expected.test(await trace({step:'live captions',readCaptions:true}))) {
+      if (Date.now()>deadline) throw Error('Missing synthetic captions');
+      await wait(100);
+    }
     if (document.querySelector('.live-captions')) throw Error('Duplicate captions in meeting');
     await actions.speech(find,waitFor);
     await find('.window-errors [role=alert]', 'キャンバスの更新');
@@ -522,15 +495,13 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     (await find('.dock-meeting[aria-label="録音中の会議へ"]')).click();
     await find('.recording-dock #action.stop', '停止');
     await find('.window-errors [role=alert]', 'キャンバスの更新');
-    localStorage.setItem("smoke-panel", "dismiss");
-    await waitFor(() => localStorage.getItem("smoke-panel") === "dismissed" && !document.querySelector('.window-errors'));
+    (await find('.window-errors [role=alert]', 'キャンバスの更新')).querySelector('button')!.click();
+    await waitFor(() => !document.querySelector('.window-errors'));
     await find('.recording-dock #action.stop', '停止');
-    localStorage.setItem("smoke-panel", "choose-capture");
     await capture(find,waitFor);
     await wait(7000);
-    localStorage.setItem("smoke-panel", "stop");
+    (await find('.recording-dock #action.stop')).click();
     await find('.active-job button','1分間進まなかった');
-    await waitFor(() => localStorage.getItem("smoke-panel") === "idle");
     (await find('.active-job button','通知を閉じる')).click();
     await waitFor(()=>!document.querySelector('.active-job [class=return]'));
     await find('.notice','保存済みの版');
@@ -578,7 +549,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('.chat article','模擬共有完了');
     await tab('メモ');
     await calendar(find,waitFor,tab);
-    localStorage.setItem("smoke-panel","recover");
+    await trace({step:'recover inputs',recoverInputs:true});
     await inputRecovery(find,waitFor,type,tab,liveCaptions,bilingual);
   }
   await actions.exerciseMeetingLabels(find,type,waitFor,tab);
@@ -626,7 +597,7 @@ if (audio) {
 }
 const resources = join(app,"Contents/Resources/app");
 const actions=Object.entries(steps).map(([name,step])=>`${name}:${step.toString()}`).join(',');
-for (const page of ["index.html","panel.html","canvas.html","agent.html","chat.html"]) {
+for (const page of ["index.html","canvas.html","agent.html","chat.html"]) {
   const html = Bun.file(join(resources,"views/main",page));
   await Bun.write(html,(await html.text()).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
     localStorage.setItem('smoke-window-error',String(reason));
@@ -1379,11 +1350,10 @@ if (saved.recognition.automatic || saved.recognition.scope!=="selected" || saved
   throw new Error("Lost speech language selection");
 }
 console.log("PASS: regional languages → cancel → search → retain fixed language → restore → keep selected candidates with detection off → reopen");
-if (saved.source!==(audio ? "mic" : "both") || !saved.live || saved.subtitleLocale!=="") throw new Error("Recording setup not restored");
+if (saved.source!=="both" || !saved.live || saved.subtitleLocale!=="") throw new Error("Recording setup not restored");
 if (saved.subtitleSource!=="both" || saved.subtitleSegments!==2 || saved.translateCaptions!==translation ||
     saved.translateTo!==(translation ? "en-US" : "fr-FR")) throw new Error("Lost caption translation settings");
-console.log(`PASS: caption settings while off → language status → cancel → same-language notice → ${translation ? "translated synthetic Japanese speech" : "remember disabled target"} → reopened SQLite`);
-console.log('PASS: recording panel → source → microphone visibility → captions → restore → English layout');
+console.log(`PASS: caption settings while off → language status → cancel → same-language notice → ${translation ? "translation enabled" : "remember disabled target"} → reopened SQLite`);
 if (audio) console.log('PASS: synthetic-only microphone test → meters and speech → stop and clear → leave settings → recording input unchanged');
 if (audio) {
   if (saved.chatThinking!=="" || saved.summaryProvider!=="fixture" || saved.summaryModel!=="reasoning" || saved.summaryThinking!=="high" ||
@@ -1546,7 +1516,7 @@ if (!audio) console.log('PASS: batch activity → one failure → cancel remaini
 if (audio) {
   await checkRecoveredAudio(store);
   console.log('PASS: live draft → hold scroll on append → earlier and later pages → resume and follow → restore synthetic recording');
-  console.log(`PASS: both windows → floating captions → off → ${bilingual ? 'English → ' : ''}Japanese with floating captions restored`);
+  console.log(`PASS: sidebar captions → off → ${bilingual ? 'English → ' : ''}Japanese`);
   if (await Bun.file(join(home,'capture-stopped')).text() !== '3') throw new Error('Unexpected mock window capture count');
   const conference=store.details(joined[0]!.id);
   if (await Bun.file(join(home,'followed')).text()!=='mock' || store.library.metadata(joined[0]!.id).event?.event!=='test' ||
@@ -1555,7 +1525,7 @@ if (audio) {
     throw new Error('Missing linked recording or transcript');
   }
   console.log('PASS: join scope → mock conference window → stop capture only → synthetic captions → linked recording and both transcripts after reopen');
-  console.log('PASS: independent panel captions → floating captions open, close and reopen → select, refresh and cancel → mock window failure → shared retry → stop from main without stopping audio');
+  console.log('PASS: mock window failure → retry → stop from main without stopping audio');
   if (store.shots(meeting.id).length!==3 || !saved.summaryImages || store.documents.read({id:meeting.id,kind:"summary"}).history.length!==3) throw new Error('Unexpected review persistence');
   console.log('PASS: local JPEG previews → cancel → select one → vision and text → clear all → text only');
   console.log('PASS: summary activity → home during analysis → return to summary → writing → save → cancel next run → dismiss without saving');
@@ -1574,7 +1544,7 @@ if (audio) {
       !recording.revisions[1].live || !recording.revisions.every(revision=>store.lines(meeting.id,revision.id).lines.some(line=>line.text.includes('こんにちは')))) {
     throw new Error(`Invalid persisted transcript: ${home}`);
   }
-  console.log('PASS: synthetic input → captions in both windows → background recording → shared Canvas dismissal → panel stop → simulated stall → dismiss → manual retry → live + batch revisions → approved mock Docs export → reopened SQLite');
+  console.log('PASS: synthetic input → background recording → Canvas dismissal → sidebar stop → simulated stall → dismiss → manual retry → live + batch revisions → approved mock Docs export → reopened SQLite');
 }
 store.close();
 for (const name of ["full","part"]) {

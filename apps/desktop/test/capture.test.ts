@@ -95,7 +95,7 @@ test("panel and main share only the current recording's screen selection and cap
   const {recording} = job;
   expect(job.automatic?.target).toBe("display");
   await waitFor(()=>job.automatic,undefined);
-  expect(errors.forPanel(job)).toHaveLength(1);
+  expect(errors.list(job.meeting)).toHaveLength(1);
   expect(()=>panel.captureWindows({recording:"stale"})).toThrow();
   expect(lists).toBe(0);
   expect(await panel.captureWindows({recording})).toEqual([window]);
@@ -103,7 +103,7 @@ test("panel and main share only the current recording's screen selection and cap
   store.preferences.save({...store.preferences.read(),screenshotChange:50});
   const target = {id:42,pid:120};
   await panel.startAutomatic({recording,target});
-  expect(errors.forPanel(job)).toEqual([]);
+  expect(errors.list(job.meeting)).toEqual([]);
   expect(JSON.stringify(app.activity())).not.toContain(window.name);
   expect(()=>main.startAutomatic({recording,target:"display"})).toThrow();
   const during = panel.captureWindows({recording});

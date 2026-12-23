@@ -8,7 +8,7 @@ export async function exerciseNavigation(
   const search=await find('button[aria-label="検索"]');
   const back=await find('button[aria-label="戻る"]');
   const forward=await find('button[aria-label="進む"]');
-  const trace=(window as Window & {smokeTrace?:(input:{step:string;saveFailure?:number;newMeeting?:boolean;newChat?:boolean;showPanel?:boolean})=>Promise<void>}).smokeTrace!;
+  const trace=(window as Window & {smokeTrace?:(input:{step:string;saveFailure?:number;newMeeting?:boolean;newChat?:boolean;})=>Promise<void>}).smokeTrace!;
   function navigationPositions() {
     let edge=80;
     return [toggle,search,back,forward].map(button=>{
@@ -109,8 +109,6 @@ export async function exerciseNavigation(
   back.click();
   await find('.welcome h2', 'ミーティングを始める');
   (await find('#sidebar-meetings')).click();
-  await trace({step:'open recording panel from Window menu',showPanel:true});
-  await waitFor(()=>!!localStorage.getItem("smoke-panel"));
   (await find("button.new")).click();
   const failSave=(saveFailure:number)=>trace({step:`save failure ${saveFailure}`,saveFailure});
   await failSave(1);

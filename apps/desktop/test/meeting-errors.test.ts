@@ -28,28 +28,6 @@ test("dismissal targets one occurrence, even when the same message recurs in two
   expect(errors.list("second")).toHaveLength(1);
 });
 
-test("the panel only sees and dismisses current session warnings, not previous or unrelated errors", () => {
-  const errors = new MeetingErrors(() => {});
-  const job = {meeting:"first", recording:"current", phase:"recording" as const};
-  errors.report("first", "mic", "old", "previous");
-  errors.report("first", "summary", "summary", "current");
-  errors.report("first", "system", "failed", "current");
-  errors.report("first", "liveTranscript", "speech", "current");
-  errors.report("first", "liveCanvas", "canvas", "current");
-  errors.report("second", "system", "other", "current");
-  const visible = errors.forPanel(job);
-  expect(visible.map(error=>error.message)).toEqual(["failed","speech","canvas"]);
-  const stale = visible[0]!;
-  errors.report("first", "system", "again", "current");
-  for (const error of [stale,errors.get("first","summary")!,errors.get("first","mic")!,errors.get("second","system")!]) {
-    errors.dismissFromPanel(job,{id:"first",errorId:error.id});
-  }
-  errors.dismissFromPanel(undefined,{id:"first",errorId:visible[1]!.id});
-  expect(errors.list("first")).toHaveLength(5);
-  errors.dismissFromPanel(job,{id:"first",errorId:visible[1]!.id});
-  expect(errors.forPanel(job).map(error=>error.message)).toEqual(["again","canvas"]);
-});
-
 test("only a ready recording clears its own start failure; dismissing warnings leaves capture running", async () => {
   using fixture = new LibraryFixture();
   const {store, id, other} = fixture;
@@ -80,7 +58,6 @@ test("only a ready recording clears its own start failure; dismissing warnings l
   await waitFor(() => meetings.active?.phase, "recording");
   const warnings = meetings.state(id).errors;
   expect(warnings.map(error => error.message)).toEqual(["マイク：中断"]);
-  expect(errors.forPanel(meetings.active!)).toEqual(warnings);
   errors.dismiss({id, errorId: warnings[0]!.id});
   expect(meetings.state(id).errors).toEqual([]);
   expect(meetings.state(other).errors[0]?.message).toBe(failure.message);

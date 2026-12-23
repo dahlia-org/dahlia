@@ -6,7 +6,7 @@ In Images (画像), click a screenshot to enlarge it. Use Left and Right to brow
 
 The Images slider adjusts thumbnail size. After recording and transcription finish, choose Select (選択), click thumbnails, Shift-click a range or use ⌘A for all. Done or Esc exits selection. Confirming Delete permanently removes the originals and recognition results. Summaries and their history retain image captions as text.
 
-From any Dahlia window, use File → New Meeting (⌘N) or Dahlia Bun → Settings (⌘,) to open the main window. Window → Show recording panel opens the controls without starting capture. Help → Diagnostics opens the diagnostics settings directly.
+From any Dahlia window, use File → New Meeting (⌘N) or Dahlia Bun → Settings (⌘,) to open the main window. Help → Diagnostics opens the diagnostics settings directly.
 
 To check a microphone before a meeting, open Settings → Recording & transcription or Permissions → Test microphone and speech recognition. The test uses the selected microphone for at most 30 seconds. It does not create a meeting, save audio or persist the text. Stop it manually or leave the page. Use Clear results to dismiss the preview.
 
@@ -16,13 +16,11 @@ For troubleshooting, open Settings → Diagnostics. App log shows up to 2,000 lo
 2. In Settings → Permissions (アクセス権), check only the sources needed. Microphone and Mac audio are separate. A screen capture failure does not mean the audio stopped. Wait for the recording indicator before speaking. Use the recording bar to return to the active meeting or stop, even while viewing another one.
 3. Live captions and their translations are previews. Enable live transcript saving **before** recording for durable finalized speech. It needs an installed recognition language. Stopping normally starts on-device Apple Speech transcription, saved as a separate version. In Transcript (⌘4), choose a start time or version when available. Select a timestamp to play available audio. To correct an editable utterance in the current version, double-click its text or focus it and press F2, then save or cancel.
 
-While the recording panel is idle, choose the audio sources, microphone and live caption language (or Off). Changes are saved in Settings for future recordings. Check any automatic display capture and Live Canvas notices before starting a new recording.
-
 In Transcript, **Finalized speech** shows saved live speech in arrival order with microphone and Mac icons, even when captions are off. Scroll up or press **Auto-scrolling** to hold the reading position. The up arrow jumps to the first utterance; the left and right arrows page through speech. **Jump to latest** or **Resume auto-scroll** follows new speech again. These controls only affect the display, not capture or saving.
 
 ## Floating captions
 
-With live captions on, use the button beside the panel's caption language, the sidebar’s floating captions button, or the menu bar to show captions above other apps. Drag the text to move the window. Dahlia remembers its position until you quit. Screen sharing and display capture may include it. Use × or the same control to hide it. Collapsing the panel preview is separate. Neither action stops audio or finalized speech saving. The floating window closes when recording stops or all caption sources disconnect; reopen it manually after recovery.
+With live captions on, use the menu bar to show captions above other apps. Drag the text to move the window. Dahlia remembers its position until you quit. Screen sharing and display capture may include it. Use × or the same control to hide it. Audio recording and finalized speech saving continue while captions are hidden. The floating window closes when recording stops or all caption sources disconnect; reopen it manually after recovery.
 
 ## Meeting alerts
 
@@ -40,7 +38,7 @@ In Meeting info, expand **Calendar invitees** for the names and email addresses 
 
 **Join meeting** just opens the link. **Join and record** (参加して録音) starts recording in the meeting for that occurrence and opens its link. Use the event on Home, in the sidebar or the menu bar, or the linked meeting’s information. All-day events support joining only. Both actions check the current event first. If it is unavailable, hidden, over or on a different host, refresh the agenda instead of using a saved link. Starting a recording clears that occurrence’s reservation. Scheduled recordings never open the link. Check the recording indicator even if opening the link fails after recording starts.
 
-In Settings → Recording & transcription → Screenshots, optionally enable meeting window capture for **Join and record** only. This takes precedence over main display capture and uses a 20-second interval if the display interval is off. Only a newly opened or retitled window of the destination app is considered. If there is no clear match, choose a window manually. Dahlia does not switch to the entire screen. Stop selection or capture in the meeting or panel without stopping the recording. Live Canvas shares new screenshots when enabled.
+In Settings → Recording & transcription → Screenshots, optionally enable meeting window capture for **Join and record** only. This takes precedence over main display capture and uses a 20-second interval if the display interval is off. Only a newly opened or retitled window of the destination app is considered. If there is no clear match, choose a window manually. Dahlia does not switch to the entire screen. Stop selection or capture in the meeting or sidebar without stopping the recording. Live Canvas shares new screenshots when enabled.
 
 ## Missing or incomplete text
 
@@ -49,9 +47,9 @@ In Settings → Recording & transcription → Screenshots, optionally enable mee
 - If recording files change during transcription, Dahlia keeps the saved version and does not schedule the changed files for deletion. Check the original audio before retrying. The normal retention period (three days by default) applies after successful transcription of an intact recording, not to interrupted recordings or folders with unrecognized files.
 - In Recording and transcription → Recognition languages (録音と文字起こし → 認識言語の候補), search by name, region or code. Use all Apple Speech languages on this Mac or select a subset (initially Japanese and English). Regional variants are grouped, except Simplified and Traditional Chinese. Switching to all languages preserves the subset. Removing the current fixed language keeps it until changed. The list applies to transcription, captions and manual reprocessing, not translation targets or recordings already in progress.
 - Live recognition uses a fixed language. Automatic detection after stopping is a separate switch. It downloads a model on first use. A fallback notice means some segments used a candidate language instead of a detection result. Retrying a pending recording reuses its original conditions. For a one-time change, use Transcript (文字起こし) and choose a language or detection with the current candidates.
-- The sidebar and separate recording panel show a separate input level for each active source, even with captions off. The arrow opens the meeting. A meter shows recent input, not proof that the audio or text was saved.
-- If one source stops while the other keeps recording, check the device and choose **Resume microphone** or **Resume Mac audio** in the main window, recording panel, or menu bar. Dismissing a warning does not resume capture. The new range preserves the time gap and the interruption marker. If all inputs stop, recording ends.
-- For a single screenshot, use the camera and drag a region; Esc cancels. During recording choose **Auto screenshots** in the sidebar or separate recording panel, select one window or the entire main display, then confirm. Refresh clears the selection. Live Canvas receives new screenshots when enabled. Stop capture in either window to change the target without stopping audio. A missing window never falls back to the whole display. The red **Stop** button ends the recording, including capture.
+- The sidebar shows a separate input level for each active source, even with captions off. The meeting name opens the meeting. A meter shows recent input, not proof that the audio or text was saved.
+- If one source stops while the other keeps recording, check the device and choose **Resume microphone** or **Resume Mac audio** in the main window or menu bar. Dismissing a warning does not resume capture. The new range preserves the time gap and the interruption marker. If all inputs stop, recording ends.
+- For a single screenshot, use the camera and drag a region; Esc cancels. During recording choose **Auto screenshots** in the sidebar, select one window or the entire main display, then confirm. Refresh clears the selection. Live Canvas receives new screenshots when enabled. Stop capture in the sidebar to change the target without stopping audio. A missing window never falls back to the whole display. The red **Stop** button ends the recording, including capture.
 
 ## Screenshot processing
 
