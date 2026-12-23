@@ -1,40 +1,40 @@
-import { CalendarClock, ChevronRight, History, Inbox, LayoutGrid, MessagesSquare, Plus, Settings2 } from "lucide-react";
+import { useContext, useState } from "react";
+import { FolderOpen, History, Settings2, SquareArrowOutUpRight } from "lucide-react";
+import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
+import { ThreadPicker } from "../chat/ThreadPicker";
+import type { ThreadShelf } from "../chat/thread-shelf";
+import { ChatPlacement } from "../chat/window-placement";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useAgentDirectory } from "./AgentDirectory";
+import { AgentLinkButton } from "./AgentLinkButton";
 import { AgentSwitcher } from "./AgentSwitcher";
-import { ViewSwitcher } from "./AgentViews";
-import { Unread } from "./Unread";
-import type { ViewActions } from "./useAgentViews";
 
-type Props={current?:Agent;place:AgentPlace;visit:(place:AgentPlace)=>void;views:ViewActions;edit:(agent?:Agent)=>void};
-const pages=[["events","イベント履歴",History],["schedules","自動実行",CalendarClock],["views","ホームとビュー",LayoutGrid]] as const;
+type Props={api:Client;current?:Agent;place:AgentPlace;visit:(place:AgentPlace)=>void;shelf?:ThreadShelf;settings:()=>void};
 
-export function AgentHeading({current,place,visit,views,edit}:Props) {
+export function AgentHeading({api,current,place,visit,shelf,settings}:Props) {
   const {agents,counts}=useAgentDirectory();
-  const section=place.section ?? "chat";
-  const showViews=current && (section==="chat" || section==="view");
-  const chat=()=>visit({page:"ai",agent:place.agent});
-  return <nav className="agent-heading agent-tabs" aria-label={translate("Agent のページ")}>
-    <div className="agent-breadcrumb">
-      <AgentSwitcher agents={agents ?? []} current={current} counts={counts} visit={visit} create={()=>edit()}
-        allInbox={!current && section==="inbox"}/>
-      {showViews && <><ChevronRight aria-hidden/>
-        <ViewSwitcher views={views} path={place.section==="view" ? place.path : undefined} chat={chat}/>
+  const [history,browse]=useState(false);
+  const placement=useContext(ChatPlacement);
+  const chat=current && shelf?.target.scope==="agent" && shelf.target.id===current.id &&
+    (!place.section || place.section==="chat") ? shelf : undefined;
+  const location=chat && "thread" in place && place.thread!==undefined && {...chat.target,thread:place.thread,position:place.position};
+  return <><nav className="agent-heading" aria-label={translate("Agent のページ")}>
+    <AgentSwitcher agents={agents ?? []} current={current} counts={counts} visit={visit} allInbox={!current && place.section==="inbox"}>
+      {close=>current && <>
+        <hr/>
+        {chat && <button disabled={chat.disabled} onClick={()=>{close();browse(true);}}><History/>{translate("会話履歴")}</button>}
+        {location && placement && !placement.detached(location) && <button disabled={chat?.disabled}
+          onClick={()=>{close();placement.open(location);}}><SquareArrowOutUpRight/>{translate("別ウィンドウで開く")}</button>}
+        <button onClick={()=>{close();visit({page:"ai",agent:current.id,section:"views"});}}><FolderOpen/>{translate("ホームとビュー")}</button>
+        <AgentLinkButton chat write={()=>api.copyAgentLink({id:current.id})}/>
       </>}
-    </div>
-    <div className="agent-pages">
-      {!showViews && <button aria-pressed={section==="chat"} onClick={chat}><MessagesSquare/>{translate("チャット")}</button>}
-      <button aria-pressed={section==="inbox"} onClick={()=>visit({page:"ai",agent:place.agent,section:"inbox"})}>
-        <Inbox/>{translate("受信箱")}<Unread count={current ? counts.byAgent[current.id] : counts.total}/>
-      </button>
-      {current && pages.map(([key,label,Icon])=><button key={key} className="agent-page-action" aria-pressed={section===key}
-        onClick={()=>visit({page:"ai",agent:current.id,section:key})}><Icon/><span>{translate(label)}</span></button>)}
-    </div>
-    <div className="agent-tools">
-      {current && <button aria-label={translate("Agent の設定")} onClick={()=>edit(current)}><Settings2/></button>}
-      <button aria-label={translate("Agent を作成")} onClick={()=>edit()}><Plus/>{!current && <span>{translate("Agent を作成")}</span>}</button>
-    </div>
-  </nav>;
+    </AgentSwitcher>
+    {current && <button className="agent-settings" aria-label={translate("Agent の設定")} onClick={settings}>
+      <Settings2 aria-hidden/>
+    </button>}
+  </nav>
+    {history && chat && <ThreadPicker api={api} {...chat} close={()=>browse(false)}/>}
+  </>;
 }

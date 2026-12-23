@@ -1,6 +1,6 @@
 import { translate } from "./language";
 import { useEffect, useEffectEvent } from "react";
-import { ArrowLeft, ArrowRight, PanelLeft, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import type { API } from "../contract/api";
 import type { WorkspaceNavigation } from "./workspace-navigation";
 
@@ -70,9 +70,10 @@ export function WindowNavigation({navigation, changes, openSettings, capture, re
     };
   }, [changes]);
 
+  const SidebarIcon=sidebar ? PanelLeftClose : PanelLeftOpen;
   return <div className="window-navigation electrobun-webkit-app-region-no-drag" role="group" aria-label={translate("ナビゲーション")}>
     <button aria-expanded={sidebar} aria-description={translate("サイドバーの表示切り替え (⌘B)")}
-      aria-label={sidebar ? translate("サイドバーを閉じる") : translate("サイドバーを開く")} onClick={toggleSidebar}><PanelLeft/></button>
+      aria-label={sidebar ? translate("サイドバーを閉じる") : translate("サイドバーを開く")} onClick={toggleSidebar}><SidebarIcon/></button>
     <button aria-haspopup="dialog" aria-label={translate("検索")} aria-description={translate("全文検索 (⌘F)")} onClick={focusSearch}><Search/></button>
     <button aria-label={translate("戻る")} aria-description={translate("戻る (⌘[)")} disabled={!history.back.length} onClick={() => travel("back")}><ArrowLeft/></button>
     <button aria-label={translate("進む")} aria-description={translate("進む (⌘])")} disabled={!history.forward.length} onClick={() => travel("forward")}><ArrowRight/></button>

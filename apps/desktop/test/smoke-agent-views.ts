@@ -12,12 +12,13 @@ export async function exerciseAgentViews(
   const add='dialog[open][aria-label="ビューを追加"]';
   const edit='dialog[open][aria-label="ビューを編集"]';
   async function checkList() {
-    await find('.view-crumb','一覧');
+    await find('.agent-document');
     await waitFor(()=>!!agentPage()?.textContent?.includes('Static list'));
     if (document.querySelectorAll('.agent-heading').length!==1) throw new Error('Duplicate agent heading');
     if (agentPage()?.querySelector('script,form,img,[onclick],[href]')) throw new Error('Active agent view content');
   }
-  await click('.agent-pages button.agent-page-action','ホームとビュー');
+  await click('.agent-crumb');
+  await click(`${list} button`,'ホームとビュー');
   await click('.view-library button:enabled','ビューを追加');
   await waitFor(()=>!!document.activeElement?.matches(`${add} input[name=ja]`));
   await type(`${add} input[name=ja]`,'一覧');
@@ -30,9 +31,9 @@ export async function exerciseAgentViews(
   await click('dialog[open] button','キャンセル');
   await click(`${edit} button`,'キャンセル');
   await waitFor(()=>!document.querySelector('dialog[open]'));
-  await click('.view-crumb');
-  await click(`${list} > button`,'チャット');
-  const chat=await find('.view-crumb','チャット');
+  await click('.agent-crumb');
+  await click(`${list} > button`,'記録係');
+  const chat=await find('.agent-crumb','記録係');
   await find('.chat');
   key(chat,'ArrowDown');
   const first=await find(`${list} > button`,'チャット');
@@ -41,16 +42,21 @@ export async function exerciseAgentViews(
   await waitFor(()=>document.activeElement===chat && !document.querySelector(list) && chat.getAttribute('aria-expanded')==='false');
   localStorage.removeItem('smoke-agent');
   localStorage.removeItem('smoke-agent-count');
-  await click('.view-crumb');
-  await click(`${list} .view-row button[aria-description="別ウィンドウで開く"]`);
+  await click('.agent-crumb');
+  await click(`${list} button`,'ホームとビュー');
+  await click('.view-library .view-row button[aria-description="別ウィンドウで開く"]');
+  await click('.agent-crumb');
+  await click(`${list} button`,'記録係');
+  await find('.agents .chat');
   await waitFor(()=>localStorage.getItem('smoke-agent')==='ready');
   await openCopiedLink();
   if (!chat.isConnected || !document.querySelector('.chat')) throw new Error('Detached view replaced the chat');
-  await click('.view-crumb');
-  await click(`${list} .view-select`,'一覧');
+  await click('.agent-crumb');
+  await click(`${list} button`,'ホームとビュー');
+  await click('.view-library .view-select','一覧');
   await checkList();
   await click('.window-navigation button[aria-label="戻る"]:enabled');
-  await find('.view-crumb','チャット');
+  await find('.view-library');
   await click('.window-navigation button[aria-label="進む"]:enabled');
   await checkList();
   await click('.agent-document nav button','[1] Next');
@@ -60,16 +66,13 @@ export async function exerciseAgentViews(
   await find('.agent-document .agent-link[data-status=copied]');
   await click('.agent-document button','戻る');
   await checkList();
-  await click('.view-crumb');
+  await click('.agent-crumb');
   await click(`${list} .agent-link`);
   await find(`${list} .agent-link[data-status=copied]`);
-  await click('.view-crumb');
-  await click('.agent-crumb');
   await click(`${list} > button`,'チャット');
   if ((await find('.agent-crumb','チャット')).innerText.trim()!=='チャット') throw new Error('Unexpected chat title');
   await openCopiedLink();
   await find('.agent-crumb','記録係');
-  await find('.view-crumb','チャット');
   await find('.chat');
   if (localStorage.getItem('smoke-agent-count')!=='1') throw new Error('Duplicate Agent view window');
 }

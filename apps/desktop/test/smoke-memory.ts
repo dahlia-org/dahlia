@@ -29,7 +29,8 @@ export async function exerciseMemory(
   await find('.memory-model button:disabled');
   await save();
   await waitFor(()=>!document.querySelector(disclosure));
-  (await find('.agent-tools button[aria-label="Agent の設定"]')).click();
+  (await find('.agent-sidebar-row [aria-label="記録係 の操作"]')).click();
+  (await find('.agent-row-menu:popover-open button','Agent の設定')).click();
   await find('.editor-fields small','全 Agent の共有と自動整理を停止中');
   await find('.agent-instructions h2','Preferences');
   (await find('.editor-dialog[open] button','キャンセル')).click();

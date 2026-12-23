@@ -184,7 +184,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   }
   if (location.pathname==="/chat.html") {
     const question='.composer textarea[aria-label="質問"]:enabled';
-    await checkWindow(await find('.thread-bar .history-trigger'));
+    await checkWindow(await find('.thread-bar .history-trigger,.thread-bar .move-chat'));
     if (localStorage.getItem('smoke-related-window')==='open') {
       const route=await find('.thread-review-route','発表の準備');
       await find('.thread-review','整理の練習 26');

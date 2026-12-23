@@ -1,16 +1,21 @@
-.agent-dock { display:flex; flex-direction:column; min-width:0 }
+main:has(.agent-dock) { position:relative }
+main:has(.agent-dock) > :is(.workspace-bar,.active-job,.window-errors,.error-banner) { margin-right:var(--agent-panel-width,0px) }
+main:has(.agent-dock) .dock-toggle { position:absolute; right:12px; top:calc((var(--workspace-bar-height) - 28px)/2); z-index:3 }
+.workspace-split:has(.agent-dock) { position:static }
+.workspace-page:has(> .agent-dock) { margin-right:var(--agent-panel-width,0px) }
+.side-dock.agent-dock { position:absolute; inset:0 0 0 auto; display:flex; flex-direction:column; min-width:0 }
 button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolute; inset:0; z-index:1; background:#10101e33; border:0; border-radius:0 }
-.agent-panel-tabs { display:flex; padding:10px 12px; gap:3px; border-bottom:1px solid var(--line) }
-.agent-panel-tabs button { flex:auto; min-width:0; color:var(--sub); gap:6px; padding:7px 5px; font-size:var(--control); white-space:nowrap }
-.agent-panel-tabs button[aria-selected=true] { color:var(--color-primary); background:var(--tint); font-weight:600 }
+.agent-panel-tabs { display:flex; flex:none; align-items:center; height:var(--workspace-bar-height); padding:0 52px 0 12px; gap:4px; box-shadow:inset 0 -1px var(--line) }
+.agent-panel-tabs button { flex:none; height:30px; min-width:30px; color:var(--sub); gap:5px; padding:0 7px; border-radius:7px; font-size:var(--control); white-space:nowrap }
+.agent-panel-tabs button[aria-selected=true] { flex:0 1 auto; color:var(--color-primary); background:var(--tint); font-weight:600 }
 .agent-panel-tabs svg,.agent-panel-settings button svg { flex:none; width:16px; height:16px }
 .agent-panel-content { flex:1; overflow:auto; overscroll-behavior:contain; padding:0 16px 14px; scrollbar-gutter:stable }
 .agent-panel-content:focus-visible { outline-offset:-3px }
 .agent-panel-content .agent-tasks { width:100%; gap:0; min-height:100%; padding-block:12px 0 }
-.agent-dock .agent-task-toolbar { margin:0; gap:10px; padding-bottom:12px; align-items:stretch }
+.agent-dock .agent-task-toolbar { margin:0; gap:10px; padding-bottom:12px; align-items:center }
 .agent-dock .agent-filters { width:100%; background:var(--color-muted); display:grid; grid-template-columns:repeat(4,auto) }
 .agent-dock .agent-filters button[aria-pressed] { padding:5px 3px; white-space:normal; line-height:1.35; align-self:stretch }
-.agent-dock .agent-task-toolbar > button { font-size:var(--secondary); padding:5px 9px; margin-left:auto }
+.agent-dock .agent-task-toolbar > button:not(.automation-status) { font-size:var(--secondary); padding:5px 9px; margin-left:auto }
 .agent-dock .agent-task-toolbar > button svg { height:14px; width:14px }
 .agent-dock .agent-task { padding:14px 0; gap:7px; grid-template-columns:minmax(0,1fr); font-size:var(--control) }
 .agent-dock .agent-task-meta { gap:6px 8px }
@@ -31,8 +36,8 @@ button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolut
 .agent-dock .event-detail { margin-left:8px; padding-right:0 }
 .agent-dock .empty { min-height:180px; padding:12px; line-height:1.55; text-wrap:pretty }
 @container (max-width:23rem) {
-  .agent-panel-tabs button { font-size:var(--secondary) }
-  .agent-panel-tabs svg { display:none }
+  .agent-panel-tabs { padding-left:7px; gap:2px }
+  .agent-panel-tabs button { font-size:var(--secondary); padding-inline:5px }
   .agent-panel-content { padding-inline:12px }
   .agent-dock .agent-filters { grid-template-columns:repeat(2,1fr) }
 }

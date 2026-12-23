@@ -65,15 +65,16 @@ svg { width:16px; height:16px; flex:none; stroke-width:1.8 }
   button:enabled:active { filter:brightness(.94) }
 }
 time { font-variant-numeric:tabular-nums }
-.shell { display:flex; height:100dvh; overflow:hidden }
+.shell { --workspace-bar-height:52px; display:flex; height:100dvh; overflow:hidden }
 aside,main,.panel,.tabs { display:flex; flex-direction:column; min-width:0; min-height:0 }
 aside { background:var(--color-muted); border-right:1px solid var(--line); width:var(--sidebar-width); padding:0 12px; flex:none; font-size:var(--control) }
-/* macOS hiddenInset places the traffic light centers 14pt below the window edge. */
-.toolbar, .window-navigation, .canvas-drag { height:28px }
+.toolbar, .canvas-drag { height:28px }
 .toolbar { user-select:none; flex:none; font-size:12px; color:var(--sub); padding:0 18px; white-space:nowrap }
-.window-navigation { position:absolute; top:0; left:84px; z-index:3; display:flex; gap:4px }
-.window-navigation button { width:28px }
-.window-navigation + main > .toolbar { margin-left:210px }
+/* Center the workspace controls on the native unified toolbar. */
+.shell > aside > .toolbar, .shell > main > .toolbar { height:var(--workspace-bar-height) }
+.window-navigation { position:absolute; top:12px; left:90px; height:28px; z-index:3; display:flex; gap:4px }
+.window-navigation button, .workspace-bar > .dock-toggle { width:28px; height:28px; padding:0 }
+.window-navigation + main > .toolbar { margin-left:220px }
 .toolbar b { font-weight:500; color:var(--color-foreground) }
 .agent-views,.agent-document,.agent-window { display:flex; flex:1; flex-direction:column; min-width:0; min-height:280px; gap:10px }
 .agent-window { height:100vh; min-height:0; padding:0 16px 16px }

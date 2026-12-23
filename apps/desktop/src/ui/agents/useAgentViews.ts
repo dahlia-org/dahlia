@@ -60,6 +60,5 @@ export function useAgentViews(api:Client,place:AgentPlace,visit:(place:AgentPlac
     if (catalog) void perform(()=>api.launchAgentView({id,path,revision:catalog.revision}));
   }
   return {catalog,selected,error,failure,dismiss:()=>fail(""),load,edit,open,openWindow,save,editing:editing?.id===id ? editing : undefined,
-    copyChatLink:id ? ()=>api.copyAgentLink({id}) : undefined,
     close:()=>setEditing(undefined),reveal:()=>id && void perform(()=>api.revealAgent({id}))};
 }

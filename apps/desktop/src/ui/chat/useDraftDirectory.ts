@@ -37,7 +37,10 @@ export function useDraftDirectory({api,changes,id,scope,prefix,address,editor,fa
   },[api,changes,id,scope,fail]);
   const preview=editor && isDraftAddress(address) ? draftPreview(editor) : undefined;
   const attached=editor?.attached,temporary=editor?.temporary;
-  return useMemo(()=>draftDirectory(previews,markers,address,attached===undefined ? undefined : {
-    preview:preview ?? "",empty:preview===undefined && !attached,attached,temporary:!!temporary,
-  }),[previews,markers,address,preview,attached,temporary]);
+  return useMemo(()=>{
+    const directory=draftDirectory(previews,markers,address,attached===undefined ? undefined : {
+      preview:preview ?? "",empty:preview===undefined && !attached,attached,temporary:!!temporary,
+    });
+    return scope==="agent" ? {...directory,canCreate:false} : directory;
+  },[scope,previews,markers,address,preview,attached,temporary]);
 }
