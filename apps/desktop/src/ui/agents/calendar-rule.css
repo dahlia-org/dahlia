@@ -1,0 +1,18 @@
+.calendar-rule { min-width:0; border:1px solid var(--line); border-radius:12px; padding:0 14px 10px }
+.calendar-rule > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; padding:9px 0; min-height:46px }
+.calendar-rule > div + div,.calendar-rule > small + div { border-top:1px solid var(--line) }
+.calendar-rule label { cursor:pointer; display:flex; align-items:center; font-weight:500 }
+.calendar-rule input[type=checkbox] { accent-color:var(--color-primary) }
+.calendar-rule span { display:flex; align-items:center; flex-wrap:wrap; gap:7px; color:var(--sub); font-size:var(--secondary) }
+.details .calendar-rule div :is(input[type=time],input[type=number],select) { width:auto; min-width:0; color:var(--color-foreground); font-variant-numeric:tabular-nums }
+.details .calendar-rule div input[type=number] { width:6.4em; text-align:right }
+.calendar-rule small { display:block; overflow-wrap:anywhere }
+.calendar-rule small[role=alert] { margin-bottom:10px }
+.calendar-disabled { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--color-muted); border-radius:10px; padding:8px 12px; font-size:var(--secondary) }
+.calendar-disabled > span { flex:1 1 210px; line-height:1.55 }
+.calendar-disabled > svg { width:16px; height:16px; color:var(--sub) }
+.calendar-disabled > button { color:var(--color-primary) }
+.calendar-note { font-size:var(--secondary); color:var(--sub) }
+.calendar-note summary { cursor:pointer }
+.calendar-note p { padding:10px 12px; border-radius:8px; background:var(--color-muted); color:var(--color-foreground); line-height:1.65; white-space:pre-wrap; user-select:text; margin-top:7px }
+.agent-sharing small { display:block; margin:4px 0 0 22px; overflow-wrap:anywhere }

@@ -1,8 +1,1 @@
-import Foundation
-
-package extension String {
-    var nilIfBlank: String? {
-        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-}
+../../../../packages/desktop-native/Foundation/String+NilIfBlank.swift

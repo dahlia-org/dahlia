@@ -1,0 +1,27 @@
+.microphone-field { display:flex; align-items:center; gap:5px; min-width:0 }
+.microphone-field > label { flex:1; min-width:0 }
+.input-picker .microphone-field { border-top:1px solid var(--line) }
+.input-picker .microphone-field label { border:0 }
+.microphone-field .volume-trigger { flex:none; width:29px; height:28px; color:var(--sub) }
+.settings-pages .microphone-field .volume-trigger { align-self:end; height:33px; color:var(--color-primary); background:var(--tint) }
+.microphone-field .volume-trigger:is(:hover,:has(+ :popover-open)) { color:var(--color-primary); background:var(--tint) }
+.microphone-field svg { flex:none; width:15px; height:15px }
+.microphone-volume {
+  position:fixed; inset:auto; margin:0; padding:11px 14px; width:min(304px,100vw - 16px);
+  max-height:calc(100dvh - 16px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 32px #12133029;
+  color:var(--color-foreground); background:var(--surface); font-size:var(--control); text-align:left;
+}
+.microphone-volume:popover-open { display:grid; gap:7px }
+.recording-panel .microphone-volume { max-height:calc(100dvh - 47px) }
+.volume-title,.volume-level,.volume-actions { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.microphone-volume .volume-title button { margin-right:-4px; color:var(--sub); padding:5px }
+.microphone-volume .volume-level input { min-width:0; flex:auto; width:100%; height:22px; cursor:pointer; accent-color:var(--color-primary) }
+.volume-level output { font-variant-numeric:tabular-nums; text-align:right; min-width:4ch; font-weight:600; color:var(--color-primary) }
+.microphone-volume p { color:var(--sub); font-size:var(--secondary); line-height:1.45; white-space:normal }
+.microphone-volume p[role=alert] { color:var(--red) }
+.volume-actions { border-top:1px solid var(--line); padding-top:8px; flex-wrap:wrap; gap:4px }
+.microphone-volume .volume-actions button { padding:5px 8px; gap:3px; font-size:var(--control) }
+.microphone-volume .volume-actions .sound-settings { color:var(--sub); margin-left:-6px }
+.microphone-volume .volume-actions .apply-volume { background:var(--color-primary); color:var(--color-primary-foreground) }
+.microphone-volume .volume-actions .apply-volume:disabled { background:var(--color-muted); color:var(--sub); opacity:1 }

@@ -1,0 +1,14 @@
+.editor-dialog { margin:auto; width:min(570px,94vw); max-height:90dvh; background:var(--surface); color:inherit; border-radius:17px; box-shadow:0 22px 70px #06062944; overflow:hidden }
+.editor-dialog > form.details { max-height:90dvh; padding:0; gap:0 }
+.editor-dialog-title,.editor-dialog-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.editor-dialog-title { justify-content:space-between; padding:16px 20px 10px 24px }
+.editor-dialog-actions { justify-content:flex-end; padding:14px 24px; border-top:1px solid var(--line); font-size:var(--control) }
+.editor-dialog .editor-remove { color:var(--red); justify-self:start }
+.editor-dialog .editor-remove:enabled:hover { background:color-mix(in srgb,var(--red) 10%, transparent) }
+.editor-dialog form > p[role=alert] { padding:10px 24px; overflow-wrap:anywhere; max-height:20vh; overflow:auto }
+.editor-fields { display:grid; min-width:0; grid-auto-rows:max-content; align-content:start; gap:14px; overflow:auto; padding:6px 24px 20px; font-size:var(--control) }
+.editor-fields label :is(input:not([type=checkbox]),textarea,select) { display:block; margin-top:5px }
+.editor-fields input[type=checkbox] { width:15px; height:15px; vertical-align:-2px }
+.editor-fields small { font-size:var(--secondary); color:var(--sub); line-height:1.6 }
+.editor-fields small[role=alert] { color:var(--red) }
+.editor-fields [data-setting][tabindex="-1"]:focus { outline:2px solid var(--color-ring); outline-offset:2px; border-radius:6px }

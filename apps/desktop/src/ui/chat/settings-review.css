@@ -1,0 +1,16 @@
+.setting-diff { margin:0; container-type:inline-size }
+.setting-diff > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:10px 2px }
+.setting-diff > div + div { border-top:1px solid var(--line) }
+.setting-diff dt { font-weight:550 }
+.setting-diff dt small { font-weight:400; margin-top:1px }
+.setting-diff dd { margin:0; display:flex; align-items:center; gap:8px; color:var(--sub); font-variant-numeric:tabular-nums; max-width:65% }
+.setting-diff dd svg { flex:none; width:14px; height:14px }
+.setting-diff dd bdi { overflow-wrap:anywhere; min-width:0 }
+.setting-diff dd.fallback-notice { max-width:none; flex-basis:100%; line-height:1.5 }
+.setting-diff dd bdi:last-child { padding:3px 8px; border-radius:7px; font-weight:600; color:var(--color-foreground); background:var(--color-muted) }
+@container (max-width:420px) {
+  .setting-diff > div { flex-direction:column; align-items:flex-start }
+  .setting-diff dd { max-width:100% }
+}
+.setting-reason { margin:0 0 10px; overflow-wrap:anywhere; white-space:pre-wrap }
+.setting-reason strong { display:block; color:var(--sub); font-size:var(--secondary); margin-bottom:3px }

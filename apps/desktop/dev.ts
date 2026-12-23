@@ -1,4 +1,3 @@
-import { $ } from "bun";
 import { Database } from "bun:sqlite";
 import { existsSync, lstatSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
@@ -38,5 +37,6 @@ if (import.meta.main) {
     const backup = resetDevelopmentData(homedir());
     if (backup) console.log("Previous development data saved in", backup);
   }
-  await $`electrobun dev`;
+  const { develop } = await import("./dev/watch");
+  await develop();
 }

@@ -58,7 +58,10 @@ package enum PiBundle {
     }
 
     package nonisolated static func resourceURL(_ name: String, resources: ResourceLocator) throws -> URL {
-        guard let url = resources.url(forResource: name, withExtension: nil, subdirectory: "PiExtension") else {
+        let shared = name == "databricks-models.json" || name.hasPrefix("pi-hermes-skills/") || name.hasPrefix("pi-auto-review/")
+            || name == "pi-mcp-events" || name == "pi-mcp-elicitation"
+        let directory = shared ? "pi-shared" : "PiExtension"
+        guard let url = resources.url(forResource: name, withExtension: nil, subdirectory: directory) else {
             throw PiRuntimeError.helperNotBundled
         }
         return url

@@ -1,0 +1,28 @@
+.details.meeting-info { width:min(100%,760px); margin-inline:auto; padding-block:20px; gap:0 }
+.meeting-info .info-shortcuts { gap:8px; margin-bottom:16px }
+.meeting-info .info-shortcuts button { border:0; background:var(--color-muted); padding:8px 12px; border-radius:9px }
+.meeting-info .info-shortcuts button:first-child,.meeting-info .info-shortcuts button[aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
+.meeting-info .info-shortcuts button:hover { background:var(--hover) }
+.meeting-info > section { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:0; padding:18px 0; border-top:1px solid var(--line) }
+.meeting-info .label-heading { flex-wrap:wrap; gap:6px }
+.meeting-info .label-heading h3 { gap:9px; font-size:1rem }
+.meeting-info .label-heading small { font-size:var(--secondary); color:var(--sub); font-weight:500; font-variant-numeric:tabular-nums }
+.meeting-info .label-heading button,.meeting-info .project-membership button,.meeting-info footer button,.participant-fields button.quiet { border:0; align-self:center; gap:5px }
+.meeting-info .label-heading button { color:var(--color-primary); padding:5px 8px }
+.meeting-info > section > p,.meeting-participants ul { margin-left:26px; font-size:var(--control) }
+.meeting-participants p,.meeting-info .project-membership button,.participant-fields button { color:var(--sub) }
+.meeting-participants ul { display:flex; flex-wrap:wrap; gap:8px; user-select:text }
+.meeting-participants li { display:flex; align-items:center; gap:7px; padding:4px 11px 4px 4px; border-radius:20px; background:var(--color-muted); max-width:100%; overflow-wrap:anywhere }
+.meeting-participants li span { display:grid; place-items:center; flex:none; width:1.8em; height:1.8em; border-radius:50%; color:var(--color-primary); background:var(--tint); font-weight:600; font-size:var(--secondary); text-transform:uppercase }
+.participant-fields { display:grid; gap:8px; min-width:0 }
+.participant-fields > div { display:flex; align-items:center; gap:6px }
+.participant-fields input { min-width:0 }
+.participant-fields .add-participant { justify-self:start; color:var(--color-primary) }
+.meeting-info > .info-projects { gap:4px }
+.meeting-info .project-membership { border-radius:8px; padding:2px 0 2px 9px }
+.meeting-info .project-membership label { padding-block:5px; font-size:var(--control) }
+.meeting-info .project-membership:hover { background:var(--hover) }
+.meeting-info footer button { padding:8px 10px; margin-left:-10px; border-radius:8px }
+.meeting-info .restore-meeting { color:var(--color-primary) }
+.meeting-info .trash-meeting,.participant-fields > div button:hover { color:var(--red) }
+.meeting-info .trash-meeting:enabled:hover,.participant-fields > div button:hover { background:color-mix(in srgb,var(--red) 10%,transparent) }

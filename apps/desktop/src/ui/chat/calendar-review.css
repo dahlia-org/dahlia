@@ -1,0 +1,35 @@
+.calendar-starters { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:4px }
+.new-chat .calendar-starters button { border-radius:999px; border:none; padding:6px 10px; background:var(--tint); color:var(--color-primary); font-size:var(--secondary) }
+.new-chat .calendar-starters button:hover { background:var(--hover) }
+.calendar-starters svg { width:14px; height:14px }
+.calendar-route,.calendar-span { display:flex; align-items:center; gap:7px; font-size:var(--secondary) }
+.calendar-route { flex:none; background:var(--tint); padding:7px 10px; border-radius:9px; line-height:1.4 }
+.calendar-route span,.calendar-route svg,.calendar-span strong { flex:none }
+.calendar-route svg { width:14px; height:14px; color:var(--color-primary) }
+.calendar-route bdi { min-width:0; font-weight:600; max-height:4.2em; overflow:auto; user-select:text }
+.calendar-span { justify-content:space-between; flex-wrap:wrap }
+.calendar-span strong { color:var(--color-primary) }
+.calendar-preview { font-variant-numeric:tabular-nums; padding-inline:2px 5px }
+.calendar-preview p,.calendar-preview dt,.calendar-event :is(time,span) { color:var(--sub); font-size:var(--secondary) }
+.calendar-preview p { margin-block:4px 8px; text-wrap:pretty }
+.calendar-preview li { border-top:1px solid var(--line); padding-block:7px; list-style:none }
+.calendar-preview ol,.calendar-preview dl,.calendar-preview dd { margin:0; padding:0 }
+.calendar-event { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1px 10px; align-items:baseline }
+.calendar-event bdi { font-weight:600; white-space:pre-wrap }
+.calendar-event :is(time,small) { grid-column:1/-1 }
+.calendar-preview dl > div { margin-top:9px; border-top:1px solid var(--line); padding-top:7px }
+.calendar-preview dd { white-space:pre-wrap; unicode-bidi:plaintext }
+.calendar-directory { padding:7px 10px; margin-bottom:9px; border-radius:9px; background:var(--color-muted); font-size:var(--secondary) }
+.calendar-directory p { margin-top:0 }
+.calendar-directory > div,.calendar-changes dd { display:flex; align-items:baseline; gap:9px }
+.calendar-directory > div + div { margin-top:4px }
+.calendar-directory span,.calendar-changes span { flex:none; color:var(--sub); font-size:var(--secondary) }
+.calendar-directory span,.calendar-edit .calendar-route bdi + bdi { margin-left:auto }
+.calendar-edit .calendar-route { margin-bottom:10px }
+.calendar-edit .calendar-route bdi + bdi { font-weight:400; color:var(--sub) }
+.calendar-edit p:is(.calendar-occurrence,.calendar-impact) { font-weight:550; color:var(--color-primary); margin:8px 0 }
+.calendar-edit .calendar-changes > div { margin-top:7px; padding-top:6px }
+.calendar-changes dd { font-weight:550 }
+.calendar-changes dd.previous { font-weight:400; color:var(--sub) }
+.calendar-changes span { min-width:3.5em }
+.calendar-changes bdi { min-width:0; unicode-bidi:plaintext }

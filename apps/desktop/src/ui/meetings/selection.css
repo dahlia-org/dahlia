@@ -1,0 +1,44 @@
+.meeting-row { position:relative; display:flex; min-width:0 }
+.meeting-row .row { min-width:0 }
+.meeting-row .meeting-more { position:absolute; right:4px; top:50%; transform:translateY(-50%); opacity:0; pointer-events:none; color:var(--sub); width:26px; height:min(26px,100%) }
+.meeting-row:is(:hover,:focus-within) .meeting-more { opacity:1; pointer-events:auto }
+.meeting-row:has(.meeting-more):is(:hover,:focus-within) small { visibility:hidden }
+.meeting-row:has(.meeting-more) small { min-width:24px; text-align:right }
+.meeting-row:has(.meeting-more:focus-visible) .row { background:var(--hover) }
+.meeting-row .meeting-more:enabled:hover { color:var(--color-foreground); background:var(--surface) }
+.meeting-selection { flex:none; margin: auto 0 12px; padding:6px 8px 8px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 6px #14132908; font-size:var(--secondary) }
+.meeting-selection > div { display:flex; align-items:center; justify-content:space-between; gap:4px }
+.meeting-selection label { display:flex; align-items:center; gap:8px; padding:6px; cursor:pointer; font-weight:600; font-variant-numeric:tabular-nums }
+.meeting-selection button { color:var(--sub) }
+.meeting-selection > div + div { padding-top:5px; margin-top:4px; border-top:1px solid var(--line); flex-wrap:wrap }
+.meeting-selection button:not(.icon) { flex:auto; min-height:30px; gap:5px; padding-inline:3px; color:var(--color-primary) }
+.meeting-selection .to-trash:enabled:hover { color:var(--red); background:color-mix(in srgb,var(--red) 10%,transparent) }
+aside:has(.meeting-selection) .filters { max-height:36vh }
+dialog.meeting-review[open] { display:flex; flex-direction:column; gap:15px; width:min(548px,94vw); font-size:var(--control); padding:20px }
+.meeting-review h2 { display:flex; align-items:baseline; flex-wrap:wrap; column-gap:12px }
+.meeting-review h2 span { color:var(--sub); font-size:var(--secondary); font-weight:500 }
+.review-modes,.review-fields,.review-buttons { display:flex; flex-wrap:wrap; gap:6px }
+.review-modes { padding:3px; gap:2px; border-radius:10px; background:var(--color-muted) }
+.review-modes button { flex:auto; padding:7px 8px; gap:5px; color:var(--sub); font-size:var(--secondary) }
+.review-modes button[aria-pressed=true] { background:var(--surface); color:var(--color-foreground); box-shadow:0 1px 3px #14132918; font-weight:600 }
+.review-modes button[aria-pressed=true] svg { color:var(--color-primary) }
+.review-fields select { border:1px solid var(--line); border-radius:8px; flex:1 1 190px; padding:7px 8px; min-width:0; text-overflow:ellipsis; background:var(--surface) }
+.review-fields select:hover { border-color:var(--color-ring) }
+.review-rows { min-height:68px; max-height:36vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:color-mix(in srgb,var(--color-muted) 52%,transparent) }
+.review-rows:focus-visible { outline:2px solid var(--color-ring) }
+.review-rows li { padding:10px 12px }
+.review-rows li + li { border-top:1px solid var(--line) }
+.review-rows li > div { display:flex; align-items:center; gap:6px; font-weight:550 }
+.review-rows svg { color:var(--color-primary); width:14px; height:14px }
+.review-rows li .review-membership,.review-rows li small,.review-rows time { font-size:var(--secondary); font-weight:400; color:var(--sub) }
+.review-rows time { margin-left:auto; flex:none }
+.review-rows .review-membership { margin-top:4px; overflow-wrap:anywhere }
+.review-membership svg + bdi { color:var(--color-primary); font-weight:550 }
+.meeting-review .review-images { color:var(--color-foreground); padding:10px 12px; border-radius:8px; background:var(--tint) }
+.meeting-review [role=alert] { color:var(--red); padding:0 }
+.review-buttons { justify-content:flex-end; gap:10px }
+.review-buttons button { min-width:88px; padding:7px 14px; border:1px solid var(--line) }
+.review-buttons :is(.commit,.destructive) { background:var(--color-primary); color:var(--color-primary-foreground); border-color:transparent }
+.review-buttons .destructive { background:light-dark(#bd2c43,#ae233b); color:white }
+.review-buttons :is(.commit,.destructive):enabled:hover { background:var(--color-primary); filter:brightness(.92) }
+.review-buttons .destructive:enabled:hover { background:light-dark(#bd2c43,#ae233b) }

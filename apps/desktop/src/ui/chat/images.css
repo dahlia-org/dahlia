@@ -1,0 +1,20 @@
+.chat form.composer[data-dragging=true] { background:var(--tint); border-color:var(--color-primary); border-style:dashed }
+.chat .sent-images svg { width:16px; height:16px }
+.chat .sent-images { margin-top:8px; padding:5px 8px; font-size:var(--secondary); color:var(--color-primary); background:var(--surface) }
+.chat-attachments { order:-2; min-width:0; width:100%; display:grid; gap:5px; overflow-wrap:anywhere }
+.chat-attachments > div { display:flex; gap:10px; padding:6px; overflow:auto; overscroll-behavior:contain }
+.chat-attachments > div > span { position:relative; flex:none }
+.composer .chat-attachments span > button:first-child:not(.quiet) { padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:zoom-in }
+.chat-attachments img { display:block; width:62px; height:62px; object-fit:cover }
+.chat-attachments button:hover img { opacity:.75 }
+.composer .chat-attachments span > button + button { position:absolute; top:-5px; right:-6px; padding:3px; border-radius:50%; box-shadow:0 2px 6px #14132925; background:var(--surface) }
+.chat-attachments span > button + button:hover { color:var(--red) }
+.chat-attachments svg { width:13px; height:13px }
+.chat-attachments small { font-size:inherit; padding-inline:5px }
+.chat-image-preview { margin:auto; border:none; border-radius:16px; padding:0; color:var(--color-foreground); background:var(--surface); box-shadow:0 18px 64px #14132933 }
+.chat-image-preview::backdrop { background:#11101b88 }
+.chat-image-preview > div { padding:10px 14px 14px; min-width:min(300px,88vw) }
+.chat-image-preview header { display:flex; align-items:center; gap:8px; margin-bottom:9px; font-size:var(--control) }
+.chat-image-preview header span { margin-right:auto; font-size:var(--secondary); color:var(--sub); font-variant-numeric:tabular-nums }
+.chat-image-preview header button { align-self:center; padding:6px }
+.chat-image-preview img { display:block; margin:auto; max-width:86vw; max-height:74vh; object-fit:contain; border-radius:8px }

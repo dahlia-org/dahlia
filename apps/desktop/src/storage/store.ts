@@ -1,64 +1,161 @@
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { LineCursor, LinePage, Meeting, MeetingEdit, MeetingPage, Recording, Revision, Shot, Utterance } from "../contract/api";
-import { segmentFiles } from "./segments";
-import { appendRevision, migrate } from "./schema";
+import type { MeetingEdit, MeetingPage, NoteCopy, PendingMeetingEdit } from "../contract/library";
+import type { Occurrence } from "../contract/calendar";
+import { linePageCharacters } from "../contract/media";
+import type { Crop, LineCursor, LineHit, LinePage, ShotRevision, Utterance } from "../contract/media";
+import { migrate } from "./schema";
+import { Library } from "./library";
+import { SearchBenchmark } from "./search-benchmark";
+import { SearchIndex } from "./search-index";
+import { Documents } from "./documents";
+import { SummaryDocuments } from "./summary-documents";
+import { SummaryExports } from "./summary-exports";
+import { AssistantStore } from "./assistant";
+import { PreferenceStore } from "./preferences";
+import { ChatPlugins } from "./chat-plugins";
+import { TaskStore } from "./tasks";
+import { DelegationStore } from "./delegations";
+import { ThreadRuns } from "./thread-runs";
+import { LocalBackups } from "./backups";
+import { RecordingStore } from "./recordings";
+import { LiveTranscript } from "./live-transcript";
+import { TranscriptFeed } from "./transcript-feed";
+import { PublishedMedia } from "./published-media";
+import { ImageJobs } from "./image-jobs";
+import { ImageAnalysis, meetingShots } from "./image-analysis";
+import { meetingId, restoreNoteCopy, verifyNote } from "./notes";
 
 export const databaseName = "dahlia-electrobun.sqlite";
 
 export class Store {
   private db: Database;
-  private workspace: string;
+  private closed = false;
+  readonly workspace: string;
+  readonly library: Library;
+  readonly searchBenchmark: SearchBenchmark;
+  readonly searchIndex: SearchIndex;
+  readonly documents: Documents;
+  readonly summaryDocuments: SummaryDocuments;
+  readonly summaryExports: SummaryExports;
+  readonly assistant: AssistantStore;
+  readonly preferences: PreferenceStore;
+  readonly plugins: ChatPlugins;
+  readonly tasks: TaskStore;
+  readonly delegations:DelegationStore;
+  readonly threadRuns:ThreadRuns;
+  readonly backups: LocalBackups;
+  readonly recordings: RecordingStore;
+  readonly live: LiveTranscript;
+  readonly feed: TranscriptFeed;
+  readonly published: PublishedMedia;
+  readonly imageJobs: ImageJobs;
+  readonly imageAnalysis: ImageAnalysis;
 
-  constructor(private root: string) {
+  constructor(private root: string,connectionId?:string) {
     mkdirSync(root, { recursive: true, mode: 0o700 });
     this.db = new Database(join(root, databaseName));
     try {
-      this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA foreign_keys = ON; BEGIN EXCLUSIVE; COMMIT;");
+      this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;");
+      this.db.run("BEGIN EXCLUSIVE");
+      this.db.run("COMMIT");
       migrate(this.db, root);
+      this.live = new LiveTranscript(this.db);
       this.workspace = this.db.query<{id: string}, []>("SELECT id FROM workspaces WHERE personal = 1").get()!.id;
-      const pending = this.db.query<{id:string}, []>(`SELECT id FROM recordings WHERE status='recording'
-        OR (status='legacy' AND NOT EXISTS(SELECT 1 FROM audio_segments WHERE recording=recordings.id))`).all();
-      for (const { id } of pending) this.finish(id, "interrupted");
+      this.feed = new TranscriptFeed(this.db,this.workspace,root);
+      this.backups = new LocalBackups(this.db,root,this.workspace);
+      this.searchIndex = new SearchIndex(this.db, () => this.backups.snapshotInProgress);
+      this.published = new PublishedMedia(this.db, this.workspace, this.searchIndex);
+      this.library = new Library(this.db, this.workspace, this.searchIndex);
+      this.searchBenchmark = new SearchBenchmark(this.db, this.workspace, this.searchIndex);
+      this.documents = new Documents(this.db, this.workspace);
+      this.summaryDocuments = new SummaryDocuments(this.db, this.workspace, this.documents);
+      this.summaryExports = new SummaryExports(this.db, this.workspace);
+      this.preferences = new PreferenceStore(this.db, this.workspace);
+      this.plugins = new ChatPlugins(this.db);
+      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision());
+      this.preferences.checkImageConnection(connectionId);
+      this.imageJobs = new ImageJobs(this.db,this.workspace);
+      this.imageAnalysis = new ImageAnalysis(this.db,this.imageJobs);
+      this.imageJobs.recover();
+      this.tasks = new TaskStore(this.db, this.workspace, this.assistant, this.preferences);
+      this.delegations = new DelegationStore(this.db,this.workspace);
+      this.threadRuns = new ThreadRuns(this.db,this.assistant);
+      this.threadRuns.recover(this.preferences.read().continueAfterRestart ? connectionId : undefined);
+      this.recordings = new RecordingStore(this.db,root,this.workspace,this.live,this.tasks.recordings);
     } catch (error) {
       this.db.close();
       throw error;
     }
   }
 
-  close() { this.db.close(); }
-
-  materialize(page: MeetingPage) {
-    this.db.run(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
-      ON CONFLICT(id) DO NOTHING`, [page.id, this.workspace, page.title.trim() || "新しいミーティング", page.created, page.note]);
+  close() {
+    if (this.closed) return;
+    this.searchIndex.close();
+    try {
+      this.db.run("PRAGMA locking_mode = NORMAL");
+      this.db.run("SELECT 1 FROM sqlite_schema LIMIT 1");
+    } finally {
+      this.db.close();
+      this.closed = true;
+    }
   }
 
-  edit({id,title,note}: MeetingEdit, draft?: MeetingPage) {
-    if (typeof title !== "string" || typeof note !== "string") {
-      throw new Error("タイトルまたはメモを確認してください。");
-    }
-    const unchanged = title.length > 120 && this.db.query(
-      "SELECT 1 FROM meetings WHERE id=? AND workspace=? AND title=?",
-    ).get(id, this.workspace, title);
-    if (title.length > 120 && !unchanged) {
-      throw new Error("タイトルまたはメモを確認してください。");
-    }
-    if (draft && !title.trim() && !note.trim()) return;
+  materialize(page: MeetingPage) {
     this.db.transaction(() => {
-      if (draft) this.materialize(draft);
-      this.requireMeeting(id);
-      this.db.run("UPDATE meetings SET title=?, note=? WHERE id=?", [unchanged ? title : title.trim() || "新しいミーティング", note, id]);
+      const inserted = this.db.run(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
+        ON CONFLICT(id) DO NOTHING`, [page.id, this.workspace, page.title.trim() || "新しいミーティング", page.created, page.note]);
+      if (inserted.changes && typeof page.initialProject === "string") {
+        this.db.run("INSERT INTO meeting_projects(meeting,project) SELECT ?,id FROM projects WHERE workspace=? AND id=?",
+          [page.id, this.workspace, page.initialProject]);
+      }
     })();
   }
 
-  recover(workspace: string, page: MeetingPage) {
+  edit({id,title,note,checkpoint,only}: MeetingEdit, draft?: MeetingPage) {
+    if (typeof title !== "string" || typeof note !== "string" || (only !== undefined && only !== "note" && only !== "title")) {
+      throw new Error("タイトルまたはメモを確認してください。");
+    }
+    const unchanged = only !== "note" && title.length > 120 && this.db.query(
+      "SELECT 1 FROM meetings WHERE id=? AND workspace=? AND title=?",
+    ).get(id, this.workspace, title);
+    if (only !== "note" && title.length > 120 && !unchanged) {
+      throw new Error("タイトルまたはメモを確認してください。");
+    }
+    if (draft && !title.trim() && !note.trim()) return;
+    if (only !== "title" && checkpoint!==undefined) verifyNote(checkpoint,note);
+    this.db.transaction(() => {
+      if (draft) this.materialize(draft);
+      this.requireMeeting(id);
+      const name = unchanged ? title : title.trim() || "新しいミーティング";
+      if (only === "title") {
+        this.db.run("UPDATE meetings SET title=? WHERE id=?", [name, id]);
+        return;
+      }
+      if (checkpoint!==undefined) {
+        this.db.run(`INSERT INTO meeting_notes(meeting,checkpoint) VALUES(?,?)
+          ON CONFLICT(meeting) DO UPDATE SET checkpoint=excluded.checkpoint`,[id,checkpoint]);
+      } else if (this.db.query(`SELECT 1 FROM meetings JOIN meeting_notes ON meeting=id WHERE id=? AND note<>?`).get(id,note)) {
+        throw new Error("書式付きメモを再読み込みしてください。");
+      }
+      if (only === "note") this.db.run("UPDATE meetings SET note=? WHERE id=?", [note, id]);
+      else this.db.run("UPDATE meetings SET title=?, note=? WHERE id=?", [name, note, id]);
+    })();
+  }
+
+  recover(workspace: string, page: PendingMeetingEdit) {
     if (workspace !== this.workspace) throw new Error("保存先が異なります。");
+    if (!page || typeof page.id !== "string" || !page.id) throw new Error("未保存の会議を復元できません。");
     if (this.details(page.id).meeting) return this.edit(page);
-    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(page.id) || !Number.isSafeInteger(page.created)) {
+    if (!meetingId.test(page.id) || !Number.isSafeInteger(page.created)) {
       throw new Error("未保存の会議を復元できません。");
     }
-    this.edit(page, page);
+    this.edit({...page, only:undefined}, page);
+  }
+
+  restoreNoteCopy(request: NoteCopy) {
+    return restoreNoteCopy(this.db, this.workspace, request);
   }
 
   requireMeeting(id: string) {
@@ -67,128 +164,51 @@ export class Store {
     }
   }
 
-  details(id?: string) {
-    const list = this.db.query<Meeting, [string]>(
-      "SELECT id, title, created FROM meetings WHERE workspace = ? ORDER BY created DESC, rowid DESC",
-    ).all(this.workspace);
-    const selected = id === undefined ? list[0] : list.find(item => item.id === id);
-    const meeting = selected ? this.db.query<MeetingPage, [string]>(
-      "SELECT id,title,created,note FROM meetings WHERE id=?",
-    ).get(selected.id) : null;
-    const recordings: Recording[] = [];
-    if (meeting) {
-      const rows = this.db.query<{id:string; created:number; status:string}, [string]>(
-        "SELECT id, coalesce(started,created) AS created, status FROM recordings WHERE meeting = ? ORDER BY created, rowid",
-      ).all(meeting.id);
-      for (const row of rows) {
-        const revisions = this.db.query<Revision, [string]>(`
-          SELECT r.id,r.created FROM transcript_revisions r JOIN transcripts t ON t.id=r.transcript
-          WHERE t.recording=? ORDER BY (r.id=t.current_revision) DESC,r.rowid DESC`).all(row.id);
-        const audio = this.audioStatus(row.id);
-        if (audio.audio || revisions.length || row.status === "recording") {
-          recordings.push({id:row.id, created:row.created, interrupted:row.status === "interrupted", ...audio, revisions});
-        }
-      }
-    }
-    const shots = meeting ? this.db.query<Shot, [string]>(
-      "SELECT id, created, recording, offset_ms AS offsetMs FROM screenshots WHERE meeting = ? ORDER BY created DESC, rowid DESC",
-    ).all(meeting.id) : [];
-    return { workspace:this.workspace, list, meeting, recordings, shots };
+  meetingTitle(id: string) {
+    return this.db.query<{title: string}, [string, string]>("SELECT title FROM meetings WHERE id=? AND workspace=?").get(id, this.workspace)?.title;
   }
 
-  begin(id: string, draft?: MeetingPage) {
+  details(id?: string) {
+    const selected = id ?? this.library.search({}).items[0]?.id;
+    const meeting = selected ? this.db.query<MeetingPage, [string,string]>(
+      "SELECT id,title,created,note FROM meetings WHERE id=? AND workspace=?",
+    ).get(selected, this.workspace) : null;
+    if (meeting) {
+      const rich = this.db.query<{checkpoint:string},[string]>("SELECT checkpoint FROM meeting_notes WHERE meeting=?").get(meeting.id);
+      if (rich) meeting.checkpoint = rich.checkpoint;
+    }
+    const recordings = meeting ? this.recordings.forMeeting(meeting.id) : [];
+    const shots = meeting ? this.shots(meeting.id) : [];
+    return { workspace:this.workspace, meeting, recordings, shots,
+      metadata: meeting ? this.library.metadata(meeting.id) : undefined };
+  }
+
+  shots(id:string) {
+    this.requireMeeting(id);
+    return meetingShots(this.db,id);
+  }
+
+  beginRecording(id: string, draft?: MeetingPage, source: "both" | "mic" | "system" = "both", occurrence?: Occurrence) {
     if (!draft) this.requireMeeting(id);
     const recording = crypto.randomUUID();
-    mkdirSync(join(this.root, recording));
+    const directory = join(this.root, recording);
     this.db.transaction(() => {
       if (draft) this.materialize(draft);
-      this.db.run("INSERT INTO recordings(id,meeting,created,status) VALUES (?,?,?,'recording')", [recording,id,Date.now()]);
+      this.db.run("INSERT INTO recordings(id,meeting,created,status,source) VALUES (?,?,?,'recording',?)", [recording,id,Date.now(),source]);
+      if (occurrence) this.library.reserve(occurrence, false);
+      mkdirSync(directory, {mode:0o700});
     })();
-    return recording;
+    return {recording, directory};
   }
 
-  started(recording: string, time: number) {
-    this.db.run("UPDATE recordings SET started=? WHERE id=?", [time, recording]);
-  }
-
-  stopped(recording: string, time: number) {
-    this.db.run("UPDATE recordings SET ended=? WHERE id=? AND status='recording' AND ended IS NULL", [time,recording]);
-  }
-
-  private nativeEnd(recording: string) {
-    const file = join(this.root,recording,"capture.end");
-    if (!existsSync(file)) return null;
-    const time = Number(readFileSync(file,"utf8"));
-    return Number.isSafeInteger(time) && time > 0 ? time : null;
-  }
-
-  finish(recording: string, status: "finished" | "interrupted") {
-    const dir = join(this.root, recording);
-    const {files,stems} = segmentFiles(dir);
-    const segments = Array.from(stems, stem => {
-      const [source, number] = stem.split("-");
-      const start = stem + ".start";
-      const seconds = files.has(start) ? Number(readFileSync(join(dir,start), "utf8")) : NaN;
-      return {filename:stem+".caf", source:source!, ordinal:Number(number ?? 0), seconds};
-    });
-    const origin = Math.min(...segments.map(s => s.seconds).filter(Number.isFinite));
-    this.db.transaction(() => {
-      for (const s of segments) {
-        this.db.run("INSERT INTO audio_segments VALUES (?,?,?,?,?,?)", [
-          crypto.randomUUID(), recording, s.source, s.ordinal, s.filename,
-          Number.isFinite(s.seconds) ? Math.round((s.seconds - origin) * 1000) : null,
-        ]);
-      }
-      const end = this.nativeEnd(recording) ?? (status === "finished" ? Date.now() : null);
-      if (end !== null) {
-        this.db.run("UPDATE recordings SET ended=? WHERE id=? AND (ended IS NULL OR ended>?)", [end,recording,end]);
-      }
-      this.db.run("UPDATE recordings SET status=? WHERE id=? AND status='recording'", [status, recording]);
-      // Capture may finish between the screenshot query and the helper publishing its cutoff.
-      this.db.run(`UPDATE screenshots SET recording=NULL, offset_ms=NULL WHERE recording=?
-        AND created >= (SELECT ended FROM recordings WHERE id=?)`, [recording,recording]);
-    })();
-  }
-
-  private audioStatus(recording: string) {
-    const dir = join(this.root, recording);
-    const segments = this.db.query<{filename:string; source:string; ordinal:number}, [string]>(
-      "SELECT filename, source, ordinal FROM audio_segments WHERE recording=? ORDER BY source,ordinal",
-    ).all(recording);
-    if (!segments.length) return { audio:false };
-    const {files,stems} = segmentFiles(dir);
-    const missingTrack = !segments.some(s => s.source === "system") ? "Mac" :
-      !segments.some(s => s.source === "mic") ? "マイク" : undefined;
-    let audioProblem: string | undefined;
-    const gap = segments.some((segment,i) => {
-      const prior = segments[i-1];
-      return segment.ordinal !== (prior?.source === segment.source ? prior.ordinal + 1 : 0);
-    });
-    if (gap || stems.size !== segments.length || segments.some(s => !files.has(s.filename))) {
-      audioProblem = "録音ファイルの一部が見つからないため、文字起こしを更新できません。";
-    } else if (segments.some(s => !files.has(s.filename.replace(/\.caf$/, ".start")))) {
-      audioProblem = "録音開始時刻のファイルがないため、文字起こしを更新できません。";
-    }
-    return { audio:true, missingTrack, audioProblem };
-  }
-
-  directory(id: string, recording: string) {
+  locateLine(id:string, query:string) {
     this.requireMeeting(id);
-    if (!this.db.query("SELECT id FROM recordings WHERE meeting = ? AND id = ?").get(id, recording)) {
-      throw new Error("録音が見つかりません。");
-    }
-    const dir = join(this.root, recording);
-    const { audioProblem } = this.audioStatus(recording);
-    if (audioProblem) throw new Error(audioProblem);
-    return dir;
-  }
-
-  save(recording: string, lines: Utterance[]) {
-    this.db.transaction(() => {
-      const { audioProblem } = this.audioStatus(recording);
-      if (audioProblem) throw new Error(audioProblem);
-      appendRevision(this.db, recording, lines, Date.now());
-    })();
+    if (typeof query !== "string" || !query.trim() || query.length>256) throw new Error("検索条件を確認してください。");
+    return this.db.query<LineHit,[string,string]>(`
+      SELECT r.id AS recording,t.current_revision AS revision,s.ordinal,instr(lower(s.text),lower(?1))-1 AS offset
+      FROM recordings r JOIN transcripts t ON t.recording=r.id JOIN transcript_segments s ON s.revision=t.current_revision
+      WHERE r.meeting=?2 AND instr(lower(s.text),lower(?1))
+      ORDER BY coalesce(r.started,r.created) DESC,r.rowid DESC,s.ordinal LIMIT 1`).get(query.trim(),id);
   }
 
   lines(id: string, revision: string, cursor: LineCursor = {ordinal:0, offset:0}): LinePage {
@@ -198,7 +218,7 @@ export class Store {
       throw new Error("文字起こしの表示位置が不正です。");
     }
     // Legacy transcripts can occupy a single segment. Bound both rows and text.
-    const limit = 100, chars = 4096;
+    const limit = 100, chars = linePageCharacters;
     type Row = Utterance & { ordinal: number; size: number };
     const rows = this.db.query<Row, [number,number,number,string,string,number,number]>(`
       SELECT s.ordinal,s.source,s.start_ms AS startMs,s.end_ms AS endMs,length(s.text) AS size,
@@ -217,26 +237,72 @@ export class Store {
     return {lines};
   }
 
-  addShot(id: string, jpeg: Uint8Array, created: number, draft?: MeetingPage) {
-    const candidate = this.db.query<{id:string;started:number},[string,number,number]>(`
-      SELECT id,started FROM recordings WHERE meeting=? AND started<=?
-        AND ((status='recording' AND ended IS NULL) OR ended>?) ORDER BY started DESC LIMIT 1`).get(id,created,created);
-    const end = candidate && this.nativeEnd(candidate.id);
-    const session = end != null && created >= end ? null : candidate;
-    this.db.transaction(() => {
-      if (draft) this.materialize(draft);
-      this.db.run("INSERT INTO screenshots VALUES (?, ?, ?, ?, ?, ?)", [
-        crypto.randomUUID(), id, created, jpeg, session?.id ?? null, session ? created - session.started : null,
-      ]);
+  saveCapture(id:string,frame:{jpeg:Uint8Array;created:number;edit?:{crop:Crop;jpeg:Uint8Array}},connection?:string,draft?:MeetingPage) {
+    return this.db.transaction(()=>{
+      const shot=this.addShot(id,frame.jpeg,frame.created,draft,frame.edit);
+      this.imageJobs.enqueue(shot,this.preferences.read(),connection);
+      return shot;
     })();
   }
 
-  image(id: string, shot: string) {
+  addShot(id: string, jpeg: Uint8Array, created: number, draft?: MeetingPage, edit?:{crop:Crop;jpeg:Uint8Array}) {
+    const candidate = this.db.query<{id:string;started:number},[string,number,number]>(`
+      SELECT id,started FROM recordings WHERE meeting=? AND started<=?
+        AND ((status='recording' AND ended IS NULL) OR ended>?) ORDER BY started DESC LIMIT 1`).get(id,created,created);
+    const end = candidate && this.recordings.nativeEnd(candidate.id);
+    const session = end != null && created >= end ? null : candidate;
+    const shot = crypto.randomUUID();
+    this.db.transaction(() => {
+      if (draft) this.materialize(draft);
+      this.db.run("INSERT INTO screenshots VALUES (?, ?, ?, ?, ?, ?)", [
+        shot, id, created, jpeg, session?.id ?? null, session ? created - session.started : null,
+      ]);
+      if (edit) {
+        if (!edit.jpeg.length) throw new Error("切り抜きに失敗しました。");
+        this.db.run("INSERT INTO shot_edits VALUES (?,0,?,?,'')",[shot,JSON.stringify(edit.crop),edit.jpeg]);
+      }
+    })();
+    return shot;
+  }
+
+  requireImageVersion({id,shot,version}:ShotRevision) {
     this.requireMeeting(id);
-    const row = this.db.query<{jpeg: Uint8Array}, [string, string]>(
-      "SELECT jpeg FROM screenshots WHERE meeting = ? AND id = ?",
-    ).get(id, shot);
+    const row=this.db.query<{version:number},[string,string]>(`SELECT coalesce(e.version,0) version
+      FROM screenshots s LEFT JOIN shot_edits e ON e.shot=s.id WHERE s.meeting=? AND s.id=?`).get(id,shot);
     if (!row) throw new Error("画像が見つかりません。");
-    return "data:image/jpeg;base64," + Buffer.from(row.jpeg).toString("base64");
+    if (row.version!==version) throw new Error("画像が変更されました。開き直してください。");
+  }
+
+  imageBytes(id: string, shot: string, original=false) {
+    this.requireMeeting(id);
+    const row = this.db.query<{jpeg: Uint8Array}, [number,string,string]>(
+      `SELECT CASE WHEN ? THEN s.jpeg ELSE coalesce(e.jpeg,s.jpeg) END jpeg FROM screenshots s
+        LEFT JOIN shot_edits e ON e.shot=s.id WHERE s.meeting=? AND s.id=?`,
+    ).get(Number(original),id,shot);
+    if (!row) throw new Error("画像が見つかりません。");
+    return row.jpeg;
+  }
+
+  image(id:string,shot:string,original=false) {
+    return "data:image/jpeg;base64," + Buffer.from(this.imageBytes(id,shot,original)).toString("base64");
+  }
+
+  imageText(id:string,shot:string) {
+    this.requireMeeting(id);
+    return this.db.query<{text:string},[string,string]>(`SELECT e.recognized_text text FROM shot_edits e JOIN screenshots s ON s.id=e.shot
+      WHERE s.meeting=? AND e.shot=?`).get(id,shot)?.text ?? "";
+  }
+
+  editImage(id:string,shot:string,version:number,crop:Crop|null,jpeg:Uint8Array|null,text:string) {
+    this.db.transaction(()=>{
+      this.requireMeeting(id);
+      const recognized=this.imageAnalysis.edited(shot,crop,text);
+      const region=crop ? JSON.stringify(crop) : null;
+      if (Boolean(crop)!==Boolean(jpeg?.length) || !this.db.run(`INSERT INTO shot_edits
+        SELECT s.id,?,?,?,? FROM screenshots s LEFT JOIN shot_edits e ON e.shot=s.id
+        WHERE s.meeting=? AND s.id=? AND coalesce(e.version,0)=?
+        ON CONFLICT(shot) DO UPDATE SET version=excluded.version,crop=excluded.crop,jpeg=excluded.jpeg,recognized_text=excluded.recognized_text`,
+        [version+1,region,jpeg,recognized,id,shot,version]).changes) throw new Error("画像が変更されました。開き直してください。");
+    })();
   }
 }

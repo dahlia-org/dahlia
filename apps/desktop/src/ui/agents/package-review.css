@@ -1,0 +1,23 @@
+.package-identity,.package-path,.package-policy summary,.package-actions { display:flex; align-items:center; gap:10px }
+.package-identity { align-items:flex-start; gap:14px; overflow-wrap:anywhere }
+.package-identity .agent-avatar { --avatar-size:44px }
+.package-identity b { font-size:1.1rem; letter-spacing:-.015em; margin-right:8px }
+.package-identity p { line-height:1.55; color:var(--sub); margin-top:3px }
+.package-tabs { justify-self:start }
+.package-preview,.package-commands { min-width:0; display:grid; gap:8px }
+.package-preview pre,.package-commands code { padding:14px; border-radius:10px; background:var(--color-muted); user-select:text; white-space:pre-wrap; line-height:1.6; overflow-wrap:anywhere; font-size:var(--secondary) }
+.package-preview pre { height:min(42dvh,390px); overflow:auto; tab-size:2 }
+.package-path { gap:4px; min-width:0 }
+.package-path :is(svg,button) { flex:none }
+.package-path select { min-width:0; flex:1; text-overflow:ellipsis }
+.package-commands code { max-height:8em; overflow:auto }
+.package-policy { min-width:0; overflow-wrap:anywhere; border-block:1px solid var(--line); padding-block:6px }
+.package-policy summary { cursor:pointer; font-weight:550; padding:6px 4px; border-radius:6px }
+.package-policy summary::after { content:"›"; margin-left:auto; color:var(--sub); font-size:1.25rem; line-height:1 }
+.package-policy[open] summary::after { transform:rotate(90deg) }
+.package-policy summary:hover { background:var(--color-muted) }
+.package-policy dl { display:grid; grid-template-columns:auto 1fr; gap:5px 16px; padding:10px 4px; font-size:var(--secondary) }
+.package-policy dt { color:var(--sub) }
+.package-policy dd { user-select:text }
+.package-actions { justify-content:space-between; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px }
+.editor-fields:has(.package-identity) { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }

@@ -1,0 +1,76 @@
+import type { Database } from "bun:sqlite";
+import type { Thinking } from "../contract/provider";
+import type { InboxCounts, InboxPage, InboxQuery, InboxTask, Task } from "../contract/tasks";
+import { readSchedule, type ScheduleRow } from "./schedule-row";
+import { relatedTasks } from "./signal-tasks";
+import { taskWaitFields } from "./task-wait-fields";
+import type { WorkerQueue } from "./worker-queue";
+
+const unread = "t.seen=0 AND t.status IN ('completed','failed','cancelled')";
+const pageSize = 50;
+
+type InboxRow = Task & {provider:string|null; model:string|null; thinking:Thinking|null; calendarNote:string|null; hasCalendarPage:number; hasIntakeLink:number; hasQueued:number};
+
+function inboxTask({provider,model,thinking,hasQueued,...task}:InboxRow,queue:WorkerQueue):InboxTask {
+  const item:InboxTask = {...task,seen:!!task.seen,waiting:!!task.waiting,hasCalendarPage:!!task.hasCalendarPage,hasIntakeLink:!!task.hasIntakeLink};
+  if (hasQueued) item.queued=queue.list(task.agent,task.id);
+  if (model!==null && provider!==null) {
+    item.executionModel = model && provider ? {provider,model,thinking:thinking ?? undefined} : null;
+  }
+  return item;
+}
+
+export function inboxCounts(db: Database, workspace: string): InboxCounts {
+  const rows = db.query<{agent: string; count: number}, [string]>(`SELECT agent,count(*) AS count FROM (
+    SELECT t.agent FROM tasks t JOIN agents a ON a.id=t.agent WHERE a.workspace=?1 AND ${unread}
+    UNION ALL SELECT item.agent FROM agent_items item JOIN agents a ON a.id=item.agent WHERE a.workspace=?1 AND item.status='open'
+  ) GROUP BY agent`).all(workspace);
+  return {total: rows.reduce((total, row) => total + row.count, 0), byAgent: Object.fromEntries(rows.map(row => [row.agent, row.count]))};
+}
+
+export function taskInbox(db: Database, workspace: string, {agent, before, task, filter = "all"}: InboxQuery, queue:WorkerQueue): Omit<InboxPage,"reminders"|"pendingRecordings"> {
+  const where = ["a.workspace=?"];
+  const params: (string | number)[] = [workspace];
+  if (agent !== undefined) {
+    where.push("t.agent=?");
+    params.push(agent);
+  }
+  if (task!==undefined) {
+    if (!agent || !task) throw new Error("Invalid task target");
+    where.push("t.id=?");
+    params.push(task);
+  }
+  if (filter === "unread") where.push(unread);
+  else if (filter === "active") where.push("(t.status IN ('pending','running') OR EXISTS(SELECT 1 FROM worker_queue q WHERE q.task=t.id))");
+  else if (filter === "resolved") where.push("t.resolution IS NOT NULL");
+  else if (filter !== "all") throw new Error("Invalid inbox filter");
+  if (before) {
+    where.push(`(t.created,t.rowid)<(SELECT prev.created,prev.rowid FROM tasks prev
+      JOIN agents owner ON owner.id=prev.agent WHERE owner.workspace=? AND prev.id=?)`);
+    params.push(workspace, before);
+  }
+  const tasks = db.query<InboxRow, (string | number)[]>(`SELECT t.*, m.provider,m.model,m.thinking,
+      EXISTS(SELECT 1 FROM worker_queue q WHERE q.task=t.id) AS hasQueued,
+      c.note AS calendarNote, c.calendarPage IS NOT NULL AS hasCalendarPage,
+      EXISTS(SELECT 1 FROM intake_items item WHERE item.task=t.id AND item.url IS NOT NULL) AS hasIntakeLink,
+      ${taskWaitFields},
+      CASE WHEN t.status='completed' THEN (SELECT substr(body,1,501) FROM messages
+        WHERE task=t.id AND role='assistant' ORDER BY rowid DESC LIMIT 1) END AS preview
+    FROM tasks t JOIN agents a ON a.id=t.agent LEFT JOIN task_models m ON m.task=t.id
+    LEFT JOIN calendar_signals c ON c.task=t.id
+    WHERE ${where.join(" AND ")}
+    ORDER BY t.created DESC,t.rowid DESC LIMIT ?`).all(...params, pageSize + 1);
+  const schedules = agent && !before && !task ? db.query<ScheduleRow, [string, string]>(`SELECT s.* FROM schedules s
+    JOIN agents a ON a.id=s.agent WHERE a.workspace=? AND s.agent=? ORDER BY s.rowid`).all(workspace, agent) : [];
+  const page=tasks.slice(0,pageSize).map(row=>inboxTask(row,queue));
+  const suggestions=page.filter(item=>item.status==="completed" && item.notice==="suggestion" && !item.resolution);
+  const related=relatedTasks(db,workspace,agent,suggestions.map(item=>item.id));
+  for (const item of suggestions) {
+    if (related?.[item.id]) item.related=related[item.id];
+  }
+  return {
+    tasks: page,
+    next: tasks.length > pageSize ? tasks[pageSize - 1]!.id : undefined,
+    schedules: schedules.map(readSchedule),
+  };
+}

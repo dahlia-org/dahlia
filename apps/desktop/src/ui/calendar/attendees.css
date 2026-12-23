@@ -1,0 +1,12 @@
+.linked-attendees { min-width:0 }
+.details .linked-attendees > button { border:0; margin-left:-6px; padding:5px 6px; color:var(--sub) }
+.linked-attendees > button:where(:hover,[aria-expanded=true]) { color:var(--color-primary) }
+.linked-attendees > button svg:last-child { width:13px; height:13px }
+.linked-attendees > button[aria-expanded=true] svg:last-child { transform:rotate(90deg) }
+.invitee-list { display:grid; gap:7px; padding:4px 0 10px 23px; font-size:var(--control); min-width:0 }
+.invitee-list :is(small,p) { font-size:var(--secondary); color:var(--sub) }
+.invitee-list ul { overflow:auto; max-height:min(30vh,18rem); user-select:text; overscroll-behavior:contain }
+.invitee-list li { display:flex; flex-wrap:wrap; column-gap:12px; justify-content:space-between; padding:5px 0 }
+.invitee-list li + li { border-top:1px solid var(--line) }
+.invitee-list li bdi + bdi { color:var(--sub) }
+.invitee-list button { justify-self:start }

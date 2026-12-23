@@ -1,0 +1,16 @@
+.composer .approval-trigger { gap:5px; color:var(--sub); white-space:nowrap }
+.approval-trigger svg { width:14px; height:14px }
+.composer .approval-trigger[data-approval=fullAccess] { color:var(--red); background:color-mix(in srgb,var(--red) 10%,transparent) }
+.composer .approval-trigger[data-approval=fullAccess]:hover { background:color-mix(in srgb,var(--red) 17%,transparent) }
+.approval-picker { position:fixed; inset:auto; margin:0; width:min(345px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; overscroll-behavior:contain; padding:6px; background:var(--surface); color:var(--color-foreground); border:1px solid var(--line); border-radius:15px; box-shadow:0 12px 40px #14132926 }
+.approval-picker header { display:flex; gap:8px; flex-wrap:wrap; align-items:baseline; justify-content:space-between; padding:7px 10px 0; font-size:var(--control) }
+.approval-picker p,.approval-picker small { display:block; color:var(--sub); font-size:var(--secondary); line-height:1.55; font-weight:400; text-wrap:pretty }
+.approval-picker p { margin:4px 10px 7px; padding-bottom:9px; border-bottom:1px solid var(--line) }
+.composer .approval-picker button.quiet { width:100%; padding:9px 10px; display:grid; grid-template-columns:16px minmax(0,1fr) 16px; gap:10px; align-items:start; text-align:left; white-space:normal; font-size:var(--control); border-radius:10px }
+.approval-picker button small { margin-top:3px }
+.approval-picker button svg { width:16px; height:16px; margin-top:1px }
+.approval-picker button[aria-pressed=true] { background:var(--tint); color:var(--color-primary) }
+.approval-picker button[data-approval=fullAccess] { color:var(--red) }
+.approval-picker button[data-approval=fullAccess][aria-pressed=true] { background:color-mix(in srgb,var(--red) 10%,transparent) }
+.approval-picker button.quiet:enabled:hover { background:var(--hover) }
+.review-content .review-fallback { color:var(--sub); line-height:1.5; padding:8px 10px; margin:0 0 10px; border-radius:9px; background:var(--color-muted); font-size:var(--secondary) }

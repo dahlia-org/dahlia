@@ -1,0 +1,30 @@
+.search-dictionaries { font-size:var(--control); container-type:inline-size }
+.dictionary-current,.dictionary-label,.dictionary-picker,.dictionary-index,.dictionary-index span { display:flex; align-items:center; gap:8px }
+.dictionary-current { font-weight:550; color:var(--color-primary) }
+.dictionary-system,.dictionary-user,.dictionary-confirm[open] { display:grid; grid-template-columns:minmax(0,1fr); gap:9px }
+.dictionary-user { padding-top:12px; border-top:1px solid var(--line) }
+.dictionary-label,.dictionary-index { justify-content:space-between; flex-wrap:wrap }
+.dictionary-label :is(label,h3) { font-weight:550 }
+.dictionary-label span { font-weight:400; font-size:var(--secondary); color:var(--sub); padding-left:6px }
+.details .dictionary-label button { font-size:var(--secondary); border:0; color:var(--color-primary); padding:4px 6px }
+.dictionary-picker { flex-wrap:wrap }
+.dictionary-picker select { flex:1 1 13em; min-width:0 }
+.dictionary-picker button,.dictionary-user .actions button { font-weight:500 }
+.dictionary-user summary { width:fit-content; color:var(--sub); font-size:var(--secondary); cursor:pointer }
+.dictionary-user summary:hover { color:var(--color-primary) }
+.dictionary-user :is(small,code) { display:block; padding-top:6px }
+.dictionary-user code { font-size:var(--secondary); user-select:text }
+.dictionary-confirm .actions { justify-content:end; margin-top:12px }
+.dictionary-error,.dictionary-confirm .remove-dictionary { color:var(--red) }
+.dictionary-index { background:var(--color-muted); padding:12px; border-radius:10px; gap:12px }
+.dictionary-index > div { flex:1 1 15em; display:grid; gap:5px; font-size:var(--secondary); font-variant-numeric:tabular-nums }
+.dictionary-index span svg { color:var(--color-primary); flex:none }
+.dictionary-index progress { accent-color:var(--color-primary); width:100%; height:5px }
+.details .dictionary-index button { align-self:center; background:var(--surface) }
+.dictionary-index[data-pending] { background:var(--tint) }
+.dictionary-index[data-pending] .rebuild-index:enabled { background:var(--color-primary); color:var(--color-primary-foreground); border-color:transparent }
+.dictionary-index[data-pending] .rebuild-index:enabled:hover { opacity:0.9 }
+@container (max-width:350px) {
+  .dictionary-index button,.dictionary-picker button { width:100% }
+  .dictionary-label { gap:3px }
+}

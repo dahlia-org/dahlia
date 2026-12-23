@@ -1,0 +1,41 @@
+.event-timeline { --event-time:5.2em; container-type:inline-size }
+.event-timeline .agent-task-toolbar { row-gap:10px }
+.event-timeline .agent-task-toolbar small,.event-timeline .empty p { color:var(--sub); font-size:var(--secondary) }
+.event-timeline .empty p { line-height:1.6; max-width:30em; text-wrap:pretty }
+.event-day { padding:8px 0 15px }
+.event-day h3 { display:flex; align-items:center; gap:14px; margin:0 0 6px; color:var(--sub); font-size:var(--secondary); font-weight:550 }
+.event-day h3::after { content:""; flex:1; height:1px; background:var(--line) }
+.event-day ol { list-style:none; margin:0; padding:0 }
+.event-entry { position:relative; font-size:var(--control) }
+.event-entry:not(:last-child)::before { content:""; position:absolute; inset:34px auto -30px calc(8px + var(--event-time) + 24px); width:1px; background:var(--line); pointer-events:none }
+.event-entry .event-line { position:relative; display:grid; grid-template-columns:var(--event-time) 28px minmax(0,1fr) auto 14px; gap:10px; align-items:center; width:100%; padding:11px 8px; border-radius:10px; text-align:start; font:inherit }
+.event-line[aria-expanded=true] { background:var(--color-muted) }
+.event-line time,.event-copy span,:where(.event-line) .task-badge { font-size:var(--secondary); color:var(--sub) }
+.event-line time { text-align:end; font-variant-numeric:tabular-nums; white-space:nowrap }
+.event-marker { display:grid; place-items:center; border-radius:50%; width:28px; height:28px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); color:var(--color-primary) }
+.event-line svg { height:14px; width:14px }
+.event-line > svg { color:var(--sub); transform:rotate(-90deg) }
+.event-line[aria-expanded=true] > svg { transform:none }
+.event-copy { display:grid; min-width:0; gap:3px; line-height:1.4 }
+.event-copy bdi { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500 }
+.event-entry[data-incoming=true] .event-copy bdi { white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.event-entry[data-incoming=true] [aria-expanded=true] .event-copy bdi { display:block }
+.event-detail { margin-left:calc(var(--event-time) + 56px); padding:0 8px 10px 0 }
+.event-detail .agent-task { padding-block:12px; border:none }
+.event-detail .review-signal { border-color:var(--color-primary); margin-block:14px }
+.event-detail .review-signal small { color:var(--sub); font-size:var(--secondary); font-variant-numeric:tabular-nums }
+.event-detail .review-signal pre { margin:4px 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit }
+.event-detail .review-signal pre:first-of-type { font-weight:600 }
+@container (max-width:490px) {
+  .event-entry { --event-time:4.8em }
+  .event-entry .event-line { grid-template-columns:28px minmax(0,1fr) auto 14px; gap:4px 8px }
+  .event-line time { grid-column:3; grid-row:1 }
+  .event-marker { grid-area:1 / 1 / 3 / 2 }
+  .event-copy { display:contents }
+  .event-copy span { grid-area:1 / 2; white-space:normal }
+  .event-copy bdi { grid-area:2 / 2 }
+  .event-line .task-badge { grid-area:2 / 3; text-align:end }
+  .event-line > svg { grid-area:1 / 4 / 3 / 5 }
+  .event-entry:not(:last-child)::before { left:22px }
+  .event-detail { margin-left:44px }
+}

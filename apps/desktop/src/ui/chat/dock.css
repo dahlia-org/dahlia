@@ -1,0 +1,18 @@
+.chat-dock .details.chat { width:100%; padding:6px 14px 12px; gap:8px; overflow:auto; overscroll-behavior:contain }
+.chat-dock .chat .thread-bar { gap:1px; flex:none; min-height:46px }
+.chat-dock .chat .thread-bar button { padding:6px; gap:5px }
+.dock-thread-title { display:grid; min-width:0; text-align:left; line-height:1.4 }
+.dock-thread-title small { color:var(--sub); font-weight:450; font-size:var(--secondary) }
+.chat-dock .chat .history { scrollbar-gutter:auto }
+.chat-dock .chat form.composer { padding:9px; gap:5px }
+.chat-dock .details .new-chat { min-height:100%; height:auto; padding:8px 2px; gap:7px }
+.chat-dock .new-chat > svg { width:42px; height:42px; padding:10px; border-radius:13px; margin:0 }
+.chat-dock .new-chat > p { font-size:var(--secondary); text-wrap:pretty }
+.chat-dock .new-chat .starter-list { margin-top:6px }
+.chat-dock .details .new-chat .starter-list button { padding:10px; gap:9px }
+.chat-dock .chat-disclosure { text-wrap:pretty; line-height:1.45 }
+@container (max-width:360px) {
+  .chat-dock .chat .history-trigger > svg:first-child { display:none }
+  .chat-dock .details.chat { padding-inline:10px }
+  .chat-dock .chat .thread-bar button { padding-inline:5px }
+}

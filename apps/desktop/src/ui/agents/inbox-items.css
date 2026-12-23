@@ -1,0 +1,18 @@
+.inbox-group { color:var(--sub); font-size:var(--secondary); font-weight:600; margin:16px 0 2px }
+.inbox-item { min-width:0; grid-template-columns:minmax(0,1fr); gap:8px }
+.inbox-item h3 { font-size:1.06rem; font-weight:620; line-height:1.5; user-select:text; margin:2px 0 0 }
+.inbox-item .agent-task-meta button { max-width:100% }
+.inbox-item .agent-task-meta bdi { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.inbox-item .agent-avatar { flex:none }
+.inbox-item > small { font-size:var(--secondary); color:var(--sub); line-height:1.55 }
+.inbox-item .item-answer { padding:9px 12px; border-radius:12px; background:var(--tint); justify-self:end; max-width:94% }
+.inbox-item[data-open=false] .task-badge { color:var(--sub); background:var(--color-muted) }
+.item-choices { display:flex; gap:6px; flex-wrap:wrap; margin-block:4px }
+.item-choices button { max-width:100%; padding:6px 10px; gap:7px; border-radius:10px; white-space:normal; text-align:start; font-size:var(--control) }
+.item-choices button bdi { overflow-wrap:anywhere; line-height:1.45; min-width:0 }
+.item-choices button small { display:inline-flex; align-items:center; flex:none; gap:3px; color:var(--color-primary) }
+.item-choices button small svg { width:12px; height:12px }
+.item-choices button[aria-pressed=true] { background:var(--tint); border-color:var(--color-primary); color:var(--color-primary) }
+.inbox-item .actions { flex-wrap:wrap }
+.inbox-item .actions > .quiet:first-child { margin-right:auto; padding-left:0; color:var(--sub) }
+.item-more { align-self:center; margin-block:12px; color:var(--color-primary); font-size:var(--control) }

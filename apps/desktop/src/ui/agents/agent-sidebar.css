@@ -1,0 +1,30 @@
+.agent-sidebar { min-width:0; padding:2px 0 8px; border-bottom:1px solid var(--line) }
+.agent-sidebar-heading,.agent-sidebar-row,.agent-sidebar-start { display:flex; align-items:center; min-width:0; gap:2px }
+.agent-sidebar-heading { margin-top:7px; color:var(--sub); font-size:var(--secondary) }
+.agent-sidebar-heading button:first-child { flex:1; justify-content:start; padding:6px; gap:5px; font-weight:600 }
+.agent-sidebar-heading button:first-child svg { width:13px; height:13px }
+.agent-sidebar-heading [aria-expanded=false] svg { transform:rotate(-90deg) }
+.agent-sidebar :is(.sidebar-inbox,.agent-sidebar-row > button:first-child) { width:100%; min-width:0; min-height:34px; padding:5px 9px; gap:8px; justify-content:start }
+.agent-sidebar .sidebar-inbox svg { margin-inline:2px }
+.agent-sidebar .agent-count { margin-inline-start:auto }
+.agent-sidebar .agent-avatar { --avatar-size:20px }
+.agent-sidebar-row { border-radius:8px }
+.agent-sidebar-row .icon { flex:none; color:var(--sub) }
+.agent-row-menu { margin:0; inset:auto; border:1px solid var(--line); border-radius:12px; padding:5px; background:var(--surface); color:var(--color-foreground); box-shadow:0 6px 26px #12132830 }
+.agent-row-menu button { justify-content:start; width:100%; gap:10px; padding:8px 14px 8px 10px; font-size:var(--control); border-radius:7px }
+.agent-row-menu button svg { width:15px; height:15px; flex:none }
+.agent-row-menu button:last-child { color:var(--red); margin-top:6px; position:relative }
+.agent-row-menu button:last-child::before { content:""; position:absolute; inset:-4px 6px auto; border-top:1px solid var(--line) }
+.agent-row-menu button:is(:hover,:focus-visible) { background:var(--tint) }
+.agent-row-menu button:last-child:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--red) 10%,transparent) }
+.agent-sidebar-row:has([aria-current=true]) { background:var(--tint); color:var(--color-primary) }
+@media (hover:hover) {
+  .agent-sidebar-row:not(:hover,:focus-within) .icon { opacity:0 }
+}
+.agent-sidebar [aria-current=true] { font-weight:600 }
+.agent-sidebar .sidebar-inbox[aria-current=true] { color:var(--color-primary); background:var(--tint) }
+.agent-sidebar-start { flex-wrap:wrap; gap:5px; padding:4px 1px }
+.agent-sidebar-start button { flex:auto; gap:4px; padding:6px 4px; font-size:var(--secondary); background:var(--surface); border:1px solid var(--line) }
+.agent-sidebar-start svg { width:14px; height:14px; color:var(--sub) }
+.agent-sidebar .agent-retry { color:var(--red); font-size:var(--secondary); padding:6px 10px }
+:root[data-sidebar=compact] .agent-sidebar :is(.sidebar-inbox,.agent-sidebar-row > button:first-child) { min-height:26px; padding-block:3px }

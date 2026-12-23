@@ -1,0 +1,23 @@
+.chat-window { height:100dvh; min-height:310px; padding:0 18px 14px; position:relative; overflow:auto }
+.chat-window .chat-drag { position:absolute; top:0; inset-inline:0; height:38px }
+.chat-window .details.chat { padding-top:0; min-height:100%; gap:9px }
+.chat-window .chat .thread-bar { height:34px; flex:none; position:relative; padding-inline-start:max(65px,calc(66px - (100vw - 100%) / 2 + 18px)); pointer-events:none; gap:2px }
+.chat-window .thread-bar :is(button,input,dialog) { pointer-events:auto }
+.chat-window .thread-bar button { padding:5px 6px; height:27px }
+.chat-window .chat-owner { font-size:var(--secondary); color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:24%; flex:none }
+.chat-window .chat-owner::after { content:"/"; opacity:.6; padding-inline-start:8px }
+.chat-window .history-trigger bdi,.chat-elsewhere h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
+.chat-window .thread-bar .history-trigger { max-width:calc(100% - 150px) }
+.chat-window .move-chat { margin-inline-start:5px; color:var(--color-primary) }
+.details.chat.chat-elsewhere { justify-content:center; align-items:center; text-align:center; gap:6px; padding:20px; min-height:238px }
+.chat-elsewhere > svg { width:32px; height:32px; stroke-width:1.4; color:var(--color-primary); margin-bottom:8px }
+.chat-elsewhere h2 { font-weight:600; font-size:1.12rem }
+.chat-elsewhere p { color:var(--sub); font-size:var(--control) }
+.chat-elsewhere .actions { margin-block:12px 4px; justify-content:center }
+.details.chat-elsewhere > button { align-self:center }
+@media (max-width:520px) {
+  .chat-window { padding-inline:10px }
+  .chat-window .chat .thread-bar { padding-inline-start:72px }
+  .chat-window .chat-owner { display:none }
+  .chat-window .thread-bar button { padding-inline:4px }
+}

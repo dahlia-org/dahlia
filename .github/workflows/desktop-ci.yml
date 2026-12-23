@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/desktop-ci.yml"
       - "apps/macos/**"
+      - "packages/desktop-native/**"
+      - "packages/pi-shared/**"
+      - "packages/ui/Resources/**"
       - "Package.swift"
       - "Package.resolved"
   push:
@@ -13,6 +16,9 @@ on:
     paths:
       - ".github/workflows/desktop-ci.yml"
       - "apps/macos/**"
+      - "packages/desktop-native/**"
+      - "packages/pi-shared/**"
+      - "packages/ui/Resources/**"
       - "Package.swift"
       - "Package.resolved"
 

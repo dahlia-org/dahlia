@@ -65,14 +65,8 @@ package enum AppPermission: CaseIterable, Hashable, Identifiable {
     }
 }
 
-package enum AppPermissionStatus: Equatable, Sendable {
-    case notDetermined
-    case requiresReview
-    case granted
-    case denied
-    case restricted
-
-    package var label: String {
+package extension AppPermissionStatus {
+    var label: String {
         switch self {
         case .notDetermined:
             L10n.permissionNotDetermined
@@ -87,7 +81,7 @@ package enum AppPermissionStatus: Equatable, Sendable {
         }
     }
 
-    package var systemImage: String {
+    var systemImage: String {
         switch self {
         case .notDetermined:
             "questionmark.circle"

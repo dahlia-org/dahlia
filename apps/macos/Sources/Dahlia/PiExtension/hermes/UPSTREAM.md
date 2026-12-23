@@ -3,7 +3,7 @@
 Source: https://github.com/NousResearch/hermes-agent/tree/fd8a6c41ace59b476193c61002ce6a86d667b18a
 License: MIT; see LICENSE. Copyright and attribution are retained verbatim.
 
-Skill features come from the `pi-hermes-skills` package (`PiExtension/pi-hermes-skills`). Its `hermes/` holds the skill
+Skill features come from the `pi-hermes-skills` package (`pi-shared/pi-hermes-skills`). Its `hermes/` holds the skill
 review, Curator and skills guidance prompts, the skill tool schemas and the threat patterns, with their provenance in
 its `UPSTREAM.md`. This directory keeps the memory parts.
 

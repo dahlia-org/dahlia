@@ -6,12 +6,14 @@ on:
       - ".github/workflows/electrobun-ci.yml"
       - "apps/desktop/**"
       - "packages/ui/**"
+      - "packages/pi-shared/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/electrobun-ci.yml"
       - "apps/desktop/**"
       - "packages/ui/**"
+      - "packages/pi-shared/**"
 
 concurrency:
   group: electrobun-ci-${{ github.ref }}
@@ -37,5 +39,7 @@ jobs:
         with:
           bun-version: "1.4.5"
       - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: packages/ui
       - run: bun run check
       - run: bun run vite build

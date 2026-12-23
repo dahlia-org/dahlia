@@ -1,0 +1,91 @@
+import type { Database } from "bun:sqlite";
+import type { ConfirmedCursor, ConfirmedLine, ConfirmedPage, Utterance } from "../contract/media";
+import { appendRevision } from "./schema";
+import { SpeechJournal } from "./speech-journal";
+
+export type LiveLine = {position:number;text:string};
+export type LiveShot = {position:number;id:string;crop:string|null};
+
+export class LiveTranscript {
+  constructor(private db:Database) {}
+
+  lines(recording:string,after:number,limit:number) {
+    return this.db.query<LiveLine,[string,number,number]>(`SELECT rowid position,text FROM live_utterances
+      WHERE recording=? AND rowid>? ORDER BY rowid LIMIT ?`).all(recording,after,limit);
+  }
+
+  latestShot(recording:string) {
+    return this.db.query<{position:number},[string]>("SELECT coalesce(max(rowid),0) position FROM screenshots WHERE recording=?").get(recording)!.position;
+  }
+
+  shots(recording:string,after:number,limit:number) {
+    return this.db.query<LiveShot,[string,number,number]>(`SELECT s.rowid position,s.id,e.crop FROM screenshots s
+      LEFT JOIN shot_edits e ON e.shot=s.id LEFT JOIN shot_info i ON i.shot=s.id
+      WHERE s.recording=? AND s.rowid>? AND coalesce(i.hidden,0)=0 ORDER BY s.rowid LIMIT ?`).all(recording,after,limit);
+  }
+
+  visible(recording:string,shot:LiveShot) {
+    return !!this.db.query(`SELECT 1 FROM screenshots s LEFT JOIN shot_edits e ON e.shot=s.id LEFT JOIN shot_info i ON i.shot=s.id
+      WHERE s.recording=? AND s.id=? AND coalesce(i.hidden,0)=0 AND e.crop IS ?`).get(recording,shot.id,shot.crop);
+  }
+
+  append(recording:string, line:Utterance) {
+    const result = this.db.query(`INSERT INTO live_utterances SELECT id,?,?,?,? FROM recordings WHERE id=? AND status='recording'`)
+      .run(line.source,line.startMs,line.endMs,line.text,recording);
+    if (!result.changes) throw new Error("発話の保存先が見つかりません。");
+  }
+
+  follow(recording: string, directory: string) {
+    const journal = new SpeechJournal(directory);
+    return () => journal.read(line => this.append(recording, line));
+  }
+
+  reconcile(recording: string, journal: SpeechJournal) {
+    const saved = this.db.query<Utterance,[string]>(`SELECT source, text, start_ms startMs, end_ms endMs
+      FROM live_utterances WHERE recording=? ORDER BY rowid`).all(recording);
+    let matched = 0;
+    const complete = journal.read((line, sequence) => {
+      const prior = saved[sequence - 1];
+      if (!prior) this.append(recording, line);
+      else if (prior.source === line.source && prior.text === line.text && prior.startMs === line.startMs && prior.endMs === line.endMs) matched++;
+    }, true);
+    return complete && matched === saved.length;
+  }
+
+  head(recording:string) {
+    return this.db.query<{position:number},[string]>(`SELECT rowid position FROM live_utterances
+      WHERE recording=? ORDER BY rowid DESC LIMIT 1`).get(recording)?.position ?? 0;
+  }
+
+  page(recording:string, cursor?:ConfirmedCursor):ConfirmedPage {
+    if (cursor !== undefined && (!cursor || !["before","after"].includes(cursor.direction) ||
+        !Number.isSafeInteger(cursor.position) || cursor.position < 0)) {
+      throw new Error("文字起こしの表示位置が不正です。");
+    }
+    const forward = cursor?.direction === "after";
+    const range = forward ? "rowid > ? ORDER BY rowid" : "rowid < ? ORDER BY rowid DESC";
+    using rows = this.db.prepare<ConfirmedLine,[string,number]>(`SELECT rowid position,source,text
+      FROM live_utterances WHERE recording=? AND ${range} LIMIT 30`);
+    const lines:ConfirmedLine[] = [];
+    let size = 0;
+    for (const line of rows.iterate(recording,cursor?.position ?? Number.MAX_SAFE_INTEGER)) {
+      if (lines.length && size + line.text.length > 64_000) break;
+      size += line.text.length;
+      lines.push(line);
+    }
+    if (!forward) lines.reverse();
+    const earlier = !!lines.length && !!this.db.query("SELECT 1 FROM live_utterances WHERE recording=? AND rowid<? LIMIT 1")
+      .get(recording,lines[0]!.position);
+    return {lines,earlier,newer:!!lines.length && lines.at(-1)!.position < this.head(recording)};
+  }
+
+  finalize(recording:string) {
+    const lines=this.db.query<Utterance,[string]>(`SELECT u.source, u.text, u.start_ms+a.start_ms startMs, u.end_ms+a.start_ms endMs
+      FROM live_utterances u LEFT JOIN audio_segments a ON a.recording=u.recording AND a.source=u.source AND a.ordinal=0
+      WHERE u.recording=? ORDER BY startMs IS NULL,startMs,u.rowid`).all(recording);
+    if (!lines.length) return;
+    const revision=appendRevision(this.db,recording,lines,Date.now());
+    this.db.run("INSERT INTO live_revisions VALUES (?)",[revision]);
+    this.db.run("DELETE FROM live_utterances WHERE recording=?",[recording]);
+  }
+}

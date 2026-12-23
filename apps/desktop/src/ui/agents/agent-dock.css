@@ -1,0 +1,38 @@
+.agent-dock { display:flex; flex-direction:column; min-width:0 }
+button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolute; inset:0; z-index:1; background:#10101e33; border:0; border-radius:0 }
+.agent-panel-tabs { display:flex; padding:10px 12px; gap:3px; border-bottom:1px solid var(--line) }
+.agent-panel-tabs button { flex:auto; min-width:0; color:var(--sub); gap:6px; padding:7px 5px; font-size:var(--control); white-space:nowrap }
+.agent-panel-tabs button[aria-selected=true] { color:var(--color-primary); background:var(--tint); font-weight:600 }
+.agent-panel-tabs svg,.agent-panel-settings button svg { flex:none; width:16px; height:16px }
+.agent-panel-content { flex:1; overflow:auto; overscroll-behavior:contain; padding:0 16px 14px; scrollbar-gutter:stable }
+.agent-panel-content:focus-visible { outline-offset:-3px }
+.agent-panel-content .agent-tasks { width:100%; gap:0; min-height:100%; padding-block:12px 0 }
+.agent-dock .agent-task-toolbar { margin:0; gap:10px; padding-bottom:12px; align-items:stretch }
+.agent-dock .agent-filters { width:100%; background:var(--color-muted); display:grid; grid-template-columns:repeat(4,auto) }
+.agent-dock .agent-filters button[aria-pressed] { padding:5px 3px; white-space:normal; line-height:1.35; align-self:stretch }
+.agent-dock .agent-task-toolbar > button { font-size:var(--secondary); padding:5px 9px; margin-left:auto }
+.agent-dock .agent-task-toolbar > button svg { height:14px; width:14px }
+.agent-dock .agent-task { padding:14px 0; gap:7px; grid-template-columns:minmax(0,1fr); font-size:var(--control) }
+.agent-dock .agent-task-meta { gap:6px 8px }
+.panel-task { padding:5px 0; border-bottom:1px solid var(--line) }
+.panel-task button.panel-task-summary { display:grid; gap:5px; grid-template-columns:minmax(0,1fr); text-align:start; border:none; width:100%; padding:10px 7px; line-height:1.5 }
+.panel-task-heading { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--sub); font-size:var(--secondary) }
+.panel-task-heading time { margin-inline-start:auto; font-weight:400; font-variant-numeric:tabular-nums }
+.panel-task-heading svg { width:14px; height:14px }
+.panel-task-summary bdi { white-space:pre-wrap; overflow-wrap:anywhere }
+.panel-task-summary[aria-expanded=false] bdi { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.panel-task-summary[aria-expanded=true] bdi { max-height:min(30vh,240px); overflow:auto; user-select:text }
+.panel-task-summary[aria-expanded=false] svg { transform:rotate(-90deg) }
+.panel-task-preview { font-size:var(--secondary); font-weight:400; color:var(--sub) }
+.panel-task .agent-task { padding:0 7px 10px; border:0 }
+.panel-task .task-resolution { margin-inline-start:auto }
+.agent-dock .event-entry .event-line { border:none }
+.agent-dock .event-line[aria-expanded=true] .event-copy bdi { white-space:normal; overflow-wrap:anywhere }
+.agent-dock .event-detail { margin-left:8px; padding-right:0 }
+.agent-dock .empty { min-height:180px; padding:12px; line-height:1.55; text-wrap:pretty }
+@container (max-width:23rem) {
+  .agent-panel-tabs button { font-size:var(--secondary) }
+  .agent-panel-tabs svg { display:none }
+  .agent-panel-content { padding-inline:12px }
+  .agent-dock .agent-filters { grid-template-columns:repeat(2,1fr) }
+}

@@ -1,21 +1,37 @@
-export const phases = { starting: "録音準備中", recording: "録音中", stopping: "保存中", transcribing: "文字起こし中" };
-export const date = (ms: number) => new Date(ms).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" });
-export const clock = (ms: number) => new Date(ms).toLocaleTimeString("ja-JP", {timeStyle:"short"});
+import { language, translate } from "./language";
+export const phases = { starting: "録音準備中", recording: "録音中", stopping: "保存中", transcribing: "文字起こし中" } as const;
+export const date = (ms: number) => new Date(ms).toLocaleString(language(), { dateStyle: "medium", timeStyle: "short" });
+export const clock = (ms: number) => new Date(ms).toLocaleTimeString(language(), {timeStyle:"short"});
 
-export function elapsed(ms: number) {
+const relative = new Map<string, Intl.RelativeTimeFormat>();
+
+export function relativeTime(timestamp: number, now: number) {
+  const minutes = Math.floor((now - timestamp) / 60_000);
+  if (minutes < 1) return translate("たった今");
+  const locale = language();
+  if (minutes >= 1440) return new Date(timestamp).toLocaleDateString(locale, {month:"numeric",day:"numeric"});
+  let formatter = relative.get(locale);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, {style:"narrow"});
+    relative.set(locale, formatter);
+  }
+  return minutes < 60 ? formatter.format(-minutes, "minute") : formatter.format(-Math.floor(minutes / 60), "hour");
+}
+
+export function elapsed(ms: number, format: "compact" | "full" = "compact") {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
-  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
+  if (format === "full" || seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
   return parts.map(n => String(n).padStart(2, "0")).join(":");
 }
 
 export function group(ms: number, today: Date) {
   const day = new Date(ms);
   const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (day >= midnight) return "今日";
+  if (day >= midnight) return translate("今日");
   midnight.setDate(midnight.getDate() - 1);
-  if (day >= midnight) return "昨日";
+  if (day >= midnight) return translate("昨日");
   midnight.setDate(midnight.getDate() - 5);
-  if (day >= midnight) return "過去7日間";
-  return day.toLocaleDateString("ja-JP", {year:"numeric",month:"long"});
+  if (day >= midnight) return translate("過去7日間");
+  return day.toLocaleDateString(language(), {year:"numeric",month:"long"});
 }

@@ -1,0 +1,30 @@
+.pi-launch-controls { border:1px solid var(--line); border-radius:11px; font-size:var(--control); min-width:0 }
+.pi-launch-controls > div + div { border-top:1px solid var(--line) }
+.details .pi-launch-controls > div > button { justify-content:start; width:100%; text-align:left; gap:9px; padding:10px 12px; border:0 }
+.pi-launch-controls > div svg:first-child { color:var(--color-primary) }
+.pi-launch-controls > div small { margin-left:auto; font-weight:400; text-align:right }
+.pi-launch-controls > div svg:last-child { color:var(--sub); width:14px }
+.pi-launch-controls > div [aria-haspopup]:focus-visible { outline-offset:-2px }
+.pi-launch-controls [role=alert] { color:var(--red); font-size:var(--control); line-height:1.5; margin-top:10px; border-radius:9px; background:color-mix(in srgb,var(--red) 7%,var(--surface)) }
+.pi-launch-dialog[open] { width:min(450px,92vw); overscroll-behavior:contain }
+.pi-launch-dialog > fieldset,.pi-edit { min-inline-size:0; display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.pi-launch-dialog #pi-launch-help { margin:6px 0 2px; font-size:var(--control) }
+.pi-launch-dialog label input:not([type=checkbox]) { margin-top:5px; font-family:ui-monospace,monospace }
+.pi-launch-dialog small { line-height:1.55 }
+.pi-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; padding-top:5px }
+.details .pi-actions button { align-self:center; min-height:32px; padding-inline:13px }
+.details .pi-actions .pi-secondary { border-color:transparent; margin-right:auto; padding-inline:5px; color:var(--color-primary) }
+.details .pi-actions .pi-save { color:var(--color-primary-foreground); background:var(--color-primary); border-color:transparent }
+.details .pi-actions .pi-save:enabled:hover { filter:brightness(1.1) }
+.pi-variables { border-block:1px solid var(--line); margin:0; max-height:min(36vh,310px); overflow:auto; overscroll-behavior:contain }
+.pi-variables li { display:flex; align-items:center; gap:5px; padding:8px 0 }
+.pi-variables li+li { border-top:1px solid var(--line) }
+.pi-variables code { margin-right:auto; overflow-wrap:anywhere; min-width:0; user-select:text }
+.pi-variables span { color:var(--sub); margin-right:3px }
+.details .pi-variables li > button { padding:5px 7px; border:0; flex:none; color:var(--color-primary) }
+.details .pi-variables li > button:last-of-type { color:var(--red) }
+.pi-variables .actions { justify-content:end; margin-top:12px }
+@media (max-width:420px) {
+  .pi-variables li { flex-wrap:wrap }
+  .pi-variables code { flex-basis:80% }
+}

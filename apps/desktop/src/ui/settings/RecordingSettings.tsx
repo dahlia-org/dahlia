@@ -1,0 +1,64 @@
+import { translate } from "../language";
+import type { ReactNode } from "react";
+import { RecordingInputs } from "../RecordingInputs";
+import type { RequestClient } from "../../contract/request";
+import type { MicrophoneRequests } from "../../contract/media";
+import { speechStallMinutes, type RecordingPreferences } from "../../contract/recording-preferences";
+import { RecognitionLanguage, type SpeechState } from "./RecognitionLanguage";
+
+type Props<Settings = RecordingPreferences> = {
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+  disabled: boolean;
+};
+
+export function RecordingSettings({ api, settings, update, disabled, speech, microphoneTest }: Props & {
+  api: RequestClient<MicrophoneRequests>; speech:SpeechState; microphoneTest:ReactNode;
+}) {
+  return <fieldset disabled={disabled} className="details">
+    <legend>{translate("録音と文字起こし")}</legend>
+    <small data-setting="workspace.processingLocation" tabIndex={-1}>{translate("録音と文字起こしはこの Mac で処理します。要約などの AI 機能では、選択したプロバイダーに内容を送信します。")}</small>
+    <div className="preference-group">
+      <RecordingInputs api={api} settings={settings} update={update}/>
+    </div>
+    {microphoneTest}
+    <div className="preference-group">
+    {settings.source==="both" && <label data-setting="meetings.echoCancellation"><input type="checkbox" checked={settings.externalEcho} onChange={event=>update({externalEcho:event.target.checked})}/>{translate("文字起こし時に外部マイクでもエコーを抑える（内蔵は自動）")}</label>}
+    <label data-setting="workspace.liveTranscriptDraft"><input type="checkbox" checked={settings.liveDraft || settings.liveCanvas} disabled={settings.liveCanvas} onChange={event=>update({liveDraft:event.target.checked})}/>{translate("録音中に確定した発話を初版として保存")}</label>
+    <small>{translate("字幕の表示や翻訳とは別に、録音元すべてを認識します。停止後の文字起こしは次の版になります。")}</small>
+    <label data-setting="workspace.automaticProcessing"><input type="checkbox" checked={settings.autoTranscribe} onChange={event=>update({autoTranscribe:event.target.checked})}/>{translate("録音停止後に文字起こしする")}</label>
+    </div>
+    <RecognitionLanguage settings={settings} update={update} speech={speech}/>
+    <div className="preference-group">
+    <label data-setting="meetings.stallTimeout">{translate("音声解析が進まないときの待機時間")}<select value={settings.stallMinutes} onChange={event=>update({stallMinutes:Number(event.target.value)})}>
+      {speechStallMinutes.map(minutes=><option key={minutes} value={minutes}>{minutes}{translate("分")}</option>)}
+    </select></label>
+    <small>{translate("処理が進んでいる間は停止しません。停止した録音はホームの「未処理の録音」から再試行できます。")}</small>
+    </div>
+    <label data-setting="meetings.automaticStop"><input type="checkbox" checked={settings.autoStop} onChange={event=>update({autoStop:event.target.checked})}/>{translate("通話終了時に録音を自動停止")}</label>
+    {settings.autoStop && <small>{translate("30秒以上検知した通話が対象です。ブラウザでは会議ウィンドウの確認に画面収録権限が必要です。対面の会議は手動で停止してください。")}</small>}
+  </fieldset>;
+}
+
+export function ScreenshotSettings({settings, update, disabled}: Props<RecordingPreferences & {analyzeCaptures:boolean}>) {
+  return <fieldset disabled={disabled} className="details">
+    <legend>{translate("スクリーンショット")}</legend>
+    {settings.analyzeCaptures && <small>{translate("撮影画像を AI に送信")} · {translate("撮影後に画像を自動解析")}</small>}
+    <label data-setting="meetings.screenshotInterval">{translate("次の録音から主画面全体を自動撮影")}<select value={settings.screenshotInterval} onChange={event=>update({screenshotInterval:Number(event.target.value)})}>
+      <option value={0}>{translate("オフ")}</option>{[5,10,20,30,60,120,300].map(seconds=><option key={seconds} value={seconds}>{seconds} {translate("秒ごと")}</option>)}
+    </select></label>
+    <small>{translate("オフでも録音中に主画面またはウィンドウを選んで開始できます（間隔 20 秒）。")}</small>
+    <label data-setting="meetings.screenshotWindow"><input type="checkbox" name="screenshotWindow" checked={settings.screenshotWindow}
+      onChange={event=>update({screenshotWindow:event.target.checked})}/>{translate("「参加して録音」で会議ウィンドウを自動撮影")}</label>
+    <small>{translate("主画面の代わりに参加先のウィンドウだけを撮影します。間隔がオフなら 20 秒です。特定できないときは録音中に手動で選べます。")}
+      {settings.liveCanvas && <strong>{translate("新しい画像はライブ Canvas にも送信されます。")}</strong>}</small>
+    <label data-setting="meetings.adaptiveScreenshots"><input type="checkbox" checked={settings.screenshotAdaptive} onChange={event=>update({screenshotAdaptive:event.target.checked})}/>{translate("画面の変化が落ち着いたら間隔を待たずに撮影")}</label>
+    <label data-setting="meetings.screenshotSharedRegion"><input type="checkbox" checked={settings.screenshotShared} onChange={event=>update({screenshotShared:event.target.checked})}/>{translate("共有コンテンツの範囲を優先して変化を判定")}</label>
+    <label data-setting="meetings.screenshotCrop"><input type="checkbox" checked={settings.screenshotCrop} onChange={event=>update({screenshotCrop:event.target.checked})}/>{translate("検出した共有コンテンツを自動で切り抜く")}</label>
+    <small>{translate("原画像は Mac に残ります。範囲が検出できない場合は撮影対象全体を使用します。")}</small>
+    <label data-setting="meetings.screenshotThreshold">{translate("自動撮影で保存する画面の変化量")}<select value={settings.screenshotChange}
+      onChange={event=>update({screenshotChange:Number(event.target.value)})}>
+      {[5,10,20,30,50].map(value=><option key={value} value={value}>{value}{translate("% 以上")}</option>)}
+    </select></label>
+  </fieldset>;
+}

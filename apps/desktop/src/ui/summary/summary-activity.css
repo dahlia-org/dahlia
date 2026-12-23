@@ -1,0 +1,29 @@
+.workspace-bar .summary-activity-trigger { background:var(--tint); color:var(--color-primary); font-weight:600; font-variant-numeric:tabular-nums }
+.summary-activity-trigger[data-failed=true] { color:var(--red); background:color-mix(in srgb,var(--red) 10%,transparent) }
+.summary-activity-trigger span { max-width:clamp(92px,13vw,190px); overflow:hidden; text-overflow:ellipsis }
+@media (prefers-reduced-motion:no-preference) {
+  .summary-activity-trigger[data-running=true] svg { animation:summary-spin 1.3s linear infinite }
+}
+@keyframes summary-spin { to { transform:rotate(360deg) } }
+.summary-activity {
+  position:fixed; inset:auto; margin:0; padding:6px; width:min(344px,calc(100vw - 24px));
+  max-height:min(440px,calc(100vh - 60px)); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--color-foreground);
+  box-shadow:0 12px 40px #14132926; font-size:var(--control); font-variant-numeric:tabular-nums; white-space:normal;
+}
+.summary-activity strong { display:block; padding:6px 9px }
+.summary-task { display:grid; grid-template-columns:16px minmax(0,1fr) 30px; gap:5px; align-items:center; padding:2px 4px 2px 10px }
+.summary-task > svg { color:var(--color-primary) }
+.summary-task[data-stage=failed] :is(small,svg), .summary-batch summary { color:var(--red) }
+.summary-task[data-stage=stopped] > svg, .summary-activity button svg, .summary-activity small { color:var(--sub) }
+.summary-task-action { width:30px; height:30px }
+.summary-activity-link { padding:6px 8px; width:100%; text-align:left; justify-content:space-between }
+.summary-activity-link:is(:enabled:hover,:focus-visible) { background:var(--tint) }
+.summary-activity-link span { min-width:0 }
+.summary-activity-link bdi { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.summary-activity-link small { display:block; font-size:var(--secondary); font-weight:400; overflow-wrap:anywhere }
+.summary-batch { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:4px 9px 8px }
+.summary-batch:not(:last-child) { border-bottom:1px solid var(--line); margin-bottom:4px }
+.summary-batch progress { width:100%; height:7px }
+.summary-batch summary { cursor:pointer; font-size:var(--secondary); padding:4px 0 }
+.summary-batch-action { justify-self:end; padding:5px 9px; background:var(--color-muted) }

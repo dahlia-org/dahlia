@@ -17,7 +17,7 @@ function indexBlocks(doc: Node): Map<string, Located> {
 }
 function inline(node: Node): Inline[] {
   const parts: Inline[] = [];
-  node.forEach((child) => parts.push({ insert: child.isText ? child.text! : { type: "hardBreak" }, attributes: Object.fromEntries(child.marks.map((mark) => [mark.type.name, mark.attrs])) }));
+  node.forEach((child) => parts.push({ insert: child.isText ? child.text! : { type: "hardBreak" }, attributes: Object.fromEntries(child.marks.map((mark) => [mark.type.name, { ...mark.attrs }])) }));
   return parts;
 }
 function changedTextBlock(before: Node, after: Node): Node | undefined {

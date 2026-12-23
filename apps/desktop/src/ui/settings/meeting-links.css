@@ -1,0 +1,16 @@
+.meeting-links { container-type:inline-size }
+.meeting-links > p { font-size:var(--control) }
+.meeting-links .link-default { background:var(--color-muted); padding:0 12px; border-radius:10px }
+.settings-pages .details.meeting-links label { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,54%); align-items:center; gap:6px 14px; padding:11px 0 }
+.meeting-links label > span { min-width:0; font-weight:550 }
+.meeting-links label small { display:block; font-weight:400 }
+.settings-pages .meeting-links label select { margin:0; min-width:0; width:100%; text-overflow:ellipsis }
+.meeting-links .link-services h3 { color:var(--sub); font-size:var(--secondary); font-weight:550; margin:5px 0 }
+.meeting-links .link-services label + label { border-top:1px solid var(--line) }
+.meeting-links .link-missing { grid-column:1/-1; color:var(--red) }
+.link-actions { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap }
+.link-actions button.quiet { padding:5px 0; gap:6px; font-size:var(--secondary); color:var(--color-primary) }
+.link-actions svg { width:14px; height:14px }
+@container (max-width: 380px) {
+  .settings-pages .details.meeting-links label { grid-template-columns:minmax(0,1fr) }
+}

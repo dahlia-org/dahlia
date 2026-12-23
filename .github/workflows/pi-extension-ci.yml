@@ -9,6 +9,7 @@ on:
       - "apps/macos/pi-extension-tests/**"
       - "packages/pi-otel-exporter/**"
       - "packages/pi-session-slim/**"
+      - "packages/pi-shared/**"
   push:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - "apps/macos/pi-extension-tests/**"
       - "packages/pi-otel-exporter/**"
       - "packages/pi-session-slim/**"
+      - "packages/pi-shared/**"
 
 concurrency:
   group: pi-extension-ci-${{ github.ref }}

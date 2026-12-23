@@ -1,0 +1,33 @@
+.related-chats { container-type:inline-size; margin:12px 2px; border:1px solid var(--line); border-radius:14px; padding:5px; font-size:var(--secondary); color:var(--sub) }
+.related-chats svg { width:15px; height:15px; flex:none }
+.related-head,.related-head nav,.related-line,.related-head button.related-toggle,.related-line button.related-open { display:flex; align-items:center; gap:8px }
+.related-head button.quiet,.related-line button.quiet { font-size:inherit; border-radius:9px; padding:7px; color:inherit }
+.related-head button.related-toggle,.related-line button.related-open { justify-content:flex-start; min-width:0; flex:1; text-align:start }
+.related-toggle[aria-expanded=false] svg:last-child { transform:rotate(-90deg) }
+.related-label { color:var(--color-foreground); font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.related-count { min-width:1.55em; line-height:1.55; border-radius:1em; text-align:center; background:var(--tint); font-variant-numeric:tabular-nums }
+.related-active,.related-row[data-state=running] .related-state span { color:var(--color-primary) }
+.related-toggle svg:last-child { margin-inline-start:auto; transition:transform .15s ease }
+.related-row + .related-row { border-top:1px solid var(--line) }
+.related-line { gap:2px }
+.related-direction { display:grid; place-items:center; width:26px; height:26px; flex:none; border-radius:8px; background:color-mix(in srgb,currentColor 7%,transparent); position:relative }
+.related-row:is([data-state=running],[data-state=completed]) .related-direction::after { content:""; position:absolute; right:-1px; bottom:-1px; width:7px; height:7px; border-radius:50%; background:#3887ed }
+.related-row[data-state=completed] .related-direction::after { background:#26a36a }
+.related-info,.related-state { min-width:0; display:grid; gap:3px; line-height:1.35 }
+.related-info { flex:1 }
+.related-info bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.related-info bdi:first-child { font-size:var(--control); font-weight:550; color:var(--color-foreground) }
+.related-state { text-align:end; font-variant-numeric:tabular-nums; flex:none }
+.related-row[data-state=failed] .related-state span,.related-line button.related-stop:hover,.related-chats [role=alert] { color:var(--red) }
+.related-row p,.related-row small { display:block; margin:4px 10px 9px 41px; overflow-wrap:anywhere; white-space:pre-wrap; font-size:var(--control); line-height:1.6; user-select:text }
+.related-row small { font-size:var(--secondary) }
+@container (max-width:275px) { .related-direction,.related-toggle>svg:first-child { display:none } .related-row p,.related-row small { margin-left:8px } .related-head nav { gap:0 } }
+.chat article + .related-chats[data-direction=outgoing] { margin-top:-4px; margin-bottom:18px }
+.chat article[data-origin=notice] { margin:14px 0; padding-block:6px; border:0; background:transparent }
+.chat article[data-origin=notice] > header { align-items:center; margin-bottom:8px }
+.chat article[data-origin=notice] > header svg { height:16px; width:16px; color:var(--color-primary) }
+.chat article[data-origin=notice] > header bdi { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.notice-status { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; font-variant-numeric:tabular-nums }
+.notice-status::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--sub) }
+.notice-status[data-state=completed]::before { background:#26a36a }
+.notice-status[data-state=failed]::before { background:var(--red) }

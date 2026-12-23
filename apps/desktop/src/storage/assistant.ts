@@ -1,0 +1,495 @@
+import type { Database } from "bun:sqlite";
+import type { AgentModelEdits } from "../contract/agent-model";
+import { agentAvatar, avatarFor } from "../contract/agent-avatar";
+import { saveAgentModels } from "./agent-model";
+import type { ModelChoice, Thinking } from "../contract/provider";
+import { readSchedule, type ScheduleRow } from "./schedule-row";
+import { SkillStore } from "./skills";
+import { AgentHome } from "./agent-home";
+import { AgentTurnStore, type GreetingDestination } from "./agent-turns";
+import { installDefinition, installedDefinition, type PackageInstall } from "./agent-package/installed";
+import { toolPolicy, type Definition } from "./agent-package/definition";
+import { removeAgent, type TrashHome } from "./agent-removal";
+import { memoryWindow } from "./memory";
+import { insertSchedule } from "./schedules";
+import { canRecordIntake } from "../contract/agent-tools";
+import { exportSources, pauseAgentIntake } from "./intake-sources";
+import type { Agent, AgentIdentity, AssistantRequests, ChatCompaction, ChatRequest, ChatRetry, ChatTarget, Message } from "../contract/assistant";
+import { ChatAttempts, type ChatAttempt } from "./chat-attempts";
+import { ChatRestarts, type RestartBinding } from "./chat-restarts";
+import { ChatWorkStore, finishWork, startWork } from "./chat-work";
+import { ConversationSearch } from "./chat-search";
+import { ThreadDirectory } from "./thread-directory";
+import { conversationPage, referenceTurns, saveChatImages, saveCompaction, sessionContext, sessionHistory } from "./conversation-log";
+import { continueThread, listThreads, placeThreads, readThread } from "./worker-threads";
+import { readRestrictions, readWorkerApproval, saveWorkerApproval, workerRestrictions } from "./worker-tools";
+
+type AgentRow = Omit<Agent, "skills" | "workerDenied" | "smartRouting" | "avatar" | "color"> & {
+  skills:string; manifest:string|null; workerDenied:string; smartRouting:number; avatar:string|null; color:string|null;
+};
+const agentManifest = `(SELECT definition FROM agent_packages WHERE agent=agents.id)`;
+const agentFields = `id,name,soul,skills,memory,remember,dreaming,paused,language,revision,workerDenied,workerApproval,smartRouting,avatar,color,
+  ${agentManifest} AS manifest`;
+type IdentityRow = Pick<AgentRow,"id"|"name"|"avatar"|"color"|"manifest">;
+
+function readIdentity({id,name,avatar,color}:Omit<IdentityRow,"manifest">,definition?:Definition):Required<AgentIdentity> {
+  const appearance=agentAvatar(avatar,color) ?? avatarFor({id:definition?.id ?? id,...definition?.identity});
+  return {id,name,...appearance};
+}
+
+function readAgent({manifest, workerDenied, ...row}: AgentRow): Agent {
+  const definition = manifest === null ? undefined : JSON.parse(manifest);
+  const agent:Agent = {...row, ...readIdentity(row,definition), workerDenied:readRestrictions(workerDenied), skills: JSON.parse(row.skills),
+    remember: !!row.remember, dreaming: !!row.dreaming, paused: !!row.paused, smartRouting:row.smartRouting===1,
+    workerApproval:readWorkerApproval(row.workerApproval)};
+  if (definition) agent.bundle = {skills:definition.skills, tools:toolPolicy(definition.tools)};
+  return agent;
+}
+
+export class AssistantStore {
+  readonly skills:SkillStore;
+  readonly turns:AgentTurnStore;
+  readonly directory:ThreadDirectory;
+  readonly restarts:ChatRestarts;
+  readonly work:ChatWorkStore;
+  private attempts:ChatAttempts;
+  private search:ConversationSearch;
+  constructor(private db: Database, private workspace: string, private root:string, private activeReviewRevision:()=>number|undefined) {
+    this.skills=new SkillStore(db,workspace);
+    this.turns=new AgentTurnStore(db,workspace);
+    this.attempts=new ChatAttempts(db);
+    this.restarts=new ChatRestarts(db);
+    this.work=new ChatWorkStore(db);
+    this.search=new ConversationSearch(db,workspace);
+    this.directory=new ThreadDirectory(db,workspace,this.search);
+  }
+
+  agents() {
+    return this.db.query<AgentRow, [string]>(`SELECT ${agentFields} FROM agents WHERE workspace=? ORDER BY name`)
+      .all(this.workspace).map(readAgent);
+  }
+
+  agentRoster() {
+    return this.db.query<IdentityRow,[string]>(`SELECT id,name,avatar,color,
+      CASE WHEN avatar IS NULL OR color IS NULL THEN ${agentManifest} END AS manifest
+      FROM agents WHERE workspace=? ORDER BY name`).all(this.workspace)
+      .map(row=>readIdentity(row,row.manifest ? JSON.parse(row.manifest) : undefined));
+  }
+
+  agent(id:string) {
+    const agent = this.db.query<AgentRow, [string, string]>(`SELECT ${agentFields} FROM agents WHERE workspace=? AND id=?`)
+      .get(this.workspace, id);
+    if (!agent) throw new Error("Agent が見つかりません。");
+    return readAgent(agent);
+  }
+
+  home(id:string) { return new AgentHome(this.db,this.root,this.agent(id)); }
+
+  viewReader(id:string):Pick<AgentHome,"catalog"|"file"> {
+    return new AgentHome(this.db,this.root,this.agent(id),"read");
+  }
+
+  installPackage(id: string, input: PackageInstall) {
+    return this.db.transaction(() => {
+      installDefinition(this.db, input, draft => this.writeAgent(draft, {newID:id}));
+      if (this.home(id).sync().length) throw new Error("Agent ホームを確認してください。");
+      return id;
+    })();
+  }
+
+  packageSource(id: string) {
+    const agent = this.agent(id);
+    const home = new AgentHome(this.db, this.root, agent);
+    if (home.sync().length) throw new Error("ホームの変更を確認してから書き出してください。");
+    const schedules = this.db.query<ScheduleRow, [string]>("SELECT * FROM schedules WHERE agent=? ORDER BY rowid").all(id).map(readSchedule);
+    return {agent, home, schedules, ...exportSources(this.db,id), installed:installedDefinition(this.db, id)};
+  }
+
+  packageInstructions(agent?: Agent) {
+    if (!agent?.bundle) return "";
+    return this.db.query<{instructions:string}, [string]>("SELECT instructions FROM agent_packages WHERE agent=?").get(agent.id)!.instructions;
+  }
+
+  removeAgent(input: AssistantRequests["removeAgent"]["params"], trash?: TrashHome) {
+    removeAgent(this.db, this.root, this.workspace, input, trash);
+  }
+
+  private project(id:string) {
+    try { this.home(id).sync(); } catch { console.warn("Agent home update deferred"); }
+  }
+
+  saveModels(id:string, edits:AgentModelEdits) {
+    this.db.transaction(()=>saveAgentModels(this.db,this.workspace,id,edits))();
+    return id;
+  }
+
+  private checkedName(id:string,input:string,previous?:string) {
+    const name=input.trim();
+    if (!name) throw new Error("Agent の名前と言語を確認してください。");
+    if (name===previous) return name;
+    if (name.length>80) throw new Error("名前は80文字以内で入力してください。");
+    if (this.db.query("SELECT 1 FROM agents WHERE workspace=? AND name=? AND id<>?").get(this.workspace,name,id)) {
+      throw new Error("同じ名前の Agent がいます。別の名前を入力してください。");
+    }
+    return name;
+  }
+
+  saveIdentity({id,name,avatar,color,revision}:AssistantRequests["saveAgentIdentity"]["params"]) {
+    const appearance=agentAvatar(avatar,color);
+    if (!appearance) throw new Error("アイコンと背景色を確認してください。");
+    this.db.transaction(()=>{
+      const previous=this.agent(id);
+      const next=this.checkedName(id,name,previous.name);
+      if (!this.db.run(`UPDATE agents SET name=?,avatar=?,color=?,revision=revision+1
+        WHERE workspace=? AND id=? AND revision=?`,[next,appearance.avatar,appearance.color,this.workspace,id,revision]).changes) {
+        throw new Error("Agent の設定が変更されました。開き直してください。");
+      }
+      if (previous.name!==next) this.turns.renameCurrent(id,next);
+    })();
+    this.project(id);
+    return id;
+  }
+
+  saveWorkerApproval(input:AssistantRequests["saveWorkerApproval"]["params"]) {
+    return saveWorkerApproval(this.db,this.workspace,input.id,input);
+  }
+
+  workerLimit(agent:string,thread:string) {
+    const row=this.db.query<{workerApproval:string},[string,string,string]>(`SELECT a.workerApproval FROM agents a
+      JOIN tasks t ON t.agent=a.id WHERE a.workspace=? AND a.id=? AND t.thread=?`).get(this.workspace,agent,thread);
+    return row ? readWorkerApproval(row.workerApproval) : undefined;
+  }
+
+  saveAgent(input:AssistantRequests["saveAgent"]["params"],introduction?:GreetingDestination) {
+    const saved=this.db.transaction(()=>{
+      const schedules = input.initialSchedules ?? [];
+      if (!Array.isArray(schedules) || schedules.length > 10 || (input.id && schedules.length)) {
+        throw new Error("新規 Agent の予定を確認してください。");
+      }
+      const previous=input.id ? this.agent(input.id) : undefined;
+      const id=this.writeAgent(input,{previousName:previous?.name});
+      if (input.smartRouting!==undefined) {
+        if (typeof input.smartRouting!=="boolean") throw new Error("モデルのスマートルーティングの設定を確認してください。");
+        this.db.run("UPDATE agents SET smartRouting=? WHERE id=?",[Number(input.smartRouting),id]);
+      }
+      saveAgentModels(this.db,this.workspace,id,input);
+      if (input.workerApprovalEdit) saveWorkerApproval(this.db,this.workspace,id,input.workerApprovalEdit);
+      if (input.workerDenied != null) {
+        const denied = workerRestrictions(input.workerDenied);
+        this.db.run("UPDATE agents SET workerDenied=? WHERE id=?", [JSON.stringify(denied), id]);
+        if (!canRecordIntake(this.agent(id).bundle?.tools,denied)) pauseAgentIntake(this.db,id,Date.now());
+      }
+      for (const schedule of schedules) insertSchedule(this.db, {...schedule, agent: id}, Date.now());
+      if (!input.id && introduction) this.turns.reserveGreeting(id,introduction);
+      if ((previous && previous.memory!==input.memory) || !input.dreaming) this.db.run(`UPDATE messages SET pending_memory=0 WHERE pending_memory=1
+        AND thread IN (SELECT id FROM threads WHERE agent=?)`,[id]);
+      return id;
+    })();
+    this.project(saved);
+    return saved;
+  }
+
+  private writeAgent({id,name,soul,skills,memory,remember,dreaming,paused,language,revision,avatar,color}:Agent,
+    {newID,previousName}:{newID?:string;previousName?:string}) {
+    this.skills.instructions(skills);
+    const appearance = agentAvatar(avatar,color);
+    if (!appearance && (avatar!==undefined || color!==undefined)) throw new Error("アイコンと背景色を確認してください。");
+    const next=this.checkedName(id,name,previousName);
+    if (typeof dreaming!=="boolean" || dreaming && !remember) throw new Error("メモリーを有効にしてください。");
+    const headings = memory.split("\n").filter(line=>/^#{1,2}\s/.test(line));
+    if (!language.trim() || typeof soul!=="string" || typeof remember!=="boolean" || typeof paused!=="boolean") {
+      throw new Error("Agent の名前と言語を確認してください。");
+    }
+    if ([...memory].length>8000 || headings.join("\n")!=="# MEMORY.md\n## Facts\n## Preferences\n## Commitments") {
+      throw new Error("メモリーは 4 つの見出しを残し、8,000 文字以内で入力してください。");
+    }
+    const values = [next,soul,JSON.stringify(skills),memory,Number(remember),Number(dreaming),Number(paused),language.trim()];
+    if (!id) {
+      id = newID ?? crypto.randomUUID();
+      this.db.run(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,paused,language,revision)
+        VALUES (?,?,?,?,?,?,?,?,?,?,1)`,[id,this.workspace,...values]);
+    } else if (!this.db.run(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,paused=?,language=?,revision=revision+1
+      WHERE workspace=? AND id=? AND revision=?`,[...values,this.workspace,id,revision]).changes) {
+      throw new Error("Agent の設定が変更されました。開き直してください。");
+    }
+    if (previousName && previousName!==next) this.turns.renameCurrent(id,next);
+    if (appearance) this.db.run("UPDATE agents SET avatar=?,color=? WHERE id=?",[appearance.avatar,appearance.color,id]);
+    return id;
+  }
+
+  memoryReview(cutoff:number) {
+    const reviewRevision=this.activeReviewRevision();
+    if (reviewRevision===undefined) return;
+    const next=memoryWindow(this.db,this.workspace,cutoff);
+    if (!next) return;
+    const agent=this.agent(next.id);
+    this.db.run("UPDATE agents SET reviewed=? WHERE id=?",[cutoff,agent.id]);
+    const validate=()=>{
+      if (this.activeReviewRevision()!==reviewRevision || !next.valid() || this.agent(agent.id).revision!==agent.revision) throw new Error("会話の対象が変わりました。");
+    };
+    const commit=this.db.transaction((memory:string)=>{
+      validate();
+      if (memory!==agent.memory) this.writeAgent({...agent,memory},{previousName:agent.name});
+      this.db.run("INSERT OR REPLACE INTO memory_checkpoints VALUES (?,?)",[agent.id,cutoff]);
+      this.db.run(`UPDATE messages SET pending_memory=0 WHERE pending_memory=1 AND created<? AND thread IN
+        (SELECT id FROM threads WHERE agent=?)`,[cutoff,agent.id]);
+    });
+    return {agent,dialogue:next.dialogue,validate,finish:(memory:string)=>{commit(memory);this.project(agent.id);}};
+  }
+
+  private target({id,scope}:ChatTarget):[string,string|null,string|null] {
+    if (scope==="personal" && id==="") return [this.workspace,null,null];
+    if (scope==="agent") return [this.workspace,null,this.agent(id).id];
+    if (scope!==undefined || !id) throw new Error("会話の種類が不正です。");
+    return [this.workspace,id,null];
+  }
+
+  searchChats(input:AssistantRequests["searchChats"]["params"],signal?:AbortSignal) {
+    return this.search.search(input,input.target && this.target(input.target),signal);
+  }
+
+  chatLinks(threads:string[]) { return this.search.links(threads); }
+
+  placeThreads(input:AssistantRequests["placeThreads"]["params"],blocked=new Set<string>()) {
+    return placeThreads(this.db,this.target(input),input.threads,input.settled,blocked);
+  }
+
+  threadReference(thread:string,position?:number) {
+    const owner=this.search.visible(thread);
+    if (!owner) throw new Error("参照できない会話です。");
+    return {title:owner.title,meeting:owner.meeting,agent:owner.agent,...referenceTurns(this.db,thread,position)};
+  }
+
+  directConversation(agent:string, thread:string) {
+    return !!this.db.query(`SELECT 1 FROM threads c WHERE c.id=? AND c.workspace=? AND c.agent=? AND c.archived=0
+      AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.thread=c.id)`).get(thread,this.workspace,agent);
+  }
+
+  requireChat(target:ChatTarget & {thread:string;position?:number}) {
+    const owner=this.target(target);
+    if (!target.thread && target.position===undefined) return;
+    if (!this.db.query(`SELECT 1 FROM threads WHERE id=? AND workspace=? AND meeting IS ? AND agent IS ?`)
+      .get(target.thread,...owner)) throw new Error("会話が見つかりません。");
+    if (target.position!==undefined && (!Number.isSafeInteger(target.position) || target.position<1 ||
+        !this.db.query("SELECT 1 FROM messages WHERE thread=? AND rowid=?").get(target.thread,target.position))) {
+      throw new Error("会話の読み込み位置が不正です。");
+    }
+  }
+
+  thread(target:ChatTarget,id:string) {
+    return readThread(this.db,this.target(target),id);
+  }
+
+  outboxState(target:ChatTarget & {thread:string}) {
+    const selected=this.thread(target,target.thread);
+    return {selected,failure:selected && this.attempts.failure(selected.id)};
+  }
+
+  threads(target:ChatTarget) {
+    return listThreads(this.db,this.target(target));
+  }
+
+  conversations(target:ChatTarget,thread?:string,before?:number) {
+    return {threads:this.threads(target),...this.conversationDetail(target,thread,before)};
+  }
+
+  conversationDetail(target:ChatTarget,thread?:string,before=Number.MAX_SAFE_INTEGER) {
+    if (!Number.isSafeInteger(before) || before<1) throw new Error("会話の読み込み位置が不正です。");
+    if (thread) this.requireChat({scope:target.scope,id:target.id,thread});
+    const choice = thread ? this.threadModel(target,thread) : undefined;
+    const page=conversationPage(this.db,thread,before);
+    const failure=thread && before===Number.MAX_SAFE_INTEGER && page.last && page.messages.at(-1)?.role==="user"
+      ? this.attempts.failure(thread,page.last) : undefined;
+    const held=thread && before!==Number.MAX_SAFE_INTEGER ? this.attempts.failure(thread) : undefined;
+    const canCompact=!!thread && !!this.db.query(`SELECT 1 FROM messages WHERE thread=?1 AND role='assistant'
+      AND rowid>=coalesce((SELECT rowid FROM messages WHERE thread=?1 AND fresh_session=1 ORDER BY rowid DESC LIMIT 1),0) LIMIT 1`).get(thread);
+    const noticeWork=thread && target.scope==="agent" && before===Number.MAX_SAFE_INTEGER ? this.work.notices(thread) : undefined;
+    return {...page,choice,failure,held,canCompact,noticeWork:noticeWork?.items.length ? noticeWork : undefined};
+  }
+
+  chatContext(target:ChatTarget,thread:string,before=Number.MAX_SAFE_INTEGER) {
+    this.chatPosition(target,thread);
+    return sessionContext(this.db,thread,before);
+  }
+
+  prepareCompaction(target:ChatTarget,thread:string) {
+    const position=this.chatPosition(target,thread);
+    this.requireIdleThread(thread);
+    const context=sessionContext(this.db,thread,Number.MAX_SAFE_INTEGER);
+    if (!position || context.history.at(-1)?.role!=="assistant") return;
+    const finish=this.db.transaction((result:ChatCompaction)=>{
+      this.chatPosition(target,thread);
+      this.requireIdleThread(thread);
+      saveCompaction(this.db,thread,position,result);
+    });
+    return {context,finish};
+  }
+
+  modelHistory(target:ChatTarget, thread:string, retry=Number.MAX_SAFE_INTEGER) {
+    this.chatPosition(target,thread);
+    return sessionHistory(this.db,thread,retry);
+  }
+
+  chatPosition(target:ChatTarget, thread:string) {
+    const row = this.db.query<{position:number|null},[string,string,string|null,string|null]>(`
+      SELECT (SELECT rowid FROM messages WHERE thread=c.id ORDER BY rowid DESC LIMIT 1) AS position
+      FROM threads c WHERE c.id=? AND c.workspace=? AND c.meeting IS ? AND c.agent IS ? AND c.archived=0`).get(thread,...this.target(target));
+    if (!row) throw new Error("会話を選択し直してください。");
+    return row.position;
+  }
+
+  threadModel(target:ChatTarget, thread:string):ModelChoice | undefined {
+    const row = this.db.query<{provider:string;model:string;thinking:Thinking|null},[string,string,string|null,string|null]>(`
+      SELECT m.provider,m.model,m.thinking FROM thread_models m JOIN threads c ON c.id=m.thread
+      WHERE c.id=? AND c.workspace=? AND c.meeting IS ? AND c.agent IS ?`).get(thread,...this.target(target));
+    if (row) return {...row, thinking:row.thinking ?? undefined};
+  }
+
+  chatImage(input:AssistantRequests["chatImage"]["params"]) {
+    const row = this.db.query<{jpeg:Uint8Array},[string,string,string|null,string|null,string,number]>(`
+      SELECT i.jpeg FROM chat_images i JOIN messages m ON i.image_group=m.image_group JOIN threads c ON c.id=m.thread
+      WHERE c.id=? AND c.workspace=? AND c.meeting IS ? AND c.agent IS ? AND i.image_group=? AND i.ordinal=?`)
+      .get(input.thread,...this.target(input),input.group,input.index);
+    if (!row) throw new Error("添付画像が見つかりません。");
+    return row.jpeg;
+  }
+
+  acceptQuestion(input:ChatRequest, {revision,choice,retry,images,manual,restart}:{
+    revision?:number;choice?:ModelChoice|null;retry?:ChatRetry;images?:Uint8Array[];manual?:boolean;restart?:RestartBinding;
+  }) {
+    return this.db.transaction(()=>{
+      if (retry) this.retryQuestion(input,input.thread ?? "",retry);
+      const thread = retry && input.thread ? input.thread : this.append(input,input.thread,"user",input.prompt,revision);
+      if (retry) continueThread(this.db,thread);
+      const {position} = this.lastQuestion(input,thread);
+      if (input.freshSession && !retry) this.db.run("UPDATE messages SET fresh_session=1 WHERE thread=? AND rowid=?",[thread,position]);
+      if (images?.length) saveChatImages(this.db,thread,position,images);
+      if (choice===null) this.db.run("DELETE FROM thread_models WHERE thread=?",[thread]);
+      else if (choice) this.db.run("INSERT OR REPLACE INTO thread_models VALUES(?,?,?,?)",[thread,choice.provider,choice.model,choice.thinking ?? null]);
+      const retryable=!!manual && !input.references?.length && !input.searchMeetings && !input.followTranscript && !input.external && !images;
+      const question=this.attempts.start(thread,retryable);
+      if (revision!==undefined) question.reviewRevision=this.activeReviewRevision();
+      startWork(this.db,question,position);
+      if (restart) this.restarts.record(question,position,restart,input.prompt,images);
+      return question;
+    })();
+  }
+
+  retryQuestion(target:ChatTarget,thread:string,retry:ChatRetry) {
+    const question=this.lastQuestion(target,thread);
+    this.attempts.requireRetry(thread,question.position,retry);
+    return question;
+  }
+
+  acceptInstruction(input:ChatRequest, question:ChatAttempt, images?:Uint8Array[]) {
+    this.db.transaction(()=>{
+      const {thread,attempt}=question;
+      this.attempts.requireRunning(question);
+      const now=Date.now();
+      const privateInput=!images && !input.references?.length;
+      if (input.thread!==thread || !this.db.run(`UPDATE threads SET updated=?,private_dialogue=private_dialogue AND ?
+        WHERE id=? AND archived=0 AND workspace=? AND meeting IS ? AND agent IS ?`,
+        [now,Number(privateInput),thread,...this.target(input)]).changes) throw new Error("会話を選択し直してください。");
+      if (!privateInput) this.db.run("UPDATE messages SET pending_memory=0 WHERE thread=? AND pending_memory=1",[thread]);
+      const saved=this.db.run("INSERT INTO messages(thread,role,body,created,steer) VALUES (?,'user',?,?,1)",[thread,input.prompt,now]);
+      if (images) saveChatImages(this.db,thread,Number(saved.lastInsertRowid),images);
+      if (input.references?.length) this.restarts.disarm(question);
+      else this.restarts.confirmed(question,Number(saved.lastInsertRowid),input.prompt,images);
+      this.db.run("UPDATE chat_attempts SET retryable=0 WHERE thread=? AND attempt=?",[thread,attempt]);
+    })();
+  }
+
+  finishQuestion(target:ChatTarget,question:ChatAttempt,body:string,revision?:number) {
+    return this.db.transaction(()=>{
+      this.attempts.complete(question);
+      const thread=this.append(target,question.thread,"assistant",body,revision,question.reviewRevision);
+      finishWork(this.db,question,"answered");
+      this.db.run("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
+      this.db.run(`UPDATE messages SET unread_reply=? WHERE rowid=(SELECT max(rowid) FROM messages WHERE thread=?)`,
+        [question.attempt,thread]);
+      this.db.run(`UPDATE thread_runs SET reply_position=(SELECT max(rowid) FROM messages WHERE thread=?1)
+        WHERE parent=?1 AND attempt=?2 AND reply_position IS NULL`,[thread,question.attempt]);
+      this.db.run(`UPDATE delegated_tasks SET anchor=(SELECT max(rowid) FROM messages WHERE thread=?1)
+        WHERE parent=?1 AND attempt=?2`,[thread,question.attempt]);
+      return thread;
+    })();
+  }
+
+  markChatRead(input:AssistantRequests["markChatRead"]["params"]) {
+    const {id,scope,thread,attempt}=input;
+    this.requireChat({id,scope,thread});
+    return !!this.db.run("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply=?",[thread,attempt]).changes;
+  }
+
+  failQuestion(question:ChatAttempt,cancelled:boolean,usedActions:boolean) {
+    this.db.transaction(()=>{
+      this.attempts.fail(question,cancelled,usedActions);
+      finishWork(this.db,question,cancelled ? "cancelled" : "failed");
+    })();
+  }
+
+  private lastQuestion(target:ChatTarget, thread:string) {
+    const question = this.db.query<{position:number;role:string;body:string},[string,string,string|null,string|null]>(`
+      SELECT m.rowid AS position,m.role,m.body FROM threads c JOIN messages m ON m.thread=c.id
+      WHERE c.id=? AND c.workspace=? AND c.meeting IS ? AND c.agent IS ? AND c.archived=0
+      ORDER BY m.rowid DESC LIMIT 1`).get(thread,...this.target(target));
+    if (question?.role !== "user") throw new Error("再試行する質問が見つかりません。");
+    if (target.scope === "agent") this.requireIdleThread(thread);
+    return question;
+  }
+
+  append(target:ChatTarget, thread:string|undefined, role:Message["role"], body:string, source?:number | {task: string}, reviewRevision?:number) {
+    const dialogueRevision = typeof source === "number" ? source : undefined;
+    const task = typeof source === "object" ? source.task : undefined;
+    return this.db.transaction(() => {
+      const now = Date.now();
+      const fields = this.target(target);
+      if (fields[2] && !task && role==="user") this.db.run("DELETE FROM agent_greetings WHERE agent=?",[fields[2]]);
+      if (fields[2] && thread && !task && role === "user") {
+        this.requireIdleThread(thread);
+        continueThread(this.db, thread);
+      }
+      const dialogue=!!fields[2] && dialogueRevision!==undefined;
+      if (fields[1] && !this.db.query("SELECT 1 FROM meetings WHERE workspace=? AND id=?").get(this.workspace,fields[1])) {
+        throw new Error("会議が見つかりません。");
+      }
+      if (!thread) {
+        thread = crypto.randomUUID();
+        this.db.run(`INSERT INTO threads(id,workspace,meeting,agent,title,updated,private_dialogue) VALUES (?,?,?,?,?,?,?)`,
+          [thread,...fields,body.slice(0,80),now,Number(dialogue)]);
+      }
+      if (!this.db.run(`UPDATE threads SET updated=?,settled=0,restored=0 WHERE id=? AND archived=0 AND workspace=?
+        AND meeting IS ? AND agent IS ?`,[now,thread,...fields]).changes) {
+        throw new Error("会話を選択し直してください。");
+      }
+      if (!dialogue && fields[2]) {
+        this.db.run("UPDATE threads SET private_dialogue=0 WHERE id=?",[thread]);
+        this.db.run("UPDATE messages SET pending_memory=0 WHERE thread=? AND pending_memory=1",[thread]);
+      }
+      const previous=this.attempts.supersede(thread);
+      if (previous) finishWork(this.db,previous,"interrupted");
+      const eligible=role==="assistant" && dialogue && reviewRevision!==undefined && reviewRevision===this.activeReviewRevision();
+      this.db.run(`INSERT INTO messages(thread,role,body,created,task,pending_memory) VALUES (?,?,?,?,?,EXISTS(
+        SELECT 1 FROM threads t JOIN agents a ON a.id=t.agent WHERE t.id=? AND t.private_dialogue=1
+          AND a.remember=1 AND a.dreaming=1 AND a.revision=?))`,
+        [thread,role,body,now,task ?? null,thread,eligible ? dialogueRevision : null]);
+      return thread;
+    })();
+  }
+
+  private requireIdleThread(thread: string) {
+    if (this.db.query("SELECT 1 FROM tasks WHERE thread=? AND status IN ('pending','running')").get(thread)) {
+      throw new Error("タスクの終了を待つか、受信箱から中止してください。");
+    }
+  }
+
+  update({thread,title,archived,...target}:AssistantRequests["updateThread"]["params"]) {
+    if (archived && target.scope === "agent") this.requireIdleThread(thread);
+    if (title !== undefined && !title.trim()) throw new Error("会話名を入力してください。");
+    if (!this.db.run(`UPDATE threads SET title=coalesce(?,title),agent_title=agent_title AND ?,archived=coalesce(?,archived)
+      WHERE id=? AND workspace=? AND meeting IS ? AND agent IS ?`,
+      [title?.trim() ?? null,Number(title===undefined),archived === undefined ? null : Number(archived),thread,...this.target(target)]).changes) {
+      throw new Error("会話が見つかりません。");
+    }
+  }
+}

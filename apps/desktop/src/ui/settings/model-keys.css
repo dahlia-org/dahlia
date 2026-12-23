@@ -1,0 +1,12 @@
+.model-keys { min-width:0; border:1px solid var(--line); border-radius:11px }
+.model-keys svg { width:14px; height:14px; flex:none }
+.model-keys > button.quiet { justify-content:flex-start; gap:7px; padding:10px 12px; width:100%; font-size:var(--control); flex-wrap:wrap }
+.model-keys > button small { margin-inline-start:auto; color:var(--sub); font-variant-numeric:tabular-nums }
+.model-keys > button[aria-expanded=true] svg:last-child { transform:rotate(90deg) }
+.model-key-editor { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:0 12px 12px }
+.model-key-input,.model-key-saved { display:flex; align-items:center; flex-wrap:wrap; gap:7px }
+.settings-pages .model-key-editor :is(select,input) { min-width:0; width:100%; margin:0; font-size:var(--control); padding:7px 9px }
+.model-key-input input { flex:1 1 10em }
+.model-key-saved { color:var(--sub); font-size:var(--secondary); overflow-wrap:anywhere }
+.model-key-saved > button { margin-inline-start:auto; color:var(--red); border:0 }
+.model-keys > p { padding:0 12px 10px }

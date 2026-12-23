@@ -1,0 +1,45 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { dockLayout, dockWidth, type DockKind } from "./layout";
+import { pendingDockEdit } from "./pending-edit";
+
+export type WorkspaceDock={kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
+
+export function useWorkspaceDock(kind:DockKind | undefined) {
+  const split=useRef<HTMLDivElement>(null);
+  const previousFocus=useRef<HTMLElement | null>(null);
+  const [available,measure]=useState(0);
+  const [chat,setChat]=useState(false);
+  const [agent,setAgent]=useState<boolean>();
+  useLayoutEffect(()=>{
+    const container=split.current!;
+    measure(container.clientWidth);
+    const observer=new ResizeObserver(([entry])=>{
+      if (container.querySelector(".agent-dock [data-unsaved]")) setAgent(true);
+      measure(entry.contentRect.width);
+    });
+    observer.observe(container);
+    return ()=>observer.disconnect();
+  },[]);
+  const {overlay}=dockLayout(available,dockWidth.preferred);
+  const open=kind==="agent" ? agent ?? !overlay : chat;
+  useLayoutEffect(()=>{
+    if (open && kind==="agent") return;
+    const target=previousFocus.current;
+    previousFocus.current=null;
+    if (kind==="agent" && target?.isConnected) target.focus({preventScroll:true});
+  },[kind,open]);
+  function toggle() {
+    if (kind==="agent") {
+      if (open && pendingDockEdit()) return;
+      if (!open) {
+        const active=document.activeElement;
+        previousFocus.current=active instanceof HTMLElement && split.current?.contains(active)
+          ? active : document.querySelector(".dock-toggle");
+      } else if (!overlay) previousFocus.current=null;
+      setAgent(!open);
+    }
+    if (kind==="chat") setChat(!open);
+  }
+  const dock:WorkspaceDock | undefined=kind && {kind,available,overlay,open,toggle};
+  return {split,dock};
+}

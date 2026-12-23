@@ -1,0 +1,20 @@
+.composer-actions > button.composer-add { width:32px; padding:0; border-radius:50%; color:var(--color-foreground); background:var(--color-muted) }
+.composer-add svg { width:19px; height:19px }
+.composer-actions > button.composer-add:enabled:hover,.composer-actions:has(.chat-options:popover-open) .composer-add { background:var(--tint); color:var(--color-primary) }
+.chat-options { position:fixed; inset:auto; margin:0; width:min(325px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; overscroll-behavior:contain; padding:6px; font-size:var(--control); color:var(--color-foreground); background:var(--surface); border:1px solid var(--line); border-radius:15px; box-shadow:0 12px 40px #14132926 }
+.chat-options > button.quiet,.chat-options .composer-commands,.chat-options button.service-start { display:flex; width:100%; align-items:center; justify-content:start; gap:10px; min-height:35px; padding:7px 10px; border:none; border-radius:9px; font:inherit; text-align:left; color:inherit }
+.chat-options > button svg,.composer-commands svg,.chat-options .service-start svg { color:var(--sub); width:16px; height:16px }
+.composer-commands { position:relative }
+.composer-commands svg:last-of-type { margin-left:auto; width:14px }
+.composer-commands select { position:absolute; inset:0; opacity:0; height:100% }
+.composer-commands:has(select:disabled) { opacity:.55 }
+.composer-commands:has(select:enabled):hover { background:var(--hover) }
+.composer-commands:focus-within { outline:2px solid var(--color-ring) }
+.composer-access { margin-top:5px; padding-top:5px; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.composer-access > label { display:grid; grid-template-columns:16px 1fr; gap:3px 10px; align-items:baseline; padding:7px 10px; border-radius:9px; cursor:pointer }
+.composer-access > label:hover { background:var(--hover) }
+.composer-access > label input[type=checkbox] { margin:auto; align-self:start; margin-top:3px }
+.composer-access > label small { grid-column:2; color:var(--sub); line-height:1.55; font-size:var(--secondary) }
+.composer-access > small { display:block; padding:7px 10px; font-size:var(--secondary); color:var(--sub) }
+.composer-access .service-picker { margin:5px 8px; font-size:var(--secondary) }
+.composer-access .service-picker select { max-width:100%; text-overflow:ellipsis }

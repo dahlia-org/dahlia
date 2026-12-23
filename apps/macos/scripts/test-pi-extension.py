@@ -958,7 +958,7 @@ def main():
     args = parser.parse_args()
     pi = args.pi
     web_access_package = args.web_access_package
-    os.environ.setdefault("DAHLIA_PI_AUTO_REVIEW", str(ROOT / "apps/macos/Sources/Dahlia/PiExtension/pi-auto-review/index.ts"))
+    os.environ.setdefault("DAHLIA_PI_AUTO_REVIEW", str(ROOT / "packages/pi-shared/pi-auto-review/index.ts"))
     if args.only_bridged_auth:
         bridged_auth_regression(pi)
         return
@@ -1176,7 +1176,7 @@ def main():
 
     # Every model API Dahlia configures for a bridged provider gets the account's token.
     # The Databricks templates' APIs, plus the Dahlia Server's (OpenAI Responses).
-    catalog = json.loads((ROOT / "apps/macos/Sources/Dahlia/PiExtension/databricks-models.json").read_text())
+    catalog = json.loads((ROOT / "packages/pi-shared/databricks-models.json").read_text())
     apis = {template["api"] for template in catalog["templates"] if "api" in template} | {"openai-responses"}
     for api in sorted(apis):
         requests, _, _, _ = run(pi, "summary", [{"text": "{}"}], ["--no-session", "--no-tools"], {}, api=api)

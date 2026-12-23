@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   cdAndDelete, needsReview, parseVerdict, readOnly, retryDelay, routine, touches, transient,
-} from "../../Sources/Dahlia/PiExtension/pi-auto-review/index.ts";
+} from "../../../../packages/pi-shared/pi-auto-review/index.ts";
 
 test("parseVerdict keeps the reviewer's outcome, derives a missing one, and never lets a critical call run", () => {
   assert.deepEqual(parseVerdict('Sure: {"outcome":"allow","risk_level":"medium","user_authorization":"low","rationale":" ok "}'),

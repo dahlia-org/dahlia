@@ -1,0 +1,95 @@
+export async function exerciseSetup(
+  find: (selector: string, text?: string) => Promise<HTMLElement>,
+  waitFor: (check: () => boolean) => Promise<void>,
+  type: (selector: string, value: string) => Promise<void>,
+) {
+  const guide = "dialog.setup-guide[open]";
+  const current = `${guide} [data-category]`;
+  const next = `${guide} .setup-next:enabled`;
+  const choose = async (name: string, value: string) => {
+    const control = await find(`${current} select[name=${name}]:enabled`) as HTMLSelectElement;
+    control.value = value;
+    control.dispatchEvent(new Event("change", {bubbles:true}));
+    await waitFor(()=>control.value === value);
+  };
+  const check = async (step: string) => {
+    const page = await find(`${current}[data-category=${step}]`);
+    const dialog = await find(guide);
+    const advance = await find(next);
+    if (!page.clientHeight || page.scrollWidth > page.clientWidth || dialog.scrollWidth > dialog.clientWidth ||
+      dialog.scrollHeight > dialog.clientHeight || document.activeElement !== page.querySelector("#setup-title")) {
+      throw new Error(`Guide layout or focus: ${step} ${page.scrollWidth}/${page.clientWidth} ${dialog.scrollHeight}/${dialog.clientHeight} ${document.activeElement?.id}`);
+    }
+    dialog.style.width = "360px";
+    dialog.style.height = "440px";
+    const bounds = advance.getBoundingClientRect();
+    if (page.clientHeight < 100 || page.scrollWidth > page.clientWidth + 1 || dialog.scrollHeight > dialog.clientHeight + 1 ||
+        dialog.scrollWidth > dialog.clientWidth + 1 || !advance.contains(document.elementFromPoint(bounds.x + 10, bounds.y + 10))) {
+      throw new Error(`Small guide: ${step} ${page.scrollWidth}/${page.clientWidth}, ${page.clientHeight}, ${dialog.scrollHeight}/${dialog.clientHeight}`);
+    }
+    dialog.style.removeProperty("width");
+    dialog.style.removeProperty("height");
+  };
+  (await find(".welcome .setup-entry", "初期設定ガイド")).click();
+  await check("recording");
+  const originalSource = (await find(`${current} select[name=source]`) as HTMLSelectElement).value;
+  await choose("source", "mic");
+  await choose("appLanguage", "en");
+  (await find(`${guide} .setup-top button:enabled`)).click();
+  (await find(`${guide} dialog[open] button`, "キャンセル")).click();
+  if (document.querySelector<HTMLSelectElement>(`${current} select[name=source]`)?.value !== "mic") throw new Error("Lost guide edits");
+  (await find(next, "保存して次へ")).click();
+  await find(`${current} h2`, "Recording permissions");
+  await find(`${current} .access-guide[aria-busy=false] [data-required=true] [data-permission=microphone]`);
+  if (document.querySelector(`${current} [data-required=true] [data-permission=systemAudio]`)) throw new Error("Wrong guide permissions");
+  await check("permissions");
+  (await find(`${guide} .setup-top button:enabled`)).click();
+  await waitFor(()=>!document.querySelector(guide));
+  const key = Object.keys(localStorage).find(key => key.startsWith("setup-guide:") && localStorage.getItem(key) === "permissions");
+  if (!key) throw new Error("Setup progress not persisted");
+  (await find(".welcome .setup-entry", "Resume setup")).click();
+  await check("permissions");
+  (await find(next)).click();
+  await find(`${current} legend`, "Pi");
+  await check("providers");
+  (await find(next)).click();
+  await check("calendar");
+  (await find(next, "Set up later")).click();
+  await check("review");
+  (await find(`${guide} .setup-review button`, "Audio & language")).click();
+  await check("recording");
+  if ((await find(`${current} select[name=source]`) as HTMLSelectElement).value !== "mic") throw new Error("Setup did not save");
+  await choose("source", originalSource);
+  await choose("appLanguage", "ja");
+  (await find(next, "Save and continue")).click();
+  await find(`${current} h2`, "録音に必要なアクセス権");
+  (await find(`${guide} .setup-steps button[aria-label=設定の確認]:enabled`)).click();
+  await find(`${guide} .setup-review button`, originalSource === "mic" ? "マイクのみ" : "マイクと Mac の音声");
+  (await find(next, "完了")).click();
+  await waitFor(()=>!document.querySelector(guide) && localStorage.getItem(key) === "done");
+  if (document.querySelector(".welcome .setup-entry")) throw new Error("Guide not dismissed");
+  (await find('button[aria-label="設定"]')).click();
+  await find(".settings-dialog .guide-link:enabled", "初期設定ガイド");
+  const search = '.settings-dialog input[type=search]';
+  await type(search, "guide setup");
+  await find(".guide-result button:enabled", "初期設定ガイド");
+  (await find(search)).dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true, cancelable:true}));
+  await check("recording");
+  await choose("source", "system");
+  (await find(`${guide} .setup-actions button`, "ガイドを終了")).click();
+  (await find(`${guide} dialog[open] button`, "変更を破棄")).click();
+  await waitFor(()=>!document.querySelector(guide) && localStorage.getItem(key) === "done");
+  (await find('button[aria-label="設定"]')).click();
+  await find('.settings-dialog [data-category=general]:not([hidden])');
+  (await find('.settings-pages nav button[data-page=recording]')).click();
+  const saved = await find('.settings-dialog [data-category=recording] select[name=source]') as HTMLSelectElement;
+  if (saved.value !== originalSource) throw new Error("Guide leaked a discarded source change");
+  (await find('.settings-details button[data-page=subtitles]')).click();
+  await find('.settings-dialog [data-category=subtitles]:not([hidden])');
+  (await find('.settings-dialog .session button', '閉じる')).click();
+  await waitFor(()=>!document.querySelector('dialog[open]'));
+  (await find('button[aria-label="設定"]')).click();
+  await find('.settings-dialog [data-category=recording]:not([hidden])');
+  (await find('.settings-dialog .session button', '閉じる')).click();
+  await waitFor(()=>!document.querySelector('dialog[open]'));
+}

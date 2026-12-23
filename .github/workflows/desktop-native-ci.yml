@@ -1,0 +1,39 @@
+name: Desktop Native CI
+
+on:
+  pull_request:
+    paths: &native-inputs
+      - ".github/workflows/desktop-native-ci.yml"
+      - "apps/desktop-native/**"
+      - "apps/desktop-search/**"
+      - "apps/desktop-updates/**"
+      - "apps/desktop/bundle-updates.ts"
+      - "Vendor/Package.swift"
+      - "Vendor/DahliaAEC3.xcframework/**"
+      - "Vendor/DahliaLindera.xcframework/**"
+      - "packages/desktop-native/**"
+  push:
+    branches: [main]
+    paths: *native-inputs
+
+concurrency:
+  group: desktop-native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: swift test --package-path apps/desktop-native
+      - run: swift test --package-path apps/desktop-search
+      - run: swift build --package-path apps/desktop-updates -c release

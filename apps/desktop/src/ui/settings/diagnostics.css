@@ -1,0 +1,37 @@
+.diagnostic-center { display:flex; flex-direction:column; height:100%; min-height:350px; gap:14px; font-size:var(--control); container-type:inline-size }
+.diagnostic-center h2 { font-size:1.18rem }
+.diagnostic-mode { display:flex; padding:3px; gap:3px; border-radius:10px; background:var(--color-muted) }
+.diagnostic-mode button { flex:1; gap:6px; color:var(--sub); padding:7px; border:1px solid transparent }
+.diagnostic-mode [aria-pressed=true] { background:var(--surface); color:var(--color-primary); border-color:var(--line); box-shadow:0 1px 3px #0001 }
+.diagnostic-center svg { width:1.15em; height:1.15em; flex:none }
+.diagnostic-log,.audio-usage { display:flex; flex-direction:column; gap:12px; min-height:0; flex:1 }
+.diagnostic-center p[role=alert] { position:static; padding:0; color:var(--red); font-size:var(--secondary) }
+.diagnostic-filters,.diagnostic-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:4px }
+.diagnostic-filters label { display:flex; align-items:center; gap:6px; padding:6px 9px; flex:1 1 110px; min-width:0; background:var(--color-muted); border:1px solid var(--line); border-radius:8px; margin-right:4px }
+.diagnostic-filters input { background:none; outline:none; flex:1; min-width:0; width:100% }
+.diagnostic-filters label:focus-within,.diagnostic-list:focus-visible { outline:2px solid var(--color-ring); outline-offset:1px }
+.diagnostic-filters button,.diagnostic-toolbar > button { padding:7px 8px; gap:5px; color:var(--sub) }
+.diagnostic-toolbar small { margin-right:auto; color:var(--sub); font-variant-numeric:tabular-nums }
+.diagnostic-center :is(.diagnostic-filters,.diagnostic-toolbar) [aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
+.diagnostic-list { flex:1; min-height:115px; min-width:0; overflow:auto; background:var(--color-muted); border:1px solid var(--line); border-radius:10px; padding:5px 0; user-select:text; overscroll-behavior:contain }
+.diagnostic-list > p,.usage-empty { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:12px; color:var(--sub); gap:10px }
+.diagnostic-entry { display:flex; align-items:baseline; gap:12px; padding:6px 12px; line-height:1.5; content-visibility:auto; contain-intrinsic-height:auto 31px }
+.diagnostic-entry time,.diagnostic-entry small { font-size:var(--secondary); color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap }
+.diagnostic-entry span { display:flex; gap:5px; align-items:center; flex:1 }
+.diagnostic-entry[data-issue=true] span { color:var(--red) }
+.diagnostic-entry:hover { background:var(--hover) }
+.usage-toggle { padding:7px 12px; align-self:flex-start; background:var(--color-primary); color:var(--color-primary-foreground) }
+.usage-toggle:enabled:hover { background:var(--color-primary); opacity:.9 }
+.usage-toggle[data-running=true] { background:var(--color-muted); color:var(--red) }
+.usage-toggle[data-running=true]:enabled:hover { background:var(--hover) }
+.usage-empty svg { width:30px; height:30px; stroke-width:1.5; color:var(--color-primary) }
+.usage-now { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:16px; padding:14px; border:1px solid var(--line); border-radius:10px }
+.usage-now dt,.usage-now dd { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--sub) }
+.usage-now dd { margin-top:8px }
+.usage-now span { border-radius:6px; padding:3px 7px; color:var(--color-primary); background:var(--tint) }
+.audio-usage h3 { font-weight:600; margin-top:4px }
+@container (width < 390px) {
+  .diagnostic-log .diagnostic-entry { flex-direction:column; gap:1px }
+  .diagnostic-toolbar small { width:100% }
+  .diagnostic-filters label { flex-basis:100% }
+}

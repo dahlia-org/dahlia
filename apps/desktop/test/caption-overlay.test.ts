@@ -1,0 +1,129 @@
+import { expect, test } from "bun:test";
+import type { RecordingJob } from "../src/contract/media";
+import { defaultRecording } from "../src/contract/recording-preferences";
+import { RecordingMonitor } from "../src/main/recording-monitor";
+import type { CaptionDisplay, CaptionPreview } from "../src/platform/floating-captions";
+import { LibraryFixture } from "./fixtures/library";
+
+function setup(fixture: LibraryFixture, overrides: Partial<typeof defaultRecording> = {}) {
+  const windows: {read: () => CaptionPreview; ready: () => void; signal: AbortSignal; exit: () => void; fail: () => void}[] = [];
+  const display: CaptionDisplay = (read, ready, signal) => {
+    const done = Promise.withResolvers<void>();
+    windows.push({read, ready, signal, exit: done.resolve, fail: () => done.reject(new Error("private failure"))});
+    return done.promise;
+  };
+  const warnings: string[] = [];
+  const changes: (string | undefined)[] = [];
+  const options = {...defaultRecording, ...overrides};
+  const job: RecordingJob = {meeting: fixture.id, recording: crypto.randomUUID(), phase: "recording", source: options.source};
+  const monitor = new RecordingMonitor(job, fixture.store.live, (_, message) => warnings.push(message),
+    restored => changes.push(restored), display);
+  monitor.ready(options, fixture.root, {resume:async () => {}});
+  const captions = monitor.captions;
+  const show = (recording = job.recording) => captions.setOverlay({action: "show", recording});
+  const hide = (overlay: string) => captions.setOverlay({action: "hide", recording: job.recording, overlay});
+  return {job, monitor, captions, windows, warnings, changes, show, hide};
+}
+
+test("floating captions need a current recording with enabled captions", () => {
+  using fixture = new LibraryFixture();
+  expect(() => setup(fixture, {live: false}).show()).toThrow();
+  const {job, windows, show} = setup(fixture);
+  expect(() => show("previous")).toThrow();
+  job.phase = "stopping";
+  expect(() => show()).toThrow();
+  expect(windows).toHaveLength(0);
+});
+
+test("late readiness, failure and hide from a previous caption window cannot affect its replacement", async () => {
+  using fixture = new LibraryFixture();
+  const {job, show, hide, windows, warnings, changes} = setup(fixture);
+  show();
+  show();
+  expect(windows).toHaveLength(1);
+  const first = job.captionOverlay!.id;
+  hide(first);
+  expect(windows[0]!.signal.aborted).toBe(true);
+  show();
+  hide(first);
+  windows[0]!.ready();
+  windows[0]!.fail();
+  await Promise.resolve();
+  expect(job.captionOverlay!.id).not.toBe(first);
+  expect(job.captionOverlay!.ready).toBe(false);
+  expect(warnings).toEqual([]);
+  windows[1]!.ready();
+  expect(job.captionOverlay!.ready).toBe(true);
+  windows[1]!.exit();
+  await Promise.resolve();
+  expect(job.captionOverlay).toBeUndefined();
+  expect(changes).toEqual(["captionOverlay", undefined, "captionOverlay", undefined, undefined]);
+  expect(job.phase).toBe("recording");
+});
+
+test("translations match only the latest line; interruptions remove only the unavailable source", async () => {
+  using fixture = new LibraryFixture();
+  const {job, monitor, captions, windows, show, changes} = setup(fixture);
+  show();
+  const overlay = windows[0]!;
+  overlay.ready();
+  captions.receive("system", "こんにちは");
+  const previous = overlay.read();
+  captions.receive("mic", "はい");
+  captions.receive("system", "またね");
+  captions.receive("system", "こんにちは", "Hello");
+  expect(captions.lines()).toEqual({system: "またね", mic: "はい"});
+  expect(previous).toEqual({system: {text: "こんにちは"}});
+  captions.receive("system", "またね", "See you");
+  expect(changes).toHaveLength(2);
+  expect(captions.lines().system).toBe("またね\nSee you");
+  monitor.inputs.failed("mic", "disconnected");
+  captions.receive("mic", "delayed");
+  expect(overlay.read()).toEqual({system: {text: "またね", translation: "See you"}});
+  expect(overlay.signal.aborted).toBe(false);
+  await monitor.inputs.resumeInput(job.recovery!.id);
+  monitor.inputs.resumed("mic");
+  expect(overlay.read().mic).toBeUndefined();
+  captions.receive("mic", "復帰");
+  expect(overlay.read().mic?.text).toBe("復帰");
+  monitor.stopInputs();
+  captions.receive("mic", "late");
+  expect(overlay.signal.aborted).toBe(true);
+  expect(overlay.read()).toEqual({});
+  expect(captions.lines()).toEqual({});
+  expect(job.captionOverlay).toBeUndefined();
+  overlay.exit();
+});
+
+test("loss of the only caption source closes the overlay and recovery does not reopen it", async () => {
+  using fixture = new LibraryFixture();
+  const {job, monitor, windows, show} = setup(fixture, {subtitleSource: "mic"});
+  show();
+  monitor.inputs.failed("mic", "lost");
+  expect(windows[0]!.signal.aborted).toBe(true);
+  expect(job.source).toBe("system");
+  expect(() => show()).toThrow();
+  await monitor.inputs.resumeInput(job.recovery!.id);
+  monitor.inputs.resumed("mic");
+  expect(job.live).toBe("mic");
+  expect(job.captionOverlay).toBeUndefined();
+  expect(windows).toHaveLength(1);
+  windows[0]!.exit();
+});
+
+test("display failure leaves audio and inline captions live and can be retried", async () => {
+  using fixture = new LibraryFixture();
+  const {job, monitor, captions, show, warnings, windows} = setup(fixture);
+  show();
+  windows[0]!.fail();
+  await Promise.resolve();
+  expect(warnings).toEqual(["字幕ウィンドウを開けませんでした。録音は続いています。"]);
+  expect(monitor.inputs.interrupted).toBe(false);
+  expect(job.captionOverlay).toBeUndefined();
+  captions.receive("mic", "継続");
+  expect(captions.lines()).toEqual({mic: "継続"});
+  show();
+  expect(windows[1]!.read().mic?.text).toBe("継続");
+  monitor.stop();
+  windows[1]!.exit();
+});

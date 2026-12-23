@@ -1,0 +1,45 @@
+.backup-settings { container-type:inline-size; font-size:var(--control) }
+.backup-review dl { display:flex; gap:4px; background:var(--color-muted); border-radius:10px; padding:4px }
+.backup-target { min-width:0 }
+.backup-target-heading,.backup-send { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between }
+.backup-target-heading { font-weight:550; margin-bottom:6px }
+.details .backup-target-heading button { gap:5px; color:var(--color-primary); border:none; font-weight:500 }
+.backup-destination { position:relative; display:flex; align-items:center; min-width:0 }
+.backup-destination > svg { position:absolute; left:11px; color:var(--sub); pointer-events:none }
+.details .backup-destination select { min-width:0; padding-left:35px; min-height:38px; font-weight:500 }
+.backup-path,.backup-settings dialog p { overflow-wrap:anywhere; user-select:text }
+.backup-path { line-height:1.55 }
+.backup-send select { flex:1 1 12em; min-width:0 }
+.details .backup-send button { color:var(--color-primary) }
+.backup-destination + small { display:block; margin:8px 2px 0 }
+.backup-controls { min-width:0 }
+.backup-heading,.backup-heading h3,.backup-row,.backup-verified,.backup-empty,.backup-settings [role=status] { display:flex; gap:8px; align-items:center }
+.backup-heading,.backup-row { justify-content:space-between; flex-wrap:wrap }
+.backup-heading { margin:24px 0 8px }
+.backup-heading h3 { font-weight:550; font-size:var(--control) }
+.backup-heading span { padding:2px 7px; background:var(--color-muted); border-radius:12px; color:var(--sub); font-size:var(--secondary) }
+.backup-empty { justify-content:center; border-radius:10px; padding:22px 14px; background:var(--color-muted); color:var(--sub) }
+.backup-controls ul { list-style:none; padding:0; margin:0; border-block:1px solid var(--line) }
+.backup-controls li + li { border-top:1px solid var(--line) }
+.backup-row { padding:9px 0; font-variant-numeric:tabular-nums }
+.backup-row .backup-name { flex:1 1 11em; justify-content:start; min-width:0; padding-inline:3px; border:0; font-weight:500; text-align:start; overflow-wrap:anywhere }
+.backup-name svg { color:var(--sub); transform:rotate(-90deg) }
+.backup-name[aria-expanded=true] svg { transform:none }
+.backup-row > button:last-child,.backup-verified,.backup-settings [role=status] svg { color:var(--color-primary) }
+.backup-options { display:grid; gap:8px; padding:0 0 12px 24px }
+.backup-options small { user-select:text; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.backup-options .actions > button:last-of-type { color:var(--red) }
+.backup-settings [role=status],.backup-settings [role=alert] { font-size:var(--control); border:1px solid var(--line); border-radius:9px; box-shadow:0 3px 12px #0001 }
+.backup-settings progress { width:22%; height:5px; accent-color:var(--color-primary) }
+.backup-settings [role=status] button { margin-left:auto }
+.backup-review[open] { display:grid; gap:12px; font-size:var(--control) }
+.backup-review dl { padding:12px 8px; flex-wrap:wrap }
+.backup-review dl > div { display:flex; flex-direction:column-reverse; align-items:center; gap:3px; flex:1 1 auto }
+.backup-review dt { color:var(--sub); font-size:var(--secondary) }
+.backup-review dd { margin:0; font-size:1.18rem; font-variant-numeric:tabular-nums; font-weight:550 }
+.backup-review .actions { margin-top:8px; justify-content:flex-end }
+@container (max-width:360px) {
+  .backup-controls > .actions button,.backup-row > button { width:100% }
+  .backup-options { padding-left:0 }
+  .backup-send select { flex-basis:100% }
+}

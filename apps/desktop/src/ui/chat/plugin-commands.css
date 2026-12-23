@@ -1,0 +1,6 @@
+dialog.plugin-insertion[open] { display:flex; flex-direction:column; gap:12px; width:min(540px,92vw); overflow-wrap:anywhere; font-size:var(--control); text-align:left }
+.plugin-insertion small { color:var(--sub); font-size:var(--secondary) }
+.plugin-insertion h2 { margin-top:4px }
+.plugin-insertion pre { min-height:3em; max-height:48vh; padding:14px; overflow:auto; overscroll-behavior:contain; border-radius:9px; background:var(--color-muted); white-space:pre-wrap; line-height:1.6; user-select:text }
+.plugin-insertion .actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end }
+.plugin-insertion [role=alert] { color:var(--red) }

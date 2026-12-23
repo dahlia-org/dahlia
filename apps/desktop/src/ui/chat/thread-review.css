@@ -1,0 +1,15 @@
+.thread-review { display:grid; gap:10px; overflow-wrap:anywhere; line-height:1.5 }
+.thread-review small { display:block; font-size:var(--secondary); color:var(--sub) }
+.thread-review-route { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.2fr); gap:7px 10px; align-items:start; padding:10px 12px; border-radius:10px; background:color-mix(in srgb,var(--color-primary) 7%,transparent) }
+.thread-review-route svg { width:16px; height:16px; margin-top:1.5em; color:var(--sub) }
+.thread-review-route strong { color:var(--color-primary) }
+.thread-review-route > small { grid-column:1/-1; padding-top:6px; border-top:1px solid var(--line) }
+.thread-review-summary,.thread-review-change { display:grid; grid-template-columns:16px minmax(0,1fr); gap:10px; align-items:baseline }
+.thread-review-summary svg,.thread-review-change svg { width:16px; height:16px; color:var(--sub); align-self:start; margin-top:2px }
+.thread-review-summary + .thread-review-summary,.thread-review-message + .thread-review-message { padding-top:10px; border-top:1px solid var(--line) }
+.thread-review-message[data-own] { justify-self:end; width:fit-content; max-width:95%; padding:8px 12px; background:var(--tint); border-radius:12px 12px 4px 12px }
+.thread-review-message[data-own],.thread-review-message[data-own] + .thread-review-message { border-top:none }
+.thread-review-change,.thread-review-change svg { color:var(--color-primary) }
+.review-content .thread-review-message pre { margin:4px 0 0; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+.thread-review-prompt { padding:8px 12px; border-radius:10px; background:color-mix(in srgb,var(--color-primary) 7%,transparent) }
+.review-content .thread-review-prompt pre { margin:0 }

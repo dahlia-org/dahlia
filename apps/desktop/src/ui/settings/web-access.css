@@ -1,0 +1,17 @@
+.web-settings { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:13px; border:1px solid var(--line); border-radius:12px; container-type:inline-size }
+.web-settings :is(.web-heading,.web-search,.web-key-controls,.web-key-saved) { display:flex; align-items:center; gap:9px; flex-wrap:wrap }
+.web-heading > svg { width:30px; height:30px; padding:6px; color:var(--color-primary); background:var(--tint); border-radius:8px }
+.web-heading > div { display:grid; flex:1 1 10em; min-width:0 }
+.web-heading b { font-weight:550 }
+.details .web-settings button { align-self:center; gap:5px; font-size:var(--secondary) }
+.web-settings .web-search { padding-top:10px; border-top:1px solid var(--line); justify-content:space-between }
+.web-settings .web-search button { padding:4px 6px; color:var(--sub); border:0 }
+.web-settings .web-key-heading { justify-content:start; padding:9px 6px; margin:0 -6px -5px; color:var(--color-primary); border:0; font-size:var(--control) }
+.web-key-heading small { margin-left:auto }
+.web-key-heading[aria-expanded=true] svg:last-child { transform:rotate(90deg) }
+.web-keys { display:grid; gap:9px; min-width:0 }
+.settings-pages .web-key-controls :is(input,select) { margin:0; min-width:0; width:auto; flex:1 1 9em; padding:7px 9px; font-size:var(--control) }
+.web-key-controls input { flex-grow:2 }
+.web-key-saved { color:var(--sub); font-size:var(--secondary) }
+.web-key-saved > button { margin-left:auto; color:var(--red); border:0 }
+@container (width < 23em) { .web-key-controls select { flex-basis:100% } }

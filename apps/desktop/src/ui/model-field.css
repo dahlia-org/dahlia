@@ -1,0 +1,21 @@
+.model-field { min-width:0 }
+.model-field > button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; text-align:start; color:inherit }
+.model-field > button bdi { color:var(--sub); margin-left:auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.model-field > button span,.model-field svg,.model-list svg { flex:none }
+.model-field svg,.model-list svg { width:15px; height:15px; color:var(--sub) }
+.model-field > small { display:block; padding:4px 8px 0; color:var(--sub); font-size:var(--secondary) }
+dialog.model-search { width:min(440px,90vw); max-height:85vh; margin:auto; padding:0; border-radius:15px; background:var(--color-background); color:inherit; box-shadow:0 16px 50px #0003 }
+.model-search > div { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:16px }
+.model-search header { display:flex; align-items:center; justify-content:space-between; font-weight:600 }
+.model-list { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) }
+.model-list label { position:relative }
+.model-list label svg { position:absolute; left:12px; top:50%; transform:translateY(-50%) }
+.model-list label input[type=search] { width:100%; margin:0; padding:8px 12px 8px 34px; font-weight:400 }
+.model-field .model-search button,.model-list .model-results button { justify-content:space-between; border:none; text-align:start; padding:7px 9px }
+.model-results { min-height:90px; max-height:min(45vh,380px); overflow:auto; overscroll-behavior:contain; padding:3px }
+.model-results button { width:100%; overflow-wrap:anywhere }
+.model-results button span { display:grid; min-width:0; gap:2px }
+.model-results button small { color:var(--sub); font-size:var(--secondary); font-weight:400 }
+.model-results button[aria-pressed=true] { background:var(--tint); color:var(--color-primary) }
+.model-results button[aria-pressed=true] svg { color:inherit }
+.model-results p { padding:20px 8px; text-align:center; font-size:var(--control) }

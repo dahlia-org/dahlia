@@ -1,0 +1,18 @@
+.live-captions { white-space:pre-line; overflow-wrap:anywhere }
+.tabs [role=tabpanel]:not([hidden]):has(> .confirmed-speech) { display:flex; flex-direction:column; padding-bottom:4px }
+.confirmed-speech { display:flex; flex-direction:column; flex:1; min-height:150px; gap:4px }
+.speech-controls,.confirmed-speech [role=alert],.confirmed-speech [role=status] { display:flex; flex-wrap:wrap; gap:4px; align-items:center; font-size:var(--control) }
+.speech-controls { padding-bottom:7px; border-bottom:1px solid var(--line) }
+.speech-controls b { flex:1; font-weight:600; min-width:max-content }
+.speech-controls button,.confirmed-speech [role=alert] button { padding:6px; min-height:28px; line-height:1.2; color:var(--sub) }
+.speech-controls button:disabled { opacity:.38 }
+.speech-controls .speech-follow { padding-inline:10px; color:var(--color-primary); font-size:var(--secondary); gap:6px }
+.speech-controls .speech-follow[data-newer=true] { background:var(--tint) }
+.speech-controls .speech-follow svg { width:13px; height:13px }
+.speech-list { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; outline-offset:-2px; padding:4px 4px 12px 0 }
+.speech-list .speech-row { grid-template-columns:1rem minmax(0,1fr) }
+.speech-waiting,.confirmed-speech [role=status] { padding-block:12px; color:var(--sub); font-size:var(--control) }
+@container (max-width:480px) {
+  .speech-controls b { flex-basis:100% }
+  .speech-controls .speech-follow { margin-left:auto }
+}

@@ -1,0 +1,120 @@
+dialog.settings { color:inherit; background:var(--color-background); margin:auto; padding:22px; border-radius:14px; width:min(480px,95vw); max-height:88vh; overflow:auto; box-shadow:0 12px 50px #0003 }
+dialog::backdrop { background:#0005 }
+.settings h2,.settings legend { font-weight:600; font-size:16px; margin-right:auto }
+.settings p,.settings label { color:var(--sub); line-height:1.6 }
+.settings input,.settings textarea,.settings select { color:var(--color-foreground) }
+.settings [role=status],.settings [role=alert] { position:sticky; bottom:0; background:var(--color-background); padding:10px }
+dialog.settings-dialog[open] {
+  --rail:clamp(204px,16rem,260px); --rail-bg:color-mix(in srgb,var(--color-muted) 58%,var(--color-background));
+  display:flex; flex-direction:column; width:min(1240px,92vw); height:min(960px,90vh); max-height:94vh;
+  padding:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; box-shadow:0 22px 65px #10122530,0 4px 12px #1012250d;
+}
+.settings-dialog::backdrop { background:light-dark(#f5f6fa77,#09091277); backdrop-filter:blur(5px) }
+.settings-dialog > .session { display:grid; grid-template-columns:var(--rail) minmax(0,1fr) auto; gap:0; padding:0; color:inherit; border-bottom:1px solid var(--line) }
+.settings-dialog .session h2 { padding-inline:20px; font-size:var(--control); font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
+.settings-dialog .session h2 span { color:var(--sub); font-weight:400 }
+.settings-dialog .session button { margin-right:12px; padding:8px; color:var(--sub) }
+.settings-dialog .session button svg { width:16px; height:16px }
+.settings-search { position:relative; min-width:0; display:flex; align-items:center; color:var(--sub); background:var(--rail-bg); border-right:1px solid var(--line); padding:9px 11px }
+.settings-search svg,.settings-search kbd { position:absolute; pointer-events:none }
+.settings-search svg { left:20px; width:15px; height:15px }
+.settings-search kbd { right:18px; font:inherit; font-size:11px; letter-spacing:1px; border-radius:4px; background:var(--hover); padding:1px 5px }
+.settings-search:focus-within svg { color:var(--color-primary) }
+.settings-search:focus-within kbd { display:none }
+.settings-dialog > .session input { width:100%; min-width:0; border-radius:8px; padding:6px 8px 6px 31px; font-size:var(--control); background:transparent; border:1px solid transparent }
+.settings-dialog > .session input:focus { background:var(--color-background); border-color:var(--line); outline-offset:0 }
+.settings-pages { flex:1; min-height:0; display:grid; grid-template-columns:var(--rail) minmax(0,1fr) }
+.settings-pages nav { padding:10px; scroll-padding:10px; overflow:auto; overscroll-behavior:contain; background:var(--rail-bg); border-right:1px solid var(--line) }
+.settings-pages nav button { width:100%; min-height:30px; padding:5px 10px; gap:9px; justify-content:start; font-size:var(--control); text-align:left; color:var(--color-foreground); border-radius:8px }
+.settings-pages nav svg { width:15px; height:15px; flex:none }
+.settings-pages nav button[aria-current] { color:var(--color-foreground); font-weight:550; background:var(--color-background); box-shadow:0 1px 4px #0000000c }
+.settings-group h3 { margin:14px 10px 4px; font-weight:600; font-size:var(--secondary); color:var(--sub) }
+.settings-group:first-child h3 { margin-top:2px }
+.settings-pages nav button svg { color:var(--sub) }
+.settings-pages nav button[aria-current] svg { color:var(--color-primary) }
+.settings-pages nav .guide-link { margin-top:14px; color:var(--sub) }
+.settings-pages #preferences { min-height:0; min-width:0; display:flex; flex-direction:column }
+.settings-details { display:flex; flex-wrap:wrap; flex:none; gap:4px; padding:14px max(24px,calc((100% - 820px)/2)) 0 }
+.settings-details button { padding:6px 10px; color:var(--sub); font-size:var(--control) }
+.settings-details button[aria-pressed=true] { background:var(--tint); color:var(--color-primary); font-weight:600 }
+.settings-pages section[data-category] { height:100%; padding:26px max(24px,calc((100% - 820px)/2)); overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain; container-type:inline-size }
+.settings-pages section:focus { outline:none }
+.settings-pages section:focus-visible { box-shadow:inset 0 0 0 2px var(--color-ring) }
+.settings-pages .setting-target { background:var(--tint); box-shadow:0 0 0 6px var(--tint); border-radius:5px }
+.meeting-notifications { display:grid; gap:10px; padding-block:15px; border-block:1px solid var(--line); font-size:var(--control) }
+.meeting-notifications > label { font-weight:600 }
+.notice-sources { display:grid; gap:9px; padding-inline-start:22px }
+.notice-sources label,.meeting-notifications > label { display:flex; align-items:baseline }
+.notice-sources label:has(input:disabled) { color:var(--sub) }
+.notice-style { display:grid; gap:7px; padding-inline-start:22px; margin-top:4px }
+.notice-style b { font-weight:550 }
+.notice-style [role=group] { display:flex; flex-wrap:wrap; gap:4px; border-radius:10px; padding:3px; background:var(--color-muted) }
+.details .notice-style button { flex:1 1 max-content; align-self:stretch; border:1px solid transparent; color:var(--sub) }
+.details .notice-style button[aria-pressed=true] { color:var(--color-primary); border-color:var(--line); background:var(--surface); box-shadow:0 1px 3px #0001 }
+.settings-dialog .setting-conflict { display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%; font-size:var(--control) }
+.setting-conflict span { flex:1; min-width:14em }
+.settings-pages section > fieldset.details { padding-block:14px; gap:15px; min-inline-size:0 }
+.settings-pages legend { font-size:1.18rem; color:var(--color-foreground) }
+.settings-pages fieldset + fieldset { margin-top:20px }
+.gateway-install { display:grid; gap:8px; justify-items:start }
+.generation-models { display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
+.settings-pages .generation-models label { display:flex; align-items:center; justify-content:space-between; padding-left:10px; gap:10px }
+.settings-pages .generation-models label select { margin-top:0; width:auto; max-width:62% }
+.generation-models small { padding-inline:3px }
+.capture-consent { display:grid; gap:6px; min-width:0 }
+.capture-destination { display:grid; gap:4px; min-width:0; padding:10px 12px; background:var(--tint); border-radius:9px; font-size:var(--secondary); overflow-wrap:anywhere }
+.capture-destination strong { color:var(--color-primary); font-weight:600 }
+.capture-destination small { margin-top:3px; line-height:1.5 }
+.review-triage { display:grid; gap:5px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.review-triage summary { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:var(--secondary); color:var(--color-primary) }
+.review-triage summary:hover { text-decoration:underline }
+.review-triage details small { display:block; margin-top:6px; padding:9px 12px; background:var(--color-muted); border-radius:9px }
+.settings-pages .details label { display:block; font-size:var(--control); color:var(--color-foreground) }
+.settings-pages label :is(input:not([type=checkbox]),select,textarea) { display:block; margin-top:6px }
+.settings-pages small { color:var(--sub); font-size:var(--secondary); line-height:1.6 }
+.settings-pages input[type=checkbox] { vertical-align:-2px; width:15px; height:15px }
+.access-heading,.permission-title,.permission-title span { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.access-guide .access-heading button { border:0; color:var(--color-primary) }
+.access-guide h3 { margin:18px 0 7px; font-weight:600; font-size:var(--control) }
+.permission-group { border:1px solid var(--line); border-radius:12px; container-type:inline-size }
+.permission-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; padding:13px 12px; align-items:center }
+.permission-row + .permission-row { border-top:1px solid var(--line) }
+.permission-row > svg { color:var(--color-primary); align-self:start; margin-top:3px }
+.permission-title strong { font-weight:550; font-size:var(--control) }
+.permission-title span { font-size:var(--secondary); gap:4px; color:var(--sub) }
+.permission-title [data-state=granted] { color:light-dark(#197455,#71d5a7) }
+.permission-title [data-state=denied] { color:var(--red) }
+.permission-title svg,.permission-row button svg { width:13px; height:13px }
+.access-guide .permission-row button { align-self:center; padding:5px 8px; font-size:var(--secondary) }
+.permission-row small { display:block; margin-top:3px }
+@container (width < 25rem) { .permission-row { grid-template-columns:auto minmax(0,1fr) } .permission-row button { grid-column:2; justify-self:start } }
+.appearance label output { float:right; color:var(--sub); font-variant-numeric:tabular-nums }
+.appearance input[type=range] { width:100% }
+.theme-picker { display:flex; gap:8px; flex-wrap:wrap }
+.appearance .theme-picker button { flex:1; min-width:80px; flex-direction:column; gap:8px; padding-block:14px; font-weight:550 }
+.theme-picker button svg { width:22px; height:22px }
+.theme-picker button[aria-pressed=true] { background:var(--tint); color:var(--color-primary); border-color:currentColor }
+.settings-actions { display:flex; align-items:center; padding:10px 20px; gap:12px; min-height:0; overflow:auto; border-top:1px solid var(--line) }
+.settings-actions p { padding:0; overflow-wrap:anywhere }
+.settings-actions button { padding:7px 14px; margin-left:auto; flex:none; background:var(--color-primary); color:var(--color-primary-foreground) }
+.settings-actions button:enabled:hover { background:var(--color-primary); opacity:.85 }
+.settings .calendar-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr)); gap:10px 18px; margin:10px 0; padding:14px; border:1px solid var(--line); border-radius:12px }
+.calendar-filters legend { padding-inline:6px; font-weight:600 }
+.calendar-filters small { grid-column:1/-1 }
+.calendar-filters:disabled label { color:var(--sub) }
+@media(max-width:1100px) {
+  .settings-details button { padding-inline:7px; font-size:var(--secondary) }
+}
+@media(max-width:620px) {
+  .settings-dialog > .session { grid-template-columns:minmax(0,1fr) auto }
+  .settings-dialog .session h2 { display:none }
+  .settings-search { background:transparent; border:0 }
+  .settings-search kbd { display:none }
+  .settings-pages { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr) }
+  .settings-pages nav { display:flex; padding:6px; min-height:39px }
+  .settings-group { display:contents }
+  .settings-group h3 { display:none }
+  .settings-pages nav .guide-link { margin-top:0 }
+  .settings-pages nav button { flex:none; width:auto; white-space:nowrap }
+  .settings-pages section[data-category] { padding-inline:14px }
+}

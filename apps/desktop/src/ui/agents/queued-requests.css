@@ -1,0 +1,12 @@
+.queued-requests { min-width:0; padding:10px 12px; background:var(--tint); border-radius:10px; font-size:var(--secondary); color:var(--sub) }
+.queued-requests > div { display:flex; align-items:center; flex-wrap:wrap; gap:4px 7px; line-height:1.5 }
+.queued-requests svg { width:16px; height:16px; color:var(--color-primary) }
+.queued-requests strong { color:var(--color-foreground); font-weight:600 }
+.queued-requests ol { list-style:none; padding:0; margin:6px 0 0; max-height:230px; overflow:auto; counter-reset:queued }
+.queued-requests li { display:grid; grid-template-columns:1.6em minmax(0,1fr) auto; align-items:baseline; column-gap:6px; padding:8px 0; counter-increment:queued }
+.queued-requests li::before { content:counter(queued) "."; font-variant-numeric:tabular-nums; text-align:right }
+.queued-requests li + li { border-top:1px solid var(--line) }
+.queued-requests li:last-child { padding-bottom:2px }
+.queued-requests li > div p { font-size:var(--control); color:var(--color-foreground); line-height:1.45; white-space:pre-wrap; user-select:text }
+.queued-requests li small { display:block; margin-top:3px; font:inherit; overflow-wrap:anywhere }
+.queued-requests li > button { padding:4px 8px; font:inherit }

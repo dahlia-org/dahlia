@@ -1,0 +1,29 @@
+.chat .steer-label { order:1; margin-inline-start:auto; font-size:.78rem; line-height:1.5; font-weight:600; color:var(--color-primary); background:var(--surface); padding:0 6px; border-radius:5px }
+.chat .chat-queue { display:flex; min-height:84px; max-height:clamp(125px,26vh,260px); flex-direction:column; overflow:auto; overscroll-behavior:contain; background:color-mix(in srgb,var(--color-muted) 55%,var(--surface)); border-radius:14px; border:1px solid var(--line); font-size:var(--secondary) }
+.chat-queue > header,.waiting-error,.chat-queue li,.waiting-meta,.waiting-actions,.waiting-images { display:flex; align-items:center; gap:6px; min-width:0 }
+.chat-queue > header { padding:5px 8px 5px 13px; border-bottom:1px solid var(--line); flex:none; flex-wrap:wrap }
+.chat-queue > header > svg,.chat-queue strong { color:var(--color-primary) }
+.chat-queue > header small { color:var(--sub); font-size:inherit }
+.chat-queue > header button { margin-inline-start:auto }
+.chat .chat-queue button { padding:5px; font-size:inherit; border:none; color:var(--sub); align-self:center; gap:4px; flex:none }
+.chat .chat-queue button:hover:enabled { background:var(--tint); color:var(--color-primary) }
+.chat .chat-queue :is(header,form,.waiting-error) button { padding-inline:8px; color:var(--color-primary) }
+.chat-queue svg { width:14px; height:14px }
+.chat-queue ol { overflow:auto; overscroll-behavior:contain; padding-inline:10px; margin:0; min-height:46px }
+.chat-queue li { align-items:flex-start; list-style:none; padding:7px 1px }
+.chat-queue li + li { border-top:1px solid var(--line) }
+.waiting-number { font-variant-numeric:tabular-nums; color:var(--sub); width:18px; text-align:center }
+.waiting-body { min-width:0; flex:1 }
+.waiting-meta { flex-wrap:wrap; color:var(--sub); font-size:max(11px,.8rem); margin-bottom:2px }
+.waiting-meta bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.waiting-text { white-space:pre-wrap; user-select:text; overflow-wrap:anywhere; font-size:var(--control); max-height:5.6em; overflow:auto; line-height:1.4 }
+.waiting-actions { gap:1px; flex:none }
+.chat .chat-queue form { padding:3px 0; flex-direction:row; align-items:center; gap:4px; justify-content:flex-end; flex-wrap:wrap }
+.chat-queue form textarea { min-height:56px }
+.waiting-images { overflow:auto; padding:5px 0; gap:8px }
+.waiting-images span { display:flex; border:1px solid var(--line); background:var(--surface); border-radius:8px; flex:none }
+.chat .waiting-images button:first-child { gap:5px; padding:5px 7px; cursor:zoom-in; color:var(--color-primary); font-variant-numeric:tabular-nums }
+.chat .waiting-images button:first-child:hover { background:var(--tint) }
+.waiting-error { color:var(--red); padding:7px 12px; flex-wrap:wrap }
+.waiting-error span { flex:1 1 130px; overflow-wrap:anywhere; user-select:text }
+.composer button[data-mode=queue] { background:var(--tint); color:var(--color-primary); border-color:transparent }
