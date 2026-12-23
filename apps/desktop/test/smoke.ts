@@ -66,9 +66,9 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (event.isTrusted && (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
   },true);
   const wait = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
-  const trace = (window as Window & {smokeTrace?:(input:{step:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>}).smokeTrace!;
+  const renderer = window as Window & {smokeTrace?:(input:{step:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>};
   async function find(selector:string, text = "") {
-    trace?.({step: `${selector} ${text}`});
+    renderer.smokeTrace?.({step: `${selector} ${text}`});
     const deadline = Date.now() + (audio ? 20_000 : 10_000);
     while (true) {
       const element = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(item=>item.innerText.includes(text));
@@ -467,7 +467,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('#action.stop','停止');
     const deadline=Date.now()+(translation ? 30_000 : 15_000);
     const expected=translation ? /\b(hello|hi|monday|today|recording)\b/i : /こんにちは/;
-    while (!expected.test(await trace({step:'live captions',readCaptions:true}))) {
+    while (!expected.test(await renderer.smokeTrace!({step:'live captions',readCaptions:true}))) {
       if (Date.now()>deadline) throw Error('Missing synthetic captions');
       await wait(100);
     }
@@ -553,7 +553,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('.chat article','模擬共有完了');
     await tab('メモ');
     await calendar(find,waitFor,tab);
-    await trace({step:'recover inputs',recoverInputs:true});
+    await renderer.smokeTrace!({step:'recover inputs',recoverInputs:true});
     await inputRecovery(find,waitFor,type,tab,liveCaptions,bilingual);
   }
   await actions.exerciseMeetingLabels(find,type,waitFor,tab);
