@@ -5,12 +5,12 @@ import {
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../../../../packages/ui/src/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../packages/ui/src/components/ui/popover";
-import type { PanelClient } from "../contract/api";
+import type { Client } from "../contract/api";
 import type { CaptureWindow, RecordingJob, WindowTarget } from "../contract/media";
 import { requestError, translate } from "./language";
 
 type Props = {
-  api: Pick<PanelClient, "captureWindows" | "startAutomatic" | "stopAutomatic">;
+  api: Pick<Client, "captureWindows" | "startAutomatic" | "stopAutomatic">;
   job: RecordingJob;
   act: (request: Promise<void>) => void;
 };

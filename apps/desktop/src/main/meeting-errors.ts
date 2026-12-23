@@ -1,5 +1,4 @@
 import type { MeetingError, MeetingErrorRequests } from "../contract/library";
-import type { RecordingJob } from "../contract/media";
 import { notifyObserver } from "./notify-observer";
 
 type Source = "start" | "recording" | "mic" | "system" | "inputChange" | "liveTranscript" | "captionOverlay" | "captionChange" | "automaticCapture" | "conference" |
@@ -24,19 +23,6 @@ export class MeetingErrors {
 
   get(meeting: string, source: Source) {
     return this.entries.get(meeting)?.get(source)?.error;
-  }
-
-  forPanel(job: RecordingJob) {
-    const errors: MeetingError[] = [];
-    for (const source of ["mic", "system", "inputChange", "liveTranscript", "captionOverlay", "captionChange", "automaticCapture", "conference", "liveCanvas"] as const) {
-      const entry = this.entries.get(job.meeting)?.get(source);
-      if (entry?.recording === job.recording) errors.push(entry.error);
-    }
-    return errors;
-  }
-
-  dismissFromPanel(job: RecordingJob | undefined, input: MeetingErrorRequests["dismissMeetingError"]["params"]) {
-    if (job && job.meeting === input.id && this.forPanel(job).some(error => error.id === input.errorId)) this.dismiss(input);
   }
 
   clear(meeting: string, source: Source) {

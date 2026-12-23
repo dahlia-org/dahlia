@@ -11,6 +11,7 @@ export async function exerciseSettings(
   recognition:typeof exerciseRecognition,
   storage:typeof exerciseStorage,
   piLaunch:typeof exercisePiLaunch,
+  volume:typeof import("./smoke-recording").exerciseVolume,
 ) {
   const search = '.settings-dialog > .session input[type="search"]';
   const page = '.settings-pages section:not([hidden])';
@@ -599,6 +600,7 @@ export async function exerciseSettings(
   await find(selectedNotice,"操作できるポップアップ");
   await find(`${callAlert}:disabled:not(:checked)`);
   await category("録音と文字起こし");
+  await volume(find,waitFor,page);
   await recognition(find,type,waitFor,false);
   await category("一般");
   const retention = (await find(`${page} label`, "文字起こし成功後の音声保存期間")).querySelector("select")!;

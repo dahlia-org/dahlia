@@ -65,7 +65,7 @@ function VolumePopover({api, refresh, disabled, id, useDefault, volume}: VolumeP
         const anchor = trigger.current!.getBoundingClientRect();
         panel.style.left = `${Math.max(8,Math.min(anchor.right,innerWidth-8)-panel.offsetWidth)}px`;
         const top = anchor.bottom+6+panel.offsetHeight < innerHeight-8 ? anchor.bottom+6 : anchor.top-panel.offsetHeight-6;
-        panel.style.top = `${Math.max(panel.closest(".recording-panel") ? 39 : 8,top)}px`;
+        panel.style.top = `${Math.max(8,top)}px`;
         panel.querySelector<HTMLElement>("input:enabled, .sound-settings:enabled")?.focus({preventScroll:true});
       }}>
       <div className="volume-title"><strong>{title}</strong>
